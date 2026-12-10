@@ -29,9 +29,11 @@ describe("N09Player over a work of document v3 (INT-23)", () => {
     const player = await buildReplayPlayer(
       { startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
     if (!player.ok) throw new Error(player.reason);
-    const shown = text(renderToStaticMarkup(h(N09Player, { player })));
+    const markup = renderToStaticMarkup(h(N09Player, { player }));
+    const shown = text(markup);
     expect(shown).not.toContain(messagesHr.replay.unavailable);
-    expect(shown).toContain(m.play);
+    // The play button is a symbol named by its aria-label (ED-REPRODUKCIJA-VIDEO C, the prototype's round button).
+    expect(markup).toContain(`aria-label="${m.play}"`);
     expect(shown).toContain(m.next);
     expect(shown).toContain("[Izmišljenić 2021, 7]");
     expect(shown).toContain("[fusnota: Izmišljena bilješka.]");

@@ -1,4 +1,13 @@
-/* N-09 (WEB-2159): the controls row of the prototype (.rp-ctl, .rp-range); the rest reuses the replay view's module. */
+/* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet with the facts beside it and
+   the player bar under it; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
+.video {
+  --rp-paste-line: #d19a2a;
+  --rp-del-mark: #5b8fd0;
+  --rp-del-line: #7aa3d6;
+  --rp-tick: #8d8a82;
+  --rp-rail: #cfccc3;
+}
+
 .ctl {
   display: flex;
   flex-wrap: wrap;
@@ -6,52 +15,222 @@
   gap: 8px 12px;
 }
 
-.field {
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 18px;
+  align-items: start;
+}
+
+.sheetCol {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sideCard {
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.sideTitle {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.event {
+  border: 2px solid var(--rp-paste-line);
+}
+
+.eventDelete {
+  border-color: var(--rp-del-line);
+}
+
+.eventKind {
+  display: flex;
+  gap: 8px;
   align-items: center;
-  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.eventFact {
+  margin: 6px 0 0;
+}
+
+.eventNote {
+  margin: 4px 0 10px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.totals dt {
   color: var(--ink-2);
 }
 
-.range {
+.totals dd {
+  margin: 0;
+  text-align: right;
+}
+
+.sessionList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.sessionList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--raised-rule);
+}
+
+.sessionList li:first-child {
+  border-top: 0;
+}
+
+.sessionList li[aria-current] {
+  font-weight: 600;
+}
+
+.sessionList small {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+/* The player bar stays at the bottom of the window while the sheet scrolls. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  border-top: 1px solid var(--raised-rule);
+  background: var(--card);
+  box-shadow: 0 -4px 12px rgb(0 0 0 / 12%);
+}
+
+.barIn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  padding: 10px 16px 12px;
 }
 
-.range input {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-  accent-color: var(--accent);
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--raised-rule);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
 }
 
-/* ED-REPRODUKCIJA-VIDEO: the track with its marks; the native slider stays the control, the marks sit over it. */
+.play:focus-visible,
+.speed:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The native slider stays the control; it is drawn as the prototype's rail, fill and knob, and the marks sit on the rail. */
 .track {
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
-  padding-top: 26px;
+  height: 36px;
 }
 
 .track input {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 36px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+
+.track input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ink) var(--pct), var(--rp-rail) var(--pct));
+}
+
+.track input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--ink) var(--pct), var(--rp-rail) var(--pct));
+}
+
+.track input::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--ink);
+  appearance: none;
+}
+
+.track input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.track input:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The overlay is inset by half the knob, so a mark at 0 % and 100 % sits where the knob does. */
+.overlay {
+  position: absolute;
+  inset: 0 8px;
+  pointer-events: none;
 }
 
 .tick {
   position: absolute;
-  top: 26px;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink-3);
-  pointer-events: none;
+  top: 9px;
+  width: 1px;
+  height: 18px;
+  background: var(--rp-tick);
 }
 
 .markList {
   position: absolute;
-  inset: 0 0 auto;
-  height: 24px;
+  inset: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -59,7 +238,7 @@
 
 .markList li {
   position: absolute;
-  top: 0;
+  top: 6px;
   transform: translateX(-50%);
 }
 
@@ -73,29 +252,28 @@
   border: 0;
   background: none;
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .markPaste::before,
 .markDelete::before {
   content: "";
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--warn);
-  background: var(--warn-soft);
-}
-
-.markPaste::before {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--card);
   border-radius: 50%;
+  background: var(--rp-paste-line);
+  box-sizing: border-box;
 }
 
 .markDelete::before {
-  border-color: var(--ink-2);
-  background: var(--accent-soft);
+  border-radius: 3px;
+  background: var(--rp-del-mark);
 }
 
 .markPaste[aria-current]::before,
 .markDelete[aria-current]::before {
-  transform: scale(1.35);
+  transform: scale(1.3);
 }
 
 .markPaste:focus-visible,
@@ -105,18 +283,38 @@
   border-radius: 4px;
 }
 
+.time {
+  min-width: 92px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.speed {
+  padding: 4px 6px;
+  border: 1px solid var(--raised-rule);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
+  gap: 6px 18px;
+  padding: 0 16px 10px 70px;
   color: var(--ink-2);
+  font-size: 13px;
 }
 
 .legend span {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .keyPaste,
@@ -125,48 +323,50 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border: 2px solid var(--warn);
-  background: var(--warn-soft);
-}
-
-.keyPaste {
   border-radius: 50%;
+  background: var(--rp-paste-line);
 }
 
 .keyDelete {
-  border-color: var(--ink-2);
-  background: var(--accent-soft);
+  border-radius: 2px;
+  background: var(--rp-del-mark);
 }
 
 .keySession {
   width: 2px;
-  height: 14px;
-  border: 0;
-  background: var(--ink-3);
+  border-radius: 0;
+  background: var(--rp-tick);
 }
 
 .pause {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-left: auto;
+  gap: 6px;
+  min-height: 24px;
+  font-size: 14px;
   cursor: pointer;
 }
 
 .pause input {
-  width: 20px;
-  height: 20px;
   accent-color: var(--accent);
 }
 
-.marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+@media (max-width: 900px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    order: -1;
+  }
+
+  .legend {
+    padding-left: 16px;
+  }
+
+  .time {
+    min-width: 0;
+  }
 }
 
 /* ED-REPRODUKCIJA-VIDEO B: the sheet of the replay prototype (Daniel 10. 12.: exactly as the prototype). Each colour pair

@@ -59,7 +59,12 @@ describe("N09Player marks", () => {
     press(region, " ");
     await run();
     expect(shown(host)).toBe(m.sliderValue(n, total));
-    expect(host.querySelector("button")?.textContent).toBe(m.play);
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
+    // The prototype's card of the mark: the facts of the paste, and "Nastavi" takes the focus to play on.
+    const card = host.querySelector(`[aria-label="${m.sideLabel}"] section`)!;
+    expect(card.textContent).toContain(m.eventPaste);
+    expect(card.textContent).toContain(m.eventChars(m.chars([...PASTED].length)));
+    expect(document.activeElement?.textContent).toBe(m.eventGo);
 
     const pause = [...host.querySelectorAll("label")].find((l) => l.textContent === m.pauseAtMarks)!.querySelector("input")!;
     act(() => pause.click());

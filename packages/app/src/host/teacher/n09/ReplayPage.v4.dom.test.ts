@@ -87,7 +87,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(replayed).toEqual([0, 1]);
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
-    expect(text).toContain(m.play);
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     expect(text).toContain("Izmišljena rečenica.");
     expect(text).toContain("Druga rečenica.");
     const sessions = host.querySelector("#replay-sessions")!.closest("section")!.textContent!;

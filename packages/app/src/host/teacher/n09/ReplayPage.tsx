@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, PageFrame, PageState, SegmentedControl } from "@ductura/ui";
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
@@ -26,6 +26,7 @@ import {
 import { advance, historiesOf, markPercent, marksOf, pasted } from "./video";
 import { originsAt, type Origin } from "./sheet";
 import { SheetBlock } from "./SheetBlock";
+import { markFacts, totalsAt, writingMinutes } from "./summary";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -105,10 +106,16 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     const timer = setTimeout(() => {
       const to = steps[advance(steps, place, Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
       setN(to);
-      if (pauseAtMarks && markAt.has(to)) setPlaying(false);
+      if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
     }, tick);
     return () => clearTimeout(timer);
   }, [playing, next, speed, steps, place, pauseAtMarks, markAt]);
+  // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null);
+  const goRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (stoppedAt !== null && stoppedAt === n) goRef.current?.focus();
+  }, [stoppedAt, n]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
@@ -134,7 +141,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     const own = playable(stepsOf(player.total, player.paragraphHistory(id)));
     if (own.length > 0) setN(own.reduce((p, s) => (s <= n ? s : p), own[0]!));
   };
-  const seek = (to: number | null) => { setPlaying(false); if (to !== null) setN(to); };
+  const seek = (to: number | null) => { setPlaying(false); setStoppedAt(null); if (to !== null) setN(to); };
   // The jump to the start of a session leaves the work whole: it moves, it does not narrow.
   const jumpTo = (number: number) => {
     const span = spans.find((s) => s.number === number);
@@ -151,6 +158,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
     setN(span.first);
   };
   const toggle = () => {
+    setStoppedAt(null);
     if (playing) { setPlaying(false); return; }
     if (next === null && steps[0] !== undefined) setN(steps[0]);
     setPlaying(true);
@@ -168,20 +176,116 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   };
   const spoken = change === null ? t.startLive : describeChange(n, change.kind, parts);
 
+  const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
+  const shownMark = marks.find((mark) => mark.index === n) ?? null;
+  const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
+  const totals = totalsAt(histories, n);
+
   return (
-    <div className={replayStyles.player} onKeyDown={onKeyDown}>
-      <Card level={2} title={m.playerTitle}>
+    <div className={`${replayStyles.player} ${styles.video}`} onKeyDown={onKeyDown}>
+      {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
+      {/* ED-REPRODUKCIJA-VIDEO C: the layout of the replay prototype, the sheet with the facts beside it and the bar under it. */}
+      <div className={styles.stage}>
+        <div className={styles.sheetCol}>
+          <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
+            pasteNow={n > 0 && change !== null && pasted(change.source)}
+            edits={n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
+        </div>
+        <aside className={styles.side} aria-label={m.sideLabel}>
+          {facts !== null && (
+            <section className={`${styles.sideCard} ${styles.event} ${facts.kind === "delete" ? styles.eventDelete : ""}`} aria-labelledby="rp-event">
+              <h2 id="rp-event" className={styles.eventKind}>
+                <i aria-hidden="true" className={facts.kind === "delete" ? styles.keyDelete : styles.keyPaste} />
+                {facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}
+              </h2>
+              <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
+              <p className={styles.eventNote}>{facts.kind === "delete" ? m.eventDeleteNote : `${m.eventCited(facts.cited)} ${m.eventLater(facts.later)}`}</p>
+              <button ref={goRef} type="button" className="btn" disabled={next === null} onClick={toggle}>{m.eventGo}</button>
+            </section>
+          )}
+          <section className={styles.sideCard} aria-labelledby="rp-totals">
+            <h2 id="rp-totals" className={styles.sideTitle}>{m.totalsTitle}</h2>
+            <dl className={styles.totals}>
+              {spans.length > 0 && <><dt>{m.totalsSessions}</dt><dd>{spans.length}</dd></>}
+              {spans.length > 0 && <><dt>{m.totalsTime}</dt><dd>{m.writingTime(writingMinutes(spans, sessionMinutes))}</dd></>}
+              <dt>{m.totalsTyped}</dt><dd>{m.chars(totals.typed)}</dd>
+              <dt>{m.totalsPasted}</dt><dd>{m.chars(totals.pasted)}</dd>
+            </dl>
+          </section>
+          {spans.length > 0 && (
+            <section className={styles.sideCard} aria-labelledby="rp-side-sessions">
+              <h2 id="rp-side-sessions" className={styles.sideTitle}>{m.sideSessionsTitle}</h2>
+              <ul className={styles.sessionList}>{spans.map((s) => (
+                <li key={s.number} aria-current={hereSession?.number === s.number ? "step" : undefined}>
+                  <span>{m.markerLabel(s.number)}<br /><small>{sessionDate(s.startedAt)}</small></span>
+                  <span>{m.sessionLength(sessionMinutes(s))}</span>
+                </li>
+              ))}</ul>
+            </section>
+          )}
+        </aside>
+      </div>
+      <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
+        <div className={styles.barIn}>
+          <button type="button" className={styles.play} data-play aria-pressed={playing} aria-label={playing ? m.stop : m.play} disabled={steps.length === 0} onClick={toggle}>
+            <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
+          </button>
+          {steps.length > 0 && (
+            <div className={styles.track} style={{ "--pct": `${percent}%` } as CSSProperties}>
+              <label htmlFor="rp-r" className="visually-hidden">{m.slider}</label>
+              <input type="range" id="rp-r" min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, player.total)}
+                list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => seek(steps[e.currentTarget.valueAsNumber] ?? null)} />
+              <div className={styles.overlay}>
+                {spans.map((s) => {
+                  const at = markPercent(steps, steps.find((step) => step >= s.first && step <= s.last) ?? -1);
+                  return at === null || at === 0 ? null : <span key={`s${s.number}`} aria-hidden="true" className={styles.tick} style={{ left: `${at}%` }} />;
+                })}
+                {marks.length > 0 && (
+                  <ul className={styles.markList} aria-label={m.marksLabel}>
+                    {marks.map((mark) => {
+                      const at = markPercent(steps, mark.index);
+                      if (at === null) return null;
+                      const label = (mark.kind === "paste" ? m.markPaste : m.markDelete)(mark.index, m.chars(mark.chars));
+                      return (
+                        <li key={mark.index} style={{ left: `${at}%` }}>
+                          <button type="button" className={mark.kind === "paste" ? styles.markPaste : styles.markDelete} aria-label={label} title={label}
+                            aria-current={mark.index === n ? "step" : undefined} onClick={() => seek(mark.index)} />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+              {spans.length > 0 && (
+                <datalist id="rp-marks" aria-label={m.markersLabel}>
+                  {spans.flatMap((s) => {
+                    const at = steps.findIndex((step) => step >= s.first && step <= s.last);
+                    return at < 0 ? [] : [<option key={s.number} value={at} label={m.markerLabel(s.number)} />];
+                  })}
+                </datalist>
+              )}
+            </div>
+          )}
+          <span className={styles.time}>{m.position(hereSession?.number ?? null, percent)}</span>
+          <select className={styles.speed} aria-label={m.speed} value={speed} onChange={(e) => setSpeed(parseSpeed(e.currentTarget.value))}>
+            {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
+          </select>
+        </div>
+        <div className={styles.legend}>
+          {marks.length > 0 && <span><i aria-hidden="true" className={styles.keyPaste} />{m.legendPaste}</span>}
+          {marks.some((mark) => mark.kind === "delete") && <span><i aria-hidden="true" className={styles.keyDelete} />{m.legendDelete}</span>}
+          {spans.length > 1 && <span><i aria-hidden="true" className={styles.keySession} />{m.legendSession}</span>}
+          <label className={styles.pause}>
+            <input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />
+            {m.pauseAtMarks}
+          </label>
+        </div>
+      </div>
+      <Card level={2} title={m.moreTitle}>
       <div className={stack.stack}>
-      {intro !== undefined && <p>{intro}</p>}
-      <div className={styles.ctl} role="group" aria-label={m.controlsLabel}>
-        <button type="button" className="btn" aria-pressed={playing} disabled={steps.length === 0} onClick={toggle}>{playing ? m.stop : m.play}</button>
+      <div className={styles.ctl}>
         <button type="button" className={"btn secondary"} disabled={prev === null} onClick={() => seek(prev)}>{m.previous}</button>
         <button type="button" className={"btn secondary"} disabled={next === null} onClick={() => seek(next)}>{m.next}</button>
-        <label className={page.inline}><span className="lbl">{m.speed}</span>
-          <select className="input" value={speed} onChange={(e) => setSpeed(parseSpeed(e.currentTarget.value))}>
-            {SPEEDS.map((s) => <option key={s} value={s}>{`${s}×`}</option>)}
-          </select>
-        </label>
         <label className={page.inline}><span className="lbl">{m.jump}</span>
           {spans.length === 0 ? (
             <select className="input" disabled aria-describedby="rp-jump-note" value="">
@@ -197,52 +301,7 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       </div>
       {spans.length === 0 && <p id="rp-jump-note" className={replayStyles.meta}>{m.jumpNote}</p>}
       <p className={replayStyles.meta}>{m.keys}</p>
-      {steps.length > 0 && (
-        <div className={styles.range}>
-          <label htmlFor="rp-r" className={replayStyles.meta}>{m.slider}</label>
-          <div className={styles.track}>
-            <input type="range" id="rp-r" min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, player.total)}
-              list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => seek(steps[e.currentTarget.valueAsNumber] ?? null)} />
-            {spans.map((s) => {
-              const at = markPercent(steps, steps.find((step) => step >= s.first && step <= s.last) ?? -1);
-              return at === null ? null : <span key={`s${s.number}`} aria-hidden="true" className={styles.tick} style={{ left: `${at}%` }} />;
-            })}
-            {marks.length > 0 && (
-              <ul className={styles.markList} aria-label={m.marksLabel}>
-                {marks.map((mark) => {
-                  const at = markPercent(steps, mark.index);
-                  if (at === null) return null;
-                  const label = (mark.kind === "paste" ? m.markPaste : m.markDelete)(mark.index, m.chars(mark.chars));
-                  return (
-                    <li key={mark.index} style={{ left: `${at}%` }}>
-                      <button type="button" className={mark.kind === "paste" ? styles.markPaste : styles.markDelete} aria-label={label} title={label}
-                        aria-current={mark.index === n ? "step" : undefined} onClick={() => seek(mark.index)} />
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-          {spans.length > 0 && (
-            <datalist id="rp-marks" aria-label={m.markersLabel}>
-              {spans.flatMap((s) => {
-                const at = steps.findIndex((step) => step >= s.first && step <= s.last);
-                return at < 0 ? [] : [<option key={s.number} value={at} label={m.markerLabel(s.number)} />];
-              })}
-            </datalist>
-          )}
-        </div>
-      )}
       {spans.length > 0 && <p className={replayStyles.meta}>{m.markersNote(spans.map((s) => `${m.markerLabel(s.number)} (${s.first})`).join(", "))}</p>}
-      <div className={styles.legend}>
-        {marks.length > 0 && <span><i aria-hidden="true" className={styles.keyPaste} />{m.legendPaste}</span>}
-        {marks.some((mark) => mark.kind === "delete") && <span><i aria-hidden="true" className={styles.keyDelete} />{m.legendDelete}</span>}
-        {spans.length > 0 && <span><i aria-hidden="true" className={styles.keySession} />{m.legendSession}</span>}
-        <label className={styles.pause}>
-          <input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />
-          {m.pauseAtMarks}
-        </label>
-      </div>
       {onlySpan !== null && <p className={replayStyles.meta} role="status">{m.sessionOnlyNote(onlySpan.number)}</p>}
       <p aria-live="polite" role="status">
         <b>{m.sliderValue(n, player.total)}</b>
@@ -256,9 +315,6 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       })}
       </div>
       </Card>
-      <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
-        pasteNow={n > 0 && change !== null && pasted(change.source)}
-        edits={n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
 
       {shownId !== null && (
         <section className={replayStyles.card} aria-labelledby="replay-history">
