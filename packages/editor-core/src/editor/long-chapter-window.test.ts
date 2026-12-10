@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { createEditorExtensions } from "./schema";
 import {
-  LONG_CHAPTER_ATTRIBUTE, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_NEAR, LONG_CHAPTER_NEAR_CLASS, LongChapterWindow, longChapterKey, selectedBlock,
+  LONG_CHAPTER_ATTRIBUTE, LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_NEAR, LONG_CHAPTER_NEAR_CLASS, LongChapterWindow, isRealized, longChapterKey, selectedBlock,
 } from "./long-chapter-window";
 
 /** ED-DJELOMICNO-CRTANJE: only the caret's block and its neighbours are decorated (near); the rest is far by CSS. Invented text. */
@@ -44,6 +44,11 @@ function rootAttributes(editor: Editor): Record<string, string> {
   return props(editor.state);
 }
 
+/** What the IntersectionObserver reports: the blocks `lo..hi` are on the screen. Until then every block is realized. */
+function viewportIs(editor: Editor, viewport: { lo: number; hi: number } | null): void {
+  editor.view.dispatch(editor.state.tr.setMeta(longChapterKey, { viewport }));
+}
+
 function caretIn(editor: Editor, index: number): void {
   let pos = 0;
   editor.state.doc.forEach((node, _o, i) => { if (i < index) pos += node.nodeSize; });
@@ -59,32 +64,38 @@ describe("LongChapterWindow", () => {
 
   it("sets the root attribute and decorates only the caret's block and its neighbours in a long document", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
     caretIn(editor, 100);
     expect(selectedBlock(editor.state)).toBe(100);
     expect(rootAttributes(editor)).toEqual({ [LONG_CHAPTER_ATTRIBUTE]: "" });
     const decorated = near(editor);
-    expect(decorated).toEqual(Array.from({ length: 2 * LONG_CHAPTER_NEAR + 1 }, (_, i) => 100 - LONG_CHAPTER_NEAR + i));
+    const last = editor.state.doc.childCount - 1;
+    // The first and the last block are always realized, the viewport here is only block 0.
+    expect(decorated).toEqual([0, ...Array.from({ length: 2 * LONG_CHAPTER_NEAR + 1 }, (_, i) => 100 - LONG_CHAPTER_NEAR + i), last]);
   });
 
   it("clips the window at both ends of the document", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
-    caretIn(editor, 0);
-    expect(near(editor)).toEqual(Array.from({ length: LONG_CHAPTER_NEAR + 1 }, (_, i) => i));
+    viewportIs(editor, { lo: 0, hi: 0 });
     const last = editor.state.doc.childCount - 1;
+    caretIn(editor, 0);
+    expect(near(editor)).toEqual([...Array.from({ length: LONG_CHAPTER_NEAR + 1 }, (_, i) => i), last]);
     caretIn(editor, last);
-    expect(near(editor)).toEqual(Array.from({ length: LONG_CHAPTER_NEAR + 1 }, (_, i) => last - LONG_CHAPTER_NEAR + i));
+    expect(near(editor)).toEqual([0, ...Array.from({ length: LONG_CHAPTER_NEAR + 1 }, (_, i) => last - LONG_CHAPTER_NEAR + i)]);
   });
 
   it("moves the window with the caret in the same transaction, also to a block far below", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
-    caretIn(editor, 5);
+    viewportIs(editor, { lo: 0, hi: 0 });
+    caretIn(editor, 20);
     caretIn(editor, 240);
     expect(near(editor)).toContain(240);
-    expect(near(editor)).not.toContain(5);
+    expect(near(editor)).not.toContain(20);
   });
 
   it("keeps the window through typing and redraws it after Enter", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 0, hi: 0 });
     caretIn(editor, 100);
     const before = near(editor);
     editor.view.dispatch(editor.state.tr.insertText("abc"));
@@ -95,6 +106,28 @@ describe("LongChapterWindow", () => {
     expect(near(editor)).toContain(101 + LONG_CHAPTER_NEAR);
     expect(near(editor)).not.toContain(101 + LONG_CHAPTER_NEAR + 1);
     expect(near(editor)).not.toContain(96);
+  });
+
+  it("realizes everything until the observer reports, then the blocks of the viewport, clipped to the document", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    const count = editor.state.doc.childCount;
+    expect(near(editor)).toHaveLength(count);
+    viewportIs(editor, { lo: 150, hi: 160 });
+    expect(near(editor)).toEqual([0, 1, 2, 3, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, count - 1]); // the caret is in block 0
+    viewportIs(editor, { lo: count - 2, hi: count + 40 });
+    expect(near(editor)).toContain(count - 2);
+    viewportIs(editor, null);
+    expect(near(editor)).toHaveLength(count);
+  });
+
+  it("isRealized: a short document is always realized, a long one by caret, ends and viewport", () => {
+    expect(isRealized(LONG_CHAPTER_MIN_BLOCKS - 1, 5, 100, { lo: 0, hi: 0 })).toBe(true);
+    expect(isRealized(300, 50, 100, { lo: 0, hi: 0 })).toBe(false);
+    expect(isRealized(300, 50, 100, null)).toBe(true);
+    expect(isRealized(300, 103, 100, { lo: 0, hi: 0 })).toBe(true);
+    expect(isRealized(300, 104, 100, { lo: 0, hi: 0 })).toBe(false);
+    expect(isRealized(300, 299, 100, { lo: 0, hi: 0 })).toBe(true);
+    expect(isRealized(300, 200, 100, { lo: 190, hi: 210 })).toBe(true);
   });
 
   it("changes neither the document nor the text", () => {

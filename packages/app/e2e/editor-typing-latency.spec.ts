@@ -49,6 +49,10 @@ const PAUSE_MS = 900;
 const PASTED_PARAGRAPHS = 200;
 const ATTACHMENT = "00000000-0000-4000-8000-0000000000a1";
 
+// ED-DJELOMICNO-CRTANJE: in a long chapter a paragraph far from the screen is an empty placeholder box until it is drawn
+// (long-chapter-window.ts), so a paragraph is counted as either; the numbers the specs expect are the same.
+const PARAGRAPHS_OR_PLACEHOLDERS = "p, .long-chapter-placeholder";
+
 const nid = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}` as NodeId;
 
 /** Invented text: one heading and `paragraphCount` paragraphs of 30 words (500 give about 15 000 words). */
@@ -121,11 +125,12 @@ async function openLongDocument(page: Page, commits: { at: number; length: numbe
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 30_000 });
   await skipGuide(page);
-  await expect.poll(() => editor.locator("p").count(), { timeout: 30_000 }).toBeGreaterThan(paragraphs / 2);
-  const words = await editor.evaluate((el) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length);
+  await expect.poll(() => editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).count(), { timeout: 30_000 }).toBeGreaterThan(paragraphs / 2);
+  // A placeholder (a paragraph far from the screen, once the window has settled) stands for one paragraph of WORDS_PER_PARAGRAPH words.
+  const words = await editor.evaluate((el, perParagraph) => (el.textContent ?? "").split(/\s+/).filter(Boolean).length + el.querySelectorAll(".long-chapter-placeholder").length * perParagraph, WORDS_PER_PARAGRAPH);
   expect(words).toBeGreaterThan(paragraphs * WORDS_PER_PARAGRAPH * 0.93);
   // Typing in the middle of a long document is the typical case.
-  await editor.locator("p").nth(Math.floor(paragraphs / 2)).click();
+  await editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).nth(Math.floor(paragraphs / 2)).click();
   await page.keyboard.press("End");
   // Let the open settle (the first journal writes of the session) so that it is not counted.
   await page.waitForTimeout(2500);
@@ -262,7 +267,7 @@ test("a large paste into a document of about 15 000 words stays within the long-
   test.setTimeout(180_000);
   const commits: { at: number; length: number }[] = [];
   const { editor, words } = await openLongDocument(page, commits);
-  const before = await editor.locator("p").count();
+  const before = await editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).count();
   await startProbe(page);
 
   // A synthetic paste event carries its own clipboard data, so it does not depend on clipboard permissions in headless mode.
@@ -275,7 +280,7 @@ test("a large paste into a document of about 15 000 words stays within the long-
     data.setData("text/plain", pasted.replace(/<[^>]+>/g, "\n"));
     el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
   }, html);
-  await expect.poll(() => editor.locator("p").count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(before + PASTED_PARAGRAPHS - 1);
+  await expect.poll(() => editor.locator(PARAGRAPHS_OR_PLACEHOLDERS).count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(before + PASTED_PARAGRAPHS - 1);
   const shown = await pageNow(page);
   await expect.poll(() => commits.length, { timeout: 30_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(1500);
