@@ -5,7 +5,7 @@ export const n13Messages = {
   lead: (task: string | null, course: string | null, due: string | null): string => {
     const head = [task === null ? null : `Zadatak „${task}”`, course].filter((p) => p !== null).join(", ");
     const head2 = due === null ? head : head === "" ? `Rok ${due}` : `${head}, rok ${due}`;
-    return `${head2 === "" ? "" : `${head2}. `}Produljenje pokrećete samo Vi; student ga ne traži kroz Ducturu.`;
+    return `${head2 === "" ? "" : `${head2}. `}Produljenje bilježite Vi, a student ga može i zatražiti; takve zahtjeve ovdje odobravate ili odbijate.`;
   },
   loading: "Učitavanje rokova…",
   // NZ-2 (Daniel, NF-4 odluka 5): extension also for an assignment whose deadline has passed.
@@ -73,4 +73,41 @@ export const n13Messages = {
   invalid: "Produljenje nije zabilježeno. Provjerite da je novi rok kasniji od roka koji sada vrijedi i da razlog odgovara izboru.",
   notFound: "Zadatak ili student više nisu dostupni.",
   unknown: "Nije poznato je li produljenje zabilježeno. Osvježite stranicu prije novog pokušaja.",
+  // NF-S-PRODULJ-NAST-WEB: the inbox of the students' requests (no count per student, no order by any figure).
+  requests: {
+    title: "Zahtjevi studenata",
+    lead: "Student može zatražiti produljenje roka ili predaju nakon roka. Odobrenje vrijedi do predloženog datuma; razlog i odgovor vidite samo Vi i taj student.",
+    loading: "Učitavanje zahtjeva…",
+    unavailable: "Zahtjevi studenata trenutačno nisu dostupni. Pokušajte ponovno.",
+    empty: "Nema otvorenih zahtjeva.",
+    open: (n: number): string => `Otvorenih zahtjeva: ${n}`,
+    kindExtension: "produljenje roka",
+    kindLate: "predaja nakon roka",
+    proposed: "Predloženi datum",
+    proposedHint: "Odobrenjem se bilježi baš taj datum. Za drugi datum odbijte zahtjev uz odgovor i zabilježite produljenje u obrascu niže.",
+    askedAt: "zatraženo",
+    reasonOf: "Razlog studenta",
+    approveReason: "Razlog odobrenja",
+    approveReasonPlaceholder: "Odaberite razlog",
+    response: "Odgovor studentu (neobavezno)",
+    responseHint: "Najviše 500 znakova. Student ga vidi uz odluku.",
+    approve: "Odobri",
+    decline: "Odbij",
+    deciding: "Bilježi se…",
+    needReason: "Za odobrenje odaberite razlog.",
+    tooLong: "Odgovor smije imati najviše 500 znakova.",
+    approved: "Zahtjev je odobren.",
+    approvedRest: "Produljenje je zabilježeno i vidi se u popisu niže; student vidi novi rok.",
+    approvedLate: "Zahtjev je odobren.",
+    approvedLateRest: "Iznimka za predaju nakon roka je zabilježena i vidi se u popisu niže.",
+    declined: "Zahtjev je odbijen.",
+    declinedRest: "Student vidi odluku i Vaš odgovor, ako ste ga napisali.",
+    alreadyDecided: "Zahtjev je u međuvremenu riješen.",
+    alreadyDecidedRest: "Popis je osvježen.",
+    refused: "Odluka nije zabilježena.",
+    refusedRest: "Predloženi datum više nije kasniji od roka koji sada vrijedi ili odgovor nije ispravan. Zahtjev je i dalje otvoren.",
+    notFound: "Zadatak ili zahtjev više nisu dostupni.",
+    unknown: "Nije poznato je li odluka zabilježena. Osvježite stranicu prije novog pokušaja.",
+    decideRow: (who: string): string => `Odluka o zahtjevu: ${who}`,
+  },
 } as const;
