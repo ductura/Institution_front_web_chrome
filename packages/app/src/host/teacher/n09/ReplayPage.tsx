@@ -38,16 +38,14 @@ function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
   nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>;
   origins: ReadonlyMap<string, readonly Origin[] | null>; pasteNow: boolean; sources: readonly unknown[];
 }) {
-  // Nothing is dimmed at the start of the record, nor when no paragraph of this text was touched.
-  const anyTouched = nodes.some((node) => touched.has(node.id));
+  // As in the replay prototype, no paragraph steps back; the touched one is marked for assistive technology only.
   const block = (node: DocumentNodeV3) => (
     <SheetBlock key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
-      focus={!anyTouched ? "off" : touched.has(node.id) ? "on" : "dim"} />
+      focus={touched.has(node.id) ? "on" : "off"} />
   );
   return (
     <SheetFrame>
-      {[...origins.values()].some((o) => o?.includes("pasted")) && <p className={`${replayStyles.meta} ${styles.sheetNote}`}>{m.sheetPasteNote}</p>}
-      <div className={`manuscript ${replayStyles.text}`} role="document" aria-label={t.sheetLabel}>
+      <div className={`manuscript ${replayStyles.text} ${styles.sheet}`} role="document" aria-label={t.sheetLabel}>
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
         {blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul key={run.items[0]!.id}>{run.items.map(block)}</ul>
           : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map(block)}</blockquote> : block(run.node))}

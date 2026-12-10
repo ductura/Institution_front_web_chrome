@@ -14,9 +14,10 @@ type Focus = "on" | "dim" | "off";
 type Shown = Exclude<SheetPiece, { kind: "caret" }>;
 
 // Pasted text inside a run of typing is outlined only when the shown change is itself the paste; otherwise it keeps its wash.
+// The colours are the replay prototype's: a warm wash for pasted text, a blue strike for what was taken out, typed text plain.
 const pieceClass = (p: Shown, pasteNow: boolean): string | undefined => {
-  if (p.kind === "removed") return replayStyles.removed;
-  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${replayStyles.inserted} ${styles.pasteNow}` : replayStyles.inserted;
+  if (p.kind === "removed") return styles.gone;
+  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${styles.pasted} ${styles.pasteNow}` : styles.typed;
   return p.pasted ? styles.pasted : undefined;
 };
 const pieceTag = (p: Shown, pasteNow: boolean) =>

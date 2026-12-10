@@ -77,7 +77,8 @@ describe("N09Player sheet", () => {
     act(() => marks(host)[0]!.click());
     expect(host.querySelector("[role=document] ins[data-origin=pasted]")?.textContent).toBe(PASTED);
     expect(host.querySelectorAll("[role=document] [aria-hidden=true]").length).toBe(1);
-    expect(host.textContent).toContain(m.sheetPasteNote);
+    // The legend under the track says what the warm wash means (the prototype's legend, in place of a note on the sheet).
+    expect(host.textContent).toContain(m.legendPaste);
 
     press(host.querySelector("[role=group]")!, "End");
     expect(host.querySelector("[role=document] ins[data-origin=pasted]")).toBeNull();
