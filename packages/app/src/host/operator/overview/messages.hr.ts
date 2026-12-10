@@ -27,4 +27,5 @@ export const overviewMessages = {
   /** The label the operator home's navigation has had since NF-O-STRANICE-PRAVA. */
   links: "Druge stranice mrežnog inženjera",
   securityKey: "Sigurnosni ključ",
+  topologyLink: "Topologija sustava",
 } as const;
