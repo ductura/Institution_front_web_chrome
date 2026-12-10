@@ -13,6 +13,8 @@
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { Card, PageFrame } from "@ductura/ui";
+
 import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf, editorWorkRead } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
@@ -92,13 +94,12 @@ function Denied({ base }: { base: string }) {
   return <div className="page"><StudentDenied base={base} /></div>;
 }
 
-function Page({ title, back, children }: { title: string; back: ReactNode; children: ReactNode }) {
+/** The shared student frame: centred title, the way back above it, the content in cards. */
+function Page({ title, back, children }: { title: string; back: { href: string; label: string } | null; children: ReactNode }) {
   return (
-    <div className="page access-log">
-      <h1>{title}</h1>
-      {back}
-      {children}
-    </div>
+    <section className="page access-log" data-role="student">
+      <PageFrame title={title} back={back ?? undefined}>{children}</PageFrame>
+    </section>
   );
 }
 
@@ -127,21 +128,21 @@ export function AccessLogPage({ assignmentId: raw, cursor }: { assignmentId: str
   const here = id === null ? "" : appHref(base, `${workPath(id)}/dnevnik-pristupa`);
   if (log?.kind === "signedOut") goToSignIn(here);
   if (log?.kind === "notFound") notFound();
-  const back = id === null ? null : <p><a href={appHref(base, workPath(id))}>{t.accessLog.backToWork}</a></p>;
+  const back = id === null ? null : { href: appHref(base, workPath(id)), label: t.accessLog.backToWork };
 
   let body: ReactNode;
   if (work === null || (work.kind === "document" && (log === null || log.kind === "signedOut"))) {
-    body = <p role="status">{t.accessLog.loading}</p>;
+    body = <Card level={2} title={t.accessLog.cardTitle}><p role="status">{t.accessLog.loading}</p></Card>;
   } else if (work.kind === "invalid") {
-    body = <p role="status">{t.accessLog.invalid}</p>;
+    body = <Card level={2} title={t.accessLog.cardTitle}><p role="status">{t.accessLog.invalid}</p></Card>;
   } else if (work.kind === "notStarted") {
-    body = <p className="access-log__note" role="status">{t.accessLog.notStarted}</p>;
+    body = <Card level={2} title={t.accessLog.cardTitle}><p className="access-log__note" role="status">{t.accessLog.notStarted}</p></Card>;
   } else if (work.kind !== "document" || log?.kind !== "ok") {
-    body = <AccessLogUnavailable retryHref={pageHref(here, cursor)} />;
+    body = <Card level={2} title={t.accessLog.cardTitle}><AccessLogUnavailable retryHref={pageHref(here, cursor)} /></Card>;
   } else {
     body = (
       <>
-        <p className="access-log__note">{t.accessLog.note}</p>
+        <Card level={2} title={t.accessLog.cardTitle}><p className="access-log__note">{t.accessLog.note}</p></Card>
         <AccessLogDays days={log.days} olderHref={log.next === null ? null : pageHref(here, log.next)}
           newestHref={cursor === null ? null : here} />
       </>
@@ -177,19 +178,19 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;
   const id = assignmentIdOf(raw);
-  const back = id === null ? null : <p><a href={appHref(base, workPath(id))}>{t.replay.backToWork}</a></p>;
+  const back = id === null ? null : { href: appHref(base, workPath(id)), label: t.replay.backToWork };
 
   let body: ReactNode;
   if (work === null || (work.kind === "document" && session === undefined)) {
-    body = <p role="status">{hostText.loading}</p>;
+    body = <Card level={2} title={t.replay.cardTitle}><p role="status">{hostText.loading}</p></Card>;
   } else if (work.kind === "invalid") {
-    body = <p role="status">{t.replay.invalid}</p>;
+    body = <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.invalid}</p></Card>;
   } else if (work.kind === "notStarted") {
-    body = <p role="status">{t.replay.notStarted}</p>;
+    body = <Card level={2} title={t.replay.cardTitle}><p role="status">{t.replay.notStarted}</p></Card>;
   } else if (work.kind !== "document") {
-    body = <><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></>;
+    body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
     body = <ReplayView documentId={work.documentId} session={session ?? null} student />;
   }
-  return <div className="page"><h1>{t.replay.titleStudent}</h1>{back}{body}</div>;
+  return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;
 }

@@ -10,7 +10,7 @@ import { signInDecision, type SignInState } from "@/components/shell/sign-in-sta
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: `${t.prijava.title} · ${t.app.name}` };
+export const metadata = { title: `${t.prijava.title}, ${t.app.name}` };
 
 const NOTICES: Readonly<Record<Exclude<SignInState, "signIn" | "noRole">, { title: string; body: string; alert?: boolean }>> = {
   signedOut: { title: t.signInState.signedOutTitle, body: t.signInState.signedOutBody },

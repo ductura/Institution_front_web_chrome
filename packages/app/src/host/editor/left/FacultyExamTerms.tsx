@@ -6,27 +6,31 @@ import { useEffect, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { MESSAGES, readExamTerms, termLine, type ExamTerm, type ExamTerms, type ExamTermsCall, type Lang } from "./faculty-exam-terms";
+import rows from "./Deadlines.module.css";
 import styles from "./Left.module.css";
 
 function Term({ term, lang }: { term: ExamTerm; lang: Lang }) {
   const t = MESSAGES[lang];
   return (
     <li data-exam-term={term.state}>
-      <p>
-        <strong>{termLine(term, lang)}</strong>
-        {", "}{term.state === "current" ? t.current : t.upcoming}
-        {term.kind !== null && <>, {t.kind[term.kind]}</>}
-        {", "}<a href={term.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(term.name)}>{t.source}</a>
+      {/* ED-PANEL-ROKOVI: the name on its own line; state, kind and the source link on the line under it. */}
+      <p className={rows.name}>{termLine(term, lang)}</p>
+      <p className={rows.meta}>
+        <span>{term.state === "current" ? t.current : t.upcoming}{term.kind !== null && <>, {t.kind[term.kind]}</>}</span>
+        <a href={term.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(term.name)}>{t.source}</a>
       </p>
-      {term.scopeNote !== null && <p className={styles.muted}>{term.scopeNote}</p>}
+      {term.scopeNote !== null && <p className={rows.note}>{term.scopeNote}</p>}
       {term.writtenWindows.length > 0 && (
         <>
-          <p className={styles.muted}>{t.written}</p>
+          <h4 className={rows.sub}>{t.written}</h4>
           <ul className={styles.list}>
             {term.writtenWindows.map((w) => (
               <li key={`${w.startsOn}:${w.name}`} data-written-window={w.state}>
-                {termLine(w, lang)}, {w.state === "current" ? t.current : t.upcoming}, <a href={w.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(w.name)}>{t.source}</a>
-                {w.scopeNote !== null && <span className={styles.muted}>, {w.scopeNote}</span>}
+                <span>{termLine(w, lang)}</span>
+                <span className={rows.meta}>
+                  <span>{w.state === "current" ? t.current : t.upcoming}{w.scopeNote !== null && <>, {w.scopeNote}</>}</span>
+                  <a href={w.sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={t.sourceOf(w.name)}>{t.source}</a>
+                </span>
               </li>
             ))}
           </ul>

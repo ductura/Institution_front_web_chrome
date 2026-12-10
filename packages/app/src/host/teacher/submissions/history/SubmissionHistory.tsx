@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, TaskCard, TaskCardList } from "@ductura/ui";
+import { Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
 
 import type { HistoryCall, HistoryEvent, HistoryRead } from "./contract";
 import { readSubmissionHistory } from "./contract";
@@ -31,16 +31,11 @@ export default function SubmissionHistory(
   }, [call, assignmentId, studentId, key, attempt]);
 
   if (read !== null && read.kind !== "ready") {
-    return (
-      <div>
-        <p role="alert">{failureMessage(read)}</p>
-        <Button tone="quiet" onClick={() => { setState(null); setAttempt((n) => n + 1); }}>{t.retry}</Button>
-      </div>
-    );
+    return <PageState kind="error" text={failureMessage(read)} retryLabel={t.retry} onRetry={() => { setState(null); setAttempt((n) => n + 1); }} />;
   }
   return (
-    <section aria-labelledby="submission-history-h" className={styles.history}>
-      <h2 id="submission-history-h">{t.title}</h2>
+    <Card level={2} title={t.title}>
+      <div className={styles.history}>
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>
           : (
@@ -52,6 +47,7 @@ export default function SubmissionHistory(
               ))}
             </TaskCardList>
           )}
-    </section>
+      </div>
+    </Card>
   );
 }

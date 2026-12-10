@@ -61,16 +61,6 @@
   color: var(--ink-2);
 }
 
-.openMark {
-  display: inline-block;
-  margin-top: 2px;
-  padding: 1px 6px;
-  border: 1px dashed var(--rule);
-  border-radius: 4px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-}
-
 .tableWrap {
   overflow-x: auto;
 }
@@ -128,9 +118,16 @@
     padding: 20px 16px 40px;
   }
 
-  .openMark,
   .meta,
   .table {
     font-size: 13px;
+  }
+}
+
+/* The same plain ground as the signed-in app (SideShell, Daniel 3. 12.): no gold and blue light fields behind
+   the page from tablet width up, as on /pristupacnost. */
+@media (min-width: 768px) {
+  :global(body):has(.page) {
+    --ambient: linear-gradient(transparent, transparent);
   }
 }

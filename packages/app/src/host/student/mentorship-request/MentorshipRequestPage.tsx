@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Button, Card, RouteLoading, Select, Tag } from "@ductura/ui";
+import { Button, Card, PageFrame, RouteLoading, Select, Tag } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
 import {
@@ -131,8 +131,8 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
                 </Tag>
                 <br />
                 <span>
-                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)} · {t.sentOn.replace("{date}", formatDateHr(request.requestedAt))}
-                  {request.endedAt === null ? "" : ` · ${t.decidedOn.replace("{date}", formatDateHr(request.endedAt))}`}
+                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}, {t.sentOn.replace("{date}", formatDateHr(request.requestedAt))}
+                  {request.endedAt === null ? "" : `, ${t.decidedOn.replace("{date}", formatDateHr(request.endedAt))}`}
                 </span>
                 {canRetarget(request) && (
                   <>
@@ -194,12 +194,8 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   );
 
   return (
-    <div className="page">
-      <p><a href={appHref(base, "/zadaci")}><span aria-hidden="true">← </span>{t.back}</a></p>
-      <header>
-        <h1>{t.title}</h1>
-        <p>{t.lead}</p>
-      </header>
+    <section className="page" data-role="student">
+      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
       {mine}
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.formTitle}>
@@ -207,7 +203,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
           {candidates !== null && candidates.kind === "nepoznato" && <p role="alert">{t.candidatesUnavailable}</p>}
           {candidates !== null && candidates.kind === "ready" && candidates.candidates.length === 0 && <p>{t.noCandidates}</p>}
           <Select label={t.fieldTeacher} value={teacherId}
-            options={[{ value: "", label: t.fieldTeacherPlaceholder }, ...(candidates?.kind === "ready" ? candidates.candidates.map((c) => ({ value: c.teacherId, label: [nameText(c.name) ?? t.teacherUnnamed, c.department].filter((x) => x !== null).join(" · ") })) : [])]}
+            options={[{ value: "", label: t.fieldTeacherPlaceholder }, ...(candidates?.kind === "ready" ? candidates.candidates.map((c) => ({ value: c.teacherId, label: [nameText(c.name) ?? t.teacherUnnamed, c.department].filter((x) => x !== null).join(", ") })) : [])]}
             onChange={(event) => setTeacherId(event.target.value)} />
           <Select label={t.fieldType} value={workType} options={WORK_TYPES.map((value) => ({ value, label: t.workTypes[value] }))}
             onChange={(event) => setWorkType(event.target.value as MentorshipWorkType)} />
@@ -225,6 +221,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
         <KeyDates key={o.mentorshipId} mentorshipId={o.mentorshipId} port={datesPort}
           title={keyDatesMessages.forMentor(nameText(o.mentorName) ?? t.teacherUnnamed)} />
       ))}
-    </div>
+      </PageFrame>
+    </section>
   );
 }

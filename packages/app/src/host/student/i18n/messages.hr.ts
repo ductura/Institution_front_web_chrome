@@ -167,6 +167,8 @@ export const studentHostHr = {
   },
   replay: {
     titleStudent: "Reprodukcija Vašeg rada",
+    /** The card under the page title (the page title and a card title must not read the same). */
+    cardTitle: "Reprodukcija",
     unavailable: "Reprodukcija se trenutačno ne može učitati.",
     unavailableStudent: "Rad i dalje možete pisati i predati.",
     notStarted: "Rad još nije započet, pa nema reprodukcije.",
@@ -175,6 +177,8 @@ export const studentHostHr = {
   },
   accessLog: {
     title: "Tko je otvorio Vaš rad",
+    /** The card under the page title (the page title and a card title must not read the same). */
+    cardTitle: "Dnevnik pristupa",
     backToWork: "Natrag na rad",
     note: "Ovdje vidite tko je i kada otvorio Vaš rad i što je otvoreno. Vrijeme je zaokruženo na 5 minuta.",
     loading: "Učitavam dnevnik pristupa.",

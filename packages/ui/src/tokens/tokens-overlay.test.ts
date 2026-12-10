@@ -55,3 +55,31 @@ describe("tokens.css: the published entry point over the ported globals.css", ()
     expect(GLOBALS).not.toMatch(/--danger:|--color-error:/);
   });
 });
+
+describe("tokens.css: the focus ring is a thin neutral line (no gold frame)", () => {
+  it("takes the ring colour from ink-2 at 2 px width and 2 px offset", () => {
+    const root = rule(OVERLAY, ":root");
+    expect(token(root, "--focus-ring")).toBe("var(--ink-2)");
+    expect(token(root, "--focus-width")).toBe("2px");
+    expect(token(root, "--focus-offset")).toBe("2px");
+    expect(OVERLAY).toMatch(/:focus-visible \{\s*outline: var\(--focus-width\) solid var\(--focus-ring\);/);
+    expect(OVERLAY).not.toMatch(/:focus-visible \{\s*outline:[^;]*var\(--accent\)/);
+  });
+
+  it("keeps a thin neutral focus line on the writing surface, never gold", () => {
+    expect(OVERLAY).toMatch(/\.editor-surface \.ProseMirror:focus-visible \{\s*outline: var\(--focus-width\) solid var\(--focus-ring\);/);
+  });
+
+  it("keeps the ring colour (ink-2) at 3:1 on its surfaces in the dark and the light theme", () => {
+    const themes = [
+      [rule(GLOBALS, ":root")],
+      [rule(GLOBALS, ':root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))')],
+    ];
+    for (const [block] of themes) {
+      const ink2 = token(block!, "--ink-2");
+      for (const surface of ["--ground", "--chrome", "--card"]) {
+        expect(contrast(ink2, token(block!, surface)), `${surface}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+});

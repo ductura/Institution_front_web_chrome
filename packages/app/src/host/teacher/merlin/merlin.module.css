@@ -1,9 +1,3 @@
-/* The whole screen in one centred column inside the shell's .page, so the eye reads down one line. */
-.column { display: flex; flex-direction: column; gap: 24px; inline-size: 100%; max-inline-size: 680px; margin-inline: auto; }
-/* prototype.css lifts the width of every child of the shell's .page ("[data-shell-role] .page > *"); this column keeps its own. */
-:global([data-shell-role] .page) > .column { max-inline-size: 680px; }
-.column > * { min-inline-size: 0; }
-
 /* The roster cards fill the card's width; the column above already keeps them narrow. */
 .cards { inline-size: 100%; }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { memo, useEffect, useRef, type ReactNode } from "react";
 
 import { pluralHr } from "../../../../../../src/lib/i18n/hr";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
@@ -42,7 +42,13 @@ const countWords = (s: string) => {
 const GOAL = 150;
 const VERSIONS = 9;
 const OPENING_WORDS = countWords([t.essay.title, t.essay.byline, t.essay.chapter, t.essay.opening].join(" "));
-const SESSION_HEIGHTS = [0.77, 1, 0.89, 0.44];
+/** The goal bar's opening fill; Preview.module.css carries it as .goalStart, since an inline style breaks the CSP. */
+export const OPENING_GOAL_PERCENT = Math.min(100, (OPENING_WORDS / GOAL) * 100);
+// The positions on the timeline (0 to 1) are --x in Preview.module.css (.at0 to .at3).
+/* One source for the sessions figures: the day bars, their count and their sum all come from t.days. */
+const SESSION_MINUTES = t.days.reduce((a, d) => a + Number(d.minutes), 0);
+const SESSIONS_TOTAL = fill(t.sessionsTotal, { h: Math.floor(SESSION_MINUTES / 60), m: SESSION_MINUTES % 60 });
+const SESSIONS_COUNT = fill(t.statusSessions, { n: t.days.length });
 const TIMELINE = [0, 0.25, 0.75, 1];
 const BLOCK_TYPES = ["p", "h2", "h3", "h4", "blockquote"] as const;
 const TICK = "M3.5 8.5 6.5 11.5 12.5 4.5";
@@ -236,7 +242,7 @@ export const Preview = memo(function Preview() {
                   <span className={styles.mobileHide}>{GOAL}</span> {t.words}
                 </span>
                 <i className={styles.goalBar} aria-hidden="true">
-                  <i data-x="goal" style={{ width: `${Math.min(100, (OPENING_WORDS / GOAL) * 100)}%` }} />
+                  <i data-x="goal" className={styles.goalStart} />
                 </i>
               </span>
               <span className={`${styles.session} ${styles.mobileHide}`}>
@@ -394,14 +400,13 @@ export const Preview = memo(function Preview() {
                       <ClockIcon className={styles.icon} />
                       {t.sessions}
                     </span>{" "}
-                    <span>{t.sessionsTotal}</span>
+                    <span>{SESSIONS_TOTAL}</span>
                   </h4>
                   <div className={styles.sessions} data-x="sessions" aria-label={t.sessionsLabel}>
-                    {t.days.map((d, i) => (
+                    {t.days.map((d) => (
                       <div
                         key={d.day}
                         className={d.day === t.today ? styles.today : undefined}
-                        style={{ "--v": SESSION_HEIGHTS[i], "--n": i } as CSSProperties}
                         data-day={d.day}
                         role="button"
                         tabIndex={0}
@@ -426,8 +431,7 @@ export const Preview = memo(function Preview() {
                     {TIMELINE.map((x, i) => (
                       <i
                         key={x}
-                        className={i === TIMELINE.length - 1 ? `${styles.dot} ${styles.end}` : styles.dot}
-                        style={{ "--x": x } as CSSProperties}
+                        className={`${styles.dot} ${styles[`at${i}`]}${i === TIMELINE.length - 1 ? ` ${styles.end}` : ""}`}
                         title={t.timeline[i]}
                       />
                     ))}
@@ -449,7 +453,7 @@ export const Preview = memo(function Preview() {
                     </div>
                     <div>
                       <dt>{t.largestPaste}</dt>
-                      <dd data-x="largest">{fill(t.chars, { n: num(t.essay.pasted.length) })}</dd>
+                      <dd data-x="largest">{t.none}</dd>
                     </div>
                     <div>
                       <dt>{t.deletions}</dt>
@@ -477,7 +481,7 @@ export const Preview = memo(function Preview() {
               <span>
                 <b data-x="t-words">{num(OPENING_WORDS)}</b> {t.words}
               </span>
-              <span className={styles.mobileHide}>{t.statusSessions}</span>
+              <span className={styles.mobileHide}>{SESSIONS_COUNT}</span>
               <span className={styles.right}>{t.readOnly}</span>
             </div>
           </div>

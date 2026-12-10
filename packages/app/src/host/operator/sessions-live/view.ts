@@ -27,7 +27,7 @@ export function institutionChoice(scope: Scope, data: LiveSessionsData, wanted: 
   if (scope === "institution") return { locked: true, value: ALL, options: [{ value: ALL, label: t.ownInstitution }] };
   const options = [
     { value: ALL, label: t.allInstitutions },
-    ...data.byInstitution.map((entry) => ({ value: entry.institutionId, label: t.institutionOption.replace("{id}", entry.institutionId).replace("{count}", String(entry.sessions)) })),
+    ...data.byInstitution.map((entry, index) => ({ value: entry.institutionId, label: t.institutionOption.replace("{n}", String(index + 1)).replace("{count}", String(entry.sessions)) })),
   ];
   return { locked: false, value: options.some((option) => option.value === wanted) ? wanted : ALL, options };
 }
@@ -50,4 +50,27 @@ export function noMatchText(data: LiveSessionsData): string {
 /** What the live region says: only a total other than the one said before (nothing on the first read). */
 export function announcement(previous: number | null, total: number): string | null {
   return previous === null || previous === total ? null : t.announce.replace("{count}", String(total));
+}
+
+export type SessionRow = {
+  readonly key: string; readonly n: number; readonly role: LiveRole; readonly institution: string;
+  readonly issuedAt: string; readonly lastSeenAt: string; readonly duration: string;
+};
+
+/** "1 h 30 min" / "12 min" / "manje od minute" from the two instants; never negative. */
+export function durationText(from: string, to: string): string {
+  const minutes = Math.max(0, Math.floor((new Date(to).getTime() - new Date(from).getTime()) / 60000));
+  if (minutes < 1) return t.lessThanMinute;
+  const hours = Math.floor(minutes / 60);
+  return hours === 0 ? `${minutes} min` : `${hours} h ${minutes % 60} min`;
+}
+
+/** Rows without internal ids: a running number and the institution's number among those with a live session. */
+export function sessionRows(sessions: readonly LiveSession[], data: LiveSessionsData): SessionRow[] {
+  const order = new Map(data.byInstitution.map((entry, index) => [entry.institutionId, index + 1]));
+  return sessions.map((s, index) => ({
+    key: s.sessionId, n: index + 1, role: s.role,
+    institution: t.institutionName.replace("{n}", String(order.get(s.institutionId) ?? "?")),
+    issuedAt: s.issuedAt, lastSeenAt: s.lastSeenAt, duration: durationText(s.issuedAt, s.lastSeenAt),
+  }));
 }

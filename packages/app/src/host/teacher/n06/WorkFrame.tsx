@@ -10,7 +10,6 @@ import ProcessTimeline from "./ProcessTimeline";
 import StatusBar from "./StatusBar";
 import type { OutlineEntry } from "./outline-model";
 import WorkOutline from "./WorkOutline";
-import WorkFacts from "./WorkFacts";
 import { RevisionSection } from "../revision";
 import styles from "./frame.module.css";
 import { appHref } from "@/components/shell/nav";
@@ -27,9 +26,11 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, summary = null, words = null, outline = [] }: {
+export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [] }: {
   documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
   text: ReactNode; aside: ReactNode;
+  /** The long explanatory cards (summary, origin map, record limits, sources): under the text on a wide screen, after the aside on a narrow one. */
+  below?: ReactNode;
   /** PRIKAZ-RADA-WEB: the process summary the page already reads, for the facts column and the bottom bar. */
   summary?: SummaryOutcome | null; words?: number | null;
   /** PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada". */
@@ -59,7 +60,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
 
   const workPath = liveWorkHref(documentId) ?? "";
   const backHref = appHref(base, "/nastavnik");
-  const layout = (inner: ReactNode) => <div className={styles.two}>{inner}</div>;
+  const layout = (inner: ReactNode) => <div className={styles.two}>{inner}{below !== null && <div className={styles.below}>{below}</div>}</div>;
   const sheet = (
     <div className={styles.sheet}>
       <p className={styles.seal}><LockIcon className={styles.sealIcon} />{text.readOnly}</p>
@@ -116,17 +117,14 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
           )}
           {!started ? <p className="note">{text.notStarted}</p> : <>
-            <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)} />
+            {/* Daniel 9. 12.: the figures and the share only; the curve, the sessions, the facts and the origin map are on "Sažetak procesa". */}
+            <div id="sazetak-procesa">
+              <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
+                summaryHref={appHref(base, `${workPath}/sazetak`)} />
+            </div>
             {layout(<>
               <div className={styles.main}>{sheet}</div>
-              <aside className={styles.aside} id="sazetak-procesa">
-                <section className={styles.factsCard} aria-label={text.factsLabel}>
-                  <WorkFacts documentId={documentId} current={current} summary={summary} submittedAt={submitted?.submittedAt ?? null}
-                    replayHref={appHref(base, `${workPath}/reprodukcija`)}
-                    compareHref={isSubmitted(facts) ? appHref(base, `${workPath}/usporedba`) : null} />
-                </section>
-                {aside}
-              </aside>
+              <aside className={styles.aside}>{aside}</aside>
             </>)}
             <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />
           </>}

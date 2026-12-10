@@ -17,6 +17,32 @@ import { layoutPrefsHr as words } from "./messages.hr";
 const WIDTHS = ["narrow", "medium", "wide"] as const satisfies readonly PanelSize[];
 type Width = (typeof WIDTHS)[number];
 
+/** ED-DIZ (panel): one choice of a few as one segmented track, the chosen one raised (as the chapter's state). */
+function Choices<T extends string>({ legend, options, chosen, label, onPick }: {
+  legend: string; options: readonly T[]; chosen: string; label: (option: T) => string; onPick: (option: T) => void;
+}) {
+  return <fieldset className={styles.choiceSet}>
+    <legend>{legend}</legend>
+    <div className={styles.seg}>
+      {options.map((option) => <button key={option} type="button" data-bare="" aria-pressed={option === chosen} onClick={() => onPick(option)}>
+        {label(option)}
+      </button>)}
+    </div>
+  </fieldset>;
+}
+
+/** One row of an ordered list: its checkbox, then the small ↑ ↓. */
+function OrderRow({ label, checked, disabled, hint, first, last, onShown, onMove }: {
+  label: string; checked: boolean; disabled?: boolean; hint?: string; first: boolean; last: boolean;
+  onShown: (shown: boolean) => void; onMove: (by: -1 | 1) => void;
+}) {
+  return <div className={styles.partRow}>
+    <Checkbox label={label} checked={checked} disabled={disabled} hint={hint} onChange={(event) => onShown(event.currentTarget.checked)} />
+    <button type="button" data-bare="" aria-label={t.moveUp(label)} title={t.moveUp(label)} disabled={first} onClick={() => onMove(-1)}><span aria-hidden="true">↑</span></button>
+    <button type="button" data-bare="" aria-label={t.moveDown(label)} title={t.moveDown(label)} disabled={last} onClick={() => onMove(1)}><span aria-hidden="true">↓</span></button>
+  </div>;
+}
+
 export function PanelSettings({ side, value, onChange, width, onWidth }: {
   side: Side;
   value: LayoutPreferences[Side];
@@ -28,6 +54,9 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
   const [open, setOpen] = useState(false);
   const title = t.customize[side];
   const labels = t.variants[side];
+  const density = <Choices legend={t.density} options={["airy", "dense"] as const} chosen={value.dense === true ? "dense" : "airy"}
+    label={(d) => t.densities[d]} onPick={(d) => { const next = { ...value }; if (d === "dense") next.dense = true; else delete next.dense; onChange(next); }} />;
+  const widths = width && onWidth ? <Choices legend={t.width} options={WIDTHS} chosen={width} label={(size) => t.widths[size]} onPick={onWidth} /> : null;
 
   return <>
     <Button tone="quiet" aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}>
@@ -45,90 +74,56 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
         }}>{t.reset}</Button>
         <Button onClick={() => setOpen(false)}>{t.done}</Button>
       </>}>
-        <p className={styles.settingsNote}>{t.settingsNotes[side]}</p>
-        <fieldset className={styles.layoutChoices}>
-          <legend>{t.layout}</legend>
-          {LAYOUTS.map((layout) => <Button key={layout} tone="quiet" aria-pressed={layout === value.layout}
-            onClick={() => onChange({ ...value, layout })}>
-            <strong>{labels[layout]}</strong><span>{t.descriptions[side][layout]}</span>
-          </Button>)}
-        </fieldset>
-        <fieldset className={styles.mobileChoices}>
-          <legend>{t.mobile}</legend>
-          {(side === "left" ? ["same", "c", "a", "b"] as const : ["same", ...LAYOUTS] as const).map((mobile) => <Button key={mobile} tone="quiet"
-            aria-pressed={mobile === value.mobile} onClick={() => onChange({ ...value, mobile })}>
-            {mobile === "same" ? words.same : side === "right" ? t.mobileRight[mobile] : labels[mobile]}
-          </Button>)}
-        </fieldset>
-        {side === "right" && <fieldset className={styles.mobileChoices}>
-          <legend>{t.listScope}</legend>
-          {LIST_SCOPES.map((scope) => <Button key={scope} tone="quiet" aria-pressed={scope === (value.scope ?? "chapter")}
-            onClick={() => onChange(withScope(value, scope))}>
-            {t.listScopes[scope]}
-          </Button>)}
-        </fieldset>}
-        {side === "right" && <fieldset className={styles.mobileChoices}>
-          <legend>{t.groupParts}</legend>
-          {groupOrder(value).map((group, index, order) => {
-            const locked = group === ALWAYS_SHOWN_GROUP;
-            const shown = locked || !(value.hideGroups?.includes(group) ?? false);
-            const label = group === "work" ? t.workFull : t.groups[group];
-            return <div key={group} className={styles.partRow}>
-              <Checkbox label={label} checked={shown} disabled={locked || (shown && visibleGroups(value).length === 1)}
-                hint={locked ? t.groupAlwaysShown : undefined}
-                onChange={(event) => onChange(withGroupShown(value, group, event.currentTarget.checked))} />
-              <Button tone="quiet" aria-label={t.moveUp(label)} title={t.moveUp(label)} disabled={index === 0}
-                onClick={() => onChange(withGroupMoved(value, group, -1))}><span aria-hidden="true">↑</span></Button>
-              <Button tone="quiet" aria-label={t.moveDown(label)} title={t.moveDown(label)} disabled={index === order.length - 1}
-                onClick={() => onChange(withGroupMoved(value, group, 1))}><span aria-hidden="true">↓</span></Button>
-            </div>;
-          })}
-        </fieldset>}
-        {side === "right" && <fieldset className={styles.mobileChoices}>
-            <legend>{t.density}</legend>
-            {([false, true] as const).map((dense) => <Button key={String(dense)} tone="quiet"
-              aria-pressed={dense === (value.dense === true)}
-              onClick={() => { const next = { ...value }; if (dense) next.dense = true; else delete next.dense; onChange(next); }}>
-              {dense ? t.densities.dense : t.densities.airy}
-            </Button>)}
+        <div className={styles.settings} data-panel-settings="">
+          <p className={styles.settingsNote}>{t.settingsNotes[side]}</p>
+          <fieldset className={styles.layoutChoices}>
+            <legend>{t.layout}</legend>
+            <div className={styles.layoutCards}>
+              {LAYOUTS.map((layout) => <button key={layout} type="button" data-bare="" aria-pressed={layout === value.layout}
+                onClick={() => onChange({ ...value, layout })}>
+                <strong>{labels[layout]}</strong><span>{t.descriptions[side][layout]}</span>
+              </button>)}
+            </div>
+          </fieldset>
+          {side === "left"
+            ? <Choices legend={t.mobile} options={["same", "c", "a", "b"] as const} chosen={value.mobile}
+              label={(m) => m === "same" ? words.same : labels[m]} onPick={(mobile) => onChange({ ...value, mobile })} />
+            : <Choices legend={t.mobile} options={["same", ...LAYOUTS] as const} chosen={value.mobile}
+              label={(m) => m === "same" ? words.same : t.mobileRight[m]} onPick={(mobile) => onChange({ ...value, mobile })} />}
+          {side === "right" && <Choices legend={t.listScope} options={LIST_SCOPES} chosen={value.scope ?? "chapter"}
+            label={(scope) => t.listScopes[scope]} onPick={(scope) => onChange(withScope(value, scope))} />}
+          {side === "left" && <fieldset className={styles.choiceSet}>
+            <legend>{t.row}</legend>
+            <div className={styles.rowParts}>
+              {ROW_PARTS.map((part) => <Checkbox key={part} label={words.rowParts[part]} checked={rowShows(value)[part]}
+                onChange={(event) => onChange(withRowPart(value, part, event.currentTarget.checked))} />)}
+            </div>
           </fieldset>}
-        {side === "left" && <fieldset className={styles.mobileChoices}>
-          <legend>{t.row}</legend>
-          {ROW_PARTS.map((part) => <Checkbox key={part} label={words.rowParts[part]} checked={rowShows(value)[part]}
-            onChange={(event) => onChange(withRowPart(value, part, event.currentTarget.checked))} />)}
-        </fieldset>}
-        {side === "left" && <fieldset className={styles.mobileChoices}>
-            <legend>{t.density}</legend>
-            {([false, true] as const).map((dense) => <Button key={String(dense)} tone="quiet"
-              aria-pressed={dense === (value.dense === true)}
-              onClick={() => { const next = { ...value }; if (dense) next.dense = true; else delete next.dense; onChange(next); }}>
-              {dense ? t.densities.dense : t.densities.airy}
-            </Button>)}
+          {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "open"}
+            label={(subs) => t.subModes[subs]} onPick={(subs) => onChange(withSubs(value, subs))} />}
+          <div className={styles.settingsPair}>{density}{widths}</div>
+          {side === "right" && <fieldset className={styles.choiceSet}>
+            <legend>{t.groupParts}</legend>
+            <div className={styles.partList}>
+              {groupOrder(value).map((group, index, order) => {
+                const locked = group === ALWAYS_SHOWN_GROUP;
+                const shown = locked || !(value.hideGroups?.includes(group) ?? false);
+                return <OrderRow key={group} label={group === "work" ? t.workFull : t.groups[group]} checked={shown}
+                  disabled={locked || (shown && visibleGroups(value).length === 1)} hint={locked ? t.groupAlwaysShown : undefined}
+                  first={index === 0} last={index === order.length - 1}
+                  onShown={(next) => onChange(withGroupShown(value, group, next))} onMove={(by) => onChange(withGroupMoved(value, group, by))} />;
+              })}
+            </div>
           </fieldset>}
-        {side === "left" && <fieldset className={styles.mobileChoices}>
-          <legend>{t.subchapters}</legend>
-          {SUB_MODES.map((subs) => <Button key={subs} tone="quiet" aria-pressed={subs === (value.subs ?? "open")}
-            onClick={() => onChange(withSubs(value, subs))}>
-            {t.subModes[subs]}
-          </Button>)}
-        </fieldset>}
-        {side === "left" && <fieldset className={styles.mobileChoices}>
-          <legend>{t.parts}</legend>
-          {partOrder(value).map((part, index, order) => <div key={part} className={styles.partRow}>
-            <Checkbox label={t.leftSections[part]} checked={!(value.hideParts?.includes(part) ?? false)}
-              onChange={(event) => onChange(withPartShown(value, part, event.currentTarget.checked))} />
-            <Button tone="quiet" aria-label={t.moveUp(t.leftSections[part])} title={t.moveUp(t.leftSections[part])} disabled={index === 0}
-              onClick={() => onChange(withPartMoved(value, part, -1))}><span aria-hidden="true">↑</span></Button>
-            <Button tone="quiet" aria-label={t.moveDown(t.leftSections[part])} title={t.moveDown(t.leftSections[part])} disabled={index === order.length - 1}
-              onClick={() => onChange(withPartMoved(value, part, 1))}><span aria-hidden="true">↓</span></Button>
-          </div>)}
-        </fieldset>}
-        {width && onWidth && <fieldset className={styles.mobileChoices}>
-          <legend>{t.width}</legend>
-          {WIDTHS.map((size) => <Button key={size} tone="quiet" aria-pressed={size === width} onClick={() => onWidth(size)}>
-            {t.widths[size]}
-          </Button>)}
-        </fieldset>}
+          {side === "left" && <fieldset className={styles.choiceSet}>
+            <legend>{t.parts}</legend>
+            <div className={styles.partList}>
+              {partOrder(value).map((part, index, order) => <OrderRow key={part} label={t.leftSections[part]}
+                checked={!(value.hideParts?.includes(part) ?? false)} first={index === 0} last={index === order.length - 1}
+                onShown={(next) => onChange(withPartShown(value, part, next))} onMove={(by) => onChange(withPartMoved(value, part, by))} />)}
+            </div>
+          </fieldset>}
+        </div>
       </Dialog>
     </div>}
   </>;

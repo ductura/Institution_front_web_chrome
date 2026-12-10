@@ -115,14 +115,37 @@
 }
 
 .panelHeading { display: flex; justify-content: space-between; align-items: center; gap: 4px; color: var(--ink-2); }
-.layoutChoices, .mobileChoices { border: 0; padding: 0; margin: 0; }
-.layoutChoices legend, .mobileChoices legend { margin-bottom: 6px; color: var(--ink-2); }
-.layoutChoices { display: grid; gap: 6px; margin-bottom: 14px; }
-.layoutChoices button { display: grid; justify-items: start; gap: 4px; text-align: start; }
-.mobileChoices button { margin: 0 4px 4px 0; }
-.layoutChoices button[aria-pressed="true"], .mobileChoices button[aria-pressed="true"] {
-  background: var(--selected);
-  box-shadow: inset 0 0 0 1px var(--accent);
+/* ED-DIZ (panel) "Prilagodi panel": each choice under a small caps label, the layouts as three cards side by side,
+   a choice of a few as one segmented track (the chapter's state), the ordered parts as a ruled list. */
+.settings { display: grid; gap: 14px; margin-block-start: 2px; }
+.layoutChoices, .choiceSet { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
+.layoutChoices legend, .choiceSet legend {
+  padding: 0; margin-block-end: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
+}
+.layoutCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.layoutCards > button {
+  display: grid; align-content: start; gap: 3px; padding: 9px 10px; border: 1px solid var(--rule); border-radius: var(--radius-sm, 6px);
+  background: transparent; font: inherit; color: var(--ink); text-align: start; cursor: pointer;
+}
+.layoutCards > button:hover { background: var(--hover); }
+.layoutCards > button strong { font-size: 13px; font-weight: 600; }
+.layoutCards > button span { font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+.layoutCards > button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); box-shadow: inset 0 0 0 1px var(--accent); }
+.seg { display: flex; padding: 2px; border-radius: var(--radius, 8px); background: var(--well, var(--hover)); }
+.seg > button {
+  flex: 1; min-block-size: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent;
+  font: inherit; font-size: 12px; color: var(--ink-2); white-space: nowrap; cursor: pointer;
+}
+.seg > button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+.seg > button[aria-pressed="true"] { background: var(--chrome, var(--raised)); color: var(--ink); font-weight: 500; box-shadow: 0 0 0 1px var(--rule); }
+.settingsPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.settingsPair:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.rowParts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.settings label { min-block-size: 30px; font-size: 13px; }
+.partList { border-block-start: 1px solid var(--rule-2); }
+@media (max-width: 640px) {
+  .layoutCards, .settingsPair, .rowParts { grid-template-columns: minmax(0, 1fr); }
+  .seg > button { min-block-size: 40px; white-space: normal; }
 }
 .chapterCards { display: grid; gap: 6px; margin: 8px 0; }
 .chapterCards button { justify-content: space-between; text-align: start; }
@@ -209,10 +232,16 @@
 
 /* ED-39 "Prilagodi panel": the note under the title, and "Gustoća: Zbijeno" (prototype .rail.dense, .rp-dense). */
 /* ED-70 "Donji dijelovi": one part per row, its checkbox at the start, ↑ ↓ at the end. */
-.partRow { display: flex; align-items: center; gap: 4px; min-height: 36px; }
+.partRow { display: flex; align-items: center; gap: 2px; min-height: 34px; border-block-end: 1px solid var(--rule-2); }
 .partRow > :first-child { flex: 1; }
-.partRow button { margin: 0; min-width: 36px; justify-content: center; }
-.settingsNote { margin: 0 0 12px; color: var(--ink-3); font-size: 12.5px; }
+.partRow > :first-child > p { margin: -4px 0 6px 26px; font-size: 12px; color: var(--ink-3); }
+.partRow > button {
+  display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: var(--radius-sm, 6px);
+  background: transparent; font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer;
+}
+.partRow > button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.partRow > button:disabled { opacity: 0.3; cursor: default; }
+.settingsNote { margin: 0; color: var(--ink-3); font-size: 12px; }
 .density { display: contents; }
 .density[data-density="dense"] :global(.outline__link) { min-height: 28px; padding-top: 1px; padding-bottom: 1px; }
 .density[data-density="dense"] .chapterCards { gap: 3px; margin: 4px 0; }

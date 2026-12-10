@@ -85,6 +85,7 @@ export const hr = {
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",
       liveSessions: "Aktivne sesije",
+      operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
     demoNote: "Nijedan stvarni osobni podatak.",
@@ -124,6 +125,11 @@ export const hr = {
     howItWorksLink: "Kako radi",
     tryEditorLink: "Isprobaj editor",
     forWhomLink: "Za koga",
+    // QA-ODJAVA: shown on the public home only after the sign-out fallback left here (the provider logout was refused).
+    signOutIncomplete: {
+      title: "Odjava iz AAI@EduHr nije dovršena",
+      body: "Odjavljeni ste iz Ducture, ali odjava iz sustava AAI@EduHr u ovom pregledniku nije dovršena. Zatvorite sve prozore preglednika da biste se potpuno odjavili.",
+    },
     eyebrow: "Dnevnik pisanja za seminarske i završne radove",
     title: "Rad se vidi",
     titleAccent: "dok nastaje.",
@@ -148,7 +154,7 @@ export const hr = {
       signInTitle: "Imate račun ustanove?",
     },
     previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, izmišljeni podaci",
-    previewSignature: "DUC · 371.3 · rad 07",
+    previewSignature: "DUC 371.3, rad 07",
     previewTitle: "Gradski promet i održiva mobilnost",
     previewSection: "1. Uvod",
     previewParagraph1:
@@ -271,7 +277,7 @@ export const hr = {
       placeholder: "Počnite pisati prvu rečenicu…",
       sampleText: "Gradovi sve češće mijenjaju pravila prometa.",
       sampleComment: "Suzite na jedan grad i navedite razdoblje.",
-      sampleCommentPlace: "uz odlomak 1 · mentor (izmišljen)",
+      sampleCommentPlace: "uz odlomak 1, mentor (izmišljen)",
       loading: "Učitavam probni prostor…",
     },
     replay: {
@@ -900,7 +906,7 @@ export const hr = {
       due: "Rok: {date} u {time}",
       toolsAllowed: "Dopuštena uporaba alata (FPZG Smjernice, čl. 8)",
       toolsNone: "U ovom zadatku uporaba alata generativne umjetne inteligencije nije dopuštena.",
-      checks: "Provjera oblika · FPZG",
+      checks: "Provjera oblika (FPZG)",
       checksNote: "Provjera pomaže; ništa ne blokira predaju.",
       // M2.10-P02 (DAN-386): the language of the student's work, not of the interface.
       workLanguage: "Jezik rada: {language}",
@@ -916,7 +922,7 @@ export const hr = {
           "Provjera oblika trenutačno nije uključena na ovoj ustanovi. Predaja nije zbog toga ograničena.",
         disabledCause: "Uzrok vidi samo administrator, na zaslonu Pravila fakulteta.",
         checkedSummary:
-          "Provjereno pravila: {count}, verzija paketa {version} · provjereno u {time}",
+          "Provjereno pravila: {count}, verzija paketa {version}, provjereno u {time}",
         findingsHeading: "Odstupanja od pravila",
         goTo: "Idi na: {place}",
         source: "Izvor: {source}",
@@ -1606,7 +1612,7 @@ export const hr = {
     codeSummary: "Prvi dolazak ili imate kod zadatka?",
     codeNote:
       "Prvo se prijavite sustavom AAI@EduHr. Kod zadatka od nastavnika upisujete nakon prijave.",
-    footer: "Identitet AAI@EduHr · pristup prema dodijeljenoj ulozi",
+    footer: "Identitet AAI@EduHr, pristup prema dodijeljenoj ulozi",
     helpSummary: "Trebate pomoć?",
     helpAaiTitle: "Ne možete se prijaviti računom AAI@EduHr?",
     helpAaiBody:
@@ -1739,7 +1745,7 @@ export const hr = {
     notCovered: "Nije pokriveno",
     ruleCount: "Broj pravila",
     rulesHeading: "Pravila i njihov puni tekst",
-    verbatim: "Doslovni navod · {source}",
+    verbatim: "Doslovni navod: {source}",
     historyHeading: "Povijest verzija",
     historyVersion: "Verzija",
     historyImported: "Uvezeno",
@@ -1957,7 +1963,6 @@ export const hr = {
     recorded: {
       heading: "Što se bilježi",
       changes: "Promjene teksta u dokumentu, da se vidi kako je rad nastajao.",
-      changesConditional: "Prikaz slovo po slovo: uvjetno, pravno mišljenje prije pilota",
       sources:
         "Izvor svake promjene: pisanje, umetanje iz drugog dokumenta ili prijedlog AI pomoćnika.",
       versions: "Verzije koje ste poslali mentoru ili predali.",
@@ -2021,6 +2026,7 @@ export const hr = {
     intro:
       "Ova stranica prikazuje rezultate provjera koje Ductura sama izvodi, bez podataka o osobama i radovima.",
     loading: "Učitavam rezultate provjera.",
+    waiting: "Rezultati provjera prikazuju se kad se stranica učita. Ako se ne prikažu, uključite JavaScript ili osvježite stranicu.",
     error: "Rezultate provjera trenutačno nije moguće učitati. To ne znači da sustav ne radi.",
     retry: "Pokušaj ponovno",
     allWorking: "Svi dijelovi rade.",

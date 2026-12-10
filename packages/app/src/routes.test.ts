@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { navFor } from "../../../src/components/shell/nav.ts";
-import { barFor, LIVE_SESSIONS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { barFor, LIVE_SESSIONS, OPERATOR_GUIDE, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -260,7 +260,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, SYSTEM_HEALTH, SYSTEM_EVENTS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_GUIDE]);
   });
 });
 
@@ -358,8 +358,8 @@ describe("barFor (Figma 7. 12.)", () => {
     }
   });
 
-  it("lists exactly the operator's five places, none of them an /ustanova page", () => {
-    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, SECURITY_KEY, SYSTEM_HEALTH, LIVE_SESSIONS]);
+  it("lists exactly the operator's six places, none of them an /ustanova page", () => {
+    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, SECURITY_KEY, SYSTEM_HEALTH, LIVE_SESSIONS, OPERATOR_GUIDE]);
     expect(barFor(ACTION_LOG, null, ["network_engineer"])).toBe(null);
   });
 
@@ -472,5 +472,15 @@ describe("the ISVU routes (WEB-V22-RUTE)", () => {
   it("leaves the route as an app link, so the host opens it without a reload", () => {
     expect(internalRoute("/aplikacija/ulaz/studomat", "/aplikacija")).toBe("/ulaz/studomat");
     expect(internalRoute("/ustanova/isvu", "/aplikacija")).toBe("/ustanova/isvu");
+  });
+});
+
+describe("MI-UPUTE: the operator's handbook", () => {
+  it("opens for the network engineer and the institution administrator, and a teacher, student or signed-out visitor is sent to no-access", () => {
+    expect(resolve(OPERATOR_GUIDE, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: OPERATOR_GUIDE } });
+    expect(resolve(OPERATOR_GUIDE, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: OPERATOR_GUIDE } });
+    expect(resolve(OPERATOR_GUIDE, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(resolve(OPERATOR_GUIDE, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    expect(publicPage(OPERATOR_GUIDE)).toBeNull();
   });
 });

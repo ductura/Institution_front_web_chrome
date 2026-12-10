@@ -10,7 +10,7 @@
   }
 
   .review [role="tablist"],
-  .review header,
+  .review > div:first-child > p:first-child:has(> a),
   .review nav,
   .review button,
   .review [data-print-hide] {

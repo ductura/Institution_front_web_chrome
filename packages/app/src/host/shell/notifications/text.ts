@@ -17,6 +17,9 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
 };
 
+/** A recorded submission whose latest state is a withdrawal: the line must not claim it is recorded. */
+export const submissionWithdrawnText = "Predaja je povučena";
+
 export const bellLabels: NotificationBellLabels = {
   button: "Obavijesti",
   buttonWithCount: (n) => `Obavijesti, nepročitanih: ${n}`,

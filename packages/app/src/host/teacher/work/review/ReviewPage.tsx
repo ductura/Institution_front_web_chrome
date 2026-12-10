@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, PanelTabs, Skeleton, type PanelTab } from "@ductura/ui";
+import { Card, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
@@ -11,7 +11,6 @@ import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import { useHost } from "../../../context";
 import AiDeclarationSection from "../../ai-declaration/AiDeclarationSection";
 import MobileReview from "../../mobile-review/MobileReview";
-import { WorkPage } from "../../n07/WorkPage";
 import type { MatchCall } from "../../provenance/contract";
 import ProvenanceMap from "../../provenance/ProvenanceMap";
 import type { ProvenanceCall } from "../../provenance/read";
@@ -26,6 +25,7 @@ import ExportPanel, { type ExportDeps } from "./ExportPanel";
 import { exportMessages as x } from "./export-messages.hr";
 import { Composition, Given, Notes, Places } from "./PgSections";
 import styles from "./review.module.css";
+import stack from "../card-stack.module.css";
 import { contextLine, DEFAULT_TAB, gradeNote, headingOf, reviewPath, stateOf, tabOf, taskPath, type TabId } from "./model";
 import { reviewReads, type HeaderRead, type ReviewReads } from "./read";
 import { reviewMessages as t } from "./messages.hr";
@@ -79,16 +79,15 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     try { window.history.replaceState(window.history.state, "", appHref(base, reviewPath(workPath, next))); } catch { /* the tab still opens */ }
   };
 
-  if (read === null) return <WorkPage back={coursesHref} backLabel={t.backToCourses}><Skeleton label={t.loading} /></WorkPage>;
+  const toCourses = { href: coursesHref, label: t.backToCourses };
+  if (read === null) return <PageFrame title={t.title} back={toCourses}><PageState kind="loading" label={t.loading} /></PageFrame>;
   if (read.kind !== "ready") {
     return (
-      <WorkPage back={coursesHref} backLabel={t.backToCourses}>
-        <h1>{t.title}</h1>
-        {read.kind === "unavailable" ? <>
-          <p role="alert">{t.error}</p>
-          <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
-        </> : <p role="alert">{read.kind === "notFound" ? t.notFound : t.signedOut}</p>}
-      </WorkPage>
+      <PageFrame title={t.title} back={toCourses}>
+        {read.kind === "unavailable"
+          ? <PageState kind="error" text={t.error} retryLabel={t.retry} onRetry={() => setAttempt((n) => n + 1)} />
+          : <PageState kind="empty" text={read.kind === "notFound" ? t.notFound : t.signedOut} />}
+      </PageFrame>
     );
   }
 
@@ -100,17 +99,19 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     return path === null ? <span aria-disabled="true" className="btn secondary">{label}</span>
       : <a href={appHref(base, reviewPath(path, tab))} rel={rel} className="btn secondary" data-step={rel}>{label}</a>;
   };
-  const view = (title: string, body: ReactNode) => <section aria-label={title}><h2>{title}</h2>{body}</section>;
+  const view = (title: string, body: ReactNode) => <Card level={2} title={title}><div className={stack.stack}>{body}</div></Card>;
   const tabs: readonly PanelTab[] = [
-    { id: "tekst", label: t.tabText, content: view(t.tabText, <>
-      <p className="note">{t.textNote}</p>
-      <p><a href={workHref}>{t.textOpen}</a></p>
+    { id: "tekst", label: t.tabText, content: <div className={stack.cards}>
+      {view(t.tabText, <>
+        <p className="note">{t.textNote}</p>
+        <p><a href={workHref}>{t.textOpen}</a></p>
+      </>)}
       <Given documentId={documentId} extras={extras} />
-    </>) },
-    { id: "sazetak", label: t.tabSummary, content: view(t.tabSummary,
+    </div> },
+    { id: "sazetak", label: t.tabSummary, content:
       <ProcessOverview documentId={documentId} reads={reads} matchCall={matchCall} summaryHref={`${workHref}/sazetak`}
-        declarationHref={appHref(base, reviewPath(workPath, "izjava"))} />) },
-    { id: "podrijetlo", label: t.tabOrigin, content: <>
+        declarationHref={appHref(base, reviewPath(workPath, "izjava"))} /> },
+    { id: "podrijetlo", label: t.tabOrigin, content: <div className={stack.cards}>
       <ProvenanceMap documentId={documentId} call={provenanceCall} matchCall={matchCall} />
       <Composition documentId={documentId} extras={extras} />
       {/* NF5-Q4-RITAM-PREGLED (C13): the raw rhythm of typing, next to the origin it is read with. */}
@@ -118,12 +119,14 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
       {/* NF-NAS-4: the recorded events and their chain, recomputed here; "Provjereno" only with the signed receipt. */}
       <EventLogSection documentId={documentId} call={eventLog} />
       <Notes documentId={documentId} extras={extras} />
-    </> },
-    { id: "reprodukcija", label: t.tabReplay, content: view(t.tabReplay, <>
-      <p className="note">{t.replayNote}</p>
-      <p><a href={`${workHref}/reprodukcija`}>{t.replayOpen}</a></p>
+    </div> },
+    { id: "reprodukcija", label: t.tabReplay, content: <div className={stack.cards}>
+      {view(t.tabReplay, <>
+        <p className="note">{t.replayNote}</p>
+        <p><a href={`${workHref}/reprodukcija`}>{t.replayOpen}</a></p>
+      </>)}
       <Places documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
-    </>) },
+    </div> },
     { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, submitted ? <>
       <p className="note">{t.compareNote}</p>
       <p><a href={`${workHref}/usporedba`}>{t.compareOpen}</a></p>
@@ -135,25 +138,27 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   return (
     <MobileReview label={x.region} touch="large">
       <div className={styles.review} data-review-print>
-        <WorkPage back={appHref(base, taskPath(header.facts.assignmentId))} backLabel={t.backToTask} crumb={headingOf(header)} wide>
-          <section className="panel" aria-labelledby="pg-h" data-review-head>
-            <p className="meta" data-review-context>{contextLine(header)}</p>
-            <h1 id="pg-h">{headingOf(header)}</h1>
-            <p data-review-state>{stateOf(header)}</p>
-            <p className="note" data-review-grade><b>{grade.strong}</b> {grade.note}</p>
-            {printedAt !== null && <div className={styles.printOnly} data-print-only>
-              <p className="meta">{x.printedAt(printedAt)}</p>
-              <p className="note">{x.printNotProof}</p>
-            </div>}
-            <nav aria-label={t.steps}>
-              {step(header.facts.previousId, t.prev, "prev")} {step(header.facts.nextId, t.next, "next")}
-            </nav>
-            <p className="meta" data-print-hide>{t.stepsNote}</p>
-          </section>
+        <PageFrame title={headingOf(header)} lede={contextLine(header)} back={{ href: appHref(base, taskPath(header.facts.assignmentId)), label: t.backToTask }}>
+          <div data-review-head>
+            <Card level={2} title={t.stateTitle}>
+              <div className={stack.stack}>
+                <p data-review-state>{stateOf(header)}</p>
+                <p className="note" data-review-grade><b>{grade.strong}</b> {grade.note}</p>
+                {printedAt !== null && <div className={styles.printOnly} data-print-only>
+                  <p className="meta">{x.printedAt(printedAt)}</p>
+                  <p className="note">{x.printNotProof}</p>
+                </div>}
+                <nav aria-label={t.steps} className={stack.acts}>
+                  {step(header.facts.previousId, t.prev, "prev")} {step(header.facts.nextId, t.next, "next")}
+                </nav>
+                <p className="meta" data-print-hide>{t.stepsNote}</p>
+              </div>
+            </Card>
+          </div>
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
             grade={header.grade} deps={exportDeps} />
           <PanelTabs label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
-        </WorkPage>
+        </PageFrame>
       </div>
     </MobileReview>
   );

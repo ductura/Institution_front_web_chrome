@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Button, Card, Checkbox, RouteLoading, TaskCard, TaskCardList } from "@ductura/ui";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Button, Card, Checkbox, PageFrame, PageState, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
@@ -67,30 +67,34 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
   }, [questionnaireId, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const back = <p><a href={appHref(base, "/nastavnik")}><span aria-hidden="true">← </span>{t.back}</a></p>;
-  const head = <header><h1>{t.title}</h1><p>{t.lead}</p></header>;
+  const frame = (children: ReactNode) => (
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik"), label: t.back }}>{children}</PageFrame>
+  );
 
-  if (read === null || read.kind === "signedOut") return <div className="page">{back}{head}<RouteLoading label={t.loading} /></div>;
+  if (read === null || read.kind === "signedOut") return frame(<PageState kind="loading" label={t.loading} lines={1} />);
   // F14: 404 and 403 are two states, not a read error; only the heading and the way back, no head and no body.
   const own = appHref(base, "/nastavnik");
   if (read.kind === "notFound") return <div className="page"><NotFoundState title={shell.errorPage.notFoundTitle} back={{ label: shell.access.backToOwn, href: own }} /></div>;
   if (read.kind === "denied") return <div className="page"><DeniedState title={shell.access.deniedTitle} backLabel={shell.access.backToOwn} backHref={own} /></div>;
   if (read.kind === "unavailable") {
     return (
-      <div className="page">{back}{head}
+      frame(
         <Card level={2} center title={t.countTitle}>
           <LoadAlert body={t.unavailable} />
           <p className={styles.row}><Button tone="quiet" onClick={reload}>{t.retry}</Button></p>
-        </Card>
-      </div>
+        </Card>,
+      )
     );
   }
   const titleLine = title === null ? null : <p>{fill(t.forTitle, { title })}</p>;
   if (read.kind === "tooFew") {
     return (
-      <div className="page">{back}{head}{titleLine}
-        <Card level={2} center title={t.tooFew.title}><p role="status" className={styles.text}>{fill(t.tooFew.body, { min: MIN })}</p><p className={`meta ${styles.text}`}>{t.noName}</p></Card>
-      </div>
+      frame(
+        <>
+          {titleLine}
+          <Card level={2} center title={t.tooFew.title}><p role="status" className={styles.text}>{fill(t.tooFew.body, { min: MIN })}</p><p className={`meta ${styles.text}`}>{t.noName}</p></Card>
+        </>,
+      )
     );
   }
 
@@ -118,9 +122,9 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
     setNote({ tone: "alert", text: include ? t.textLoadFailed : t.textDropFailed });
   }
 
-  return (
-    <div className="page">
-      {back}{head}{titleLine}
+  return frame(
+    <>
+      {titleLine}
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} center title={t.countTitle}>
         <p className={styles.text}>{fill(t.countLine, { n: data.responseCount })}</p>
@@ -162,6 +166,6 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
           <Button tone="quiet" onClick={() => offer(() => toCsv(data, t.csvOrderHead), "text/csv;charset=utf-8", CSV_FILE)}>{t.downloadCsv}</Button>
         </p>
       </Card>
-    </div>
+    </>,
   );
 }

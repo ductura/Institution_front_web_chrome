@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Notice } from "@ductura/ui";
+import { Button, Notice, PageFrame } from "@ductura/ui";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
@@ -97,11 +97,11 @@ export function AnalysisPage({ read = () => readCatalogue(), run = (request) => 
     });
   };
 
-  if (catalogue.kind === "loading") return <PageFrame><p role="status">{t.loading}</p></PageFrame>;
+  if (catalogue.kind === "loading") return <Frame><p role="status">{t.loading}</p></Frame>;
   if (catalogue.kind === "off") {
-    return <PageFrame><Notice tone="info"><strong>{t.off}</strong> {t.offBody}</Notice></PageFrame>;
+    return <Frame><Notice tone="info"><strong>{t.off}</strong> {t.offBody}</Notice></Frame>;
   }
-  if (catalogue.kind === "signedOut") return <PageFrame><p role="status">{t.loading}</p></PageFrame>;
+  if (catalogue.kind === "signedOut") return <Frame><p role="status">{t.loading}</p></Frame>;
   if (catalogue.kind === "denied") {
     return (
       <section className="page">
@@ -111,18 +111,18 @@ export function AnalysisPage({ read = () => readCatalogue(), run = (request) => 
   }
   if (catalogue.kind !== "ready") {
     return (
-      <PageFrame>
+      <Frame>
         <LoadAlert
           body={catalogue.kind === "unavailable" ? t.unavailable : t.failed}
           retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }}
         />
-      </PageFrame>
+      </Frame>
     );
   }
 
   const index = STEPS.indexOf(step);
   return (
-    <PageFrame className={toastOpen ? styles.toastRoom : undefined}>
+    <Frame className={toastOpen ? styles.toastRoom : undefined}>
       <ol className={styles.steps} aria-label={t.stepsLabel}>
         {STEPS.map((entry) => (
           <li key={entry} aria-current={entry === step ? "step" : undefined}>{t.steps[entry]}</li>
@@ -153,17 +153,18 @@ export function AnalysisPage({ read = () => readCatalogue(), run = (request) => 
           <Button tone="ghost" onClick={() => { forget(); setStep("dataset"); }}>{t.newAnalysis}</Button>
         </>
       )}
-    </PageFrame>
+    </Frame>
   );
 }
 
-function PageFrame({ children, className }: { children: React.ReactNode; className?: string }) {
+/** The shared page frame (centred title and lede) with the standing notice. */
+function Frame({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <section className={className === undefined ? "page" : `page ${className}`}>
-      <h1>{t.title}</h1>
-      <p>{t.lead}</p>
-      <Notice tone="info">{t.notSaved} ({t.inventedBadge})</Notice>
-      {children}
+      <PageFrame title={t.title} lede={t.lead}>
+        <Notice tone="info">{t.notSaved} ({t.inventedBadge})</Notice>
+        {children}
+      </PageFrame>
     </section>
   );
 }

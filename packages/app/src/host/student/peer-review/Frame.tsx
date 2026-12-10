@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Card, RouteLoading } from "@ductura/ui";
+import { Card, PageFrame, RouteLoading } from "@ductura/ui";
 
 import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
@@ -9,6 +9,15 @@ import { StudentDenied } from "../read/denied";
 
 import { peerReviewText as t } from "./messages.hr";
 import type { Read } from "./read";
+
+/** The shared student frame: centred title and lede, the way back above, the content in cards. */
+export function PeerFrame({ title, lede, back, children }: { title: string; lede: string; back: { href: string; label: string }; children?: ReactNode }) {
+  return (
+    <section className="page" data-role="student">
+      <PageFrame title={title} lede={lede} back={back}>{children}</PageFrame>
+    </section>
+  );
+}
 
 /** The marks every peer-review screen carries: the work is anonymous and the review does not enter the grade. */
 export function Marks({ anonymous = true }: { anonymous?: boolean }) {

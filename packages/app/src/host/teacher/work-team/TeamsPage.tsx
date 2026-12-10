@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { PageFrame } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -27,11 +28,9 @@ export default function TeamsPage({ assignmentId, call = defaultCall }: { assign
   const signedOut = useCallback(() => goToSignIn(here), [here]);
   const changed = useCallback((next: Setting | null) => { setSetting(next); setVersion((n) => n + 1); }, []);
   return (
-    <div className="page">
-      <p><a href={appHref(base, "/nastavnik")}><span aria-hidden="true">← </span>{t.back}</a></p>
-      <header><h1>{t.title}</h1><p>{t.lead}</p></header>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik"), label: t.back }}>
       <TeamSettingPanel assignmentId={assignmentId} call={call} onSignedOut={signedOut} onChanged={changed} />
       <TeamsPanel assignmentId={assignmentId} call={call} setting={setting} version={version} onSignedOut={signedOut} />
-    </div>
+    </PageFrame>
   );
 }

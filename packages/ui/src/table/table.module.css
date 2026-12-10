@@ -3,7 +3,7 @@
 .wrap { position: relative; min-inline-size: 0; }
 /* The prototype's .tbl (Ductura_nastavnik.html, VIZ-0): a --rule-2 frame with 6 px corners. */
 .scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--rule-2); border-radius: var(--radius); }
-.scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .table { width: 100%; border-collapse: collapse; font-size: var(--fs-ui); color: var(--ink); }
 .caption { caption-side: top; text-align: start; padding: var(--space-2) var(--space-3); font-weight: 600; border-bottom: 1px solid var(--rule-2); }
 .table th, .table td { padding: var(--space-2) var(--space-3); text-align: start; vertical-align: top; border-bottom: 1px solid var(--rule-2); }
@@ -20,7 +20,7 @@
   font: inherit; color: inherit; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer;
 }
 .sort:hover { background: var(--hover); }
-.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sort:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .arrow { color: var(--ink-3); }
 .empty { color: var(--ink-2); }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

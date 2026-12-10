@@ -1,6 +1,7 @@
 export const publicVerificationHr = {
   title: "Provjera potvrde",
   intro: "Unesite broj potvrde i otisak predanog rada ili skenirajte QR kod s potvrde.",
+  formTitle: "Podaci o potvrdi",
   receiptId: "Broj potvrde",
   fingerprint: "Otisak predanog rada (SHA-256)",
   submit: "Provjeri potvrdu",

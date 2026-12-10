@@ -1,10 +1,11 @@
 "use client";
 
-import { Button, Card, DataTable, Dialog, TextArea, TextField } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { Button, Card, DataTable, Dialog, PageFrame, PageState, TextArea, TextField } from "@ductura/ui";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
-import { LoadAlert, NotFoundState } from "../../states/States";
+import { NotFoundState } from "../../states/States";
+import stack from "../work/card-stack.module.css";
 import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
@@ -75,26 +76,15 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
     setNotice({ scope: "invite", text: text.pdfReady });
   };
 
-  const header = (
-    <header>
-      <a href={workHref}>{text.backToWork}</a>
-      <h1>{text.title}</h1>
-      <p>{text.notice}</p>
-    </header>
+  const frame = (body?: ReactNode) => (
+    <PageFrame title={text.title} lede={text.notice} back={{ href: workHref, label: text.backToWork }}>{body}</PageFrame>
   );
 
   // 401: the shell leads to the AAI@EduHr sign-in, so the page says nothing. 404: "Stranica ne postoji".
-  if (fault === "signedOut") return <div>{header}</div>;
+  if (fault === "signedOut") return frame();
   if (fault === "notFound") return <NotFoundState title={text.notFound} />;
-  if (fault === "unavailable") {
-    return (
-      <div>{header}
-        <LoadAlert body={text.unavailable} retry={{ label: text.retry, onRetry: reload }} />
-      </div>
-    );
-  }
-  if (prep === null) return <div>{header}<p role="status">{text.loading}</p></div>;
-
+  if (fault === "unavailable") return frame(<PageState kind="error" text={text.unavailable} retryLabel={text.retry} onRetry={reload} />);
+  if (prep === null) return frame(<PageState kind="loading" label={text.loading} />);
   const invited = isInvited(prep);
   const rows = orderedQuestions(prep.questions);
   const submitQuestion = () => {
@@ -112,15 +102,18 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
     void act("appointment", () => port.setAppointment(documentId, { place: place.trim(), at }));
   };
 
-  return (
-    <div>
-      {header}
-      <div>
-        <Button tone="quiet" onClick={() => void download()}>{text.exportPdf}</Button>
-        <Button disabled={invited} onClick={() => setConfirming(true)}>{text.invite}</Button>
-      </div>
-      <p>{invited && prep.invitedAt !== null ? text.invited(momentHr(prep.invitedAt)) : text.notInvited}</p>
-      <Message notice={notice} scope="invite" />
+  return frame(
+    <>
+      <Card level={2} title={text.inviteTitle}>
+        <div className={stack.stack}>
+          <div className={stack.acts}>
+            <Button tone="quiet" onClick={() => void download()}>{text.exportPdf}</Button>
+            <Button disabled={invited} onClick={() => setConfirming(true)}>{text.invite}</Button>
+          </div>
+          <p>{invited && prep.invitedAt !== null ? text.invited(momentHr(prep.invitedAt)) : text.notInvited}</p>
+          <Message notice={notice} scope="invite" />
+        </div>
+      </Card>
       <Dialog open={confirming} title={text.confirmTitle} onClose={() => setConfirming(false)}
         actions={<>
           <Button tone="secondary" onClick={() => setConfirming(false)}>{text.cancel}</Button>
@@ -130,14 +123,16 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
       </Dialog>
 
       <Card level={2} title={text.summaryTitle}>
-        <p>{text.summaryNote}</p>
-        <p><a href={summaryHref}>{text.summaryLink}</a></p>
-        {originHref !== undefined && <p><a href={originHref}>{text.originLink}</a></p>}
+        <div className={stack.stack}>
+          <p>{text.summaryNote}</p>
+          <p><a href={summaryHref}>{text.summaryLink}</a></p>
+          {originHref !== undefined && <p><a href={originHref}>{text.originLink}</a></p>}
+        </div>
       </Card>
 
       <Card level={2} title={text.explanationsTitle} empty={prep.explanations.length === 0 ? text.explanationsNone : undefined}>
         {prep.explanations.length > 0 && (
-          <ul>
+          <ul className={stack.stack}>
             {prep.explanations.map((e) => (
               <li key={e.id}>
                 <strong>{e.questionId === null ? text.explanationGeneral : (prep.questions.find((q) => q.id === e.questionId)?.questionText ?? text.explanationGeneral)}</strong>
@@ -149,55 +144,64 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
       </Card>
 
       <Card level={2} title={text.partsTitle}>
-        <DataTable<InterviewQuestion>
-          caption={text.partsCaption}
-          rowKey={(q) => q.id}
-          rows={rows}
-          empty={text.partsEmpty}
-          columns={[
-            { id: "paragraph", header: text.colParagraph, rowHeader: true, cell: (q) => paragraphLabel(q.paragraphRef) },
-            { id: "how", header: text.colHow, cell: (q) => (q.mine ? text.howTeacher : text.howOther) },
-            { id: "question", header: text.colQuestion, cell: (q) => q.questionText },
-            { id: "remove", header: text.colRemove, cell: (q) => (q.mine
-              ? <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button> : null) },
-          ]}
-        />
-        <p>{invited ? text.studentSeesThem : text.studentSeesThemLater}</p>
-        {adding ? (
-          <div>
-            <TextField label={text.paragraphLabel} hint={text.paragraphHint} value={paragraph} onChange={(e) => setParagraph(e.target.value)} />
-            <TextArea label={text.questionLabel} value={question} error={formError} onChange={(e) => setQuestion(e.target.value)} />
-            <Button onClick={submitQuestion}>{text.saveQuestion}</Button>
-            <Button tone="quiet" onClick={() => { setAdding(false); setFormError(undefined); }}>{text.cancel}</Button>
-          </div>
-        ) : <Button tone="quiet" onClick={() => setAdding(true)}>{text.addQuestion}</Button>}
-        <Message notice={notice} scope="question" />
+        <div className={stack.stack}>
+          <DataTable<InterviewQuestion>
+            caption={text.partsCaption}
+            rowKey={(q) => q.id}
+            rows={rows}
+            empty={text.partsEmpty}
+            columns={[
+              { id: "paragraph", header: text.colParagraph, rowHeader: true, cell: (q) => paragraphLabel(q.paragraphRef) },
+              { id: "how", header: text.colHow, cell: (q) => (q.mine ? text.howTeacher : text.howOther) },
+              { id: "question", header: text.colQuestion, cell: (q) => q.questionText },
+              { id: "remove", header: text.colRemove, cell: (q) => (q.mine
+                ? <Button tone="quiet" onClick={() => void act("question", () => port.removeQuestion(documentId, q.id))}>{text.remove}</Button> : null) },
+            ]}
+          />
+          <p>{invited ? text.studentSeesThem : text.studentSeesThemLater}</p>
+          {adding ? (
+            <div className={stack.stack}>
+              <TextField label={text.paragraphLabel} hint={text.paragraphHint} value={paragraph} onChange={(e) => setParagraph(e.target.value)} />
+              <TextArea label={text.questionLabel} value={question} error={formError} onChange={(e) => setQuestion(e.target.value)} />
+              <div className={stack.acts}>
+                <Button onClick={submitQuestion}>{text.saveQuestion}</Button>
+                <Button tone="quiet" onClick={() => { setAdding(false); setFormError(undefined); }}>{text.cancel}</Button>
+              </div>
+            </div>
+          ) : <div className={stack.acts}><Button tone="quiet" onClick={() => setAdding(true)}>{text.addQuestion}</Button></div>}
+          <Message notice={notice} scope="question" />
+        </div>
       </Card>
 
       <Card level={2} title={text.attachmentsTitle}>
-        <p>{text.attachmentsNone}</p>
-        <p>{text.attachmentsNote}</p>
+        <div className={stack.stack}>
+          <p>{text.attachmentsNone}</p>
+          <p>{text.attachmentsNote}</p>
+        </div>
       </Card>
 
       <Card level={2} title={text.appointmentTitle}>
-        <p>{appointmentLine(prep)}</p>
-        <TextField label={text.placeLabel} value={place} onChange={(e) => setPlace(e.target.value)} />
-        <TextField label={text.dateLabel} type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-        <TextField label={text.timeLabel} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-        <Button onClick={submitAppointment}>{text.saveAppointment}</Button>
-        {prep.heldOn !== null ? <p role="status">{text.heldOn(dateHr(prep.heldOn))}</p> : (
-          <div>
-            <TextField label={text.heldLabel} type="date" value={heldDay} onChange={(e) => setHeldDay(e.target.value)} />
-            <Button disabled={!invited} onClick={() => (heldDay === "" ? setNotice({ scope: "appointment", text: text.heldEmpty }) : void act("appointment", () => port.markHeld(documentId, heldDay)))}>{text.markHeld}</Button>
-          </div>
-        )}
-        <Message notice={notice} scope="appointment" />
-        <p>{text.outcomeNote}</p>
+        <div className={stack.stack}>
+          <p>{appointmentLine(prep)}</p>
+          <TextField label={text.placeLabel} value={place} onChange={(e) => setPlace(e.target.value)} />
+          <TextField label={text.dateLabel} type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+          <TextField label={text.timeLabel} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          <div className={stack.acts}><Button onClick={submitAppointment}>{text.saveAppointment}</Button></div>
+          {prep.heldOn !== null ? <p role="status">{text.heldOn(dateHr(prep.heldOn))}</p> : (
+            <div className={stack.stack}>
+              <TextField label={text.heldLabel} type="date" value={heldDay} onChange={(e) => setHeldDay(e.target.value)} />
+              <div className={stack.acts}>
+                <Button disabled={!invited} onClick={() => (heldDay === "" ? setNotice({ scope: "appointment", text: text.heldEmpty }) : void act("appointment", () => port.markHeld(documentId, heldDay)))}>{text.markHeld}</Button>
+              </div>
+            </div>
+          )}
+          <Message notice={notice} scope="appointment" />
+          <p>{text.outcomeNote}</p>
+        </div>
       </Card>
-    </div>
+    </>,
   );
 }
-
 /** A message from an action, shown under the button it belongs to (N-14). */
 function Message({ notice, scope }: { notice: Notice | null; scope: Scope }) {
   return notice !== null && notice.scope === scope ? <p role="status">{notice.text}</p> : null;

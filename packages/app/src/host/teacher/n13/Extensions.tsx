@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, SearchField, Select, TaskCard, TaskCardList, TextField } from "@ductura/ui";
+import { Button, Card, PageFrame, PageState, SearchField, Select, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
@@ -123,23 +123,9 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   const warning = data === null ? null : submissionWarning(effective, studentId, students, data.submissions);
 
   return (
-    <div className="page">
-      <div className="pagehead">
-        <h1>{text.title}</h1>
-        {data !== null && <p className="lede">{leadText(data.context)}</p>}
-      </div>
-      {(read === null || read.kind === "signedOut") && (
-        <section className="card" aria-busy="true">
-          <p className="note" role="status">{text.loading}</p>
-          <div className="skel w80" /><div className="skel w60" /><div className="skel w40" />
-        </section>
-      )}
-      {read?.kind === "unavailable" && (
-        <section className="card">
-          <p className="note" role="alert">{text.unavailable}</p>
-          <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
-        </section>
-      )}
+    <PageFrame title={text.title} lede={data === null ? undefined : leadText(data.context)}>
+      {(read === null || read.kind === "signedOut") && <PageState kind="loading" label={text.loading} />}
+      {read?.kind === "unavailable" && <PageState kind="error" text={text.unavailable} retryLabel={text.retry} onRetry={() => setAttempt((n) => n + 1)} />}
       {data !== null && (
         <>
           {deadlinePassed(data.context, Date.now()) && (
@@ -153,7 +139,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
               <p><b>{note.bold}</b>{note.rest === null ? null : ` ${note.rest}`}</p>
             </div>
           )}
-          <div className="card" role="group" aria-label={text.formTitle}>
+          <Card level={2} title={text.formTitle}>
             <fieldset className="plain">
               <legend>{text.scope}</legend>
               {canPickOne && (
@@ -179,9 +165,8 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
               <Button onClick={() => void submit()} busy={busy}>{busy ? text.saving : text.save}</Button>
               <a className="btn secondary" href={appHref(base, "/nastavnik")}>{text.cancel}</a>
             </div>
-          </div>
-          <section className="card">
-            <h2>{text.listTitle}</h2>
+          </Card>
+          <Card level={2} title={text.listTitle}>
             {data.extensions === null ? (
               <>
                 <p className="note" role="alert">{text.listUnavailable}</p>
@@ -214,9 +199,8 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
                 <p className="meta">{text.keptNote}</p>
               </>
             )}
-          </section>
-          <section className="card" aria-labelledby="ki-h">
-            <h2 id="ki-h">{text.lateTitle}</h2>
+          </Card>
+          <Card level={2} title={text.lateTitle}>
             {late === null ? <p className="note" role="status">{text.loading}</p> : late === "unavailable" ? (
               <>
                 <p className="note" role="alert">{text.lateUnavailable}</p>
@@ -234,9 +218,9 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
                 })}
               </TaskCardList>
             )}
-          </section>
+          </Card>
         </>
       )}
-    </div>
+    </PageFrame>
   );
 }

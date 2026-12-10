@@ -14,10 +14,10 @@ export default function WorkLanguagePage({ assignmentId, documentId }: { assignm
   const [read, retry] = useAssignmentRead(path, () => readWorkLanguage(assignmentId, documentId));
 
   return (
-    <AssignmentPage title={t.title} read={read} retry={retry} unavailable={t.unavailable} missing={t.notFound}>
+    <AssignmentPage framed title={t.title} read={read} retry={retry} unavailable={t.unavailable} missing={t.notFound}>
       {({ title, assignmentLanguage, exception }) => (
         <>
-          <p>{title}</p>
+          <p style={{ textAlign: "center" }}>{title}</p>
           <WorkLanguageExceptionCard assignmentId={assignmentId} documentId={documentId}
             assignmentLanguage={assignmentLanguage} exception={exception} onReload={retry}
             saveLanguage={(language) => writeWorkLanguage(assignmentId, documentId, language)} />

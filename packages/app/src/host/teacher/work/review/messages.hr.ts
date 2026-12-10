@@ -22,6 +22,7 @@ export const reviewMessages = {
   heading: (student: string, kind: string, title: string | null): string =>
     title === null ? `${student}, ${kind}` : `${student}, ${kind} „${title}”`,
   backToTask: "Natrag na zadatak",
+  stateTitle: "Stanje predaje",
   backToCourses: "Natrag na kolegije",
   prev: "Prethodni rad",
   next: "Sljedeći rad",

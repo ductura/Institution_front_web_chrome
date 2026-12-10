@@ -1,29 +1,6 @@
-/* N-12 as the prototype's work page (Ductura_nastavnik.html: .sb-wrap, .sb-bar, .sb-page, .panel.sb-panel, .sb-top, .sb-body). */
-.wrap { display: grid; grid-template-rows: auto 1fr; }
-.bar {
-  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
-  padding: 6px var(--gutter-r) 6px var(--gutter-l); background: var(--glass-fill), var(--glass-bar); border-bottom: 1px solid var(--glass-rim);
-  isolation: isolate;
-}
-/* Glass, VIZ-STAKLO 5/5: the work scrolls blurred under the bar; the blur is on a layer, not the bar. */
-.bar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-.bar > a { min-height: 44px; padding: 0 10px; }
-.page {
-  max-width: 760px; margin: 0 auto; padding: 24px 24px 56px; display: grid; gap: 20px; align-content: start; min-width: 0; width: 100%;
-  box-sizing: border-box;
-}
-.page > * { min-width: 0; }
-.top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; border-bottom: 1px solid var(--rule-2); }
-.top h1 { margin: 0; font-size: 19px; min-width: 0; }
-.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 14px 16px 16px; }
-.body > * { min-width: 0; }
-.panel a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-self: start; }
-/* DIZ-KARTICE-KONZULTACIJE: the record's link fills the card's link column (centred under the card on a phone), not the panel's start. */
+/* N-12 inside the page frame: the cards hold the record, its additions and the forms. */
 .records a { justify-self: stretch; }
-/* The note and the new record close the list in the middle. */
-.close { display: grid; justify-items: center; gap: 8px; text-align: center; padding-top: 4px; }
-.close p { margin: 0; }
-.state { display: grid; gap: 2px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--rule-2); }
+.state { display: grid; gap: 2px; min-width: 0; }
 .state > .heading { font-weight: 600; }
 .kv { display: flex; justify-content: space-between; gap: 12px; }
 .kv b { font: 500 13.5px / 1.4 var(--ff-ui); font-variant-numeric: tabular-nums; text-align: right; }
@@ -34,11 +11,7 @@
 .pair { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .plain { margin: 0; padding: 0; border: 0; min-inline-size: 0; display: grid; gap: 12px; }
 .state span, .entry span, .state p, .entry p { white-space: pre-wrap; overflow-wrap: anywhere; }
-.tabs, .wide { min-width: 0; }
 @media (max-width: 640px) {
-  .page { padding: 16px var(--gutter-r) 40px var(--gutter-l); gap: 16px; }
-  .acts > * { flex: 1 1 auto; }
-  .close > button { justify-self: stretch; }
   .kv { flex-direction: column; gap: 0; }
   .kv b { text-align: left; }
 }

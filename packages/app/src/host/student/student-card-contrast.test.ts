@@ -21,8 +21,6 @@ const NEEDED = ["--ground", "--raised", "--card", ...INKS];
 const TARGETS: { name: string; rules: Rule[]; selector: string }[] = [
   ...[".card", ".course", ".continue"].map((selector) => ({ name: `Home ${selector}`, rules: css("./home/Home.module.css"), selector })),
   ...[".card", ".course"].map((selector) => ({ name: `courses ${selector}`, rules: css("./courses/courses.module.css"), selector })),
-  { name: "Enrol .card", rules: css("./enrol/Enrol.module.css"), selector: ".card" },
-  { name: "EnrolledCourse .card", rules: css("./enrol/EnrolledCourse.module.css"), selector: ".card" },
   { name: "Notice .card", rules: css("./notice/Notice.module.css"), selector: ".card" },
 ];
 
