@@ -29,6 +29,10 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",
+    // NF-S-OFFLINE-WEB-1: the specs fake the institution server with page.route, which does not see the requests of a
+    // page the shell service worker (public/sw.js) controls (Playwright: block workers when routing). The worker's own
+    // spec (e2e/offline-ljuska.spec.ts) allows it and fakes the server on the context as well.
+    serviceWorkers: "block",
     // The first-visit guide of the student home (Guide.tsx) covers the page until it is closed; a spec that is
     // not about it starts as a student who has closed it. Guide.dom.test.ts covers the guide itself.
     storageState: {

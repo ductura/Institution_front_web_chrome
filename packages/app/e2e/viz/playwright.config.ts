@@ -14,7 +14,7 @@ export default defineConfig({
   workers: 1,
   reporter: "line",
   globalTeardown: "./izvjestaj.ts",
-  use: { baseURL: url ?? `http://127.0.0.1:${port}`, ...devices["Desktop Chrome"] },
+  use: { baseURL: url ?? `http://127.0.0.1:${port}`, ...devices["Desktop Chrome"], serviceWorkers: "block" }, // NF-S-OFFLINE-WEB-1: page.route fakes
   webServer: url ? undefined : {
     // Playwright runs the command in the config directory (e2e/viz) unless
     // told otherwise; the host builds and starts from packages/app.

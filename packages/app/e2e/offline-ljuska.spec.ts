@@ -8,6 +8,8 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { messagesHr } from "../../../locales/hr.ts";
 import { WCAG_TAGS } from "./a11y/check";
+import type { BrowserContext } from "@playwright/test";
+
 import { expect, test, type Page } from "./fixtures/test";
 import { openAccountMenu } from "./rail-izbornik";
 
@@ -25,9 +27,24 @@ const SHELL = [
   "/aplikacija/dictionaries/hr/hr.dic",
 ];
 
-/** A signed-in invented student and the routes her home reads; logout answers as the server does. */
-async function fakeStudent(page: Page) {
+// The worker is what is tested here (the config blocks it for every other spec).
+test.use({ serviceWorkers: "allow" });
+
+/**
+ * A signed-in invented student and the routes her home reads; logout answers as the server does. On the page (it
+ * wins over the fixture's contract fake) and on the context: once the worker controls the page, page.route no
+ * longer sees its requests, context.route still does.
+ */
+async function fakeStudent(page: Page, context: BrowserContext) {
   const seen = { logout: 0 };
+  // Anything else the controlled pages read: an empty answer, never the real (absent) server. Registered first, so
+  // the routes below win (Playwright tries the latest route first).
+  await context.route("**/api/v1/**", (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
+  for (const target of [page, context]) await fakeOn(target, seen);
+  return seen;
+}
+
+async function fakeOn(page: Page | BrowserContext, seen: { logout: number }) {
   await page.route("**/api/v1/me", (route) =>
     route.fulfill({ json: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: INSTITUTION } } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
@@ -41,7 +58,6 @@ async function fakeStudent(page: Page) {
     seen.logout += 1;
     await route.fulfill({ status: 303, headers: { location: "/" } });
   });
-  return seen;
 }
 
 /** Waits until the shell worker controls the page and has kept the offline screen. */
@@ -72,7 +88,7 @@ async function kept(page: Page): Promise<{ cache: string; path: string; type: st
 }
 
 test("after the first visit the app opens without a network on its offline screen, which passes axe", async ({ page, context }) => {
-  await fakeStudent(page);
+  await fakeStudent(page, context);
   await page.goto("/aplikacija/zadaci");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await shellReady(page);
@@ -100,15 +116,16 @@ test("after the first visit the app opens without a network on its offline scree
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText(text.heading);
 });
 
-test("no answer of the institution server and no page is ever in the worker's cache", async ({ page }) => {
-  await fakeStudent(page);
+test("no answer of the institution server and no page is ever in the worker's cache", async ({ page, context }) => {
+  await fakeStudent(page, context);
   await page.goto("/aplikacija/zadaci");
   await shellReady(page);
   // A second visit, now through the worker: the app's pages and its server reads go by it again.
   await page.goto("/aplikacija/zadaci/kolegiji");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-  await page.evaluate(() => fetch("/api/v1/me", { credentials: "include" }).then((r) => r.text()));
+  // A read of the server from the controlled page: answered (by the fake), and still not kept.
+  expect(await page.evaluate(() => fetch("/api/v1/me", { credentials: "include" }).then((r) => r.status))).toBe(200);
 
   const entries = await kept(page);
   expect(entries.length).toBeGreaterThan(SHELL.length);
@@ -123,8 +140,8 @@ test("no answer of the institution server and no page is ever in the worker's ca
   expect(entries.some(({ path }) => /\/_next\/static\/.+\.css$/.test(path))).toBe(true);
 });
 
-test("a confirmed sign-out deletes the worker's cache", async ({ page }) => {
-  const seen = await fakeStudent(page);
+test("a confirmed sign-out deletes the worker's cache", async ({ page, context }) => {
+  const seen = await fakeStudent(page, context);
   await page.goto("/aplikacija/zadaci");
   await shellReady(page);
   // A marker no static file could be: if the cache survived the sign-out, it would still be there.
