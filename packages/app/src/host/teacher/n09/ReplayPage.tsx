@@ -7,7 +7,7 @@ import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import { Block, useReplay } from "@/components/replay/ReplayView";
+import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
   deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
@@ -23,7 +23,9 @@ import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
 } from "./model";
-import { advance, historiesOf, markPercent, marksOf, playFrom } from "./video";
+import { advance, historiesOf, markPercent, marksOf, pasted, playFrom } from "./video";
+import { originsAt, type Origin } from "./sheet";
+import { SheetBlock } from "./SheetBlock";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
@@ -32,18 +34,18 @@ import { useTaskCrumb } from "../n06/task-context";
 const t = messagesHr.replay;
 type Player = Extract<ReplayPlayer, { ok: true }>;
 
-function Text({ nodes, touched, edits, sources }: {
-  nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>; sources: readonly unknown[];
+function Text({ nodes, touched, edits, origins, pasteNow, sources }: {
+  nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>;
+  origins: ReadonlyMap<string, readonly Origin[] | null>; pasteNow: boolean; sources: readonly unknown[];
 }) {
-  // Nothing is dimmed at the start of the record, nor when no paragraph of this text was touched.
-  const anyTouched = nodes.some((node) => touched.has(node.id));
+  // As in the replay prototype, no paragraph steps back; the touched one is marked for assistive technology only.
   const block = (node: DocumentNodeV3) => (
-    <Block key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null}
-      focus={!anyTouched ? "off" : touched.has(node.id) ? "on" : "dim"} />
+    <SheetBlock key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+      focus={touched.has(node.id) ? "on" : "off"} />
   );
   return (
     <SheetFrame>
-      <div className={`manuscript ${replayStyles.text}`} role="document" aria-label={t.sheetLabel}>
+      <div className={`manuscript ${replayStyles.text} ${styles.sheet}`} role="document" aria-label={t.sheetLabel}>
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
         {blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul key={run.items[0]!.id}>{run.items.map(block)}</ul>
           : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map(block)}</blockquote> : block(run.node))}
@@ -88,6 +90,10 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
   const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
   const markAt = useMemo(() => new Set(marks.map((mark) => mark.index)), [marks]);
+  const origins = useMemo(
+    () => new Map((nodes ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], n, nodeText(node))] as const)),
+    [nodes, histories, n],
+  );
 
   const next = followingStep(steps, n);
   useEffect(() => {
@@ -251,7 +257,8 @@ export function N09Player({ player, sessions = [], intro }: { player: Player; se
       })}
       </div>
       </Card>
-      <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))}
+      <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
+        pasteNow={n > 0 && change !== null && pasted(change.source)}
         edits={n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
 
       {shownId !== null && (

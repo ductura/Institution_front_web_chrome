@@ -168,3 +168,76 @@
   padding: 0;
   list-style: none;
 }
+
+/* ED-REPRODUKCIJA-VIDEO B: the sheet of the replay prototype (Daniel 10. 12.: exactly as the prototype). Each colour pair
+   sets its own background and ink, so it reads on either theme of the sheet. */
+.sheet {
+  --rp-paste: #f6e3b8;
+  --rp-paste-ink: #6b4a06;
+  --rp-paste-line: #d19a2a;
+  --rp-del: #e3ecf7;
+  --rp-del-ink: #1f4f86;
+}
+
+:global(.manuscript).sheet {
+  font: 16px/1.85 Georgia, "Times New Roman", serif;
+}
+
+:global(.manuscript).sheet p {
+  margin: 0 0 14px;
+  text-align: justify;
+}
+
+:global(.manuscript).sheet h2,
+:global(.manuscript).sheet h3,
+:global(.manuscript).sheet h4 {
+  margin: 0 0 14px;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+/* What the change typed is plain text with the caret after it, as in the prototype. */
+.typed {
+  background: none;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pasted {
+  background: var(--rp-paste);
+  color: var(--rp-paste-ink);
+  border-radius: 2px;
+  text-decoration: none;
+}
+
+.pasteNow {
+  outline: 2px solid var(--rp-paste-line);
+}
+
+.gone {
+  background: var(--rp-del);
+  color: var(--rp-del-ink);
+  text-decoration: line-through;
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 1px;
+  vertical-align: -3px;
+  background: currentColor;
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
+}

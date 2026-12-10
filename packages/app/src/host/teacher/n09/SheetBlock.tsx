@@ -1,0 +1,58 @@
+"use client";
+
+import type { ReactNode } from "react";
+
+import { atomLabel, type ParagraphEdit } from "@/components/replay/replay-view";
+import replayStyles from "@/components/replay/ReplayView.module.css";
+import type { DocumentNodeV3 } from "@/domain/document";
+
+import { blockPieces, type Origin, type SheetPiece } from "./sheet";
+import styles from "./Replay.module.css";
+
+type Focus = "on" | "dim" | "off";
+
+type Shown = Exclude<SheetPiece, { kind: "caret" }>;
+
+// Pasted text inside a run of typing is outlined only when the shown change is itself the paste; otherwise it keeps its wash.
+// The colours are the replay prototype's: a warm wash for pasted text, a blue strike for what was taken out, typed text plain.
+const pieceClass = (p: Shown, pasteNow: boolean): string | undefined => {
+  if (p.kind === "removed") return styles.gone;
+  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${styles.pasted} ${styles.pasteNow}` : styles.typed;
+  return p.pasted ? styles.pasted : undefined;
+};
+const pieceTag = (p: Shown, pasteNow: boolean) =>
+  p.kind === "removed" ? "del" : p.kind === "inserted" && (!p.pasted || pasteNow) ? "ins" : p.pasted ? "mark" : "span";
+
+/**
+ * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
+ * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
+ */
+export function SheetBlock({ node, focus, edit, origins, pasteNow, sources }: {
+  node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
+}) {
+  const all = blockPieces(node.children.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
+  const children = node.children.map((child, i) => {
+    // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
+    if (child.type !== "text") return <span key={i} data-atom={child.type}>{atomLabel(child, sources)}</span>;
+    const wrap = (inner: ReactNode): ReactNode => {
+      let out = inner;
+      if (child.marks.includes("italic")) out = <em>{out}</em>;
+      if (child.marks.includes("bold")) out = <strong>{out}</strong>;
+      return out;
+    };
+    return (
+      <span key={i}>{(all[i] ?? []).map((p, k) => {
+        if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
+        const Tag = pieceTag(p, pasteNow);
+        return <Tag key={k} className={pieceClass(p, pasteNow)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.text)}</Tag>;
+      })}</span>
+    );
+  });
+  const props = { "data-node-id": node.id, className: focus === "on" ? replayStyles.focus : focus === "dim" ? replayStyles.dim : undefined,
+    "data-focus": focus === "off" ? undefined : focus };
+  if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
+  if (node.type === "bulletItem") return <li {...props}>{children}</li>;
+  // The page has its own h1, so the work's levels 1 to 3 are h2 to h4.
+  const H = node.level === 1 ? "h2" : node.level === 2 ? "h3" : "h4";
+  return <H {...props}>{children}</H>;
+}
