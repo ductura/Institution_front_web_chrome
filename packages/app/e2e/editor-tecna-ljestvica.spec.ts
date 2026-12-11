@@ -64,3 +64,41 @@ test("ED-TECNA-LJESTVICA: at 1920 the editor is larger, with the same pages and 
   await page.setViewportSize({ width: 2560, height: 800 });
   await expect.poll(async () => (await scaleOf(page)).scale).toBe("1.05");
 });
+
+test("ED-TECNA-LJESTVICA: at 1920 the / menu opens at the caret, in screen px", async ({ page }) => {
+  await student(page);
+  await open(page, 1920, 1080);
+  const editor = page.getByRole("textbox", { name: "Tekst rada", exact: true });
+  await editor.locator("p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" /");
+  const caret = await page.evaluate(() => {
+    const r = window.getSelection()!.getRangeAt(0).getBoundingClientRect();
+    return { left: r.left, top: r.top, bottom: r.bottom };
+  });
+  await expect(page.getByRole("listbox").first()).toBeVisible();
+  // The menu is placed from a hidden fixed anchor at the caret. The anchor is written in the zoomed body's CSS px, so on
+  // screen it sits on the caret; screen px written as CSS px would put it a third further right and down.
+  const anchor = await page.evaluate(() => {
+    const span = [...document.querySelectorAll<HTMLElement>("body > span[aria-hidden='true']")].find((s) => s.style.height)!;
+    const r = span.getBoundingClientRect();
+    return { left: r.left, top: r.top, bottom: r.bottom };
+  });
+  expect(Math.abs(anchor.left - caret.left)).toBeLessThan(2);
+  expect(Math.abs(anchor.top - caret.top)).toBeLessThan(2);
+  expect(Math.abs(anchor.bottom - caret.bottom)).toBeLessThan(2);
+});
+
+test("ED-TECNA-LJESTVICA: at 2560 x 1440 the Prečaci dialog stays inside the window", async ({ page }) => {
+  await student(page);
+  await open(page, 2560, 1440);
+  expect((await scaleOf(page)).scale).toBe("1.78");
+  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+  await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Prečaci" });
+  await expect(dialog).toBeVisible();
+  // The shared limits divide the viewport by --shell-zoom, which the editor ties to its own zoom.
+  const box = (await dialog.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(1440);
+});

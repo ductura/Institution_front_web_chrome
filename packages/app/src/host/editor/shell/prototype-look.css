@@ -670,4 +670,7 @@
    Viewport units are zoomed with the page, so the editor's CSS divides them by the same value. Print and export keep the
    real size: !important beats the inline value on <html>. */
 :root[data-editor-look] body { zoom: var(--editor-scale, 1); min-height: calc(100vh / var(--editor-scale, 1)); }
+/* Shared dialogs, popovers and lists in @ductura/ui divide their viewport limits by --shell-zoom; under the editor that is
+   the editor's own zoom, so a dialog like "Prečaci" still scrolls inside the window. */
+:root[data-editor-look] { --shell-zoom: var(--editor-scale, 1); }
 @media print { :root[data-editor-look] { --editor-scale: 1 !important; } }
