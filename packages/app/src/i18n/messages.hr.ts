@@ -78,7 +78,6 @@ export const pageLabelsHr = {
   institutionBranding: "Znak ustanove",
   systemHealth: "Stanje sustava",
   infrastructure: "Infrastruktura",
-  systemTopology: "Topologija sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",
   liveSessions: "Aktivne sesije",

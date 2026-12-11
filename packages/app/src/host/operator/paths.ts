@@ -7,20 +7,6 @@ export const ACTION_LOG = "/ustanova/dnevnik-radnji";
 export const PROBLEM_REPORTS = "/ustanova/prijave-problema";
 /** WEB-USTANOVA-ZNAK: the display mark of the institution, read and saved by the faculty's administrator. */
 export const INSTITUTION_BRANDING = "/ustanova/znak-ustanove";
-/**
- * The addresses those three pages had under /operater; an old link or bookmark is forwarded to the
- * page's new address (and there the page's own access holds). Not pages of their own.
- */
-export const MOVED_FROM_OPERATOR: Readonly<Record<string, string>> = {
-  "/operater/dnevnik-radnji": ACTION_LOG,
-  "/operater/prijave-problema": PROBLEM_REPORTS,
-  "/operater/znak-ustanove": INSTITUTION_BRANDING,
-};
-
-/** The new address of a moved page's old one, else null (own keys only, so no inherited name ever matches). */
-export function movedFromOperator(route: string): string | null {
-  return Object.hasOwn(MOVED_FROM_OPERATOR, route) ? MOVED_FROM_OPERATOR[route] ?? null : null;
-}
 /** F4-PM2-R16 (E2): the operator's system state, the events of the system and the confirmation of the security key. */
 export const SYSTEM_HEALTH = "/operater/stanje-sustava";
 export const SYSTEM_EVENTS = "/operater/dogadaji";
@@ -29,7 +15,7 @@ export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
 /** MI-ALATI-WEB: the audited diagnostic and repair tools, for the network engineer and the faculty's administrator. */
 export const OPERATOR_TOOLS = "/operater/alati";
-/** MI-TOPOLOGIJA: the components of the system and their state, for the operator and the faculty's administrator (src/routes.ts). */
+/** MI-TOPOLOGIJA: the old address of the topology, now a section of "Stanje sustava" (OP-EKRAN-STANJE); not a page of its own. */
 export const SYSTEM_TOPOLOGY = "/operater/topologija";
 /** DIZ-INFRA: the board of the servers' load, for whoever holds the grant "infrastruktura" (the server decides). */
 export const INFRASTRUCTURE = "/operater/infrastruktura";
@@ -37,3 +23,20 @@ export const INFRASTRUCTURE = "/operater/infrastruktura";
 export const OPERATOR_SETTINGS = "/operater/postavke";
 /** MI-UPUTE: the network engineer's handbook (text only). */
 export const OPERATOR_GUIDE = "/operater/upute";
+
+/**
+ * Old /operater addresses: the three faculty pages that moved to /ustanova, and the topology, now a section of
+ * "Stanje sustava" (OP-EKRAN-STANJE). An old link or bookmark is forwarded to the page's new address (and there
+ * the page's own access holds). Not pages of their own.
+ */
+export const MOVED_FROM_OPERATOR: Readonly<Record<string, string>> = {
+  "/operater/dnevnik-radnji": ACTION_LOG,
+  "/operater/prijave-problema": PROBLEM_REPORTS,
+  "/operater/znak-ustanove": INSTITUTION_BRANDING,
+  [SYSTEM_TOPOLOGY]: SYSTEM_HEALTH,
+};
+
+/** The new address of a moved page's old one, else null (own keys only, so no inherited name ever matches). */
+export function movedFromOperator(route: string): string | null {
+  return Object.hasOwn(MOVED_FROM_OPERATOR, route) ? MOVED_FROM_OPERATOR[route] ?? null : null;
+}
