@@ -126,6 +126,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
+  const fromRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!popOpen) return;
     const before = document.body.style.overflow;
@@ -412,7 +413,13 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
       (e.shiftKey ? last : first).focus();
     }
   };
-  const closePop = () => { setPlaying(false); setLegendOpen(false); setPopOpen(false); openRef.current?.focus(); };
+  // Closing gives focus back to the button that opened the window; a session's button may be gone by then.
+  const closePop = () => {
+    setPlaying(false); setLegendOpen(false); setPopOpen(false);
+    const from = fromRef.current;
+    fromRef.current = null;
+    (from?.isConnected ? from : openRef.current)?.focus();
+  };
 
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   const keysBlock = (
@@ -480,7 +487,11 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
                   const on = playing && only === s.number;
                   const label = on ? m.laneStop(s.number) : m.lanePlay(s.number);
                   return (
-                    <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={() => playSession(s.number)}>
+                    <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={(e) => {
+                      // The session plays in the window, where the sheet and the mark's card with "Nastavi" are.
+                      playSession(s.number);
+                      if (!popOpen) { fromRef.current = e.currentTarget; setPopOpen(true); requestAnimationFrame(() => playRef.current?.focus()); }
+                    }}>
                       <svg aria-hidden="true" viewBox="0 0 256 256" width="16" height="16" fill="currentColor"><path d={on ? PAUSE_PATH : PLAY_PATH} /></svg>
                     </button>
                   );

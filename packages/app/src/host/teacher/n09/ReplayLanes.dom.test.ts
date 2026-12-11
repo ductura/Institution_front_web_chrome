@@ -45,6 +45,9 @@ async function mount(pasteAbove?: number | null, put: (value: string) => V3Edit 
   act(() => root!.render(h(N09Player, { player, sessions: SESSIONS, ...(pasteAbove === undefined ? {} : { pasteAbove }) })));
   return host;
 }
+// jsdom has neither; the window's sheet asks both when it follows the place written at.
+Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
+Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
 const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.textContent;
 const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;

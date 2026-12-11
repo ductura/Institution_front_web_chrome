@@ -36,7 +36,11 @@ async function mount(sessions: readonly ReplaySession[]): Promise<HTMLElement> {
   act(() => root!.render(h(N09Player, { player, sessions })));
   return host;
 }
+// jsdom has neither; the window's sheet asks both when it follows the place written at.
+Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
+Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
 const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.textContent;
+const pop = (host: HTMLElement) => host.querySelector<HTMLElement>(`[role=dialog][aria-label="${m.popTitle}"]`)!;
 const choose = (select: HTMLSelectElement, value: string) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
   select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -94,7 +98,10 @@ describe("N09Player sessions", () => {
       expect(tab(host, 1).getAttribute("aria-current")).toBe("true");
       expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
       expect(lane(host, 2)).toBeUndefined();
+      expect(pop(host).hidden).toBe(true);
       act(() => lane(host, 1).click());
+      // The session plays in the replay's window, where the sheet and the mark's card are: its button opens it.
+      expect(pop(host).hidden).toBe(false);
       // Session 1 alone, from the sheet before its first change (ED-REPRODUKCIJA-RED); its button now pauses, and the
       // slider still covers all three changes.
       expect(shown(host)).toBe(m.sliderValue(0, 3));
@@ -157,6 +164,18 @@ describe("N09Player sessions", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("gives focus back to the session's button when the window it opened is closed", async () => {
+    const host = await mount(SESSIONS);
+    show(host, 1);
+    const from = lane(host, 1);
+    act(() => from.click());
+    expect(pop(host).hidden).toBe(false);
+    const close = [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!;
+    act(() => close.click());
+    expect(pop(host).hidden).toBe(true);
+    expect(document.activeElement).toBe(from);
   });
 
   it("shows the totals in the bar and keeps the cards under the sessions closed until opened", async () => {
