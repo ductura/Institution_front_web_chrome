@@ -1557,8 +1557,11 @@ button.brand {
     max-height: calc(100dvh - 120px);
   }
 
+  /* More than one tool (search, bell) sits in one row on the top bar. */
   .tools {
     margin-top: 0;
+    grid-auto-flow: column;
+    gap: var(--space-1);
   }
 
   .nav {
