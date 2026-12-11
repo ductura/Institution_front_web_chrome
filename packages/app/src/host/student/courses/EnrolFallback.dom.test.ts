@@ -22,7 +22,7 @@ import { coursesText as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const HOST = { base: "/aplikacija", page: { path: "/zadaci/kolegiji" }, role: "student" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/student/moji-kolegiji" }, role: "student" } as unknown as HostValue;
 
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; push.mockReset(); });
@@ -57,7 +57,7 @@ describe("place 2: the Više menu", () => {
     expect(button.getAttribute("aria-expanded")).toBe("true");
     expect(items().map((i) => i.textContent)).toEqual([t.enroll]);
     await act(async () => { items()[0]!.click(); });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/upis");
+    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
     expect(document.querySelector('[role="menu"]')).toBeNull();
   });
 
@@ -97,7 +97,7 @@ describe("the other quiet places all open the same flow", () => {
     expect(host.textContent).toContain(t.fromIsvu);
     expect(host.textContent).not.toMatch(/osvježeno/);
     await act(async () => { host.querySelector<HTMLButtonElement>("button")!.click(); });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/upis");
+    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
   });
 
   it("place 4: with a time it says when", async () => {
@@ -110,7 +110,7 @@ describe("the other quiet places all open the same flow", () => {
     const slot = host.querySelector<HTMLButtonElement>("button")!;
     expect(slot.textContent).toBe(t.addSlot);
     await act(async () => { slot.click(); });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/upis");
+    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
   });
 
   it("place 8: draws nothing without a signal, and with one names it and goes to /upis", async () => {
@@ -123,7 +123,7 @@ describe("the other quiet places all open the same flow", () => {
     const host = await mount(h(UnrecognisedNotice, { base: "/aplikacija", count: 1 }));
     expect(host.textContent).toContain(t.unrecognisedOne);
     await act(async () => { host.querySelector<HTMLButtonElement>("button")!.click(); });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/upis");
+    expect(push).toHaveBeenCalledExactlyOnceWith("/student/upis-u-kolegij");
     act(() => root?.render(h(UnrecognisedNotice, { base: "/aplikacija", count: 3 })));
     expect(host.textContent).toContain("Nije prepoznato kolegija: 3");
     expect(await violations(host)).toEqual([]);
@@ -159,7 +159,7 @@ describe("the courses page", () => {
     for (const button of [slot!, Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.missing)!]) {
       await act(async () => { button.click(); });
     }
-    expect(push.mock.calls).toEqual([["/upis"], ["/upis"]]);
+    expect(push.mock.calls).toEqual([["/student/upis-u-kolegij"], ["/student/upis-u-kolegij"]]);
     expect(await violations(host)).toEqual([]);
   });
 

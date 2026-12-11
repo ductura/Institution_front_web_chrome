@@ -39,7 +39,7 @@ const serious = async (page: Page) =>
 
 test("lists the opened courses by year with their state, and has no axe findings", async ({ page }) => {
   await fakeServer(page, "institution_admin", fresh());
-  await page.goto("/aplikacija/ustanova/otvaranja-kolegija");
+  await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Otvoreni kolegiji");
   await expect(page.getByRole("heading", { level: 2, name: "Akademska godina 2026/2027" })).toBeVisible();
   const table = page.getByRole("table", { name: /otvorili u akademskoj godini 2026\/2027/ });
@@ -50,7 +50,7 @@ test("lists the opened courses by year with their state, and has no axe findings
 test("main flow: keep one course, merge the other, the list is read again after each decision", async ({ page }) => {
   const fake = fresh();
   await fakeServer(page, "institution_admin", fake);
-  await page.goto("/aplikacija/ustanova/otvaranja-kolegija");
+  await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
 
   await page.getByRole("button", { name: "Zadrži kolegij Izmišljeni seminar" }).click();
   await expect(page.getByRole("dialog", { name: "Zadržati kolegij?" })).toBeVisible();
@@ -73,7 +73,7 @@ test("main flow: keep one course, merge the other, the list is read again after 
 test("a 409 is shown plainly and the list is read again", async ({ page }) => {
   const fake: Fake = { ...fresh(), reply: { status: 409, body: CONFLICT } };
   await fakeServer(page, "institution_admin", fake);
-  await page.goto("/aplikacija/ustanova/otvaranja-kolegija");
+  await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
   await page.getByRole("button", { name: "Zadrži kolegij Izmišljeni seminar" }).click();
   await page.getByRole("button", { name: "Zadrži kolegij", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "odluka je već donesena" })).toBeVisible();
@@ -83,7 +83,7 @@ test("a 409 is shown plainly and the list is read again", async ({ page }) => {
 test("a 403 on the decision is shown in the dialog, not as a decision", async ({ page }) => {
   const fake: Fake = { ...fresh(), reply: { status: 403, body: FORBIDDEN } };
   await fakeServer(page, "institution_admin", fake);
-  await page.goto("/aplikacija/ustanova/otvaranja-kolegija");
+  await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
   await page.getByRole("button", { name: "Zadrži kolegij Izmišljeni seminar" }).click();
   await page.getByRole("button", { name: "Zadrži kolegij", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Poslužitelj ne dopušta ovu odluku" })).toBeVisible();
@@ -92,7 +92,7 @@ test("a 403 on the decision is shown in the dialog, not as a decision", async ({
 
 test("a 403 on the list says that only the administrator decides", async ({ page }) => {
   await fakeServer(page, "institution_admin", { ...fresh(), denyList: true });
-  await page.goto("/aplikacija/ustanova/otvaranja-kolegija");
+  await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
   await expect(page.getByRole("alert").filter({ hasText: "administrator ustanove" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Zadrži/ })).toHaveCount(0);
 });

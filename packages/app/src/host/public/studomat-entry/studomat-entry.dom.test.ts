@@ -59,7 +59,7 @@ describe("StudomatEntryRoute", () => {
   });
   it("sends a student to the enrolment and ignores a bad id", async () => {
     await mount(200, "student", `kolegij=${ID}`);
-    expect(replace).toHaveBeenCalledWith(`/upis/kolegij/${ID}`);
+    expect(replace).toHaveBeenCalledWith(`/student/upis-u-kolegij/${ID}`);
   });
   it("sends a student with an external URL home", async () => {
     await mount(200, "student", "kolegij=https%3A%2F%2Fevil.example");

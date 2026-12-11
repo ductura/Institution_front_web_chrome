@@ -11,7 +11,7 @@ import CourseCodesPage, { type CourseCodesPorts } from "./CourseCodesPage";
 import { courseCodesMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik/kolegiji" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/kolegiji-i-kodovi" }, role: "teacher" } as unknown as HostValue;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const FAR = "2099-01-01T10:00:00.000Z";
 const course = (id: string, name: string): TeacherCourse => ({ id, name, academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }) as TeacherCourse;
@@ -53,9 +53,9 @@ describe("CourseCodesPage", () => {
     const host = await mount(COURSES, ports());
     expect(host.textContent).not.toMatch(/\b[A-Z0-9]{6,}\b/);
     const links = [...host.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(links).toContain("/aplikacija/nastavnik/kolegiji/k1?kod=k1");
+    expect(links).toContain("/aplikacija/nastavnik/moji-kolegiji/k1?kod=k1");
     expect(links.filter((l) => l?.includes("?kod="))).toHaveLength(1);
-    expect(links).toContain("/aplikacija/nastavnik/kolegiji/k2/studenti");
+    expect(links).toContain("/aplikacija/nastavnik/moji-kolegiji/k2/popis-studenata");
   });
   it("says unknown, never none, when the state read fails", async () => {
     const host = await mount([COURSES[0]!], ports({ readCodeState: async () => ({ ok: false, status: 500 }) }));

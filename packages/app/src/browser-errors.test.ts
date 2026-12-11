@@ -13,7 +13,7 @@ import { PAGES } from "./routes";
 // DAN-1568. Invented values only; SECRET stands for text that must never leave the browser.
 const SECRET = "Izmišljeni tekst rada 4f1c ana.izmisljena@student.example.invalid";
 
-function reporter(send?: (record: BrowserErrorRecord) => unknown, route = "/zadaci") {
+function reporter(send?: (record: BrowserErrorRecord) => unknown, route = "/student/moji-zadaci") {
   const sent: BrowserErrorRecord[] = [];
   const made = createBrowserErrorReporter({
     send: send ?? ((record) => void sent.push(record)),
@@ -36,12 +36,12 @@ describe("createBrowserErrorReporter", () => {
   });
 
   it("never sends the address: an unknown path, an id, a query or an inherited name is other", () => {
-    expect(pageCode("/zadaci")).toBe("assignments");
+    expect(pageCode("/student/moji-zadaci")).toBe("assignments");
     expect(pageCode("/")).toBe("home");
-    for (const path of ["/zadaci/3f0e7c0a-5b1d-4c7e-9a52-0d6f1b2c3d4e", "/zadaci?q=" + SECRET, SECRET, "", "toString", "__proto__"]) {
+    for (const path of ["/zadaci/3f0e7c0a-5b1d-4c7e-9a52-0d6f1b2c3d4e", "/student/moji-zadaci?q=" + SECRET, SECRET, "", "toString", "__proto__"]) {
       expect(pageCode(path)).toBe("other");
     }
-    const { sent, made } = reporter(undefined, "/rad/" + SECRET);
+    const { sent, made } = reporter(undefined, "/student/radni-prostor/" + SECRET);
     made.report("render", new Error(SECRET));
     expect(sent[0]!.page).toBe("other");
   });
@@ -95,7 +95,7 @@ describe("createBrowserErrorReporter", () => {
         looping.report("error", new RangeError("while sending"));
         looping.report("unhandledrejection", new Error("while sending"));
       },
-      route: () => "/zadaci",
+      route: () => "/student/moji-zadaci",
       version: "1.2.3",
     });
     looping.report("error", new TypeError("x"));

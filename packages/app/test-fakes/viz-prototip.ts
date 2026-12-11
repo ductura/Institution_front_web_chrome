@@ -1,7 +1,7 @@
 // VIZ scenario "prototip": the work of the VIZ student looks like the work in the editor prototype
 // (docs/prototip/editor/, the initial state S of app.js): title, chapters, paragraphs, sources and
 // citations, the mentor's two comments, the word range, the citation style and the deadline. The
-// editor at /aplikacija/rad/<id> then shows the same content as the prototype, so the two are compared
+// editor at /aplikacija/student/radni-prostor/<id> then shows the same content as the prototype, so the two are compared
 // on one text. The work is T1 (document DOKUMENT_T1), as in "puno".
 // The document is a text work v4 (contract v4): the server's confirmation is its revisionZeroHash,
 // the proof is the sha256 of the exact JCS bytes. Pure, no network. Invented people and texts only.

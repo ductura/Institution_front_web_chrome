@@ -32,7 +32,7 @@ const EMPTY_DRAFT = (date: string): Draft => ({ date, hours: "1", text: "" });
  */
 export default function PracticeJournalPage({ call = defaultCall, now = () => new Date() }: { call?: () => Api; now?: () => Date }) {
   const { base } = useHost();
-  const here = appHref(base, "/zadaci/dnevnik-prakse");
+  const here = appHref(base, "/student/dnevnik-prakse");
   const today = todayOf(now());
   const [placements, setPlacements] = useState<PlacementsRead | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -55,7 +55,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
   }, [attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const backLink = { href: appHref(base, "/zadaci"), label: t.back };
+  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
   if (placements === null || placements.kind === "signedOut") {
     return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;

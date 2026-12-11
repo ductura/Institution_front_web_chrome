@@ -34,7 +34,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ colorScheme });
     await student(page, { primary: PRIMARY, alsoCurrent: [LEGACY] });
-    await page.goto(`/aplikacija/rad/${ID}`);
+    await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
     // At 400 px the left panel is the drawer „Struktura rada”.
@@ -58,7 +58,7 @@ test("student: nedostupan odgovor se kaže kao nedostupan, ne kao prazno", async
   // A computer's width with the rail as a column (ED-STUD-LIST-VELICINA: the rail is a drawer up to 1410 px).
   await page.setViewportSize({ width: 1440, height: 1000 });
   await student(page, 503);
-  await page.goto(`/aplikacija/rad/${ID}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await page.getByText("Rokovi", { exact: true }).first().click();
@@ -81,7 +81,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
       if (route.request().method() === "POST") { posts.push(JSON.parse(route.request().postData() ?? "{}")); return route.fulfill({ status: 201, json: { termId: "00000000-0000-4000-8000-000000000001" } }); }
       return route.fulfill({ json: { terms: [{ termId: "00000000-0000-4000-8000-000000000002", parentTermId: null, name: "Zimski ispitni rok", startsOn: "2027-02-01", endsOn: "2027-02-26", kind: "regular", granularity: "period", sourceUrl: SOURCE, scopeNote: null, addedAt: "2026-12-01T10:00:00.000Z" }] } });
     });
-    await page.goto("/aplikacija/ustanova/postavke");
+    await page.goto("/aplikacija/ustanova/postavke-fakulteta");
     const card = page.locator("[data-faculty-exam-term-form]");
     await expect(card).toContainText("Zimski ispitni rok, 1.–26. 2. 2027., Redovni rok");
     // An inverted range is refused on the page and nothing is sent.

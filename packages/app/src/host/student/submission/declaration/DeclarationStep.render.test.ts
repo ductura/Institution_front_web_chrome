@@ -121,7 +121,7 @@ describe("DeclarationStep on declaration-v1 (PIL-K-IZJAVA)", () => {
     expect(view.next().getAttribute("aria-disabled")).toBeNull();
     expect(mirror).toHaveBeenLastCalledWith(expect.any(String), true);
     await act(async () => view.next().click());
-    expect(push).toHaveBeenCalledWith(`/rad/${ASSIGNMENT}/predaja/pregled?izjava=tag-1`);
+    expect(push).toHaveBeenCalledWith(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled?izjava=tag-1`);
   });
 
   it("a technical failure stays as an alert, is never shown as saved and does not open 'Dalje'", async () => {

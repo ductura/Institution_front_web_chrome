@@ -5,7 +5,7 @@ import type { ShellRole } from "./nav";
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
-/** The scope is the digest `/rad` already hands the browser; no secret (D-118). */
+/** The scope is the digest `/student/nastavi-pisati` already hands the browser; no secret (D-118). */
 export type ShellAccount = { role: ShellRole | null; scope: string | null };
 
 const NO_ONE: ShellAccount = { role: null, scope: null };
@@ -69,9 +69,9 @@ export async function readShellRole(token: string | undefined, withActor: WithAc
  */
 export async function readHome(
   token: string | undefined, withActor: WithActor,
-): Promise<{ path: "/rad" | "/nastavnik" | null; scope: string | null; closed: boolean }> {
+): Promise<{ path: "/student/nastavi-pisati" | "/nastavnik/moji-kolegiji" | null; scope: string | null; closed: boolean }> {
   const account = await readShellAccountOrFailure(token, withActor);
   const { role, scope } = account ?? NO_ONE;
-  const path = role === "teacher" ? "/nastavnik" : role === "student" ? "/rad" : null;
+  const path = role === "teacher" ? "/nastavnik/moji-kolegiji" : role === "student" ? "/student/nastavi-pisati" : null;
   return { path, scope, closed: account !== null && role === null };
 }

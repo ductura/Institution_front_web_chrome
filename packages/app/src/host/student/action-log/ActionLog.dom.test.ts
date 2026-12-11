@@ -19,7 +19,7 @@ const entry = (seq: number, over: Record<string, unknown> = {}) => ({
 });
 let host: HTMLDivElement;
 let root: Root;
-const mount = async () => { await act(async () => root.render(createElement(ActionLog, { here: "/zadaci/radovi" }))); };
+const mount = async () => { await act(async () => root.render(createElement(ActionLog, { here: "/student/moji-radovi" }))); };
 
 beforeEach(() => { call.mockReset(); signIn.mockReset(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });

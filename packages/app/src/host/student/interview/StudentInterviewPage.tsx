@@ -25,12 +25,12 @@ export default function StudentInterviewPage({ assignmentId: raw, port = student
   const work = useWorkDocument(raw, "razgovor");
   const [missing, setMissing] = useState(false);
   const id = assignmentIdOf(raw);
-  const here = id === null ? "" : appHref(base, `/rad/${encodeURIComponent(id)}/razgovor`);
+  const here = id === null ? "" : appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}/razgovor-o-radu`);
   const signedOut = useCallback(() => goToSignIn(here), [here]);
   const gone = useCallback(() => setMissing(true), []);
 
   if (work?.kind === "notFound" || missing) notFound();
-  const back = id === null ? undefined : { href: appHref(base, `/rad/${encodeURIComponent(id)}`), label: t.replay.backToWork };
+  const back = id === null ? undefined : { href: appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`), label: t.replay.backToWork };
   const stateCard = (state: ReactNode) => <Card level={2} title={text.title}>{state}</Card>;
 
   let body: ReactNode;

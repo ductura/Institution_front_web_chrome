@@ -39,9 +39,9 @@ export default function OriginPage({ assignmentId: raw, call = readOrigin, match
 
   if (work?.kind === "notFound" || read?.kind === "notFound") notFound();
   const id = assignmentIdOf(raw);
-  const here = id === null ? "" : appHref(base, `/rad/${encodeURIComponent(id)}/podrijetlo`);
+  const here = id === null ? "" : appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`);
   if (read?.kind === "signedOut") goToSignIn(here);
-  const back = id === null ? undefined : { href: appHref(base, `/rad/${encodeURIComponent(id)}`), label: t.replay.backToWork };
+  const back = id === null ? undefined : { href: appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`), label: t.replay.backToWork };
 
   let body: ReactNode;
   if (work === null || (work.kind === "document" && (read === null || read.kind === "signedOut"))) {

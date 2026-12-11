@@ -344,7 +344,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
         </>
       ) : null}
       <div className="acts">
-        <a className={small} href={link(`/nastavnik/kolegiji/${encodeURIComponent(course.id)}/studenti`)}>{t.studentList}</a>
+        <a className={small} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}</a>
         {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}</a> : null}
         <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
       </div>
@@ -426,7 +426,7 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
       router.replace(appHref(base, `${coursePagePath(askCode)}?kod=${encodeURIComponent(askCode)}`));
     }
   }, [askCode, base, courses, router]);
-  if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik")} />;
+  if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik/moji-kolegiji")} />;
   return (
     <TaskCardList label={t.title}>
       {courses.map((course) => <CourseListCard key={course.id} course={course} />)}

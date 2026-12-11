@@ -68,12 +68,12 @@ export default function QuestionnaireExportPage({ questionnaireId, call = defaul
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const frame = (children: ReactNode) => (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik"), label: t.back }}>{children}</PageFrame>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik/moji-kolegiji"), label: t.back }}>{children}</PageFrame>
   );
 
   if (read === null || read.kind === "signedOut") return frame(<PageState kind="loading" label={t.loading} lines={1} />);
   // F14: 404 and 403 are two states, not a read error; only the heading and the way back, no head and no body.
-  const own = appHref(base, "/nastavnik");
+  const own = appHref(base, "/nastavnik/moji-kolegiji");
   if (read.kind === "notFound") return <div className="page"><NotFoundState title={shell.errorPage.notFoundTitle} back={{ label: shell.access.backToOwn, href: own }} /></div>;
   if (read.kind === "denied") return <div className="page"><DeniedState title={shell.access.deniedTitle} backLabel={shell.access.backToOwn} backHref={own} /></div>;
   if (read.kind === "unavailable") {

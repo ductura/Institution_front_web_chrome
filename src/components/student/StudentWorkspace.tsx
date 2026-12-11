@@ -9,7 +9,7 @@ import styles from "./StudentWorkspace.module.css";
 import { filterWorkspace, itemHref, workState, yearsOf, type WorkspaceFilter } from "./student-workspace-view";
 
 const t = messagesHr.student.works;
-const HERE = "/zadaci/radovi";
+const HERE = "/student/moji-radovi";
 
 function whenHr(iso: string): string {
   const parts = zagrebParts(iso);
@@ -73,7 +73,7 @@ function body(read: StudentWorkspaceRead, filter: WorkspaceFilter) {
     return h("section", { className: styles.state, "aria-labelledby": "radovi-prazno" },
       h("h2", { id: "radovi-prazno", className: styles.stateTitle }, t.emptyHeading),
       h("p", { className: styles.stateBody }, t.emptyBody),
-      h("p", null, h(Link, { className: styles.secondary, href: "/upis" }, t.enroll)));
+      h("p", null, h(Link, { className: styles.secondary, href: "/student/upis-u-kolegij" }, t.enroll)));
   }
   const shown = filterWorkspace(read.items, filter);
   const years = yearsOf(read.items);

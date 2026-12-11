@@ -32,7 +32,7 @@ async function seedAssignmentId(page) {
 }
 
 async function openWork(page, id) {
-  await page.goto(app(`/rad/${id}`));
+  await page.goto(app(`/student/radni-prostor/${id}`));
   await expect(editorOf(page)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
   await dismissGuide(page);
 }
@@ -188,7 +188,7 @@ if (process.env.DUCTURA_STOG === '1') {
         expect(missing.status()).toBe(404);
         expect(foreign.status()).toBe(404);
         // The page of a foreign work does not open an editor either.
-        await other.goto(app(`/rad/${assignmentId}`));
+        await other.goto(app(`/student/radni-prostor/${assignmentId}`));
         await expect(editorOf(other)).toHaveCount(0);
       } finally {
         await otherContext.close();

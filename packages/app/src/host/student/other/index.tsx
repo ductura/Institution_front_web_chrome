@@ -34,7 +34,7 @@ import { useHost } from "../../context";
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
 
-const workPath = (assignmentId: string) => `/rad/${encodeURIComponent(assignmentId)}`;
+const workPath = (assignmentId: string) => `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
 
 /** What the assignment and its work allow the two pages to read. */
 export type WorkDocument =
@@ -71,7 +71,7 @@ export function useWorkDocument(raw: string, suffix: string): WorkDocument | nul
       if (!live) return;
       const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
       if (read.kind === "signedOut") return goToSignIn(here);
-      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/zadatak/${assignmentId}`));
+      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind !== "ready") return setShown({ kind: read.kind });
       if (read.workState === "not_started") return setShown({ kind: "notStarted" });
       if (read.workState !== "submitted") return setShown({ kind: "unavailable" });

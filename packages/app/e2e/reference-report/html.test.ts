@@ -8,7 +8,7 @@ import { captureName, referencePath, SCREENS, THEMES, WIDTHS } from "./screens.t
 
 const PIXEL = "iVBORw0KGgo=";
 const row = (change: Partial<ReportRow> = {}): ReportRow => ({
-  screen: "S-02", route: "/zadaci", theme: "tamna", width: 1440, actual: PIXEL, ...change,
+  screen: "S-02", route: "/student/moji-zadaci", theme: "tamna", width: 1440, actual: PIXEL, ...change,
 });
 
 describe("buildReport", () => {

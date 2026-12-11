@@ -25,7 +25,7 @@ describe("proposals in the student's Comments card", () => {
   const mount = async (reply: (url: string, body: Record<string, unknown>) => Response, submitted = false, editor: unknown = null) => {
     const seen: string[] = [];
     const route = fakeRoute({}, (url, body) => { seen.push(url.split("/").at(-1)!); return reply(url, body); });
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
     const host = document.createElement("div");
     document.body.append(host);

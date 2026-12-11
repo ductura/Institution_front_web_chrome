@@ -64,7 +64,7 @@ export function FastPath({ load, signInHref = loginHref(HREF), revisions, retry 
     return h("p", { className: styles.state, role: "status" }, messagesHr.teacher.signedOut, " ", h("a", { href: signInHref }, messagesHr.teacher.signIn));
   }
   if (load.state === "pickAssignment") {
-    return h("p", { className: styles.state }, t.pickAssignment, " ", h(Link, { href: "/nastavnik" }, messagesHr.home.openTeacher));
+    return h("p", { className: styles.state }, t.pickAssignment, " ", h(Link, { href: "/nastavnik/moji-kolegiji" }, messagesHr.home.openTeacher));
   }
   return h(
     "div",

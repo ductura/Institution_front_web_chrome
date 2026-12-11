@@ -14,6 +14,6 @@ describe("the code field of Kolegiji i kodovi za upis", () => {
   });
   it("offers the new code only to a known holder, through the card's own ?kod= entry", () => {
     expect(issuesCode(null)).toBe(false);
-    expect(issueCodeHref({ id: "k 1" })).toBe("/nastavnik/kolegiji/k%201?kod=k%201");
+    expect(issueCodeHref({ id: "k 1" })).toBe("/nastavnik/moji-kolegiji/k%201?kod=k%201");
   });
 });

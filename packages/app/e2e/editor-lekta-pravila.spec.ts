@@ -8,7 +8,7 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c61";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const SCOPE = "e".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0061";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 const BASE = { wordMin: null, wordMax: 3000, minSources: 3, requiredSections: ["Uvod"], citationStyle: "fpzg", font: "Times New Roman", size: 12, spacing: 1.5 };
 const FACULTY = {

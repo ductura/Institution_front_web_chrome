@@ -31,8 +31,8 @@ function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean; arc
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/rad/a", kind: "comment" as const, ...(extra.archivable === undefined ? {} : { archivable: extra.archivable }) };
-  const entries = extra.two === true ? [first, { ...first, id: "b", text: "Drugi komentar", href: "/rad/b" }] : [first];
+  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/student/radni-prostor/a", kind: "comment" as const, ...(extra.archivable === undefined ? {} : { archivable: extra.archivable }) };
+  const entries = extra.two === true ? [first, { ...first, id: "b", text: "Drugi komentar", href: "/student/radni-prostor/b" }] : [first];
   act(() => root!.render(
     <NotificationBell entries={entries} unread={entries.length} status="ready" labels={labels} onOpenEntry={() => {}} defaultOpen
       owner={extra.owner} settings={extra.settings} archive={extra.archive} />,
@@ -174,7 +174,7 @@ describe("NotificationBell archive", () => {
 const tab = (shiftKey = false) => act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true })); });
 
 describe("NotificationBell arrival card", () => {
-  const entry = (id: string, text: string) => ({ id, text, when: "3. 11. 2026.", read: false, href: `/rad/${id}`, kind: "comment" as const });
+  const entry = (id: string, text: string) => ({ id, text, when: "3. 11. 2026.", read: false, href: `/student/radni-prostor/${id}`, kind: "comment" as const });
   const archiveOf = (snoozed: ReadonlyMap<string, number>): NotificationArchive => ({
     archived: new Set(), snoozed, muted: new Set(), archive: () => {}, snooze: () => {}, restore: () => {}, mute: () => {},
   });

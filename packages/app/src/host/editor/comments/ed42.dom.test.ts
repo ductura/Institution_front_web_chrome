@@ -76,7 +76,7 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
       if (String(url) === ORIGIN + ROUND) return read(url, init);
       return route.fetchImpl(url, init);
     };
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", fetchImpl);
     const host = document.createElement("div");
     document.body.append(host);

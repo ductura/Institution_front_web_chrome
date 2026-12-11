@@ -55,7 +55,7 @@ for (const width of [390, 1280]) {
   test(`PRE-R02: step 2 lists the server's conversations and offers attaching on declaration-v2 (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     const { attaching } = await student(page);
-    await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
     await expect(main(page).getByText("Nastavnik vidi samo priložene razgovore. Priloženo: 0 od 2.", { exact: true })).toBeVisible();
     await expect(main(page).getByRole("button", { name: "Pregledaj razgovor" })).toHaveCount(2);
     await expect(main(page).getByRole("button", { name: "Priloži izjavi" })).toHaveCount(2);
@@ -68,7 +68,7 @@ for (const width of [390, 1280]) {
   test(`PRE-R02: step 2 says attaching is not available when declaration-v2 cannot be read (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { v2Fails: true });
-    await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
     await expect(main(page).getByRole("button", { name: "Priloži izjavi" })).toHaveCount(0);
     await expect(main(page).getByText("Nema razgovora za prilaganje.", { exact: true })).toHaveCount(0);
   });
@@ -77,7 +77,7 @@ for (const width of [390, 1280]) {
     test(`PRE-R02: step 3 says the count of attached conversations the server holds (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
-      await page.goto(`/aplikacija/rad/${T1}/predaja/pregled`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
       await expect(main(page).getByText("Razgovori uz izjavu", { exact: true }).first()).toBeVisible();
       await expect(main(page).getByText("Razgovora: 2, priloženo: 0. Nastavnik vidi samo priložene razgovore.", { exact: true })).toBeVisible();
@@ -87,7 +87,7 @@ for (const width of [390, 1280]) {
     test(`PRE-R02: step 3 says the count is unknown, never "none", when declaration-v2 cannot be read (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { v2Fails: true });
-      await page.goto(`/aplikacija/rad/${T1}/predaja/pregled`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
       await expect(main(page).getByText("Broj priloženih razgovora trenutačno nije dostupan.", { exact: true })).toBeVisible();
       await expect(main(page).getByText("Nema razgovora za prilaganje.", { exact: true })).toHaveCount(0);
@@ -99,7 +99,7 @@ for (const width of [390, 1280]) {
 test("PRE-R02: a failed list is said on step 2, not shown as no conversations", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { listFails: true });
-  await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
   await expect(main(page).getByText("Razgovore s Asistentom trenutačno nije moguće učitati.", { exact: true })).toBeVisible();
   await expect(main(page).getByText("Nema razgovora za prilaganje.", { exact: true })).toHaveCount(0);
 });
@@ -107,7 +107,7 @@ test("PRE-R02: a failed list is said on step 2, not shown as no conversations", 
 test("PRE-R02: step 4 shows the attached count the server holds, and no row while it is unknown", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}/predaja/slanje`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
   await expect(main(page).getByRole("button", { name: "Predaj rad", exact: true })).toBeVisible();
   await expect(main(page).getByText("0 priloženo", { exact: true })).toBeVisible();
 });
@@ -115,7 +115,7 @@ test("PRE-R02: step 4 shows the attached count the server holds, and no row whil
 test("PRE-R02: step 4 shows no conversations row while the count is unknown", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { v2Fails: true });
-  await page.goto(`/aplikacija/rad/${T1}/predaja/slanje`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
   await expect(main(page).getByRole("button", { name: "Predaj rad", exact: true })).toBeVisible();
   await expect(main(page).getByText("Razgovori uz izjavu", { exact: true })).toHaveCount(0);
   await expect(main(page).getByText("0 priloženo", { exact: true })).toHaveCount(0);

@@ -63,10 +63,10 @@ describe("deadline tag", () => {
 
 describe("routes and code", () => {
   it("opens a row as the prototype's R-9", () => {
-    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/rad/a%2F1");
-    expect(rowRoute({ id: "a1", kind: "obavijest" })).toBe("/zadatak/a1");
-    expect(rowRoute({ id: "a1", kind: "rad" })).toBe("/rad/a1");
-    expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/rad/a1");
+    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/student/radni-prostor/a%2F1");
+    expect(rowRoute({ id: "a1", kind: "obavijest" })).toBe("/student/zadatak/a1");
+    expect(rowRoute({ id: "a1", kind: "rad" })).toBe("/student/radni-prostor/a1");
+    expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/student/radni-prostor/a1");
   });
   it("labels the buttons as btn()", () => {
     expect(rowAction("predano")).toEqual({ label: "Otvori rad", primary: false });
@@ -76,8 +76,8 @@ describe("routes and code", () => {
   });
   it("carries the code to E-5 trimmed and in capitals (R-10)", () => {
     expect(normalizeCode("  ab-12 ")).toBe("AB12");
-    expect(enrollRoute(" abc12345 ")).toBe("/upis?kod=ABC12345");
-    expect(enrollRoute("   ")).toBe("/upis");
+    expect(enrollRoute(" abc12345 ")).toBe("/student/upis-u-kolegij?kod=ABC12345");
+    expect(enrollRoute("   ")).toBe("/student/upis-u-kolegij");
   });
 });
 
@@ -125,8 +125,8 @@ describe("P-11 one code rule (E-5b)", () => {
     }
   });
   it("carries a clean code from the home card to E-5", () => {
-    expect(enrollRoute("kol-d-2026")).toBe("/upis?kod=KOLD2026");
-    expect(enrollRoute(" - ")).toBe("/upis");
+    expect(enrollRoute("kol-d-2026")).toBe("/student/upis-u-kolegij?kod=KOLD2026");
+    expect(enrollRoute(" - ")).toBe("/student/upis-u-kolegij");
     expect(CODE_MAX).toBe(32);
   });
 });

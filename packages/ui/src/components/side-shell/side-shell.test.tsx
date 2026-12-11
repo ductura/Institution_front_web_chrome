@@ -12,9 +12,9 @@ import { SideShell, initialsOf, type SideShellProps } from "./SideShell";
 
 // Invented navigation only; the words are the prototype's (Ductura_student.html shell()).
 const ITEMS = [
-  { href: "/zadaci", label: "Moji zadaci" },
-  { href: "/zadaci/kolegiji", label: "Moji kolegiji" },
-  { href: "/upis", label: "Upis u kolegij" },
+  { href: "/student/moji-zadaci", label: "Moji zadaci" },
+  { href: "/student/moji-kolegiji", label: "Moji kolegiji" },
+  { href: "/student/upis-u-kolegij", label: "Upis u kolegij" },
 ];
 
 let root: Root | null = null;
@@ -40,8 +40,8 @@ afterEach(() => {
 
 function shell(props: Partial<SideShellProps> = {}) {
   return (
-    <SideShell role="student" name="Ductura" homeHref="/zadaci" homeLabel={uiMessagesHr.sideShell.home.student}
-      sideLabel="Bočna navigacija" navLabel="Radni prostor" items={ITEMS} current="/zadaci"
+    <SideShell role="student" name="Ductura" homeHref="/student/moji-zadaci" homeLabel={uiMessagesHr.sideShell.home.student}
+      sideLabel="Bočna navigacija" navLabel="Radni prostor" items={ITEMS} current="/student/moji-zadaci"
       menuLabel={uiMessagesHr.sideShell.menu} themeLabel="Promijeni svijetlu ili tamnu temu"
       links={[{ href: "/kako-radi", label: "Kako Ductura radi" }]}
       account={<button type="button">Odjava</button>} {...props}>
@@ -78,7 +78,7 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     const { side } = mount();
     const brand = side.querySelector("a")!;
     expect(brand.getAttribute("aria-label")).toBe("Ductura, studentska početna");
-    expect(brand.getAttribute("href")).toBe("/zadaci");
+    expect(brand.getAttribute("href")).toBe("/student/moji-zadaci");
     expect(brand.textContent).toBe("Ductura");
     expect(brand.querySelector("svg")?.getAttribute("width")).toBe("28");
     const nav = side.querySelector("nav")!;
@@ -310,13 +310,13 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
 
 describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () => {
   it("names the page with aria-current and leads back to the parent by name", () => {
-    mount({ title: "Moji kolegiji", back: { href: "/zadaci", label: `${uiMessagesHr.sideShell.back}: Moji zadaci` } });
+    mount({ title: "Moji kolegiji", back: { href: "/student/moji-zadaci", label: `${uiMessagesHr.sideShell.back}: Moji zadaci` } });
     const side = host.querySelector("aside")!;
     expect(side.dataset.here).toBe("true");
     const title = side.querySelector('[aria-current="page"]:not(a)')!;
     expect(title.textContent).toBe("Moji kolegiji");
     const back = side.querySelector<HTMLAnchorElement>('a[aria-label="Natrag: Moji zadaci"]')!;
-    expect(back.getAttribute("href")).toBe("/zadaci");
+    expect(back.getAttribute("href")).toBe("/student/moji-zadaci");
     expect(back.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
   it("keeps the menu's name Izbornik and shows no row without a title", () => {
@@ -331,7 +331,7 @@ describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () 
     expect(side.querySelector('[aria-current="page"]:not(a)')?.textContent).toBe("Moji zadaci");
   });
   it("passes axe with the row", async () => {
-    mount({ title: "Moji kolegiji", back: { href: "/zadaci", label: "Natrag: Moji zadaci" } });
+    mount({ title: "Moji kolegiji", back: { href: "/student/moji-zadaci", label: "Natrag: Moji zadaci" } });
     const result = await axe.run(host, { rules: { region: { enabled: false } } });
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });
@@ -340,8 +340,8 @@ describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () 
 describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", () => {
   const OSTALO = [
     ...ITEMS,
-    { href: "/zadaci/upitnici", label: "Upitnici", group: "more" as const },
-    { href: "/zadaci/dnevnik-prakse", label: "Dnevnik prakse", group: "more" as const },
+    { href: "/student/upitnici", label: "Upitnici", group: "more" as const },
+    { href: "/student/dnevnik-prakse", label: "Dnevnik prakse", group: "more" as const },
   ];
   const side = () => host.querySelector("aside")!;
   const title = () => host.querySelector<HTMLButtonElement>("nav button[aria-controls]")!;
@@ -384,7 +384,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(title().textContent).toBe("Ostalo");
     act(() => root!.unmount());
     host.remove();
-    mount({ items: OSTALO, current: "/zadaci/upitnici" });
+    mount({ items: OSTALO, current: "/student/upitnici" });
     expect(title().getAttribute("aria-expanded")).toBe("true");
   });
 
@@ -392,17 +392,17 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   it("puts the places of one section in a group named by it, and the rest stay plain rows", () => {
     mount({ items: [
       ...ITEMS,
-      { href: "/zadaci/upitnici", label: "Upitnici", group: "more" as const },
-      { href: "/zadaci/gradivo-kodiranja", label: "Gradivo za kodiranje", group: "more" as const, section: "Kodiranje" },
-      { href: "/zadaci/kodiranje-izvoz", label: "Izvoz kodiranja", group: "more" as const, section: "Kodiranje" },
-    ], current: "/zadaci/kodiranje-izvoz" });
+      { href: "/student/upitnici", label: "Upitnici", group: "more" as const },
+      { href: "/student/gradivo-za-kodiranje", label: "Gradivo za kodiranje", group: "more" as const, section: "Kodiranje" },
+      { href: "/student/izvoz-kodiranja", label: "Izvoz kodiranja", group: "more" as const, section: "Kodiranje" },
+    ], current: "/student/izvoz-kodiranja" });
     const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
     const group = body.querySelector<HTMLElement>('[role="group"]')!;
     expect(group.getAttribute("aria-label")).toBe("Kodiranje");
-    expect([...group.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/zadaci/gradivo-kodiranja", "/zadaci/kodiranje-izvoz"]);
-    expect(group.querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("/zadaci/kodiranje-izvoz");
+    expect([...group.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/student/gradivo-za-kodiranje", "/student/izvoz-kodiranja"]);
+    expect(group.querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("/student/izvoz-kodiranja");
     expect(body.querySelectorAll('[role="group"]')).toHaveLength(1);
-    expect(body.querySelector(':scope > a[href="/zadaci/upitnici"]')).not.toBeNull();
+    expect(body.querySelector(':scope > a[href="/student/upitnici"]')).not.toBeNull();
   });
 
   it("shows the person's pins as a named group between the places and Ostalo, and nothing while none is pinned", () => {
@@ -410,21 +410,21 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(host.querySelector('nav [role="group"]')).toBeNull();
     act(() => root!.unmount());
     host.remove();
-    mount({ items: OSTALO, pins: [{ href: "/rad/1", label: "Moj seminar" }], current: "/rad/1" });
+    mount({ items: OSTALO, pins: [{ href: "/student/radni-prostor/1", label: "Moj seminar" }], current: "/student/radni-prostor/1" });
     const group = host.querySelector<HTMLElement>('nav [role="group"]')!;
     expect(group.getAttribute("aria-label")).toBe("Prikvačeno");
-    expect(group.querySelector("a")?.getAttribute("href")).toBe("/rad/1");
+    expect(group.querySelector("a")?.getAttribute("href")).toBe("/student/radni-prostor/1");
     expect(group.querySelector("a")?.getAttribute("aria-current")).toBe("page");
     expect(group.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Without Ostalo the pins still close the places.
     act(() => root!.unmount());
     host.remove();
-    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }] });
+    mount({ pins: [{ href: "/student/radni-prostor/1", label: "Moj seminar" }] });
     expect(host.querySelector('nav [role="group"] a')?.textContent).toContain("Moj seminar");
   });
 
   it("marks each pin with the letters of its title on its own tone, hidden from the screen reader", () => {
-    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Završni rad: mreže" }] });
+    mount({ pins: [{ href: "/student/radni-prostor/1", label: "Moj seminar" }, { href: "/student/radni-prostor/2", label: "Završni rad: mreže" }] });
     const marks = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a [data-tone]')];
     expect(marks.map((mark) => mark.textContent)).toEqual(["MS", "ZM"]);
     expect(new Set(marks.map((mark) => mark.dataset.tone)).size).toBe(2);
@@ -434,7 +434,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   it("moves a pin with Alt and an arrow, unpins it with Delete or its button, and says what happened", () => {
     const moves: Array<[number, number]> = [];
     const removed: number[] = [];
-    const pins = [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Moj esej" }];
+    const pins = [{ href: "/student/radni-prostor/1", label: "Moj seminar" }, { href: "/student/radni-prostor/2", label: "Moj esej" }];
     mount({ pins, onPinMove: (from, to) => moves.push([from, to]), onPinRemove: (index) => removed.push(index) });
     const links = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a')];
     const press = (el: Element, key: string, altKey = false) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key, altKey, bubbles: true, cancelable: true })); });
@@ -486,7 +486,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("writes the badge's number (99+ above 99) and says it in words for assistive technology", () => {
-    mount({ items: [{ href: "/zadaci", label: "Moji zadaci", count: 120 }, { href: "/upis", label: "Upis u kolegij", count: 0 }] });
+    mount({ items: [{ href: "/student/moji-zadaci", label: "Moji zadaci", count: 120 }, { href: "/student/upis-u-kolegij", label: "Upis u kolegij", count: 0 }] });
     const links = host.querySelectorAll("nav a");
     expect(links[0]!.querySelector("[data-num='new']")?.textContent).toBe("99+");
     expect(links[0]!.textContent).toContain("nepročitano");

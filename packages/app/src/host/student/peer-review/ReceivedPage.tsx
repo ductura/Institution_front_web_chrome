@@ -22,7 +22,7 @@ const defaultCall = (): Api => createApi();
  */
 export default function ReceivedPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/primljene`);
+  const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`);
   const [read, setRead] = useState<Read<ReceivedView> | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -41,7 +41,7 @@ export default function ReceivedPage({ assignmentId, call = defaultCall }: { ass
   if (read?.kind === "denied") return <Denied />;
   const frame = (children: ReactNode) => (
     <PeerFrame title={t.received.title} lede={t.received.lead}
-      back={{ href: appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`), label: t.received.linkToList }}>{children}</PeerFrame>
+      back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`), label: t.received.linkToList }}>{children}</PeerFrame>
   );
   const pending = notAnswer(read, t.received.review, retry);
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);

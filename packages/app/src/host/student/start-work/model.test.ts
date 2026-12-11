@@ -10,20 +10,20 @@ const WORK: StartedWork = { assignmentId: ID, workId: "30000000-0000-4000-8000-0
 
 describe("stepFor", () => {
   it("a started work opens the editor of that assignment", () => {
-    expect(stepFor({ kind: "zapocet", work: WORK }, ID)).toEqual({ kind: "open", route: `/rad/${ID}`, work: WORK });
+    expect(stepFor({ kind: "zapocet", work: WORK }, ID)).toEqual({ kind: "open", route: `/student/radni-prostor/${ID}`, work: WORK });
   });
 
   it("404 leads to the no-access screen of WEB-1401 as denied, back to the card", () => {
-    expect(stepFor({ kind: "nije-pronaden" }, ID)).toEqual({ kind: "leave", route: "/nema-ovlasti?kind=denied&returnTo=%2Fzadaci" });
+    expect(stepFor({ kind: "nije-pronaden" }, ID)).toEqual({ kind: "leave", route: "/nema-ovlasti?kind=denied&returnTo=%2Fstudent%2Fmoji-zadaci" });
   });
 
   it("401 and 403 keep their kind on the same screen", () => {
-    expect(stepFor({ kind: "bez-pristupa", access: "expired" }, ID)).toEqual({ kind: "leave", route: "/nema-ovlasti?kind=expired&returnTo=%2Fzadaci" });
-    expect(stepFor({ kind: "bez-pristupa", access: "denied" }, ID)).toEqual({ kind: "leave", route: "/nema-ovlasti?kind=denied&returnTo=%2Fzadaci" });
+    expect(stepFor({ kind: "bez-pristupa", access: "expired" }, ID)).toEqual({ kind: "leave", route: "/nema-ovlasti?kind=expired&returnTo=%2Fstudent%2Fmoji-zadaci" });
+    expect(stepFor({ kind: "bez-pristupa", access: "denied" }, ID)).toEqual({ kind: "leave", route: "/nema-ovlasti?kind=denied&returnTo=%2Fstudent%2Fmoji-zadaci" });
   });
 
   it("an unacknowledged notice opens the notice first", () => {
-    expect(stepFor({ kind: "prvo-obavijest" }, ID)).toEqual({ kind: "leave", route: `/zadatak/${ID}` });
+    expect(stepFor({ kind: "prvo-obavijest" }, ID)).toEqual({ kind: "leave", route: `/student/zadatak/${ID}` });
   });
 
   it("an unknown answer stays on the card and never claims a started work", () => {

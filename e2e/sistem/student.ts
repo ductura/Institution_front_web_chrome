@@ -70,10 +70,10 @@ export async function expectDemoSession(page: Page, role: 'student' | 'teacher' 
   });
 }
 
-/** Opens the seed's work from the student's home page; returns its path (/aplikacija/rad/<id>). */
+/** Opens the seed's work from the student's home page; returns its path (/aplikacija/student/radni-prostor/<id>). */
 export async function openDemoWork(page: Page) {
   await page.getByRole('link', { name: /Seminarski rad: kućno kompostiranje/ }).first().click();
-  const workPath = new RegExp(`^${appBase}/rad/[^/]+$`);
+  const workPath = new RegExp(`^${appBase}/student/radni-prostor/[^/]+$`);
   await expect(page).toHaveURL((url) => url.origin === webOrigin && workPath.test(url.pathname));
   return new URL(page.url()).pathname;
 }
@@ -94,13 +94,13 @@ export async function dismissGuide(page: Page) {
  */
 export async function openDemoAssignment(page: Page) {
   await page.getByRole('link', { name: /Seminarski rad: kućno kompostiranje/ }).first().click();
-  const under = new RegExp(`^${appBase}/rad/([^/]+)(?:/|$)`);
+  const under = new RegExp(`^${appBase}/student/radni-prostor/([^/]+)(?:/|$)`);
   await expect(page).toHaveURL((url) => url.origin === webOrigin && under.test(url.pathname));
   return { assignmentId: new URL(page.url()).pathname.match(under)![1]!, path: new URL(page.url()).pathname };
 }
 
 /** The assignment id in a work path from openDemoWork. */
-export const assignmentOf = (workPath: string) => workPath.slice(app('/rad/').length);
+export const assignmentOf = (workPath: string) => workPath.slice(app('/student/radni-prostor/').length);
 
 /**
  * On failure, the page's accessibility tree in the report, so a CI run says

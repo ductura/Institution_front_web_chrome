@@ -72,7 +72,7 @@ describe("QualMaterialsPage in the browser", () => {
 
   it("goes to sign-in when the session is gone", async () => {
     await render(apiOf({ "student.qual-materials.get": () => fail(401, "unauthorized") }).call);
-    expect(signIn).toHaveBeenCalledWith("/aplikacija/zadaci/gradivo-kodiranja");
+    expect(signIn).toHaveBeenCalledWith("/aplikacija/student/gradivo-za-kodiranje");
   });
 
   it("refuses a bad material without calling the server, and says success only after the server answers", async () => {
