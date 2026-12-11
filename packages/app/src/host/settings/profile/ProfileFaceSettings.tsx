@@ -1,0 +1,213 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+
+import { Button, Card, FileInput, Select } from "@ductura/ui";
+
+import fields from "../../shared/form/form-fields.module.css";
+
+import { announceFace } from "./own-face";
+import { profileFaceMessages as t } from "./messages.hr";
+import { checkFile, photoPort, toBase64, type PhotoPort, type ProfilePhoto } from "./photo";
+import { presencePort, PRESENCE_STATUSES, presenceOf, type PresencePort, type PresenceStatus } from "./presence";
+
+type Line = { readonly tone: "status" | "alert"; readonly text: string } | null;
+const NONE = "none";
+
+/** The words of a state, for the avatar's status line (SideShellPerson.status.label). */
+export function statusLabel(status: PresenceStatus): string {
+  return t.status.options[status];
+}
+
+/**
+ * WEB-POSTAVKE-PROFIL: the two cards of the profile settings that are about the face of the account: the state
+ * (Na mreži / Zauzet(a) / Odsutan(na), or none) and the picture (upload, remove). Both are read and kept by the
+ * server only; nothing is shown as saved before the server answers (B-6), and the shell's avatar hears each answer.
+ */
+const REAL_PRESENCE = presencePort();
+const REAL_PHOTO = photoPort();
+
+export function ProfileFaceSettings({ presence = REAL_PRESENCE, photo = REAL_PHOTO }: { presence?: PresencePort; photo?: PhotoPort }) {
+  return (
+    <>
+      <StatusCard port={presence} />
+      <PhotoCard port={photo} />
+    </>
+  );
+}
+
+function StatusCard({ port }: { port: PresencePort }) {
+  const [kept, setKept] = useState<PresenceStatus | null | "loading" | "signedOut" | "unavailable">("loading");
+  const [chosen, setChosen] = useState<string>(NONE);
+  const [touched, setTouched] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [line, setLine] = useState<Line>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    setKept("loading");
+    void port.read().then((read) => {
+      if (!live) return;
+      if (read.kind === "ready") {
+        setKept(read.status);
+        setChosen(read.status ?? NONE);
+      } else setKept(read.kind);
+    });
+    return () => {
+      live = false;
+    };
+  }, [port, attempt]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const status = presenceOf(chosen === NONE ? null : chosen);
+    if (status === undefined) return;
+    setSaving(true);
+    setLine(null);
+    const saved = await port.save(status);
+    setSaving(false);
+    if (saved.kind === "saved") {
+      setKept(saved.status);
+      setChosen(saved.status ?? NONE);
+      setTouched(false);
+      announceFace({ status: saved.status });
+      setLine({ tone: "status", text: t.status.saved });
+    } else setLine({ tone: "alert", text: saved.kind === "signedOut" ? t.status.signedOut : t.status.failed });
+  };
+
+  const options = [{ value: NONE, label: t.status.options.none }, ...PRESENCE_STATUSES.map((value) => ({ value, label: t.status.options[value] }))];
+  const unread = kept === "unavailable" || kept === "signedOut";
+  return (
+    <Card level={2} title={t.status.heading}>
+      <p>{t.status.hint}</p>
+      {kept === "loading" ? <p role="status">{t.status.loading}</p>
+        : unread ? (
+          <>
+            <p role="alert">{kept === "signedOut" ? t.status.signedOut : t.status.unavailable}</p>
+            {kept === "unavailable" ? <Button type="button" onClick={() => setAttempt((n) => n + 1)}>{t.status.retry}</Button> : null}
+          </>
+        ) : (
+          <form className={fields.fields} onSubmit={(event) => void save(event)}>
+            <Select
+              label={t.status.label}
+              value={chosen}
+              options={options}
+              onChange={(event) => {
+                setChosen(event.target.value);
+                setTouched(true);
+              }}
+            />
+            <div className={fields.actions}>
+              <Button type="submit" busy={saving} disabled={!touched && !saving}>{saving ? t.status.saving : t.status.save}</Button>
+            </div>
+            {line === null ? null : <p role={line.tone}>{line.text}</p>}
+          </form>
+        )}
+    </Card>
+  );
+}
+
+function PhotoCard({ port }: { port: PhotoPort }) {
+  const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [kept, setKept] = useState<ProfilePhoto | null | "loading" | "signedOut" | "unavailable">("loading");
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState<"upload" | "remove" | null>(null);
+  const [line, setLine] = useState<Line>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    setKept("loading");
+    void port.read().then((read) => {
+      if (live) setKept(read.kind === "ready" ? read.photo : read.kind);
+    });
+    return () => {
+      live = false;
+    };
+  }, [port, attempt]);
+
+  const choose = (event: ChangeEvent<HTMLInputElement>) => {
+    const next = event.target.files?.[0] ?? null;
+    setLine(null);
+    const problem = next === null ? null : checkFile(next);
+    if (problem !== null) {
+      // A refused file is dropped at once, so "Spremi sliku" can never send it.
+      event.target.value = "";
+      setFile(null);
+      setLine({ tone: "alert", text: t.photo[problem] });
+    } else setFile(next);
+  };
+
+  const upload = async (event: FormEvent) => {
+    event.preventDefault();
+    if (file === null || busy !== null) return;
+    setBusy("upload");
+    setLine(null);
+    let encoded: string;
+    try {
+      encoded = toBase64(new Uint8Array(await file.arrayBuffer()));
+    } catch {
+      setBusy(null);
+      setLine({ tone: "alert", text: t.photo.failed });
+      return;
+    }
+    const saved = await port.save(encoded);
+    setBusy(null);
+    if (saved.kind === "saved") {
+      setKept(saved.photo);
+      setFile(null);
+      if (input.current !== null) input.current.value = "";
+      announceFace({ photo: saved.photo });
+      setLine({ tone: "status", text: t.photo.uploaded });
+    } else setLine({ tone: "alert", text: saved.kind === "signedOut" ? t.photo.signedOut : saved.kind === "refused" ? t.photo.refused : t.photo.failed });
+  };
+
+  const remove = async () => {
+    if (busy !== null) return;
+    setBusy("remove");
+    setLine(null);
+    const removed = await port.remove();
+    setBusy(null);
+    if (removed.kind === "removed") {
+      setKept(null);
+      announceFace({ photo: null });
+      setLine({ tone: "status", text: t.photo.removed });
+    } else setLine({ tone: "alert", text: removed.kind === "signedOut" ? t.photo.signedOut : t.photo.removeFailed });
+  };
+
+  const unread = kept === "unavailable" || kept === "signedOut";
+  return (
+    <Card level={2} title={t.photo.heading}>
+      <p>{t.photo.hint}</p>
+      {kept === "loading" ? <p role="status">{t.photo.loading}</p>
+        : unread ? (
+          <>
+            <p role="alert">{kept === "signedOut" ? t.photo.signedOut : t.photo.unavailable}</p>
+            {kept === "unavailable" ? <Button type="button" onClick={() => setAttempt((n) => n + 1)}>{t.photo.retry}</Button> : null}
+          </>
+        ) : (
+          <div className={fields.fields}>
+            {kept === null ? <p>{t.photo.empty}</p> : <img src={kept.url} alt={t.photo.current} width={96} height={96} />}
+            <form className={fields.fields} onSubmit={(event) => void upload(event)}>
+              <label htmlFor={inputId}>{t.photo.label}</label>
+              <FileInput
+                id={inputId}
+                ref={input}
+                accept="image/png,image/jpeg"
+                labels={{ choose: t.photo.choose, none: t.photo.none, many: () => t.photo.none }}
+                onChange={choose}
+                disabled={busy !== null}
+              />
+              <div className={fields.actions}>
+                <Button type="submit" busy={busy === "upload"} disabled={file === null || busy !== null}>{busy === "upload" ? t.photo.uploading : t.photo.upload}</Button>
+                {kept === null ? null : <Button type="button" busy={busy === "remove"} disabled={busy !== null} onClick={() => void remove()}>{busy === "remove" ? t.photo.removing : t.photo.remove}</Button>}
+              </div>
+            </form>
+            {line === null ? null : <p role={line.tone}>{line.text}</p>}
+          </div>
+        )}
+    </Card>
+  );
+}
