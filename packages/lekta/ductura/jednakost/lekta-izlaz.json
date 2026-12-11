@@ -1,0 +1,14 @@
+{
+  "kratki": {
+    "sha256": "c00cfb348d8bf5b5b2b8c1656f1a555d0230d5638aaffec43658bac4c133ed5f",
+    "znakova": 77582
+  },
+  "srednji": {
+    "sha256": "ff8bd2b90483ba67375431bb122b6a50752264a90f8ef24e98663b226172b84e",
+    "znakova": 170710
+  },
+  "dugi": {
+    "sha256": "021b45a035978beb10f89f6a93639da2c7f424d2f80e8821a14b4156d2db5ad4",
+    "znakova": 409525
+  }
+}
