@@ -148,7 +148,8 @@ test("NF-O-STRANICE-PRAVA: an old /operater address forwards to the page's new o
   const seen = await fakeServer(page, ["network_engineer"]);
   for (const { old } of MOVED) {
     await page.goto(`/aplikacija${old}`);
-    await expect(page).toHaveURL(/\/aplikacija\/operater\/mjerila-pilota$/);
+    // OP-MREZNI-POCETNA: the network engineer's own home is the system health (the measures refuse it).
+    await expect(page).toHaveURL(/\/aplikacija\/operater\/stanje-sustava$/);
   }
   expect(seen.filter((call) => /admin-actions|problem-reports|branding/.test(call))).toEqual([]);
 });
@@ -194,7 +195,7 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
   await page.route(`**${LOG}`, (route) => (attempts++ === 0 ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: ACTIONS })));
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
-  await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
+  await page.getByRole("button", { name: "Pokušajte ponovno" }).click();
   await expect(page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });

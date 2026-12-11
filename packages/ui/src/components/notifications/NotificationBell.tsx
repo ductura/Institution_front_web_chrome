@@ -153,9 +153,12 @@ export type NotificationBellProps = {
   owner?: string | undefined;
 };
 
-/** The panel pushes the page aside on a wide screen (the shell reads this attribute); narrower, it floats over it. */
+/**
+ * The panel pushes the page aside wherever the page keeps at least 320 px beside it (the shell reads this attribute;
+ * Daniel 11. 12.: never over the page). Narrower there is no room for both, so the panel takes the whole screen.
+ */
 const PAGE_ATTRIBUTE = "data-obavijesti";
-const FLOATS_BELOW = "(max-width: 1099.98px)";
+const WHOLE_SCREEN_BELOW = "(max-width: 767.98px)";
 const CALM = "(prefers-reduced-motion: reduce)";
 /** How long a marked line takes to leave the "unread" view, and how long the card in the corner stays. */
 const LEAVE_MS = 320;
@@ -209,6 +212,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const [ring, setRing] = useState(false);
   const [toast, setToast] = useState<NotificationEntry | null>(null);
   const [big, setBig] = useState(false);
+  const [whole, setWhole] = useState(false);
   const [localHidden, setLocalHidden] = useState<Hidden>(NOTHING_HIDDEN);
   const [menu, setMenu] = useState<string | null>(null);
   const root = useRef<HTMLSpanElement>(null);
@@ -377,7 +381,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     refocus.current = gear.current;
   };
 
-  // Esc closes an open "…" first, then the panel; a press outside closes the window, and the panel where it floats (on a wide screen the page stays in use beside it).
+  // Esc closes an open "…" first, then the panel; a press outside closes the window and the panel that fills the screen (beside the page, the page stays in use).
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -389,7 +393,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     const onDown = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
       if (menu !== null && !(event.target instanceof Element && event.target.closest(`.${styles.menu}, .${styles.more}`))) setMenu(null);
-      if (!big && !window.matchMedia(FLOATS_BELOW).matches) return;
+      if (!big && !whole) return;
       if (panel.current?.contains(event.target) !== true && bell.current?.contains(event.target) !== true) close(false);
     };
     window.addEventListener("keydown", onKey);
@@ -398,11 +402,22 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [open, big, menu, settingsOpen]);
+  }, [open, big, whole, menu, settingsOpen]);
 
-  // While the panel is a window over the page, and while the settings window stands over it, the window is modal:
-  // the rest of the page is inert and Tab wraps inside it, so the focus cannot slip behind.
-  const modal = settings !== undefined && settingsOpen ? "settings" : open && big ? "panel" : null;
+  // Whether the window is too narrow to keep the page beside the panel.
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const query = window.matchMedia(WHOLE_SCREEN_BELOW);
+    const update = () => setWhole(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  // While the panel is a window over the page or fills the screen, and while the settings window stands over it, the
+  // window is modal: the rest of the page is inert and Tab wraps inside it, so the focus cannot slip behind.
+  const covers = open && (big || whole);
+  const modal = settings !== undefined && settingsOpen ? "settings" : covers ? "panel" : null;
   useEffect(() => {
     const box = modal === "settings" ? settingsBox.current : modal === "panel" ? panel.current : null;
     if (box === null) return undefined;
@@ -579,7 +594,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
       </button>
       <span aria-live="polite" aria-atomic="true" className={styles.live}>{said}</span>
       {open && big ? <div className={styles.scrim} aria-hidden="true" /> : null}
-      <div ref={panel} id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel} aria-modal={open && big ? true : undefined}
+      <div ref={panel} id={panelId} className={styles.panel} role="dialog" aria-label={labels.panel} aria-modal={covers ? true : undefined}
         data-open={open ? "true" : "false"} data-big={big ? "true" : undefined} inert={!open}>
         <div className={styles.head}>
           <h2 ref={heading} tabIndex={-1} className={styles.title}>{labels.title}</h2>

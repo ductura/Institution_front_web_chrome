@@ -67,7 +67,7 @@ function MetricsView({ data }: { data: PilotMetricsData }) {
  * WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, inside the host's
  * shell. Only the aggregates of ops.pilot-metrics.get, through the shared client; the host lets only
  * the operator's account open the page (routes.ts), and the server's 401/403 is shown as a refusal.
- * The states of the prototype: loading, empty, error with "Pokušaj ponovno", and the measures.
+ * The states of the prototype: loading, empty, error with "Pokušajte ponovno", and the measures.
  */
 export function PilotMetrics() {
   const { role } = useHost();

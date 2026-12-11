@@ -6,7 +6,7 @@ export const infrastructureMessages = {
   loading: "Učitavanje mjerenja…",
   denied: "Za ovaj prikaz potrebno je dopuštenje „infrastruktura”. Dodjeljuje ga operater platforme.",
   unavailable: "Mjerenja trenutačno nisu dostupna.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   refresh: "Osvježi",
   range: "Razdoblje",
   ranges: { "5m": "5 min", "15m": "15 min", "1h": "1 h" },

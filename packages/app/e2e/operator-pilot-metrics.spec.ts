@@ -44,12 +44,12 @@ const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical");
 
-test("the operator lands on its own page from the app's home, inside the shell", async ({ page }) => {
+// OP-MREZNI-POCETNA: the measures refuse the network engineer (403), so its home is the system health.
+test("the operator lands on the system health from the app's home, inside the shell", async ({ page }) => {
   await fakeServer(page, ["network_engineer"], { status: 200, body: FULL });
   await page.goto("/aplikacija/");
-  await expect(page).toHaveURL(/\/aplikacija\/operater\/mjerila-pilota$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
-  await expect(page).toHaveTitle("Mjerila pilota, Ductura");
+  await expect(page).toHaveURL(/\/aplikacija\/operater\/stanje-sustava$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Stanje sustava");
   await expect(page.getByRole("complementary", { name: "Bočna navigacija" })).toBeVisible();
   await openAccountMenu(page);
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
@@ -83,7 +83,7 @@ test("only the allowed aggregates are shown, a hidden one as hidden; axe at 1250
   expect(await serious(page)).toEqual([]);
 });
 
-test("an answer outside the aggregate contract is never shown, and Pokušaj ponovno reads again", async ({ page }) => {
+test("an answer outside the aggregate contract is never shown, and Pokušajte ponovno reads again", async ({ page }) => {
   const seen = await fakeServer(page, ["network_engineer"],
     { status: 200, body: { ...FULL, helpRequests: { ...FULL.helpRequests, person: "demo-operator" } } },
     { status: 200, body: FULL });
@@ -92,7 +92,7 @@ test("an answer outside the aggregate contract is never shown, and Pokušaj pono
   await expect(page.getByText("demo-operator")).toHaveCount(0);
   await expect(page.getByRole("table")).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
-  await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
+  await page.getByRole("button", { name: "Pokušajte ponovno" }).click();
   await expect(page.getByRole("table", { name: "Zbirna mjerila pilota" })).toBeVisible();
   expect(seen.metrics).toBe(2);
 });
@@ -110,7 +110,7 @@ test("the server's refusal is shown as a refusal, without numbers", async ({ pag
   await page.goto(PAGE);
   await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
   await expect(page.getByRole("table")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pokušajte ponovno" })).toHaveCount(0);
 });
 
 // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the faculty's administrator opens it in its own shell; the server
