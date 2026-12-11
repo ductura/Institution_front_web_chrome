@@ -85,6 +85,7 @@ export const hr = {
       systemEvents: "Događaji sustava",
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",
+      infrastructure: "Infrastruktura",
       liveSessions: "Aktivne sesije",
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Alati",
