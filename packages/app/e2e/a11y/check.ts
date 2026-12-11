@@ -113,9 +113,9 @@ export async function hiddenFocus(page: Page, limit = 40): Promise<string[]> {
       // The browser snaps the ring to whole screen px and prints the width to 6 digits ("1.51515px" at 1.32), so the
       // product is rounded to hundredths before it meets the same 2 px floor.
       const zoom = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
-      const onScreen = (w: string) => Math.round(parseFloat(w) * zoom * 100) / 100;
+      const screenPx = (w: string) => Math.round(parseFloat(w) * zoom * 100) / 100;
       const ring = (s: CSSStyleDeclaration) => ({
-        shown: (s.outlineStyle !== "none" && onScreen(s.outlineWidth) >= 2) || (s.boxShadow !== "none" && s.boxShadow !== ""),
+        shown: (s.outlineStyle !== "none" && screenPx(s.outlineWidth) >= 2) || (s.boxShadow !== "none" && s.boxShadow !== ""),
         key: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.boxShadow} ${s.borderColor}`,
       });
       const own = ring(getComputedStyle(el)).shown;
