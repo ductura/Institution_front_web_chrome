@@ -98,7 +98,7 @@ function DetailsPanel({ id, assignmentId, dueAt }: { id: string; assignmentId: s
 /**
  * One primary button per row (STU-R07, P-13, PAR2-A4): "Započni rad" is not drawn here; it stays on the
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
- * an open notice first, else the work (a submitted one opens read-only at /rad/<id>).
+ * an open notice first, a submitted work its receipt (G-7), else the work.
  */
 export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
   const { label, primary } = rowAction(row.kind);
@@ -148,7 +148,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         )}
-        {row.kind === "obavijest" ? null : <PinButton href={`/rad/${encodeURIComponent(row.id)}`} label={row.title} />}
+        {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
       </span>
       {/* The one link with the time left under it, centred (Daniel 4. 12.). */}
       <span className={styles.actions}>

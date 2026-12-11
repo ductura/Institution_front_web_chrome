@@ -92,7 +92,7 @@ async function chooseTechnicalProfile(page) {
 }
 
 async function openWork(page, id) {
-  await page.goto(app(`/rad/${id}`));
+  await page.goto(app(`/student/radni-prostor/${id}`));
   await expect(editorOf(page)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
   await dismissGuide(page);
 }
@@ -107,7 +107,7 @@ if (process.env.DUCTURA_STOG === '1') {
     test.beforeAll(async ({ browser }) => {
       const { context, page } = await signedInPage(browser, 'demo-student');
       try {
-        await expect(page).toHaveURL(new RegExp(`^${webOrigin}${app('/zadaci')}`));
+        await expect(page).toHaveURL(new RegExp(`^${webOrigin}${app('/student/moji-zadaci')}`));
         assignmentId = (await openDemoAssignment(page)).assignmentId;
       } finally {
         await context.close();
@@ -261,7 +261,7 @@ if (process.env.DUCTURA_STOG === '1') {
       await signInThroughPreloader(page, 'demo-student');
       await openWork(page, assignmentId);
       await expect(saveChipOf(page)).toHaveText(SAVED_ON_SERVER, { timeout: 30_000 });
-      const submissionPath = app(`/rad/${assignmentId}/predaja`);
+      const submissionPath = app(`/student/radni-prostor/${assignmentId}/predaja`);
       // As in the system tests: the toolbar covers the top bar's link at small heights, so it is opened by keyboard.
       await page.getByRole('link', { name: 'Predaja rada', exact: true }).focus();
       await page.keyboard.press('Enter');

@@ -119,13 +119,13 @@ describe("N-04 real port (PIL-K-N04)", () => {
     expect(read).toEqual({ kind: "signedOut" });
     const left: string[] = [];
     signInWhenSignedOut(read, "/aplikacija", COURSE, (href) => left.push(href));
-    expect(left).toEqual([signInHref(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`)]);
+    expect(left).toEqual([signInHref(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`)]);
     signInWhenSignedOut({ kind: "unavailable" }, "/aplikacija", COURSE, (href) => left.push(href));
     expect(left).toHaveLength(1);
   });
 
   it("the route mounts the real port, not the default", () => {
-    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/nastavnik/kolegiji/[courseId]/studenti/page.tsx"), "utf8");
+    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/nastavnik/moji-kolegiji/[courseId]/popis-studenata/page.tsx"), "utf8");
     expect(page).toMatch(/from "\.\.\/(?:\.\.\/)*src\/host\/teacher\/n04\/CourseStudentsPage"/);
     const wrapper = readFileSync(join(import.meta.dirname, "CourseStudentsPage.tsx"), "utf8");
     expect(wrapper).toMatch(/courseStudentsPort\(\)/);

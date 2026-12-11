@@ -50,13 +50,7 @@ export function courseLine(course: string, dueAt: string, kind?: string): string
   return line.replace("{course}", course).replace("{due}", due);
 }
 
-export function Banner({ lead, children }: { lead?: string; children: ReactNode }) {
-  return (
-    <div className={styles.banner} role="status">
-      <p>{lead ? <b>{lead} </b> : null}{children}</p>
-    </div>
-  );
-}
+export { Banner, OfflineBanner } from "./offline-banner";
 
 /** The withdrawal's state of one work; the server's (student.submission-withdrawal.get) by default. */
 export type WithdrawalRead = (assignmentId: string) => Promise<StateRead>;
@@ -80,7 +74,7 @@ export function SubmittedBanner({ assignmentId, base, lead, read = serverWithdra
     );
     return () => { live = false; };
   }, [assignmentId, read]);
-  const receipt = appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
+  const receipt = appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
   return (
     <div className={styles.banner} role="status">
       <p>{lead ? <b>{lead} </b> : null}{workText.submittedBody}</p>
@@ -90,12 +84,6 @@ export function SubmittedBanner({ assignmentId, base, lead, read = serverWithdra
       </div>
     </div>
   );
-}
-
-/** E-7 `bez-mreze`: shown only while the browser reports no network. */
-export function OfflineBanner() {
-  const online = useOnline();
-  return online ? null : <Banner lead={workText.offlineLead}>{workText.offlineBody}</Banner>;
 }
 
 /** E-7 `ucitavanje`: the card of grey bars. */

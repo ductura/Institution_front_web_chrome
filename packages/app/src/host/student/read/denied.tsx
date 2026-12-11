@@ -8,12 +8,12 @@ import { messagesHr } from "../../../../../../locales/hr.ts";
 import { DeniedState } from "../../states/States";
 import { studentHostHr } from "../i18n/messages.hr";
 
-export const COURSES = "/zadaci/kolegiji";
+export const COURSES = "/student/moji-kolegiji";
 
 /** The way back from a 403: to Moji kolegiji, or home when the page that refused is Moji kolegiji. */
 export function deniedBack(base: string, here?: string): { readonly label: string; readonly href: string } {
   return here === COURSES
-    ? { label: messagesHr.access.backToOwn, href: appHref(base, "/zadaci") }
+    ? { label: messagesHr.access.backToOwn, href: appHref(base, "/student/moji-zadaci") }
     : { label: studentHostHr.student.backFromForbidden, href: appHref(base, COURSES) };
 }
 

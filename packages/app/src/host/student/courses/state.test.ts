@@ -9,16 +9,16 @@ import { coursesText } from "./messages.hr";
 import { studentHostHr } from "../i18n/messages.hr";
 
 const draw = (kind: "denied" | "unavailable" | "signedOut", signedOut?: string) =>
-  renderToStaticMarkup(createElement(State, { read: { kind }, retry: () => undefined, here: "/zadaci/radovi", base: "", signedOut }));
+  renderToStaticMarkup(createElement(State, { read: { kind }, retry: () => undefined, here: "/student/moji-radovi", base: "", signedOut }));
 
 describe("State", () => {
   it("403 is the heading and the way back to Moji kolegiji (Daniel 5. 12.), with no alert and no retry", () => {
     const html = draw("denied");
     expect(html).toContain(messagesHr.access.deniedTitle);
-    expect(html).toContain(`<a href="/zadaci/kolegiji">${studentHostHr.student.backFromForbidden}</a>`);
+    expect(html).toContain(`<a href="/student/moji-kolegiji">${studentHostHr.student.backFromForbidden}</a>`);
     // On Moji kolegiji itself the way back is home, never the page that refused.
-    expect(renderToStaticMarkup(createElement(State, { read: { kind: "denied" }, retry: () => undefined, here: "/zadaci/kolegiji", base: "" })))
-      .toContain(`<a href="/zadaci">${messagesHr.access.backToOwn}</a>`);
+    expect(renderToStaticMarkup(createElement(State, { read: { kind: "denied" }, retry: () => undefined, here: "/student/moji-kolegiji", base: "" })))
+      .toContain(`<a href="/student/moji-zadaci">${messagesHr.access.backToOwn}</a>`);
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain(coursesText.retry);
   });

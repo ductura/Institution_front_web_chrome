@@ -79,7 +79,7 @@ it("401 anywhere is signed out; any other failure is unavailable, never a shorte
 
 it("after sign-in the student comes back to the receipt page, a page the host has", () => {
   const here = receiptPath(id(1));
-  expect(here).toBe(`/rad/${id(1)}/predaja/potvrda`);
+  expect(here).toBe(`/student/radni-prostor/${id(1)}/predaja/potvrda`);
   expect(PAGES.some((p) => pathMatches(p.path, here))).toBe(true);
   expect(PAGES.some((p) => pathMatches(p.path, "/portfelj"))).toBe(false);
   const source = readFileSync(join(import.meta.dirname, "PortfolioExport.tsx"), "utf8");

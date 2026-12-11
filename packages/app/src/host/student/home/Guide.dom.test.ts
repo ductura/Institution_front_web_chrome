@@ -59,7 +59,7 @@ describe("the first-visit guide (Daniel 5. 12.)", () => {
     const nav = document.createElement("nav");
     nav.setAttribute("aria-label", "Glavna navigacija");
     const link = document.createElement("a");
-    link.href = "/aplikacija/fakultet/demo/zadaci";
+    link.href = "/aplikacija/fakultet/demo/student/moji-zadaci";
     link.getBoundingClientRect = () => ({ left: 8, top: 100, right: 48, bottom: 140, width: 40, height: 40, x: 8, y: 100, toJSON: () => ({}) });
     nav.append(link);
     document.body.append(nav);
@@ -107,7 +107,7 @@ describe("the first-visit guide (Daniel 5. 12.)", () => {
 
   it("opens once more from \"Ponovi vodič\" in Ostalo, and the address loses the query", async () => {
     localStorage.setItem(HOME_KEY, JSON.stringify({ intro: "done" }));
-    window.history.replaceState(null, "", "/aplikacija/zadaci?vodic=1");
+    window.history.replaceState(null, "", "/aplikacija/student/moji-zadaci?vodic=1");
     await mount();
     expect(bubble()?.textContent).toContain(t.desk.introSteps[0]!.title);
     expect(window.location.search).toBe("");
@@ -117,10 +117,10 @@ describe("the first-visit guide (Daniel 5. 12.)", () => {
 
   it("opens from \"Ponovi vodič\" also when Moji zadaci is already open, from its first step", async () => {
     localStorage.setItem(HOME_KEY, JSON.stringify({ intro: "done" }));
-    window.history.replaceState(null, "", "/aplikacija/zadaci");
+    window.history.replaceState(null, "", "/aplikacija/student/moji-zadaci");
     await mount();
     expect(bubble()).toBeNull();
-    window.history.pushState(null, "", "/aplikacija/zadaci?vodic=1");
+    window.history.pushState(null, "", "/aplikacija/student/moji-zadaci?vodic=1");
     await mount();
     expect(bubble()?.textContent).toContain(`Korak 1 od ${t.desk.introSteps.length}`);
     expect(window.location.search).toBe("");

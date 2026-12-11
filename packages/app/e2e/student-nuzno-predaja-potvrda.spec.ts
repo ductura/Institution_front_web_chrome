@@ -64,7 +64,7 @@ for (const width of [390, 1280]) {
     test(`PR-4: the declaration says honestly what Ductura recorded and shows no dead element (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { declaration: DRAFT, noConversations: true });
-      await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
       await setTheme(page, theme);
       await expect(main(page).getByText("U ovom radu nije zabilježen razgovor s Asistentom.", { exact: true })).toBeVisible();
       await expect(main(page).getByText("Ovdje se bilježi ono što napravi sama Ductura, uključujući razgovore s Asistentom. Alate izvan Ducture navedite u „Vašoj izjavi”.", { exact: true })).toBeVisible();
@@ -87,7 +87,7 @@ for (const width of [390, 1280]) {
     test(`PR-11, PR-12, PR-18: the receipt says what was submitted, opens the summary and saves only the PDF (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
-      await page.goto(`/aplikacija/rad/${T3}/predaja/potvrda`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
       await setTheme(page, theme);
       await expectSingleStepRow(page);
       const given = main(page).locator("#sb-given");
@@ -120,7 +120,7 @@ for (const width of [390, 1280]) {
 
 test("S-08 K1, K2: the SHA-256 fingerprint is not shown in any form; the note and the copy button stay", async ({ page }) => {
   await student(page);
-  await page.goto(`/aplikacija/rad/${T3}/predaja/potvrda`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
   await expect(main(page).getByText(/[0-9a-f]{64}/)).toHaveCount(0);
   await expect(main(page).getByText(/^([0-9a-f]{4} ){15}[0-9a-f]{4}$/)).toHaveCount(0);
   await expect(main(page).getByText("Niz znakova izračunan iz točnog predanog teksta.", { exact: false })).toBeVisible();
@@ -129,7 +129,7 @@ test("S-08 K1, K2: the SHA-256 fingerprint is not shown in any form; the note an
 
 test("S-08: the UTC block gives the receipt's times in words, not as ISO text", async ({ page }) => {
   await student(page);
-  await page.goto(`/aplikacija/rad/${T3}/predaja/potvrda`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
   await main(page).getByText("Točna vremena iz potvrde (UTC)").click();
   await expect(main(page).getByText(/\d{1,2}\. [a-zšđčćž]+ 20\d\d\. u \d{2}:\d{2}/).first()).toBeVisible();
   await expect(main(page).getByText(/20\d\d-\d\d-\d\dT/)).toHaveCount(0);
@@ -137,7 +137,7 @@ test("S-08: the UTC block gives the receipt's times in words, not as ISO text", 
 
 test("PR-12: „Preuzmi zapis” saves the receipt's PDF from student.receipt-pdf.get", async ({ page }) => {
   await student(page, { pdf: { status: 200, body: { filename: "potvrda-predaje.pdf", pdfBase64: PDF } } });
-  await page.goto(`/aplikacija/rad/${T3}/predaja/potvrda`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
   const download = page.waitForEvent("download");
   await main(page).getByRole("link", { name: "Preuzmi zapis (PDF s QR kodom)" }).click();
   expect((await download).suggestedFilename()).toBe("potvrda-predaje.pdf");
@@ -146,7 +146,7 @@ test("PR-12: „Preuzmi zapis” saves the receipt's PDF from student.receipt-pd
 
 test("PR-12: a failed download is one alert in the prototype's words", async ({ page }, info) => {
   await student(page, { pdf: { status: 503, body: { error: "unavailable", code: "unavailable", messageKey: "errors.x", status: 503, requestId: "00000000-0000-4000-8000-000000000000" } } });
-  await page.goto(`/aplikacija/rad/${T3}/predaja/potvrda`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
   await main(page).getByRole("link", { name: "Preuzmi zapis (PDF s QR kodom)" }).click();
   await expect(main(page).getByRole("alert").filter({ hasText: "Zapis trenutačno nije moguće preuzeti. Pokušajte ponovno." })).toBeVisible();
   await axe(page, info, "potvrda-preuzimanje-greska");
@@ -159,7 +159,7 @@ for (const width of [320, 390, 1280]) {
     await student(page, { declaration: DRAFT });
     const labels = ["1 Tekst", "2 Izjava", "3 Prije predaje", "4 Predaja", "5 Potvrda"] as const;
     for (const [step, active] of [["izjava", 1], ["pregled", 2], ["slanje", 3]] as const) {
-      await page.goto(`/aplikacija/rad/${T1}/predaja/${step}`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/${step}`);
       const nav = main(page).getByRole("list", { name: "Koraci predaje" });
       await expect(nav).toBeVisible();
       await expect(nav.getByRole("listitem")).toHaveText([...labels]);
@@ -192,7 +192,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`PR-18: the dialog „Predati rad?” is aria-modal, takes the focus and passes axe (${theme})`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await student(page, { declaration: CONFIRMED });
-    await page.goto(`/aplikacija/rad/${T1}/predaja/slanje`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
     await setTheme(page, theme);
     const submit = main(page).getByRole("button", { name: "Predaj rad", exact: true });
     await submit.focus();

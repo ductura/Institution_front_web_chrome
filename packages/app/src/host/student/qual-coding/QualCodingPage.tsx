@@ -35,7 +35,7 @@ export default function QualCodingRoute({ call = defaultCall }: { call?: () => A
  */
 export function QualCodingPage({ materialId, call = defaultCall }: { materialId: string | null; call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, materialId === null ? "/zadaci/kodiranje" : `/zadaci/kodiranje?gradivo=${materialId}`);
+  const here = appHref(base, materialId === null ? "/student/kodiranje" : `/student/kodiranje?gradivo=${materialId}`);
   const [material, setMaterial] = useState<OneRead | null>(null);
   const [codes, setCodes] = useState<CodesRead | null>(null);
   const [segments, setSegments] = useState<SegmentsRead | null>(null);
@@ -70,7 +70,7 @@ export function QualCodingPage({ materialId, call = defaultCall }: { materialId:
   // The shared student frame: centred title and lede, the way back above, the content in cards.
   const frame = (children: ReactNode) => (
     <section className="page" data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci/gradivo-kodiranja"), label: t.back }}>{children}</PageFrame>
+      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/gradivo-za-kodiranje"), label: t.back }}>{children}</PageFrame>
     </section>
   );
 

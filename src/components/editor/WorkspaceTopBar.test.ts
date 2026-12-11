@@ -17,10 +17,10 @@ const bar = (online: boolean, theme: "light" | "dark" = "light") =>
 describe("WorkspaceTopBarView", () => {
   it("links back to the assignments and on to the submission screen", () => {
     const html = bar(true);
-    expect(html).toContain('href="/zadaci"');
+    expect(html).toContain('href="/student/moji-zadaci"');
     expect(html).toContain(t.workspace.backToAssignments);
     expect(html).toContain("Izmišljeni rad");
-    expect(html).toContain(`href="/rad/${ID}/predaja"`);
+    expect(html).toContain(`href="/student/radni-prostor/${ID}/predaja"`);
     expect(html).toContain(t.workspace.submitWork);
     expect(html).not.toContain(t.workspace.submitOffline);
   });
@@ -28,17 +28,17 @@ describe("WorkspaceTopBarView", () => {
   it("leads the mark to Moji zadaci under the base the app is served under (EDI-R02)", () => {
     const under = (base?: string) =>
       renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, base, title: "Izmišljeni rad", online: true, theme: "dark", onTheme: () => {} }));
-    expect(under("/aplikacija")).toContain('href="/aplikacija/zadaci"');
-    expect(under("/aplikacija")).toContain('href="/aplikacija/zadaci"');
-    expect(under("/aplikacija")).not.toContain('href="/zadaci"');
-    expect(under()).toContain('href="/zadaci"');
+    expect(under("/aplikacija")).toContain('href="/aplikacija/student/moji-zadaci"');
+    expect(under("/aplikacija")).toContain('href="/aplikacija/student/moji-zadaci"');
+    expect(under("/aplikacija")).not.toContain('href="/student/moji-zadaci"');
+    expect(under()).toContain('href="/student/moji-zadaci"');
   });
 
   it("keeps Predaja rada under the same base (ED-81, NF2-P23)", () => {
     const under = (base?: string) =>
       renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, base, title: "Izmišljeni rad", online: true, theme: "dark", onTheme: () => {} }));
-    expect(under("/aplikacija")).toContain(`href="/aplikacija/rad/${ID}/predaja"`);
-    expect(under()).toContain(`href="/rad/${ID}/predaja"`);
+    expect(under("/aplikacija")).toContain(`href="/aplikacija/student/radni-prostor/${ID}/predaja"`);
+    expect(under()).toContain(`href="/student/radni-prostor/${ID}/predaja"`);
   });
 
   it("disables Predaja rada without a network and says why", () => {
@@ -96,7 +96,7 @@ describe("the bar's order (nf2.js header())", () => {
   });
   it("gives Predaja rada to the panel, with the base and the offline reason", () => {
     const entry = (p: Record<string, unknown>) => renderToStaticMarkup(createElement(WorkSubmitEntryView, { assignmentId: ID, online: true, ...p }));
-    expect(entry({ base: "/aplikacija" })).toContain(`href="/aplikacija/rad/${ID}/predaja"`);
+    expect(entry({ base: "/aplikacija" })).toContain(`href="/aplikacija/student/radni-prostor/${ID}/predaja"`);
     expect(entry({ online: false })).toContain(t.workspace.submitOffline);
     expect(entry({ readOnly: true })).toBe("");
   });

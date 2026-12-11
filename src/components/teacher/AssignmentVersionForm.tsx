@@ -246,7 +246,7 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
         {result?.kind === "published" ? (
           <>
             <p className={styles.notice} role="status">{n.published.replace("{n}", String(result.versionNo))}</p>
-            <p>{backHref ? <a href={backHref}>{t.teacher.backCourses}</a> : <Link href="/nastavnik">{t.teacher.backCourses}</Link>}</p>
+            <p>{backHref ? <a href={backHref}>{t.teacher.backCourses}</a> : <Link href="/nastavnik/moji-kolegiji">{t.teacher.backCourses}</Link>}</p>
           </>
         ) : null}
       </aside>

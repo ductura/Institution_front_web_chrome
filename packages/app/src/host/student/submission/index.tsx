@@ -60,7 +60,7 @@ type Checked =
 type Shown<T> = { kind: "loading" } | { kind: "notFound" } | { kind: "denied" } | { kind: "ready"; value: T };
 
 function stepPath(assignmentId: string, step: Step): string {
-  const base = `/rad/${encodeURIComponent(assignmentId)}/predaja`;
+  const base = `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`;
   return step === "" ? base : `${base}/${step}`;
 }
 
@@ -95,7 +95,7 @@ function useChecked<T>(raw: string, step: Step, then: (checked: Checked, assignm
       const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
       if (read.kind === "signedOut") return goToSignIn(appHref(base, stepPath(assignmentId, step)));
       if (read.kind === "denied") return setShown({ kind: "denied" });
-      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/zadatak/${assignmentId}`));
+      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       setName(read.kind === "ready" ? read.title : null);
       const checked: Checked = read.kind === "ready"
@@ -156,10 +156,10 @@ function useHrefOf(): (path: string) => string {
 /** The work's page under the host's base: where "Natrag na rad" leads. */
 function useWorkHref(assignmentId: string): string {
   const hrefOf = useHrefOf();
-  return hrefOf(`/rad/${encodeURIComponent(assignmentId)}`);
+  return hrefOf(`/student/radni-prostor/${encodeURIComponent(assignmentId)}`);
 }
 
-/** `/rad/<id>/predaja`: no screen of its own, only the step the submission stands at. */
+/** `/student/radni-prostor/<id>/predaja`: no screen of its own, only the step the submission stands at. */
 export function SubmissionStartPage({ assignmentId }: { assignmentId: string }) {
   const router = useRouter();
   const { base } = useHost();

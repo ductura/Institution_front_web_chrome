@@ -131,17 +131,21 @@ export function deadlineTag(row: Pick<TaskRow, "kind" | "dueAt" | "extended" | "
 /** P-11: the one code rule (enrol/code.ts), the same as on E-5 and before sending. */
 export const normalizeCode = cleanCode;
 
-/** Where a row opens (R-9): an open notice the notice, else the work (a submitted one opens read-only, "Otvori rad"). */
+/**
+ * Where a row opens (R-9): an open notice the notice, a submitted work its receipt (G-7, as on Moji kolegiji;
+ * the receipt leads on to the read-only work), else the work.
+ */
 export function rowRoute(row: Pick<TaskRow, "id" | "kind">): string {
   const id = encodeURIComponent(row.id);
-  if (row.kind === "obavijest") return `/zadatak/${id}`;
-  return `/rad/${id}`;
+  if (row.kind === "obavijest") return `/student/zadatak/${id}`;
+  if (row.kind === "predano") return `/student/radni-prostor/${id}/predaja/potvrda`;
+  return `/student/radni-prostor/${id}`;
 }
 
 /** The enrolment page with the code carried over (R-10), or without one. */
 export function enrollRoute(code: string): string {
   const normal = normalizeCode(code);
-  return normal === "" ? "/upis" : `/upis?kod=${encodeURIComponent(normal)}`;
+  return normal === "" ? "/student/upis-u-kolegij" : `/student/upis-u-kolegij?kod=${encodeURIComponent(normal)}`;
 }
 
 /** The button label of a row (btn()): "Otvori rad", "Pročitaj upute" or "Otvori zadatak". */

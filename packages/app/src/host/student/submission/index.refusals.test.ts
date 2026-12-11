@@ -72,7 +72,7 @@ describe.each(["DeclarationStepPage", "BeforeSubmitStepPage", "SubmitStepPage"] 
     const host = await show(name);
     expect(host.textContent).toContain(messagesHr.access.deniedTitle);
     const back = [...host.querySelectorAll("a")].find((a) => a.textContent === studentHostHr.student.backFromForbidden);
-    expect(back?.getAttribute("href")).toBe("/zadaci/kolegiji");
+    expect(back?.getAttribute("href")).toBe("/student/moji-kolegiji");
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.textContent).not.toContain(stepsText.workError);
   });

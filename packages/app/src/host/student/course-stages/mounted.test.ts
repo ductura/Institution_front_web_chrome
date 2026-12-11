@@ -7,6 +7,6 @@ describe("course stages are mounted", () => {
   it("MyWorksPage renders CourseStages for a student who has works", () => {
     const page = readFileSync(join(import.meta.dirname, "../courses/WorksPage.tsx"), "utf8");
     expect(page).toContain('import CourseStages from "../course-stages/CourseStages"');
-    expect(page).toMatch(/ready && items\.length > 0 \? <CourseStages here="\/zadaci\/radovi" \/>/);
+    expect(page).toMatch(/ready && items\.length > 0 \? <CourseStages here="\/student\/moji-radovi" \/>/);
   });
 });

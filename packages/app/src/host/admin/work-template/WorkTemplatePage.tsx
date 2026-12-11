@@ -157,7 +157,7 @@ function TypeEditor({ workType }: { workType: WorkType }) {
   if (read.kind === "loading") return <Card level={2} title={t.currentHeading}><p role="status">{t.loading}</p></Card>;
   // 401: only the redirect to the sign-in above, no text on the page (A3).
   if (read.kind === "signedOut") return null;
-  if (read.kind === "denied") return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/ustanova")} />;
+  if (read.kind === "denied") return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/ustanova/pregled")} />;
   if (read.kind !== "ready") {
     return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => { setRead({ kind: "loading" }); reload(); } }} />;
   }

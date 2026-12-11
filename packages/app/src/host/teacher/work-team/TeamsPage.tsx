@@ -28,7 +28,7 @@ export default function TeamsPage({ assignmentId, call = defaultCall }: { assign
   const signedOut = useCallback(() => goToSignIn(here), [here]);
   const changed = useCallback((next: Setting | null) => { setSetting(next); setVersion((n) => n + 1); }, []);
   return (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik"), label: t.back }}>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik/moji-kolegiji"), label: t.back }}>
       <TeamSettingPanel assignmentId={assignmentId} call={call} onSignedOut={signedOut} onChanged={changed} />
       <TeamsPanel assignmentId={assignmentId} call={call} setting={setting} version={version} onSignedOut={signedOut} />
     </PageFrame>

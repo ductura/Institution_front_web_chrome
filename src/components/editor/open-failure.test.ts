@@ -47,15 +47,15 @@ describe("openFailureExit", () => {
     const exit = openFailureExit("signedOut", { assignmentId: ID, base: "/aplikacija" });
     expect(exit).toMatchObject({ kind: "link", label: "Prijavi se" });
     if (exit.kind !== "link") throw new Error("a link");
-    expect(new URL(exit.href, "https://primjer.invalid").searchParams.get("returnTo")).toBe(`/aplikacija/rad/${ID}`);
+    expect(new URL(exit.href, "https://primjer.invalid").searchParams.get("returnTo")).toBe(`/aplikacija/student/radni-prostor/${ID}`);
   });
 
   it("missing: back to the assignments; closed: the notice of this assignment", () => {
     expect(openFailureExit("missing", { assignmentId: ID, base: "/aplikacija" }))
-      .toEqual({ kind: "link", label: t.openBackToTasks, href: "/aplikacija/zadaci" });
+      .toEqual({ kind: "link", label: t.openBackToTasks, href: "/aplikacija/student/moji-zadaci" });
     expect(openFailureExit("closed", { assignmentId: ID, base: "/aplikacija" }))
-      .toEqual({ kind: "link", label: t.openNoticeLink, href: `/aplikacija/zadatak/${ID}` });
-    expect(openFailureExit("closed", { assignmentId: ID })).toMatchObject({ href: `/zadatak/${ID}` });
+      .toEqual({ kind: "link", label: t.openNoticeLink, href: `/aplikacija/student/zadatak/${ID}` });
+    expect(openFailureExit("closed", { assignmentId: ID })).toMatchObject({ href: `/student/zadatak/${ID}` });
   });
 });
 

@@ -89,13 +89,13 @@ async function kept(page: Page): Promise<{ cache: string; path: string; type: st
 
 test("after the first visit the app opens without a network on its offline screen, which passes axe", async ({ page, context }) => {
   await fakeStudent(page, context);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await shellReady(page);
 
   await context.setOffline(true);
   const text = messagesHr.offlineScreen;
-  for (const path of ["/aplikacija/zadaci", "/aplikacija/rad/izmisljeni-rad-1", "/aplikacija"]) {
+  for (const path of ["/aplikacija/student/moji-zadaci", "/aplikacija/student/radni-prostor/izmisljeni-rad-1", "/aplikacija"]) {
     const response = await page.goto(path);
     expect(response?.fromServiceWorker(), path).toBe(true);
     await expect(page).toHaveTitle(text.title);
@@ -118,10 +118,10 @@ test("after the first visit the app opens without a network on its offline scree
 
 test("no answer of the institution server and no page is ever in the worker's cache", async ({ page, context }) => {
   await fakeStudent(page, context);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await shellReady(page);
   // A second visit, now through the worker: the app's pages and its server reads go by it again.
-  await page.goto("/aplikacija/zadaci/kolegiji");
+  await page.goto("/aplikacija/student/moji-kolegiji");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   // A read of the server from the controlled page: answered (by the fake), and still not kept.
@@ -142,7 +142,7 @@ test("no answer of the institution server and no page is ever in the worker's ca
 
 test("a confirmed sign-out deletes the worker's cache", async ({ page, context }) => {
   const seen = await fakeStudent(page, context);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await shellReady(page);
   // A marker no static file could be: if the cache survived the sign-out, it would still be there.
   await page.evaluate(async () => {

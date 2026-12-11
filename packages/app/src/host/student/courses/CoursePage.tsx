@@ -82,7 +82,7 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
   const done = a.workState === "submitted" || a.workState === "returned";
   const days = done ? null : daysUntil(a.dueAt, now);
   const late = days !== null && Date.parse(a.dueAt) < now.getTime();
-  const route = a.workState === "submitted" ? `/rad/${encodeURIComponent(a.assignmentId)}/predaja/potvrda` : `/rad/${encodeURIComponent(a.assignmentId)}`;
+  const route = a.workState === "submitted" ? `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}/predaja/potvrda` : `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}`;
   const action = t.open[a.workState];
   const whenId = `rok-${a.assignmentId}`;
   const tone = late ? "late" : days !== null && isNearDays(days) ? "near" : undefined;
@@ -248,13 +248,13 @@ function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
 export function CoursePage({ courseId }: { courseId: string }) {
   const { base } = useHost();
   const [read, retry] = useCoursePage(courseId);
-  const here = `/zadaci/kolegiji/${encodeURIComponent(courseId)}`;
+  const here = `/student/moji-kolegiji/${encodeURIComponent(courseId)}`;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
   const now = new Date();
   const slot = ready === null ? 0 : courseSlot(ready.course.name);
   return (
-    <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/zadaci/kolegiji"), label: t.back }}>
+    <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/student/moji-kolegiji"), label: t.back }}>
       {read === null ? <PageState kind="loading" label={coursesText.loading} /> : null}
       {read?.kind === "signedOut" ? (
         <div className={`${own.card} ${own.center}`}>

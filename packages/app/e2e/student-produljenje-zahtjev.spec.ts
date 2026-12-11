@@ -91,7 +91,7 @@ async function axe(page: Page, include: string) {
 }
 
 async function openCourse(page: Page) {
-  await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await page.goto(`/aplikacija/student/moji-kolegiji/${COURSE}`);
   await page.getByRole("button", { name: `Zahtjev za produljenje roka: ${TITLE}` }).click();
   return page.getByTestId("produljenje-panel");
 }

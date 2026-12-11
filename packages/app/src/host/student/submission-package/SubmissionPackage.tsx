@@ -40,7 +40,7 @@ export default function SubmissionPackage(
     const outcome = await requestPackageLink(call(), asked, kind);
     setBusy(false);
     if (outcome.kind === "poveznica") setLink((cur) => (cur === null || cur.submissionId === asked ? { submissionId: asked, link: outcome.link } : cur));
-    else if (outcome.kind === "session-expired") goToSignIn(appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`));
+    else if (outcome.kind === "session-expired") goToSignIn(appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`));
     else setNote(outcome.kind === "greska" ? t.notFound : t.unknown);
   }
 

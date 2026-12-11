@@ -3,7 +3,7 @@ import { expect, test, type Page } from "./fixtures/test";
 // HOST-S2: the submission steps in the host, with an invented /api/v1.
 const ID = "5d1e2f30-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
 const COURSE = "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d";
-const PATH = `/rad/${ID}/predaja`;
+const PATH = `/student/radni-prostor/${ID}/predaja`;
 
 async function student(page: Page, workState: "not_started" | "in_progress" | "submitted", noticeFirst = false) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
@@ -40,7 +40,7 @@ test("a notice not yet acknowledged comes first", async ({ page }) => {
   await student(page, "not_started", true);
   await page.route(`**/api/v1/student/assignments/${ID}/notice`, (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
   await page.goto(`/aplikacija${PATH}/pregled`);
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/zadatak/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/zadatak/${ID}$`));
 });
 
 test("a 401 sends the student to AAI@EduHr, back to the same step", async ({ page }) => {
