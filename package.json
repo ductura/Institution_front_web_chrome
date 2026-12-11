@@ -4,7 +4,9 @@
   "private": true,
   "description": "Ductura prioritetni frontend za Google Chrome na računalu",
   "type": "module",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "build": "pnpm --filter @ductura/app run build",
     "dev": "pnpm --filter @ductura/app run dev",
@@ -22,7 +24,8 @@
     "next:build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "ci:local": "node scripts/ci-local.mjs",
-    "tekst:lint": "node scripts/tekst-lint/cli.mjs"
+    "tekst:lint": "node scripts/tekst-lint/cli.mjs",
+    "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
