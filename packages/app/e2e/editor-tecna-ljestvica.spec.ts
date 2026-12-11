@@ -3,6 +3,7 @@
 // text (the selection bubble) still sits on the text. The server is the VIZ "puno" scenario; every text is invented.
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { axe } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
 import { generatedServer } from "./viz/server";
 
@@ -30,7 +31,7 @@ const scaleOf = (page: Page) => page.evaluate(() => ({
 }));
 const pagesOf = (page: Page) => page.evaluate(() => document.querySelectorAll(".ductura-page-gap").length);
 
-test("ED-TECNA-LJESTVICA: at 1920 the editor is larger, with the same pages and the bubble on the text", async ({ page }) => {
+test("ED-TECNA-LJESTVICA: at 1920 the editor is larger, with the same pages and the bubble on the text", async ({ page }, info) => {
   await student(page);
   await open(page, 1440, 900);
   expect((await scaleOf(page)).zoom).toBe(1);
@@ -41,6 +42,7 @@ test("ED-TECNA-LJESTVICA: at 1920 the editor is larger, with the same pages and 
   expect(scale).toBe("1.33");
   expect(zoom).toBeCloseTo(1.33, 2);
   await expect.poll(() => pagesOf(page)).toBe(pagesAt1440);
+  await test.step("axe, 1920 px", () => axe(page, info, "editor-1920"));
 
   // Select a word; the bubble is centred on it and right next to it (above, or below near the top), in screen px.
   // Unscaled sums would put it about a third of the screen away.
