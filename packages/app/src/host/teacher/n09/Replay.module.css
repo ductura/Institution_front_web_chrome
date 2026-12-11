@@ -961,7 +961,7 @@
   list-style: none;
 }
 
-/* Each mark is centred on the rail; its size (--mk) grows with the characters that came in at once. */
+/* Each mark is centred on the rail; every mark has the same size. */
 .markList li {
   position: absolute;
   top: 22px;

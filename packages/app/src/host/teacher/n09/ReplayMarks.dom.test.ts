@@ -2,7 +2,7 @@
 // ED-REPRODUKCIJA-VIDEO: the marks on the track over the mounted player. Synthetic record: invented filler text only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
@@ -15,7 +15,17 @@ import { n09Messages as m } from "./messages.hr";
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
 
 let root: Root | null = null;
-afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.useRealTimers(); });
+// ED-REPRODUKCIJA-RED: the bar and the mark's card are in the replay's window, and a key that moves the replay opens it.
+// jsdom has neither of the two things the window's sheet asks when it follows the place written at.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.useRealTimers();
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
 
 const PASTED = "Izmišljeni zalijepljeni odlomak teksta.";
 
@@ -51,10 +61,7 @@ describe("N09Player marks", () => {
 
   it("stops playback on the paste, and plays past it when pausing is off", async () => {
     const host = await mount();
-    // ED-REPRODUKCIJA-RED: the bar and the mark's card are in the replay's window; the frame waited for moves the focus.
-    // jsdom has neither; the window's sheet asks both when it follows the place written at.
-    Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
-    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    // The frame waited for moves the focus into the window.
     await act(async () => {
       [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();
       await new Promise((done) => setTimeout(done, 40));

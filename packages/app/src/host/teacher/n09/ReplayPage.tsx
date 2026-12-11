@@ -374,6 +374,14 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     setPlaying(true);
   };
   const prev = precedingStep(steps, n);
+  // A control on the page that moves the replay opens the window, where the sheet and the status line are: a move is
+  // never made behind a closed window, unseen and unsaid (WCAG 4.1.3).
+  const showPop = (from: HTMLElement | null) => {
+    if (popOpen) return;
+    fromRef.current = from;
+    setPopOpen(true);
+    requestAnimationFrame(() => playRef.current?.focus());
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
@@ -382,6 +390,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     const act = keyAction(e.key, e.target as Element, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, shift: e.shiftKey });
     if (act === null) return;
     e.preventDefault();
+    showPop(e.target as HTMLElement);
     if (act === "toggle") toggle();
     else if (act === "previous") seek(prev);
     else if (act === "next") seek(next);
@@ -419,7 +428,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     setPlaying(false); setLegendOpen(false); setPopOpen(false);
     const from = fromRef.current;
     fromRef.current = null;
-    (from?.isConnected ? from : openRef.current)?.focus();
+    // A button that opened the window may be gone or disabled by now (the last "Sljedeća promjena").
+    (from?.isConnected && !from.matches(":disabled") ? from : openRef.current)?.focus();
   };
 
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
@@ -660,7 +670,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
         </div>
         {legendOpen && popEl !== null && createPortal(
           <div className={styles.legendVeil} onClick={(e) => { if (e.target === e.currentTarget) { setLegendOpen(false); legendRef.current?.focus(); } }}>
-          <section id="rp-legend" className={styles.legendCard} aria-labelledby="rp-legend-title">
+          <section id="rp-legend" role="dialog" aria-modal="true" className={styles.legendCard} aria-labelledby="rp-legend-title">
             <div className={styles.legendHead}>
               <h2 id="rp-legend-title" className={styles.sideTitle}>{m.popLegend}</h2>
               {/* The key takes the focus when it opens, so the keyboard is not left behind the veil. */}
@@ -693,15 +703,15 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
       <Fold id="rp-more" title={m.moreTitle}>
       <div className={stack.stack}>
       <div className={styles.ctl}>
-        <button type="button" className={"btn secondary"} disabled={prev === null} onClick={() => seek(prev)}>{m.previous}</button>
-        <button type="button" className={"btn secondary"} disabled={next === null} onClick={() => seek(next)}>{m.next}</button>
+        <button type="button" className={"btn secondary"} disabled={prev === null} onClick={(e) => { showPop(e.currentTarget); seek(prev); }}>{m.previous}</button>
+        <button type="button" className={"btn secondary"} disabled={next === null} onClick={(e) => { showPop(e.currentTarget); seek(next); }}>{m.next}</button>
         <label className={page.inline}><span className="lbl">{m.jump}</span>
           {spans.length === 0 ? (
             <select className="input" disabled aria-describedby="rp-jump-note" value="">
               <option value="">{m.jumpUnavailable}</option>
             </select>
           ) : (
-            <select className="input" value="" onChange={(e) => { if (e.currentTarget.value !== "") jumpTo(Number(e.currentTarget.value)); }}>
+            <select className="input" value="" onChange={(e) => { if (e.currentTarget.value !== "") { showPop(e.currentTarget); jumpTo(Number(e.currentTarget.value)); } }}>
               <option value="">{m.jumpChoose}</option>
               {spans.map((s) => <option key={s.number} value={s.number}>{m.jumpOption(s.number, sessionDate(s.startedAt))}</option>)}
             </select>
@@ -753,7 +763,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
               <span>{m.sessionRow(s.number, sessionDate(s.startedAt), `${m.sessionLength(sessionMinutes(s))}, ${m.sessionChanges(s.first, s.last)}`)}</span>
               {hereSession?.number === s.number
                 ? <span className={replayStyles.meta}>{m.sessionNow}</span>
-                : <button type="button" className={"btn secondary"} onClick={() => jumpTo(s.number)}>{m.sessionGo(s.number)}</button>}
+                : <button type="button" className={"btn secondary"} onClick={(e) => { showPop(e.currentTarget); jumpTo(s.number); }}>{m.sessionGo(s.number)}</button>}
             </li>
           ))}</ul>
           <p className={replayStyles.meta}>{m.timeNote}</p>
@@ -766,7 +776,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
             return (
               <li key={`${g.gap}-${g.beforeIndex}`}><span>{words.text}</span>
                 {words.target !== null && words.target >= 1 && (
-                  <button type="button" className={"btn secondary"} onClick={() => { setScoped(null); seek(words.target); }}>{fill(t.goTo, { n: words.target })}</button>
+                  <button type="button" className={"btn secondary"} onClick={(e) => { showPop(e.currentTarget); setScoped(null); seek(words.target); }}>{fill(t.goTo, { n: words.target })}</button>
                 )}
               </li>
             );

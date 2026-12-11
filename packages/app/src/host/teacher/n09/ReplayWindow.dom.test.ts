@@ -3,7 +3,7 @@
 // to it, Escape closes the key before the window, and Tab stays inside. Synthetic record: invented filler text only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
@@ -19,7 +19,16 @@ import { n09Messages as m } from "./messages.hr";
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
 
 let root: Root | null = null;
-afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+// jsdom has neither of the two things the window's sheet asks when it follows the place of a move made while stopped.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  act(() => root?.unmount()); root = null; document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
 
 const append = (value: string): V3Edit => (state) => state.tr.insertText(value, state.doc.content.size - 1);
 const SESSIONS: ReplaySession[] = [
@@ -74,6 +83,74 @@ describe("N09Player: the replay's own window", () => {
     expect(sessions.closest("[role=dialog]")).toBeNull();
   });
 
+  it("opens the window from every control on the page that moves the replay, so the move is seen and said", async () => {
+    const said = (host: HTMLElement) => win(host).querySelector("[role=status] b")!.textContent;
+    // "Prethodna promjena": the work stands on its last change, so the move goes to change 1.
+    let host = await mount();
+    const previous = byText(host, m.previous);
+    expect(previous.closest("[role=dialog]")).toBeNull();
+    previous.focus();
+    act(() => previous.click());
+    expect(win(host).hidden).toBe(false);
+    expect(said(host)).toBe(m.sliderValue(1, 2));
+    expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("false");
+    act(() => byText(win(host), m.popClose).click());
+    // On change 1 there is no previous change: that button is now disabled, so the focus goes to the page's main button.
+    expect(previous.disabled).toBe(true);
+    expect(document.activeElement).toBe(byText(host, m.popOpen));
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+
+    // "Skoči na sesiju" in the fold of controls.
+    host = await mount();
+    const jump = [...host.querySelectorAll("select")].find((el) => el.closest("label")?.textContent?.startsWith(m.jump) === true)!;
+    expect(jump.closest("[role=dialog]")).toBeNull();
+    act(() => {
+      jump.value = "1";
+      jump.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(win(host).hidden).toBe(false);
+    expect(said(host)).toBe(m.sliderValue(1, 2));
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+
+    // The session's row in the fold of sessions.
+    host = await mount();
+    const row = byText(host, m.sessionGo(1));
+    row.focus();
+    act(() => row.click());
+    expect(win(host).hidden).toBe(false);
+    expect(said(host)).toBe(m.sliderValue(1, 2));
+    // The session the replay stands in has no such button: the one pressed is gone, so the focus goes to the page's main button.
+    act(() => byText(win(host), m.popClose).click());
+    expect(row.isConnected).toBe(false);
+    expect(document.activeElement).toBe(byText(host, m.popOpen));
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+
+    // A key of the page: Home goes to the first change.
+    host = await mount();
+    act(() => { host.querySelector("#rp-pop-open")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true })); });
+    expect(win(host).hidden).toBe(false);
+    expect(said(host)).toBe(m.sliderValue(1, 2));
+  });
+
+  it("opens the window from the gap's own button on the page", async () => {
+    const host = await mount(true);
+    const go = [...host.querySelectorAll<HTMLButtonElement>("#replay-gaps button, section button")].find((b) => b.textContent === messagesHr.replay.goTo.replace("{n}", "2"));
+    if (go === undefined) throw new Error("the gap's button is not on the page");
+    act(() => byText(host, m.previous).click());
+    act(() => byText(win(host), m.popClose).click());
+    expect(win(host).hidden).toBe(true);
+    go.focus();
+    act(() => go.click());
+    expect(win(host).hidden).toBe(false);
+    expect(win(host).querySelector("[role=status] b")!.textContent).toBe(m.sliderValue(2, 2));
+    // Closing returns the focus to the control that opened the window.
+    act(() => byText(win(host), m.popClose).click());
+    expect(document.activeElement).toBe(go);
+  });
+
   it("says a gap of the record inside the window, in the bar, and nowhere behind it", async () => {
     const host = await mount(true);
     // The player stands on the work's last change, where the record stops; opening the window would play from the start.
@@ -98,6 +175,10 @@ describe("N09Player: the replay's own window", () => {
     expect(legend.getAttribute("aria-expanded")).toBe("false");
     act(() => legend.click());
     const key = win(host).querySelector<HTMLElement>("#rp-legend")!;
+    // The key is a window of its own: it has the role, says it is modal and takes its name from its heading.
+    expect(key.getAttribute("role")).toBe("dialog");
+    expect(key.getAttribute("aria-modal")).toBe("true");
+    expect(document.getElementById(key.getAttribute("aria-labelledby")!)!.textContent).toBe(m.popLegend);
     expect(key.textContent).toContain(m.popKeyPaste);
     expect(key.textContent).toContain(m.popKeyNoteNote);
     byText(key, m.popClose).focus();
