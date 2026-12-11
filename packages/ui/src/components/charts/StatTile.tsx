@@ -15,6 +15,8 @@ export type StatTileProps = {
   tone?: Tone;
   /** The state in words, shown under the number. */
   state?: string;
+  /** Where the number is explained in full; the label says where it leads, so it reads alone. */
+  link?: { href: string; label: string };
   level?: 2 | 3;
 };
 
@@ -25,7 +27,7 @@ const H = 44;
  * One headline number with an optional small trend line (DIZ-INFRA). The line is decoration: the number and
  * the detail line are the whole message, so a tile without a line says the same.
  */
-export function StatTile({ title, value, detail, trend, tone, state, level = 3 }: StatTileProps) {
+export function StatTile({ title, value, detail, trend, tone, state, link, level = 3 }: StatTileProps) {
   const id = useId();
   const Title = level === 2 ? "h2" : "h3";
   const summary = trend ? summaryOf(trend) : null;
@@ -47,6 +49,7 @@ export function StatTile({ title, value, detail, trend, tone, state, level = 3 }
           </svg>
         ) : null}
       </div>
+      {link ? <p className={styles.statLink}><a href={link.href}>{link.label}</a></p> : null}
     </figure>
   );
 }
