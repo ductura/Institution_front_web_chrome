@@ -40,7 +40,7 @@ import { plainSources, type PlainSources } from "./plain-source";
 const NEED_ALERT = "marks-need-proof";
 
 /**
- * A click on a comment alone in the text: up to 1050 px its card (ED-98), wider the Komentari group of
+ * A click on a comment alone in the text: up to 1160 px (panel drawer) its card (ED-98), wider the Komentari group of
  * the right panel with that comment in focus (ED-119, prototype app.js `.cmt`).
  */
 export function openComment(pos: number, width = typeof window === "undefined" ? 0 : window.innerWidth): void {

@@ -44,9 +44,10 @@ describe("Kartica komentara na mobitelu (ED-98)", () => {
     expect(commentAt([done], 15)?.id).toBe("c5");
   });
 
-  it("asks for the card only up to 1050 px, with a whole position", () => {
+  it("asks for the card only up to the panel drawer (1160 px), with a whole position", () => {
     expect(cardFits(390)).toBe(true);
-    expect(cardFits(1050)).toBe(true);
+    expect(cardFits(1160)).toBe(true);
+    expect(cardFits(1161)).toBe(false);
     expect(cardFits(1280)).toBe(false);
     const seen: (number | null)[] = [];
     const on = (e: Event) => seen.push(cardPosition(e));
