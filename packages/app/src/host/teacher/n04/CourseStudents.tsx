@@ -21,6 +21,10 @@ import { groupOverviewMessages as groupText } from "../group-overview/messages.h
 import CourseAssistantCard from "../course-assistant/CourseAssistantCard";
 import { courseSlot } from "../../student/home/desk";
 import type { CourseAssistantPort } from "../course-assistant/port";
+import { EMPTY, pruneTo, toggle, type Selection, type Subject } from "../submissions/skupno/model";
+import type { SkupnoPort } from "../submissions/skupno/port";
+import SkupnoBar, { SelectOne } from "../submissions/skupno/SkupnoBar";
+import { skupnoMessages as bulkText } from "../submissions/skupno/messages.hr";
 
 /**
  * N-04 "Popis studenata" (WEB-2143): every student across the assignments of the course, alphabetical,
@@ -28,8 +32,10 @@ import type { CourseAssistantPort } from "../course-assistant/port";
  * return (F4-PM1-R09), each after a confirmation; the server decides who may (403 is said, not hidden).
  * A failed read says "unavailable" with a button, never an empty list.
  */
-export default function CourseStudents({ courseId, port = unavailablePort, assistant }: {
+export default function CourseStudents({ courseId, port = unavailablePort, assistant, skupno }: {
   courseId: string; port?: CourseStudentsPort;
+  /** NF-N-SKUPNO-WEB: the bulk actions over the students ticked; without a port the list has no checkboxes. */
+  skupno?: SkupnoPort;
   /** F4-PM1-R07: the course's switch of the Asistent; without a port the card is not shown. */
   assistant?: CourseAssistantPort;
 }) {
@@ -45,6 +51,8 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   const [done, setDone] = useState<{ op: StudentChangeAction; outcome: StudentChange } | null>(null);
   // Students removed here stay offered for "Dopusti povratak": the roster no longer lists them.
   const [removed, setRemoved] = useState<readonly { studentId: string; name: string }[]>([]);
+  const [picked, setPicked] = useState<{ courseId: string; keys: Selection }>({ courseId, keys: EMPTY });
+  const [bulkAssignment, setBulkAssignment] = useState("");
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
 
@@ -83,6 +91,16 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   const title = data?.courseName ? text.courseTitle(data.courseName) : text.title;
   const options = data === null ? [] : groupOptions(data.students);
   const shown = data === null ? [] : listedStudents(data.students, options.some((o) => o.value === group) ? group : "", state, order);
+  // NF-N-SKUPNO-WEB: the bulk actions act on one assignment; each listed student is a subject of it.
+  const selection = picked.courseId === courseId ? picked.keys : EMPTY;
+  const assignments = new Map<string, string>();
+  for (const s of data?.students ?? []) for (const w of s.works) if (!assignments.has(w.assignmentId)) assignments.set(w.assignmentId, w.title ? `${workLabel(w)}: ${w.title}` : workLabel(w));
+  const chosenAssignment = assignments.has(bulkAssignment) ? bulkAssignment : "";
+  const subjects: readonly Subject[] = shown.map((s) => {
+    const work = s.works.find((w) => w.assignmentId === chosenAssignment);
+    return { key: s.studentId, name: s.name ?? text.noName, studentId: work === undefined ? null : s.studentId, documentId: work?.documentId ?? null };
+  });
+  const choose = (keys: Selection) => setPicked({ courseId, keys: pruneTo(keys, subjects) });
   // Every student of the course in the course's hue, as on the student's own cards.
   const slot = courseSlot(data?.courseName ?? "");
   const teacherRead: TeacherRead<RosterData> | null = read === null ? null : read.kind === "ready" ? { kind: "ready", value: read.data } : { kind: read.kind };
@@ -150,6 +168,13 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
             ? <p className="note" role="status" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>
             : <p className="note" role="alert" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>)}
           {shown.length === 0 && <p className="note" role="status">{text.noMatch}</p>}
+          {skupno !== undefined && shown.length > 0 && (
+            <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={chosenAssignment === "" ? null : chosenAssignment} port={skupno}>
+              <Select label={bulkText.assignmentLabel} placeholder={bulkText.noAssignment} value={chosenAssignment}
+                onChange={(event) => setBulkAssignment(event.target.value)}
+                options={[...assignments].map(([value, label]) => ({ value, label }))} />
+            </SkupnoBar>
+          )}
           <TaskCardList>
             {shown.map((student) => {
               const name = student.name ?? text.noName;
@@ -174,6 +199,9 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
                       <Button tone="secondary" size="small" disabled={working}
                         onClick={() => setAsk({ op: "return", studentId: student.studentId, name })}>{text.allowReturn}</Button>
                     </span>
+                  )}
+                  tools={skupno === undefined ? undefined : (
+                    <SelectOne subject={subjects.find((x) => x.key === student.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />
                   )}
                   detailsLabel={text.actionsFor(name)} detailsId={`n04-upis-${student.studentId}`} />
               );
