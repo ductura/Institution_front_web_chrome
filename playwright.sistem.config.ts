@@ -10,5 +10,12 @@ export default defineConfig({
   outputDir: './test-results/sistem',
   workers: 1,
   timeout: 90_000,
-  use: { ...devices['Desktop Chrome'], baseURL: webOrigin, trace: 'retain-on-failure' },
+  use: {
+    ...devices['Desktop Chrome'],
+    baseURL: webOrigin,
+    trace: 'retain-on-failure',
+    // The local stack listens on 127.0.0.1 only; without this the browser sometimes
+    // resolves localhost to ::1 and sign-in stalls. Pins the address, checks unchanged.
+    launchOptions: { args: ['--host-resolver-rules=MAP localhost 127.0.0.1'] },
+  },
 });
