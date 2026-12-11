@@ -51,7 +51,11 @@ const needsOf = (job) => (typeof job.needs === 'string' ? [job.needs] : job.need
 // that never run on a pull request. Anything else (pull_request, push,
 // merge_group, pull_request_review, ...) would run jobs ci-ok cannot see.
 const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull_request_target', 'issue_comment']);
-const strayEvents = (text) => eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e));
+// workflow_run runs on the default branch after a workflow has ended and puts
+// no check on a pull request; only the staging deploy (CD-STAGING-AUTO) has it.
+const ALLOWED_IN = { 'deploy-staging.yml': new Set(['workflow_run']) };
+const strayEvents = (text, file) =>
+  eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e) && !(Object.hasOwn(ALLOWED_IN, file ?? '') && ALLOWED_IN[file].has(e)));
 
 const workflow = workflowOf(readFileSync(new URL('ci.yml', dir), 'utf8'));
 const ciOk = jobsOf(workflow)['ci-ok'];
@@ -192,9 +196,16 @@ test('ci.yml itself runs on pull requests', () => {
 
 // needs cannot see another workflow, so ci.yml is the only one that runs on a
 // pull request, push or merge queue.
+test('workflow_run is allowed in deploy-staging.yml only', () => {
+  const text = 'on: { workflow_run: { workflows: [CI], types: [completed] } }\njobs: { x: { runs-on: u } }\n';
+  assert.deepEqual(strayEvents(text, 'deploy-staging.yml'), []);
+  for (const file of ['other.yml', 'staging-smoke.yml', undefined, '__proto__', 'constructor'])
+    assert.deepEqual(strayEvents(text, file), ['workflow_run'], String(file));
+});
+
 test('no other workflow runs jobs that ci-ok cannot see', () => {
   for (const file of readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && f !== 'ci.yml')) {
-    assert.deepEqual(strayEvents(readFileSync(new URL(file, dir), 'utf8')), [], file);
+    assert.deepEqual(strayEvents(readFileSync(new URL(file, dir), 'utf8'), file), [], file);
   }
 });
 

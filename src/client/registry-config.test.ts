@@ -30,8 +30,22 @@ const TOKEN_USE = /NODE_AUTH_TOKEN|GITHUB_TOKEN|github\.token|secrets\./;
 const STAGING_SMOKE = ".github/workflows/staging-smoke.yml";
 /** The staging smoke's address secret is not a token; only that exact expression in that workflow is set aside. */
 function withoutStagingAddress(file: string, text: string): string {
+  if (file === DEPLOY_STAGING) return DEPLOY_STAGING_ENV.reduce((rest, line) => rest.replaceAll(line, ""), text);
   return file === STAGING_SMOKE ? text.replace("STAGING_URL: ${{ secrets.STAGING_URL }}", "") : text;
 }
+/**
+ * CD-STAGING-AUTO: the staging deploy installs nothing and checks out nothing;
+ * its read-only job token (gate and deploy) and the deploy secrets reach only
+ * these exact env lines, counted in the test below.
+ */
+const DEPLOY_STAGING = ".github/workflows/deploy-staging.yml";
+const DEPLOY_STAGING_ENV = [
+  "GH_TOKEN: ${{ github.token }}",
+  "STAGING_URL: ${{ secrets.STAGING_URL }}",
+  "VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}",
+  "VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}",
+  "VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}",
+];
 
 /** Anything that looks like a credential or a place for one. */
 export const SECRET = /_authToken|_auth\s*=|_password|\bgh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|\bnpm_[A-Za-z0-9]{30,}|\/\/npm\.pkg\.github\.com\/:/;
@@ -111,6 +125,21 @@ describe("registry configuration", () => {
     expect(withToken[0]).toMatch(/run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts\n/);
     expect(withToken[0]).toMatch(/NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}$/);
     for (const file of WORKFLOWS.filter((f) => f !== ".github/workflows/ci.yml")) expect(withoutStagingAddress(file, read(file))).not.toMatch(TOKEN_USE);
+  });
+
+  it("the staging deploy's token and secrets sit only in its two steps' env, each line counted", () => {
+    const text = read(DEPLOY_STAGING);
+    const count = (line: string) => text.split(line).length - 1;
+    expect(DEPLOY_STAGING_ENV.map(count)).toEqual([2, 1, 1, 1, 1]);
+    expect(text.match(/secrets\.[A-Za-z_]+/g)?.sort()).toEqual([
+      "secrets.STAGING_URL",
+      "secrets.VERCEL_ORG_ID",
+      "secrets.VERCEL_PROJECT_ID",
+      "secrets.VERCEL_TOKEN",
+    ]);
+    expect(text).not.toMatch(/^\s*-?\s*uses:|pnpm install|NODE_AUTH_TOKEN|GITHUB_TOKEN/m);
+    expect(text).toMatch(/\n {6}- name: Gate\n {8}id: gate\n {8}shell: bash\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n/);
+    expect(text).toMatch(/\n {6}- name: Deploy\n {8}shell: bash\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n/);
   });
 
   // STG-SMOKE: the staging smoke reads the staging address, not a credential,
