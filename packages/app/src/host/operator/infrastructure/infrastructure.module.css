@@ -20,6 +20,7 @@
   max-inline-size: 1280px;
   margin-inline: auto;
   margin-block-start: var(--space-6, 24px);
+  container: board / inline-size;
 }
 
 .board > * { display: grid; min-inline-size: 0; }
@@ -30,7 +31,8 @@
 .side { grid-column: span 4; }
 .full { grid-column: 1 / -1; }
 
-@media (max-width: 1180px) {
+/* The frame, not the window, decides the room: with the side bar open the board is narrow on a wide screen too. */
+@container board (max-width: 1000px) {
   .chart { grid-column: span 6; grid-row: auto; }
   .gauge { grid-column: span 3; }
   .stats { grid-column: span 6; }
