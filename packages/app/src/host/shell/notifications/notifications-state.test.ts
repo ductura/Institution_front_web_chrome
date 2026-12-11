@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { InboxItem } from "./inbox";
 import { applyArchive, applyMuted, applyMarked, applyRead, applyReads, entriesOf, INITIAL, kindOf, textOf, unreadOf } from "./notifications-state";
-import { teacherKindText, teacherSettings } from "./text";
+import { notificationKindText, teacherKindText, teacherSettings } from "./text";
 
 const n = (id: string, readAt: string | null, kind: InboxItem["kind"] = "comment_posted"): InboxItem =>
-  ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null });
+  ({ id, kind, targetId: "t" + id, createdAt: "2026-11-03T09:14:00.000Z", readAt, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null, courseId: null });
 const page = (items: InboxItem[]) => ({ kind: "available" as const, items, nextBefore: null });
 
 describe("notifications state", () => {
@@ -52,7 +52,7 @@ describe("P-2 deadline reminder", () => {
 });
 
 describe("VIZ-OBAVIJESTI the two routes together", () => {
-  const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null });
+  const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null, courseId: null });
   it("merges newest first and gives the questionnaire its own icon and route", () => {
     const state = applyReads(INITIAL, page([n("1", null)]), page([q("2", "2026-11-04T09:00:00.000Z")]));
     expect(state.items.map((i) => i.id)).toEqual(["2", "1"]);
@@ -127,4 +127,25 @@ describe("NF-N-OBAV-WEB: the teacher's lines in the state", () => {
     const words = Object.values(teacherKindText).join(" ") + Object.values(teacherSettings.kinds).join(" ") + teacherSettings.hint;
     expect(words).not.toMatch(/sumnj|plagij|kasni|AI|rizik|aktivn|brz|sporo|minut/i);
   });
+});
+
+describe("NF-N-OBJAVA-WEB: a course announcement in the student's bell", () => {
+  const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e10";
+  const line = { ...n("a1", null, "course_announcement"), courseId: COURSE };
+  it("is read with the others, newest first, and says what happened without a title or a count of anything", () => {
+    const old = { ...n("c1", null), createdAt: "2026-11-01T09:00:00.000Z" };
+    const fresh = { ...line, createdAt: "2026-12-01T09:00:00.000Z" };
+    const state = applyReads(INITIAL, page([old]), page([]), page([]), page([]), page([fresh]));
+    expect(state.items.map((i) => i.id)).toEqual(["a1", "c1"]);
+    const [first] = entriesOf(state, () => "/x");
+    expect(first).toMatchObject({ text: "Nova obavijest kolegija", kind: "course" });
+    expect(notificationKindText.course_announcement).toBe("Nova obavijest kolegija");
+  });
+  it("a failed announcement read keeps the lines already known, and does not make the bell unavailable", () => {
+    const first = applyReads(INITIAL, page([]), page([]), page([]), page([]), page([line]));
+    const second = applyReads(first, page([]), page([]), page([]), page([]), { kind: "unavailable" });
+    expect(second.status).toBe("ready");
+    expect(second.items.map((i) => i.id)).toEqual(["a1"]);
+  });
+  it("takes the icon of the course", () => expect(kindOf.course_announcement).toBe("course"));
 });

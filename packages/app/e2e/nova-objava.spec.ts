@@ -1,0 +1,170 @@
+// NF-N-OBJAVA-WEB: the teacher's "Nova objava" on the course and group page (target, title, text, preview, send) and
+// the student's announcements on the course page and in the bell, over a fake institution server (page.route).
+// The list changes only after the server's 201; a signed-out answer keeps the text; axe finds nothing at 390 and 1280
+// px. Invented people, courses and text only.
+import AxeBuilder from "@axe-core/playwright";
+
+import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { expect, test, type Page } from "./fixtures/test";
+
+const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
+const G1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81";
+const G2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d82";
+const AUTHOR = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d90";
+const A1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0da1";
+const A2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0da2";
+const NAME = "Izmišljeni kolegij objava";
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+const announcement = (announcementId: string, title: string, groupId: string | null = null) => ({
+  announcementId, groupId, title, body: `Tekst: ${title}`, authorId: AUTHOR, correctsId: null, createdAt: "2026-12-01T09:00:00.000Z",
+});
+
+async function axe(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+}
+
+type Server = { posts: unknown[]; stored: ReturnType<typeof announcement>[]; postStatus: number };
+
+async function teacher(page: Page): Promise<Server> {
+  const server: Server = { posts: [], stored: [announcement(A1, "Raniji naslov")], postStatus: 201 };
+  await page.route("**/api/v1/teacher/assignments/**", (route) => route.fulfill(json({ code: "not_found" }, 404)));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } })));
+  await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{ id: COURSE, name: NAME, academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }] })));
+  await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
+    { studentId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0db1", givenName: "Ana", familyName: "Šarić", groupName: "Grupa A", assignments: [] },
+  ] })));
+  await page.route(`**/api/v1/institution/courses/${COURSE}/groups`, (route) => route.fulfill(json({ groups: [
+    { id: G2, name: "Grupa B", teachers: [], students: [] }, { id: G1, name: "Grupa A", teachers: [], students: [] },
+  ] })));
+  await page.route(`**/api/v1/teacher/courses/${COURSE}/announcements**`, async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as { title: string; body: string; groupId?: string | null };
+      server.posts.push(body);
+      if (server.postStatus !== 201) return route.fulfill(json({ error: "x" }, server.postStatus));
+      const made = { ...announcement(A2, body.title, body.groupId ?? null), body: body.body };
+      server.stored.unshift(made);
+      return route.fulfill(json({ announcement: made }, 201));
+    }
+    return route.fulfill(json({ courseId: COURSE, announcements: server.stored, nextBefore: null }));
+  });
+  return server;
+}
+
+test("teacher: new announcement for a group, preview, send; the list shows it only after the server's answer", async ({ page }) => {
+  const server = await teacher(page);
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+  await expect(page.getByRole("heading", { level: 3, name: "Raniji naslov" })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Nova objava" }).click();
+  await expect(page.getByRole("combobox", { name: "Kome se šalje" }).locator("option")).toHaveText(["Cijeli kolegij", "Grupa Grupa A", "Grupa Grupa B"]);
+  await page.getByRole("combobox", { name: "Kome se šalje" }).selectOption({ label: "Grupa Grupa B" });
+  await page.getByRole("button", { name: "Pregled" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Upišite naslov objave.");
+  await page.getByLabel("Naslov").fill("Promjena termina");
+  await page.getByLabel("Tekst objave").fill("Predavanje je u srijedu.");
+  await page.getByRole("button", { name: "Pregled" }).click();
+  await expect(page.getByTestId("objava-pregled")).toContainText("Šalje se: Grupa Grupa B");
+  expect(server.posts).toEqual([]);
+  expect(await axe(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Objavi", exact: true }).click();
+  await expect(page.getByTestId("objava-poruka")).toContainText("Objava je poslana.");
+  expect(server.posts).toEqual([{ title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G2 }]);
+  await expect(page.getByRole("heading", { level: 3, name: "Promjena termina" })).toBeVisible();
+  await expect(page.getByTestId("objava")).toHaveCount(2);
+  await expect(page.getByTestId("objava-obrazac")).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+});
+
+test("teacher: a refused post is said and not shown as sent; the text stays for another try", async ({ page }) => {
+  const server = await teacher(page);
+  server.postStatus = 403;
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+  await page.getByRole("button", { name: "Nova objava" }).click();
+  await page.getByLabel("Naslov").fill("Naslov");
+  await page.getByLabel("Tekst objave").fill("Tekst");
+  await page.getByRole("button", { name: "Pregled" }).click();
+  await page.getByRole("button", { name: "Objavi", exact: true }).click();
+  await expect(page.getByTestId("objava-poruka")).toContainText("nemate pravo objavljivati");
+  await expect(page.getByTestId("objava-poruka")).not.toContainText("Objava je poslana.");
+  await expect(page.getByTestId("objava")).toHaveCount(1);
+  await expect(page.getByTestId("objava-pregled-tekst")).toHaveText("Tekst");
+});
+
+test("teacher: on the group's page the announcement is for that group only", async ({ page }) => {
+  const server = await teacher(page);
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);
+  await page.getByRole("button", { name: "Nova objava" }).click();
+  await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa Grupa A");
+  await expect(page.getByRole("combobox", { name: "Kome se šalje" })).toHaveCount(0);
+  await page.getByLabel("Naslov").fill("Za grupu A");
+  await page.getByLabel("Tekst objave").fill("Samo za vas.");
+  await page.getByRole("button", { name: "Pregled" }).click();
+  await page.getByRole("button", { name: "Objavi", exact: true }).click();
+  await expect(page.getByTestId("objava-poruka")).toContainText("Objava je poslana.");
+  expect(server.posts).toEqual([{ title: "Za grupu A", body: "Samo za vas.", groupId: G1 }]);
+  expect(await axe(page)).toEqual([]);
+});
+
+for (const [width, height] of [[390, 800], [1280, 900]] as const) {
+  test(`teacher: the form and the preview have no axe findings at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await teacher(page);
+    await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+    await page.getByRole("button", { name: "Nova objava" }).click();
+    expect(await axe(page)).toEqual([]);
+    await page.getByLabel("Naslov").fill("Naslov");
+    await page.getByLabel("Tekst objave").fill("Tekst");
+    await page.getByRole("button", { name: "Pregled" }).click();
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
+async function student(page: Page, announcements: unknown[] | number) {
+  const ROW = "00000000-0000-4000-8000-000000004101";
+  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } })));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill(json({ courses: [] })));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill(json({ assignments: [] })));
+  await page.route("**/api/v1/student/assignment-submissions", (route) => route.fulfill(json({ assignments: [] })));
+  await page.route("**/api/v1/student/enrollments", (route) => route.fulfill(json({ enrollments: [{ courseId: COURSE, courseName: NAME, academicYear: "2026/2027", group: null, enrolledAt: "2026-10-01T08:00:00.000Z" }] })));
+  await page.route(`**/api/v1/student/courses/${COURSE}`, (route) => route.fulfill(json({
+    course: { courseId: COURSE, name: NAME, academicYear: "2026/2027", ects: null, semester: null, status: null, holder: null, hours: [], links: { syllabus: null, merlin: null, studomat: null, examTerms: null }, source: null, retrievedAt: null },
+    assignments: [], passingRules: null,
+  })));
+  await page.route(`**/api/v1/student/courses/${COURSE}/announcements**`, (route) => (typeof announcements === "number"
+    ? route.fulfill(json({ error: "x" }, announcements))
+    : route.fulfill(json({ courseId: COURSE, announcements, nextBefore: null }))));
+  const empty = { notifications: [], nextBefore: null };
+  await page.route("**/api/v1/notifications", (route) => route.fulfill(json(empty)));
+  await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill(json(empty)));
+  await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill(json(empty)));
+  await page.route("**/api/v1/notifications/work-events", (route) => route.fulfill(json({ error: "forbidden" }, 403)));
+  await page.route("**/api/v1/notifications/muted-kinds/all", (route) => route.fulfill(json({ kinds: [] })));
+  await page.route("**/api/v1/notifications/course-announcements", (route) => route.fulfill(json({ notifications: [{
+    id: ROW, kind: "course_announcement", targetId: A1, courseId: COURSE, createdAt: new Date().toISOString().replace(/\.\d+Z$/, ".000Z"), readAt: null, archivedAt: null, snoozedUntil: null,
+  }], nextBefore: null })));
+}
+
+test("student: the course page lists the announcements, the bell has the line and leads to the course", async ({ page }) => {
+  await student(page, [announcement(A1, "Promjena termina"), announcement(A2, "Samo za grupu", G1)]);
+  await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await expect(page.getByRole("heading", { level: 2, name: "Obavijesti kolegija" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 3, name: "Promjena termina" })).toBeVisible();
+  await expect(page.getByTestId("objava")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Nova objava" })).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+
+  await page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" }).click();
+  await expect(page.getByRole("link", { name: /Nova obavijest kolegija/ })).toHaveAttribute("href", `/aplikacija/zadaci/kolegiji/${COURSE}`);
+  expect(await axe(page)).toEqual([]);
+});
+
+test("student: a failed read says unavailable, never that there are none", async ({ page }) => {
+  await student(page, 503);
+  await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await expect(page.getByText("Obavijesti kolegija trenutačno nisu dostupne. To ne znači da ih nema.")).toBeVisible();
+  await expect(page.getByText("još nije objavio obavijest")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
+});

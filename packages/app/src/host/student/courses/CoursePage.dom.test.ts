@@ -6,11 +6,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { course, literature } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn() }));
+const { course, literature, announcements } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn(), announcements: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-announcements.get" ? announcements(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
@@ -43,7 +43,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); announcements.mockReset(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -137,5 +137,27 @@ describe("Stranica kolegija", () => {
   it("offers to read again when the server is unavailable", async () => {
     const host = await page({ ok: false, status: 503 });
     expect(host.textContent).toContain("Pokušaj ponovno");
+  });
+
+  it("shows the course's announcements under the header, read through the student's own route (NF-N-OBJAVA-WEB)", async () => {
+    announcements.mockResolvedValue(ok({ courseId: ID, nextBefore: null, announcements: [{
+      announcementId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0f01", groupId: null, title: "Promjena termina", body: "Predavanje je u srijedu.",
+      authorId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e20", correctsId: null, createdAt: "2026-12-01T09:00:00.000Z",
+    }] }));
+    const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+    expect(announcements).toHaveBeenCalledWith({ params: { courseId: ID }, query: {}, body: undefined });
+    expect(host.querySelector('[data-testid="objave-popis"] h3')?.textContent).toBe("Promjena termina");
+    expect(host.querySelector('[data-testid="nova-objava"]')).toBeNull();
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("a failed announcements read does not hide the course page, and does not say there are none", async () => {
+    announcements.mockResolvedValue({ ok: false, status: 503 });
+    const host = await page(ok({ course: bare, assignments: [task(T1, "Izmišljeni esej", "in_progress")], passingRules: null }));
+    await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+    expect(host.textContent).toContain("Izmišljeni esej");
+    expect(host.textContent).toContain("Obavijesti kolegija trenutačno nisu dostupne.");
+    expect(host.textContent).not.toContain("još nije objavio obavijest");
   });
 });

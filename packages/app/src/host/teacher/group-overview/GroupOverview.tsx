@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Card, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -18,8 +18,10 @@ import { courseSlot } from "../../student/home/desk";
  * not submitted works per assignment and the names of those who have not submitted. A failed read says
  * "unavailable" with a button, never an empty list; an unknown group is said, not shown as empty.
  */
-export default function GroupOverview({ courseId, group, port = unavailablePort, leave }: {
+export default function GroupOverview({ courseId, group, port = unavailablePort, leave, announcements }: {
   courseId: string; group: string; port?: CourseStudentsPort;
+  /** NF-N-OBJAVA-WEB: "Nova objava" for this group and the list of its announcements; the route passes it. */
+  announcements?: ReactNode;
   /** Where the browser goes to sign in; tests replace it. */
   leave?: (href: string) => void;
 }) {
@@ -82,6 +84,7 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
               ))}
             </TaskCardList>
           </Card>
+          {announcements}
         </>
       )} />
   );

@@ -7,7 +7,7 @@ import { NotificationBell, type NotificationArchive, type NotificationEntry, typ
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
+  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
@@ -70,12 +70,12 @@ export default function ShellNotifications({ base, transport, owner, historyCall
 
   const refresh = useCallback(async () => {
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
-    const [read, questionnaires, mentorship, muted, work] = await Promise.all([
-      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox),
+    const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
     ]);
     if (!alive.current) return;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work));
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
   }, [inbox, update]);
 
   useEffect(() => {

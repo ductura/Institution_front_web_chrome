@@ -16,7 +16,9 @@ export const MENTORSHIP_KIND = "mentorship_opened" as const;
 /** The kinds of notifications.work-events.list.get (NF-N-OBAV-SRV): what a teacher is told about the students' work. Its page carries no student name, only studentId. */
 export const WORK_EVENT_KINDS = ["submission_received", "revision_sent", "mentorship_requested"] as const;
 export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
-export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind;
+/** The kind of notifications.course-announcements.list.get (NF-N-OBJAVA-WEB): a teacher posted an announcement in a course of the student. targetId is the announcement; the line leads to the course. */
+export const COURSE_ANNOUNCEMENT_KIND = "course_announcement" as const;
+export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND;
 
 export type InboxItem = {
   readonly id: string;
@@ -35,6 +37,8 @@ export type InboxItem = {
   readonly studentId: string | null;
   /** The student's name, only when the server returns one (the contract today returns none); else null and the line names no one. */
   readonly studentName: string | null;
+  /** course_announcement lines only: the course the announcement is in (the line leads there), else null. */
+  readonly courseId: string | null;
 };
 
 export type InboxRead =
@@ -54,6 +58,8 @@ export type InboxTransport = {
   listMentorship?: (before?: string) => Promise<InboxAnswer>;
   /** The teacher's page (notifications.work-events.list.get); a stand-in may leave it out. */
   listWorkEvents?: (before?: string) => Promise<InboxAnswer>;
+  /** The student's course announcements (notifications.course-announcements.list.get); a stand-in may leave it out. */
+  listAnnouncements?: (before?: string) => Promise<InboxAnswer>;
   markRead: (id: string) => Promise<InboxAnswer>;
   /** The server's archive: notifications.archive.post, restore.post, snooze.post (204 each) and muted-kinds.get/put. A stand-in may leave them out. */
   archive?: (id: string) => Promise<InboxAnswer>;
@@ -82,8 +88,11 @@ export function inboxItem(raw: unknown, kinds: readonly string[] = INBOX_KINDS):
   const archivable = r.kind !== MENTORSHIP_KIND || "archivedAt" in r || "snoozedUntil" in r;
   const studentId = typeof r.studentId === "string" && UUID.test(r.studentId) ? r.studentId.toLowerCase() : null;
   const name = typeof r.studentName === "string" ? r.studentName.trim() : "";
+  const courseId = r.kind === COURSE_ANNOUNCEMENT_KIND && typeof r.courseId === "string" && UUID.test(r.courseId) ? r.courseId.toLowerCase() : null;
+  // An announcement line that does not name its course would lead nowhere: skipped like any item of another shape.
+  if (r.kind === COURSE_ANNOUNCEMENT_KIND && courseId === null) return null;
   return {
-    studentId, studentName: name !== "" && name.length <= 200 ? name : null,
+    courseId, studentId, studentName: name !== "" && name.length <= 200 ? name : null,
     id: r.id.toLowerCase(), kind: r.kind as AnyInboxKind, targetId: r.targetId.toLowerCase(), createdAt: r.createdAt, readAt: r.readAt,
     archivedAt: typeof r.archivedAt === "string" ? r.archivedAt : null, snoozedUntil: typeof r.snoozedUntil === "string" ? r.snoozedUntil : null, archivable,
   };
@@ -109,6 +118,16 @@ export async function readWorkEventInbox(transport: InboxTransport, before?: str
   const list = transport.listWorkEvents;
   if (list === undefined) return { kind: "available", items: [], nextBefore: null };
   return readPage(await settle(() => list(before)), WORK_EVENT_KINDS);
+}
+
+/**
+ * One page of the student's course announcements; a transport without that route reads as an empty page. A refusal
+ * (a teacher's session has no such inbox) is "unavailable", which the bell never shows as an error. Never throws.
+ */
+export async function readAnnouncementInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
+  const list = transport.listAnnouncements;
+  if (list === undefined) return { kind: "available", items: [], nextBefore: null };
+  return readPage(await settle(() => list(before)), [COURSE_ANNOUNCEMENT_KIND]);
 }
 
 /** One page of the mentorship notifications; a transport without that route reads as an empty page. Never throws. */
@@ -166,7 +185,7 @@ export async function readUnreadIds(transport: InboxTransport): Promise<string[]
   };
   await Promise.all([
     walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before)), walk((before) => readMentorshipInbox(transport, before)),
-    walk((before) => readWorkEventInbox(transport, before)),
+    walk((before) => readWorkEventInbox(transport, before)), walk((before) => readAnnouncementInbox(transport, before)),
   ]);
   return [...ids];
 }
@@ -240,6 +259,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     listQuestionnaires: (before) => readOp("notifications.questionnaires.list.get", before),
     listMentorship: (before) => readOp("notifications.mentorship-opened.list.get", before),
     listWorkEvents: (before) => readOp("notifications.work-events.list.get", before),
+    listAnnouncements: (before) => readOp("notifications.course-announcements.list.get", before),
     archive: (id) => step("notifications.archive.post", id),
     restore: (id) => step("notifications.restore.post", id),
     snooze: async (id, until) => {
@@ -267,7 +287,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
   }
 
-  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get", before: string | undefined): Promise<InboxAnswer> {
+  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get", before: string | undefined): Promise<InboxAnswer> {
     let raw: unknown;
     const keep: Fetch = async (input, init) => {
       const response = await fetchImpl(input, init);
@@ -286,7 +306,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
 }
 
 /** Where an entry leads (PD-9): the notice, the work, its receipt, the courses, or the questionnaires. */
-export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId">): string {
+export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readonly courseId?: string | null }): string {
   const id = encodeURIComponent(item.targetId);
   switch (item.kind) {
     case "assignment_version":
@@ -298,6 +318,8 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId">): string {
       return `/rad/${id}/predaja/potvrda`;
     case "course_handover":
       return "/zadaci/kolegiji";
+    case "course_announcement":
+      return item.courseId === undefined || item.courseId === null ? "/zadaci/kolegiji" : `/zadaci/kolegiji/${encodeURIComponent(item.courseId)}`;
     case "questionnaire_opened":
       return "/zadaci/upitnici";
     case "mentorship_opened":

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 
-import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readWorkEventInbox, WORK_EVENT_KINDS, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
+import { archiveStep, contractInbox, inboxItem, inboxRoute, INBOX_KINDS, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readWorkEventInbox, readAnnouncementInbox, WORK_EVENT_KINDS, writeMutedKinds, readUnreadIds, type InboxAnswer, type InboxTransport } from "./inbox";
 import { notificationKindText, teacherLine } from "./text";
 
 // Invented identifiers only.
@@ -13,7 +13,7 @@ const item = (over: Record<string, unknown> = {}) =>
   ({ id: ID, kind: "assignment_version", targetId: TARGET, createdAt: "2026-11-21T08:00:00.000Z", readAt: null, ...over });
 
 /** What the reader makes of an item: the archive fields filled in. */
-const parsed = (over: Record<string, unknown> = {}) => ({ ...item(over), archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null });
+const parsed = (over: Record<string, unknown> = {}) => ({ ...item(over), archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null, courseId: null });
 
 const answering = (list: InboxAnswer | (() => Promise<InboxAnswer>), mark: InboxAnswer = { ok: true, body: undefined }): InboxTransport => ({
   list: typeof list === "function" ? list : async () => list,
@@ -46,7 +46,7 @@ describe("P-1 inbox over notifications.list.get", () => {
       expect(inboxItem(item({ kind }))?.kind).toBe(kind);
       expect(notificationKindText[kind]).toMatch(/\S/);
     }
-    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 5); // + questionnaire_opened, mentorship_opened, the teacher's three
+    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 6); // + questionnaire_opened, mentorship_opened, the teacher's three, course_announcement
   });
   it("leads each kind to its page", () => {
     expect(inboxRoute({ kind: "assignment_version", targetId: TARGET })).toBe(`/zadatak/${TARGET}`);
@@ -217,7 +217,7 @@ describe("WEB-OBAV-ARHIVA-KLIJENT the server's archive", () => {
 
     it("stamps the kind the page does not carry and offers no archive without the fields (older SRV)", async () => {
       const read = await readMentorshipInbox(page([m()]));
-      expect(read.kind === "available" && read.items).toEqual([{ id: ID, kind: "mentorship_opened", targetId: TARGET, createdAt: "2026-12-04T08:00:00.000Z", readAt: null, archivedAt: null, snoozedUntil: null, archivable: false, studentId: null, studentName: null }]);
+      expect(read.kind === "available" && read.items).toEqual([{ id: ID, kind: "mentorship_opened", targetId: TARGET, createdAt: "2026-12-04T08:00:00.000Z", readAt: null, archivedAt: null, snoozedUntil: null, archivable: false, studentId: null, studentName: null, courseId: null }]);
     });
     it("offers the archive once the page carries the fields, and takes the values", async () => {
       const read = await readMentorshipInbox(page([m({ archivedAt: null, snoozedUntil: null }), m({ id: ID2, archivedAt: "2026-12-04T09:00:00.000Z" })]));
@@ -281,5 +281,44 @@ describe("NF-N-OBAV-WEB: the teacher's inbox over notifications.work-events.list
     const inbox = contractInbox(async (input) => { seen.push(String(input)); return new Response(JSON.stringify({ notifications: [], nextBefore: null }), { status: 200, headers: { "content-type": "application/json" } }); });
     await readWorkEventInbox(inbox);
     expect(seen.map((u) => new URL(u, "http://x").pathname)).toEqual(["/api/v1/notifications/work-events"]);
+  });
+});
+
+describe("NF-N-OBJAVA-WEB: the student's course announcements over notifications.course-announcements.list.get", () => {
+  const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e10";
+  const row = (over: Record<string, unknown> = {}) => ({ id: ID, kind: "course_announcement", targetId: TARGET, courseId: COURSE, createdAt: "2026-12-01T09:00:00.000Z", readAt: null, ...over });
+  const page = (body: unknown): InboxTransport => ({ ...answering({ ok: true, body: undefined }), listAnnouncements: async () => ({ ok: true, body }) });
+  it("keeps the course of a line, and skips a line that names none", async () => {
+    const read = await readAnnouncementInbox(page({ notifications: [row(), row({ id: ID2, courseId: undefined })], nextBefore: null }));
+    expect(read.kind === "available" && read.items.map((i) => [i.id, i.courseId])).toEqual([[ID, COURSE]]);
+  });
+  it("skips another kind, and a refusal is not an error line", async () => {
+    const read = await readAnnouncementInbox(page({ notifications: [row({ kind: "grade_published" })], nextBefore: null }));
+    expect(read).toEqual({ kind: "available", items: [], nextBefore: null });
+    for (const status of [403, 404, 500]) expect((await readAnnouncementInbox({ ...answering({ ok: true, body: undefined }), listAnnouncements: async () => ({ ok: false, status }) })).kind).not.toBe("available");
+    expect((await readAnnouncementInbox({ ...answering({ ok: true, body: undefined }), listAnnouncements: async () => ({ ok: false, status: 401 }) })).kind).toBe("signedOut");
+  });
+  it("a transport without the route reads as an empty page", async () => {
+    expect(await readAnnouncementInbox(answering({ ok: true, body: undefined }))).toEqual({ kind: "available", items: [], nextBefore: null });
+  });
+  it("leads to the course of the announcement, and to the courses when the course is not known", () => {
+    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET, courseId: COURSE })).toBe(`/zadaci/kolegiji/${COURSE}`);
+    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET })).toBe("/zadaci/kolegiji");
+  });
+  it("is marked read with the others, over every page", async () => {
+    const seen: string[] = [];
+    const inbox: InboxTransport = {
+      ...answering({ ok: true, body: { notifications: [], nextBefore: null } }),
+      listAnnouncements: async () => { seen.push("a"); return { ok: true, body: { notifications: [row()], nextBefore: null } }; },
+    };
+    expect(await readUnreadIds(inbox)).toEqual([ID]);
+    expect(seen).toEqual(["a"]);
+  });
+  it("reaches the route only through the generated client", async () => {
+    const seen: string[] = [];
+    const inbox = contractInbox(async (input) => { seen.push(String(input)); return new Response(JSON.stringify({ notifications: [row()], nextBefore: null }), { status: 200, headers: { "content-type": "application/json" } }); });
+    const read = await readAnnouncementInbox(inbox);
+    expect(seen.map((u) => new URL(u, "http://x").pathname)).toEqual(["/api/v1/notifications/course-announcements"]);
+    expect(read.kind === "available" && read.items[0]?.courseId).toBe(COURSE);
   });
 });
