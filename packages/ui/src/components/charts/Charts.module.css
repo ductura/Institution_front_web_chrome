@@ -88,3 +88,8 @@
 @container (max-width: 520px) {
   .figure[data-wide] .tick { font-size: 18px; }
 }
+
+/* The sign beside the state of a connection or a part of the system: a ring with a tick, a cross or a dash. */
+.statusMark { inline-size: 16px; block-size: 16px; fill: none; stroke: var(--ink-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.statusMark[data-status="ok"] { stroke: var(--synced); }
+.statusMark[data-status="down"] { stroke: var(--error); }

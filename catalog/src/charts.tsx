@@ -1,4 +1,4 @@
-import { BarChart, Gauge, StatTile, TimeChart } from "@ductura/ui";
+import { BarChart, Gauge, StatTile, StatusMark, TimeChart } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import type { CatalogState } from "./coverage";
@@ -22,7 +22,19 @@ const bar = (props: Partial<Parameters<typeof BarChart>[0]>) => (
   <BarChart title="Zauzetost po minutama" bars={bars([22, 31, 28, 40, 36, 33])} format={percent} labels={barLabels} ceiling={100} {...props} />
 );
 
+// The sign is decoration, so every state shows it beside its word, as a board does.
+const mark = (status: Parameters<typeof StatusMark>[0]["status"], word: string) => (
+  <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><StatusMark status={status} />{word}</span>
+);
+
 export const chartEntries = {
+  StatusMark: {
+    prazno: () => mark("unknown", "Nije postavljeno"),
+    učitavanje: () => mark("unknown", "Nije provjereno"),
+    greška: () => mark("down", "Nedostupno"),
+    puno: () => mark("ok", "Radi"),
+    onemogućeno: () => mark("unknown", "Nije provjereno"),
+  } satisfies Record<CatalogState, () => ReactNode>,
   StatTile: {
     prazno: () => <StatTile title="Vrijeme rada" value="nema podatka" />,
     učitavanje: () => <StatTile title="Vrijeme rada" value="…" detail="Čeka se prvo očitanje" />,

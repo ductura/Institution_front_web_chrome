@@ -1,3 +1,5 @@
+import { LEVEL_WORDS, STATUS_WORDS } from "../level-words.hr";
+
 export const infrastructureMessages = {
   title: "Infrastruktura",
   lead: "Opterećenje poslužitelja i stanje veza u stvarnom vremenu. Nema imena računala, adresa ni podataka o osobama.",
@@ -37,13 +39,8 @@ export const infrastructureMessages = {
     signing: "Potpisivanje",
     queue: "Red poslova",
   },
-  state: {
-    ok: "Radi",
-    nedostupno: "Nedostupno",
-    nije_konfigurirano: "Nije postavljeno",
-    nije_provjereno: "Nije provjereno",
-  },
-  level: { ok: "U redu", medium: "Srednje", high: "Visoko", critical: "Kritično" },
+  state: STATUS_WORDS,
+  level: LEVEL_WORDS,
   table: {
     series: "Mjera", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnje",
     item: "Vrijeme", period: "Razdoblje", value: "Vrijednost", state: "Stanje", show: "Prikaži podatke",
