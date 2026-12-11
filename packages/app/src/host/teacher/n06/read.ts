@@ -16,8 +16,8 @@ export async function readRevisionDue(documentId: string, options?: ApiOptions):
   }
 }
 
-/** teacher.work.get plus, for a submitted work, its receipt. Never throws. */
-export async function readFrame(documentId: string, options?: ApiOptions): Promise<FrameRead> {
+/** teacher.work.get plus, for a submitted work, its receipt. Never throws. `withRevisionDue` false skips the revision-due read (the caller reads it only when a return exists, so an empty state raises no 404). */
+export async function readFrame(documentId: string, options?: ApiOptions, withRevisionDue = true): Promise<FrameRead> {
   try {
     const call = createApi(options);
     const work = await call("teacher.work.get", { params: { documentId }, query: undefined, body: undefined });
@@ -25,7 +25,7 @@ export async function readFrame(documentId: string, options?: ApiOptions): Promi
     if (!work.ok) return { kind: work.status === 404 ? "notFound" : "unavailable" };
     const b = work.body;
     if (b.documentId !== documentId) return { kind: "unavailable" };
-    const revisionDue = await readRevisionDue(documentId, options);
+    const revisionDue = withRevisionDue ? await readRevisionDue(documentId, options) : null;
     let receipt: Facts["receipt"] = null;
     if (b.state === "predano" || b.state === "nakon_roka") {
       const sub = await readTeacherReceipt(
