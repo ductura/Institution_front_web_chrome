@@ -6,14 +6,14 @@ import styles from "./Charts.module.css";
 import { niceMax, ticksOf, type Reading, type Tone } from "./scale";
 
 /** A bar may carry the state its value is in, which picks its colour; the table and the page say it in words. */
-export type Bar = { id: string; label: string; value: Reading; tone?: Tone };
+export type Bar = { id: string; label: string; value: Reading; tone?: Tone; state?: string };
 
 export type BarChartProps = {
   title: string;
   bars: readonly Bar[];
   format: (value: number) => string;
   /** Column heads of the table that says the same as the bars, and the text for a missing value. */
-  labels: { item: string; value: string; none: string; empty: string; show: string };
+  labels: { item: string; value: string; none: string; empty: string; show: string; state?: string };
   /** A fixed axis top (100 for a percentage); otherwise the top follows the data. */
   top?: number;
   /** Writes each bar's number above it; for a few wide bars. A long row shows the number on hover and in the table. */
@@ -82,7 +82,7 @@ export function BarChart({ title, bars, format, labels, top, values = false, nam
               {values || at === index ? (
                 <text className={styles.barValue} x={Math.min(W - RIGHT - 2, Math.max(LEFT + 2, x + width / 2))} y={Math.max(12, y - 6)}
                   textAnchor={!values && x + width / 2 > W - 60 ? "end" : !values && x + width / 2 < LEFT + 50 ? "start" : "middle"}>
-                  {values ? display(bar.value) : `${bar.label}: ${display(bar.value)}`}
+                  {values ? display(bar.value) : `${bar.label}: ${display(bar.value)}${bar.state ? `, ${bar.state}` : ""}`}
                 </text>
               ) : null}
               {named(index) ? (
@@ -96,9 +96,11 @@ export function BarChart({ title, bars, format, labels, top, values = false, nam
       <details className={styles.data}>
         <summary>{labels.show}</summary>
         <table className={styles.legend} aria-labelledby={id}>
-          <thead><tr><th scope="col">{labels.item}</th><th scope="col">{labels.value}</th></tr></thead>
+          <thead><tr><th scope="col">{labels.item}</th><th scope="col">{labels.value}</th>{labels.state ? <th scope="col">{labels.state}</th> : null}</tr></thead>
           <tbody>
-            {bars.map((bar) => <tr key={bar.id}><th scope="row">{bar.label}</th><td>{display(bar.value)}</td></tr>)}
+            {bars.map((bar) => (
+              <tr key={bar.id}><th scope="row">{bar.label}</th><td>{display(bar.value)}</td>{labels.state ? <td>{bar.state ?? labels.none}</td> : null}</tr>
+            ))}
           </tbody>
         </table>
       </details>

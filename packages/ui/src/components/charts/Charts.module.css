@@ -1,9 +1,9 @@
 /* Charts (DIZ-INFRA). Every chart is one panel in the look of the app's glass card, so a board of them reads as
    cards. Two series colours only, picked for this surface and checked for colour-blind separation, lightness and
-   3:1 against the panel in both themes (dark #5a94dc and #c8922f on #2e2e2b, light #3a6fb8 and #a06a12 on #faf9f6).
+   3:1 against the panel in both themes (dark #a08fe6 and #b8963a on #2e2e2b, light #6b55c4 and #8a6a0a on #faf9f6; neither is a state colour).
    Numbers and names stay in the ink tokens; colour only marks which line is which, and the table says it in words. */
 .figure {
-  --chart-1: #5a94dc; --chart-2: #c8922f;
+  --chart-1: #a08fe6; --chart-2: #b8963a;
   --tone-ok: #4fae7b; --tone-medium: #5a94dc; --tone-high: #e08a3c; --tone-critical: #e8604f;
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3);
   min-width: 0; margin: 0; padding: 16px 18px; container-type: inline-size;
@@ -12,7 +12,7 @@
   box-shadow: var(--glass-sheen), var(--glass-float);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
 }
-:global(:root[data-theme="light"]) .figure { --chart-1: #3a6fb8; --chart-2: #a06a12; --tone-ok: #2e7d55; --tone-medium: #3a6fb8; --tone-high: #b35f14; --tone-critical: #c23a2b; }
+:global(:root[data-theme="light"]) .figure { --chart-1: #6b55c4; --chart-2: #8a6a0a; --tone-ok: #2e7d55; --tone-medium: #3a6fb8; --tone-high: #b35f14; --tone-critical: #c23a2b; }
 /* The state of a value picks the colour: green is fine, blue is middling, orange is high, red is on fire. Each
    is 3:1 or better against the panel in both themes, and the state always stands beside it in words. */
 .figure[data-tone="ok"] { --chart-1: var(--tone-ok); }

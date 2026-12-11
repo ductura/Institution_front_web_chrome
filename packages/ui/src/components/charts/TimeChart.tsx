@@ -33,6 +33,8 @@ export type TimeChartProps = {
   reference?: { value: number; label: string };
   /** The state the first series is in now; it colours that line. For a chart of one series. */
   tone?: Tone;
+  /** The state in words ("U redu"), shown under the title, so colour is never the only sign. */
+  state?: string;
   level?: 2 | 3;
 };
 
@@ -49,7 +51,7 @@ const SERIES = [styles.s0, styles.s1];
  * table under it carries every series with its lowest, highest, average and last value, and it is
  * always on the page, so the chart never says something the text does not. One axis only.
  */
-export function TimeChart({ title, times, series, format, formatTime, labels, area = false, top, reference, tone, level = 3 }: TimeChartProps) {
+export function TimeChart({ title, times, series, format, formatTime, labels, area = false, top, reference, tone, state, level = 3 }: TimeChartProps) {
   const id = useId();
   const [at, setAt] = useState<number | null>(null);
   const Title = level === 2 ? "h2" : "h3";
@@ -77,7 +79,10 @@ export function TimeChart({ title, times, series, format, formatTime, labels, ar
 
   return (
     <figure className={styles.figure} data-tone={tone}>
-      <figcaption><Title id={id} className={styles.title}>{title}</Title></figcaption>
+      <figcaption>
+        <Title id={id} className={styles.title}>{title}</Title>
+        {state ? <p className={`${styles.state} ${styles.stateStart}`}><span className={styles.stateMark} aria-hidden="true" />{state}</p> : null}
+      </figcaption>
       <svg className={styles.plot} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false"
         onPointerMove={move} onPointerLeave={() => setAt(null)}>
         {ticksOf(axisTop).map((tick) => (

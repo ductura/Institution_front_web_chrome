@@ -46,7 +46,7 @@ export const infrastructureMessages = {
   level: { ok: "U redu", medium: "Srednje", high: "Visoko", critical: "Kritično" },
   table: {
     series: "Mjera", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnje",
-    item: "Vrijeme", period: "Razdoblje", value: "Vrijednost", show: "Prikaži podatke",
+    item: "Vrijeme", period: "Razdoblje", value: "Vrijednost", state: "Stanje", show: "Prikaži podatke",
   },
   minutes: { one: "1 min", five: "5 min", fifteen: "15 min" },
 } as const;

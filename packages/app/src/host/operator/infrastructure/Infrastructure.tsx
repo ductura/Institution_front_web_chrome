@@ -20,7 +20,8 @@ const percent = (value: number) => `${whole.format(value)} %`;
 const load = (value: number) => fine.format(value);
 const time = (value: number) => clock.format(new Date(value));
 const chartLabels = { series: t.table.series, min: t.table.min, max: t.table.max, average: t.table.average, last: t.table.last, none: t.none, empty: t.empty };
-const barLabels = { item: t.table.period, value: t.table.value, none: t.none, empty: t.empty, show: t.table.show };
+const barLabels = { item: t.table.period, value: t.table.value, none: t.none, empty: t.empty, show: t.table.show, state: t.table.state };
+const word = (level: ReturnType<typeof levelOfShare>) => (level ? t.level[level] : undefined);
 
 function StateMark({ state }: { state: ConnectionState }) {
   const tone = toneOf(state);
@@ -50,7 +51,7 @@ function Board({ data }: { data: InfrastructureMetrics }) {
     <div className={styles.board}>
       <div className={styles.chart}>
         <TimeChart title={t.cpuBusy} times={columns.times} series={[{ id: "cpu", label: t.cpu, values: columns.cpu }]}
-          format={percent} formatTime={time} labels={chartLabels} top={100} tone={cpuLevel} />
+          format={percent} formatTime={time} labels={chartLabels} top={100} tone={cpuLevel} state={word(cpuLevel)} />
       </div>
       <div className={styles.chart}>
         <TimeChart title={t.memory} times={columns.times} area format={bytesText} formatTime={time} labels={chartLabels}
@@ -74,20 +75,20 @@ function Board({ data }: { data: InfrastructureMetrics }) {
       </div>
       <div className={styles.wide}>
         <TimeChart title={t.loadOverTime} times={columns.times} area series={[{ id: "load1", label: t.load, values: columns.load }]}
-          format={load} formatTime={time} labels={chartLabels} tone={loadLevel}
+          format={load} formatTime={time} labels={chartLabels} tone={loadLevel} state={word(loadLevel)}
           reference={host?.cores == null ? undefined : { value: host.coreLimit ?? host.cores, label: t.cores.replace("{count}", String(host.coreLimit ?? host.cores)) }} />
       </div>
       <div className={styles.side}>
         <BarChart title={t.loadAverages} format={load} labels={barLabels} values
           bars={[
-            { id: "1", label: t.minutes.one, value: host?.load1 ?? null, tone: levelOfLoad(host?.load1, cores) },
-            { id: "5", label: t.minutes.five, value: host?.load5 ?? null, tone: levelOfLoad(host?.load5, cores) },
-            { id: "15", label: t.minutes.fifteen, value: host?.load15 ?? null, tone: levelOfLoad(host?.load15, cores) },
+            { id: "1", label: t.minutes.one, value: host?.load1 ?? null, tone: levelOfLoad(host?.load1, cores), state: word(levelOfLoad(host?.load1, cores)) },
+            { id: "5", label: t.minutes.five, value: host?.load5 ?? null, tone: levelOfLoad(host?.load5, cores), state: word(levelOfLoad(host?.load5, cores)) },
+            { id: "15", label: t.minutes.fifteen, value: host?.load15 ?? null, tone: levelOfLoad(host?.load15, cores), state: word(levelOfLoad(host?.load15, cores)) },
           ]} />
       </div>
       <div className={styles.full}>
         <BarChart title={t.cpuBars} format={percent} labels={{ ...barLabels, item: t.table.item }} top={100} names="ends" wide
-          bars={cpuBars.map((value, index) => ({ id: String(index), label: time(columns.times[Math.min(columns.times.length - 1, index * perBar)] ?? 0), value, tone: levelOfShare(value) }))} />
+          bars={cpuBars.map((value, index) => ({ id: String(index), label: time(columns.times[Math.min(columns.times.length - 1, index * perBar)] ?? 0), value, tone: levelOfShare(value), state: word(levelOfShare(value)) }))} />
       </div>
       <div className={styles.full}>
         <Card title={t.connections} level={2}>
