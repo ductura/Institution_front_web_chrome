@@ -214,6 +214,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     const eased = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && typeof requestAnimationFrame === "function";
     const step = () => {
       for (const [line, aim] of g.aims) {
+        // A row taken off the page (another session is shown now) never reaches its aim: it is let go of.
+        if (!line.isConnected) { g.aims.delete(line); continue; }
         const d = aim - line.scrollLeft;
         if (Math.abs(d) <= 1) { line.scrollLeft = aim; g.aims.delete(line); }
         else line.scrollLeft += Math.sign(d) * Math.max(1, Math.abs(d) * 0.2);
@@ -292,13 +294,16 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const goRef = useRef<HTMLButtonElement>(null);
   // The card goes with the mark once playback moves on, so "Nastavi" hands the focus to the play button and the keys keep working.
   const playRef = useRef<HTMLButtonElement>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
+  // While the key is open the focus stays in it: "Nastavi" is behind it, and Enter there would play instead of closing.
   useEffect(() => {
-    if (stoppedAt !== null && stoppedAt === n) goRef.current?.focus();
+    if (stoppedAt !== null && stoppedAt === n && !legendOpen) goRef.current?.focus();
+    // legendOpen is read, not followed: closing the key gives the focus back to the key's own button.
   }, [stoppedAt, n]);
   // The window's sheet follows the writing by itself (Daniel 11. 12.). The sheet's own region is the only thing
   // that scrolls; it moves only when the place written at leaves a calm band, so the page does not twitch at every key.
   const stageRef = useRef<HTMLDivElement>(null);
-  const [legendOpen, setLegendOpen] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const legendRef = useRef<HTMLButtonElement>(null);
   const [popEl, setPopEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -380,7 +385,10 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     }
     setScoped(null);
     setOnly(number);
-    setN(span.first - 1);
+    // After a gap inside the record the work before the session's first change is not the work the session found (the
+    // record goes on from another checked state), so there is no beat held on it: the session starts at its first change,
+    // where the gap is said. A record that only begins later is not that: the start shown is the record's own.
+    setN(gaps.some((g) => g.gap === "resumed" && g.beforeIndex === span.first) ? span.first : span.first - 1);
     setPlaying(true);
   };
   // The large button plays the whole work: it stops whatever plays, and from a stop it goes on through the work.
@@ -395,11 +403,13 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const prev = precedingStep(steps, n);
   // A control on the page that moves the replay opens the window, where the sheet and the status line are: a move is
   // never made behind a closed window, unseen and unsaid (WCAG 4.1.3).
+  // The opened window takes the focus on its play button; with nothing to play that button is off, so its close button does.
+  const focusPop = () => requestAnimationFrame(() => (steps.length > 0 ? playRef : closeRef).current?.focus());
   const showPop = (from: HTMLElement | null) => {
     if (popOpen) return;
     fromRef.current = from;
     setPopOpen(true);
-    requestAnimationFrame(() => playRef.current?.focus());
+    focusPop();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
@@ -520,7 +530,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
                     <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={(e) => {
                       // The session plays in the window, where the sheet and the mark's card with "Nastavi" are.
                       playSession(s.number);
-                      if (!popOpen) { fromRef.current = e.currentTarget; setPopOpen(true); requestAnimationFrame(() => playRef.current?.focus()); }
+                      if (!popOpen) { fromRef.current = e.currentTarget; setPopOpen(true); focusPop(); }
                     }}>
                       <svg aria-hidden="true" viewBox="0 0 256 256" width="16" height="16" fill="currentColor"><path d={on ? PAUSE_PATH : PLAY_PATH} /></svg>
                     </button>
@@ -571,8 +581,13 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
           <h2 id="rp-pop-open" className={styles.sideTitle}>{m.popTitle}</h2>
           <p className={styles.lanesNote}>{m.popNote}</p>
         </div>
-        <button ref={openRef} type="button" className="btn" disabled={steps.length === 0}
-          onClick={() => { setPopOpen(true); if (!playing) toggle(); requestAnimationFrame(() => playRef.current?.focus()); }}>
+        {/* The sheet is only in the window, so the window opens even when there is nothing to play. */}
+        <button ref={openRef} type="button" className="btn"
+          onClick={() => {
+            setPopOpen(true);
+            if (!playing && steps.length > 0) toggle();
+            focusPop();
+          }}>
           {m.popOpen}
         </button>
       </section>
@@ -586,7 +601,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
         <div className={styles.popHead}>
           <span className={styles.sideTitle}>{m.popTitle}</span>
           {themeSwitch}
-          <button type="button" className="btn secondary" onClick={closePop}>{m.popClose}</button>
+          <button ref={closeRef} type="button" className="btn secondary" onClick={closePop}>{m.popClose}</button>
         </div>
       <div className={styles.stage} ref={stageRef}>
         <div className={styles.sheetCol}>
