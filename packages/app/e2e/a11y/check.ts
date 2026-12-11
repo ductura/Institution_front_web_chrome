@@ -109,8 +109,10 @@ export async function hiddenFocus(page: Page, limit = 40): Promise<string[]> {
       if (el === null || el === document.body) return null;
       const name = `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}` +
         `[${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)}]`;
+      // ED-TECNA-LJESTVICA: computed widths are in the element's own px; under CSS zoom the ring is measured on screen.
+      const zoom = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
       const ring = (s: CSSStyleDeclaration) => ({
-        shown: (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2) || (s.boxShadow !== "none" && s.boxShadow !== ""),
+        shown: (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) * zoom >= 2) || (s.boxShadow !== "none" && s.boxShadow !== ""),
         key: `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.boxShadow} ${s.borderColor}`,
       });
       const own = ring(getComputedStyle(el)).shown;
