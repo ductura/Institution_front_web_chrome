@@ -44,10 +44,21 @@ describe("događaji sustava", () => {
     expect(eventsPerHour([], now)).toEqual([]);
   });
 
-  it("ne crta više od 24 sata ni kad je zapis stariji", () => {
+  it("ne crta više od 25 satnih stupaca (24 sata izvan punog sata) ni kad je zapis stariji", () => {
     const row = eventsPerHour([event(1, "a.b", { at: "2026-11-24T12:00:00.000Z" }), event(2, "a.b")], now);
-    expect(row).toHaveLength(24);
+    expect(row).toHaveLength(25);
     expect(row.reduce((sum, bar) => sum + bar.value, 0)).toBe(1);
+  });
+
+  it("broji i početni djelomični sat prozora od 24 sata", () => {
+    const at = new Date(now.getTime() - 23.75 * 60 * 60 * 1000).toISOString();
+    const row = eventsPerHour([event(1, "a.b", { at })], now);
+    expect(row.reduce((sum, bar) => sum + bar.value, 0)).toBe(1);
+  });
+
+  it("podnosi vrlo dug učitani popis bez rušenja", () => {
+    const many = Array.from({ length: 200_000 }, (_, i) => event(i + 1, "a.b"));
+    expect(eventsPerHour(many, now).reduce((sum, bar) => sum + bar.value, 0)).toBe(200_000);
   });
 
   it("sažetak: broj, najnoviji zapis i najčešća vrsta (izjednačenje po imenu)", () => {

@@ -14,14 +14,17 @@ export type HourCount = { id: string; label: string; value: number };
 
 /**
  * OP-EKRAN-DOGADAJI: events per hour, counted only from the rows already loaded. The row starts at the hour of
- * the oldest loaded event (at most 24 hours back) and ends at the hour of `now`, so hours the page has not
- * loaded yet never show as a false zero. Hours are whole in Zagreb too, so the hour names are Zagreb time.
+ * the oldest loaded event and ends at the hour of `now`, so hours the page has not loaded yet never show as a
+ * false zero. The last 24 hours off the full hour touch 25 clock hours, so the partial first hour is kept too.
+ * Hours are whole in Zagreb too, so the hour names are Zagreb time.
  */
 export function eventsPerHour(events: readonly SystemEvent[], now: Date): HourCount[] {
   if (events.length === 0) return [];
   const last = Math.floor(now.getTime() / HOUR);
   const hourOf = (event: SystemEvent) => Math.floor(Date.parse(event.at) / HOUR);
-  const first = Math.max(last - (HOURS - 1), Math.min(...events.map(hourOf)));
+  let oldest = last;
+  for (const event of events) oldest = Math.min(oldest, hourOf(event));
+  const first = Math.max(last - HOURS, oldest);
   const counts = new Map<number, number>();
   for (const event of events) {
     const at = hourOf(event);
