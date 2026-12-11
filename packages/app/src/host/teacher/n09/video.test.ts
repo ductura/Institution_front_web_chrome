@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
 import { n09Messages as m } from "./messages.hr";
-import { advance, bigPastes, bigPiece, cutAt, DELETE_MARK_CHARS, historiesOf, markPercent, markSize, marksOf, playFrom, sessionPieces, sessionShare } from "./video";
+import { advance, bigPastes, bigPiece, cutAt, DELETE_MARK_CHARS, historiesOf, markPercent, marksOf, playFrom, sessionPieces, sessionShare } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null, removed: string, inserted: string): ParagraphHistoryEntry =>
@@ -222,16 +222,5 @@ describe("mark words", () => {
     expect(m.markPaste(12, m.chars(340))).toBe("Zalijepljeno, promjena 12, 340 znakova");
     expect(m.markDelete(40, m.chars(52))).toBe("Veće brisanje, promjena 40, 52 znaka");
     expect(m.chars(21)).toBe("21 znak");
-  });
-});
-
-describe("markSize", () => {
-  it("grows with the characters that came in at once, between 12 and 28 pixels", () => {
-    expect(markSize(1)).toBe(12);
-    expect(markSize(20)).toBe(12);
-    expect(markSize(80)).toBe(18);
-    expect(markSize(320)).toBe(24);
-    expect(markSize(100000)).toBe(28);
-    expect(markSize(200)).toBeGreaterThan(markSize(100));
   });
 });
