@@ -1,0 +1,50 @@
+/**
+ * ED-PANEL-PREKIDAC: whether the structure (left) and the side panel (right) stand as columns on a wide
+ * window. The two mirrored buttons at the header's ends and their keys (Ctrl+\ left, Ctrl+Shift+\ right)
+ * change it; the browser keeps the choice, so the work opens as the student left it. On a narrow window
+ * the same buttons open the drawers instead and this choice is not touched.
+ */
+
+export type SideVisibility = { readonly rail: boolean; readonly panel: boolean };
+
+export const DEFAULT_VISIBILITY: SideVisibility = { rail: true, panel: true };
+export const VISIBILITY_KEY = "ductura.editor.sides.v1";
+
+/** The stored choice, or both shown; a missing, broken or blocked storage never throws. */
+export function readVisibility(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SideVisibility {
+  try {
+    const raw = storage?.getItem(VISIBILITY_KEY);
+    if (!raw) return DEFAULT_VISIBILITY;
+    const value = JSON.parse(raw) as Partial<Record<keyof SideVisibility, unknown>>;
+    return {
+      rail: typeof value.rail === "boolean" ? value.rail : true,
+      panel: typeof value.panel === "boolean" ? value.panel : true,
+    };
+  } catch {
+    return DEFAULT_VISIBILITY;
+  }
+}
+
+/** Keeps the choice; false when the browser would not. */
+export function writeVisibility(value: SideVisibility, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): boolean {
+  try {
+    storage?.setItem(VISIBILITY_KEY, JSON.stringify(value));
+    return storage !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey" | "defaultPrevented" | "isComposing" | "repeat">;
+
+/**
+ * Whether a key shows or hides the side panel: Ctrl+Shift+\ (Cmd+Shift+\ on a Mac), the structure's
+ * Ctrl+\ with Shift. With Shift an English keyboard reports "|"; the key where it has "\" ("Ž" on a
+ * Croatian one) counts by its code, and a typed "\" (AltGr+Q) with Shift counts too. Keys someone
+ * else took, IME composition, a held key and a key while a modal dialog is open stay with their owner.
+ */
+export function togglesPanel(event: Key, modalOpen: boolean): boolean {
+  if (event.defaultPrevented || event.isComposing || event.repeat || modalOpen) return false;
+  if (!(event.ctrlKey || event.metaKey) || !event.shiftKey) return false;
+  return event.key === "\\" || event.key === "|" || (!event.altKey && event.code === "Backslash");
+}

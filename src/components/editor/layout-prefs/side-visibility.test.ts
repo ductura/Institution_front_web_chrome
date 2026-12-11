@@ -1,0 +1,51 @@
+// ED-PANEL-PREKIDAC: the kept choice of the wide-window sides and the side panel's key.
+import { describe, expect, it } from "vitest";
+
+import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, VISIBILITY_KEY, writeVisibility } from "./side-visibility";
+
+const memory = () => {
+  const items = new Map<string, string>();
+  return { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value) };
+};
+
+describe("readVisibility / writeVisibility", () => {
+  it("shows both sides when nothing is kept, and keeps what was chosen", () => {
+    const storage = memory();
+    expect(readVisibility(storage)).toEqual(DEFAULT_VISIBILITY);
+    expect(writeVisibility({ rail: false, panel: true }, storage)).toBe(true);
+    expect(readVisibility(storage)).toEqual({ rail: false, panel: true });
+  });
+
+  it("shows a side whose kept value is broken or missing, and never throws", () => {
+    const storage = memory();
+    storage.setItem(VISIBILITY_KEY, "{not json");
+    expect(readVisibility(storage)).toEqual(DEFAULT_VISIBILITY);
+    storage.setItem(VISIBILITY_KEY, JSON.stringify({ rail: "no" }));
+    expect(readVisibility(storage)).toEqual(DEFAULT_VISIBILITY);
+    const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+    expect(readVisibility(blocked)).toEqual(DEFAULT_VISIBILITY);
+    expect(writeVisibility({ rail: true, panel: false }, blocked)).toBe(false);
+    expect(readVisibility(undefined)).toEqual(DEFAULT_VISIBILITY);
+  });
+});
+
+describe("togglesPanel", () => {
+  const key = (init: Partial<KeyboardEvent>) => ({
+    key: "", code: "", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, defaultPrevented: false, isComposing: false, repeat: false, ...init,
+  });
+
+  it("answers Ctrl+Shift+\\ and Cmd+Shift+\\, by key or by the key's place", () => {
+    expect(togglesPanel(key({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true }), false)).toBe(true);
+    expect(togglesPanel(key({ key: "|", code: "Backslash", metaKey: true, shiftKey: true }), false)).toBe(true);
+    expect(togglesPanel(key({ key: "Ž", code: "Backslash", ctrlKey: true, shiftKey: true }), false)).toBe(true);
+    expect(togglesPanel(key({ key: "\\", code: "KeyQ", ctrlKey: true, altKey: true, shiftKey: true }), false)).toBe(true);
+  });
+
+  it("leaves the structure's Ctrl+\\, held keys, taken keys and an open dialog alone", () => {
+    expect(togglesPanel(key({ key: "\\", code: "Backslash", ctrlKey: true }), false)).toBe(false);
+    expect(togglesPanel(key({ key: "|", code: "Backslash", shiftKey: true }), false)).toBe(false);
+    expect(togglesPanel(key({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true, repeat: true }), false)).toBe(false);
+    expect(togglesPanel(key({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true, defaultPrevented: true }), false)).toBe(false);
+    expect(togglesPanel(key({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true }), true)).toBe(false);
+  });
+});
