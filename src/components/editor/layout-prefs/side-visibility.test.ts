@@ -27,6 +27,20 @@ describe("readVisibility / writeVisibility", () => {
     expect(writeVisibility({ rail: true, panel: false }, blocked)).toBe(false);
     expect(readVisibility(undefined)).toEqual(DEFAULT_VISIBILITY);
   });
+
+  it("does not throw when the browser blocks reaching localStorage itself", () => {
+    const own = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true, get: () => { throw new DOMException("The operation is insecure.", "SecurityError"); },
+    });
+    try {
+      expect(readVisibility()).toEqual(DEFAULT_VISIBILITY);
+      expect(writeVisibility({ rail: false, panel: false })).toBe(false);
+    } finally {
+      if (own) Object.defineProperty(globalThis, "localStorage", own);
+      else delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
+  });
 });
 
 describe("togglesPanel", () => {

@@ -8,7 +8,7 @@ import { EditorPanelLayout } from "./EditorPanelLayout";
 
 // The sides' contents read the local document; this test is about the frame around them.
 vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Izmišljena struktura</nav> }));
-vi.mock("./RightPanel", () => ({ RightPanel: () => <div>Izmišljena ploča</div> }));
+vi.mock("./RightPanel", () => ({ RightPanel: () => <div>Izmišljena ploča<textarea aria-label="Izmišljeni odgovor" /></div> }));
 import { onRevealSection, requestRevealSection } from "./reveal-section";
 import { requestStructureRail } from "./structure-rail";
 
@@ -148,7 +148,8 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
 
 describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () => {
   const panelToggle = () => document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
-  const panel = () => document.querySelector('aside[aria-label="Bočni panel"]');
+  // The shown panel: a hidden one stays in the page with `hidden` (see the unsent-reply test below).
+  const panel = () => document.querySelector('aside[aria-label="Bočni panel"]:not([hidden])');
 
   it("stand at both ends of the bar at every width, mirrored, each naming its keys", () => {
     for (const at of [1440, 1250, 1050, 400]) {
@@ -172,6 +173,20 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
     expect(panelToggle().getAttribute("aria-expanded")).toBe("false");
     act(() => panelToggle().click());
     expect(panel()).not.toBeNull();
+  });
+
+  it("hiding the side panel keeps it mounted, so an unsent reply is still there when it is shown again", () => {
+    width = 1440;
+    mount();
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Izmišljeni odgovor"]')!;
+    reply.value = "Izmišljeni neposlani odgovor";
+    act(() => panelToggle().click());
+    expect(panel()).toBeNull();
+    expect(reply.isConnected).toBe(true);
+    expect(reply.closest("aside")?.hidden).toBe(true);
+    act(() => panelToggle().click());
+    expect(document.querySelector('textarea[aria-label="Izmišljeni odgovor"]')).toBe(reply);
+    expect(reply.value).toBe("Izmišljeni neposlani odgovor");
   });
 
   it("Ctrl+Shift+\\ hides and shows the side panel and leaves the structure alone", () => {

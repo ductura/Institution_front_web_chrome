@@ -10,8 +10,17 @@ export type SideVisibility = { readonly rail: boolean; readonly panel: boolean }
 export const DEFAULT_VISIBILITY: SideVisibility = { rail: true, panel: true };
 export const VISIBILITY_KEY = "ductura.editor.sides.v1";
 
+/**
+ * The browser's storage, reached only when it is used: a browser that blocks storage throws a SecurityError
+ * already on `localStorage`, so the lookup has to happen inside the callers' guard, not in a default argument.
+ */
+const browserStorage: Pick<Storage, "getItem" | "setItem"> = {
+  getItem: (key) => globalThis.localStorage.getItem(key),
+  setItem: (key, value) => globalThis.localStorage.setItem(key, value),
+};
+
 /** The stored choice, or both shown; a missing, broken or blocked storage never throws. */
-export function readVisibility(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): SideVisibility {
+export function readVisibility(storage: Pick<Storage, "getItem"> | undefined = browserStorage): SideVisibility {
   try {
     const raw = storage?.getItem(VISIBILITY_KEY);
     if (!raw) return DEFAULT_VISIBILITY;
@@ -26,7 +35,7 @@ export function readVisibility(storage: Pick<Storage, "getItem"> | undefined = g
 }
 
 /** Keeps the choice; false when the browser would not. */
-export function writeVisibility(value: SideVisibility, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): boolean {
+export function writeVisibility(value: SideVisibility, storage: Pick<Storage, "setItem"> | undefined = browserStorage): boolean {
   try {
     storage?.setItem(VISIBILITY_KEY, JSON.stringify(value));
     return storage !== undefined;
