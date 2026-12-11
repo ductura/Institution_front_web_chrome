@@ -22,7 +22,8 @@
     "next:build": "next build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "ci:local": "node scripts/ci-local.mjs",
-    "tekst:lint": "node scripts/tekst-lint/cli.mjs"
+    "tekst:lint": "node scripts/tekst-lint/cli.mjs",
+    "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
