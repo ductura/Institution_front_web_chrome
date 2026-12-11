@@ -4,7 +4,7 @@ export const infrastructureMessages = {
   title: "Infrastruktura",
   lead: "Opterećenje poslužitelja i stanje veza u stvarnom vremenu. Nema imena računala, adresa ni podataka o osobama.",
   loading: "Učitavanje mjerenja…",
-  denied: "Za ovaj prikaz potrebno je dopuštenje „infrastruktura”. Dodjeljuje ga administrator ustanove.",
+  denied: "Za ovaj prikaz potrebno je dopuštenje „infrastruktura”. Dodjeljuje ga operater platforme.",
   unavailable: "Mjerenja trenutačno nisu dostupna.",
   retry: "Pokušaj ponovno",
   refresh: "Osvježi",
