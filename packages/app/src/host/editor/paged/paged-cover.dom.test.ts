@@ -2,7 +2,17 @@
 // (study, place, date), not the general values. Invented data.
 import { describe, expect, it } from "vitest";
 
-import { pagedCover } from "./PagedSheet";
+import { pagedCover, reflowsOnPhone } from "./PagedSheet";
+
+describe("reflowsOnPhone", () => {
+  it("reflows the text without pages up to the phone width and keeps the pages above it", () => {
+    expect(reflowsOnPhone(400)).toBe(true);
+    expect(reflowsOnPhone(640)).toBe(true);
+    expect(reflowsOnPhone(641)).toBe(false);
+    expect(reflowsOnPhone(1440)).toBe(false);
+    expect(reflowsOnPhone(0)).toBe(false);
+  });
+});
 
 const sheet = (cover: Record<string, string> | null, v4 = true) => ({
   schema: { topNodeType: { spec: { attrs: v4 ? { cover: { default: null } } : {} } } },

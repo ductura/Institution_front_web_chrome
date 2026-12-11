@@ -13,6 +13,7 @@ import { buildCover, type Cover, type CoverWork } from "@/components/editor/page
 import { readCover } from "@/components/editor/pages/cover-v4";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-format";
+import { BREAKPOINTS } from "@/components/editor/layout/layout-settings";
 
 import { geometryOf, pageBreaks, readPaged, watchPaged } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, type Drawn } from "./paged-plugin";
@@ -57,6 +58,12 @@ function openCoverData() {
   button?.click();
 }
 
+/**
+ * ED-STUD-MOBITEL-PRIJELOM (Daniel 11. 12., replaces "a narrow window keeps the pages" of 7. 12. for phones):
+ * on a phone the text reflows at its reading size, with no drawn pages and no title page.
+ */
+export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
+
 /** Lays the pages over the sheet of the given editor; draws nothing itself. */
 export function PagedSheet({ editor, format }: { editor: Editor | null; format: PageFormat }) {
   const [on, setOn] = useState(false);
@@ -84,8 +91,14 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
     const plain = () => { delete sheet.dataset.paged; VARS.forEach((k) => sheet.style.removeProperty(k)); };
     const measure = () => {
       if (editor.isDestroyed) return;
-      // A narrow window keeps the pages, drawn smaller as Word's "page width" (Daniel 7. 12.): the type and the
-      // margins follow the width, so a line breaks where it breaks on a wide window; the band shrinks with them.
+      if (reflowsOnPhone(window.innerWidth)) {
+        plain();
+        setCover(null);
+        draw({ breaks: [], pages: 0, align });
+        return;
+      }
+      // A narrow window above a phone keeps the pages, drawn smaller as Word's "page width" (Daniel 7. 12.): the type and
+      // the margins follow the width, so a line breaks where it breaks on a wide window; the band shrinks with them.
       const width = sheet.clientWidth;
       if (!(width > 0)) return;
       const { top, bottom, left, right } = format.margins;
