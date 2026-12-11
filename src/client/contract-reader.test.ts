@@ -59,11 +59,6 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "collaboration.revision-requests.post listed-with-due",
   "live.document.get state",
   "live.document.get submitted",
-  // mentorship.working-style.get (MEN-R09): the answer is anyOf (text or nulls), so no single properties list to mutate.
-  "mentorship.working-style.get not-written",
-  "mentorship.working-style.get written",
-  "ops.events.get empty",
-  "ops.events.get page",
   "student.assistant-request.post ai-disabled",
   "student.assistant-request.post budget-exceeded",
   "student.assistant-request.post completed",
@@ -100,6 +95,28 @@ function propertiesOf(schema: Json | undefined): Json {
 
 function requiredOf(schema: Json | undefined): string[] {
   return Array.isArray(schema?.required) ? (schema.required as string[]) : [];
+}
+
+/**
+ * A union whose branches carry no const at all and share one shape: the same required fields and the same
+ * properties, differing only in bounds or types (a page: fewer entries and no cursor, or a full page and one).
+ */
+function sameShapeUnion(branches: unknown): Json[] | undefined {
+  if (!Array.isArray(branches) || branches.length < 2 || !branches.every(isObject)) return undefined;
+  const shape = (schema: Json) => JSON.stringify([[...requiredOf(schema)].sort(), Object.keys(propertiesOf(schema)).sort()]);
+  const untagged = (schema: Json) => Object.values(propertiesOf(schema)).every((property) => !isObject(property) || !Object.hasOwn(property, "const"));
+  const same = branches.every((schema) => untagged(schema) && requiredOf(schema).length > 0 && shape(schema) === shape(branches[0]));
+  return same ? branches : undefined;
+}
+
+/** The replacement for a field that every branch declares a type for and none of those types allows. */
+function wrongEverywhere(branches: Json[], key: string, value: unknown): unknown {
+  const replacements = branches.map((schema) => {
+    const property = propertiesOf(schema)[key];
+    const typed = isObject(property) && (typeof property.type === "string" || Array.isArray(property.type));
+    return typed ? wrongBranchValue(property, value) : undefined;
+  });
+  return replacements.every((wrong) => wrong !== undefined) ? replacements[0] : undefined;
 }
 
 type CheckSource = { schema: Json | undefined; matchesSibling?: (answer: Json) => boolean };
@@ -146,13 +163,25 @@ function wrongBranchValue(property: Json, value: unknown): unknown {
 /** Collect single-field mutations while retaining the outer schema's existing checks. */
 function negativeChecks(schema: Json | undefined, body: Json) {
   const sources: CheckSource[] = [{ schema }];
+  const untagged: Json[][] = [];
   for (const keyword of ["anyOf", "oneOf"] as const) {
     const selected = selectBranch(schema?.[keyword], body);
+    const branches = selected ? undefined : sameShapeUnion(schema?.[keyword]);
     if (selected) sources.push(selected);
+    else if (branches) untagged.push(branches);
   }
 
   const wrongType = new Map<string, unknown>();
   const missing = new Set<string>();
+  // No branch can be singled out in a same-shape union, so the checks come from the schemas alone: a field that
+  // every branch requires, and a replacement that no branch's declared type allows. The reader then tests them.
+  for (const branches of untagged) {
+    for (const key of requiredOf(branches[0])) missing.add(key);
+    for (const key of Object.keys(body)) {
+      const wrong = wrongEverywhere(branches, key, body[key]);
+      if (wrong !== undefined) wrongType.set(key, wrong);
+    }
+  }
   for (const { schema: source, matchesSibling } of sources) {
     const properties = propertiesOf(source);
     for (const key of Object.keys(body)) {
@@ -224,6 +253,40 @@ describe.each(["anyOf", "oneOf"] as const)("response mutations for %s", (keyword
     { name: "a branch with no object schema", variants: [branch("ready"), true], answer: body },
   ])("adds no branch checks for $name", ({ variants, answer }) => {
     expect(negativeChecks({ [keyword]: variants }, answer)).toEqual(empty);
+  });
+
+  describe("a same-shape union without a const", () => {
+    const page = (entries: Json, next: Json) => ({
+      type: "object", additionalProperties: false, required: ["entries", "next"],
+      properties: { entries: { type: "array", ...entries }, next },
+    });
+    const pages = [page({ maxItems: 1 }, { type: "null" }), page({ minItems: 2, maxItems: 2 }, { type: "integer" })];
+
+    it("mutates what no branch accepts", () => {
+      const checks = negativeChecks({ [keyword]: pages }, { entries: [], next: null });
+      expect(checks.wrongType).toEqual(new Map<string, unknown>([["entries", { wrong: true }], ["next", { wrong: true }]]));
+      expect(checks.missing).toEqual(new Set(["entries", "next"]));
+    });
+
+    it("skips a replacement that another branch accepts", () => {
+      const lenient = [pages[0], page({ minItems: 2, maxItems: 2 }, { type: "object" })];
+      const checks = negativeChecks({ [keyword]: lenient }, { entries: [], next: null });
+      expect(checks.wrongType).toEqual(new Map<string, unknown>([["entries", { wrong: true }]]));
+      expect(checks.missing).toEqual(new Set(["entries", "next"]));
+    });
+
+    it("skips a field that a branch leaves untyped", () => {
+      const loose = [pages[0], page({ minItems: 2, maxItems: 2 }, { anyOf: [{ type: "integer" }, { type: "object" }] })];
+      expect(negativeChecks({ [keyword]: loose }, { entries: [], next: null }).wrongType.has("next")).toBe(false);
+    });
+
+    it.each([
+      { name: "branches of different shapes", variants: [pages[0], { ...pages[1], required: ["entries"] }] },
+      { name: "a branch with a const", variants: [pages[0], page({ minItems: 2 }, { const: 7 })] },
+      { name: "a single branch", variants: [pages[0]] },
+    ])("adds no checks for $name", ({ variants }) => {
+      expect(negativeChecks({ [keyword]: variants }, { entries: [], next: null })).toEqual(empty);
+    });
   });
 
   it("uses all shared tags together", () => {
