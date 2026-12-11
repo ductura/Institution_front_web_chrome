@@ -4,7 +4,7 @@
   "git": {
     "deploymentEnabled": {
       "**": false,
-      "migracija/kopija-ductus-front": true
+      "main": true
     }
   },
   "installCommand": "pnpm install --frozen-lockfile && pnpm --dir ../../src/client install --ignore-workspace --frozen-lockfile --ignore-scripts",
