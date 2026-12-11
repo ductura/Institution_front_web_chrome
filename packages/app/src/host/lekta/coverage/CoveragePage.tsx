@@ -41,7 +41,7 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS }: 
   return (
     <PageFrame title={title} lede={t.lead}>
       <Card level={2} title={t.summaryCaption}>
-        <p>{fill(t.summary, { covered: summary.covered, total: summary.total, verified: summary.verifiedProfiles })}</p>
+        <p>{fill(t.summary, { covered: summary.covered, total: summary.total, verified: summary.verifiedStudies })}</p>
         <Select
           label={t.filterLabel} name="coverage" value={filter} placeholder={t.filterAll}
           onChange={(e) => { setFilter(asCoverageFilter(e.target.value)); setOpen(null); }}

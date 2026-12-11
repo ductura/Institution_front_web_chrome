@@ -24,7 +24,7 @@ describe("buildCoverage", () => {
     expect(a.status).toBe("verified");
     expect(a.studies).toEqual([{ name: "Studij Jedan", status: "verified" }, { name: "Studij Dva", status: "none" }]);
     expect(a.coveredStudies).toBe(1);
-    expect(a.verifiedProfiles).toBe(1);
+    expect(a.verifiedStudies).toBe(1);
   });
   it("an unknown status is not coverage; an institution without a profile is 'none'", () => {
     expect(rows.find((r) => r.unitId === "c")!.status).toBe("none");
@@ -32,7 +32,7 @@ describe("buildCoverage", () => {
     expect(rows.find((r) => r.unitId === "b")!.status).toBe("research");
   });
   it("summarizes and filters", () => {
-    expect(summarize(rows)).toEqual({ total: 3, covered: 2, verifiedProfiles: 1 });
+    expect(summarize(rows)).toEqual({ total: 3, covered: 2, verifiedStudies: 1 });
     expect(filterRows(rows, "none").map((r) => r.unitId)).toEqual(["c"]);
     expect(filterRows(rows, "")).toHaveLength(3);
     expect(asCoverageFilter("nešto")).toBe("");

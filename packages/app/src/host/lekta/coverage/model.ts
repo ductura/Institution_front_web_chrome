@@ -16,7 +16,7 @@ export type UnitRow = {
   readonly status: Coverage;
   readonly studies: readonly StudyRow[];
   readonly coveredStudies: number;
-  readonly verifiedProfiles: number;
+  readonly verifiedStudies: number;
 };
 
 export const COVERAGES: readonly Coverage[] = ["verified", "partial", "research", "none"];
@@ -54,20 +54,20 @@ export function buildCoverage(catalog: readonly CatalogUniversity[], profiles: r
         status,
         studies,
         coveredStudies: studies.filter((s) => s.status !== "none").length,
-        verifiedProfiles: own.filter((p) => p.status === "verified").length,
+        verifiedStudies: studies.filter((s) => s.status === "verified").length,
       });
     }
   }
   return rows;
 }
 
-export type Summary = { readonly total: number; readonly covered: number; readonly verifiedProfiles: number };
+export type Summary = { readonly total: number; readonly covered: number; readonly verifiedStudies: number };
 
 export function summarize(rows: readonly UnitRow[]): Summary {
   return {
     total: rows.length,
     covered: rows.filter((r) => r.status !== "none").length,
-    verifiedProfiles: rows.reduce((n, r) => n + r.verifiedProfiles, 0),
+    verifiedStudies: rows.reduce((n, r) => n + r.verifiedStudies, 0),
   };
 }
 
