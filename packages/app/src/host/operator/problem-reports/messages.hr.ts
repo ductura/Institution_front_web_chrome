@@ -20,7 +20,7 @@ export const problemReportsMessages = {
   emptyBody: "Nijedna prijava nije stigla vama. Kad je student pošalje iz pomoći, pojavit će se ovdje.",
   denied: "Nemate ovlasti za prijave problema.",
   unavailable: "Prijave trenutačno nije moguće učitati. Pokušajte ponovno.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   stateNames: { received: "zaprimljeno", resolved: "riješeno" },
   markResolved: "Označi riješenom",
   markReceived: "Vrati u zaprimljeno",
