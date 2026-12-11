@@ -2,6 +2,8 @@
 // that the shared catalogue does not carry; everything else is read from it.
 export const enrolText = {
   cardTitle: "Upis kodom",
+  // STU-UPIS-GRESKE: the field's example, the same as on the home page's code form.
+  codePlaceholder: "KOD-KOLEGIJA",
   sendingStatus: "Upisivanje u kolegij…",
   alreadyEnrolled: "Već ste upisani u ovaj kolegij.",
   openAssignment: "Otvori zadatak",

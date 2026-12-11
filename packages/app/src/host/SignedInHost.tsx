@@ -21,6 +21,7 @@ import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
 import SignOut, { SignOutHome } from "./SignOut";
 import { StudentToasts } from "./student/toast/StudentToasts";
+import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { shellMessagesFor } from "./teacher/shell/messages";
@@ -154,6 +155,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           narrow={narrow}
           fixedScale={keepsWindowScale(screenRoute)}
         >
+          {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts> : body}
         </SideShell>
@@ -176,6 +178,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (withoutShell(screenRoute, frameRole)) {
     return (
       <EditorSignOutSlot>
+        {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
         <StudentToasts><HostContext value={{ base, page, role, institution: signedIn?.institution ?? null }}>{children}</HostContext></StudentToasts>
       </EditorSignOutSlot>

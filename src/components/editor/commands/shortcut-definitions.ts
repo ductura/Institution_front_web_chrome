@@ -50,6 +50,8 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+." },
   // ED-112: the structure rail answers Ctrl+\ (EditorPanelLayout, structure-rail.ts).
   { id: "outline", group: "view", label: "Struktura rada", keys: "Mod+\\" },
+  // ED-PANEL-PREKIDAC: the side panel answers Ctrl+Shift+\ (EditorPanelLayout, side-visibility.ts).
+  { id: "side-panel", group: "view", label: "Bočni panel", keys: "Mod+Shift+\\" },
   { id: "shortcuts", group: "view", label: "Ovaj popis", keys: "Mod+/ ili ?" },
   // ED-CIJELI (text2.js t2Clean): hides or shows the quiet hints (toolbar/clean-key.ts).
   { id: "cleanText", group: "view", label: "Čisti tekst: sakrij ili prikaži savjete", keys: "Mod+Alt+H", writes: true },

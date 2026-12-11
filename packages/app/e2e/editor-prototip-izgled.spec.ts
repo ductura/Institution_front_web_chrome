@@ -478,7 +478,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     return { content: s.content, mask: s.maskImage || s.webkitMaskImage };
   }, which);
 
-  test("1200: the structure button is a masked icon and keeps its name and key (hidden above 1250 px, as in the prototype)", async ({ page }) => {
+  test("1200: the structure button is a masked panel icon and keeps its name and key", async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 900 });
     await open(page);
     await closeGuide(page);
@@ -488,7 +488,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(button).toHaveAttribute("aria-keyshortcuts", /Control\+\\/);
     // The /rad fallback SVG stays in the markup; the prototype look does not draw it (its icon is the mask below).
     await expect(button.locator("svg")).toBeHidden();
-    expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*outline.*\)$/);
+    // ED-PANEL-PREKIDAC: the left drawer starts closed at 1200 px, so the icon is the closed left pane.
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    expect((await pseudo(button, "::before")).mask).toMatch(/^url\(.*panel-left-closed.*\)$/);
     const box = (await button.boundingBox())!;
     expect(box.width).toBeCloseTo(36, 0);
     expect(box.height).toBeCloseTo(36, 0);

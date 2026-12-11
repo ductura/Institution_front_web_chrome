@@ -166,11 +166,20 @@ const PROBES: Record<string, Probe> = {
   },
   // ED-112: Ctrl+\ hides the structure and shows it again, read from its button's state.
   outline: async (page) => {
-    const toggle = page.locator('[data-editor-chrome] button[data-shell-icon="rail"]'); // hidden above 1250 px, but still carries the state
+    const toggle = page.locator('[data-editor-chrome] button[data-side-toggle="left"]');
     const before = await toggle.getAttribute("aria-expanded");
     await page.keyboard.press("Control+\\");
     await expect(toggle).not.toHaveAttribute("aria-expanded", before!);
     await page.keyboard.press("Control+\\");
+    await expect(toggle).toHaveAttribute("aria-expanded", before!);
+  },
+  // ED-PANEL-PREKIDAC: Ctrl+Shift+\ hides the side panel and shows it again, read from its button's state.
+  "side-panel": async (page) => {
+    const toggle = page.locator('[data-editor-chrome] button[data-side-toggle="right"]');
+    const before = await toggle.getAttribute("aria-expanded");
+    await page.keyboard.press("Control+Shift+\\");
+    await expect(toggle).not.toHaveAttribute("aria-expanded", before!);
+    await page.keyboard.press("Control+Shift+\\");
     await expect(toggle).toHaveAttribute("aria-expanded", before!);
   },
   // ED-33 (P2-2): Alt+↑/↓ swaps the sentence with its neighbour, Alt+Shift+↑/↓ the chapter.

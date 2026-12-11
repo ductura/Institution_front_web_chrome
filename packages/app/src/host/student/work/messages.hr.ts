@@ -19,6 +19,8 @@ export const workText = {
   errorStatus: "Greška pri otvaranju",
   offlineLead: "Bez mreže.",
   offlineBody: "Tekst se sprema na ovom uređaju. Slanje na poslužitelj nastavlja se kad se mreža vrati.",
+  /** STU-BEZ-MREZE: the same note on the student's pages outside the editor, where nothing is being written. */
+  offlinePageBody: "Prikazano je ono što je zadnje učitano. Promjene se mogu poslati kad se mreža vrati.",
   offlineNet: "Bez mreže",
   submittedLead: "Rad je predan {at}.",
   submittedBody: "Tekst je zaključan.",

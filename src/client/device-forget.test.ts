@@ -66,6 +66,7 @@ const DISPLAY = [
   "ductura.toolbar.prefs.v1",
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
+  "ductura.editor.sides.v1",
   "ductura-traka",
   "ductura.home.v1",
   "ductura.evidence-log.kept.v1",
