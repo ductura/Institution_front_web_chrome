@@ -2,6 +2,7 @@ import { visibleCommands } from "@ductura/ui";
 import { describe, expect, it } from "vitest";
 
 import type { InboxItem } from "../notifications/inbox";
+import { notificationKindText, submissionWithdrawnText } from "../notifications/text";
 import { searchText } from "./messages.hr";
 import { searchIndex, type SearchData } from "./search-model";
 
@@ -57,6 +58,13 @@ describe("STU-PRETRAGA search index", () => {
     const line = commands.find((c) => c.id === `notice:${N1}`)!;
     expect(line).toMatchObject({ group: searchText.groups.notices, searchOnly: true });
     expect(line.label).toContain("Esej o tržištu");
+  });
+  it("says a recorded submission was withdrawn when the history says so, as the bell does", () => {
+    const recorded = notice({ kind: "submission_recorded" });
+    const label = (withdrawn?: ReadonlySet<string>) =>
+      searchIndex({ ...data, notifications: [recorded], withdrawn }, NOW).commands.find((c) => c.id === `notice:${N1}`)!.label;
+    expect(label()).toBe(notificationKindText.submission_recorded);
+    expect(label(new Set([T1]))).toBe(submissionWithdrawnText);
   });
   it("counts tasks in Croatian", () => {
     expect([1, 2, 5, 11, 12, 21, 22, 25].map(searchText.taskCount)).toEqual([

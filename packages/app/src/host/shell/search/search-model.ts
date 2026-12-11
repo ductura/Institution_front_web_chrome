@@ -2,13 +2,15 @@ import { formatDate, formatDateTime, type Command } from "@ductura/ui";
 
 import type { MyCourse } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { inboxRoute, type InboxItem } from "../notifications/inbox";
-import { textOf, type Deadlines } from "../notifications/notifications-state";
+import { textOf, type Deadlines, type WithdrawnAssignments } from "../notifications/notifications-state";
 import { searchText } from "./messages.hr";
 
 /** What the student's search reads once, on the first open: the courses with their tasks, and the newest notifications. */
 export type SearchData = {
   readonly courses: readonly MyCourse[];
   readonly notifications: readonly InboxItem[];
+  /** Tasks whose latest submission event is a withdrawal; their recorded-submission line says so, as in the bell. */
+  readonly withdrawn?: WithdrawnAssignments;
 };
 
 /** The palette's lines and where each leads (a route of the app, without the base). */
@@ -49,7 +51,7 @@ export function searchIndex(data: SearchData, now: number): SearchIndex {
   const noticeLines: Command[] = data.notifications.map((n) => {
     const id = `notice:${n.id}`;
     routes.set(id, inboxRoute(n));
-    return { id, label: textOf(n, deadlines), hint: formatDateTime(n.createdAt, "hr"), group: searchText.groups.notices, searchOnly: true };
+    return { id, label: textOf(n, deadlines, data.withdrawn), hint: formatDateTime(n.createdAt, "hr"), group: searchText.groups.notices, searchOnly: true };
   });
   return { commands: [...taskLines, ...courseLines, ...noticeLines], routes };
 }

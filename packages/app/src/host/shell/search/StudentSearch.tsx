@@ -6,7 +6,9 @@ import { CommandPalette, RailArt, usePaletteShortcut } from "@ductura/ui";
 
 import { createApi } from "../../../../../../src/client/api";
 import { readMyAssignments, type MyAssignmentsRead } from "../../../../../../src/components/student/my-assignments-read.ts";
-import { contractInbox, readAnnouncementInbox, readInbox, type InboxItem, type InboxRead, type InboxTransport } from "../notifications/inbox";
+import { contractInbox, readAnnouncementInbox, readInbox, readMentorshipInbox, readQuestionnaireInbox, type InboxItem, type InboxRead, type InboxTransport } from "../notifications/inbox";
+import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
+import { lastIsWithdrawal } from "../../student/submission/history/model";
 import { searchIndex, type SearchData } from "./search-model";
 import { searchText } from "./messages.hr";
 import styles from "./StudentSearch.module.css";
@@ -15,16 +17,37 @@ import styles from "./StudentSearch.module.css";
 export type SearchReads = {
   readonly assignments: () => Promise<MyAssignmentsRead>;
   readonly inbox: InboxTransport;
+  /** The submission history, read for recorded submissions to tell a withdrawn one; a stand-in may leave it out. */
+  readonly history?: () => HistoryCall;
 };
+
+/** As many histories as the bell reads, the newest recorded submissions first. */
+const HISTORY_LIMIT = 5;
 
 const contractReads = (): SearchReads => ({
   assignments: () => readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]),
   inbox: contractInbox(),
+  history: () => createApi() as unknown as HistoryCall,
 });
 
 type Status = { kind: "idle" | "loading" | "unavailable" } | { kind: "ready"; data: SearchData };
 
 const itemsOf = (read: InboxRead): readonly InboxItem[] => (read.kind === "available" ? read.items : []);
+
+/** Tasks whose recorded submission was withdrawn since, as the bell tells them; an unreadable history leaves the line as it is. */
+async function withdrawnOf(items: readonly InboxItem[], history: (() => HistoryCall) | undefined): Promise<ReadonlySet<string>> {
+  if (history === undefined) return new Set();
+  const ids = [...new Set(items.filter((n) => n.kind === "submission_recorded").map((n) => n.targetId))].slice(0, HISTORY_LIMIT);
+  const found = await Promise.all(ids.map(async (id) => {
+    try {
+      const read = await readStudentHistory(history(), id);
+      return read.kind === "ready" && lastIsWithdrawal(read.history.events) ? id : null;
+    } catch {
+      return null;
+    }
+  }));
+  return new Set(found.filter((id): id is string => id !== null));
+}
 
 /**
  * The student's search (STU-PRETRAGA): Ctrl+K or the button in the shell opens the palette over
@@ -42,20 +65,25 @@ export function StudentSearch({ navigate, reads }: { navigate: (to: string) => v
     if (busy.current) return;
     busy.current = true;
     setStatus({ kind: "loading" });
-    const [assignments, main, announcements] = await Promise.all([
+    const unavailable = (): InboxRead => ({ kind: "unavailable" });
+    const [assignments, ...pages] = await Promise.all([
       source.assignments(),
-      readInbox(source.inbox).catch((): InboxRead => ({ kind: "unavailable" })),
-      readAnnouncementInbox(source.inbox).catch((): InboxRead => ({ kind: "unavailable" })),
+      readInbox(source.inbox).catch(unavailable),
+      readAnnouncementInbox(source.inbox).catch(unavailable),
+      readQuestionnaireInbox(source.inbox).catch(unavailable),
+      readMentorshipInbox(source.inbox).catch(unavailable),
     ]);
-    busy.current = false;
     if (assignments.kind !== "ready") {
+      busy.current = false;
       setStatus({ kind: "unavailable" });
       return;
     }
-    const notifications = [...itemsOf(main), ...itemsOf(announcements)]
+    const notifications = pages.flatMap(itemsOf)
       .filter((n) => n.archivedAt === null)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    setStatus({ kind: "ready", data: { courses: assignments.courses, notifications } });
+    const withdrawn = await withdrawnOf(notifications, source.history);
+    busy.current = false;
+    setStatus({ kind: "ready", data: { courses: assignments.courses, notifications, withdrawn } });
   }, [source]);
 
   const show = useCallback((next: boolean) => {
