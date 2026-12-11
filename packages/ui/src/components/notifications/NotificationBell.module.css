@@ -170,6 +170,14 @@
   clip-path: inset(0 round 20px);
 }
 
+/* Too narrow to keep the page beside it: the panel fills the screen instead of covering part of the page. */
+@media (max-width: 767.98px) {
+  .panel:not([data-big="true"]) {
+    left: 8px;
+    width: auto;
+  }
+}
+
 .head {
   display: flex;
   align-items: center;
