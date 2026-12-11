@@ -148,7 +148,8 @@ test("NF-O-STRANICE-PRAVA: an old /operater address forwards to the page's new o
   const seen = await fakeServer(page, ["network_engineer"]);
   for (const { old } of MOVED) {
     await page.goto(`/aplikacija${old}`);
-    await expect(page).toHaveURL(/\/aplikacija\/operater\/mjerila-pilota$/);
+    // OP-MREZNI-POCETNA: the network engineer's own home is the system health (the measures refuse it).
+    await expect(page).toHaveURL(/\/aplikacija\/operater\/stanje-sustava$/);
   }
   expect(seen.filter((call) => /admin-actions|problem-reports|branding/.test(call))).toEqual([]);
 });
