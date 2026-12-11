@@ -43,6 +43,7 @@ export const n09Messages = {
   sourceTyped: "utipkano",
   sourcePasted: "zalijepljeno",
   sourceGap: "praznina u zapisu",
+  footNotesLabel: "Bilješke",
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
   marksLabel: "Oznake na crti",
   markPaste: (n: number, chars: string): string => `Zalijepljeno, promjena ${n}, ${chars}`,
@@ -75,7 +76,6 @@ export const n09Messages = {
   totalsChanges: (n: number): string => pluralHr(n, "promjena", "promjene", "promjena"),
   sideSessionsTitle: "Sesije",
   /** The sessions as lanes (Daniel 10. 12.): across is the order of the changes, not the clock (no time axis inside a session). */
-  lanesNote: "Svaki redak je jedna sesija, a u njemu riječi redom promjena.",
   lanesLegend: "Oznake",
   lanesDeleted: "obrisano",
   lanesPastedBig: (n: number) => `više od ${n} znakova odjednom`,
@@ -85,4 +85,22 @@ export const n09Messages = {
   lanePlay: (n: number) => `Reproduciraj samo sesiju ${n}`,
   laneStop: (n: number) => `Zaustavi reprodukciju sesije ${n}`,
   moreTitle: "Kontrole i napomene",
+  /** ED-REPRODUKCIJA-RED (Daniel 11. 12.): the replay opens in its own window over the whole screen. */
+  popTitle: "Reprodukcija cijelog rada",
+  popNote: "Rad se otvara preko cijelog zaslona i piše se pred vama, promjenu po promjenu.",
+  popOpen: "Reproduciraj cijeli rad",
+  popClose: "Zatvori",
+  popLegend: "Što znače oznake",
+  popKeyPaste: "Žuti krug na crti",
+  popKeyPasteNote: "Mjesto na kojem je tekst zalijepljen ili ispušten odjednom. Klik vodi na tu promjenu.",
+  popKeyDelete: "Plavi pravokutnik na crti",
+  popKeyDeleteNote: "Mjesto na kojem je odjednom izbrisan veći dio teksta. Klik vodi na tu promjenu.",
+  popKeySession: "Okomita crtica na crti",
+  popKeySessionNote: "Početak nove sesije pisanja.",
+  popKeyPasted: "Toplo podložen tekst na listu",
+  popKeyPastedNote: "Tekst koji je u rad došao lijepljenjem ili ispuštanjem i još je u njemu.",
+  popKeyGone: "Plavo precrtan tekst na listu",
+  popKeyGoneNote: "Ono što prikazana promjena briše.",
+  popKeyNote: "Podignuti broj u tekstu",
+  popKeyNoteNote: "Bilješka. Njezin tekst stoji na dnu lista.",
 } as const;
