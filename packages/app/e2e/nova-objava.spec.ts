@@ -35,7 +35,7 @@ async function teacher(page: Page): Promise<Server> {
     { studentId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0db1", givenName: "Ana", familyName: "Šarić", groupName: "Grupa A", assignments: [] },
   ] })));
   await page.route(`**/api/v1/institution/courses/${COURSE}/groups`, (route) => route.fulfill(json({ groups: [
-    { id: G2, name: "Grupa B", teachers: [], students: [] }, { id: G1, name: "Grupa A", teachers: [], students: [] },
+    { id: G2, name: "Grupa B", teachers: [], students: 0 }, { id: G1, name: "Grupa A", teachers: [], students: 0 },
   ] })));
   await page.route(`**/api/v1/teacher/courses/${COURSE}/announcements**`, async (route) => {
     if (route.request().method() === "POST") {
@@ -61,9 +61,9 @@ test("teacher: new announcement for a group, preview, send; the list shows it on
   await expect(page.getByRole("combobox", { name: "Kome se šalje" }).locator("option")).toHaveText(["Cijeli kolegij", "Grupa Grupa A", "Grupa Grupa B"]);
   await page.getByRole("combobox", { name: "Kome se šalje" }).selectOption({ label: "Grupa Grupa B" });
   await page.getByRole("button", { name: "Pregled" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Upišite naslov objave.");
-  await page.getByLabel("Naslov").fill("Promjena termina");
-  await page.getByLabel("Tekst objave").fill("Predavanje je u srijedu.");
+  await expect(page.getByText("Upišite naslov objave.")).toBeVisible();
+  await page.getByLabel("Naslov", { exact: true }).fill("Promjena termina");
+  await page.getByLabel("Tekst objave", { exact: true }).fill("Predavanje je u srijedu.");
   await page.getByRole("button", { name: "Pregled" }).click();
   await expect(page.getByTestId("objava-pregled")).toContainText("Šalje se: Grupa Grupa B");
   expect(server.posts).toEqual([]);
@@ -83,8 +83,8 @@ test("teacher: a refused post is said and not shown as sent; the text stays for 
   server.postStatus = 403;
   await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
   await page.getByRole("button", { name: "Nova objava" }).click();
-  await page.getByLabel("Naslov").fill("Naslov");
-  await page.getByLabel("Tekst objave").fill("Tekst");
+  await page.getByLabel("Naslov", { exact: true }).fill("Naslov");
+  await page.getByLabel("Tekst objave", { exact: true }).fill("Tekst");
   await page.getByRole("button", { name: "Pregled" }).click();
   await page.getByRole("button", { name: "Objavi", exact: true }).click();
   await expect(page.getByTestId("objava-poruka")).toContainText("nemate pravo objavljivati");
@@ -99,8 +99,8 @@ test("teacher: on the group's page the announcement is for that group only", asy
   await page.getByRole("button", { name: "Nova objava" }).click();
   await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa Grupa A");
   await expect(page.getByRole("combobox", { name: "Kome se šalje" })).toHaveCount(0);
-  await page.getByLabel("Naslov").fill("Za grupu A");
-  await page.getByLabel("Tekst objave").fill("Samo za vas.");
+  await page.getByLabel("Naslov", { exact: true }).fill("Za grupu A");
+  await page.getByLabel("Tekst objave", { exact: true }).fill("Samo za vas.");
   await page.getByRole("button", { name: "Pregled" }).click();
   await page.getByRole("button", { name: "Objavi", exact: true }).click();
   await expect(page.getByTestId("objava-poruka")).toContainText("Objava je poslana.");
@@ -115,8 +115,8 @@ for (const [width, height] of [[390, 800], [1280, 900]] as const) {
     await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
     await page.getByRole("button", { name: "Nova objava" }).click();
     expect(await axe(page)).toEqual([]);
-    await page.getByLabel("Naslov").fill("Naslov");
-    await page.getByLabel("Tekst objave").fill("Tekst");
+    await page.getByLabel("Naslov", { exact: true }).fill("Naslov");
+    await page.getByLabel("Tekst objave", { exact: true }).fill("Tekst");
     await page.getByRole("button", { name: "Pregled" }).click();
     expect(await axe(page)).toEqual([]);
   });

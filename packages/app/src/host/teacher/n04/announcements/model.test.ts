@@ -76,7 +76,7 @@ describe("serverPort.post", () => {
 describe("serverPort.groups", () => {
   beforeEach(() => { api.mockReset(); lift.fail = false; });
   it("gives the groups, and null when they cannot be read", async () => {
-    api.mockResolvedValue({ ok: true, status: 200, body: { groups: [{ id: GROUP.toUpperCase(), name: "Grupa 1", teachers: [], students: [] }, { id: "krivo", name: "x", teachers: [], students: [] }] } });
+    api.mockResolvedValue({ ok: true, status: 200, body: { groups: [{ id: GROUP.toUpperCase(), name: "Grupa 1", teachers: [], students: 0 }, { id: "krivo", name: "x", teachers: [], students: 0 }] } });
     expect(await serverPort.groups(COURSE)).toEqual([{ id: GROUP, name: "Grupa 1" }]);
     api.mockResolvedValue({ ok: false, status: 403 });
     expect(await serverPort.groups(COURSE)).toBeNull();
