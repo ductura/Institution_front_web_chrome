@@ -34,7 +34,8 @@ import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
-import { LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
+import { INFRASTRUCTURE, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
@@ -131,7 +132,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, INFRASTRUCTURE, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the account kinds that open the pages under /operater. The
  * faculty's administrator has everything the operator has (plus personal data and the roles, on their own
@@ -273,6 +274,8 @@ export const PAGES: readonly Page[] = [
   // F4-PM2-R16 (E2): the operator's pages: the state of the system, its events and the confirmation by a security key.
   { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_HEALTH },
   { path: SYSTEM_TOPOLOGY, label: topologyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_TOPOLOGY },
+  // DIZ-INFRA: the board of the servers' load; the server opens it only to an account with the grant "infrastruktura".
+  { path: INFRASTRUCTURE, label: infrastructureMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INFRASTRUCTURE },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_EVENTS },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).

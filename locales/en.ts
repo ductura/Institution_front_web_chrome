@@ -79,6 +79,7 @@ const en = {
       systemEvents: "System events",
       securityKey: "Security key",
       systemHealth: "System state",
+      infrastructure: "Infrastructure",
       liveSessions: "Live sessions",
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Tools",

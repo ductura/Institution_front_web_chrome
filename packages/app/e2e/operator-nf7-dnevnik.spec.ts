@@ -119,6 +119,7 @@ for (const width of [390, 1280]) {
         ["Događaji sustava", "/operater/dogadaji"],
         ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
         ["Stanje sustava", "/operater/stanje-sustava"],
+        ["Infrastruktura", "/operater/infrastruktura"],
         ["Aktivne sesije", "/operater/aktivne-sesije"],
         ["Alati", "/operater/alati"],
         ["Postavke", "/operater/postavke"],
