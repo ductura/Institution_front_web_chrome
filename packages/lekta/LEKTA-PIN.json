@@ -9,8 +9,10 @@
     "src/citations/bibliography-enrichment.ts",
     "src/citations/verify-existence.ts",
     "src/config/deployment.ts",
+    "src/history/revision-snapshot.ts",
     "src/integration/ductura-adapteri.ts",
     "src/integration/katedra-capture.ts",
+    "src/repair/workflow-controller.ts",
     "src/report/pricing.ts",
     "src/tools/tool-analytics.ts",
     "tests/tool-analytics.test.ts"

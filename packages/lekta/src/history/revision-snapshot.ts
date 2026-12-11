@@ -101,13 +101,28 @@ export function storedRevisionFromResult(result: ResultLike, documentGroupId: st
  */
 export type LinkVerdict = 'same' | 'weak' | 'different';
 
+/** Naslovi poglavlja koje dijeli gotovo svaki rad (normalizirani kao u otisku); sami ne dokazuju isti rad. */
+const GENERIC_HEADINGS: ReadonlySet<string> = new Set([
+  'uvod', 'uvodnidio', 'zakljucak', 'zakljucci', 'zakljucnarazmatranja', 'rasprava', 'diskusija', 'literatura',
+  'popisliteature', 'izvori', 'sazetak', 'abstract', 'sadrzaj', 'metodologija', 'metode', 'rezultati', 'prilozi',
+  'teorijskiokvir', 'pregledliterature', 'zahvala', 'zahvale',
+]);
+
 export function linkVerdict(previous: DocumentFingerprint, next: DocumentFingerprint): LinkVerdict {
   if (fingerprintMatch(previous, next)) return 'same';
   const sim = sequenceSimilarity(previous.headings, next.headings);
   // Bez naslova i autora (LibreOffice i Google Docs izvoz cesto nemaju docProps), GOTOVO IDENTICAN skup od barem tri
   // poglavlja je dovoljan dokaz istog rada: verzija nakon popravka oblikovanja ima ista poglavlja. Prag je namjerno
   // visok (0,9), jer "Uvod, Rasprava, Zakljucak" dijele svi radovi, pa tri genericka naslova nisu dovoljna.
-  if (sim >= 0.9 && Math.min(previous.headings.length, next.headings.length) >= 3) return 'same';
+  // Genericki naslovi (uvod, zakljucak, ...) nisu dokaz i ne ulaze u ovaj pogodak, a izricito razlicit naslov ili
+  // autor (oba poznata) ne smije se pregaziti sličnošću poglavlja: tada najviše može biti 'weak' (traži potvrdu).
+  const known = (a: string, b: string) => a.length > 0 && b.length > 0;
+  const contradictory = (known(previous.titleNorm, next.titleNorm) && previous.titleNorm !== next.titleNorm)
+    || (known(previous.authorNorm, next.authorNorm) && previous.authorNorm !== next.authorNorm);
+  const distinctivePrev = previous.headings.filter((h) => !GENERIC_HEADINGS.has(h));
+  const distinctiveNext = next.headings.filter((h) => !GENERIC_HEADINGS.has(h));
+  if (!contradictory && Math.min(distinctivePrev.length, distinctiveNext.length) >= 3
+    && sequenceSimilarity(distinctivePrev, distinctiveNext) >= 0.9) return 'same';
   const sameAuthor = previous.authorNorm.length > 0 && previous.authorNorm === next.authorNorm;
   if (sim >= 0.3 || sameAuthor) return 'weak';
   return 'different';

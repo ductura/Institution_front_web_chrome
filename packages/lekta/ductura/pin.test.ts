@@ -45,7 +45,7 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
       expect(PAKET, p).toContain(p);
       if (pin.izvor[p]) expect(sha256(p), p).not.toBe(pin.izvor[p]);
     }
-    // Prilagodbe su samo adapteri (mreza, analitika, pravopis), zamjene bez Katedre, cjenika i URL-a backenda te dvije uklonjene upotrebe (globalni zapis, data: URL).
+    // Prilagodbe su adapteri (mreza, analitika, pravopis), zamjene bez Katedre, cjenika i URL-a backenda, dvije uklonjene upotrebe (globalni zapis, data: URL) i tri ispravka Codex nalaza (bibliography-enrichment, revision-snapshot, workflow-controller; testovi u ductura/codex-nalazi.test.ts).
     expect(pin.prilagodbe).toEqual([
       "src/analysis/analyze-docx-client.ts",
       "src/analysis/analyze-docx.ts",
@@ -53,8 +53,10 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
       "src/citations/bibliography-enrichment.ts",
       "src/citations/verify-existence.ts",
       "src/config/deployment.ts",
+      "src/history/revision-snapshot.ts",
       "src/integration/ductura-adapteri.ts",
       "src/integration/katedra-capture.ts",
+      "src/repair/workflow-controller.ts",
       "src/report/pricing.ts",
       "src/tools/tool-analytics.ts",
       "tests/tool-analytics.test.ts",
