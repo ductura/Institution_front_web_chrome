@@ -6,6 +6,10 @@
   gap: var(--space-3, 12px);
 }
 
+/* The range choices are as tall as the button beside them (the full target), and the pill does not grow past it. */
+.controls .range { padding-block: 0; }
+.controls .range :is(button, a) { min-height: var(--target); }
+
 .asOf {
   margin: 0;
   color: var(--ink-3);
