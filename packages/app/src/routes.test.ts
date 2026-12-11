@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { navFor } from "../../../src/components/shell/nav.ts";
-import { barFor, OPERATOR_ACCOUNTS, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { barFor, NETWORK_ENGINEER_START, OPERATOR_ACCOUNTS, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -217,7 +217,9 @@ describe("the student data export (WEB-1302)", () => {
 
 describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
   it("is the operator's home instead of the screen without a role", () => {
-    expect(resolve("/", null, ["network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
+    // OP-MREZNI-POCETNA: not the pilot's measures (403 for this account) but the system health, which it may read.
+    expect(NETWORK_ENGINEER_START).toBe(SYSTEM_HEALTH);
+    expect(resolve("/", null, ["network_engineer"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
     expect(resolve("/", null, [])).toEqual({ kind: "noRole" });
     expect(resolve("/", "admin", ["institution_admin", "network_engineer"])).toEqual({ kind: "redirect", to: "/ustanova" });
   });
@@ -245,7 +247,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
 
   it("forwards /operater to the first page the account may open (WEB-OPERATER-POCETNA)", () => {
     expect(OPERATOR_INDEX).toBe("/operater");
-    expect(resolve(OPERATOR_INDEX, null, ["network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
+    expect(resolve(OPERATOR_INDEX, null, ["network_engineer"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
     expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin", "network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
     expect(resolve(OPERATOR_INDEX, "admin", ["institution_admin"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
     expect(resolve(OPERATOR_INDEX, "teacher", ["teacher"])).toEqual({ kind: "notFound" });
@@ -308,7 +310,7 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
   // operator's bar (Figma 7. 12.) does not list them and nothing here widens who may open them.
   it("stay closed to the operator-only account, which is led to its own home", () => {
     for (const path of MOVED) expect(resolve(path, null, ["network_engineer"])).toEqual({ kind: "redirect", to: "/" });
-    expect(resolve("/", null, ["network_engineer"])).toEqual({ kind: "redirect", to: OPERATOR_HOME });
+    expect(resolve("/", null, ["network_engineer"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
   });
 
   it("lead a teacher and a student home and an account without a role to the start, and are no public pages", () => {

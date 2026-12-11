@@ -134,6 +134,12 @@ export type Page = {
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
 export { ACTION_LOG, INFRASTRUCTURE, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
+ * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
+ * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
+ * no right changes, the server still decides each read. The administrator keeps OPERATOR_HOME.
+ */
+export const NETWORK_ENGINEER_START = SYSTEM_HEALTH;
+/**
  * QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the account kinds that open the pages under /operater. The
  * faculty's administrator has everything the operator has (plus personal data and the roles, on their own
  * pages); the operator gains nothing. The server still decides each read: a refusal shows as such.
@@ -340,18 +346,19 @@ export function resolve(
   const home = signedInHome(role, institutionSlug);
   const operator = role === null && accounts.includes("network_engineer");
   if (route === "/") {
-    if (operator) return { kind: "redirect", to: OPERATOR_HOME };
+    if (operator) return { kind: "redirect", to: NETWORK_ENGINEER_START };
     return role === null ? { kind: "noRole" } : { kind: "redirect", to: home };
   }
   // NF-O-STRANICE-PRAVA: an old /operater address of a page that moved to the administrator's shell.
   const moved = movedFromOperator(route);
   if (moved !== null) return { kind: "redirect", to: moved };
   if (route === OPERATOR_INDEX) {
-    return OPERATOR_ACCOUNTS.some((kind) => accounts.includes(kind)) ? { kind: "redirect", to: OPERATOR_HOME } : { kind: "notFound" };
+    if (!OPERATOR_ACCOUNTS.some((kind) => accounts.includes(kind))) return { kind: "notFound" };
+    return { kind: "redirect", to: accounts.includes("network_engineer") && !accounts.includes("institution_admin") ? NETWORK_ENGINEER_START : OPERATOR_HOME };
   }
   const facultyHome = /^\/fakultet\/[a-z0-9-]{2,32}\/(?:zadaci|nastavnik)$/.test(route);
   if (facultyHome && route !== home) {
-    if (operator) return { kind: "redirect", to: OPERATOR_HOME };
+    if (operator) return { kind: "redirect", to: NETWORK_ENGINEER_START };
     return role === null ? { kind: "noRole" } : { kind: "redirect", to: home };
   }
   const pagePath = facultyHome ? homeHref(role) : route;
