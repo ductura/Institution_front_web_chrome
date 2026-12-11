@@ -31,8 +31,12 @@ export function durationText(seconds: number): string {
 
 /** The memory the host may use: its limit when one is set, else all of it. */
 export function memoryCeiling(host: InfrastructureMetrics["host"]): number | null {
-  if (!host) return null;
   return host.memoryLimitBytes ?? host.memoryTotalBytes;
+}
+
+/** Whether the server sent any measure of the machine it runs on; the contract leaves each one empty when it has none. */
+export function hostReports(host: InfrastructureMetrics["host"]): boolean {
+  return Object.values(host).some((value) => value !== null);
 }
 
 export const CONNECTION_ORDER = ["mainDatabase", "logsDatabase", "legalDatabase", "storage", "signing", "queue"] as const;

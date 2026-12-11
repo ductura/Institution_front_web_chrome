@@ -8,7 +8,7 @@ function wave(step: number, slow: number, fast: number): number {
   return Math.sin(step / slow) * 0.6 + Math.sin(step / fast + 1.7) * 0.4;
 }
 
-/** Sample numbers for the development build only (read.ts): the shape of the contract, no real machine. */
+/** Sample numbers for the tests only: the shape of the contract, no real machine. No build draws them. */
 export function sampleMetrics(range: InfrastructureRange, now: number): InfrastructureMetrics {
   const interval = 15;
   const last = Math.floor(now / 1000 / interval);

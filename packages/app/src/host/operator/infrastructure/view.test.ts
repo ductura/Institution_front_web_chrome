@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sampleMetrics } from "./sample";
-import { bytesText, columnsOf, CONNECTION_ORDER, durationText, levelOfLoad, levelOfShare, memoryCeiling, shareOf, toneOf } from "./view";
+import { bytesText, columnsOf, CONNECTION_ORDER, durationText, hostReports, levelOfLoad, levelOfShare, memoryCeiling, shareOf, toneOf } from "./view";
 
 const GB = 1024 ** 3;
 
@@ -21,10 +21,18 @@ describe("infrastruktura: prikaz mjerenja", () => {
   });
 
   it("uzima ograničenje memorije kad postoji, inače ukupnu memoriju", () => {
-    const host = sampleMetrics("5m", Date.UTC(2026, 11, 11)).host!;
+    const host = sampleMetrics("5m", Date.UTC(2026, 11, 11)).host;
     expect(memoryCeiling(host)).toBe(16 * GB);
     expect(memoryCeiling({ ...host, memoryLimitBytes: 8 * GB })).toBe(8 * GB);
-    expect(memoryCeiling(null)).toBeNull();
+    expect(memoryCeiling({ ...host, memoryTotalBytes: null })).toBeNull();
+  });
+
+  it("zna kad poslužitelj ne javlja nijednu mjeru računala", () => {
+    const host = sampleMetrics("5m", Date.UTC(2026, 11, 11)).host;
+    const empty = Object.fromEntries(Object.keys(host).map((key) => [key, null])) as typeof host;
+    expect(hostReports(host)).toBe(true);
+    expect(hostReports(empty)).toBe(false);
+    expect(hostReports({ ...empty, load15: 0 })).toBe(true);
   });
 
   it("razlikuje vezu koja radi, vezu koja ne radi i nepoznato stanje", () => {
@@ -43,7 +51,7 @@ describe("infrastruktura: prikaz mjerenja", () => {
   });
 });
 
-describe("infrastruktura: probni podaci razvojne gradnje", () => {
+describe("infrastruktura: probni podaci za testove", () => {
   it("imaju oblik ugovora i onoliko mjerenja koliko stane u razdoblje", () => {
     const now = Date.UTC(2026, 11, 11, 10, 0, 7);
     expect(sampleMetrics("5m", now).series).toHaveLength(20);
