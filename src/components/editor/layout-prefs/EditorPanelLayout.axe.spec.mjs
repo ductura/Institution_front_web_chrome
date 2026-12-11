@@ -7,6 +7,7 @@ import { copiedFrontAliases } from "../../vitest.alias.ts";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const fixture = fileURLToPath(new URL("EditorPanelLayout.fixture.tsx", import.meta.url));
+const localDocument = fileURLToPath(new URL("../LocalDocument.tsx", import.meta.url)).replaceAll("\\", "/");
 const requireCatalogue = createRequire(new URL("../../../../catalog/package.json", import.meta.url));
 const { createServer } = requireCatalogue("vite");
 const shell = '<!doctype html><html lang="hr"><meta charset="utf-8"><title>Ductura</title><div id="root"></div>'
@@ -18,7 +19,12 @@ const app = await createServer({
   plugins: [{
     name: "editor-panel-fixture",
     enforce: "pre",
-    resolveId(id) { if (id === "../LocalDocument" || id === "./LocalDocument") return fixture; },
+    // Any import that resolves to LocalDocument (relative, alias or with extension) gets the fixture.
+    async resolveId(id, importer) {
+      if (!id.includes("LocalDocument") || importer === fixture) return null;
+      const resolved = await this.resolve(id, importer, { skipSelf: true });
+      return resolved && resolved.id.split("?")[0].replaceAll("\\", "/") === localDocument ? fixture : null;
+    },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (req.url !== "/") return next();
@@ -56,7 +62,7 @@ try {
   await choose(customizeRight, /^Uz tekst/);
   await expect(page.getByRole("heading", { name: "Komentari ovdje" })).toBeVisible();
   await page.getByRole("tab", { name: "Struktura", exact: true }).click();
-  await page.getByRole("button", { name: /Teorijski okvir/ }).click();
+  await page.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ }).click();
   await expect(page.getByRole("complementary", { name: "Bočni panel" }).getByText(/Teorijski okvir/)).toBeVisible();
   await choose(customizeRight, /^Ikone uz rub/);
   await page.getByRole("button", { name: "Izvori", exact: true }).click();
@@ -73,7 +79,7 @@ try {
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveCSS("width", "320px");
     if (width === 640) {
-      await dialog.getByRole("button", { name: /Teorijski okvir/ }).click();
+      await dialog.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ }).click();
       await expect(dialog.getByRole("button", { name: /Navike i zajednička pravila/ })).toBeVisible();
     }
     await axe(page);
