@@ -104,6 +104,7 @@ export const pageLabelsEn = {
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
   courseOpenings: "Opened courses",
+  profileCoverage: "Lekta profile coverage",
   milestoneTemplate: "Milestone template",
   thesisOverview: "Final and graduate theses",
   workTemplate: "Work template",
