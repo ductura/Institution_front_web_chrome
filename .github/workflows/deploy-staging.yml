@@ -1,0 +1,228 @@
+name: Deploy staging
+# CD-STAGING-AUTO (Daniel, 9. 12. 2026.): after every merge into main the web
+# code goes to the staging on its own, but only the exact head whose ci-ok is
+# green. What this workflow never does:
+# - migrations, seed or reset of a database: those stay a separate step by
+#   hand with Daniel (this repository has no database);
+# - production: it stays manual, one click with Daniel's approval in GitHub
+#   Environments, and only once backup, rollback and monitoring exist. There
+#   is no production target here, and the production domain is refused;
+# - check out or run code of the repository next to a secret: Vercel builds the
+#   commit itself from GitHub (gitSource), so the job with the token runs only
+#   the script below.
+# The settings and secrets of the deploy (environment `staging`: VERCEL_TOKEN,
+# VERCEL_ORG_ID, VERCEL_PROJECT_ID; repository secret STAGING_URL) are set
+# only by someone Daniel names. Nothing here prints an address: the log is
+# public (see docs/STAGING.md, §6).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # A redeploy of the current main by hand, under the same gate; it takes no input.
+  workflow_dispatch:
+permissions:
+  contents: read
+# One deploy at a time, the newest waits; a running deploy is never cancelled
+# halfway (the alias would be left out).
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+jobs:
+  # Decides whether this commit may go to the staging: the newest ci-ok check
+  # of GitHub Actions on exactly this SHA succeeded, and the SHA is still the
+  # head of main. A red or unfinished ci-ok, or an older head, deploys nothing.
+  gate:
+    name: Gate (ci-ok on the main head)
+    if: >-
+      ${{ (github.event_name == 'workflow_run'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'main'
+        && github.event.workflow_run.path == '.github/workflows/ci.yml'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: read
+      contents: read
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
+      sha: ${{ steps.gate.outputs.sha }}
+    steps:
+      - name: Gate
+        id: gate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          # gate:begin
+          set -euo pipefail
+          echo "deploy=false" >> "$GITHUB_OUTPUT"
+          if ! [[ "${SHA:-}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::not a full commit SHA"
+            exit 1
+          fi
+          # Only check runs of GitHub Actions count; the newest one decides, so
+          # a re-run that failed after a green one blocks the deploy.
+          runs="$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=ci-ok&filter=all&per_page=100")"
+          newest="$(jq -c '[.check_runs[]? | select(.name == "ci-ok" and .app.slug == "github-actions")]
+            | sort_by(.id) | last // empty' <<< "$runs")"
+          if [ -z "$newest" ]; then
+            echo "::error::no ci-ok check of GitHub Actions on $SHA"
+            exit 1
+          fi
+          status="$(jq -r '.status' <<< "$newest")"
+          conclusion="$(jq -r '.conclusion // "none"' <<< "$newest")"
+          if [ "$status" != "completed" ] || [ "$conclusion" != "success" ]; then
+            echo "::warning::ci-ok on $SHA is $status/$conclusion: staging is not updated"
+            exit 0
+          fi
+          head="$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$head" != "$SHA" ]; then
+            echo "::notice::$SHA is no longer the head of main ($head): the newer head deploys on its own"
+            exit 0
+          fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "ci-ok is green on the main head $SHA: deploying to staging"
+          # gate:end
+
+  # Vercel builds the gated commit from GitHub, as a preview deployment (never
+  # production), and the staging host from STAGING_URL is pointed at it.
+  deploy:
+    name: Deploy to staging
+    needs: gate
+    if: ${{ needs.gate.outputs.deploy == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: staging
+    permissions:
+      contents: read
+    steps:
+      - name: Deploy
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.event.repository.id }}
+          SHA: ${{ needs.gate.outputs.sha }}
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          POLL_SECONDS: "15"
+          POLL_LIMIT: "160"
+        run: |
+          # deploy:begin
+          set -euo pipefail
+          fail() { echo "::error::$1" >&2; exit 1; }
+          [[ "${SHA:-}" =~ ^[0-9a-f]{40}$ ]] || fail "not a full commit SHA"
+          [[ "${REPO_ID:-}" =~ ^[0-9]+$ ]] || fail "no repository id"
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID STAGING_URL; do
+            [ -n "${!name:-}" ] || fail "secret $name is not set"
+          done
+          # STAGING_URL: an https origin only (no path, no trailing slash),
+          # never the production domain ductura.org or one of its subdomains.
+          [[ "$STAGING_URL" =~ ^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] \
+            || fail "STAGING_URL must be an https origin only"
+          host="${STAGING_URL#https://}"
+          echo "::add-mask::$host"
+          if [ "$host" = "ductura.org" ] || [[ "$host" == *.ductura.org ]]; then
+            fail "STAGING_URL must not be the production domain"
+          fi
+          [[ "$VERCEL_ORG_ID" =~ ^[A-Za-z0-9_]+$ ]] || fail "VERCEL_ORG_ID has an unexpected form"
+          [[ "$VERCEL_PROJECT_ID" =~ ^[A-Za-z0-9_]+$ ]] || fail "VERCEL_PROJECT_ID has an unexpected form"
+          team=""
+          if [[ "$VERCEL_ORG_ID" == team_* ]]; then team="teamId=$VERCEL_ORG_ID"; fi
+
+          # One Vercel API call: prints the body, fails on a status outside
+          # 2xx with only the error code of Vercel (no addresses in the log).
+          vercel() {
+            local method="$1" path="$2" body="${3:-}" sep="?" out code
+            [[ "$path" == *\?* ]] && sep="&"
+            local url="https://api.vercel.com$path"
+            [ -n "$team" ] && url="$url$sep$team"
+            local args=(-sS -X "$method" -H "Authorization: Bearer $VERCEL_TOKEN" -w '\n%{http_code}')
+            [ -n "$body" ] && args+=(-H "Content-Type: application/json" --data "$body")
+            out="$(curl "${args[@]}" "$url")" || fail "Vercel API $method $path: no answer"
+            code="${out##*$'\n'}"
+            out="${out%$'\n'*}"
+            if ! [[ "$code" =~ ^2[0-9][0-9]$ ]]; then
+              fail "Vercel API $method $path: HTTP $code $(jq -r '.error.code // "?"' <<< "$out" 2>/dev/null || echo "?")"
+            fi
+            printf '%s' "$out"
+          }
+
+          project="$(vercel GET "/v9/projects/$VERCEL_PROJECT_ID" | jq -r '.name // empty')"
+          [ -n "$project" ] || fail "Vercel project has no name"
+          echo "::add-mask::$project"
+
+          # Preview, not production: the body has no target. Vercel takes the
+          # exact commit from GitHub, never the files of this runner.
+          body="$(jq -cn --arg name "$project" --arg project "$VERCEL_PROJECT_ID" \
+            --argjson repoId "$REPO_ID" --arg sha "$SHA" \
+            '{name: $name, project: $project,
+              gitSource: {type: "github", repoId: $repoId, ref: "main", sha: $sha}}')"
+          created="$(vercel POST "/v13/deployments?forceNew=1" "$body")"
+          id="$(jq -r '.id // empty' <<< "$created")"
+          [[ "$id" =~ ^dpl_[A-Za-z0-9]+$ ]] || fail "Vercel returned no deployment id"
+          echo "::add-mask::$id"
+          echo "::add-mask::$(jq -r '.url // "-"' <<< "$created")"
+          # A deployment that must not stand is cancelled, or deleted when it
+          # is already built, before the job fails.
+          discard() {
+            (vercel PATCH "/v12/deployments/$id/cancel") > /dev/null 2>&1 \
+              || (vercel DELETE "/v13/deployments/$id") > /dev/null 2>&1 \
+              || echo "::warning::could not cancel or delete the deployment"
+          }
+          if [ "$(jq -r '.target // "preview"' <<< "$created")" != "preview" ]; then
+            discard
+            fail "deployment is not a preview"
+          fi
+
+          state=""
+          for ((i = 0; i < POLL_LIMIT; i++)); do
+            current="$(vercel GET "/v13/deployments/$id")"
+            state="$(jq -r '.readyState // "UNKNOWN"' <<< "$current")"
+            case "$state" in
+              READY | ERROR | CANCELED) break ;;
+            esac
+            sleep "$POLL_SECONDS"
+          done
+          case "$state" in
+            READY) ;;
+            ERROR | CANCELED) fail "staging build ended as $state" ;;
+            *) discard; fail "staging build did not finish ($state)" ;;
+          esac
+          built="$(jq -r '.meta.githubCommitSha // empty' <<< "$current")"
+          if [ "$built" != "$SHA" ]; then
+            discard
+            fail "Vercel built another commit than $SHA"
+          fi
+
+          # A newer head of main deploys on its own; an older build must not
+          # take the staging host from it.
+          head="$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$head" != "$SHA" ]; then
+            echo "::notice::$SHA is no longer the head of main: built, staging host left as it is"
+            exit 0
+          fi
+          alias_body="$(jq -cn --arg alias "$host" '{alias: $alias}')"
+          vercel POST "/v2/deployments/$id/aliases" "$alias_body" > /dev/null
+          # The staging host now points at exactly this build.
+          aliased="$(vercel GET "/v4/aliases/$host" | jq -r '.deploymentId // empty')"
+          [ "$aliased" = "$id" ] || fail "the staging host does not point at the new build"
+
+          # The staging answers on the new build (only the status is printed).
+          status=""
+          for ((i = 0; i < 10; i++)); do
+            status="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$STAGING_URL/api/v1/health" || true)"
+            [ "$status" = "200" ] && break
+            sleep "$POLL_SECONDS"
+          done
+          [ "$status" = "200" ] || fail "staging health check answered $status"
+          echo "staging runs $SHA"
+          # deploy:end

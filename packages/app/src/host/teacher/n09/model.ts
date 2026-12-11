@@ -44,7 +44,9 @@ export type KeyAction = "toggle" | "previous" | "next" | "first" | "last";
  */
 export function keyAction(key: string, target: { tagName: string }, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean } = {}): KeyAction | null {
   if (mods.ctrl === true || mods.alt === true || mods.meta === true || mods.shift === true) return null;
-  const tag = target.tagName.toUpperCase();
+  // A card's title that opens it (summary) takes the keys a button takes: Space and Enter open the card.
+  const raw = target.tagName.toUpperCase();
+  const tag = raw === "SUMMARY" ? "BUTTON" : raw;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return null;
   if ((key === " " || key === "Spacebar") && tag !== "BUTTON") return "toggle";
   if (tag === "BUTTON" && key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return null;
