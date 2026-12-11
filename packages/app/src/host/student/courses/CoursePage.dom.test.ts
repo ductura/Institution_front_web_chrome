@@ -6,11 +6,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { course, literature } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn() }));
+const { course, literature, weekly } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn(), weekly: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
@@ -43,7 +43,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); weekly.mockReset(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -58,6 +58,15 @@ const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const violations = async (host: HTMLElement) => (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
 
 describe("Stranica kolegija", () => {
+  it("draws the weekly plan of the course under its tasks, read for this course only (NF-KOL-TJEDNI-WEB)", async () => {
+    weekly.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, weeks: [{ weekNumber: 1, title: "Uvod", startsOn: null, note: null, materials: [], assignments: [] }] } });
+    const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    expect(weekly).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
+    expect(host.querySelector('[data-testid="tjedni-plan"][data-role="student"]')).not.toBeNull();
+    expect(host.textContent).toContain("1. tjedan: Uvod");
+    expect(host.querySelector("button[aria-label^='Uredi']")).toBeNull();
+  });
+
   it("opens the extension request under a task still open, never under a submitted one (NF-S-PRODULJ-WEB)", async () => {
     const host = await page(ok({ course: bare, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted")], passingRules: null }));
     expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Izmišljeni esej"]')).not.toBeNull();
