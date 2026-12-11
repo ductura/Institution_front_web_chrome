@@ -68,15 +68,3 @@
 .state { color: var(--ink-3); font-size: 0.875rem; }
 .connections li[data-tone="down"] .state { color: var(--ink); font-weight: 600; }
 
-.mark {
-  inline-size: 16px;
-  block-size: 16px;
-  fill: none;
-  stroke: var(--ink-muted);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.mark[data-tone="ok"] { stroke: var(--synced); }
-.mark[data-tone="down"] { stroke: var(--error); }

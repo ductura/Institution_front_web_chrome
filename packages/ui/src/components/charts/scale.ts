@@ -3,6 +3,16 @@
 /** The state a value is in, from fine to on fire. It only picks a colour; the page says the state in words. */
 export type Tone = "ok" | "medium" | "high" | "critical";
 
+/**
+ * The state of a share of a whole, in percent, the same on every board: under 60 is fine, under 80 middling,
+ * under 92 high, above that on fire. Nothing known gives no state. A measure with limits of its own keeps
+ * them beside the page that shows it.
+ */
+export function levelOfShare(percent: number | null | undefined): Tone | undefined {
+  if (percent == null || !Number.isFinite(percent)) return undefined;
+  return percent < 60 ? "ok" : percent < 80 ? "medium" : percent < 92 ? "high" : "critical";
+}
+
 export type Reading = number | null;
 
 export type Summary = { min: number; max: number; average: number; last: number };
