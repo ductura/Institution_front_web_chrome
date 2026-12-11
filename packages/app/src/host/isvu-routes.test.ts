@@ -40,7 +40,7 @@ afterEach(() => {
 describe("the ISVU routes are mounted", () => {
   it.each([
     ["/ustanova/isvu", "ustanova/isvu/page.tsx"],
-    ["/nastavnik/kolegiji/[courseId]/isvu-ocjene", "nastavnik/kolegiji/[courseId]/isvu-ocjene/page.tsx"],
+    ["/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", "nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu/page.tsx"],
     ["/ulaz/studomat", "ulaz/studomat/page.tsx"],
   ])("%s has a Next page", (path, file) => {
     expect(page(path)).toBeDefined();
@@ -48,7 +48,7 @@ describe("the ISVU routes are mounted", () => {
   });
 
   it("gives each a title in both interface languages that differ", () => {
-    for (const path of ["/ustanova/isvu", "/nastavnik/kolegiji/[courseId]/isvu-ocjene", "/ulaz/studomat"]) {
+    for (const path of ["/ustanova/isvu", "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", "/ulaz/studomat"]) {
       const hr = navLabel(page(path), "admin", cataloguesFor("hr"));
       expect(hr, path).toBe(page(path).label);
       expect(navLabel(page(path), "admin", cataloguesFor("en")), path).not.toBe(hr);
@@ -69,7 +69,7 @@ describe("the thin components", () => {
 
   it("shows the grade export's heading for any course id, an unknown one too", () => {
     for (const id of ["11111111-1111-4111-8111-111111111111", "nema-takvog", ""]) {
-      const out = show("/nastavnik/kolegiji/[courseId]/isvu-ocjene", "teacher", createElement(IsvuGradesRoute, { courseId: id }));
+      const out = show("/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", "teacher", createElement(IsvuGradesRoute, { courseId: id }));
       expect(out.querySelector("h1")?.textContent).toBe("Izvoz ocjena u ISVU (probni izvor)");
       act(() => root!.unmount());
       el!.remove();

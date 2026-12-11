@@ -25,29 +25,29 @@ describe("teacherShellView", () => {
 
 describe("currentTeacherItem", () => {
   const items = [
-    { href: "/nastavnik", label: "Moji kolegiji" },
+    { href: "/nastavnik/moji-kolegiji", label: "Moji kolegiji" },
     { href: "/nastavnik/brz-put", label: "Brz put" },
-    { href: "/nastavnik/zbirni", label: "Zbirni pregled" },
+    { href: "/nastavnik/zbirni-pregled", label: "Zbirni pregled" },
   ];
 
   it("picks the item of the path itself, with or without a trailing slash", () => {
-    expect(currentTeacherItem("/nastavnik", items)?.href).toBe("/nastavnik");
-    expect(currentTeacherItem("/nastavnik/", items)?.href).toBe("/nastavnik");
-    expect(currentTeacherItem("/nastavnik/zbirni", items)?.href).toBe("/nastavnik/zbirni");
+    expect(currentTeacherItem("/nastavnik/moji-kolegiji", items)?.href).toBe("/nastavnik/moji-kolegiji");
+    expect(currentTeacherItem("/nastavnik/", items)?.href).toBe("/nastavnik/moji-kolegiji");
+    expect(currentTeacherItem("/nastavnik/zbirni-pregled", items)?.href).toBe("/nastavnik/zbirni-pregled");
   });
 
   it("picks the longest parent item for a page below it", () => {
     expect(currentTeacherItem("/nastavnik/brz-put/x", items)?.href).toBe("/nastavnik/brz-put");
-    expect(currentTeacherItem("/nastavnik/zadatak/novi", items)?.href).toBe("/nastavnik");
+    expect(currentTeacherItem("/nastavnik/zadatak/novi", items)?.href).toBe("/nastavnik/moji-kolegiji");
   });
 
   it("does not take a prefix that is not a parent path", () => {
-    expect(currentTeacherItem("/nastavnik/zbirnik", items)?.href).toBe("/nastavnik");
+    expect(currentTeacherItem("/nastavnik/zbirnik", items)?.href).toBe("/nastavnik/moji-kolegiji");
     expect(currentTeacherItem("/nastavnikx", items)).toBeUndefined();
-    expect(currentTeacherItem("/zadaci", items)).toBeUndefined();
+    expect(currentTeacherItem("/student/moji-zadaci", items)).toBeUndefined();
   });
 
   it("reads the teacher's own navigation by default", () => {
-    expect(currentTeacherItem("/nastavnik")).toEqual(navFor("teacher")[0]);
+    expect(currentTeacherItem("/nastavnik/moji-kolegiji")).toEqual(navFor("teacher")[0]);
   });
 });

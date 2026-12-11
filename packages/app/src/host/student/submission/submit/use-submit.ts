@@ -64,7 +64,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   // PR-7: the second confirmation of a late submission, asked in the dialog each time it opens.
   const [lateOk, setLateOk] = useState(false);
   const timing = given ?? timingOf(stage, dueAt, null, Date.now());
-  const idPath = `/rad/${encodeURIComponent(assignmentId)}`;
+  const idPath = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
   const here = `${idPath}/predaja/slanje`;
   // WEB-429-PREDAJA: a 429 is sent again after its Retry-After; the wait ends when this step goes or the
   // session this page is read under ends (review #1334: the server's mark, not only the browser's record).
@@ -84,7 +84,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
       setNext(step);
       requestAnimationFrame(() => document.getElementById(OUTCOME_ID)?.focus());
     } else if (step.go === "receipt") router.push(routerPath(href(`${idPath}/predaja/potvrda`)));
-    else if (step.go === "notice") router.push(routerPath(href(`/zadatak/${encodeURIComponent(assignmentId)}`)));
+    else if (step.go === "notice") router.push(routerPath(href(`/student/zadatak/${encodeURIComponent(assignmentId)}`)));
     else goToSignIn(href(here));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId, idPath, here, base, router, timing]);
@@ -95,7 +95,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     setNext(null);
     const read = await readWork(assignmentId);
     if (mine !== ticket.current) return;
-    if (read.kind === "notice") router.push(routerPath(href(`/zadatak/${encodeURIComponent(assignmentId)}`)));
+    if (read.kind === "notice") router.push(routerPath(href(`/student/zadatak/${encodeURIComponent(assignmentId)}`)));
     else if (read.kind === "signIn") goToSignIn(href(here));
     else setWork(read);
     // eslint-disable-next-line react-hooks/exhaustive-deps

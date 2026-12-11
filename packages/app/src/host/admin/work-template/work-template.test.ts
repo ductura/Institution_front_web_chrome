@@ -56,8 +56,8 @@ describe("ruta /ustanova/predlozak-rada", () => {
   it("vidi je samo administrator; ostali odlaze na svoj početak", () => {
     expect(PAGES.some((p) => p.path === "/ustanova/predlozak-rada")).toBe(true);
     expect(resolve("/ustanova/predlozak-rada", "admin").kind).toBe("page");
-    expect(resolve("/ustanova/predlozak-rada", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
-    expect(resolve("/ustanova/predlozak-rada", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
+    expect(resolve("/ustanova/predlozak-rada", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
+    expect(resolve("/ustanova/predlozak-rada", "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
     expect(resolve("/ustanova/predlozak-rada", null)).toEqual({ kind: "redirect", to: "/" });
   });
   it("stranica je montirana u app/(host) kroz rute postavki fakulteta", () => {

@@ -12,11 +12,11 @@ const render = (props: AccessCardProps) => renderToStaticMarkup(createElement(Ac
 // DAN-378 (M1.8): Z-03, "not signed in" and Z-05.
 describe("AccessCard", () => {
   it("Z-03 says the session expired and signs in again back to the page", () => {
-    const html = render({ kind: "expired", returnTo: "/nastavnik", what: "courses" });
+    const html = render({ kind: "expired", returnTo: "/nastavnik/moji-kolegiji", what: "courses" });
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain(t.access.expiredTitle);
     expect(html).toContain('role="status"');
-    expect(html).toContain('href="/api/auth/login?returnTo=%2Fnastavnik"');
+    expect(html).toContain('href="/api/auth/login?returnTo=%2Fnastavnik%2Fmoji-kolegiji"');
     expect(html).toContain(t.prijava.button);
   });
 

@@ -48,10 +48,10 @@ describe("home desk: colour, search, filters, grouping", () => {
   });
 
   it("keeps the links of the list: notice first, then the receipt, else the work", () => {
-    expect(rowRoute({ id: "x y", kind: "obavijest" })).toBe("/zadatak/x%20y");
-    expect(rowRoute({ id: "a", kind: "predano" })).toBe("/rad/a");
-    expect(rowRoute({ id: "a", kind: "rad" })).toBe("/rad/a");
-    expect(rowRoute({ id: "a", kind: "zadatak" })).toBe("/rad/a");
+    expect(rowRoute({ id: "x y", kind: "obavijest" })).toBe("/student/zadatak/x%20y");
+    expect(rowRoute({ id: "a", kind: "predano" })).toBe("/student/radni-prostor/a");
+    expect(rowRoute({ id: "a", kind: "rad" })).toBe("/student/radni-prostor/a");
+    expect(rowRoute({ id: "a", kind: "zadatak" })).toBe("/student/radni-prostor/a");
   });
 });
 

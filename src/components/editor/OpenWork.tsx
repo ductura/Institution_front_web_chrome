@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The first opening of an assignment's work on `/rad?zadatak=` (#711 F1,
+ * The first opening of an assignment's work on `/student/nastavi-pisati?zadatak=` (#711 F1,
  * contract 6391402093 §2 "Prvo otvaranje", amendment 6391779486 point 6;
  * changed by DAN-330: the work starts on the student's click).
  *

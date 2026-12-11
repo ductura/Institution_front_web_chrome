@@ -54,12 +54,12 @@ describe("readHome", () => {
   it("sends a confirmed teacher to /nastavnik and any other open session to /rad, with one read", async () => {
     const teacher = actor({ signed_in: true, teacher: true, user_id: USER, institution_id: INSTITUTION } as never);
     const home = await readHome(TOKEN, teacher.withActor);
-    expect(home.path).toBe("/nastavnik");
+    expect(home.path).toBe("/nastavnik/moji-kolegiji");
     expect(home.scope).not.toBeNull();
     expect(home.closed).toBe(false);
     expect(teacher.withActor).toHaveBeenCalledTimes(1);
     const student = actor({ signed_in: true, teacher: false, user_id: USER, institution_id: INSTITUTION } as never);
-    expect((await readHome(TOKEN, student.withActor)).path).toBe("/rad");
+    expect((await readHome(TOKEN, student.withActor)).path).toBe("/student/nastavi-pisati");
     expect(student.withActor).toHaveBeenCalledTimes(1);
   });
 

@@ -50,7 +50,7 @@ function CourseRow({ course, ports }: { course: TeacherCourse; ports: CourseCode
         <div><dt>{card.codeField}</dt><dd data-testid="kolegij-kod-stanje">{codeFieldText(role, state)}</dd></div>
       </dl>
       <div className="acts">
-        <a className="btn secondary small" href={appHref(base, `/nastavnik/kolegiji/${encodeURIComponent(course.id)}/studenti`)}
+        <a className="btn secondary small" href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}
           aria-label={`${t.students}: ${course.name}`}>{t.students}</a>
         {role === "holder"
           ? <a className="btn secondary small" href={appHref(base, issueCodeHref(course))} aria-label={`${t.issueCode}: ${course.name}`}>{t.issueCode}</a>
@@ -68,7 +68,7 @@ export default function CourseCodesPage({ courses, ports }: { courses: readonly 
       <section className="card center" data-testid="kolegiji-prazno">
         <h2>{t.empty}</h2>
         <p className="note">{t.emptyLead}</p>
-        <a className="btn secondary" href={appHref(base, "/nastavnik")}>{t.toCourses}</a>
+        <a className="btn secondary" href={appHref(base, "/nastavnik/moji-kolegiji")}>{t.toCourses}</a>
       </section>
     );
   }

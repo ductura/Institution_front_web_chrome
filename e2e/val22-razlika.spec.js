@@ -168,7 +168,7 @@ if (process.env.DUCTURA_STOG === '1') {
         expect(teacherPost.status(), 'nastavnik nikad ne dobije pregled').not.toBe(200);
 
         await student.page.goto(IMPORT_PAGE);
-        await expect(student.page).toHaveURL(`${webOrigin}${app('/zadaci')}`, { timeout: 30_000 });
+        await expect(student.page).toHaveURL(`${webOrigin}${app('/student/moji-zadaci')}`, { timeout: 30_000 });
         await expect(student.page.getByRole('heading', { name: IMPORT_TITLE })).toHaveCount(0);
       } finally {
         await Promise.all([admin.context.close(), teacher.context.close(), student.context.close()]);
@@ -185,7 +185,7 @@ if (process.env.DUCTURA_STOG === '1') {
         await page.goto(app(`/ulaz/studomat?kolegij=${courseId}`));
         await expect(page).toHaveURL((url) => url.origin === oidcOrigin, { timeout: 30_000 });
         await page.locator('button[name="account"][value="demo-student"]').click();
-        await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app(`/upis/kolegij/${courseId}`), { timeout: 30_000 });
+        await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app(`/student/upis-u-kolegij/${courseId}`), { timeout: 30_000 });
         // The course is unknown: an honest "nije dostupno", not an error page or a blank one.
         await expect(page.getByRole('main')).not.toBeEmpty();
         for (const width of [1250, 400]) {
@@ -202,7 +202,7 @@ if (process.env.DUCTURA_STOG === '1') {
           `kolegij=https://izmisljeno.example/`,
         ]) {
           await page.goto(app(`/ulaz/studomat?${query}`));
-          await expect(page, `ulaz s upitom ${query}`).toHaveURL(`${webOrigin}${app('/zadaci')}`, { timeout: 30_000 });
+          await expect(page, `ulaz s upitom ${query}`).toHaveURL(`${webOrigin}${app('/student/moji-zadaci')}`, { timeout: 30_000 });
         }
       } finally {
         await visitor.close();
@@ -212,8 +212,8 @@ if (process.env.DUCTURA_STOG === '1') {
       const teacher = await signedInPage(browser, 'demo-teacher');
       try {
         await teacher.page.goto(app(`/ulaz/studomat?kolegij=${courseId}`));
-        await expect(teacher.page).toHaveURL((url) => url.origin === webOrigin && url.pathname.startsWith(`${appBase}/nastavnik`), { timeout: 30_000 });
-        expect(new URL(teacher.page.url()).pathname).not.toContain('/upis/');
+        await expect(teacher.page).toHaveURL((url) => url.origin === webOrigin && url.pathname.startsWith(`${appBase}/nastavnik/`), { timeout: 30_000 });
+        expect(new URL(teacher.page.url()).pathname).not.toContain('/student/');
       } finally {
         await teacher.context.close();
       }

@@ -53,7 +53,7 @@ describe("kind filter without server kinds (ED-CIJELI D43)", () => {
   let host: HTMLDivElement;
   const open = async (route: ReturnType<typeof fakeRoute>) => {
     localStorage.setItem("ductura.comments.seen.doc-demo-1", String(Date.parse("2026-11-20T10:07:00.000Z")));
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl as typeof fetch);
     host = document.createElement("div");
     document.body.append(host);

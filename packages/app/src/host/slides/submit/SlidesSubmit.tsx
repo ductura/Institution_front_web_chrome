@@ -97,7 +97,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
   const [lateOk, setLateOk] = useState(false);
   const submitButton = useRef<HTMLButtonElement>(null);
   const timing = given ?? timingOf(stage, dueAt, null, Date.now());
-  const idPath = `/rad/${encodeURIComponent(assignmentId)}`;
+  const idPath = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
   const here = `${idPath}/predaja/slanje`;
   const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, { local }))).current;
   const ticket = useRef(0);
@@ -109,7 +109,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
       setNext(step);
       requestAnimationFrame(() => document.getElementById(OUTCOME_ID)?.focus());
     } else if (step.go === "receipt") router.push(routerPath(href(`${idPath}/predaja/potvrda`)));
-    else if (step.go === "notice") router.push(routerPath(href(`/zadatak/${encodeURIComponent(assignmentId)}`)));
+    else if (step.go === "notice") router.push(routerPath(href(`/student/zadatak/${encodeURIComponent(assignmentId)}`)));
     else goToSignIn(href(here));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId, idPath, here, base, router, timing]);
@@ -120,7 +120,7 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
     setNext(null);
     const read = await readWork(assignmentId);
     if (mine !== ticket.current) return;
-    if (read.kind === "notFound") router.push(routerPath(href(`/zadatak/${encodeURIComponent(assignmentId)}`)));
+    if (read.kind === "notFound") router.push(routerPath(href(`/student/zadatak/${encodeURIComponent(assignmentId)}`)));
     else if (read.kind === "signedOut") goToSignIn(href(here));
     else if (read.kind === "ready" && read.submitted) router.push(routerPath(href(`${idPath}/predaja/potvrda`)));
     else setWork(read);

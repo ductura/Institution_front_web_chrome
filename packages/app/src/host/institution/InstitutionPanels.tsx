@@ -85,11 +85,11 @@ const number = new Intl.NumberFormat("hr-HR");
  */
 export function SettingsLinks({ base }: { base: string }) {
   const links = [
-    { path: "/ustanova/postavke", label: facultySettingsMessages.title },
-    { path: "/ustanova/etape", label: milestoneTemplateMessages.title },
+    { path: "/ustanova/postavke-fakulteta", label: facultySettingsMessages.title },
+    { path: "/ustanova/predlozak-etapa", label: milestoneTemplateMessages.title },
     { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title },
     { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title },
-    { path: "/ustanova/otvaranja-kolegija", label: courseOpeningsMessages.title },
+    { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>

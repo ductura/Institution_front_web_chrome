@@ -197,7 +197,7 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
     });
   }
   // Daniel 9. 12.: the task cards live on the course page, not on N-01.
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   // DIZ-POPR-NASTAVNIK: the students of an assignment are behind its card's chevron; open each, by keyboard.
   const chevrons = page.getByRole("button", { name: /^Pojedinosti zadatka: / });
   await expect(chevrons.first()).toBeVisible();

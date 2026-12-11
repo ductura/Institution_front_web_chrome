@@ -31,7 +31,7 @@ function useCourseFacts(course: TeacherCourse): [CourseFactsRead | null, () => v
     let live = true;
     void readCourseFacts(createApi(), course.id, course.assignments).then((answer) => {
       if (!live) return;
-      if (answer.kind === "signedOut") goToSignIn(appHref(base, "/nastavnik"));
+      if (answer.kind === "signedOut") goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"));
       setRead(answer);
     });
     return () => {

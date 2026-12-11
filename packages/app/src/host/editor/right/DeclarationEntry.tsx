@@ -31,6 +31,6 @@ export function DeclarationHost({ assignmentId, base, readOnly = false }: { assi
       {!readOnly && <Button tone="secondary" onClick={() => requestRevisionAction("declaration")}>{t.open}</Button>}
     </section>
     {open && <Suspense fallback={null}><DeclarationDialog assignmentId={assignmentId} open={open} onClose={() => setOpen(false)}
-      onSignIn={() => goToSignIn(appHref(base, `/rad/${assignmentId}`))} /></Suspense>}
+      onSignIn={() => goToSignIn(appHref(base, `/student/radni-prostor/${assignmentId}`))} /></Suspense>}
   </>;
 }

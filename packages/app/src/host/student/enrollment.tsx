@@ -48,7 +48,7 @@ export function EnrollPage() {
   return (
     <section className="page">
       <PageFrame title={t.student.enroll.heading}>
-        <EnrolForm signInHref={signInHref(appHref(base, "/upis"))} navigate={navigate} />
+        <EnrolForm signInHref={signInHref(appHref(base, "/student/upis-u-kolegij"))} navigate={navigate} />
       </PageFrame>
     </section>
   );
@@ -104,7 +104,7 @@ export function EnrolledCoursePage({ courseId }: { courseId: string }) {
           : <p className={styles.status} role="status">{c[read.kind]}</p>}
         <div className={styles.links}>
           {read.kind === "unavailable" ? <button type="button" className={styles.retryLink} onClick={() => setAttempt((n) => n + 1)}>{c.retry}</button> : null}
-          <Button tone="secondary" onClick={() => go("/upis")}>{c.another}</Button>
+          <Button tone="secondary" onClick={() => go("/student/upis-u-kolegij")}>{c.another}</Button>
         </div>
       </Card>
     </Frame>

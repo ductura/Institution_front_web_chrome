@@ -207,7 +207,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             />
             <div className="sb-acts">
               <Button onClick={() => void submit()} busy={busy}>{busy ? text.saving : text.save}</Button>
-              <a className="btn secondary" href={appHref(base, "/nastavnik")}>{text.cancel}</a>
+              <a className="btn secondary" href={appHref(base, "/nastavnik/moji-kolegiji")}>{text.cancel}</a>
             </div>
           </Card>
           <Card level={2} title={text.listTitle}>

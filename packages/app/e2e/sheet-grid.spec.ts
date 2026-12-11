@@ -21,7 +21,7 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d5a";
 const SCOPE = "d".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-1409";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const DOCUMENT_ID = "dokument-izmisljena-tablica-1";
 // packages/editor-core/src/sheet/steps.ts: sheetRevisionZeroDocument() as JCS and SHEET_REVISION_ZERO_SHA256.
 const ZERO_JCS = '{"kind":"spreadsheet","schemaVersion":1,"sheets":[{"cells":{},"columns":10,"id":"00000000-0000-4000-8000-000000000000","name":"List1","rows":100}]}';

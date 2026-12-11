@@ -59,7 +59,7 @@ function SessionWork({ assignmentId, course, title, topBar, length, onRetry, exe
   const submitted = session.phase === "ready" && session.readOnly;
   return (
     <EditorPage course={course} title={title} topBar={topBar} status={<StatusBar save={slidesStatusOf(session)} readOnly={submitted} length={length} />}>
-      <Body session={session} retry={retry} title={title} here={`/rad/${assignmentId}`} assignmentId={assignmentId} />
+      <Body session={session} retry={retry} title={title} here={`/student/radni-prostor/${assignmentId}`} assignmentId={assignmentId} />
       {session.phase === "ready" && !session.snapshot.stopped && exerciseFeedback?.(session.documentId)}
     </EditorPage>
   );
@@ -68,7 +68,7 @@ function SessionWork({ assignmentId, course, title, topBar, length, onRetry, exe
 /** U9 (401): the local changes stay in the journal on this device; sign-in goes through AAI@EduHr and returns to the work. */
 function SignedOut({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
-  useEffect(() => { goToSignIn(appHref(base, `/rad/${encodeURIComponent(assignmentId)}`)); }, [assignmentId, base]);
+  useEffect(() => { goToSignIn(appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}`)); }, [assignmentId, base]);
   return <Card title={sync.signedOutTitle}><p role="status">{sync.signedOutBody}</p></Card>;
 }
 

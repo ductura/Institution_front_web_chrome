@@ -4,7 +4,7 @@ import type { WorkDocumentRead } from "@/server/evidence/work-document-read";
 
 import type { WorkContextRead } from "./work-context-read";
 
-// #711 step F1 (contract 6391402093 §2, §5, §8): which document `/rad`
+// #711 step F1 (contract 6391402093 §2, §5, §8): which document `/student/nastavi-pisati`
 // writes into. Pure: the page reads the session, the work context and the
 // work document, and this decides the one plan the sheet, the comments, the
 // live view and the submission link follow. Nothing here reads or writes.
@@ -58,7 +58,7 @@ function usableDocumentId(id: string): boolean {
 }
 
 /**
- * The plan of one `/rad` render (contract §2 table). The document id of an
+ * The plan of one `/student/nastavi-pisati` render (contract §2 table). The document id of an
  * assignment comes only from `doc.kind === "document"`; with `zadatak` in the
  * address a signed-in person never gets `LOCAL_DEMO_DOCUMENT_ID`, and a
  * parameter that is not one well-formed UUID is `unavailable`, not `free`.
@@ -107,7 +107,7 @@ export function workDocumentPlan(input: WorkDocumentPlanInput): WorkDocumentPlan
 export type OpenWorkStep =
   /** `router.refresh()`: the server render reads the document again. */
   | { kind: "refresh" }
-  /** The notice changed or the assignment takes no work: link to `/zadatak/<id>`. */
+  /** The notice changed or the assignment takes no work: link to `/student/zadatak/<id>`. */
   | { kind: "notAccepting" }
   /** The neutral `unavailable` message; `signIn` also offers to sign in again. */
   | { kind: "unavailable"; signIn: boolean }

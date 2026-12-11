@@ -29,9 +29,9 @@ export default function OverviewPage({ assignmentId, call = defaultCall }: { ass
   const changed = useCallback(() => setVersion((n) => n + 1), []);
   const [denied, setDenied] = useState(false);
   const onDenied = useCallback(() => setDenied(true), []);
-  if (denied) return <DeniedState title={shell.access.deniedTitle} backLabel={shell.access.backToOwn} backHref={appHref(base, "/nastavnik")} />;
+  if (denied) return <DeniedState title={shell.access.deniedTitle} backLabel={shell.access.backToOwn} backHref={appHref(base, "/nastavnik/moji-kolegiji")} />;
   return (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik"), label: t.back }}>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/nastavnik/moji-kolegiji"), label: t.back }}>
       <RoundPanel assignmentId={assignmentId} call={call} onSignedOut={signedOut} onDenied={onDenied} onChanged={changed} />
       <OverviewPanel assignmentId={assignmentId} call={call} version={version} onSignedOut={signedOut} onDenied={onDenied} />
     </PageFrame>

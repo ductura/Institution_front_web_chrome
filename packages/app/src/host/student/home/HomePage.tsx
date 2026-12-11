@@ -141,7 +141,7 @@ export function HomePage() {
     body = (
       <div className={`${styles.card} ${styles.center}`}>
         <p role="status">{t.signedOut}</p>
-        <p><a className="btn" href={signInHref(appHref(base, "/zadaci"))}>{t.signIn}</a></p>
+        <p><a className="btn" href={signInHref(appHref(base, "/student/moji-zadaci"))}>{t.signIn}</a></p>
       </div>
     );
   } else if (read.kind === "denied") body = <StudentDenied base={base} />;

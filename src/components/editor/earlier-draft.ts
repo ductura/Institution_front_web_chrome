@@ -1,8 +1,8 @@
 /**
- * The earlier draft offer on `/rad?zadatak=` (#711 F1b, contract 6391402093
+ * The earlier draft offer on `/student/nastavi-pisati?zadatak=` (#711 F1b, contract 6391402093
  * §4; owner decisions O2 and O3 on #711). Before F1 a signed-in person wrote
  * into one local document of this device (`LOCAL_DEMO_DOCUMENT_ID`), which is
- * now the free draft on `/rad`. On the student's own work of an assignment
+ * now the free draft on `/student/nastavi-pisati`. On the student's own work of an assignment
  * that text is offered only to read and copy: nothing here writes it into the
  * work, moves it or deletes it. It enters the work only as the student's own
  * paste.
@@ -50,6 +50,6 @@ export function EarlierDraftView({ text, copy, onCopy, onExport }: {
       copy === "failed"
         ? h("button", { type: "button", className: "btn", onClick: onExport }, messagesHr.editor.exportText)
         : h("button", { type: "button", className: "btn", onClick: onCopy }, t.earlierDraftCopy),
-      h("a", { className: "btn", href: "/rad" }, t.earlierDraftOpen)),
+      h("a", { className: "btn", href: "/student/nastavi-pisati" }, t.earlierDraftOpen)),
   );
 }

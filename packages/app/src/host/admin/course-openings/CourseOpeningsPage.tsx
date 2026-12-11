@@ -11,7 +11,7 @@ import { courseOpeningsMessages as t } from "./messages.hr";
 import { groupByYear, mergeTargets, suggestedTarget, type MergeTarget, type Opening } from "./model";
 import { decide, readOpenings, readTargets, type DecisionOutcome, type OpeningsRead } from "./read";
 
-export const COURSE_OPENINGS_PATH = "/ustanova/otvaranja-kolegija";
+export const COURSE_OPENINGS_PATH = "/ustanova/otvoreni-kolegiji";
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
 const fill = (text: string, values: Record<string, string>) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, v), text);

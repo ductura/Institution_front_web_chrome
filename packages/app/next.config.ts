@@ -3,6 +3,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 import { BASE_PATH } from "./src/bases.ts";
+import { addressRedirects } from "./src/host/addresses.ts";
 import {
   institutionRedirects,
   institutionRewrites,
@@ -102,6 +103,8 @@ const nextConfig: NextConfig = {
       ...institutionRedirects(standaloneDeployment(process.env.VERCEL)),
       ...legacyAuthRedirects(),
       securityTxtRedirect(),
+      // NAZ-ULOGE-ADRESE: every old address of one role's page, permanently (308) to its new one under the basePath.
+      ...addressRedirects(),
     ];
   },
   async headers() {

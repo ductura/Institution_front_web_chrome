@@ -37,7 +37,7 @@ async function mount(props: Record<string, unknown> = {}) {
   root = createRoot(host);
   await act(async () => {
     root?.render(h(BeforeSubmitStep, {
-      assignmentId: ASSIGNMENT, stage: { kind: "open" }, hrefOf: (path: string) => path, workHref: "/rad/x",
+      assignmentId: ASSIGNMENT, stage: { kind: "open" }, hrefOf: (path: string) => path, workHref: "/student/radni-prostor/x",
       onSignIn: () => undefined, declarationGate: gateServer(() => CONFIRMED).read, ...props,
     }));
   });
@@ -52,8 +52,8 @@ describe("step 3 lists (PR-3)", () => {
     summary.mockResolvedValue({ kind: "ok", summary: SUMMARY });
     const host = await mount();
     const links = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(links).toContainEqual(["Odlomak 1 ([izvor])", "/rad/x"]);
-    expect(links).toContainEqual(["2. Analiza, odlomak 1 ([?])", "/rad/x"]);
+    expect(links).toContainEqual(["Odlomak 1 ([izvor])", "/student/radni-prostor/x"]);
+    expect(links).toContainEqual(["2. Analiza, odlomak 1 ([?])", "/student/radni-prostor/x"]);
     expect(host.textContent).toContain("Manja lijepljenja (do 200 znakova): 2.");
     // WEB-V17-FORMAT-CHECK: the form check is now a real section (its own tests are in editor/format-check).
     expect(host.textContent).toContain(c.form);

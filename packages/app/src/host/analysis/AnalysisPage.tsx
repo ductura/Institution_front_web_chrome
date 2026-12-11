@@ -71,7 +71,8 @@ export function AnalysisPage({ read = () => readCatalogue(), run = (request) => 
   // 401: the page does not show an error, it goes to sign-in (AAI@EduHr) and comes back here.
   const signedOut = catalogue.kind === "signedOut";
   useEffect(() => {
-    if (signedOut) goToSignIn(appHref(host?.base ?? "", "/analiza"));
+    // NAZ-ULOGE-ADRESE: back to this page's own address (each role has its own); the host leads the old one by role.
+    if (signedOut) goToSignIn(appHref(host?.base ?? "", host?.page.path ?? "/"));
   }, [signedOut, host]);
 
   const forget = useCallback(() => {

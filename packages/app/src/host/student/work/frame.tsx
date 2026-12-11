@@ -80,7 +80,7 @@ export function SubmittedBanner({ assignmentId, base, lead, read = serverWithdra
     );
     return () => { live = false; };
   }, [assignmentId, read]);
-  const receipt = appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
+  const receipt = appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
   return (
     <div className={styles.banner} role="status">
       <p>{lead ? <b>{lead} </b> : null}{workText.submittedBody}</p>

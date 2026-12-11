@@ -70,7 +70,7 @@ async function skipGuide(page: Page) {
 
 /** Opens the "Mentor" tab by keyboard; on a phone first the panel's drawer. */
 async function studentSlots(page: Page, width: number) {
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   if (width <= 640) {
     await page.getByRole("button", { name: "Bočni panel" }).focus();
