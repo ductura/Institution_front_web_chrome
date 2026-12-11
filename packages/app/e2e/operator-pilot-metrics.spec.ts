@@ -29,6 +29,10 @@ type Reply = { status: number; body: unknown };
 async function fakeServer(page: Page, roles: string[], ...replies: Reply[]) {
   const seen = { metrics: 0 };
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(roles) }));
+  // The top row's four reads stay unanswered here, whatever server runs behind the page.
+  for (const path of ["health", "ready", "infrastructure/metrics**", "ops/sessions/live**", "ops/events**"]) {
+    await page.route(`**/api/v1/${path}`, (route) => route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }));
+  }
   await page.route("**/api/v1/ops/pilot-metrics", (route) => {
     const reply = replies[Math.min(seen.metrics, replies.length - 1)] ?? { status: 200, body: FULL };
     seen.metrics += 1;
