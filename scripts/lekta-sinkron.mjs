@@ -114,13 +114,37 @@ for (const t of testCandidates) {
 
 // Test ostaje izvan paketa ako treba stvarne radove, Supabase, skripte, UI ili esbuild.
 const IZVAN_TESTA = /fixtures\/(docx|docx-word|docx-authored|intake|real-corpus|agents|deploy-drift|osv|pr-intake|preflight)|real-corpus|laya|supabase\/|['"`.\/]scripts\/|src\/ui\/(?!repair)|\besbuild\b|import\.meta\.glob/;
+// Testovi koji na pribijenom commitu ovise o onome što je izvan paketa (cjenik, Katedra, .docx
+// fixtureri, tajni JSON, UI); vraćaju se kad se granica paketa riješi (vidi README, "Otvoreno").
+const OVISE_O_IZVANA = new Set([
+  "src/repair/section-insert.test.ts",
+  "src/repair/toc-field.test.ts",
+  "tests/analyze-docx-cancel.test.ts",
+  "tests/analyze-docx-supersede.test.ts",
+  "tests/analyze-docx-timeout.test.ts",
+  "tests/benchmark-fixture.test.ts",
+  "tests/citation-quote-locator.test.ts",
+  "tests/citation-specs.test.ts",
+  "tests/evaluate-formatting.test.ts",
+  "tests/evaluate-structure.test.ts",
+  "tests/measurements-tripwire.test.ts",
+  "tests/profile-no-mutation.test.ts",
+  "tests/repair-anchor-collision.test.ts",
+  "tests/repair-contract-adapter.test.ts",
+  "tests/repair-contract-fixture.test.ts",
+  "tests/repair-contract-request-policy.test.ts",
+  "tests/repair-element-anchor.test.ts",
+  "tests/repair-package-integrity.test.ts",
+  "tests/repair-z36-recept-dozvola.test.ts",
+  "tests/work-type-estimate.test.ts",
+]);
 const odbijeniTestovi = [];
 const jeTest = (p) => /\.test\.ts$/.test(p);
 for (const p of [...srcFiles]) {
-  if (jeTest(p) && IZVAN_TESTA.test(read(p).toString("utf8"))) { odbijeniTestovi.push(p); srcSet.delete(p); }
+  if (jeTest(p) && (OVISE_O_IZVANA.has(p) || IZVAN_TESTA.test(read(p).toString("utf8")))) { odbijeniTestovi.push(p); srcSet.delete(p); }
 }
 for (const p of [...tests]) {
-  if (IZVAN_TESTA.test(read(p).toString("utf8"))) { odbijeniTestovi.push(p); tests.splice(tests.indexOf(p), 1); }
+  if (OVISE_O_IZVANA.has(p) || IZVAN_TESTA.test(read(p).toString("utf8"))) { odbijeniTestovi.push(p); tests.splice(tests.indexOf(p), 1); }
 }
 const wanted = new Map();
 for (const p of srcSet) wanted.set(p, read(p));
