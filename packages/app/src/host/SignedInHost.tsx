@@ -26,6 +26,8 @@ import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
+import { statusLabel } from "./settings/profile/ProfileFaceSettings";
+import { useOwnFace } from "./settings/profile/own-face";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -76,6 +78,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const resolved = signedIn === null ? null : resolve(route, role, signedIn.roles, institutionSlug);
   // Figma 7. 12.: the operator's pages, and the two it shares with the faculty, carry the operator's bar.
   const bar = barFor(screenRoute, role, signedIn?.roles ?? []);
+
+  // WEB-POSTAVKE-PROFIL: the person's own state and picture, shown at the avatar of the shell.
+  const face = useOwnFace(signedIn !== null);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
@@ -132,7 +137,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           railText={ui.sideShell.rail}
           themeLabel={shellText.shell.theme}
           context={signedIn?.institution ?? null}
-          person={signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role] } : null}
+          person={signedIn?.displayName != null && role !== null ? { name: signedIn.displayName, role: shellText.shell.role[role], photo: face.photo?.url ?? null, status: face.status === null ? null : { tone: face.status, label: statusLabel(face.status) } } : null}
           profile={{ href: appHref(base, "/profil"), label: catalogues.app.profile.open }}
           links={[
             { href: link(HOW_IT_WORKS_HREF), label: shellText.shell.howItWorks },
