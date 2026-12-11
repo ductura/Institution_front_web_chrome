@@ -1865,17 +1865,18 @@ button.brand {
 }
 
 /*
- * VIZ-OBAVIJESTI: while the notification panel is open on a wide screen the page makes room for it (the panel is
- * 376 px and 8 px from the edge), so it covers nothing; the bell sets data-obavijesti on the root. Narrower, the
- * panel floats over the page. The page glides by a transition, left alone for those who asked for less motion.
+ * VIZ-OBAVIJESTI: while the notification panel is open the page makes room for it (the panel is 376 px and 8 px
+ * from the edge), so it covers nothing; the bell sets data-obavijesti on the root. From 768 px the page keeps at
+ * least 320 px beside it (Daniel 11. 12.: everywhere, never over the page); narrower the panel fills the screen.
+ * The page glides by a transition, left alone for those who asked for less motion.
  */
-@media (min-width: 1100px) {
+@media (min-width: 768px) {
   :global(:root[data-obavijesti="open"]) .shell {
     padding-inline-end: 384px;
   }
 }
 
-@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
   .shell {
     transition: padding-inline-end 0.16s cubic-bezier(0.65, 0, 0.35, 1);
   }
