@@ -152,7 +152,7 @@ for (const p of tests) wanted.set(p, read(p));
 
 const dest = (p) => path.join(PKG, p);
 const existing = [];
-for (const top of ["src", "tests"]) {
+for (const top of ["src", "tests", "data"]) {
   const walk = (d) => {
     if (!fs.existsSync(d)) return;
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
