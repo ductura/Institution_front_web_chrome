@@ -102,6 +102,15 @@ export function withoutShell(route: string, role: Role | null): boolean {
   return frame !== null && frame.shell === "none" && frame.own;
 }
 
+/**
+ * DIZ-TECNA-LJESTVICA: the work routes (every path with a "rad" segment: the editor, the teacher's view of a
+ * work and its replay, a reviewed work, the language check) keep the window's scale. The editor scales its own
+ * body (editor-scale.ts), so a shell zoom on top would multiply; ED-TECNA-LJESTVICA brings them together.
+ */
+export function keepsWindowScale(route: string): boolean {
+  return route.split("/").includes("rad");
+}
+
 /** Whether the page sits in .main.narrow. */
 export function isNarrow(route: string, role: Role | null): boolean {
   return frameOf(route, role)?.narrow === true;
