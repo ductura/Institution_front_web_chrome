@@ -594,6 +594,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
       <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
+          // While the key is open its keys are its own: Home, End and the arrows scroll it and never move the replay behind it.
+          if (legendOpen && e.key !== "Escape") { e.stopPropagation(); return; }
           if (e.key !== "Escape") return;
           // Escape closes the key first, and only then the window.
           if (legendOpen) { setLegendOpen(false); legendRef.current?.focus(); } else closePop();

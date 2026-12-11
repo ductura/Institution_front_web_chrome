@@ -298,4 +298,20 @@ describe("N09Player: the replay's own window", () => {
     expect(press("Tab")).toBe(false);
     expect(document.activeElement).toBe(close);
   });
+
+  it("leaves Home, End and the arrows to the open key: the replay behind it does not move", async () => {
+    const host = await mount();
+    open(host);
+    act(() => byText(win(host), m.popLegend).click());
+    const close = byText(win(host).querySelector<HTMLElement>("#rp-legend")!, m.popClose);
+    close.focus();
+    const said = (h: HTMLElement) => win(h).querySelector("[role=status] b")!.textContent;
+    const before = said(host);
+    for (const key of ["Home", "End", "ArrowLeft", "ArrowRight"]) {
+      // Not taken by the replay's keys, so the key's own content can scroll.
+      expect(press(key)).toBe(true);
+      expect(said(host)).toBe(before);
+    }
+    expect(win(host).querySelector("#rp-legend")).not.toBeNull();
+  });
 });
