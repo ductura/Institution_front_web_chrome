@@ -85,10 +85,17 @@ describe("Gauge", () => {
 
   it("says that the value is missing instead of showing zero", () => {
     const view = mount(<Gauge title="Memorija" percent={null} display="0 %" none="nema podatka" />);
-    const meter = view.querySelector('[role="meter"]')!;
-    expect(meter.hasAttribute("aria-valuenow")).toBe(false);
-    expect(meter.getAttribute("aria-valuetext")).toBe("nema podatka");
+    expect(view.querySelector('[role="meter"]')).toBeNull();
+    const group = view.querySelector('[role="group"]')!;
+    expect(document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent).toBe("Memorija");
+    expect(group.querySelector('svg[role="img"]')!.getAttribute("aria-label")).toBe("nema podatka");
     expect(view.querySelectorAll("svg path")).toHaveLength(1);
+  });
+
+  it("has no axe violation without a value", async () => {
+    const view = mount(<Gauge title="Memorija" percent={null} display="0 %" detail="Čeka se prvo očitanje" none="nema podatka" />);
+    const result = await axe.run(view, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
+    expect(result.violations).toEqual([]);
   });
 
   it("has no axe violation", async () => {

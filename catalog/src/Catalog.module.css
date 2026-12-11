@@ -64,6 +64,10 @@
 .component:global(#EntryScreen) .states { grid-template-columns: minmax(0, 1fr); }
 .component:global(#EntryScreen) .state dd { display: block; contain: layout; min-height: 400px; border: 1px solid var(--rule); }
 
+/* DIZ-INFRA: a chart measures its own width (a size container), so in a flex cell it would shrink to its padding;
+   here it fills the cell, as it fills its column on the board. */
+.component:is(:global(#StatTile), :global(#Gauge), :global(#TimeChart), :global(#BarChart)) .state dd { display: block; }
+
 /* VIZ-S4: the step frame and panel draw on --chrome; on the white sheet the ink is dark, so they sit on the paper. */
 .component:global(#StepFrame) .sheet,
 .component:global(#StepPanel) .sheet {
