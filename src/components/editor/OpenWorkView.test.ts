@@ -128,9 +128,9 @@ describe("OpenWorkView", () => {
   });
 
   it("links a changed notice to the assignment's notice, and offers sign-in only for unauthenticated", () => {
-    expect(view({ kind: "notAccepting" })).toContain(`href="/zadatak/${ID}"`);
+    expect(view({ kind: "notAccepting" })).toContain(`href="/student/zadatak/${ID}"`);
     expect(view({ kind: "unavailable", signIn: true }))
-      .toContain(`href="/api/auth/login?returnTo=${encodeURIComponent(`/rad?zadatak=${ID}`)}"`);
+      .toContain(`href="/api/auth/login?returnTo=${encodeURIComponent(`/student/nastavi-pisati?zadatak=${ID}`)}"`);
     const neutral = view({ kind: "unavailable", signIn: false });
     expect(neutral).toContain(t.unavailable);
     expect(neutral).not.toContain("<a");

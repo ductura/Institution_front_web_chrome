@@ -6,7 +6,7 @@ import { resolve } from "../../../routes";
 
 // WEB-V19-DNEVNIK-MENTOR: the screen is reachable: N-16 links to a path the route table resolves for a
 // teacher (and only for a teacher), and the Next page of that path mounts the mentor's page.
-const PATH = "/nastavnik/mentorstva/dnevnik-prakse";
+const PATH = "/nastavnik/radovi-uz-mentora/dnevnik-prakse";
 
 describe("the mentor's journal is mounted", () => {
   it("N-16 links to the path", () => {
@@ -18,7 +18,7 @@ describe("the mentor's journal is mounted", () => {
     expect(resolve(PATH, "student")).not.toMatchObject({ kind: "page" });
   });
   it("the Next page renders MentorJournalPage", () => {
-    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/nastavnik/mentorstva/dnevnik-prakse/page.tsx"), "utf8");
+    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/nastavnik/radovi-uz-mentora/dnevnik-prakse/page.tsx"), "utf8");
     expect(page).toContain("MentorJournalPage");
   });
 });

@@ -42,7 +42,7 @@ function actor(...answers: unknown[][]) {
   return { withActor, query };
 }
 
-describe("/rad work context read", () => {
+describe("/student/nastavi-pisati work context read", () => {
   it("takes the id only as one well-formed UUID", () => {
     expect(assignmentParam(ID)).toBe(ID);
     expect(assignmentParam(ID.toUpperCase())).toBe(ID.toUpperCase());

@@ -16,7 +16,7 @@ const labels: AccessDeniedLabels = {
   heldNote: "Neposlani unos čuva se na ovom uređaju.",
   home: "Na početnu",
 };
-const props = { labels, signInHref: "/api/v1/auth/login?returnTo=%2Fzadaci", homeHref: "/aplikacija/" };
+const props = { labels, signInHref: "/api/v1/auth/login?returnTo=%2Fstudent%2Fmoji-zadaci", homeHref: "/aplikacija/" };
 
 describe("AccessDenied markup", () => {
   it("denied: one heading, a way home and no sign-in", () => {
@@ -30,7 +30,7 @@ describe("AccessDenied markup", () => {
 
   it("expired: sign-in link to the login route, and the kept-input note only when something is kept", () => {
     const kept = renderToStaticMarkup(<AccessDenied kind="expired" holdsInput {...props} />);
-    expect(kept).toContain('href="/api/v1/auth/login?returnTo=%2Fzadaci"');
+    expect(kept).toContain('href="/api/v1/auth/login?returnTo=%2Fstudent%2Fmoji-zadaci"');
     expect(kept).toContain("Neposlani unos čuva se na ovom uređaju.");
     expect(renderToStaticMarkup(<AccessDenied kind="expired" {...props} />)).not.toContain("Neposlani unos");
     expect(renderToStaticMarkup(<AccessDenied kind="signedOut" holdsInput {...props} />)).not.toContain("Neposlani unos");

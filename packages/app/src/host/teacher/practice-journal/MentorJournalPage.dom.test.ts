@@ -68,7 +68,7 @@ describe("MentorJournalPage in the browser", () => {
     const d = apiOf({ "practice.placements.get": () => ok({ placements: [] }) });
     await render(d.call, (() => (async () => fail(403, "forbidden")) as never) as never);
     expect(text()).toContain(t.deniedTitle);
-    expect(host.querySelector<HTMLAnchorElement>(`a[href="/aplikacija/nastavnik"]`)?.textContent).toBe(t.backToOwn);
+    expect(host.querySelector<HTMLAnchorElement>(`a[href="/aplikacija/nastavnik/moji-kolegiji"]`)?.textContent).toBe(t.backToOwn);
     expect(host.querySelector("[data-testid=placement]")).toBeNull();
   });
 
@@ -228,6 +228,6 @@ describe("MentorJournalPage in the browser", () => {
   it("goes to sign-in when the session is gone", async () => {
     const { call } = apiOf({ "practice.placements.get": () => fail(401, "unauthorized") });
     await render(call);
-    expect(signIn).toHaveBeenCalledWith("/aplikacija/nastavnik/mentorstva/dnevnik-prakse");
+    expect(signIn).toHaveBeenCalledWith("/aplikacija/nastavnik/radovi-uz-mentora/dnevnik-prakse");
   });
 });

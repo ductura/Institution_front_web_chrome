@@ -295,7 +295,7 @@ describe("hostForwarder (the deployed host's API route) with the client address"
   });
 
   it("answers 404 for a path outside the API, without calling the server", async () => {
-    for (const path of ["/aplikacija/api/v1", "/aplikacija/zadaci", "/aplikacija/api/v2/me", "/aplikacijaapi/v1/me", "/other/api/v1/me"]) {
+    for (const path of ["/aplikacija/api/v1", "/aplikacija/student/moji-zadaci", "/aplikacija/api/v2/me", "/aplikacijaapi/v1/me", "/other/api/v1/me"]) {
       const { seen, transport } = fakeServer(() => Response.json({}));
       const res = await hostForwarder("/aplikacija", transport, HOST_ENV, AT_VECTOR_TIME)(new Request(`http://web.test${path}`));
       expect(res.status).toBe(404);

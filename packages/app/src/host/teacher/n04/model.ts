@@ -102,7 +102,7 @@ export function workStatusOf(state: unknown): WorkStatus {
 
 /** This screen's own path: where sign-in returns after a 401. */
 export function rosterPath(courseId: string): string {
-  return `/nastavnik/kolegiji/${encodeURIComponent(courseId)}/studenti`;
+  return `/nastavnik/moji-kolegiji/${encodeURIComponent(courseId)}/popis-studenata`;
 }
 
 /** NZ-10: "Rok produljen do …" for an extended deadline of an unsubmitted work; null otherwise. */

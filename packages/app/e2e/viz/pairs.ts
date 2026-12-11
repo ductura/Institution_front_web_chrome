@@ -55,7 +55,7 @@ const PROTO: Readonly<Record<string, Proto>> = {
  * N-04, N-10, N-11, N-18) has a pair. The routes are those of src/routes.ts.
  */
 const EXTRA: readonly Screen[] = [
-  { name: "nastavnik: popis studenata", path: `/nastavnik/kolegiji/${COURSE_ID}/studenti`, role: "teacher" },
+  { name: "nastavnik: popis studenata", path: `/nastavnik/moji-kolegiji/${COURSE_ID}/popis-studenata`, role: "teacher" },
   { name: "nastavnik: sažetak i karta podrijetla", path: `/nastavnik/rad/${ASSIGNMENT}/sazetak`, role: "teacher" },
   { name: "nastavnik: usporedba verzija", path: `/nastavnik/rad/${ASSIGNMENT}/usporedba`, role: "teacher" },
   { name: "nastavnik: izvoz za Merlin", path: `/nastavnik/zadatak/${ASSIGNMENT}/merlin`, role: "teacher" },

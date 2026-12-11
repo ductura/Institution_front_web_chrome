@@ -35,7 +35,7 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     await page.emulateMedia({ colorScheme });
     const writes: string[] = [];
     await fake(page, "institution_admin", writes);
-    await page.goto("/aplikacija/ustanova/postavke");
+    await page.goto("/aplikacija/ustanova/postavke-fakulteta");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke fakulteta");
     await expect(page.getByText("Rok još nije određen (čeka odluku)")).toBeVisible();
     await expect(page.getByText("Na snazi je 1 od 1 obrazaca.")).toBeVisible();
@@ -62,7 +62,7 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     const writes: string[] = [];
     const puts: string[] = [];
     await fake(page, "institution_admin", writes, puts);
-    await page.goto("/aplikacija/ustanova/postavke");
+    await page.goto("/aplikacija/ustanova/postavke-fakulteta");
     await page.getByRole("button", { name: "Promijeni postavku" }).click();
     await expect(page.getByRole("dialog", { name: "Promjena postavke završnih radova" })).toBeVisible();
     await axe(page);
@@ -85,6 +85,6 @@ test("student: „Moja prava” je statična uputa; nastavnik ne otvara postavke
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moja prava");
   await expect(page.getByText("Ova uputa čeka pravni pregled.")).toBeVisible();
   await axe(page);
-  await page.goto("/aplikacija/ustanova/postavke");
+  await page.goto("/aplikacija/ustanova/postavke-fakulteta");
   await expect(page).not.toHaveURL(/ustanova\/postavke/);
 });

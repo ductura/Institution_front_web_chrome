@@ -10,7 +10,7 @@ export const zoned = zonedOf;
 
 /** The receipt page of a work, without the base: where a sign-in started on it comes back to. */
 export function receiptPath(assignmentId: string): string {
-  return `/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`;
+  return `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`;
 }
 
 export type Row = { readonly id: string; readonly label: string; readonly value: string };

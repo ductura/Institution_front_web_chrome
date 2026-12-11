@@ -11,7 +11,7 @@ const DOC = "izmisljeni-objavljeni-rad";
 const TITLE = "Izmišljeni seminar o planinskim stazama";
 const TEXT = "Objavljena rečenica iz izmišljenog rada.";
 const DUE = "2099-12-15T22:59:00.000Z";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const IMAGE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAJ0lEQVR4nGMUsWliwAaYsIoyMDCwQKizTSfhQsZ15vh0kC7BSLKrAHAwBLWbt8npAAAAAElFTkSuQmCC";
 const OTHER_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOskDNnwAaYsIoOWgkApdcA3Ulim64AAAAASUVORK5CYII=";
 const IMAGE_BYTES = Buffer.from(IMAGE_PNG, "base64");
@@ -137,7 +137,7 @@ for (const image of ["unattached", "missing", "wrong-hash", "wrong-bytes"] as co
 test("the notice takes precedence over reading the published text", async ({ page }) => {
   const read = await server(page, { noticeFirst: true });
   await page.goto(`${PATH}/nastavnik`);
-  await expect(page).toHaveURL(new RegExp(`/zadatak/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/student/zadatak/${ID}$`));
   expect(read.reads()).toBe(0);
   expect(read.live).toEqual([]);
 });

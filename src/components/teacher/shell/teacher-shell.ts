@@ -1,4 +1,4 @@
-import { navFor, type NavItem, type ShellRole } from "../../shell/nav";
+import { homeHref, navFor, type NavItem, type ShellRole } from "../../shell/nav";
 import type { ShellAccess } from "../../shell/shell-access";
 
 // WEB-17 (Ductus#2028 c.7008147932): the teacher's shell over the shared
@@ -7,7 +7,7 @@ import type { ShellAccess } from "../../shell/shell-access";
 // session, and the server answers 403 to anyone else.
 
 /** The teacher's home and the path the sign-in returns to. */
-export const TEACHER_HOME = "/nastavnik";
+export const TEACHER_HOME = "/nastavnik/moji-kolegiji";
 
 /** What the teacher's shell shows for one session read. */
 export type TeacherShellView =
@@ -39,5 +39,9 @@ export function currentTeacherItem(pathname: string, items: readonly NavItem[] =
     const inside = path === item.href || path.startsWith(`${item.href}/`);
     if (inside && (best === undefined || item.href.length > best.href.length)) best = item;
   }
+  // NAZ-ULOGE-ADRESE: the home is /nastavnik/moji-kolegiji, no longer the parent of every teacher's page; a page of
+  // the teacher's space under no item of its own still belongs to "Moji kolegiji", as before.
+  const space = homeHref("teacher").replace(/^(\/[^/]+).*$/, "$1");
+  if (best === undefined && (path === space || path.startsWith(`${space}/`))) best = items.find((item) => item.href === homeHref("teacher"));
   return best;
 }

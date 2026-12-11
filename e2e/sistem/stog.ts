@@ -26,13 +26,13 @@ export const serverHealthUrl = 'http://127.0.0.1:4000/api/v1/health';
 /** The host the tests exercise: the shipped package, not src/app. */
 export const shippedHost = 'packages/app';
 
-/** A path of the shipped app, e.g. app('/zadaci') = '/aplikacija/zadaci'. */
+/** A path of the shipped app, e.g. app('/student/moji-zadaci') = '/aplikacija/student/moji-zadaci'. */
 export const app = (path: string) => `${appBase}${path === '/' ? '/' : path}`;
 
 // The synthetic AAI seed fixes the institution and both sign-in destinations.
 export const demoInstitutionSlug = 'demo-fakultet';
-export const demoStudentHome = app(`/fakultet/${demoInstitutionSlug}/zadaci`);
-export const demoTeacherHome = app(`/fakultet/${demoInstitutionSlug}/nastavnik`);
+export const demoStudentHome = app(`/fakultet/${demoInstitutionSlug}/student/moji-zadaci`);
+export const demoTeacherHome = app(`/fakultet/${demoInstitutionSlug}/nastavnik/moji-kolegiji`);
 
 async function checkService(url: string, service: string, checkBody?: (response: Response) => Promise<void>) {
   try {

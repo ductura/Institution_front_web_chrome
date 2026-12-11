@@ -113,7 +113,7 @@ export function WorkspaceTopBarView({
       {/* ED-DIZ (gornja traka, Daniel 9. 12.): the mark and the course line on the left, the title in the middle, every
           control on the right; the view switch sits beside "Predaja rada". */}
       <span className={styles.lead}>
-        <a className={styles.mark} href={appHref(base, "/zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
+        <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
           <DucturaMark className={styles.markIcon} />
         </a>
         {subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
@@ -171,7 +171,7 @@ export function WorkSubmitEntryView({
   return (
     <span className={styles.submit}>
       {/* ED-81 (NF2-P23): like the mark, under the base the app is served under. */}
-      <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja`)}
+      <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`)}
         onClick={openSubmitDialog}
         aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
         {label}

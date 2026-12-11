@@ -33,12 +33,12 @@ test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", as
   });
 
   // Daniel 9. 12.: the entry is on the course page, behind "Više za kolegij".
-  await page.goto("/aplikacija/nastavnik/kolegiji/" + courseId);
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji/" + courseId);
   await page.getByText("Više za kolegij", { exact: true }).click();
   const link = page.getByRole("link", { name: "Prenesi zadatke u drugi kolegij" });
   await link.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp("/nastavnik/kolegiji/" + courseId + "/prijenos$"));
+  await expect(page).toHaveURL(new RegExp("/nastavnik/moji-kolegiji/" + courseId + "/prijenos$"));
   await expect(page.getByRole("heading", { name: "Prijenos zadataka" })).toBeVisible();
   const target = page.getByRole("combobox", { name: "Ciljni kolegij" });
   await expect(target.locator("option", { hasText: "Izvorni kolegij" })).toHaveCount(0);

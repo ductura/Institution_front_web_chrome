@@ -20,7 +20,7 @@ let host: HTMLElement;
 let root: Root;
 beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); signIn.mockReset(); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
-const mount = async () => { await act(async () => { root.render(h(RubricCard, { assignmentId: A, here: "/rad/x" })); }); };
+const mount = async () => { await act(async () => { root.render(h(RubricCard, { assignmentId: A, here: "/student/radni-prostor/x" })); }); };
 
 describe("RubricCard", () => {
   it("lists the criteria in the contract's order with the three levels, and shows no mark, number or grade", async () => {
@@ -53,6 +53,6 @@ describe("RubricCard", () => {
   it("a lost session goes to the sign-in, back to the work", async () => {
     api.mockResolvedValue({ ok: false, status: 401, code: "unauthorized" });
     await mount();
-    expect(signIn).toHaveBeenCalledWith("/rad/x");
+    expect(signIn).toHaveBeenCalledWith("/student/radni-prostor/x");
   });
 });

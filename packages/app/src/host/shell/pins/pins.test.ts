@@ -14,15 +14,15 @@ function memory() {
   };
 }
 
-const pin = (n: number): Pin => ({ href: `/rad/${n}`, label: `Rad ${n}` });
+const pin = (n: number): Pin => ({ href: `/student/radni-prostor/${n}`, label: `Rad ${n}` });
 
 describe("pins", () => {
   it("pins up to five places and unpins one that is pinned", () => {
     let pins: Pin[] = [];
     for (let n = 1; n <= 6; n++) pins = togglePin(pins, pin(n));
-    expect(pins.map((p) => p.href)).toEqual(["/rad/1", "/rad/2", "/rad/3", "/rad/4", "/rad/5"]);
+    expect(pins.map((p) => p.href)).toEqual(["/student/radni-prostor/1", "/student/radni-prostor/2", "/student/radni-prostor/3", "/student/radni-prostor/4", "/student/radni-prostor/5"]);
     expect(pins).toHaveLength(MAX_PINS);
-    expect(togglePin(pins, pin(3)).map((p) => p.href)).toEqual(["/rad/1", "/rad/2", "/rad/4", "/rad/5"]);
+    expect(togglePin(pins, pin(3)).map((p) => p.href)).toEqual(["/student/radni-prostor/1", "/student/radni-prostor/2", "/student/radni-prostor/4", "/student/radni-prostor/5"]);
   });
 
   it("keeps each person's pins apart and reads back what was written", () => {
@@ -62,8 +62,8 @@ describe("pins", () => {
 
   it("ignores what is not a pin and never reads more than five", () => {
     const store = memory();
-    store.setItem("k", JSON.stringify([{ href: "https://zlo.example", label: "x" }, { href: "/rad/1" }, ...[1, 2, 3, 4, 5, 6].map(pin)]));
-    expect(readPins("k", store).map((p) => p.href)).toEqual(["/rad/1", "/rad/2", "/rad/3", "/rad/4", "/rad/5"]);
+    store.setItem("k", JSON.stringify([{ href: "https://zlo.example", label: "x" }, { href: "/student/radni-prostor/1" }, ...[1, 2, 3, 4, 5, 6].map(pin)]));
+    expect(readPins("k", store).map((p) => p.href)).toEqual(["/student/radni-prostor/1", "/student/radni-prostor/2", "/student/radni-prostor/3", "/student/radni-prostor/4", "/student/radni-prostor/5"]);
     store.setItem("k", "{not json");
     expect(readPins("k", store)).toEqual([]);
   });
@@ -79,8 +79,8 @@ describe("pins", () => {
 
   it("moves a pin to a new place and keeps the order when the place is out of range", () => {
     const three = [pin(1), pin(2), pin(3)];
-    expect(movePin(three, 2, 0).map((p) => p.href)).toEqual(["/rad/3", "/rad/1", "/rad/2"]);
-    expect(movePin(three, 0, 1).map((p) => p.href)).toEqual(["/rad/2", "/rad/1", "/rad/3"]);
+    expect(movePin(three, 2, 0).map((p) => p.href)).toEqual(["/student/radni-prostor/3", "/student/radni-prostor/1", "/student/radni-prostor/2"]);
+    expect(movePin(three, 0, 1).map((p) => p.href)).toEqual(["/student/radni-prostor/2", "/student/radni-prostor/1", "/student/radni-prostor/3"]);
     expect(movePin(three, 0, 5)).toEqual(three);
   });
 });

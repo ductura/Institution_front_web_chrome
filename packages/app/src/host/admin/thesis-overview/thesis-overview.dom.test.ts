@@ -117,7 +117,7 @@ describe("Završni i diplomski radovi", () => {
     await mount();
     expect(host!.querySelector("h1")?.textContent).toBe("Nemate pristup ovom prikazu");
     expect(host!.querySelector("a")?.textContent).toBe("Natrag na moj prostor");
-    expect(host!.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/ustanova");
+    expect(host!.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/ustanova/pregled");
     expect(text()).not.toContain("samo administrator");
     expect(host!.querySelector("table")).toBeNull();
     expect(host!.querySelector("[role=alert]")).toBeNull();

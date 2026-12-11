@@ -81,8 +81,8 @@ describe("DAN-294 S-42 view", () => {
   });
 
   it("the older link is a plain link to the given address, only when given", () => {
-    expect(html([row(1, "2026-11-10T13:10:00Z")], "/rad/x/dnevnik-pristupa?stranica=2"))
-      .toContain(`<a class="access-log__more" href="/rad/x/dnevnik-pristupa?stranica=2">${a.older}</a>`);
+    expect(html([row(1, "2026-11-10T13:10:00Z")], "/student/radni-prostor/x/dnevnik-pristupa?stranica=2"))
+      .toContain(`<a class="access-log__more" href="/student/radni-prostor/x/dnevnik-pristupa?stranica=2">${a.older}</a>`);
     expect(html([row(1, "2026-11-10T13:10:00Z")])).not.toContain(a.older);
   });
 
@@ -110,10 +110,10 @@ describe("DAN-294 S-42 view", () => {
   });
 
   it("error: an alert and a retry link", () => {
-    const out = renderToStaticMarkup(createElement(AccessLogUnavailable, { retryHref: "/rad/x/dnevnik-pristupa" }));
+    const out = renderToStaticMarkup(createElement(AccessLogUnavailable, { retryHref: "/student/radni-prostor/x/dnevnik-pristupa" }));
     // Design alignment 27. 11. 2026. (S-42): the shared load alert, the retry link under the frame.
     expect(out).toMatch(new RegExp(`role="alert"[^>]*>${a.unavailable}</p>`));
-    expect(out).toContain(`href="/rad/x/dnevnik-pristupa">${a.retry}</a>`);
+    expect(out).toContain(`href="/student/radni-prostor/x/dnevnik-pristupa">${a.retry}</a>`);
   });
 
   it("headings and labels", () => {

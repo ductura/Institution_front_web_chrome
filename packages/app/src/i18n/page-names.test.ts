@@ -45,10 +45,10 @@ describe("NAZ-ULOGE-NASLOVI: the name of every page for every role", () => {
   });
 
   it("names the pages of a role by that role's own words", () => {
-    expect(pageNameTable(hr).find((r) => r.path === "/zadaci/kolegiji" && r.actor === "student")?.name).toBe("Moji kolegiji");
-    expect(pageNameTable(hr).find((r) => r.path === "/zadaci" && r.actor === "student")?.name).toBe("Moji zadaci");
-    expect(pageNameTable(hr).find((r) => r.path === "/zadaci/kolegiji/[courseId]" && r.actor === "student")?.name).toBe("Moj kolegij");
-    expect(pageNameTable(hr).find((r) => r.path === "/nastavnik/kolegiji/[courseId]" && r.actor === "teacher")?.name).toBe("Kolegij");
+    expect(pageNameTable(hr).find((r) => r.path === "/student/moji-kolegiji" && r.actor === "student")?.name).toBe("Moji kolegiji");
+    expect(pageNameTable(hr).find((r) => r.path === "/student/moji-zadaci" && r.actor === "student")?.name).toBe("Moji zadaci");
+    expect(pageNameTable(hr).find((r) => r.path === "/student/moji-kolegiji/[courseId]" && r.actor === "student")?.name).toBe("Moj kolegij");
+    expect(pageNameTable(hr).find((r) => r.path === "/nastavnik/moji-kolegiji/[courseId]" && r.actor === "teacher")?.name).toBe("Kolegij");
   });
 
   it("keeps a role-specific name only for a route that exists", () => {

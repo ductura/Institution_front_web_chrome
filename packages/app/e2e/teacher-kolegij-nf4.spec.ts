@@ -134,7 +134,7 @@ async function axe(page: Page) {
 
 /** The course page (Daniel 9. 12.); the rest of the course sits behind "Više za kolegij" and is opened by openMore. */
 async function openCourse(page: Page) {
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
 }
 async function openMore(page: Page) {
   await page.getByText("Više za kolegij", { exact: true }).click();
@@ -201,7 +201,7 @@ for (const width of [320, 390, 1280]) {
 
 test("NZ-11: the roster filters by state, orders by surname or by state and counts who has not started", async ({ page }) => {
   await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   await expect(page.getByText(/poredan po prezimenu ili po stanju rada, nikad po brojevima/)).toBeVisible();
   await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
   await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2", "Iva Horvat, Grupa 2", "Luka Zorić, Grupa 2"]);
@@ -289,7 +289,7 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   await expect(roles.getByRole("listitem")).toHaveText([
     /^Nositelj: vodi kolegij/, /^Suradnik: samo čita i komentira/, /^Mentor: prati radove studenata.*Radovi uz mentora$/,
   ]);
-  await expect(roles.getByRole("link", { name: "Radovi uz mentora" })).toHaveAttribute("href", "/aplikacija/nastavnik/mentorstva");
+  await expect(roles.getByRole("link", { name: "Radovi uz mentora" })).toHaveAttribute("href", "/aplikacija/nastavnik/radovi-uz-mentora");
   await expect(roles).toContainText("Nastavnika kojeg nema na popisu dodaje administrator ustanove");
   const member = page.getByRole("checkbox", { name: "Marko Izmišljeni" }).first();
   await member.focus();
@@ -372,7 +372,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
 
-      await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
+      await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
       await setTheme();
       await page.getByLabel("Stanje").selectOption("late");
       await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2"]);

@@ -41,8 +41,8 @@ const IZVOR = /\.(tsx?|css|json)$/;
 
 /** Area folder → the screens it draws, by a path fragment. A folder not listed draws every screen of its role. */
 const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string | null) => boolean; readonly put?: readonly string[] }[] = [
-  { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/zadaci/kolegiji", "/zadaci/radovi", "/upis"] },
-  { prefiks: `${POSTAVE}student/enrol/`, uloga: (r) => r === "student", put: ["/upis"] },
+  { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/student/moji-kolegiji", "/student/moji-radovi", "/student/upis-u-kolegij"] },
+  { prefiks: `${POSTAVE}student/enrol/`, uloga: (r) => r === "student", put: ["/student/upis-u-kolegij"] },
   { prefiks: `${POSTAVE}student/practice-journal/`, uloga: (r) => r === "student", put: ["dnevnik-prakse"] },
   { prefiks: `${POSTAVE}student/access-log/`, uloga: (r) => r === "student", put: ["dnevnik-pristupa"] },
   { prefiks: `${POSTAVE}student/questionnaire/`, uloga: (r) => r === "student", put: ["upitnici"] },
@@ -50,10 +50,10 @@ const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string 
   { prefiks: `${POSTAVE}student/submission`, uloga: (r) => r === "student", put: ["/predaja"] },
   { prefiks: `${POSTAVE}student/work-team/`, uloga: (r) => r === "student", put: ["/tim"] },
   { prefiks: `${POSTAVE}student/mentorship-request/`, uloga: (r) => r === "student", put: ["/mentorstvo"] },
-  { prefiks: `${POSTAVE}student/WorkEditorPage`, uloga: (r) => r === "student", put: ["/rad"] },
-  { prefiks: `${POSTAVE}editor/`, uloga: (r) => r === "student", put: ["/rad"] },
-  { prefiks: `${POSTAVE}slides/`, uloga: (r) => r === "student", put: ["/rad"] },
-  { prefiks: `${POSTAVE}thesis/`, uloga: (r) => r === "student", put: ["/rad"] },
+  { prefiks: `${POSTAVE}student/WorkEditorPage`, uloga: (r) => r === "student", put: ["/student/nastavi-pisati"] },
+  { prefiks: `${POSTAVE}editor/`, uloga: (r) => r === "student", put: ["/student/nastavi-pisati"] },
+  { prefiks: `${POSTAVE}slides/`, uloga: (r) => r === "student", put: ["/student/nastavi-pisati"] },
+  { prefiks: `${POSTAVE}thesis/`, uloga: (r) => r === "student", put: ["/student/nastavi-pisati"] },
   { prefiks: `${POSTAVE}teacher/merlin/`, uloga: (r) => r === "teacher", put: ["/merlin"] },
   { prefiks: `${POSTAVE}teacher/mentorships/`, uloga: (r) => r === "teacher", put: ["/mentorstva"] },
   { prefiks: `${POSTAVE}teacher/practice-journal/`, uloga: (r) => r === "teacher", put: ["dnevnik-prakse"] },

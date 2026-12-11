@@ -35,7 +35,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
     setRead(null);
     void loadN17(port).then((next) => {
       if (!live) return;
-      if (next.kind === "signedOut") goToSignIn(appHref(base, "/nastavnik/zbirni"));
+      if (next.kind === "signedOut") goToSignIn(appHref(base, "/nastavnik/zbirni-pregled"));
       setRead(next);
     });
     return () => { live = false; };
@@ -46,7 +46,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
   const task = (id: string, rest: string) => appHref(base, `/nastavnik/zadatak/${encodeURIComponent(id)}/${rest}`);
   // NZ-2: the overview of one course (from its card) says so and leads back to all courses.
   const scope = read?.kind === "ready" && read.course !== undefined ? (
-    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni")}>{text.allCourses}</a></p>
+    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}</a></p>
   ) : null;
   return (
     <TeacherPage title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}

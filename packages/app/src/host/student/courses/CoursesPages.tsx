@@ -123,7 +123,7 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
   const near = kind === "submitted" ? null : nearTag(due, now);
   const deadline = deadlineTagOf({ submitted: kind === "submitted", dueAt: due, extended: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "", originalDueAt: a.dueAt }, now.getTime());
   const action = ROW_ACTION[kind];
-  const route = kind === "submitted" ? `/rad/${encodeURIComponent(a.id)}/predaja/potvrda` : kind === "notice" ? `/zadatak/${encodeURIComponent(a.id)}` : `/rad/${encodeURIComponent(a.id)}`;
+  const route = kind === "submitted" ? `/student/radni-prostor/${encodeURIComponent(a.id)}/predaja/potvrda` : kind === "notice" ? `/student/zadatak/${encodeURIComponent(a.id)}` : `/student/radni-prostor/${encodeURIComponent(a.id)}`;
   const extended = typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" && kind !== "submitted";
   const work = showWork === true ? workMeta(a) : null;
   const whenId = `kad-${a.id}`;
@@ -144,7 +144,7 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
         <PracticeBadge practice={practiceOf(a)} />
         {extended && extension ? <span>{extensionText(extension, whenHr)}</span> : null}
       </>}
-      tools={kind === "notice" ? null : <PinButton href={`/rad/${encodeURIComponent(a.id)}`} label={a.title} />}
+      tools={kind === "notice" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(a.id)}`} label={a.title} />}
       action={
         <TaskCardLink href={appHref(base, route)} tone={action.primary ? "primary" : "secondary"}
           aria-label={t.openNamed.replace("{action}", action.label).replace("{title}", a.title)} aria-describedby={whenId}>{action.label}</TaskCardLink>
@@ -157,7 +157,7 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
 /** VIZ-UPIS-KODOM: enrolling by code is a fallback, so even in an empty state it is the quiet (ghost) button, never the gold one. */
 export function EnrollLink({ base }: { base: Base }) {
   const router = useRouter();
-  return <Button tone="ghost" onClick={() => router.push(nextPath(base, "/upis"))}>{t.enroll}</Button>;
+  return <Button tone="ghost" onClick={() => router.push(nextPath(base, "/student/upis-u-kolegij"))}>{t.enroll}</Button>;
 }
 
 /**
@@ -190,7 +190,7 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
           {c.assignments.length === 0 ? <span>{messagesHr.student.assignments.noAssignments}</span> : null}
         </>}
         action={
-          <TaskCardLink href={appHref(base, `/zadaci/kolegiji/${encodeURIComponent(c.id)}`)} tone="secondary"
+          <TaskCardLink href={appHref(base, `/student/moji-kolegiji/${encodeURIComponent(c.id)}`)} tone="secondary"
             aria-label={t.openNamed.replace("{action}", t.openCourse).replace("{title}", c.name)}>{t.openCourse}</TaskCardLink>
         }
         time={next === null ? null : timeLeftOf(next.dueAt, now.getTime(), timeLabels)}
@@ -207,7 +207,7 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const groups = shown ? bySemester(read.courses) : null;
   return (
     <Frame title={home.courses} lede={home.coursesLede}>
-      <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
+      <State read={read} retry={retry} here="/student/moji-kolegiji" base={base} />
       {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (

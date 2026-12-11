@@ -134,14 +134,14 @@ export const normalizeCode = cleanCode;
 /** Where a row opens (R-9): an open notice the notice, else the work (a submitted one opens read-only, "Otvori rad"). */
 export function rowRoute(row: Pick<TaskRow, "id" | "kind">): string {
   const id = encodeURIComponent(row.id);
-  if (row.kind === "obavijest") return `/zadatak/${id}`;
-  return `/rad/${id}`;
+  if (row.kind === "obavijest") return `/student/zadatak/${id}`;
+  return `/student/radni-prostor/${id}`;
 }
 
 /** The enrolment page with the code carried over (R-10), or without one. */
 export function enrollRoute(code: string): string {
   const normal = normalizeCode(code);
-  return normal === "" ? "/upis" : `/upis?kod=${encodeURIComponent(normal)}`;
+  return normal === "" ? "/student/upis-u-kolegij" : `/student/upis-u-kolegij?kod=${encodeURIComponent(normal)}`;
 }
 
 /** The button label of a row (btn()): "Otvori rad", "Pročitaj upute" or "Otvori zadatak". */

@@ -26,8 +26,8 @@ describe("notifications state", () => {
     expect(applyMarked(b, "2", "2026-12-01T00:00:00.000Z").items[1]!.readAt).toBe("2026-11-03T10:00:00.000Z");
   });
   it("entries lead where the caller says, carry Croatian text and Zagreb time", () => {
-    const [e] = entriesOf(applyRead(INITIAL, page([n("1", null)])), (item) => `/rad/${item.targetId}`);
-    expect(e).toMatchObject({ href: "/rad/t1", text: "Novi komentar uz rad", read: false });
+    const [e] = entriesOf(applyRead(INITIAL, page([n("1", null)])), (item) => `/student/radni-prostor/${item.targetId}`);
+    expect(e).toMatchObject({ href: "/student/radni-prostor/t1", text: "Novi komentar uz rad", read: false });
     expect(e!.when).toContain("10:14");
   });
 });
@@ -46,7 +46,7 @@ describe("P-2 deadline reminder", () => {
     expect(textOf(n("2", null, "comment_posted"), known)).toBe("Novi komentar uz rad");
   });
   it("shows it in the bell's entries", () => {
-    const [e] = entriesOf(applyRead(INITIAL, page([reminder])), () => "/zadatak/t1", known);
+    const [e] = entriesOf(applyRead(INITIAL, page([reminder])), () => "/student/zadatak/t1", known);
     expect(e!.text.startsWith("Rok za zadatak Esej o izmišljenom gradu: ")).toBe(true);
   });
 });
