@@ -28,6 +28,7 @@ import { TeacherPage, type TeacherRead } from "./teacher/shell/TeacherPage";
 import { CourseQuestionnaires } from "./teacher/questionnaire/Questionnaires";
 import { CourseTeachingTeam } from "./teacher/teaching-team/TeachingTeam";
 import { CourseRhythm } from "./teacher/input-rhythm/mounts";
+import { WeeklyPlan } from "./student/courses/weekly-plan/WeeklyPlan";
 import SignInScreen from "./signin/SignInScreen";
 import { signInViewOf, skipTarget } from "./signin/sign-in-view";
 
@@ -160,6 +161,7 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
             </a></div>}
             <CourseTeachingTeam courseId={c.id} courseName={c.name} />
             <CourseQuestionnaires courseId={course.id} courseName={course.name} />
+            <WeeklyPlan courseId={c.id} role="teacher" assignments={c.assignments.map((a) => ({ id: a.id, title: a.title }))} />
           </>} />}
   </PageFrame>;
 }

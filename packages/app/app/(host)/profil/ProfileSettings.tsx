@@ -11,6 +11,7 @@ import { useHost } from "../../../src/host/context";
 import fields from "../../../src/host/shared/form/form-fields.module.css";
 import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
+import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
 
 /** A fixed instant and number for the preview: the same on every device (21. 11. 2026., 14:05 in Zagreb). */
 const SAMPLE_INSTANT = "2026-11-21T13:05:00Z";
@@ -107,6 +108,9 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
           {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile, not only from the foot. */}
           <p><a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a></p>
         </Card>
+
+        {/* WEB-POSTAVKE-PROFIL: the state and the picture shown at the avatar of the shell. */}
+        <ProfileFaceSettings />
 
         <div id="postavke-obavijesti">
           <Card level={2} title={p.notifications.heading}>
