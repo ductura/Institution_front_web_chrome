@@ -12,6 +12,7 @@ import fields from "../../../src/host/shared/form/form-fields.module.css";
 import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
+import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
 
 /** A fixed instant and number for the preview: the same on every device (21. 11. 2026., 14:05 in Zagreb). */
 const SAMPLE_INSTANT = "2026-11-21T13:05:00Z";
@@ -101,6 +102,9 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
             { id: "number", label: p.format.number, value: formatNumber(SAMPLE_NUMBER, locale) },
           ]} />
         </Card>
+
+        {/* STU-POSTAVKE-PRIKAZA: text size, theme, motion, contrast and spacing, kept in this browser. */}
+        <DisplaySettings />
 
         <Card level={2} title={p.name.heading}>
           <KeyValueList items={[{ id: "name", label: p.name.label, value: name === undefined ? app.host.loading : name ?? p.name.none }]} />

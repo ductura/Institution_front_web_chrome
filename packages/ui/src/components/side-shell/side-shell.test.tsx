@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { uiMessagesEn, uiMessagesHr } from "../../i18n/catalogue";
+import { browserStorage, DEFAULT_DISPLAY, saveDisplay } from "../../theme/display";
 import { SideShell, initialsOf, type SideShellProps } from "./SideShell";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -222,6 +223,28 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
       expect(shell().style.getPropertyValue("--page-scale")).toBe("1");
       expect(document.documentElement.style.getPropertyValue("--page-scale")).toBe("");
     } finally {
+      Object.assign(window, { innerWidth: size.w, innerHeight: size.h });
+    }
+  });
+
+  it("multiplies the window scale by the kept text size, and follows a change at once (STU-POSTAVKE-PRIKAZA)", () => {
+    const size = { w: window.innerWidth, h: window.innerHeight };
+    Object.assign(window, { innerWidth: 2560, innerHeight: 1160 });
+    localStorage.setItem("ductura.display.v1", JSON.stringify({ textSize: "115", contrast: "more" }));
+    try {
+      wide = true;
+      mount();
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("2.3");
+      expect(document.documentElement.getAttribute("data-display-contrast")).toBe("more");
+      act(() => saveDisplay({ ...DEFAULT_DISPLAY, textSize: "130" }, browserStorage));
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("2.6");
+      expect(document.documentElement.hasAttribute("data-display-contrast")).toBe(false);
+      act(() => root?.unmount());
+      host.remove();
+      mount({ fixedScale: true });
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("1");
+    } finally {
+      localStorage.removeItem("ductura.display.v1");
       Object.assign(window, { innerWidth: size.w, innerHeight: size.h });
     }
   });

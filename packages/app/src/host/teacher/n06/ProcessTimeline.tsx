@@ -5,6 +5,7 @@
 // "Ta sesija" panel with arrows to step through, and the share of the work as its "Nastanak teksta". Measures per
 // D-317: a fact, not a verdict. With the rhythm off, neither pauses nor rhythm are shown.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { reducedMotion } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { readOrigin } from "../../student/work/origin/read";
@@ -25,7 +26,7 @@ function Count({ n }: { n: number }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const node = ref.current;
-    if (node === null || n <= 0 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (node === null || n <= 0 || reducedMotion()) return;
     let frame = 0;
     const t0 = performance.now();
     const step = (now: number) => {
