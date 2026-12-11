@@ -33,7 +33,7 @@ export const infrastructureMessages = {
     mainDatabase: "Glavna baza",
     logsDatabase: "Baza zapisa",
     legalDatabase: "Baza pravnih zapisa",
-    storage: "Pohrana datoteka",
+    storage: "Spremište datoteka",
     signing: "Potpisivanje",
     queue: "Red poslova",
   },
