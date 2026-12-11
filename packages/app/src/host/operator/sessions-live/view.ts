@@ -18,6 +18,44 @@ export function roleCounts(data: LiveSessionsData): RoleCount[] {
   }));
 }
 
+export type SessionTile = { readonly id: string; readonly title: string; readonly value: number; readonly detail?: string };
+
+const percent = new Intl.NumberFormat("hr-HR", { style: "percent", maximumFractionDigits: 0 });
+const count = (data: LiveSessionsData, role: LiveRole) => roleCounts(data).find((entry) => entry.role === role)?.sessions ?? 0;
+const shareOf = (part: number, total: number) => (total > 0 ? t.share.replace("{share}", percent.format(part / total)) : undefined);
+
+/**
+ * OP-EKRAN-SESIJE: the headline row. The whole scope, then the three roles a faculty has most of; the
+ * rest (mentor, network engineer, no role) stand in the bars under it, so every session is counted once.
+ */
+export function sessionTiles(scope: Scope, data: LiveSessionsData): SessionTile[] {
+  const institutions = data.byInstitution.length;
+  const tile = (role: LiveRole, title: string): SessionTile => {
+    const value = count(data, role);
+    const detail = shareOf(value, data.total);
+    return detail === undefined ? { id: role, title, value } : { id: role, title, value, detail };
+  };
+  return [
+    scope === "all" && institutions > 0
+      ? { id: "total", title: t.total, value: data.total, detail: t.institutions.replace("{count}", String(institutions)) }
+      : { id: "total", title: t.total, value: data.total },
+    tile("student", t.tiles.student),
+    tile("teacher", t.tiles.teacher),
+    tile("institution_admin", t.tiles.institution_admin),
+  ];
+}
+
+/** The bars by role, every role in the server's order, with the short names that fit under a bar. */
+export function roleBars(data: LiveSessionsData): { id: string; label: string; value: number }[] {
+  return roleCounts(data).map((entry) => ({ id: entry.role, label: t.barLabels[entry.role], value: entry.sessions }));
+}
+
+/** The capsule's choices: all, then only the roles with a live session (and the one chosen, should it have none now). */
+export function roleChoices(data: LiveSessionsData, chosen: LiveRole | typeof ALL): { value: string; label: string }[] {
+  const present = roleCounts(data).filter((entry) => entry.sessions > 0 || entry.role === chosen);
+  return [{ value: ALL, label: t.allRoles }, ...present.map((entry) => ({ value: entry.role, label: t.barLabels[entry.role] }))];
+}
+
 /**
  * The institution filter. The operator chooses among the institutions with a live session. The
  * administrator's is locked to their own institution: the server answers for no other, and the page

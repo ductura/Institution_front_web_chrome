@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { answer, INSTITUTION_A, INSTITUTION_B, session } from "./fixtures";
 import { liveSessionsMessages as t } from "./messages.hr";
 import { readLiveSessions, scopeOf, withinScope } from "./read";
-import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, durationText, roleCounts, sessionRows, visibleSessions } from "./view";
+import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, durationText, roleBars, roleChoices, roleCounts, sessionRows, sessionTiles, visibleSessions } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const mixed = [session(1, "student"), session(2, "student", INSTITUTION_B), session(3, "teacher"), session(4, "network_engineer", INSTITUTION_B)];
@@ -24,6 +24,38 @@ describe("brojke po ulozi", () => {
   it("uloga koje nema u odgovoru broji se kao 0", () => {
     const data = answer([], { byRole: [{ role: "student", sessions: 3 }] });
     expect(roleCounts(data).map((c) => c.sessions)).toEqual([0, 0, 0, 0, 3, 0]);
+  });
+});
+
+describe("pločice, stupci i kapsula", () => {
+  const data = answer([session(1, "student")], { total: 50, byRole: [
+    { role: "institution_admin", sessions: 2 }, { role: "network_engineer", sessions: 0 }, { role: "mentor", sessions: 3 },
+    { role: "teacher", sessions: 5 }, { role: "student", sessions: 40 }, { role: "none", sessions: 0 },
+  ], byInstitution: [{ institutionId: INSTITUTION_A, sessions: 30 }, { institutionId: INSTITUTION_B, sessions: 20 }] });
+
+  it("pločice: ukupno s brojem ustanova za operatera, zatim studenti, nastavnici i administratori s udjelom", () => {
+    const tiles = sessionTiles("all", data);
+    expect(tiles.map((tile) => [tile.id, tile.value])).toEqual([["total", 50], ["student", 40], ["teacher", 5], ["institution_admin", 2]]);
+    expect(tiles[0]!.detail).toBe(t.institutions.replace("{count}", "2"));
+    expect(tiles[1]!.detail).toContain("80");
+    expect(sessionTiles("institution", data)[0]!.detail).toBeUndefined();
+  });
+
+  it("bez sesija pločice nemaju udio", () => {
+    const empty = answer([], { total: 0, byRole: [] });
+    expect(sessionTiles("all", empty).every((tile) => tile.detail === undefined)).toBe(true);
+  });
+
+  it("stupci: svih šest uloga, i one s nulom", () => {
+    expect(roleBars(data).map((bar) => [bar.id, bar.value])).toEqual([
+      ["institution_admin", 2], ["network_engineer", 0], ["mentor", 3], ["teacher", 5], ["student", 40], ["none", 0],
+    ]);
+    expect(roleBars(data)[4]!.label).toBe(t.barLabels.student);
+  });
+
+  it("kapsula: sve, pa samo uloge sa sesijom, i odabrana uloga koja je ostala bez sesija", () => {
+    expect(roleChoices(data, ALL).map((choice) => choice.value)).toEqual([ALL, "institution_admin", "mentor", "teacher", "student"]);
+    expect(roleChoices(data, "none").map((choice) => choice.value)).toContain("none");
   });
 });
 
