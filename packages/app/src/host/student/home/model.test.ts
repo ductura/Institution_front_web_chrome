@@ -63,7 +63,7 @@ describe("deadline tag", () => {
 
 describe("routes and code", () => {
   it("opens a row as the prototype's R-9", () => {
-    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/rad/a%2F1");
+    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/rad/a%2F1/predaja/potvrda");
     expect(rowRoute({ id: "a1", kind: "obavijest" })).toBe("/zadatak/a1");
     expect(rowRoute({ id: "a1", kind: "rad" })).toBe("/rad/a1");
     expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/rad/a1");
