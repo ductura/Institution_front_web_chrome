@@ -36,9 +36,11 @@ export function Gauge({ title, percent, display, detail, none, tone, state, leve
   return (
     <figure className={styles.figure} data-tone={known ? tone : undefined}>
       <figcaption><Title id={id} className={styles.title}>{title}</Title></figcaption>
-      <div className={styles.gauge} role="meter" aria-labelledby={id} aria-valuemin={0} aria-valuemax={100}
-        aria-valuenow={known ? Math.round(value) : undefined} aria-valuetext={[text, known ? state : undefined, known ? detail : undefined].filter(Boolean).join(", ")}>
-        <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
+      <div className={styles.gauge} aria-labelledby={id} {...(known
+        ? { role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(value), "aria-valuetext": [text, state, detail].filter(Boolean).join(", ") }
+        : { role: "group" })}>
+        {/* A meter must have a value; with none the gauge is a named group and the drawing says so in words. */}
+        <svg viewBox={`0 0 ${W} ${H}`} focusable="false" {...(known ? { "aria-hidden": true } : { role: "img", "aria-label": text })}>
           <path className={styles.gaugeTrack} d={gaugeArc(1, W / 2, 100, R)} />
           {known && value > 0 ? <path className={styles.gaugeValue} d={gaugeArc(value / 100, W / 2, 100, R)} /> : null}
           <text className={styles.gaugeText} x={W / 2} y={96} textAnchor="middle">{text}</text>
