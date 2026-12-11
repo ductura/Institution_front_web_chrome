@@ -98326,5 +98326,424 @@
         "unavailable"
       ]
     }
+  },
+  "institution.admin-year-opening-preview.post": {
+    "path": "/api/v1/institution/admin/year-openings/preview",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "academicYear"
+      ],
+      "properties": {
+        "academicYear": {
+          "pattern": "^[0-9]{4}/[0-9]{4}(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the overview of differences",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "academicYear",
+                "sourceYear",
+                "courses",
+                "settings"
+              ],
+              "properties": {
+                "academicYear": {
+                  "pattern": "^[0-9]{4}/[0-9]{4}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "sourceYear": {
+                  "pattern": "^[0-9]{4}/[0-9]{4}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "courses": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "sourceCourseId",
+                      "name",
+                      "aiPolicy",
+                      "holderId",
+                      "groups",
+                      "action",
+                      "courseId"
+                    ],
+                    "properties": {
+                      "sourceCourseId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "aiPolicy": {
+                        "anyOf": [
+                          {
+                            "const": "prohibited",
+                            "type": "string"
+                          },
+                          {
+                            "const": "partially_allowed",
+                            "type": "string"
+                          },
+                          {
+                            "const": "encouraged",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "holderId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "groups": {
+                        "maxItems": 200,
+                        "type": "array",
+                        "items": {
+                          "minLength": 1,
+                          "maxLength": 200,
+                          "type": "string"
+                        }
+                      },
+                      "action": {
+                        "anyOf": [
+                          {
+                            "const": "create",
+                            "type": "string"
+                          },
+                          {
+                            "const": "exists",
+                            "type": "string"
+                          },
+                          {
+                            "const": "same_name",
+                            "type": "string"
+                          },
+                          {
+                            "const": "no_holder",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "courseId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "settings": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "facultyRules",
+                    "milestoneTemplate",
+                    "workTemplates"
+                  ],
+                  "properties": {
+                    "facultyRules": {
+                      "maxItems": 7,
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "workType",
+                          "version"
+                        ],
+                        "properties": {
+                          "workType": {
+                            "anyOf": [
+                              {
+                                "const": "short_paper",
+                                "type": "string"
+                              },
+                              {
+                                "const": "essay",
+                                "type": "string"
+                              },
+                              {
+                                "const": "seminar_paper",
+                                "type": "string"
+                              },
+                              {
+                                "const": "bachelor_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "master_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "specialist_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "doctoral_thesis",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "milestoneTemplate": {
+                      "anyOf": [
+                        {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "workTemplates": {
+                      "maxItems": 7,
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "workType",
+                          "version"
+                        ],
+                        "properties": {
+                          "workType": {
+                            "anyOf": [
+                              {
+                                "const": "short_paper",
+                                "type": "string"
+                              },
+                              {
+                                "const": "essay",
+                                "type": "string"
+                              },
+                              {
+                                "const": "seminar_paper",
+                                "type": "string"
+                              },
+                              {
+                                "const": "bachelor_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "master_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "specialist_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "doctoral_thesis",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "version": {
+                            "minimum": 1,
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.admin-year-openings.post": {
+    "path": "/api/v1/institution/admin/year-openings",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "academicYear",
+        "sourceCourseIds"
+      ],
+      "properties": {
+        "academicYear": {
+          "pattern": "^[0-9]{4}/[0-9]{4}(?![\\s\\S])",
+          "type": "string"
+        },
+        "sourceCourseIds": {
+          "minItems": 1,
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "each chosen course of the year before with its course in the new year",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "academicYear",
+                "courses"
+              ],
+              "properties": {
+                "academicYear": {
+                  "pattern": "^[0-9]{4}/[0-9]{4}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "courses": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "sourceCourseId",
+                      "courseId"
+                    ],
+                    "properties": {
+                      "sourceCourseId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "courseId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
