@@ -89,7 +89,7 @@ export function SlidesReview({ documentId, path, revisions, more, below }: {
   const at = ordered.findIndex((r) => r.revision === shown);
   const options = revisions.map((r) => ({ value: String(r.revision), label: revisionLabel(r) }));
   const retry = () => setAttempt((n) => n + 1);
-  const home = appHref(base, "/nastavnik");
+  const home = appHref(base, "/nastavnik/moji-kolegiji");
 
   const pick = (revision: number) => { setShown(revision); setSlideIndex(0); };
   const doc: SlidesDocument | null = main !== "loading" && main.kind === "ready" ? main.document : null;

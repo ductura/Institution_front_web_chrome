@@ -15,7 +15,7 @@ const home = messagesHr.student.home;
 /** S01 "Vaš studentski prostor" on /zadaci, or S02 "Moji kolegiji" on /zadaci/kolegiji. */
 export type StudentView = "home" | "courses";
 
-const PATH: Record<StudentView, string> = { home: "/zadaci", courses: "/zadaci/kolegiji" };
+const PATH: Record<StudentView, string> = { home: "/student/moji-zadaci", courses: "/student/moji-kolegiji" };
 
 /**
  * DAN-344, Archivum S01 and S02: the page heading and one of the read's
@@ -36,7 +36,7 @@ export default function StudentHome({ read, enroll, signIn, view = "home", assig
    */
   signIn: (returnTo: string) => string;
   view?: StudentView;
-  /** WEB-09: where an assignment opens on this host; MyAssignments keeps `/rad?zadatak=` by default. */
+  /** WEB-09: where an assignment opens on this host; MyAssignments keeps `/student/nastavi-pisati?zadatak=` by default. */
   assignmentHref?: AssignmentHref;
   /** WEB-1402: the host's action on each assignment card ("Započni rad"); none by default. */
   assignmentAction?: AssignmentAction;
@@ -56,7 +56,7 @@ export default function StudentHome({ read, enroll, signIn, view = "home", assig
       h("div", null,
         h("h1", { className: styles.title }, courses ? home.courses : home.heading),
         ready ? h("p", { className: styles.lede }, courses ? home.coursesLede : home.lede) : null),
-      !courses && ready && read.courses.length > 0 ? h("a", { className: styles.enroll, href: "/upis" },
+      !courses && ready && read.courses.length > 0 ? h("a", { className: styles.enroll, href: "/student/upis-u-kolegij" },
         h("span", { "aria-hidden": "true", className: styles.plus }, "+"), t.enroll) : null),
     body(read, enroll, signIn, view, assignmentHref, assignmentAction));
 }

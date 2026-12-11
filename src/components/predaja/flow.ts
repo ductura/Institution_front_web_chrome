@@ -21,7 +21,7 @@ export const DECLARED_PARAM = "izjava";
  * paths the plan gives the next steps, which branch from this one.
  */
 export function stepHref(assignmentId: string, step: Step, declaredFor?: string): string {
-  const base = `/rad/${encodeURIComponent(assignmentId)}`;
+  const base = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
   if (step === "tekst") return base;
   const href = `${base}/predaja/${step}`;
   return declaredFor === undefined ? href : `${href}?${DECLARED_PARAM}=${encodeURIComponent(declaredFor)}`;

@@ -17,7 +17,7 @@ import { HostContext, type HostValue } from "../../context";
 import { CoursePage } from "./CoursePage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/zadaci/kolegiji/x" }, role: "student" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/student/moji-kolegiji/x" }, role: "student" } as unknown as HostValue;
 const ID = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const T1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
 const T2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
@@ -93,10 +93,10 @@ describe("Stranica kolegija", () => {
     expect(first?.querySelector(".visually-hidden")?.textContent).toBe("7. tjedan, 13. 11.");
     expect(first?.querySelector('[aria-hidden="true"]:not(.visually-hidden) + .visually-hidden')?.previousElementSibling?.textContent).toBe("7. tjedan");
     expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
-    expect(host.querySelector(`a[href="/aplikacija/rad/${T1}"]`)).not.toBeNull();
-    expect(host.querySelector(`a[href="/aplikacija/rad/${T2}/predaja/potvrda"]`)).not.toBeNull();
+    expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).not.toBeNull();
+    expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T2}/predaja/potvrda"]`)).not.toBeNull();
     expect(host.querySelector('a[href="https://merlin.example.invalid/kolegij"]')?.textContent).toBe("Merlin");
-    expect(host.querySelector('a[href="/aplikacija/zadaci/kolegiji"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/aplikacija/student/moji-kolegiji"]')).not.toBeNull();
     // DIZ-KARTICE-KOLEGIJI: no style attribute; the only one jsdom shows is the task card's bar, set through the CSSOM.
     expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style")).filter((s) => !/^--left: [\d.]+;$/u.test(s ?? ""))).toEqual([]);
     expect(await violations(host)).toEqual([]);
@@ -139,7 +139,7 @@ describe("Stranica kolegija", () => {
   it("says a course that is not the caller's in one way, with the way back", async () => {
     const host = await page({ ok: false, status: 404 });
     expect(host.textContent).toContain("Ovaj kolegij nije na Vašem popisu.");
-    expect(host.querySelector('a[href="/aplikacija/zadaci/kolegiji"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/aplikacija/student/moji-kolegiji"]')).not.toBeNull();
     expect(await violations(host)).toEqual([]);
   });
 

@@ -347,7 +347,7 @@ describe("NF-N-OBAV-WEB: a teacher's bell", () => {
     for (const line of ["Student je predao rad", "Stigla je dorada", "Novi zahtjev za mentorstvo"]) expect(text).toContain(line);
     const hrefs = [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain(`/aplikacija/nastavnik/zadatak/${TARGET}/predaje`);
-    expect(hrefs).toContain("/aplikacija/nastavnik/mentorstva");
+    expect(hrefs).toContain("/aplikacija/nastavnik/radovi-uz-mentora");
     expect(text).not.toContain(STUDENT);
   });
   it("skips an unknown kind without any error line", async () => {
@@ -388,7 +388,7 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the bell", () => {
     const read: string[] = [];
     await mount(transport(read));
     const link = [...document.querySelectorAll("a")].find((a) => a.textContent?.includes("Nova obavijest kolegija"))!;
-    expect(link.getAttribute("href")).toBe(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+    expect(link.getAttribute("href")).toBe(`/aplikacija/student/moji-kolegiji/${COURSE}`);
     act(() => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     await flush();
     expect(read).toEqual([line.id]);

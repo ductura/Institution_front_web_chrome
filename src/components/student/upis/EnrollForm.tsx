@@ -100,7 +100,7 @@ export default function EnrollForm({ signInHref, navigate }: {
         actions={
           <>
             <Button tone="quiet" onClick={again}>{e.empty.close}</Button>
-            <Button onClick={() => go("/zadaci")}>{e.empty.assignments}</Button>
+            <Button onClick={() => go("/student/moji-zadaci")}>{e.empty.assignments}</Button>
           </>
         }
       >

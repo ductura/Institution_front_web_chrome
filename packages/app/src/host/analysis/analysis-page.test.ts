@@ -61,18 +61,27 @@ describe("koraci", () => {
 
 describe("ruta je montirana", () => {
   it("ima zapis u PAGES i Next stranicu u app/(host)", () => {
-    const page = PAGES.find((p) => p.path === "/analiza");
-    expect(page?.label).toBe("Statistička analiza");
-    expect(page?.roles).toEqual(["teacher", "student"]);
-    expect(page?.public).toBeUndefined();
-    expect(existsSync(join(__dirname, "../../../app/(host)/analiza/page.tsx"))).toBe(true);
+    // NAZ-ULOGE-ADRESE: each role has its own address of the page.
+    for (const [path, role] of [["/student/statisticka-analiza", "student"], ["/nastavnik/statisticka-analiza", "teacher"]] as const) {
+      const page = PAGES.find((p) => p.path === path);
+      expect(page?.label).toBe("Statistička analiza");
+      expect(page?.roles).toEqual([role]);
+      expect(page?.public).toBeUndefined();
+    }
+    expect(existsSync(join(__dirname, "../../../app/(host)/nastavnik/statisticka-analiza/page.tsx"))).toBe(true);
+    expect(existsSync(join(__dirname, "../../../app/(host)/student/statisticka-analiza/page.tsx"))).toBe(true);
   });
 
   it("bez sesije vodi na prijavu, administrator ide na svoj početak, nastavnik i student otvaraju", () => {
-    expect(resolve("/analiza", null)).toEqual({ kind: "redirect", to: "/" });
-    expect(resolve("/analiza", "admin").kind).toBe("redirect");
-    expect(resolve("/analiza", "teacher").kind).toBe("page");
-    expect(resolve("/analiza", "student").kind).toBe("page");
+    expect(resolve("/student/statisticka-analiza", null)).toEqual({ kind: "redirect", to: "/" });
+    expect(resolve("/student/statisticka-analiza", "admin").kind).toBe("redirect");
+    expect(resolve("/nastavnik/statisticka-analiza", "admin").kind).toBe("redirect");
+    expect(resolve("/nastavnik/statisticka-analiza", "teacher").kind).toBe("page");
+    expect(resolve("/student/statisticka-analiza", "student").kind).toBe("page");
+    expect(resolve("/student/statisticka-analiza", "teacher").kind).toBe("redirect");
+    expect(resolve("/nastavnik/statisticka-analiza", "student").kind).toBe("redirect");
+    // The old address leads each role to its own.
+    expect(resolve("/analiza", "student")).toEqual({ kind: "redirect", to: "/student/statisticka-analiza" });
   });
 });
 

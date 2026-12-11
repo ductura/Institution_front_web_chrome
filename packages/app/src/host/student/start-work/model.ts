@@ -16,18 +16,18 @@ export type Step =
   | { readonly kind: "note"; readonly text: string };
 
 /** The card the student started from: where the no-access screen leads back to. */
-export const CARD_ROUTE = "/zadaci";
+export const CARD_ROUTE = "/student/moji-zadaci";
 
 export function stepFor(outcome: StartOutcome, assignmentId: string): Step {
   switch (outcome.kind) {
     case "zapocet":
-      return { kind: "open", route: `/rad/${encodeURIComponent(outcome.work.assignmentId)}`, work: outcome.work };
+      return { kind: "open", route: `/student/radni-prostor/${encodeURIComponent(outcome.work.assignmentId)}`, work: outcome.work };
     case "bez-pristupa":
       return { kind: "leave", route: noAccessRoute(outcome.access, CARD_ROUTE) };
     case "nije-pronaden":
       return { kind: "leave", route: noAccessRoute("denied", CARD_ROUTE) };
     case "prvo-obavijest":
-      return { kind: "leave", route: `/zadatak/${encodeURIComponent(assignmentId)}` };
+      return { kind: "leave", route: `/student/zadatak/${encodeURIComponent(assignmentId)}` };
     default:
       return { kind: "note", text: t.unknown };
   }

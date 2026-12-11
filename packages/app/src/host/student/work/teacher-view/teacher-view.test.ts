@@ -19,8 +19,8 @@ describe("F4-EDI-R14 Kako vidi nastavnik", () => {
     expect(rowsOf(editorWorkRead(ID, assignments, { ok: false, status: 0 }))).toBeNull();
   });
   it("the route exists for the student only", () => {
-    expect(resolve(`/rad/${ID}/nastavnik`, "student")).toMatchObject({ kind: "page", page: { label: "Kako vidi nastavnik" } });
-    expect(resolve(`/rad/${ID}/nastavnik`, "teacher")).not.toMatchObject({ kind: "page" });
+    expect(resolve(`/student/radni-prostor/${ID}/kako-vidi-nastavnik`, "student")).toMatchObject({ kind: "page", page: { label: "Kako vidi nastavnik" } });
+    expect(resolve(`/student/radni-prostor/${ID}/kako-vidi-nastavnik`, "teacher")).not.toMatchObject({ kind: "page" });
   });
 
   it("finds the text document for the requested assignment in the student's works", () => {

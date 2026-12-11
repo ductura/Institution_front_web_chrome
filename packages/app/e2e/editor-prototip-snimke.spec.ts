@@ -37,7 +37,7 @@ async function openApp(page: Page) {
     key: `ductura.editor.left.thread:${T1}`,
     question: "Redovito čitanje naglas u prvim razredima povezano je s većim rječnikom djece, ali izvori se razlikuju u tome koliko i zašto.",
   });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await caretInFirstParagraph(page, "app");

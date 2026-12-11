@@ -50,10 +50,17 @@ describe("StudentOfflineBanner", () => {
 
 describe("offlineOwnFrame", () => {
   it("is true for the submission's steps", () => {
-    for (const step of ["", "/pregled", "/izjava", "/slanje", "/potvrda"]) expect(offlineOwnFrame(`/rad/a1/predaja${step}`)).toBe(true);
+    for (const step of ["", "/pregled", "/izjava", "/slanje", "/potvrda"]) expect(offlineOwnFrame(`/student/radni-prostor/a1/predaja${step}`)).toBe(true);
   });
 
   it("is false for the workspace, which has the editor's own note, and for other pages", () => {
-    for (const route of ["/rad/a1", "/rad/a1/nastavnik", "/zadaci", "/rad", "/nastavnik/rad/a1/predaja"]) expect(offlineOwnFrame(route)).toBe(false);
+    for (const route of [
+      "/student/radni-prostor/a1",
+      "/student/radni-prostor/a1/kako-vidi-nastavnik",
+      "/student/moji-zadaci",
+      "/student/nastavi-pisati",
+      "/nastavnik/rad/a1/predaja",
+      "/rad/a1/predaja",
+    ]) expect(offlineOwnFrame(route)).toBe(false);
   });
 });

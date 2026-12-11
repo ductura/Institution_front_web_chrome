@@ -22,10 +22,10 @@ export function OfflineBanner({ body = workText.offlineBody }: { body?: string }
 
 /**
  * STU-BEZ-MREZE: of the student's pages that draw their own frame, the submission's steps carry the shell's
- * offline note; the workspace (/rad/<id> and its teacher's view) already shows the editor's own.
+ * offline note; the workspace (/student/radni-prostor/<id> and its teacher's view) already shows the editor's own.
  */
 export function offlineOwnFrame(route: string): boolean {
-  return /^\/rad\/[^/]+\/predaja(\/|$)/.test(route);
+  return /^\/student\/radni-prostor\/[^/]+\/predaja(\/|$)/.test(route);
 }
 
 /** STU-BEZ-MREZE: the note on the student's pages outside the editor (the shell and the submission's steps). */

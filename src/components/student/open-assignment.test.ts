@@ -51,8 +51,8 @@ describe("FE-D4 open assignment after enrollment", () => {
   });
 
   it("keeps the course id inside one path segment", () => {
-    expect(courseHref(COURSE)).toBe(`/upis/kolegij/${COURSE}`);
-    expect(courseHref("../api/x?y")).toBe("/upis/kolegij/..%2Fapi%2Fx%3Fy");
+    expect(courseHref(COURSE)).toBe(`/student/upis-u-kolegij/${COURSE}`);
+    expect(courseHref("../api/x?y")).toBe("/student/upis-u-kolegij/..%2Fapi%2Fx%3Fy");
   });
 
   it("does not contact the DB without a valid session or a well-formed course id", async () => {

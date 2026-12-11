@@ -11,7 +11,7 @@ import { assignmentMilestonesMessages as t } from "./messages.hr";
 import type { Call } from "./port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 const A = "6f1d3c52-8c1a-4b7e-9d2f-0a1b2c3d4e5f";
 const M1 = "7f1d3c52-8c1a-4b7e-9d2f-0a1b2c3d4e51";
 const M2 = "7f1d3c52-8c1a-4b7e-9d2f-0a1b2c3d4e52";

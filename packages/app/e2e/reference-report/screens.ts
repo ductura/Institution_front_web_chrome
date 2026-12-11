@@ -27,19 +27,19 @@ export type ReportScreen = {
 
 export const SCREENS: readonly ReportScreen[] = [
   {
-    id: "S-02", route: "/zadaci", role: "student", heading: "Vaš studentski prostor", content: "Izmišljeni zadatak 1",
+    id: "S-02", route: "/student/moji-zadaci", role: "student", heading: "Vaš studentski prostor", content: "Izmišljeni zadatak 1",
     reference: "m2-student-reference/snimke/pocetna-kolegiji",
   },
   {
-    id: "S-03", route: "/zadaci/kolegiji", role: "student", heading: "Moji kolegiji", content: "Izmišljeni zadatak 1",
+    id: "S-03", route: "/student/moji-kolegiji", role: "student", heading: "Moji kolegiji", content: "Izmišljeni zadatak 1",
     reference: "m2-student-reference/snimke/pocetna-kolegiji",
   },
   {
-    id: "N-01", route: "/nastavnik", role: "teacher", heading: "Moji kolegiji", content: "Izmišljeni kolegij nastavnika",
+    id: "N-01", route: "/nastavnik/moji-kolegiji", role: "teacher", heading: "Moji kolegiji", content: "Izmišljeni kolegij nastavnika",
     reference: "m2-nastavnik-reference/snimke/n01",
   },
   {
-    id: "N-16", route: "/nastavnik/mentorstva", role: "teacher", heading: "Radovi uz mentora", content: "Izmišljeni diplomski rad",
+    id: "N-16", route: "/nastavnik/radovi-uz-mentora", role: "teacher", heading: "Radovi uz mentora", content: "Izmišljeni diplomski rad",
     reference: "m2-nastavnik-reference/snimke/n04-n16",
   },
 ];

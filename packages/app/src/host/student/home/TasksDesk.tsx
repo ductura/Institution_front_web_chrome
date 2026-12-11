@@ -148,7 +148,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         )}
-        {row.kind === "obavijest" ? null : <PinButton href={`/rad/${encodeURIComponent(row.id)}`} label={row.title} />}
+        {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
       </span>
       {/* The one link with the time left under it, centred (Daniel 4. 12.). */}
       <span className={styles.actions}>

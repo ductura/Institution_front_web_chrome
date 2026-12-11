@@ -22,9 +22,9 @@ import { stemHr as t } from "./messages.hr";
 
 export type LatexMenuItem = { readonly id: "latex"; readonly label: string; readonly disabled: boolean; readonly hint?: string };
 
-/** The work page's assignment id, from the address (the toolbar is not given it); null outside `/rad/<id>`. */
+/** The work page's assignment id, from the address (the toolbar is not given it); null outside `/student/radni-prostor/<id>`. */
 export function assignmentIdFromPath(pathname: string): string | null {
-  const match = /^(?:\/aplikacija)?\/rad\/([^/]+)\/?$/u.exec(pathname);
+  const match = /^(?:\/aplikacija)?\/student\/radni-prostor\/([^/]+)\/?$/u.exec(pathname);
   return match?.[1] ?? null;
 }
 

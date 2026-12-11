@@ -85,7 +85,7 @@ describe("links and lines", () => {
     expect(itemHref(item({ kind: "consultation" }))).toBe(`/nastavnik/zadatak/${A1}/predaje`);
     expect(itemHref(item({ kind: "extension" }))).toBe(`/nastavnik/zadatak/${A1}/produljenje`);
     expect(itemHref(item({ kind: "late_exception" }))).toBe(`/nastavnik/zadatak/${A1}/produljenje`);
-    expect(itemHref(item({ kind: "mentorship_milestone" }))).toBe("/nastavnik/mentorstva");
+    expect(itemHref(item({ kind: "mentorship_milestone" }))).toBe("/nastavnik/radovi-uz-mentora");
   });
   it("writes the kind, the course, the state and the label", () => {
     expect(metaText(item({}))).toBe("Rok zadatka, Izmišljeni kolegij");

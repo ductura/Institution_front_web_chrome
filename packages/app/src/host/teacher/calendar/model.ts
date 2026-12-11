@@ -108,7 +108,7 @@ export function itemHref(item: CalendarItem): string {
       return `${assignment}/produljenje`;
     case "mentorship_due":
     case "mentorship_milestone":
-      return "/nastavnik/mentorstva";
+      return "/nastavnik/radovi-uz-mentora";
     default:
       return `${assignment}/predaje`;
   }

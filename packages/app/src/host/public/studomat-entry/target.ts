@@ -29,5 +29,5 @@ export function studomatTarget({ session, role, query }: { session: boolean; rol
 
 /** The app route a target leads to (without the base); sign-in is left to the login route of the server. */
 export function enrollRoute(courseId: string): string {
-  return `/upis/kolegij/${courseId}`;
+  return `/student/upis-u-kolegij/${courseId}`;
 }

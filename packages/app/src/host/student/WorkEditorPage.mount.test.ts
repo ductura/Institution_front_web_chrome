@@ -130,7 +130,7 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     expect(await mounted.startContent!(ID)).toBeNull();
   });
   it("the text editor's shell links \"Kako vidi nastavnik\" to the student's own read-only view (F4-EDI-R14)", async () => {
-    const link = (await open()).querySelector("a[href$='/rad/" + ID + "/nastavnik']");
+    const link = (await open()).querySelector("a[href$='/student/radni-prostor/" + ID + "/kako-vidi-nastavnik']");
     expect(link).not.toBeNull();
   });
   it("F4-V13-R03: the slides editor offers .pptx and PDF, off with the reason until the server confirmed", async () => {

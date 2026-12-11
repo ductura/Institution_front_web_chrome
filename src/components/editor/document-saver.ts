@@ -1,5 +1,5 @@
 /**
- * F-8 3d-2c2b: which saver writes the sheet of `/rad`. With an assignment the
+ * F-8 3d-2c2b: which saver writes the sheet of `/student/nastavi-pisati`. With an assignment the
  * evidence session records, chains and sends (3d-2c2); without one the local
  * saver writes the journal and nothing goes to `/api/evidence/*` (W6, D8).
  */

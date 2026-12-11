@@ -11,7 +11,7 @@ const DOC = "izmisljeni-objavljeni-rad";
 const TITLE = "Izmišljeni seminar o planinskim stazama";
 const TEXT = "Objavljena rečenica iz izmišljenog rada.";
 const DUE = "2099-12-15T22:59:00.000Z";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const IMAGE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAJ0lEQVR4nGMUsWliwAaYsIoyMDCwQKizTSfhQsZ15vh0kC7BSLKrAHAwBLWbt8npAAAAAElFTkSuQmCC";
 const OTHER_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOskDNnwAaYsIoOWgkApdcA3Ulim64AAAAASUVORK5CYII=";
 const IMAGE_BYTES = Buffer.from(IMAGE_PNG, "base64");
@@ -84,7 +84,7 @@ for (const width of [1440, 400]) {
   test(`teacher preview at ${width} px shows the student's published text without opening the editor`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const read = await server(page);
-    await page.goto(`${PATH}/nastavnik`);
+    await page.goto(`${PATH}/kako-vidi-nastavnik`);
     const sheet = page.locator('[role="document"]');
     await expect(sheet).toContainText(TEXT);
     await expect(page.getByRole("heading", { name: TITLE, exact: true })).toBeVisible();
@@ -102,7 +102,7 @@ for (const width of [1440, 400]) {
 
 test("the student preview renders rich blocks of a verified submitted V4 work", async ({ page }) => {
   const read = await server(page, { image: "ready" });
-  await page.goto(`${PATH}/nastavnik`);
+  await page.goto(`${PATH}/kako-vidi-nastavnik`);
   const sheet = page.locator('[role="document"]');
   await expect(sheet.getByRole("heading", { name: "Kućno kompostiranje" })).toBeVisible();
   await expect(sheet.getByRole("table")).toBeVisible();
@@ -122,7 +122,7 @@ test("the student preview renders rich blocks of a verified submitted V4 work", 
 for (const image of ["unattached", "missing", "wrong-hash", "wrong-bytes"] as const) {
   test(`the submitted preview keeps the image caption when the attachment is ${image}`, async ({ page }) => {
     const read = await server(page, { image });
-    await page.goto(`${PATH}/nastavnik`);
+    await page.goto(`${PATH}/kako-vidi-nastavnik`);
     const figure = page.locator('[role="document"] [data-image]');
     await figure.scrollIntoViewIfNeeded();
     await expect(figure.getByText("Slika: Kompostište u dvorištu")).toBeVisible();
@@ -136,15 +136,15 @@ for (const image of ["unattached", "missing", "wrong-hash", "wrong-bytes"] as co
 
 test("the notice takes precedence over reading the published text", async ({ page }) => {
   const read = await server(page, { noticeFirst: true });
-  await page.goto(`${PATH}/nastavnik`);
-  await expect(page).toHaveURL(new RegExp(`/zadatak/${ID}$`));
+  await page.goto(`${PATH}/kako-vidi-nastavnik`);
+  await expect(page).toHaveURL(new RegExp(`/student/zadatak/${ID}$`));
   expect(read.reads()).toBe(0);
   expect(read.live).toEqual([]);
 });
 
 test("a document for another assignment does not become this assignment's preview", async ({ page }) => {
   const read = await server(page, { listed: OTHER });
-  await page.goto(`${PATH}/nastavnik`);
+  await page.goto(`${PATH}/kako-vidi-nastavnik`);
   await expect(page.getByText("Objavljeni tekst ovdje trenutačno nije dostupan.")).toBeVisible();
   await expect(page.locator('[role="document"]')).toHaveCount(0);
   expect(read.reads()).toBe(1);

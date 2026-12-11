@@ -45,7 +45,7 @@ for (const width of [390, 1280]) {
     test(`PRE-R06: nothing recorded is said, with no "Obrazac izjave" menu and no "Dodaj objašnjenje" (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
-      await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
       await setTheme(page, theme);
       await expect(main(page).getByText("U ovom radu nije zabilježen razgovor s Asistentom.", { exact: true })).toBeVisible();
       await expect(main(page).getByRole("button", { name: "Pregledaj razgovor" })).toHaveCount(1);
