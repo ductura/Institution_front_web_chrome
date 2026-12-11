@@ -1,0 +1,78 @@
+/* DIZ-INFRA: the board is wider than the page's text column, still centred, and folds to one column on a phone. */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3, 12px);
+}
+
+.asOf {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-4, 16px);
+  inline-size: 100%;
+  max-inline-size: 1280px;
+  margin-inline: auto;
+  margin-block-start: var(--space-6, 24px);
+  container: board / inline-size;
+}
+
+.board > * { display: grid; min-inline-size: 0; }
+.chart { grid-column: span 4; grid-row: span 2; }
+.gauge { grid-column: span 2; }
+.stats { grid-column: 9 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4, 16px); }
+.wide { grid-column: span 8; }
+.side { grid-column: span 4; }
+.full { grid-column: 1 / -1; }
+
+/* The frame, not the window, decides the room: with the side bar open the board is narrow on a wide screen too. */
+@container board (max-width: 1000px) {
+  .chart { grid-column: span 6; grid-row: auto; }
+  .gauge { grid-column: span 3; }
+  .stats { grid-column: span 6; }
+  .wide, .side { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .chart, .stats { grid-column: 1 / -1; }
+  .gauge { grid-column: span 6; }
+}
+
+.connections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3, 12px) var(--space-5, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connections li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+
+.name { color: var(--ink); }
+.state { color: var(--ink-3); font-size: 0.875rem; }
+.connections li[data-tone="down"] .state { color: var(--ink); font-weight: 600; }
+
+.mark {
+  inline-size: 16px;
+  block-size: 16px;
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mark[data-tone="ok"] { stroke: var(--synced); }
+.mark[data-tone="down"] { stroke: var(--error); }

@@ -1,0 +1,90 @@
+/* Charts (DIZ-INFRA). Every chart is one panel in the look of the app's glass card, so a board of them reads as
+   cards. Two series colours only, picked for this surface and checked for colour-blind separation, lightness and
+   3:1 against the panel in both themes (dark #a08fe6 and #b8963a on #2e2e2b, light #6b55c4 and #8a6a0a on #faf9f6; neither is a state colour).
+   Numbers and names stay in the ink tokens; colour only marks which line is which, and the table says it in words. */
+.figure {
+  --plain-1: #a08fe6; --chart-1: var(--plain-1); --chart-2: #b8963a;
+  --tone-ok: #4fae7b; --tone-medium: #5a94dc; --tone-high: #e08a3c; --tone-critical: #e8604f;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3);
+  min-width: 0; margin: 0; padding: 16px 18px; container-type: inline-size;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 40%), color-mix(in oklch, var(--raised) 62%, transparent);
+  color: var(--ink); border: 1px solid var(--glass-rim); border-radius: var(--radius-glass);
+  box-shadow: var(--glass-sheen), var(--glass-float);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+:global(:root[data-theme="light"]) .figure { --plain-1: #6b55c4; --chart-2: #8a6a0a; --tone-ok: #2e7d55; --tone-medium: #3a6fb8; --tone-high: #b35f14; --tone-critical: #c23a2b; }
+/* The state of a value picks the colour: green is fine, blue is middling, orange is high, red is on fire. Each
+   is 3:1 or better against the panel in both themes, and the state always stands beside it in words. */
+.figure[data-tone="ok"] { --chart-1: var(--tone-ok); }
+.figure[data-tone="medium"] { --chart-1: var(--tone-medium); }
+.figure[data-tone="high"] { --chart-1: var(--tone-high); }
+.figure[data-tone="critical"] { --chart-1: var(--tone-critical); }
+@media (prefers-reduced-transparency: reduce) { .figure { background: var(--card); } }
+.figure[data-wide] { grid-column: 1 / -1; }
+
+.title { margin: 0; font-family: var(--ff-ui); font-size: 13px; font-weight: 600; line-height: 1.3; letter-spacing: 0.01em; color: var(--ink-2); }
+
+.plot { display: block; inline-size: 100%; block-size: auto; overflow: visible; touch-action: pan-y; }
+.grid { stroke: var(--rule-2); stroke-width: 1; opacity: 0.55; }
+.tick { fill: var(--ink-3); font-family: var(--ff-mono); font-size: 10.5px; }
+.emptyText { fill: var(--ink-3); font-family: var(--ff-ui); font-size: 12px; }
+.reference { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
+
+.s0 { --series: var(--chart-1); }
+.s1 { --series: var(--chart-2); }
+.line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.area { fill: var(--series); opacity: 0.16; stroke: none; }
+.dot { fill: var(--series); stroke: var(--raised); stroke-width: 2; }
+.cross { stroke: var(--ink-3); stroke-width: 1; }
+.tip text { fill: var(--ink); font-family: var(--ff-ui); font-size: 11.5px; paint-order: stroke; stroke: var(--raised); stroke-width: 5; stroke-linejoin: round; }
+.tipTime { fill: var(--ink-2); font-family: var(--ff-mono); }
+
+.bar { --bar: var(--chart-1); fill: var(--bar); }
+.bar[data-tone="ok"] { --bar: var(--tone-ok); }
+.bar[data-tone="medium"] { --bar: var(--tone-medium); }
+.bar[data-tone="high"] { --bar: var(--tone-high); }
+.bar[data-tone="critical"] { --bar: var(--tone-critical); }
+.bar[data-on] { fill: color-mix(in oklch, var(--bar) 78%, var(--ink)); }
+.hit { fill: transparent; }
+.barValue { fill: var(--ink); font-family: var(--ff-ui); font-size: 11.5px; font-weight: 600; paint-order: stroke; stroke: var(--raised); stroke-width: 4; stroke-linejoin: round; }
+
+/* The table under a chart: the legend and the text alternative in one. */
+.legend { inline-size: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.legend th, .legend td { padding: 3px 0 3px 10px; text-align: end; font-weight: 400; white-space: nowrap; }
+.legend th:first-child { padding-inline-start: 0; text-align: start; white-space: normal; }
+.legend thead th { color: var(--ink-3); font-size: 11px; }
+.legend tbody th { color: var(--ink-2); }
+.legend tbody td { color: var(--ink); }
+.legend tbody tr { border-block-start: 1px solid color-mix(in oklch, var(--rule-2) 55%, transparent); }
+.swatch { display: inline-block; inline-size: 12px; block-size: 3px; margin-inline-end: 8px; border-radius: 2px; vertical-align: middle; background: var(--series); }
+
+.data summary { inline-size: fit-content; padding-block: 6px; color: var(--ink-2); font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.data summary:hover { color: var(--ink); }
+.data[open] summary { margin-block-end: 4px; }
+
+.gauge { display: grid; justify-items: center; gap: 2px; }
+.gauge svg { display: block; inline-size: 100%; max-inline-size: 240px; block-size: auto; }
+.gaugeTrack { fill: none; stroke: var(--well); stroke-width: 14; stroke-linecap: round; }
+.gaugeValue { fill: none; stroke: var(--chart-1); stroke-width: 14; stroke-linecap: round; }
+.gaugeText { fill: var(--ink); font-family: var(--ff-display); font-size: 30px; font-variant-numeric: tabular-nums; }
+.state { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: var(--ink); font-size: 12.5px; font-weight: 600; }
+.stateStart { justify-content: flex-start; }
+.stateMark { inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--chart-1); }
+.detail { margin: 0; color: var(--ink-3); font-size: 12px; text-align: center; }
+
+.stat { display: grid; gap: 2px; }
+.statValue { margin: 0; color: var(--ink); font-family: var(--ff-display); font-size: clamp(22px, 17cqi, 34px); line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.statDetail { margin: 0; color: var(--ink-3); font-size: 12px; }
+.spark { display: block; inline-size: 100%; block-size: 44px; margin-block-start: 6px; }
+
+@media (max-width: 640px) {
+  .figure { padding: 14px; }
+}
+/* A narrow panel keeps the average and the last value; the smallest and the largest stay on wider panels. */
+@container (max-width: 380px) {
+  .legend thead th:nth-child(2), .legend tbody td:nth-child(2), .legend thead th:nth-child(3), .legend tbody td:nth-child(3) { display: none; }
+}
+/* A wide chart drawn into a narrow panel shrinks its drawing, so the axis text grows to stay readable. */
+@container (max-width: 520px) {
+  .figure[data-wide] .tick { font-size: 18px; }
+}

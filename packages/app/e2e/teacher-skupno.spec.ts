@@ -1,0 +1,141 @@
+// NF-N-SKUPNO-WEB: the checkboxes of the submissions table and the student list, the bar "Produlji rok" / "Vrati na
+// doradu" / "Objavi komentare", the dialog with the chosen names and the consequence, and the outcome per student. The
+// selection leaves only after the server's answer (B-6). Keyboard only, axe against WCAG A and AA, on a fake API with
+// invented people; every other /api/v1 read answers 404.
+import AxeBuilder from "@axe-core/playwright";
+
+import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { fakeServer } from "./a11y/fake-server";
+import { expect, test, type Page } from "./fixtures/test";
+
+const ASSIGNMENT = "a5000000-0000-4000-8000-000000000001";
+const COURSE = "c7000000-0000-4000-8000-000000000003";
+const ANA = "b6000000-0000-4000-8000-000000000001";
+const SIME = "b6000000-0000-4000-8000-000000000002";
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+type Sent = { path: string; body: Record<string, unknown> };
+
+async function session(page: Page, answer: "ok" | "down" = "ok") {
+  await fakeServer(page, "teacher");
+  const sent: Sent[] = [];
+  await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/submissions`, (route) => route.fulfill(json({ submissions: [
+    { studentId: SIME, documentId: "izmisljeni-rad-sime", submitted: true, revision: 1, requestedMinute: "2026-12-15T21:30:00.000Z", afterDeadline: false },
+    { studentId: ANA, documentId: "izmisljeni-rad-ana", submitted: true, revision: 1, requestedMinute: "2026-12-15T22:00:00.000Z", afterDeadline: false },
+  ] })));
+  await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/overview`, (route) => route.fulfill(json({ students: [
+    { studentId: SIME, givenName: "Šime", familyName: "Novak", groupName: null, submitted: true, requestedMinute: "2026-12-15T21:30:00.000Z", afterDeadline: false, evidenceRecord: null },
+    { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, submitted: true, requestedMinute: "2026-12-15T22:00:00.000Z", afterDeadline: false, evidenceRecord: null },
+  ] })));
+  await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
+    { studentId: SIME, givenName: "Šime", familyName: "Novak", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-sime", workState: "submitted", title: "Izmišljeni esej", workType: "essay" }] },
+    { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-ana", workState: "submitted", title: "Izmišljeni esej", workType: "essay" }] },
+  ] })));
+  const bulk = (suffix: string, build: (body: Record<string, unknown>) => unknown) =>
+    page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/${suffix}`, (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      sent.push({ path: new URL(route.request().url()).pathname, body });
+      return answer === "down" ? route.fulfill(json({ code: "unavailable" }, 503)) : route.fulfill(json(build(body)));
+    });
+  await bulk("comments-publish", (body) => ({ items: (body.documentIds as string[]).map((documentId) => ({ documentId, outcome: "published", published: 2 })) }));
+  await bulk("deadline-extensions/some", (body) => ({ items: (body.studentIds as string[]).map((studentId, i) => i === 0
+    ? { studentId, outcome: "skipped", reason: "not_later" }
+    : { studentId, outcome: "extended", existingSubmissionsUnchanged: false, extension: {
+      id: "e1000000-0000-4000-8000-000000000001", scope: "one", studentId, previousDueAt: "2026-12-10T10:00:00.000Z", dueAt: body.dueAt, reasonId: body.reasonId,
+      createdBy: "d0000000-0000-4000-8000-000000000001", createdAt: "2026-12-11T10:00:00.000Z" } }) }));
+  return sent;
+}
+
+async function axeClean(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+  expect(results.violations.filter((v) => BLOCKING.includes(v.impact ?? ""))).toEqual([]);
+}
+
+test("submissions: keyboard-only selection, dialog with the names, outcome per student, selection gone after the answer", async ({ page }) => {
+  const sent = await session(page);
+  await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
+  const count = page.getByTestId("skupno-count");
+  await expect(count).toHaveText("Nitko nije odabran.");
+  await expect(page.getByRole("button", { name: "Objavi komentare" })).toBeDisabled();
+  await axeClean(page);
+
+  const box = page.getByRole("checkbox", { name: "Odaberi: Šime Novak" });
+  await box.focus();
+  await page.keyboard.press("Space");
+  await expect(box).toBeChecked();
+  await page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" }).check();
+  await expect(count).toHaveText("Odabrano: 2 studenta.");
+
+  await page.getByRole("button", { name: "Objavi komentare" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Objava komentara" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId("skupno-names").getByRole("listitem")).toHaveText(["Ana Kovač", "Šime Novak"]);
+  await expect(dialog).toContainText("Objavljeni komentari ne mogu se povući.");
+  expect(sent).toEqual([]);
+  await axeClean(page);
+
+  await dialog.getByRole("button", { name: "Objavi komentare" }).click();
+  await expect(dialog.getByTestId("skupno-result").getByRole("listitem")).toHaveText([
+    "Ana Kovač: objavljeno komentara: 2.", "Šime Novak: objavljeno komentara: 2.",
+  ]);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.body.documentIds).toEqual(["izmisljeni-rad-ana", "izmisljeni-rad-sime"]);
+  await axeClean(page);
+  await dialog.getByRole("button", { name: "Zatvori" }).click();
+  await expect(count).toHaveText("Nitko nije odabran.");
+});
+
+test("submissions: the selection stays when the server does not answer, and the same key is sent again", async ({ page }) => {
+  const sent = await session(page, "down");
+  await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
+  await page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" }).check();
+  await page.getByRole("button", { name: "Objavi komentare" }).click();
+  const dialog = page.getByRole("dialog", { name: "Objava komentara" });
+  await dialog.getByRole("button", { name: "Objavi komentare" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Ishod nije poznat");
+  // The same dialog sends again with the same key, so a repeated send does not repeat the action.
+  await dialog.getByRole("button", { name: "Objavi komentare" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Ishod nije poznat");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]!.body.requestKey).toBe(sent[0]!.body.requestKey);
+  await dialog.getByRole("button", { name: "Odustani" }).click();
+  await expect(page.getByTestId("skupno-count")).toHaveText("Odabrano: 1 student.");
+  await expect(page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" })).toBeChecked();
+});
+
+test("submissions: extending the deadline asks for the date and the reason, and says who was skipped", async ({ page }) => {
+  const sent = await session(page);
+  await page.goto(`/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
+  await page.getByRole("checkbox", { name: "Odaberi sve prikazane" }).check();
+  await page.getByRole("button", { name: "Produlji rok" }).click();
+  const dialog = page.getByRole("dialog", { name: "Produljenje roka" });
+  const send = dialog.getByRole("button", { name: "Produlji rok" });
+  await expect(send).toBeDisabled();
+  await dialog.getByLabel("Novi rok").fill("20. 12. 2026. 23:59");
+  await dialog.getByLabel("Razlog").selectOption("technical");
+  await expect(send).toBeEnabled();
+  await axeClean(page);
+  await send.click();
+  await expect(dialog.getByTestId("skupno-summary")).toHaveText("Obrađeno: 1, preskočeno: 1.");
+  await expect(dialog.getByTestId("skupno-result").getByRole("listitem")).toHaveText([
+    "Ana Kovač: preskočeno, novi rok nije kasniji od roka koji sada vrijedi.", "Šime Novak: rok je produljen.",
+  ]);
+  expect(sent[0]!.body).toMatchObject({ scope: "some", dueAt: "2026-12-20T22:59:00.000Z", reasonId: "technical", studentIds: [ANA, SIME] });
+});
+
+test("student list: the actions wait for an assignment and act on the chosen one; axe finds nothing", async ({ page }) => {
+  const sent = await session(page);
+  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+  await page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" }).check();
+  await expect(page.getByRole("button", { name: "Objavi komentare" })).toBeDisabled();
+  await page.getByLabel("Zadatak za radnju").selectOption(ASSIGNMENT);
+  await expect(page.getByRole("button", { name: "Objavi komentare" })).toBeEnabled();
+  await axeClean(page);
+  await page.getByRole("button", { name: "Objavi komentare" }).click();
+  const dialog = page.getByRole("dialog", { name: "Objava komentara" });
+  await expect(dialog.getByTestId("skupno-names").getByRole("listitem")).toHaveText(["Ana Kovač"]);
+  await dialog.getByRole("button", { name: "Objavi komentare" }).click();
+  await expect(dialog.getByTestId("skupno-result").getByRole("listitem")).toHaveText(["Ana Kovač: objavljeno komentara: 2."]);
+  expect(sent[0]!.body.documentIds).toEqual(["izmisljeni-rad-ana"]);
+});
