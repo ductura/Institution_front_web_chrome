@@ -25,6 +25,7 @@ async function teacherSession(page: Page, notifications: unknown[], workStatus =
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: empty }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: empty }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: empty }));
+  await page.route("**/api/v1/notifications/course-announcements", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => (workStatus === 200
     ? route.fulfill({ json: { notifications, nextBefore: null } })
     : route.fulfill({ status: workStatus, json: { error: "forbidden" } })));
