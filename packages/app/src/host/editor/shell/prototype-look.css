@@ -339,7 +339,7 @@
 }
 /* The comment gutter (MarksHost) is placed against the text's box, so the box is its containing block. */
 [data-editor-look] .editor-surface { position: relative; }
-[data-editor-look] .editor-surface .ProseMirror { min-height: 40vh; }
+[data-editor-look] .editor-surface .ProseMirror { min-height: calc(40vh / var(--editor-scale, 1)); }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
@@ -628,7 +628,7 @@
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > b { display: block; font-weight: 600; color: var(--ink-3); font-size: 11.5px; }
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] [data-chapter-mentor] > span { display: block; }
 /* Prototype `#pop:has(.rsheet)` (editor.css 376): the chapter sheet may take the whole height, not the popover's 60vh. */
-:root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(100vh - 16px); }
+:root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(calc(100vh / var(--editor-scale, 1)) - 16px); }
 
 /* Prototype onboarding (.dialog, .muted, .btn; editor.css 150-152, 165, 204-205): line spacing and the 32px buttons. */
 :root[data-editor-look] [data-editor-onboarding="guide"] p:first-child { margin: 12px 0; }
@@ -656,3 +656,8 @@
 /* Pages like Word's (Daniel 7. 12.): one plain band of canvas between sheets and nothing along their sides. The paged sheet
    is one article, so its shadow would run down the sides through every band; it has none. */
 [data-editor-look] main > .sheet[data-paged]:not(:focus-visible) { box-shadow: none; }
+/* ED-TECNA-LJESTVICA: above 1440 px the whole editor grows with the window (editor-scale.ts sets the value).
+   Viewport units are zoomed with the page, so the editor's CSS divides them by the same value. Print and export keep the
+   real size: !important beats the inline value on <html>. */
+:root[data-editor-look] body { zoom: var(--editor-scale, 1); min-height: calc(100vh / var(--editor-scale, 1)); }
+@media print { :root[data-editor-look] { --editor-scale: 1 !important; } }

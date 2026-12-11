@@ -14,6 +14,7 @@ import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
 import { nextToFold, OPEN_FROM_MORE, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
 import { toolbarGlyph } from "./ToolbarGlyph";
+import { zoomOf } from "../shell/editor-scale";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
 import { readingSettingsHr } from "../reading-settings/messages.hr";
 import { TOOLBAR_REQUEST_EVENT } from "../../../../../../src/components/editor/commands/toolbar-request";
@@ -61,8 +62,11 @@ function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: stri
     }
     const group = toolGroup(found.id);
     timers.current.show = window.setTimeout(() => {
-      const box = button.getBoundingClientRect();
-      rect.current = { left: box.left, width: box.width, bottom: box.bottom };
+      // Screen px to the tip's own CSS px (ED-TECNA-LJESTVICA: the editor is zoomed above 1440 px).
+      const z = zoomOf(button);
+      const r = button.getBoundingClientRect();
+      const box = { left: r.left / z, width: r.width / z, bottom: r.bottom / z };
+      rect.current = box;
       setTip({ top: box.bottom + 8, tip: info, group, left: box.left });
       warm.current = true;
     }, showDelay(input, warm.current));
@@ -73,7 +77,7 @@ function useToolTip(wrap: RefObject<HTMLDivElement | null>, lookup: (label: stri
     const el = tipRef.current;
     const box = rect.current;
     if (!tip || !el || !box) return;
-    const place = tipPlace(box, { width: el.offsetWidth }, { width: window.innerWidth });
+    const place = tipPlace(box, { width: el.offsetWidth }, { width: window.innerWidth / zoomOf(el) });
     if (place.left !== tip.left || place.top !== tip.top) setTip({ ...tip, ...place });
   }, [tip]);
 
