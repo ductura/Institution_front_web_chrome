@@ -1,2 +1,12 @@
 /* The operator has no shell role, so the global .page padding (48px top) stacked on PageFrame's own; PageFrame owns the spacing. */
 section.frame { max-width: none; margin: 0; padding: 0; }
+
+/* OP-EKRAN-MJERILA: a row of tiles with numbers. The frame, not the window, decides how many stand side by side. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: var(--space-4, 16px);
+  inline-size: 100%;
+}
+
+.tiles > * { display: grid; min-inline-size: 0; align-content: space-between; }

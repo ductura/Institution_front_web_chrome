@@ -1,0 +1,11 @@
+/* OP-EKRAN-MJERILA: the home's rows of tiles. The frame, not the window, decides how many stand side by side. */
+.more ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px) var(--space-5, 20px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more a { display: inline-flex; align-items: center; min-block-size: var(--target, 44px); }

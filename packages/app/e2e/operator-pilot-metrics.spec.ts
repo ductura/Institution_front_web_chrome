@@ -29,6 +29,10 @@ type Reply = { status: number; body: unknown };
 async function fakeServer(page: Page, roles: string[], ...replies: Reply[]) {
   const seen = { metrics: 0 };
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(roles) }));
+  // The top row's four reads stay unanswered here, whatever server runs behind the page.
+  for (const path of ["health", "ready", "infrastructure/metrics**", "ops/sessions/live**", "ops/events**"]) {
+    await page.route(`**/api/v1/${path}`, (route) => route.fulfill({ status: 503, json: { error: { code: "unavailable" } } }));
+  }
   await page.route("**/api/v1/ops/pilot-metrics", (route) => {
     const reply = replies[Math.min(seen.metrics, replies.length - 1)] ?? { status: 200, body: FULL };
     seen.metrics += 1;
@@ -62,6 +66,16 @@ test("only the allowed aggregates are shown, a hidden one as hidden; axe at 1250
   await expect(table.getByRole("row", { name: /Predaje bez potvrde/ })).toContainText("Nije prikazano (manje od 5)");
   await expect(table.getByRole("row", { name: /medijan/ })).toContainText("3.000 ms");
   await expect(page.getByText("Prag je 5 zapisa.", { exact: false })).toBeVisible();
+  // OP-EKRAN-MJERILA: the same measures as tiles, a hidden one as hidden, and the top row leading to its pages.
+  await expect(page.getByRole("group", { name: "Zabilježene predaje", exact: true })).toHaveText("10");
+  await expect(page.getByRole("group", { name: "Predaje bez potvrde", exact: true })).toHaveText("Nije prikazanoManje od 5 zapisa");
+  await expect(page.getByRole("group", { name: "Vrijeme do potvrde (medijan)", exact: true })).toHaveText("3.000 ms");
+  const top = page.getByRole("region", { name: "Nadzor sustava" });
+  await expect(top.getByRole("group")).toHaveCount(4);
+  // This server answers none of the four reads: every tile says so itself and shows no number.
+  await expect(top.getByRole("group", { name: "Stanje sustava", exact: true })).toHaveText("Nema podatkaTrenutačno nije moguće učitati.");
+  await expect(top.getByRole("link", { name: "Otvori stanje sustava" })).toHaveAttribute("href", "/aplikacija/operater/stanje-sustava");
+  await expect(top.getByRole("link", { name: "Otvori infrastrukturu" })).toHaveAttribute("href", "/aplikacija/operater/infrastruktura");
   await expect(page.locator("main").getByRole("button")).toHaveCount(0);
   expect(seen.metrics).toBe(1);
   expect(await serious(page)).toEqual([]);
