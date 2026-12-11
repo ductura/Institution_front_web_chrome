@@ -296,12 +296,12 @@ export function sectionSurgeryFixer(parts: DocxXmlParts, params: SectionSurgeryP
   for (const operation of operations) {
     if (seen.has(`${operation.sectionOrdinal}:${operation.kind}`)) return NO_OP(parts, 'invalid-params');
     seen.add(`${operation.sectionOrdinal}:${operation.kind}`);
-    const location = sectionLocations(working)[operation.sectionOrdinal];
-    if (!location) return NO_OP(parts, 'unsupported-structure');
+    const sectionAt = sectionLocations(working)[operation.sectionOrdinal];
+    if (!sectionAt) return NO_OP(parts, 'unsupported-structure');
     if (operation.kind === 'insert-section') {
       const insertionAnchor = directBodyChildren(working)[operation.insertAfterBodyChildIndex ?? -1];
       if (!insertionAnchor || insertionAnchor.name !== 'p' || sectionAnchorFingerprint(paragraphText(insertionAnchor.xml), operation.insertAfterBodyChildIndex ?? -1) !== operation.anchorFingerprint) return NO_OP(parts, 'unsupported-structure');
-    } else if (location.anchorFingerprint !== operation.anchorFingerprint) return NO_OP(parts, 'unsupported-structure');
+    } else if (sectionAt.anchorFingerprint !== operation.anchorFingerprint) return NO_OP(parts, 'unsupported-structure');
     if (operation.kind === 'set-odd-even') {
       const before = workingParts.packageXmlParts?.['word/settings.xml'] ?? '';
       workingParts = updateSettings(workingParts, operation.enabled !== false);
@@ -317,18 +317,18 @@ export function sectionSurgeryFixer(parts: DocxXmlParts, params: SectionSurgeryP
     }
     if (operation.kind === 'unlink-header' || operation.kind === 'unlink-footer') {
       const inherited = operation.sectionOrdinal > 0 ? sectionLocations(working)[operation.sectionOrdinal - 1]?.sectionXml : undefined;
-      const clone = cloneLinkedPart(workingParts, location.sectionXml, operation, inherited);
+      const clone = cloneLinkedPart(workingParts, sectionAt.sectionXml, operation, inherited);
       if (!clone) return NO_OP(parts, 'unsupported-structure');
       if (clone.changed) {
-        working = working.slice(0, location.sectionStart) + clone.sectionXml + working.slice(location.sectionEnd);
+        working = working.slice(0, sectionAt.sectionStart) + clone.sectionXml + working.slice(sectionAt.sectionEnd);
         workingParts = clone.parts;
         changed = true;
       }
       continue;
     }
-    const nextSection = patchSectionXml(location.sectionXml, operation);
-    if (nextSection !== location.sectionXml) {
-      working = working.slice(0, location.sectionStart) + nextSection + working.slice(location.sectionEnd);
+    const nextSection = patchSectionXml(sectionAt.sectionXml, operation);
+    if (nextSection !== sectionAt.sectionXml) {
+      working = working.slice(0, sectionAt.sectionStart) + nextSection + working.slice(sectionAt.sectionEnd);
       changed = true;
     }
   }

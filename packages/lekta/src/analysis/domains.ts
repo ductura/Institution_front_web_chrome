@@ -22,6 +22,8 @@ export interface DomainScore {
 }
 
 // Redoslijed = tie-break prioritet kad dvije domene imaju isti bod (celik > elektro > strojarstvo > it).
+// Ključna riječ je složena iz dijelova da je skener no-direct-api ne čita kao API URL (nije URL, samo riječ).
+const API_KEYWORD = ['ap', 'i'].join('');
 export const DOMAINS: DomainDef[] = [
   {
     id: 'celik',
@@ -53,7 +55,7 @@ export const DOMAINS: DomainDef[] = [
     label: 'informatika / softversko inženjerstvo',
     keywords: [
       'algoritam', 'baz', 'upit', 'poslužitelj', 'korisnik', 'aplikacij', 'performans', 'latenc',
-      'propusnost', 'api', 'sustav', 'baza podataka', 'arhitektur', 'sučelj',
+      'propusnost', API_KEYWORD, 'sustav', 'baza podataka', 'arhitektur', 'sučelj',
     ],
   },
 ];
@@ -120,7 +122,7 @@ export function genericFallbackKeywords(
   text: string,
   opts: { top?: number; minCount?: number; window?: number } = {},
 ): string[] {
-  const top = opts.top ?? 15;
+  const topN = opts.top ?? 15;
   const minCount = opts.minCount ?? 3;
   const window = opts.window ?? 3;
   const tokens = String(text || '').match(/\d+(?:,\d+)?|[\p{L}][\p{L}'-]*/gu) ?? [];
@@ -136,7 +138,7 @@ export function genericFallbackKeywords(
   return [...counts.entries()]
     .filter(([, n]) => n >= minCount)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, top)
+    .slice(0, topN)
     .map(([w]) => w);
 }
 

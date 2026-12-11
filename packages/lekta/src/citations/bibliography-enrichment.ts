@@ -44,10 +44,10 @@ export function buildDomesticCorpusPayload(inputs: BibliographyEnrichmentInput[]
 export async function enrichWithDomesticCorpus(
   endpoint: string,
   inputs: BibliographyEnrichmentInput[],
-  options: { consent: boolean; fetchImpl?: typeof fetch; signal?: AbortSignal } = { consent: false },
+  options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
 ): Promise<BibliographyEnrichmentCandidate[]> {
   if (!endpoint || options.consent !== true) return [];
-  const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const fetchImpl = options.fetchImpl;
   if (!fetchImpl) return [];
   try {
     const response = await fetchImpl(endpoint, {
@@ -114,7 +114,7 @@ export async function enrichWithCrossref(
   options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
 ): Promise<BibliographyEnrichmentCandidate[]> {
   if (options.consent !== true) return [];
-  const fetchImpl = options.fetchImpl || (globalThis.fetch as unknown as FetchImpl);
+  const fetchImpl = options.fetchImpl;
   if (!fetchImpl) return [];
   const out: BibliographyEnrichmentCandidate[] = [];
   for (const input of inputs.slice(0, 60)) {

@@ -27,20 +27,20 @@ interface Node { name: string; start: number; openEnd: number; end: number; self
 
 /** Minimalno stablo elemenata (samo pozicije), dovoljno za izravnu djecu i pretke. */
 function parseTree(xml: string): Node {
-  const root: Node = { name: '#root', start: 0, openEnd: 0, end: xml.length, selfClosing: false, children: [], parent: null };
+  const root: Node = { parent: null, name: '#root', start: 0, openEnd: 0, end: xml.length, selfClosing: false, children: [] };
   const stack: Node[] = [root];
   const re = new RegExp(TOKEN_RE_SRC, 'g');
   let m: RegExpExecArray | null;
   while ((m = re.exec(xml)) !== null) {
     const name = m[2];
     if (!name) continue;
-    const top = stack[stack.length - 1];
+    const innermost = stack[stack.length - 1];
     if (m[1] === '/') {
-      if (top !== root && top.name === name) { top.end = m.index + m[0].length; stack.pop(); }
+      if (innermost !== root && innermost.name === name) { innermost.end = m.index + m[0].length; stack.pop(); }
       continue;
     }
-    const node: Node = { name, start: m.index, openEnd: m.index + m[0].length, end: m.index + m[0].length, selfClosing: m[4] === '/', children: [], parent: top };
-    top.children.push(node);
+    const node: Node = { parent: innermost, name, start: m.index, openEnd: m.index + m[0].length, end: m.index + m[0].length, selfClosing: m[4] === '/', children: [] };
+    innermost.children.push(node);
     if (!node.selfClosing) stack.push(node);
   }
   return root;

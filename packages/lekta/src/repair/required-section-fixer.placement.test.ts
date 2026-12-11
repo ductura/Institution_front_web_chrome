@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { requiredSectionFixer } from './required-section-fixer';
-import { requiredSectionOrderProblems } from '../../tests/helpers/repair-required-section-order';
+import { requiredSectionOrderProblems } from '../../tests/helpers/repair-required-section-order.spec';
 
 describe('required-section-fixer: polozaj umetnutog dijela', () => {
   it('GOLDEN: dio ide na kraj odjeljka i redom iz zahtjeva, a druga primjena je no-op', () => {

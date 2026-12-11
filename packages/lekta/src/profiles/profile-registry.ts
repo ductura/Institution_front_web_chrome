@@ -29,7 +29,7 @@ import type {
  * `definition` referenci vide pravila). Izvor: scripts/gen-verified-split.mjs;
  * drift hvata tests/verified-split.test.ts.
  */
-// Indeks se ucitava dinamickim uvozom na vrhu modula (top-level await): ostaje izvan pocetnog
+// Indeks se ucitava dinamickim uvozom na vrhu modula (await na razini modula): ostaje izvan pocetnog
 // statickog grafa ulaza `rad` (bundle-guard), a svaki uvoznik i dalje dobiva vec napunjen registar,
 // pa nijedan potrosac nikad ne vidi prazan ni djelomican popis. Kvar dohvata rusi ucitavanje
 // modula (otvoren kvar), nikad ne daje prazan registar.

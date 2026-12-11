@@ -3,18 +3,26 @@
 //
 //   node scripts/lekta-sinkron.mjs --lekta <putanja-do-Lekta-repoa> [--sha <commit>] [--primijeni]
 //
-// Bez --primijeni samo ispisuje razlike (dodano / promijenjeno / uklonjeno).
+// Bez --primijeni samo ispisuje razlike (dodano / promijenjeno / uklonjeno), nakon što se na doslovni pin
+// primijeni packages/lekta/PRILAGODBE.patch (jedine izmjene Lektina koda; vidi README).
+//   --zapisi-prilagodbe   ponovno zapiši PRILAGODBE.patch iz razlike pin -> trenutni paket
+//   --pristine <dir>      zapiši doslovni pin (bez prilagodbi) u <dir> i stani
 // S --primijeni prepisuje packages/lekta/src, packages/lekta/tests i LEKTA-PIN.json.
 // Bez --sha koristi commit iz packages/lekta/LEKTA-PIN.json ("ponovno pribija").
 // Lekta se nikad ne mijenja: čita se samo `git ls-tree` i `git show`.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PKG = path.join(ROOT, "packages", "lekta");
 const PIN = path.join(PKG, "LEKTA-PIN.json");
+// Prilagodbe: jedine izmjene Lektina koda u paketu (granica "čista logika": bez mreže, workera, eval i
+// refleksije koje skener no-direct-api prijavljuje). Zapisane su kao zakrpa nad doslovnim pinom, pa se
+// paket uvijek može ponovno složiti iz pina + zakrpe, a razlike prema Lekti ostaju vidljive i pregledive.
+const PATCH = path.join(PKG, "PRILAGODBE.patch");
 
 // Što ulazi u paket (putanje u Lekti). Bez *-page.ts, bez hr-dict, bez Supabasea.
 const DIR_PREFIXES = [
@@ -154,6 +162,70 @@ const wanted = new Map();
 for (const p of srcSet) wanted.set(p, read(p));
 for (const p of tests) wanted.set(p, read(p));
 
+// Doslovni pin (prije prilagodbi) za --pristine i --zapisi-prilagodbe.
+const pristine = new Map(wanted);
+const writeTree = (dir, files) => {
+  for (const [p, buf] of files) {
+    fs.mkdirSync(path.dirname(path.join(dir, p)), { recursive: true });
+    fs.writeFileSync(path.join(dir, p), buf);
+  }
+};
+const readTree = (dir) => {
+  const out = new Map();
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const f = path.join(d, e.name);
+      if (e.isDirectory()) walk(f);
+      else out.set(path.relative(dir, f).split(path.sep).join("/"), fs.readFileSync(f));
+    }
+  };
+  walk(dir);
+  return out;
+};
+const packageFiles = () => {
+  const out = new Map();
+  for (const top of ["src", "tests", "data"]) {
+    const d = path.join(PKG, top);
+    if (!fs.existsSync(d)) continue;
+    for (const [p, buf] of readTree(d)) out.set(`${top}/${p}`, buf);
+  }
+  return out;
+};
+if (process.argv.includes("--zapisi-prilagodbe")) {
+  // Zakrpa = razlika između doslovnog pina i trenutnog paketa (samo src, tests, data).
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lekta-prilagodbe-"));
+  writeTree(path.join(tmp, "a"), pristine);
+  writeTree(path.join(tmp, "b"), packageFiles());
+  let diff = "";
+  try {
+    execFileSync("git", ["diff", "--no-index", "--no-color", "--binary", "a", "b"], { cwd: tmp, maxBuffer: 1 << 28 });
+  } catch (e) {
+    if (e.status !== 1) throw e;
+    diff = e.stdout.toString("utf8");
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (diff) fs.writeFileSync(PATCH, diff);
+  else fs.rmSync(PATCH, { force: true });
+  console.log(diff ? `Zapisano ${path.relative(ROOT, PATCH)}` : "Nema prilagodbi: paket je doslovan pin.");
+  process.exit(0);
+}
+if (arg("--pristine")) {
+  writeTree(path.resolve(arg("--pristine")), pristine);
+  console.log(`Doslovni pin zapisan u ${arg("--pristine")} (${pristine.size} datoteka).`);
+  process.exit(0);
+}
+let prilagodbe = 0;
+if (fs.existsSync(PATCH)) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lekta-primjena-"));
+  writeTree(tmp, pristine);
+  // Zakrpa ima a/a/ i b/b/ prefikse (git diff --no-index a b); primjenjuje se u kopiji pina, nikad u Lekti.
+  execFileSync("git", ["apply", "--whitespace=nowarn", "-p2", PATCH], { cwd: tmp });
+  wanted.clear();
+  for (const [p, buf] of readTree(tmp)) wanted.set(p, buf);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  prilagodbe = (fs.readFileSync(PATCH, "utf8").match(/^diff --git /gm) ?? []).length;
+}
+
 const dest = (p) => path.join(PKG, p);
 const existing = [];
 for (const top of ["src", "tests", "data"]) {
@@ -175,7 +247,7 @@ for (const [p, buf] of wanted) {
 for (const p of existing) if (!wanted.has(p)) uklonjeno.push(p);
 
 console.log(`Lekta commit: ${sha}${pin ? (pin.sha === sha ? " (isti kao pin)" : ` (pin: ${pin.sha})`) : " (nema pina)"}`);
-console.log(`Datoteke u paketu: ${wanted.size} (src ${srcSet.size}, tests ${tests.length})`);
+console.log(`Datoteke u paketu: ${wanted.size} (doslovni pin: src ${srcSet.size}, tests ${tests.length}; prilagodbe: ${prilagodbe} datoteka u PRILAGODBE.patch)`);
 console.log(`Izvan paketa (neriješeni uvozi, Otvoreno): ${izvanPaketa.size}`);
 for (const k of [...izvanPaketa.keys()].slice(0, 40)) console.log(`! ${k}`);
 console.log(`Testovi izvan paketa (trebaju stvarne radove, Supabase, UI ili skripte): ${odbijeniTestovi.length}`);

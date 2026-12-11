@@ -184,7 +184,7 @@ const STRUCTURAL_CHECK_RULES: StructuralCheckRule[] = [
  * Zakljucak: 'manual' je za tu provjeru TOCNA klasifikacija, a ne propust. Mapirati je na
  * section-surgery bilo bi lazno obecanje za 4 profila i beskorisno za 22. Ako neki profil ikad
  * dobije i tu provjeru i `section-surgery-rules`, tada mapiranje ima smisla i treba ga dodati.
- * `check-fixer-map.test.ts` pinning testom cuva zatecenu klasifikaciju da promjena bude svjesna.
+ * check-fixer-map.test.ts pinning testom cuva zatecenu klasifikaciju da promjena bude svjesna.
  */
 
 /**
@@ -217,7 +217,7 @@ export function classifyFixability(title: string): { fixability: Fixability; fix
  *
  * Postoji zbog jednog konkretnog kvara: dok su pravila bila pisana NASLOVIMA, dva su gadjala
  * naslov koji analiza nikad ne emitira i bila su mrtva, a nista to nije prijavilo. Test nad ovim
- * popisom (`tests/check-fixer-map.test.ts`) pada cim se ovdje pojavi ID koji ne postoji u
+ * popisom (tests/check-fixer-map.test.ts) pada cim se ovdje pojavi ID koji ne postoji u
  * registru, pa mrtvo pravilo vise ne moze proci tiho.
  */
 export function wiredCheckIds(): string[] {

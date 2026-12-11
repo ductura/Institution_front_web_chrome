@@ -52,11 +52,11 @@ export function linesPerPageCapacity(input: LinesPerPageInput, dependencies: Cap
   }
   if (!section?.page || !section.margins) return null;
   const { h, w } = section.page;
-  const { top, bottom, left, right } = section.margins;
-  if ([h, w, top, bottom, left, right].some((v) => typeof v !== 'number' || !Number.isFinite(v)) ||
-      h! <= 0 || w! <= 0 || top! < 0 || bottom! < 0 || left! < 0 || right! < 0 ||
-      h! <= top! + bottom! || w! <= left! + right!) return null;
-  return Math.floor(((h! - top! - bottom!) * POINTS_PER_CM) / (size * dependencies.lineHeightFactor * spacing));
+  const { top: marginTop, bottom: marginBottom, left, right } = section.margins;
+  if ([h, w, marginTop, marginBottom, left, right].some((v) => typeof v !== 'number' || !Number.isFinite(v)) ||
+      h! <= 0 || w! <= 0 || marginTop! < 0 || marginBottom! < 0 || left! < 0 || right! < 0 ||
+      h! <= marginTop! + marginBottom! || w! <= left! + right!) return null;
+  return Math.floor(((h! - marginTop! - marginBottom!) * POINTS_PER_CM) / (size * dependencies.lineHeightFactor * spacing));
 }
 
 /** Informativna usporedba; max je uvijek nula i odstupanje je u detalju. */

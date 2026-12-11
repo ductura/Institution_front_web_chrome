@@ -23,7 +23,7 @@ import {
   visibleParagraphs,
   visibleTextProperty,
   type ModelClasses,
-} from '../../tests/helpers/repair-arbitraries';
+} from '../../tests/helpers/repair-arbitraries.spec';
 
 describe('generator: proizvodi ciljanu klasu ulaza', () => {
   it('svaka klasa ulaza cini znacajan udio uzorka, ali ne cijeli uzorak', () => {

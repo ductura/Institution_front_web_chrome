@@ -10,7 +10,7 @@
  * na 'not-indexed' (poziv na rucnu provjeru), da se legitiman domaci izvor ne proglasi laznim.
  *
  * Core (URL gradnja, slicnost naslova, verdikt iz kandidata) je CIST i mrezno-neovisan; mrezni
- * fetch je INJEKTIRAN (`fetchImpl`) pa je sve testabilno bez prave mreze.
+ * prijenos je INJEKTIRAN (`fetchImpl`, paket sam nikad ne zove mrezu) pa je sve testabilno bez prave mreze.
  */
 import { parseAuthors, type CitationInput } from '../tools/citation.ts';
 import { normalize } from '../utils/helpers.ts';
@@ -221,7 +221,7 @@ export function verdictFromCandidates(
   return { verdict: 'not-found', score: bestScore, matchedTitle };
 }
 
-// --- Mrezna provjera (fetch injektiran) ---------------------------------------
+// --- Mrezna provjera (prijenos injektiran) ---------------------------------------
 
 type FetchImpl = (url: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{
   ok: boolean;
@@ -238,7 +238,7 @@ export interface VerifyOptions {
 /** Provjeri jednu referencu. DOI -> works/<doi> (200 found / 404 not-found); inace bibliografski upit.
  *  Mrezna greska/abort -> 'unchecked' (nikad lazna sigurnost). */
 export async function verifyReference(inp: Partial<CitationInput>, opts: VerifyOptions = {}): Promise<ExistenceResult> {
-  const fetchImpl = opts.fetchImpl || (globalThis.fetch as unknown as FetchImpl);
+  const fetchImpl = opts.fetchImpl;
   if (!fetchImpl) return { verdict: 'unchecked' };
   const headers = { Accept: 'application/json' };
 

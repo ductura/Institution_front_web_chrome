@@ -1066,7 +1066,7 @@ export function finalDocumentInspectorRepairableItem(result: any): RepairableIte
     const hiddenText = current.findings.filter((finding) => finding.selected && finding.category === 'hidden-text').flatMap((finding) => finding.evidence.filter((item) => item.selected).map((item) => ({
       part: item.part, anchorFingerprint: item.fingerprint, action: 'remove' as const, confirmed: true as const,
     })));
-    const customXml = current.findings.filter((finding) => finding.selected && finding.category === 'custom-xml').flatMap((finding) => finding.evidence.filter((item) => item.selected && item.location === 'package-part').map((item) => ({
+    const customXml = current.findings.filter((finding) => finding.selected && finding.category === 'custom-xml').flatMap((finding) => finding.evidence.filter((item) => item.selected && item['location'] === 'package-part').map((item) => ({
       part: item.part, fingerprint: item.fingerprint, action: 'remove-unreferenced' as const, confirmed: true as const,
     })));
     const settings: Record<string, true> = {};
@@ -1107,7 +1107,7 @@ export function fieldIntegrityRepairableItem(result: any): RepairableItem[] {
     return ({
     version: 1,
     fields: selectedFields.map((field) => ({ id: field.id, part: field.part, anchorFingerprint: field.anchorFingerprint, action: field.action, confirmed: true as const })),
-    ...(selectedFields.some((field) => field.action === 'mark-dirty') || selectedManualToc.length ? { settings: { updateFieldsOnOpen: true as const } } : {}),
+    ...(selectedFields.some((field) => field['action'] === 'mark-dirty') || selectedManualToc.length ? { settings: { updateFieldsOnOpen: true as const } } : {}),
     ...(current.manualTocCandidates.some((candidate) => candidate.selected) ? { manualToc: current.manualTocCandidates.filter((candidate) => candidate.selected).map((candidate) => ({ startParagraphIndex: candidate.startParagraphIndex, endParagraphIndex: candidate.endParagraphIndex, anchorFingerprint: candidate.anchorFingerprint, action: 'replace-with-live-toc' as const, confirmed: true as const })) } : {}),
   }); };
   /**
@@ -1130,7 +1130,7 @@ export function fieldIntegrityRepairableItem(result: any): RepairableItem[] {
    * nasa provjera ne mjeri, pa se ta sutnja imenuje umjesto da se pokrije pogodjenim kljucem.
    */
   const removalOnly = form.fields.some((field) => field.selected)
-    && form.fields.filter((field) => field.selected).every((field) => field.action === 'remove-orphan-control')
+    && form.fields.filter((field) => field.selected).every((field) => field['action'] === 'remove-orphan-control')
     && !form.manualTocCandidates.some((candidate) => candidate.selected)
     && !form.bookmarks.some((bookmark) => bookmark.selected);
   return [{

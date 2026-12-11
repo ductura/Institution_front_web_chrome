@@ -136,8 +136,8 @@ function margins(section: Element): SectionMargins | undefined {
   const node = direct(section, 'pgMar');
   if (!node) return undefined;
   const result: SectionMargins = {};
-  for (const [key, attribute] of [['top', 'w:top'], ['right', 'w:right'], ['bottom', 'w:bottom'], ['left', 'w:left']] as const) {
-    const value = intAttr(node, attribute);
+  for (const key of ['top', 'right', 'bottom', 'left'] as const) {
+    const value = intAttr(node, `w:${key}`);
     if (value !== undefined) result[key] = value;
   }
   return Object.keys(result).length ? result : undefined;

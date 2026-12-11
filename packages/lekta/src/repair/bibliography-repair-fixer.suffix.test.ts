@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { bibliographyRepairFixer } from './bibliography-repair-fixer';
-import { SUFFIX_SCENARIOS, bibliographySuffixProblems, runSuffixScenario } from '../../tests/helpers/repair-bibliography-suffix';
+import { SUFFIX_SCENARIOS, bibliographySuffixProblems, runSuffixScenario } from '../../tests/helpers/repair-bibliography-suffix.spec';
 
 describe('bibliography-repair-fixer: sufiksi a/b/c', () => {
   it('GOLDEN: svaki scenarij daje ocekivani tekst, a druga primjena ne mijenja dokument', () => {

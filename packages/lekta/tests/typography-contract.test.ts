@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeTypographyStructure } from '../src/analysis/typography-structure';
 import { croatianTypographyFixer } from '../src/repair/croatian-typography-fixer';
 import { croatianTypographyRepairableItem } from '../src/ui/repair-items';
-import { TYPOGRAPHY_SCENARIOS, typographyContractProblems, type TypographyContractDeps } from './helpers/typography-contract';
+import { TYPOGRAPHY_SCENARIOS, typographyContractProblems, type TypographyContractDeps } from './helpers/typography-contract.spec';
 
 const deps: TypographyContractDeps = { analyzeTypographyStructure, croatianTypographyFixer, croatianTypographyRepairableItem };
 

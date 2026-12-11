@@ -287,7 +287,7 @@ export function withoutOverlappingLinkDoiOperations(requests: readonly FixerRequ
    * mijenja odlomke 519..555 (konstantan pomak 315), dok literatura posjeduje 519..559. Filtar je
    * prijavljivao NULA preklapanja, a stvarnih je bilo 22 od 22.
    *
-   * Posljedica je tocno ona koju `tests/repair-anchor-collision.test.ts` u zaglavlju opisuje kao
+   * Posljedica je tocno ona koju tests/repair-anchor-collision.test.ts u zaglavlju opisuje kao
    * rijesenu: student s DOI-jem u popisu literature klikne "Popravi", bibliografija se TIHO ne
    * popravi, a sucelje javi uspjeh jer je link-doi prosao. Pogadjalo je 4 od 38 stvarnih radova, a
    * 0 od 7 commitanih: sinteticka fixtura ima usklađene indekse pa gornji test prolazi.
@@ -758,7 +758,7 @@ function runFixer(fixerId: FixerId, parts: DocxXmlParts, rawParams: Record<strin
         if (!raw || typeof raw !== 'object') return [];
         const entry = raw as unknown as Record<string, unknown>;
         const indices = Array.isArray(entry.paragraphIndices) ? entry.paragraphIndices.map(Number) : [];
-        const action = entry.action === 'add' || entry.action === 'replace' || entry.action === 'remove' ? entry.action : null;
+        const action = entry['action'] === 'add' || entry['action'] === 'replace' || entry['action'] === 'remove' ? entry.action : null;
         const anchor = entry.insertionAnchor && typeof entry.insertionAnchor === 'object' ? entry.insertionAnchor as Record<string, unknown> : null;
         if (typeof entry.id !== 'string' || !entry.id.trim() || !action || !indices.every((index) => Number.isInteger(index) && index >= 1) || typeof entry.anchorFingerprint !== 'string') return [];
         if (action === 'add' && (!anchor || !Number.isInteger(anchor.paragraphIndex) || typeof anchor.anchorFingerprint !== 'string')) return [];
@@ -893,7 +893,7 @@ function runFixer(fixerId: FixerId, parts: DocxXmlParts, rawParams: Record<strin
       const fields = p.fields.flatMap((raw) => {
         if (!raw || typeof raw !== 'object') return [];
         const value = raw as Record<string, unknown>;
-        const action: FieldIntegrityParams['fields'][number]['action'] | undefined = value.action === 'mark-dirty' || value.action === 'remove-orphan-control' ? value.action : undefined;
+        const action: FieldIntegrityParams['fields'][number]['action'] | undefined = value['action'] === 'mark-dirty' || value['action'] === 'remove-orphan-control' ? value.action : undefined;
         return value.confirmed === true && action && typeof value.id === 'string' && typeof value.part === 'string' && typeof value.anchorFingerprint === 'string'
           ? [{ id: value.id.slice(0, 300), part: value.part.slice(0, 200), anchorFingerprint: value.anchorFingerprint.slice(0, 120), action, confirmed: true as const }]
           : [];
@@ -901,14 +901,14 @@ function runFixer(fixerId: FixerId, parts: DocxXmlParts, rawParams: Record<strin
       const manualToc = Array.isArray(p.manualToc) ? p.manualToc.flatMap((raw) => {
         if (!raw || typeof raw !== 'object') return [];
         const value = raw as Record<string, unknown>;
-        return value.confirmed === true && value.action === 'replace-with-live-toc' && Number.isInteger(value.startParagraphIndex) && Number.isInteger(value.endParagraphIndex) && typeof value.anchorFingerprint === 'string'
+        return value.confirmed === true && value['action'] === 'replace-with-live-toc' && Number.isInteger(value.startParagraphIndex) && Number.isInteger(value.endParagraphIndex) && typeof value.anchorFingerprint === 'string'
           ? [{ startParagraphIndex: Number(value.startParagraphIndex), endParagraphIndex: Number(value.endParagraphIndex), anchorFingerprint: value.anchorFingerprint.slice(0, 120), action: 'replace-with-live-toc' as const, confirmed: true as const }]
           : [];
       }) : undefined;
       const bookmarks = Array.isArray(p.bookmarks) ? p.bookmarks.flatMap((raw) => {
         if (!raw || typeof raw !== 'object') return [];
         const value = raw as Record<string, unknown>;
-        return value.confirmed === true && value.action === 'repair-known-target' && typeof value.part === 'string' && typeof value.bookmarkName === 'string' && typeof value.targetFingerprint === 'string'
+        return value.confirmed === true && value['action'] === 'repair-known-target' && typeof value.part === 'string' && typeof value.bookmarkName === 'string' && typeof value.targetFingerprint === 'string'
           ? [{ part: value.part.slice(0, 200), bookmarkName: value.bookmarkName.slice(0, 80), targetFingerprint: value.targetFingerprint.slice(0, 120), action: 'repair-known-target' as const, confirmed: true as const }]
           : [];
       }) : undefined;

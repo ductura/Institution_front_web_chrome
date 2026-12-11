@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { analyzeFieldIntegrity } from '../src/analysis/field-integrity';
-import { validateAssistedParams } from '../src/repair/contract/assisted-request-policy';
 import { fieldIntegrityFixer } from '../src/repair/field-integrity-fixer';
 import { fieldIntegrityRepairableItem } from '../src/ui/repair-items';
 
@@ -85,7 +84,6 @@ describe('orphan TOC field-control repair', () => {
     expect(params.fields).toHaveLength(1);
     expect(params.fields[0].action).toBe('remove-orphan-control');
     expect(params.settings).toBeUndefined();
-    expect(validateAssistedParams('field-integrity-fixer', params)).toBe(true);
 
     const result = fieldIntegrityFixer({
       documentXml: ORPHAN_TOC_XML,

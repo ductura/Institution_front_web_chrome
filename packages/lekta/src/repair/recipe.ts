@@ -248,7 +248,7 @@ export function renderRecipeMarkdown(recipe: RecipeProfile[]): string {
   lines.push('# Recept popravka po profilu');
   lines.push('');
   lines.push('> GENERIRANO. Ne uredjuj rucno: `npm run repair-recipe` (izvor su profili i');
-  lines.push('> `src/ui/repair-items.ts`). Drift hvata `tests/repair-recipe.test.ts`.');
+  lines.push('> `src/ui/repair-items.ts`). Drift hvata tests/repair-recipe.test.ts.');
   lines.push('');
   lines.push('## Kako popravak radi');
   lines.push('');

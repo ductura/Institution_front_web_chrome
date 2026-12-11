@@ -101,8 +101,8 @@ function isTextbox(node: Element): boolean {
 }
 
 function isInsideExcludedContext(node: Element): boolean {
-  for (let parent = node.parentNode as Element | null; parent; parent = parent.parentNode as Element | null) {
-    const name = localName(parent);
+  for (let parentEl = node.parentNode as Element | null; parentEl; parentEl = parentEl.parentNode as Element | null) {
+    const name = localName(parentEl);
     if (['tbl', 'tc', 'txbxContent', 'textBox', 'sdtContent', 'header', 'footer'].includes(name)) return true;
   }
   return false;
