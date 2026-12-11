@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createBarrierCall } from "./BarrierReport";
-import { statementEn, statementHr } from "./statement";
+import { createBarrierCall } from "../../app/(host)/pristupacnost/BarrierReport";
+import { statementEn, statementHr } from "../../app/(host)/pristupacnost/statement";
 
 const body = { appVersion: "0.1.0", browser: { family: "other", major: null }, category: "technical", description: "Gumb nema naziv.", route: null, syncState: null } as const;
 
