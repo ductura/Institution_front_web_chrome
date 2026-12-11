@@ -22,15 +22,15 @@ describe("widths", () => {
   });
   it("changes one side and leaves the other and the outline as they were", () => {
     const v = withWidth(withOutline(DEFAULT_VIEW, true), "panel", "wide");
-    expect(v).toEqual({ outlineOnly: true, widths: { rail: "medium", panel: "wide" } });
+    expect(v).toEqual({ outlineOnly: true, widths: { rail: "narrow", panel: "wide" } });
   });
 });
 
 describe("shellCss", () => {
   it("sets both widths and draws every block in the default view", () => {
-    const css = shellCss(withWidth(DEFAULT_VIEW, "rail", "narrow"));
-    expect(css).toContain("--rail-w: 248px !important");
-    expect(css).toContain("--panel-w: 340px !important");
+    const css = shellCss(withWidth(DEFAULT_VIEW, "rail", "wide"));
+    expect(css).toContain("--rail-w: 340px !important");
+    expect(css).toContain("@media (min-width: 1161px) { [style*=\"--panel-w\"] { --panel-w: 300px !important; } }");
     expect(css).not.toContain("ProseMirror");
   });
   it("shows only h1–h3 in the outline view", () => {

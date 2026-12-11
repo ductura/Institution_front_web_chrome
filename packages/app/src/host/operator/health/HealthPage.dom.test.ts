@@ -18,10 +18,10 @@ const settle = () => act(async () => { await new Promise((done) => setTimeout(do
 const health = { status: "ok", state: "ok", apiVersion: "1.154.0", serverVersion: "1.154.0", minClientVersion: "0.1.0" };
 const ready = { status: "ready", capabilities: { database: "ok", storage: "ok", signing: "ok", queue: "ok" } };
 
-function stub(healthResponse: () => Response | Promise<Response>) {
+function stub(healthResponse: () => Response | Promise<Response>, readyResponse: () => Response = () => Response.json(ready)) {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
-    return url.endsWith("/ready") ? Response.json(ready) : healthResponse();
+    return url.endsWith("/ready") ? readyResponse() : healthResponse();
   });
 }
 
@@ -88,5 +88,38 @@ describe("Stanje sustava, inačice", () => {
       await audit();
       act(() => root?.unmount()); host!.remove();
     }
+  });
+});
+
+// OP-EKRAN-STANJE: the former topology page is a section here; these replace its checks one for one.
+describe("Stanje sustava, sastavnice", () => {
+  const parts = () => [...host!.querySelectorAll('[data-e2="health-parts"] > li')];
+  const part = (label: string) => parts().find((li) => li.querySelector("p")?.textContent === label)!;
+
+  it("prikazuje svih sedam sastavnica sa stanjem riječju i ovisnostima, prolazi axe", async () => {
+    stub(() => Response.json(health), () => Response.json({ status: "ready", capabilities: { database: "ok", storage: "ok", signing: "nedostupno", queue: "nije_konfigurirano" } }));
+    await mount();
+    expect(parts().length).toBe(7);
+    expect(part(t.parts.signing).textContent).toContain("Nedostupno");
+    expect(part(t.parts.queue).textContent).toContain("Nije postavljeno");
+    expect(part(t.parts.aai).textContent).toContain("Nije provjereno");
+    expect(part(t.parts.srv).textContent).toContain(`Ovisi o: ${t.parts.database}`);
+    expect(host!.textContent).toMatch(/\d od 7/);
+    await audit();
+  });
+
+  it("503 na /ready: upozorenje (role=alert), ukupno „Nije spreman” i baza ne „radi”", async () => {
+    stub(() => Response.json(health), () => Response.json({ code: "unavailable" }, { status: 503 }));
+    await mount();
+    expect(host!.querySelector('[role="alert"]')?.textContent).toContain(t.notReady);
+    expect(host!.textContent).toContain(t.board.notReady);
+    expect(part(t.parts.database).textContent).not.toContain("Radi");
+    await audit();
+  });
+
+  it("neuspjelo čitanje nema kartica sastavnica", async () => {
+    stub(() => Response.json({}, { status: 500 }));
+    await mount();
+    expect(parts().length).toBe(0);
   });
 });

@@ -6,3 +6,4 @@ export {
   type NotificationKind, type NotificationSettings, type NotificationSettingsPort, type SettingsRead, type SettingsSave,
 } from "./notification-settings";
 export { navLabel } from "./shell";
+export { actorsOf, pageNameTable, PAGE_ACTORS, roleName, type PageActor } from "./page-names";

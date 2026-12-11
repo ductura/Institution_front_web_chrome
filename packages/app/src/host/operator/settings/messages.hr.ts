@@ -6,7 +6,7 @@ export const operatorSettingsMessages = {
   title: "Postavke",
   lead: "Vaše postavke, sigurnosni ključ i mrežna pravila koja smijete mijenjati, na jednom mjestu. Prikazuju se samo nazivi postavki i vrijednosti, bez podataka o osobama.",
   unavailable: "Postavke trenutačno nije moguće učitati. Pokušajte ponovno.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   ownTitle: "Vaše postavke",
   ownLead: "Vrijede samo za vaš račun.",
   networkTitle: "Mreža i sigurnost",

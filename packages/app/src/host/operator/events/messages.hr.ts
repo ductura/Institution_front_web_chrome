@@ -15,7 +15,7 @@ export const eventsMessages = {
   emptyBody: "U posljednja 24 sata poslužitelj nije zapisao nijedan događaj.",
   denied: "Za pregled događaja potreban je pristup mrežnog inženjera.",
   unavailable: "Događaje trenutačno nije moguće učitati. Pokušajte ponovno.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   summary: "Pregled učitanih događaja",
   loaded: "Učitani događaji",
   loadedAll: "Svi iz posljednja 24 sata",

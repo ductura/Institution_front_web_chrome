@@ -23,9 +23,9 @@ describe("ShellView (first draw)", () => {
   it("draws the outline view off, without its banner", () => {
     expect(html).not.toContain("Prikaz samo naslova. Pisanje je isključeno");
   });
-  it("sets both panels to the medium width at first", () => {
-    expect(html).toContain(`--rail-w: ${widthPx("rail", "medium")}px`);
-    expect(html).toContain(`--panel-w: ${widthPx("panel", "medium")}px`);
+  it("sets both panels to the narrow width at first, so the sheet keeps its true size", () => {
+    expect(html).toContain(`--rail-w: ${widthPx("rail", "narrow")}px`);
+    expect(html).toContain(`--panel-w: ${widthPx("panel", "narrow")}px`);
     expect(html).not.toContain(">Uska<");
   });
   it("offers the teacher's view when it has a route", () => {

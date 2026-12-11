@@ -32,7 +32,7 @@ export const actionLogMessages = {
   emptyBody: "Kad administrator fakulteta ili mrežni inženjer obavi radnju iz popisa niže, pojavit će se ovdje s vremenom i ulogom.",
   denied: "Nemate ovlasti za dnevnik radnji.",
   unavailable: "Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   actions: {
     role_confirmed: "Uloga potvrđena",
     role_revoked: "Uloga povučena",

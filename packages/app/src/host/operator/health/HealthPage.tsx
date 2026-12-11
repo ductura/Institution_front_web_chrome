@@ -1,15 +1,19 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, Icon, PageFrame, StatTile, StatusMark, type DataTableColumn } from "@ductura/ui";
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
+import { levelWord } from "../level-words.hr";
+import { overallTile, partCards, partsTile, versionTile, type BoardTile } from "./board";
 import { healthMessages as t } from "./messages.hr";
-import { readSystemHealth, type HealthState } from "./read";
+import { readSystemHealth, type HealthState, type SystemHealth } from "./read";
 import styles from "./HealthPage.module.css";
 import { versionWarnings } from "./versions";
 import { healthRows, isDegraded, type HealthRow, type HealthTone } from "./view";
+
+const clock = new Intl.DateTimeFormat("hr-HR", { timeStyle: "medium", timeZone: "Europe/Zagreb" });
 
 /** The word with its mark, light blue when fine and red when not; the mark is decoration, the word carries the state. */
 function Toned({ tone, children }: { tone: HealthTone; children: string }) {
@@ -26,16 +30,57 @@ const columns: DataTableColumn<HealthRow>[] = [
   { id: "value", header: t.value, cell: (row) => (row.tone ? <Toned tone={row.tone}>{row.value}</Toned> : row.value) },
 ];
 
-/** F4-PM2-R16: the state of the server for the operator. States: loading, error with a retry, not ready, the facts. */
+function Tile({ title, tile }: { title: string; tile: BoardTile }) {
+  return <StatTile level={2} title={title} value={tile.value} detail={tile.detail} tone={tile.tone} state={levelWord(tile.tone)} />;
+}
+
+/** OP-EKRAN-STANJE: three tiles, the parts as cards with what each needs (the former topology), and every fact as a table. */
+function Board({ data }: { data: SystemHealth }) {
+  return (
+    <>
+      <div className={pageStyles.tiles}>
+        <Tile title={t.board.overall} tile={overallTile(data)} />
+        <Tile title={t.board.parts} tile={partsTile(data)} />
+        <Tile title={t.board.version} tile={versionTile(data)} />
+      </div>
+      {data.notReady !== null && <p role="alert" className={styles.line}><Toned tone="bad">{data.notReady === "draining" ? t.draining : t.notReady}</Toned></p>}
+      {data.notReady === null && isDegraded(data) && <p role="status" className={styles.line}><Toned tone="bad">{t.states.degraded}</Toned></p>}
+      {versionWarnings(data.health).map((w) => <p key={w} role="status" className={styles.line}><Toned tone="bad">{t.versionWarnings[w]}</Toned></p>)}
+      <Card title={t.board.partsTitle} level={2}>
+        <ul className={styles.parts} aria-label={t.board.partsList} data-e2="health-parts">
+          {partCards(data).map((part) => (
+            <li key={part.id} className={styles.part} data-status={part.status}>
+              <StatusMark status={part.status} />
+              <p className={styles.partName}>{part.label}</p>
+              <p className={styles.partState}>{part.word}</p>
+              <p className={styles.partNeeds}>{part.needs}</p>
+            </li>
+          ))}
+        </ul>
+        <details className={styles.data}>
+          <summary>
+            <Icon name="chevronDown" size={16} aria-hidden="true" className={styles.dataIcon} />
+            {t.board.data}
+          </summary>
+          <DataTable caption={t.table} columns={columns} rows={healthRows(data)} rowKey={(row) => row.id} empty={t.unavailable} />
+        </details>
+      </Card>
+    </>
+  );
+}
+
+/** F4-PM2-R16, OP-EKRAN-STANJE: the state of the system for the operator. States: loading, error with a retry, not ready, the facts. */
 export default function HealthPage() {
   const { role } = useHost();
   const [view, setView] = useState<HealthState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   useEffect(() => {
     let active = true;
-    void readSystemHealth().then((result) => { if (active) setView(result); });
+    void readSystemHealth().then((result) => { if (active) { setView(result); setCheckedAt(new Date()); } });
     return () => { active = false; };
   }, [attempt]);
+  const retry = () => { setView({ kind: "loading" }); setAttempt((n) => n + 1); };
 
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="health">
@@ -44,18 +89,16 @@ export default function HealthPage() {
         {view.kind === "unavailable" && (
           <>
             <Card title={t.serviceTitle} level={2} error={t.unavailable} />
-            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+            <Button onClick={retry}>{t.retry}</Button>
           </>
         )}
         {view.kind === "ready" && (
           <>
-            {view.data.notReady !== null && <p role="alert" className={styles.line}><Toned tone="bad">{view.data.notReady === "draining" ? t.draining : t.notReady}</Toned></p>}
-            {view.data.notReady === null && isDegraded(view.data) && <p role="status" className={styles.line}><Toned tone="bad">{t.states.degraded}</Toned></p>}
-            {versionWarnings(view.data.health).map((w) => <p key={w} role="status" className={styles.line}><Toned tone="bad">{t.versionWarnings[w]}</Toned></p>)}
-            <Card title={t.readyTitle} level={2}>
-              <DataTable caption={t.table} columns={columns} rows={healthRows(view.data)} rowKey={(row) => row.id} empty={t.unavailable} />
-            </Card>
-            <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
+            <Board data={view.data} />
+            <div className={styles.actions}>
+              <Button onClick={retry}>{t.retry}</Button>
+              {checkedAt && <p className={styles.checked}>{t.board.checkedAt(clock.format(checkedAt))}</p>}
+            </div>
           </>
         )}
       </PageFrame>

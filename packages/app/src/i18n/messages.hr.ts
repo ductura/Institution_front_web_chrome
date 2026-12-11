@@ -78,7 +78,6 @@ export const pageLabelsHr = {
   institutionBranding: "Znak ustanove",
   systemHealth: "Stanje sustava",
   infrastructure: "Infrastruktura",
-  systemTopology: "Topologija sustava",
   systemEvents: "Događaji sustava",
   securityKey: "Sigurnosni ključ",
   liveSessions: "Aktivne sesije",
@@ -102,6 +101,10 @@ export const pageLabelsHr = {
   infoTerms: "Uvjeti korištenja",
   infoPrivacy: "Privatnost",
   studomatEntry: "Ulaz iz Studomata",
+  // NAZ-ULOGE-NASLOVI: names that differ by role (page-names.ts), where the one shared name is not exact for that role.
+  myCourse: "Moj kolegij",
+  enrolChosenCourse: "Upis u odabrani kolegij",
+  sendingWork: "Slanje rada",
 };
 
 /** M1.8: the no-access and session-ended screen. English: `accessDeniedEn` in ./messages.en.ts. */

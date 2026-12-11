@@ -83,7 +83,7 @@ test("only the allowed aggregates are shown, a hidden one as hidden; axe at 1250
   expect(await serious(page)).toEqual([]);
 });
 
-test("an answer outside the aggregate contract is never shown, and Pokušaj ponovno reads again", async ({ page }) => {
+test("an answer outside the aggregate contract is never shown, and Pokušajte ponovno reads again", async ({ page }) => {
   const seen = await fakeServer(page, ["network_engineer"],
     { status: 200, body: { ...FULL, helpRequests: { ...FULL.helpRequests, person: "demo-operator" } } },
     { status: 200, body: FULL });
@@ -92,7 +92,7 @@ test("an answer outside the aggregate contract is never shown, and Pokušaj pono
   await expect(page.getByText("demo-operator")).toHaveCount(0);
   await expect(page.getByRole("table")).toHaveCount(0);
   expect(await serious(page)).toEqual([]);
-  await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
+  await page.getByRole("button", { name: "Pokušajte ponovno" }).click();
   await expect(page.getByRole("table", { name: "Zbirna mjerila pilota" })).toBeVisible();
   expect(seen.metrics).toBe(2);
 });
@@ -110,7 +110,7 @@ test("the server's refusal is shown as a refusal, without numbers", async ({ pag
   await page.goto(PAGE);
   await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
   await expect(page.getByRole("table")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Pokušajte ponovno" })).toHaveCount(0);
 });
 
 // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the faculty's administrator opens it in its own shell; the server

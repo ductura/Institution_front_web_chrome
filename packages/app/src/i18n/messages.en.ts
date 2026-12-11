@@ -86,7 +86,6 @@ export const pageLabelsEn = {
   institutionBranding: "Institution mark",
   systemHealth: "System state",
   infrastructure: "Infrastructure",
-  systemTopology: "System topology",
   systemEvents: "System events",
   securityKey: "Security key",
   liveSessions: "Live sessions",
@@ -109,6 +108,9 @@ export const pageLabelsEn = {
   infoTerms: "Terms of use",
   infoPrivacy: "Privacy",
   studomatEntry: "Entry from Studomat",
+  myCourse: "My course",
+  enrolChosenCourse: "Enrol in the chosen course",
+  sendingWork: "Sending the work",
 };
 
 export const accessDeniedEn = {
