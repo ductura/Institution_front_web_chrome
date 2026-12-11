@@ -46,6 +46,59 @@ index 354fb46..d90cdd6 100644
    }
    return imgs;
  }
+diff --git a/a/src/analysis/source-cross-check-client.ts b/b/src/analysis/source-cross-check-client.ts
+index 4e11b50..5a8ed09 100644
+--- a/a/src/analysis/source-cross-check-client.ts
++++ b/b/src/analysis/source-cross-check-client.ts
+@@ -13,6 +13,7 @@ const SOURCE_CROSS_CHECK_TIMEOUT_MS = 60_000;
+ 
+ let workerBroken = false; // nakon prvog infra pada ova sesija trajno radi inline
+ let activeWorker: Worker | null = null;
++let cancelActiveRun: (() => void) | null = null; // namiruje obecanje tekuce provjere pri prekidu
+ 
+ function canUseWorker(): boolean {
+   return !workerBroken && typeof Worker !== 'undefined';
+@@ -21,7 +22,10 @@ function canUseWorker(): boolean {
+ /** Prekid tekuce provjere s izvorima (gasi worker); vraca true ako je nesto stvarno prekinuto. */
+ export function cancelActiveSourceCrossCheck(): boolean {
+   if (activeWorker) {
+-    try { activeWorker.terminate(); } catch { /* vec ugasen */ }
++    const settle = cancelActiveRun;
++    cancelActiveRun = null;
++    if (settle) settle(); // odbija obecanje (i gasi worker), pa pozivatelj ne ostaje vjecno u cekanju
++    else { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
+     activeWorker = null;
+     return true;
+   }
+@@ -41,7 +45,12 @@ function runInWorker(
+       reject(new SourceCrossCheckWorkerInfraError(String(e)));
+       return;
+     }
+-    if (activeWorker) { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
++    if (activeWorker) {
++      const previous = cancelActiveRun;
++      cancelActiveRun = null;
++      if (previous) previous();
++      else { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
++    }
+     activeWorker = w;
+     let settled = false;
+     let started = false;
+@@ -51,12 +60,13 @@ function runInWorker(
+       settled = true;
+       if (timeoutTimer !== null) { clearTimeout(timeoutTimer); timeoutTimer = null; }
+       try { w.terminate(); } catch { /* vec ugasen */ }
+-      if (activeWorker === w) activeWorker = null;
++      if (activeWorker === w) { activeWorker = null; cancelActiveRun = null; }
+       finish();
+     };
+     timeoutTimer = setTimeout(() => done(() => reject(new Error(
+       'Provjera s izvorima je trajala predugo i prekinuta je. Pokušaj s manje ili manjim izvornim datotekama.',
+     ))), SOURCE_CROSS_CHECK_TIMEOUT_MS);
++    cancelActiveRun = () => done(() => reject(new Error('Provjera s izvorima je prekinuta.')));
+     w.onerror = (ev: any) => {
+       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+       done(() => reject(started
 diff --git a/a/src/audits/spellcheck-runner.ts b/b/src/audits/spellcheck-runner.ts
 index e0c8ec0..7778402 100644
 --- a/a/src/audits/spellcheck-runner.ts
@@ -289,6 +342,20 @@ index 0000000..a5bc71a
 +export function captureKatedraHandoffCandidate(_result: any, _profile: any, _settings: any): boolean {
 +  return false;
 +}
+diff --git a/a/src/repair/submission-metadata-fixer.ts b/b/src/repair/submission-metadata-fixer.ts
+index 04b65af..81d334b 100644
+--- a/a/src/repair/submission-metadata-fixer.ts
++++ b/b/src/repair/submission-metadata-fixer.ts
+@@ -62,7 +62,8 @@ export function submissionMetadataFixer(parts: DocxXmlParts, params: SubmissionM
+       if (current === field.replacementText) continue;
+       return noOp(parts, 'stale-anchor');
+     }
+-    next = next.replace(pattern, '$1' + xmlEncode(field.replacementText) + '$3');
++    const encoded = xmlEncode(field.replacementText);
++    next = next.replace(pattern, (_all, open: string, _inner: string, close: string) => open + encoded + close);
+     changed = true;
+   }
+   if (!changed) return noOp(parts, 'already-ok');
 diff --git a/a/src/repair/workflow-controller.ts b/b/src/repair/workflow-controller.ts
 index 2c90ccb..61f4bcf 100644
 --- a/a/src/repair/workflow-controller.ts

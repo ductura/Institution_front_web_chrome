@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Tri Codex P2 nalaza (PR #1973) ispravljena u zakrpi nad Lektinim izvorom; svaki test pada bez ispravka.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { documentFingerprintFromResult, linkVerdict } from '../src/history/revision-snapshot';
 import { enrichWithCrossref } from '../src/citations/bibliography-enrichment';
 import { RepairWorkflowController, type RepairWorkflowAdapter } from '../src/repair/workflow-controller';
@@ -59,5 +59,41 @@ describe('RepairWorkflowController: izuzetak provjere vodi u failed', () => {
     expect(state.lastError).toBe('ponovna analiza nije uspjela');
     expect(controller.backToPlan()).toBe(true);
     expect(controller.getState().phase).toBe('ready');
+  });
+});
+
+describe('submissionMetadataFixer: zamjena ne tumaci znakove dolara', () => {
+  it('"$&" i "$1" u novom naslovu zapisuju se doslovno', async () => {
+    const { submissionMetadataFixer } = await import('../src/repair/submission-metadata-fixer');
+    const { submissionMetadataFingerprint } = await import('../src/analysis/cross-file-submission-consistency');
+    const core = '<cp:coreProperties><dc:title>Stari</dc:title></cp:coreProperties>';
+    const parts = { packageXmlParts: { 'docProps/core.xml': core } } as never;
+    const replacementText = 'Cijena $& i $1 u $$ eurima';
+    const out = submissionMetadataFixer(parts, {
+      version: 1,
+      fields: [{ field: 'title', part: 'docProps/core.xml', before: 'Stari', replacementText, fingerprint: submissionMetadataFingerprint('title', 'Stari'), confirmed: true }],
+    });
+    expect(out.applied).toBe(true);
+    expect((out.parts as { packageXmlParts: Record<string, string> }).packageXmlParts['docProps/core.xml'])
+      .toBe('<cp:coreProperties><dc:title>Cijena $&amp; i $1 u $$ eurima</dc:title></cp:coreProperties>');
+  });
+});
+
+describe('cancelActiveSourceCrossCheck: prekid namiruje obecanje', () => {
+  it('obecanje tekuce provjere se odbija, ne ostaje u cekanju', async () => {
+    const terminate = vi.fn();
+    class FakeWorker { onerror: unknown; onmessage: unknown; postMessage() {} terminate = terminate; }
+    vi.stubGlobal('Worker', FakeWorker);
+    try {
+      const mod = await import('../src/analysis/source-cross-check-client');
+      const pending = mod.analyzeSourceCrossCheckOffThread([{ index: 0, text: 'a' }], []);
+      const outcome = pending.then(() => 'resolved', (e: Error) => e.message);
+      expect(mod.cancelActiveSourceCrossCheck()).toBe(true);
+      await expect(outcome).resolves.toBe('Provjera s izvorima je prekinuta.');
+      expect(terminate).toHaveBeenCalled();
+      expect(mod.cancelActiveSourceCrossCheck()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

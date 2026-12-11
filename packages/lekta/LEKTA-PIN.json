@@ -5,6 +5,7 @@
   "prilagodbe": [
     "src/analysis/analyze-docx-client.ts",
     "src/analysis/analyze-docx.ts",
+    "src/analysis/source-cross-check-client.ts",
     "src/audits/spellcheck-runner.ts",
     "src/citations/bibliography-enrichment.ts",
     "src/citations/verify-existence.ts",
@@ -12,6 +13,7 @@
     "src/history/revision-snapshot.ts",
     "src/integration/ductura-adapteri.ts",
     "src/integration/katedra-capture.ts",
+    "src/repair/submission-metadata-fixer.ts",
     "src/repair/workflow-controller.ts",
     "src/report/pricing.ts",
     "src/tools/tool-analytics.ts",
