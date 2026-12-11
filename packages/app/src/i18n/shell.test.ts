@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { PAGES, resolve } from "../routes";
 import { cataloguesFor } from "./catalogue";
+import { roleName } from "./page-names";
 import { navLabel } from "./shell";
 
 const page = (path: string) => PAGES.find((p) => p.path === path)!;
@@ -16,7 +17,7 @@ describe("page labels in the interface language", () => {
     const hr = cataloguesFor("hr");
     for (const p of PAGES) {
       const role = p.roles[0] ?? "student";
-      expect(navLabel(p, role, hr), p.path).toBe(p.label);
+      expect(navLabel(p, role, hr), p.path).toBe(roleName(p.path, role, hr) ?? p.label);
     }
   });
 
