@@ -5,7 +5,7 @@ export const pilotMetricsMessages = {
   loading: "Učitavanje mjerila pilota…",
   denied: "Za pregled mjerila potreban je pristup mrežnog inženjera.",
   unavailable: "Mjerila pilota trenutačno nisu dostupna.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   emptyTitle: "Još nema mjerila",
   emptyBody: "Brojevi se pojavljuju nakon prve zabilježene predaje ili prijave problema.",
   asOf: "Presjek podataka",

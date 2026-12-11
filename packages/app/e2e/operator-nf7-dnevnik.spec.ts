@@ -195,7 +195,7 @@ test("OA-3, OA-7: empty, error with a retry, and no authority are each said in w
   await page.route(`**${LOG}`, (route) => (attempts++ === 0 ? route.fulfill({ status: 503, json: { error: "unavailable" } }) : route.fulfill({ json: ACTIONS })));
   await page.goto("/aplikacija/ustanova/dnevnik-radnji");
   await expect(page.getByText("Dnevnik radnji trenutačno nije moguće učitati. Pokušajte ponovno.")).toBeVisible();
-  await page.getByRole("button", { name: "Pokušaj ponovno" }).click();
+  await page.getByRole("button", { name: "Pokušajte ponovno" }).click();
   await expect(page.getByRole("table", { name: "Radnje administratora i mrežnih inženjera" })).toBeVisible();
 
   await answer(page, REPORTS, 403, { error: "forbidden" });
