@@ -109,6 +109,9 @@ export const pageLabelsEn = {
   infoTerms: "Terms of use",
   infoPrivacy: "Privacy",
   studomatEntry: "Entry from Studomat",
+  myCourse: "My course",
+  enrolChosenCourse: "Enrol in the chosen course",
+  sendingWork: "Sending the work",
 };
 
 export const accessDeniedEn = {

@@ -2,6 +2,7 @@ import { navFor, type NavBar, type ShellRole } from "../../../../src/components/
 
 import type { Page } from "../routes";
 import type { Catalogues } from "./catalogue";
+import { roleName } from "./page-names";
 
 type Label = (c: Catalogues) => string;
 
@@ -100,11 +101,11 @@ const LABELS: Readonly<Record<string, Label>> = {
 
 /**
  * The label of a page in the current interface language: the navigation's
- * own label, a catalogue text for the pages above, else the page's label as
+ * own label, the name the role has for it (page-names.ts), a catalogue text for the pages above, else the page's label as
  * written in routes.ts.
  */
 export function navLabel(page: Page, role: NavBar | null, c: Catalogues): string {
   const item = navFor(role, c.t).find((i) => page.path === i.href);
   if (item !== undefined) return item.label;
-  return LABELS[page.path]?.(c) ?? page.label;
+  return roleName(page.path, role, c) ?? LABELS[page.path]?.(c) ?? page.label;
 }
