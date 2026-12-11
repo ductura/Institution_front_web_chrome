@@ -35,7 +35,7 @@ export const profileEn: ProfileMessages = {
   },
   display: {
     heading: "Appearance",
-    hint: "The display is remembered in this browser only. Set it again on another device.",
+    hint: "The appearance is remembered in this browser only. Set it again on another device.",
     textSize: { label: "Text size", options: { "100": "100%", "115": "115%", "130": "130%" } },
     theme: { label: "Theme", options: { dark: "Dark", light: "Light" } },
     motion: { label: "Motion", hint: "Reduced motion turns off animations and sliding.", options: { system: "As the system", reduce: "Reduced" } },
