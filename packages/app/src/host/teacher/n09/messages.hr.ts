@@ -43,6 +43,7 @@ export const n09Messages = {
   sourceTyped: "utipkano",
   sourcePasted: "zalijepljeno",
   sourceGap: "praznina u zapisu",
+  footNotesLabel: "Bilješke",
   /** ED-REPRODUKCIJA-VIDEO: the marks on the track, named by their change and characters only. */
   marksLabel: "Oznake na crti",
   markPaste: (n: number, chars: string): string => `Zalijepljeno, promjena ${n}, ${chars}`,

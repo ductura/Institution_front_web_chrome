@@ -79,6 +79,15 @@
   display: none;
 }
 
+/* The record's gap at this place, as a row of the bar over the controls. */
+.barGaps {
+  display: grid;
+  gap: 8px;
+  padding: 16px 22px 0;
+  font-family: var(--rp-ui);
+  font-size: 14px;
+}
+
 .sideCard {
   padding: 18px 20px;
   border-radius: 14px;

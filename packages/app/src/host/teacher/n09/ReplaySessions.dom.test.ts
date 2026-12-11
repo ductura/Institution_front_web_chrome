@@ -85,6 +85,22 @@ describe("N09Player sessions", () => {
     expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("2");
   });
 
+  it("keeps the session's own card and button while that session waits before its first change", async () => {
+    vi.useFakeTimers();
+    try {
+      const host = await mount(SESSIONS);
+      act(() => lane(host, 2).click());
+      // The replay stands one step before session 2's first change, which is session 1's last one.
+      expect(shown(host)).toBe(m.sliderValue(2, 3));
+      expect(tab(host, 2).getAttribute("aria-current")).toBe("true");
+      expect(tab(host, 1).getAttribute("aria-current")).toBeNull();
+      expect(lane(host, 2).getAttribute("aria-label")).toBe(m.laneStop(2));
+      expect(lane(host, 1)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("plays one session alone from its own button: playback stops at the session's edge and the slider stays the whole work's", async () => {
     vi.useFakeTimers();
     try {

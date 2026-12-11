@@ -78,7 +78,7 @@ function Text({ nodes, touched, edits, origins, pasteNow, sources, notesAtFoot =
           blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul key={run.items[0]!.id}>{run.items.map(block)}</ul>
             : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map(block)}</blockquote> : block(run.node)))}
         {notes.length > 0 && (
-          <div className={styles.footNotes} role="group" aria-label="Bilješke" data-sheet-footnotes="">
+          <div className={styles.footNotes} role="group" aria-label={m.footNotesLabel} data-sheet-footnotes="">
             {notes.map((note) => <p key={note.number}><sup>{note.number}</sup> {note.text}</p>)}
           </div>
         )}
@@ -149,7 +149,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     [player, scoped],
   );
   const playSteps = useMemo(() => stepsIn(steps, onlySpan), [steps, onlySpan]);
-  const hereSession = sessionAt(spans, n);
+  // A session played alone waits one step before its first change; the cards name that session already, not the one before it.
+  const hereSession = onlySpan !== null && n === onlySpan.first - 1 ? onlySpan : sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
@@ -579,6 +580,15 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
             </section>
           )}
         </aside>
+        {/* A gap of the record is said in the window, where the replay is watched: a gap is shown as a gap (PRODUCT §5). */}
+        {here.length > 0 && (
+          <div className={styles.barGaps}>
+            {here.map((g) => {
+              const words = gapWords(g.gap, g.beforeIndex);
+              return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
+            })}
+          </div>
+        )}
         <div className={styles.barIn}>
           <button ref={playRef} type="button" className={styles.play} data-play aria-pressed={playing} aria-label={playing ? m.stop : m.play} disabled={steps.length === 0} onClick={toggle}>
             {/* Phosphor play and pause (fill, MIT), drawn in the button's colour. */}
@@ -677,10 +687,6 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
         <span className="visually-hidden"> {spoken}</span>
       </p>
       </div>
-      {here.map((g) => {
-        const words = gapWords(g.gap, g.beforeIndex);
-        return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
-      })}
       {sessionsCard}
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
       <div className={styles.folds}>
