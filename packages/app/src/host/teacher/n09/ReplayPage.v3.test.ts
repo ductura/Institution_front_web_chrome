@@ -36,7 +36,10 @@ describe("N09Player over a work of document v3 (INT-23)", () => {
     expect(markup).toContain(`aria-label="${m.play}"`);
     expect(shown).toContain(m.next);
     expect(shown).toContain("[Izmišljenić 2021, 7]");
-    expect(shown).toContain("[fusnota: Izmišljena bilješka.]");
+    // ED-REPRODUKCIJA-RED: the footnote is a raised number in the text and its words stand at the foot of the sheet.
+    expect(markup).toMatch(/<sup[^>]*>1<\/sup>/);
+    expect(shown).toContain("1 Izmišljena bilješka.");
+    expect(shown).not.toContain("[fusnota:");
     expect(shown).toContain("Izmišljena rečenica.");
   });
 });
