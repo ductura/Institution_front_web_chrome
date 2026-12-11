@@ -93,7 +93,7 @@ export default function EnrolForm({ signInHref, navigate }: {
           autoCapitalize="characters"
           spellCheck={false}
           maxLength={CODE_MAX}
-          placeholder="KOD-KOLEGIJA"
+          placeholder={enrolText.codePlaceholder}
           value={code}
           onChange={(event) => setCode(event.target.value)}
         />
