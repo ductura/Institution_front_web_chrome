@@ -107,9 +107,14 @@ export const COMPUTE_WORKER_TIMEOUT_MS = 10_000;
 /** PERF-8: how many silent workers are replaced by a fresh one; the next silence ends the worker for the session. */
 export const COMPUTE_WORKER_RESTARTS = 2;
 
+/** Says which kind of call got an answer that is not the worker's; never the document or an id. */
+function warnUnexpectedAnswer(kind: Call["kind"]): void {
+  console.warn(`The evidence worker answered a ${kind} call without a result; evidence work runs on the page from now on.`);
+}
+
 /**
  * Runs the work in a worker and falls back to `local` for good on a failure of the worker: it cannot start
- * (CSP, a missing file), it reports an error or a message cannot be copied. A silent worker (one very long call on a
+ * (CSP, a missing file), it reports an error, a message cannot be copied or its answer is not a result or an error. A silent worker (one very long call on a
  * slow device) is stopped and the next call starts a fresh one, up to COMPUTE_WORKER_RESTARTS times. A failed call is
  * never half done: it runs again on this thread, so the bytes are the same either way. An error of the work itself
  * (not of the worker) comes back as the same error message the thread would throw.
@@ -145,13 +150,21 @@ export function workerCompute(
       // A stopped worker's late events are not this worker's.
       started.addEventListener("message", ({ data }) => {
         if (worker !== started) return;
-        const response = data as ComputeResponse;
-        const owed = pending.get(response?.id);
+        const response = data as { id?: unknown; ok?: unknown; value?: unknown; error?: unknown } | null | undefined;
+        const id = response?.id as number;
+        const owed = pending.get(id);
         if (!owed) return;
-        pending.delete(response.id);
+        const failed = response?.ok === false && typeof response.error === "string" ? response.error : null;
+        if (response?.ok !== true && failed === null) {
+          // Not this worker's answer (other code runs under its address): the call is still owed and runs here.
+          warnUnexpectedAnswer(owed.call.kind);
+          fail();
+          return;
+        }
+        pending.delete(id);
         timer.clear(owed.timeout);
-        if (response.ok) owed.resolve(response.value);
-        else owed.reject(new Error(response.error));
+        if (failed === null) owed.resolve(response?.value);
+        else owed.reject(new Error(failed));
       });
       started.addEventListener("error", () => worker === started && fail());
       started.addEventListener("messageerror", () => worker === started && fail());

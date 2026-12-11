@@ -128,6 +128,74 @@ describe("evidence compute (PERF-6)", () => {
     expect(worker.posted).toBe(1);
   });
 
+  it.each([
+    ["no ok field", (id: number): unknown => ({ id, findings: [] })],
+    ["a refusal with no error text", (id: number): unknown => ({ id, ok: false })],
+    ["an ok that is not a boolean", (id: number): unknown => ({ id, ok: "true", value: "x" })],
+  ])("runs the owed call on this thread for good when the worker's answer has %s, and says so", async (_name, answer) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const worker = fakeWorker((request, emit) => emit("message", answer(request.id)));
+      const start = vi.fn(() => worker);
+      const compute = workerCompute(start, 4, local());
+      const marked = { ...(zero as Record<string, JcsJsonValue>), oznaka: "tajni-sadrzaj-izmisljen" };
+      expect(await compute.canonical(marked)).toBe(await local().canonical(marked));
+      expect(worker.terminated).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const said = String(warn.mock.calls[0]?.[0]);
+      expect(said).toContain("canonical");
+      expect(said).not.toContain("tajni-sadrzaj-izmisljen");
+      expect(warn.mock.calls[0]).toHaveLength(1);
+      expect(await compute.canonical(zero)).toBe(await local().canonical(zero));
+      expect(worker.posted).toBe(1);
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("gives every call still owed its answer from this thread when the worker's answer is not a result", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const timer = manualTimer();
+      let emitLater!: (type: string, data?: unknown) => void;
+      const worker = fakeWorker((_request, emit) => {
+        emitLater = emit;
+      });
+      const compute = workerCompute(() => worker, 4, local(), timer);
+      const first = compute.canonical(zero);
+      const second = compute.canonical({ b: 1, a: 2 });
+      // Both calls wait on the same timer callback, which the manual timer counts once.
+      expect(timer.size).toBe(1);
+      emitLater("message", { id: 1 });
+      expect(await first).toBe(await local().canonical(zero));
+      expect(await second).toBe(await local().canonical({ b: 1, a: 2 }));
+      expect(timer.size).toBe(0);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("gives every call still owed its answer from this thread when the worker dies between answers", async () => {
+    const timer = manualTimer();
+    let seen = 0;
+    const worker = fakeWorker((request, emit) => {
+      seen += 1;
+      if (seen === 1) void answerComputeRequest(structuredClone(request)).then((response) => emit("message", response));
+      if (seen === 3) queueMicrotask(() => emit("error"));
+    });
+    const compute = workerCompute(() => worker, 4, local(), timer);
+    const answers = await Promise.all([compute.canonical(zero), compute.canonical({ b: 1, a: 2 }), compute.canonical([3, 1])]);
+    expect(answers).toEqual([
+      await local().canonical(zero), await local().canonical({ b: 1, a: 2 }), await local().canonical([3, 1]),
+    ]);
+    expect(worker.terminated).toBe(true);
+    expect(timer.size).toBe(0);
+    await compute.canonical(zero);
+    expect(worker.posted).toBe(3);
+  });
+
   it("falls back on a message the worker cannot read", async () => {
     const worker = fakeWorker((_request, emit) => emit("messageerror"));
     expect(await workerCompute(() => worker, 4, local()).canonical(zero)).toBe(await local().canonical(zero));
