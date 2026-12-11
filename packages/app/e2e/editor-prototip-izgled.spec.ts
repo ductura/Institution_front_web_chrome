@@ -590,8 +590,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       return { text: Math.ceil(ctx.measureText(input.placeholder).width), box, placeholder: input.placeholder };
     });
     expect(fit.text).toBeLessThanOrEqual(fit.box);
-    // The prototype's placeholder (right.js vSrc): "Traži među N izvora".
-    expect(fit.placeholder).toMatch(/^Traži među \d+ izvora$/u);
+    // ED-STUD-LIST-VELICINA: the narrow default panel (300 px) has no room for the prototype's "Traži među N izvora"
+    // beside the buttons; the placeholder is "Traži izvore" and the count stays in the field's name.
+    expect(fit.placeholder).toBe("Traži izvore");
     // P1: the buttons stay on the field's row.
     const row = page.locator("[data-panel-scroll]").getByRole("button", { name: "+ Izvor", exact: true });
     const [a, b] = [await search.boundingBox(), await row.boundingBox()];
