@@ -21,7 +21,7 @@
 .lead { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .meta, .title { font-family: var(--ff-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { min-width: 0; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
-.title { min-width: 0; max-width: 46vw; color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -.005em; text-align: center; }
+.title { min-width: 0; max-width: calc(46vw / var(--editor-scale, 1)); color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -.005em; text-align: center; }
 /* ED-DIZ: the title in the mark's ink, a shade toward the accent; the course line's date in the ink, the rest quieter. */
 .title { color: color-mix(in oklab, var(--ink) 88%, var(--accent)); }
 .due { font-weight: 500; color: var(--ink); }
@@ -98,7 +98,7 @@
    notes are hidden (prototype v0.20); up to 640 px the title too. */
 @media (max-width: 1050px) {
   .bar { display: flex; gap: 12px; } .lead { flex: none; } .meta { display: none; }
-  .heading { flex: 0 100 auto; justify-content: flex-start; } .title { max-width: 38vw; font-size: 15px; text-align: left; } .saved { display: none; }
+  .heading { flex: 0 100 auto; justify-content: flex-start; } .title { max-width: calc(38vw / var(--editor-scale, 1)); font-size: 15px; text-align: left; } .saved { display: none; }
   .group { flex: 0 1 auto; margin-left: auto; } .opt, .note { display: none; }
 }
 @media (max-width: 640px) {
