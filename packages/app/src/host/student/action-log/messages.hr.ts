@@ -10,7 +10,7 @@ export const actionLogText = {
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   unavailable: "Zapis trenutačno nije dostupan.",
   retry: "Pokušaj ponovno",
-  window: "Zadnjih 30 dana, najnovije prvo.",
+  range: "Zadnjih 30 dana, najnovije prvo.",
   more: "Prikaži starije",
   moreBusy: "Učitavam starije…",
   moreFailed: "Starije zapise nije moguće učitati. Pokušajte ponovno.",

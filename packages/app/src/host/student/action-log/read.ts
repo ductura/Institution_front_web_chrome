@@ -1,5 +1,5 @@
-// KONZ-STUDENT-WEB: the read of "Tko je gledao moj rad", through the contract only (student.action-log.get,
-// GET /api/v1/student/action-log). A refusal is never an empty log: "signed out" and "unavailable" are states of their own.
+// KONZ-STUDENT-WEB: the read of "Tko je gledao moj rad", through the contract only (student.action-log.get).
+// A refusal is never an empty log: "signed out" and "unavailable" are states of their own.
 import type { createApi } from "@/client/api";
 import { rowsOf, windowOf, type ActionLogEntry, type ActionRow } from "./model";
 

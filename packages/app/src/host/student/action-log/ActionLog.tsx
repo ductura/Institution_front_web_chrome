@@ -61,7 +61,7 @@ export default function ActionLog({ here }: { here: string }) {
       {state.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => setAttempt((x) => x + 1)} /> : null}
       {state.kind === "ready" && rows.length === 0 ? <PageState kind="empty" text={t.empty} /> : null}
       {state.kind === "ready" && rows.length > 0 ? (
-        <Card title={t.window}>
+        <Card title={t.range}>
           <table aria-label={t.table}>
             <thead><tr><th scope="col">{t.when}</th><th scope="col">{t.action}</th><th scope="col">{t.who}</th></tr></thead>
             <tbody>
