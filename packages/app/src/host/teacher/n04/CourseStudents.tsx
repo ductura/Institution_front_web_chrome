@@ -200,7 +200,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
                         onClick={() => setAsk({ op: "return", studentId: student.studentId, name })}>{text.allowReturn}</Button>
                     </span>
                   )}
-                  tools={skupno === undefined ? undefined : (
+                  foot={skupno === undefined ? undefined : (
                     <SelectOne subject={subjects.find((x) => x.key === student.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />
                   )}
                   detailsLabel={text.actionsFor(name)} detailsId={`n04-upis-${student.studentId}`} />
