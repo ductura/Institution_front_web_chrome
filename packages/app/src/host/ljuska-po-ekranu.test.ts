@@ -48,15 +48,25 @@ describe("frame per screen (prototype shell: side | none, narrow)", () => {
 
 describe("routes that keep the window's scale (DIZ-TECNA-LJESTVICA)", () => {
   it("keeps every work route at scale 1 until the editor takes the scale (ED-TECNA-LJESTVICA)", () => {
-    const work = PAGES.map((page) => page.path).filter((path) => path.split("/").includes("rad"));
+    const work = PAGES.map((page) => page.path).filter((path) => path.split("/").some((s) => s === "rad" || s === "radni-prostor"));
     expect(work.length).toBeGreaterThan(10);
     for (const path of work) expect(keepsWindowScale(path.replace(/\[[^\]]+\]/g, "x1")), path).toBe(true);
     expect(keepsWindowScale("/nastavnik/rad/5/reprodukcija")).toBe(true);
-    expect(keepsWindowScale("/zadatak/a1/recenzija/rad/t1")).toBe(true);
+    expect(keepsWindowScale("/student/zadatak/a1/recenzija-radova/rad/t1")).toBe(true);
     expect(keepsWindowScale("/nastavnik/zadatak/a1/rad/d1/jezik")).toBe(true);
   });
 
+  it("keeps the student's editor and its pages at scale 1 under their new addresses (NAZ-ULOGE-ADRESE)", () => {
+    for (const path of ["/student/radni-prostor/a1", "/student/radni-prostor/a1/reprodukcija", "/student/radni-prostor/a1/predaja/potvrda"]) {
+      expect(keepsWindowScale(path), path).toBe(true);
+    }
+    expect(PAGES.some((page) => page.path === "/student/radni-prostor/[assignmentId]")).toBe(true);
+    // A segment that only begins like a work's is not one.
+    expect(keepsWindowScale("/student/moji-radovi")).toBe(false);
+    expect(keepsWindowScale("/student/zadatak/a1/recenzija-radova")).toBe(false);
+  });
+
   it("scales the other pages", () => {
-    for (const path of ["/zadaci", "/zadaci/radovi", "/nastavnik", "/nastavnik/kolegiji/c1", "/profil", "/aktivne-sesije"]) expect(keepsWindowScale(path), path).toBe(false);
+    for (const path of ["/student/moji-zadaci", "/student/moji-radovi", "/nastavnik/moji-kolegiji", "/nastavnik/moji-kolegiji/c1", "/profil", "/aktivne-sesije"]) expect(keepsWindowScale(path), path).toBe(false);
   });
 });

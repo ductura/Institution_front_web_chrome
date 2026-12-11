@@ -103,12 +103,15 @@ export function withoutShell(route: string, role: Role | null): boolean {
 }
 
 /**
- * DIZ-TECNA-LJESTVICA: the work routes (every path with a "rad" segment: the editor, the teacher's view of a
- * work and its replay, a reviewed work, the language check) keep the window's scale. The editor scales its own
- * body (editor-scale.ts), so a shell zoom on top would multiply; ED-TECNA-LJESTVICA brings them together.
+ * DIZ-TECNA-LJESTVICA: the work routes (every path with a "rad" segment: the teacher's view of a work and its
+ * replay, a reviewed work, the language check; and, since NAZ-ULOGE-ADRESE, every path under the student's
+ * "radni-prostor": the editor and its pages) keep the window's scale. The editor scales its own body
+ * (editor-scale.ts), so a shell zoom on top would multiply; ED-TECNA-LJESTVICA brings them together.
  */
+const WORK_SEGMENTS: ReadonlySet<string> = new Set(["rad", "radni-prostor"]);
+
 export function keepsWindowScale(route: string): boolean {
-  return route.split("/").includes("rad");
+  return route.split("/").some((segment) => WORK_SEGMENTS.has(segment));
 }
 
 /** Whether the page sits in .main.narrow. */
