@@ -26,6 +26,7 @@ export { type SourceAuthor, type SourceDraft, type SourcePerson, type SourceType
 export { RouteLoading } from "./components/RouteLoading";
 export { PlaceArt } from "./components/place-art/PlaceArt";
 export { DucturaMark, RailArt, SideShell, type RailIconName, type SideShellItem, type SideShellProps } from "./components/side-shell";
+export { cssZoomOf } from "./components/side-shell/page-scale";
 export { SaveState, type SaveStateProps } from "./components/SaveState";
 export { BLOCKED_TEXT, SAVE_STATES, saveStateContent, type SaveStateName, type SaveTone } from "./components/save-state";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";

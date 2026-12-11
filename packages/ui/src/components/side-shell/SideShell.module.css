@@ -39,8 +39,12 @@
   --row: 36px;
   display: grid;
   grid-template-columns: var(--side-w) minmax(0, 1fr);
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100vh / var(--page-scale, 1));
+  min-height: calc(100dvh / var(--page-scale, 1));
+  /* DIZ-TECNA-LJESTVICA: rail and page grow together with the window (page-scale.ts); 1 up to the reference. */
+  zoom: var(--page-scale, 1);
+  /* Everything inside is zoomed: its vh/vw heights divide by this (dialogs, drawers, menus); 1 outside the shell. */
+  --shell-zoom: var(--page-scale, 1);
   /* The ground with the glass light fields (prototype.css), fixed like the body's. */
   background: var(--ambient), var(--ground);
   background-attachment: fixed;
@@ -108,8 +112,9 @@
   flex-direction: column;
   gap: var(--space-2);
   box-sizing: border-box;
-  height: 100vh;
-  height: 100dvh;
+  /* Inside the zoomed shell a window height is divided by the scale (DIZ-TECNA-LJESTVICA). */
+  height: calc(100vh / var(--page-scale, 1));
+  height: calc(100dvh / var(--page-scale, 1));
   padding: var(--space-3h) var(--space-1);
   overflow-x: hidden;
   overflow-y: auto;
@@ -999,10 +1004,10 @@ button.brand {
   gap: 2px;
   box-sizing: border-box;
   width: 288px;
-  min-height: min(520px, calc(100dvh - 2 * var(--space-3h)));
+  min-height: min(520px, calc(100dvh / var(--page-scale, 1) - 2 * var(--space-3h)));
   /* A low window: the menu stays inside it and scrolls within itself, so "Odjava" at its end stays reachable. */
-  max-height: calc(100vh - var(--space-3h) - 8px);
-  max-height: calc(100dvh - var(--space-3h) - 8px);
+  max-height: calc(100vh / var(--page-scale, 1) - var(--space-3h) - 8px);
+  max-height: calc(100dvh / var(--page-scale, 1) - var(--space-3h) - 8px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-2);

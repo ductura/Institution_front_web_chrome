@@ -201,9 +201,10 @@
   top: 50%;
   right: auto;
   bottom: auto;
-  left: calc(64px + (100vw - 64px) / 2);
-  width: min(720px, calc(100vw - 64px - 48px));
-  height: min(620px, calc(100dvh - 48px));
+  /* Inside the zoomed shell (DIZ-TECNA-LJESTVICA) a vw is the window's, so it is divided by the zoom. */
+  left: calc(64px + (100vw / var(--shell-zoom, 1) - 64px) / 2);
+  width: min(720px, calc(100vw / var(--shell-zoom, 1) - 64px - 48px));
+  height: min(620px, calc(100dvh / var(--shell-zoom, 1) - 48px));
   transform: translate(-50%, -50%);
 }
 
@@ -233,7 +234,7 @@
   .panel[data-big="true"] {
     left: 50%;
     width: calc(100vw - 16px);
-    height: calc(100dvh - 16px);
+    height: calc(100dvh / var(--shell-zoom, 1) - 16px);
   }
 }
 
@@ -825,6 +826,8 @@
   z-index: 45;
   right: 16px;
   bottom: 16px;
+  /* It lives on the body, outside the zoomed shell: the shell puts its scale on the root (DIZ-TECNA-LJESTVICA). */
+  zoom: var(--page-scale, 1);
   display: flex;
   align-items: center;
   gap: 4px;
