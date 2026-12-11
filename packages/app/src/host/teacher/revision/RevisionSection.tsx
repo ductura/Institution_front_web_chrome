@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { RevisionRequest } from "@/client/revision-requests";
 import { zagrebWall } from "@/lib/i18n/zagreb";
 import { revisionDueText, type RevisionDue } from "../n06/model";
-import { readFrame } from "../n06/read";
+import { readFrame, readRevisionDue } from "../n06/read";
 import { TeacherToastRegion, toastWhenConfirmed, useTeacherToasts } from "../toast";
 import BankPicker from "../comment-bank/BankPicker";
 import type { CommentBankPort } from "../comment-bank/model";
@@ -58,12 +58,14 @@ export default function RevisionSection({ documentId, current, port = revisionPo
 
   useEffect(() => {
     let live = true;
-    void Promise.all([port.list(documentId, current), readFrame(documentId)]).then(([list, frame]) => {
+    // The deadline is read only once a request exists: without a return the route answers 404, which is the empty state, not an error.
+    void Promise.all([port.list(documentId, current), readFrame(documentId, undefined, false)]).then(async ([list, frame]) => {
+      const due = list.kind === "ok" && bannerOf(list.requests) !== null ? await readRevisionDue(documentId) : null;
       if (!live) return;
       setRead(list.kind !== "ok" ? { kind: "unavailable" } : {
         kind: "ready", requests: list.requests,
         submitted: frame.kind === "ready" && (frame.facts.state === "predano" || frame.facts.state === "nakon_roka"),
-        due: frame.kind === "ready" ? frame.facts.revisionDue ?? null : null,
+        due,
       });
     });
     return () => { live = false; };

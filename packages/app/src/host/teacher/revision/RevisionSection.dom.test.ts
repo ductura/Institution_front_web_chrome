@@ -13,7 +13,9 @@ import type { ActionOutcome, RevisionPort } from "./port";
 import RevisionSection, { type RevisionSlots } from "./RevisionSection";
 
 const frame = vi.hoisted(() => ({ due: null as { round: number; dueAt: string | null } | null }));
+const dueReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../n06/read", () => ({
+  readRevisionDue: async () => { dueReads.count += 1; return frame.due; },
   readFrame: async () => ({ kind: "ready", facts: { state: "predano", revisionDue: frame.due } }),
 }));
 
@@ -86,6 +88,15 @@ describe("doradaBanner of an open request", () => {
     frame.due = null;
     await show(portWith(() => [request("open")], async () => "ok").port);
     expect(host!.querySelector(".banner")!.textContent).not.toContain("Zatražena dorada");
+  });
+
+  it("sitno-revision-due-404: reads the deadline only when a request exists; an empty state raises no call", async () => {
+    dueReads.count = 0;
+    await show(portWith(() => [], async () => "ok").port);
+    expect(dueReads.count).toBe(0);
+    act(() => root?.unmount()); host?.remove();
+    await show(portWith(() => [request("open")], async () => "ok").port);
+    expect(dueReads.count).toBe(1);
   });
 
   it("F4-NAS-R16: tells the frame about a confirmed change, not about a refusal", async () => {
