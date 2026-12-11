@@ -52,6 +52,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.toolbar.zoom.v1",
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
+  "ductura.editor.sides.v1",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
