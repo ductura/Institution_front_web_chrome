@@ -106,6 +106,51 @@ describe("N09Player: a session played alone that ends on a mark", () => {
   });
 });
 
+describe("N09Player: a later session played alone, after a session that ends on a mark", () => {
+  it("shows the sheet as the session found it, with nothing of the paste before it marked or said as the change shown", async () => {
+    const host = await mount();
+    const status = () => host.querySelector("[role=status]")!;
+    const card = () => host.querySelector(`[aria-label="${m.sideLabel}"] section`);
+    const marked = () => host.querySelector(`[aria-label="${m.marksLabel}"] [aria-current]`);
+    // Stopped on the paste itself (change 2), the paste is the change shown: its card, its mark, its paragraph and its source.
+    await open(host);
+    const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
+    press(bar, "End");
+    press(bar, "ArrowLeft");
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(card()!.textContent).toContain(m.eventPaste);
+    expect(marked()).not.toBeNull();
+    expect(host.querySelector('[data-focus="on"]')).not.toBeNull();
+    expect(status().textContent).toContain(m.sourceLead);
+    press(bar, "End");
+    // Session 2 played alone holds one step before its first change, which is that same change 2.
+    vi.useFakeTimers();
+    act(() => lane(host, 2).click());
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(lane(host, 2).getAttribute("aria-label")).toBe(m.laneStop(2));
+    expect(card()).toBeNull();
+    expect(marked()).toBeNull();
+    expect(host.querySelector('[data-focus="on"]')).toBeNull();
+    expect(status().textContent).not.toContain(m.sourceLead);
+    expect(status().textContent!.trim()).toBe(m.sliderValue(2, 3));
+    // The sheet still holds what session 1 left, the pasted words included.
+    expect(host.querySelector(`[role=dialog][aria-label="${m.popTitle}"]`)!.textContent).toContain(PASTED.trim());
+    // Paused in the hold it stays so.
+    act(() => lane(host, 2).click());
+    expect(card()).toBeNull();
+    expect(host.querySelector('[data-focus="on"]')).toBeNull();
+    act(() => lane(host, 2).click());
+    await run();
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    // A step back by hand onto the paste leaves the session's turn: the paste is the change shown again.
+    press(bar, "ArrowLeft");
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(card()!.textContent).toContain(m.eventPaste);
+    expect(host.querySelector('[data-focus="on"]')).not.toBeNull();
+    expect(status().textContent).toContain(m.sourceLead);
+  });
+});
+
 describe("N09Player: the threshold of a large paste", () => {
   // The paste is in session 1: its row is brought by its tab first.
   const big = (host: HTMLElement) => { show(host, 1); return [...words(host, 1).querySelectorAll("[data-big]")].map((el) => el.textContent!.trim()); };

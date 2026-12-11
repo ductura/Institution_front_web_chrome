@@ -127,8 +127,11 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const [popOpen, setPopOpen] = useState(false);
   const openRef = useRef<HTMLButtonElement>(null);
   const fromRef = useRef<HTMLElement | null>(null);
+  // What a move made on the page with the window closed is said as; the open window says its own moves.
+  const [said, setSaid] = useState("");
   useEffect(() => {
     if (!popOpen) return;
+    setSaid("");
     const before = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = before; };
@@ -149,8 +152,12 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     [player, scoped],
   );
   const playSteps = useMemo(() => stepsIn(steps, onlySpan), [steps, onlySpan]);
-  // A session played alone waits one step before its first change; the cards name that session already, not the one before it.
-  const hereSession = onlySpan !== null && n === onlySpan.first - 1 ? onlySpan : sessionAt(spans, n);
+  // A session played alone waits one step before its first change. For a later session that step is the last change of
+  // the session before it: the sheet is then shown as that session found it, with no change marked on it and none said,
+  // so a change of the session before is never shown as the session's own.
+  const held = onlySpan !== null && n === onlySpan.first - 1;
+  // The cards name that session already, not the one before it.
+  const hereSession = held ? onlySpan : sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
@@ -325,14 +332,18 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
-  const tag = change === null ? null : sourceTag(change.source);
+  const tag = change === null || held ? null : sourceTag(change.source);
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
   const choose = (id: string | null) => {
     setScoped(id);
     if (id === null) return;
     const own = playable(stepsOf(player.total, player.paragraphHistory(id)));
-    if (own.length > 0) setN(own.reduce((p, s) => (s <= n ? s : p), own[0]!));
+    if (own.length === 0) return;
+    const to = own.reduce((p, s) => (s <= n ? s : p), own[0]!);
+    setN(to);
+    // The choice is made on the page, with the window closed: a move it makes is said there.
+    if (to !== n) setSaid(m.sliderValue(to, player.total));
   };
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
   const seek = (to: number | null) => {
@@ -349,6 +360,14 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     setScoped(null);
     setOnly(null);
     seek(span.first);
+  };
+  // A session's tab brings that session's row on the page and moves the replay with the window closed, so the move is
+  // said on the page itself (WCAG 4.1.3).
+  const tabTo = (number: number) => {
+    const span = spans.find((s) => s.number === number);
+    if (span === undefined) return;
+    jumpTo(number);
+    setSaid(`${m.markerLabel(number)}, ${m.sliderValue(span.first, player.total)}`);
   };
   // A session's own play button (Daniel 10. 12.): that session alone, from its start; pressed again it stops and goes on.
   const playSession = (number: number) => {
@@ -397,10 +416,10 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     else if (act === "first") seek(steps[0] ?? null);
     else seek(steps[steps.length - 1] ?? null);
   };
-  const spoken = change === null ? t.startLive : describeChange(n, change.kind, parts);
+  const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
-  const shownMark = marks.find((mark) => mark.index === n) ?? null;
+  const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
   const theme = useSheetTheme();
   const themeSwitch = (
@@ -463,7 +482,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
               {spans.length > 1 && (
                 <div className={styles.tabs} role="group" aria-label={m.sideSessionsTitle}>
                   {spans.map((s) => (
-                    <button key={s.number} type="button" className={styles.tab} aria-current={s.number === shownLane ? "true" : undefined} onClick={() => jumpTo(s.number)}>
+                    <button key={s.number} type="button" className={styles.tab} aria-current={s.number === shownLane ? "true" : undefined} onClick={() => tabTo(s.number)}>
                       {m.markerLabel(s.number)}
                     </button>
                   ))}
@@ -478,7 +497,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
               <li key={s.number} className={styles.lane} data-here={hereSession?.number === s.number ? "" : undefined}
                 style={{ "--lane-hue": LANE_HUES[(s.number - 1) % LANE_HUES.length] } as CSSProperties}>
                 <div className={styles.laneTop}>
-                <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={() => jumpTo(s.number)}>
+                <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={(e) => { showPop(e.currentTarget); jumpTo(s.number); }}>
                   {/* How far the replay is through the session, as a ring round its number. */}
                   <span className={styles.laneRing} aria-hidden="true">
                     <svg viewBox="0 0 34 34" focusable="false">
@@ -571,10 +590,10 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
         </div>
       <div className={styles.stage} ref={stageRef}>
         <div className={styles.sheetCol}>
-          <Text nodes={nodes} touched={new Set(n > 0 ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
+          <Text nodes={nodes} touched={new Set(n > 0 && !held ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
             notesAtFoot
-            pasteNow={n > 0 && change !== null && pasted(change.source)}
-            edits={n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
+            pasteNow={n > 0 && !held && change !== null && pasted(change.source)}
+            edits={n > 0 && !held ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
         </div>
       </div>
       <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
@@ -626,7 +645,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
                         // In the window every mark is the same size (Daniel 11. 12.).
                         <li key={mark.index} style={{ left: `${at}%` }}>
                           <button type="button" className={mark.kind === "paste" ? styles.markPaste : styles.markDelete} aria-label={label} title={label}
-                            aria-current={mark.index === n ? "step" : undefined} onClick={() => seek(mark.index)} />
+                            aria-current={mark.index === n && !held ? "step" : undefined} onClick={() => seek(mark.index)} />
                         </li>
                       );
                     })}
@@ -698,6 +717,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
       </p>
       </div>
       {sessionsCard}
+      <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
       <div className={styles.folds}>
       <Fold id="rp-more" title={m.moreTitle}>

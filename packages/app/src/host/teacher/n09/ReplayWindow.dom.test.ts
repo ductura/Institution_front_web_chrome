@@ -141,6 +141,29 @@ describe("N09Player: the replay's own window", () => {
     }
   });
 
+  it("moves the sheet by a line or two, at once and without a glide, when the place written at runs low while it plays", async () => {
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 0, bottom: 380, height: 400 }) as DOMRect);
+    const scrolled = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: scrolled });
+    vi.useFakeTimers();
+    try {
+      const host = await mount();
+      open(host);
+      // It holds a beat on the empty sheet, then the first change comes while it plays.
+      await act(async () => { await vi.advanceTimersByTimeAsync(950); });
+      expect(win(host).querySelector("[role=status] b")!.textContent).toBe(m.sliderValue(1, 2));
+      expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("true");
+      // 380 of 400 is below the band: the sheet goes up by 380 - 400 * 0.58, and no smooth scroll is asked for.
+      const moved = [...win(host).querySelectorAll<HTMLElement>("div")].filter((el) => el.scrollTop !== 0);
+      expect(moved).toHaveLength(1);
+      expect(moved[0]!.scrollTop).toBeCloseTo(148, 5);
+      expect(scrolled).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      box.mockRestore();
+    }
+  });
+
   it("opens the window from every control on the page that moves the replay, so the move is seen and said", async () => {
     const said = (host: HTMLElement) => win(host).querySelector("[role=status] b")!.textContent;
     // "Prethodna promjena": the work stands on its last change, so the move goes to change 1.

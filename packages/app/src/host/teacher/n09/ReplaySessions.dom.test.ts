@@ -200,6 +200,45 @@ describe("N09Player sessions", () => {
     expect(document.activeElement).toBe(from);
   });
 
+  it("says on the page the move a session's tab makes with the window closed", async () => {
+    const host = await mount(SESSIONS);
+    const said = () => host.querySelector("[data-said]")!;
+    expect(said().getAttribute("aria-live")).toBe("polite");
+    expect(said().closest("[role=dialog]")).toBeNull();
+    expect(said().textContent).toBe("");
+    show(host, 1);
+    expect(pop(host).hidden).toBe(true);
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    expect(said().textContent).toBe(`${m.markerLabel(1)}, ${m.sliderValue(1, 3)}`);
+    show(host, 2);
+    expect(said().textContent).toBe(`${m.markerLabel(2)}, ${m.sliderValue(3, 3)}`);
+    // The open window says its own moves: the page's line is then empty, and stays empty once the window is closed.
+    act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === m.popOpen)!.click());
+    expect(said().textContent).toBe("");
+    act(() => [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
+    expect(said().textContent).toBe("");
+  });
+
+  it("opens the window from the session's own heading, which moves the replay to that session's start", async () => {
+    const host = await mount(SESSIONS);
+    const head = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(m.laneJump) === true)!;
+    // The replay is brought to change 2, inside session 1, and the window is closed again.
+    act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === m.previous)!.click());
+    act(() => [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(pop(host).hidden).toBe(true);
+    const from = head();
+    expect(from.closest("[role=dialog]")).toBeNull();
+    expect(from.textContent).toContain(m.markerLabel(1));
+    act(() => from.click());
+    expect(pop(host).hidden).toBe(false);
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    expect(pop(host).contains(host.querySelector("[role=status]"))).toBe(true);
+    // Closing gives the focus back to the heading.
+    act(() => [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
+    expect(document.activeElement).toBe(head());
+  });
+
   it("shows the totals in the bar and keeps the cards under the sessions closed until opened", async () => {
     const host = await mount(SESSIONS);
     const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
