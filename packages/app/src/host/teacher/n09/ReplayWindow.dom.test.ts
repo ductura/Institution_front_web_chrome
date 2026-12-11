@@ -75,6 +75,17 @@ describe("N09Player: the replay's own window", () => {
     expect(document.activeElement).toBe(byText(host, m.popOpen));
   });
 
+  it("lets a chosen paragraph go when the page's button plays the whole work", async () => {
+    const host = await mount();
+    act(() => byText(host, messagesHr.replay.scopeOne).click());
+    const paragraph = host.querySelector<HTMLSelectElement>("#replay-paragraph")!;
+    expect(paragraph.disabled).toBe(false);
+    open(host);
+    expect(paragraph.disabled).toBe(true);
+    expect(byText(host, messagesHr.replay.scopeWhole).getAttribute("aria-pressed")).toBe("true");
+    expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("holds the sheet, the bar and the status line, and leaves the sessions on the page", async () => {
     const host = await mount();
     expect(win(host).querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)).not.toBeNull();

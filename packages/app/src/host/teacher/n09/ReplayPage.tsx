@@ -147,9 +147,10 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   ), [player, finalNodes]);
   const spans = useMemo(() => sessionSpans(sessions, player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []))), [sessions, player]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
+  const wholeSteps = useMemo(() => playable(stepsOf(player.total, null)), [player]);
   const steps = useMemo(
-    () => playable(stepsOf(player.total, scoped === null ? null : player.paragraphHistory(scoped))),
-    [player, scoped],
+    () => (scoped === null ? wholeSteps : playable(stepsOf(player.total, player.paragraphHistory(scoped)))),
+    [player, scoped, wholeSteps],
   );
   const playSteps = useMemo(() => stepsIn(steps, onlySpan), [steps, onlySpan]);
   // A session played alone waits one step before its first change. For a later session that step is the last change of
@@ -585,8 +586,16 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
         <button ref={openRef} type="button" className="btn"
           onClick={() => {
             setPopOpen(true);
-            if (!playing && steps.length > 0) toggle();
-            focusPop();
+            // The button names the whole work, so a chosen paragraph is let go and the whole work's steps are played.
+            const narrowed = scoped !== null;
+            if (narrowed) setScoped(null);
+            if (!playing && wholeSteps.length > 0) {
+              setStoppedAt(null);
+              setOnly(null);
+              if (narrowed || followingStep(wholeSteps, n) === null) setN(0);
+              setPlaying(true);
+            }
+            requestAnimationFrame(() => (wholeSteps.length > 0 ? playRef : closeRef).current?.focus());
           }}>
           {m.popOpen}
         </button>
