@@ -1,6 +1,6 @@
 "use client";
 
-import { PageFrame, PageState, SegmentedControl } from "@ductura/ui";
+import { cssZoomOf, PageFrame, PageState, SegmentedControl } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -230,7 +230,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
       const here = line.querySelector<HTMLElement>("[data-here]");
       const { lead, start, end } = laneEnds(line);
       // How far the playhead is into the line's own words; slid by that much, it stands where the words began.
-      const into = here === null ? 0 : here.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft - lead
+      // Rects are viewport px; scroll offsets are the line's own px (the shell may be zoomed).
+      const into = here === null ? 0 : (here.getBoundingClientRect().left - line.getBoundingClientRect().left) / cssZoomOf(line) + line.scrollLeft - lead
         - (Number.parseFloat(getComputedStyle(line).paddingLeft) || 0);
       let left = n < first ? start : n > last || here === null ? end : into;
       left = Math.max(0, Math.min(left, line.scrollWidth - line.clientWidth));
@@ -249,8 +250,9 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     const line = e.currentTarget;
     const x = e.clientX;
     const left = line.scrollLeft;
+    const zoom = cssZoomOf(line);
     glide.current.aims.delete(line);
-    const move = (ev: PointerEvent) => { line.scrollLeft = left - (ev.clientX - x); };
+    const move = (ev: PointerEvent) => { line.scrollLeft = left - (ev.clientX - x) / zoom; };
     const stop = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
@@ -318,9 +320,11 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     if (at > box.height * 0.25 && at < box.height * 0.65) return;
     // While it plays the next change comes before a smooth scroll gets anywhere and would restart it each time, so the
     // sheet then moves at once and only by a line or two; a jump made by hand glides, unless motion is to be reduced.
-    if (playing && at >= box.height * 0.65) { stage.scrollTop += at - box.height * 0.58; return; }
+    // Measured in viewport px, scrolled in the stage's own px (the shell may be zoomed).
+    const zoom = cssZoomOf(stage);
+    if (playing && at >= box.height * 0.65) { stage.scrollTop += (at - box.height * 0.58) / zoom; return; }
     const calm = playing || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: calm ? "auto" : "smooth" });
+    stage.scrollTo({ top: stage.scrollTop + (at - box.height * 0.45) / zoom, behavior: calm ? "auto" : "smooth" });
   }, [popOpen, n, playing]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;

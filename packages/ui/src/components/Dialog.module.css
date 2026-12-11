@@ -9,7 +9,7 @@
 .dialog {
   width: min(var(--dialog-w), calc(100vw - 32px));
   max-width: calc(100vw - 32px);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh / var(--shell-zoom, 1) - 32px);
   margin: auto;
   padding: var(--space-4);
   overflow: auto;
@@ -138,7 +138,7 @@
   inset: 64px 14px auto;
   width: min(620px, calc(100vw - 28px));
   max-width: none;
-  max-height: calc(100dvh - 78px);
+  max-height: calc(100dvh / var(--shell-zoom, 1) - 78px);
   margin: 0 auto;
   padding: 20px;
   gap: 0;
@@ -205,7 +205,7 @@
   :global(:root[data-editor-look]) .dialog[aria-modal="true"] {
     inset: 16px 8px auto;
     width: calc(100vw - 16px);
-    max-height: calc(100dvh - 32px);
+    max-height: calc(100dvh / var(--shell-zoom, 1) - 32px);
     font-size: 14px;
   }
 }

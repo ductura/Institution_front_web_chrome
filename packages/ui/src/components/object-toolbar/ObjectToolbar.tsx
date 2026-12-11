@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 
 import { returnTarget } from "../dialog-focus";
 import { isOutside, placePopover } from "../popover/popover-position";
+import { cssZoomOf } from "../side-shell/page-scale";
 import { objectToolbarHr } from "./messages.hr";
 import styles from "./ObjectToolbar.module.css";
 import { toolbarIndex } from "./toolbar-logic";
@@ -41,7 +42,12 @@ export function ObjectToolbar({ open, anchor, actions, onClose, label = objectTo
     const el = ref.current;
     const target = anchor.current;
     if (!open || !floating || el === null || target === null) return;
-    const place = () => setPosition(placePopover(target.getBoundingClientRect(), { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight }));
+    // Placed in viewport px, written in the toolbar's own px (the shell may be zoomed).
+    const place = () => {
+      const zoom = cssZoomOf(el);
+      const at = placePopover(target.getBoundingClientRect(), { width: el.offsetWidth * zoom, height: el.offsetHeight * zoom }, { width: innerWidth, height: innerHeight });
+      setPosition({ x: at.x / zoom, y: at.y / zoom });
+    };
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
