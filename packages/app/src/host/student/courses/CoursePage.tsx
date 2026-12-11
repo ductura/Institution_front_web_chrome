@@ -21,6 +21,7 @@ import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
 import RequestPanel from "./extension-request/RequestPanel";
+import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
 import { daysUntil, isNearDays, yearLabel } from "./model";
 import own from "./courses.module.css";
 import page from "./coursePage.module.css";
@@ -267,6 +268,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
         <>
           <Header c={ready.course} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} />
+          <WeeklyPlan courseId={courseId} role="student" />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}
           <Reading literature={literature} links={ready.course.links} />
         </>
