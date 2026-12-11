@@ -24,6 +24,12 @@ const SCANNED = ["src", "public", "packages", "catalog", "app"];
 const SKIP_ANYWHERE = new Set(["node_modules", ".git"]);
 /** Skipped only directly under catalog/ or packages/<name>/ (their own e2e and build output). */
 const SKIP_TOP = new Set(["e2e", "dist", "test-results", "playwright-report"]);
+/**
+ * The one "tests" directory that is skipped (WEB-LEKTA-PAKET, PR #1941): packages/lekta/tests holds Lekta's
+ * test helpers and setup, which import fast-check, happy-dom and node:*. Every other package's tests/ is scanned.
+ * Like e2e, nothing shipped may import it ("test file import", the bare "../tests" included).
+ */
+const LEKTA_TESTS = /(?:^|\/)packages\/lekta$/;
 /** Skipped directly under src/: pages parked until their own PR moves them back (WEB-01), not built, not shipped. */
 const SKIP_SRC = new Set(["_cekanje"]);
 const SOURCE = /\.(?:[cm]?[jt]sx?|html?|xhtml|svg|css|svelte|vue)$/;
@@ -64,6 +70,10 @@ export const BASELINE: Readonly<Record<string, readonly string[]>> = baselineJso
  * Daniel 10. 12., NF-S-OFFLINE-WEB-1: the shell service worker (sw.js: same-origin GETs under /aplikacija, keeps
  * only the static shell, never a page or an API answer) and its page side (shell-cache.ts: registers
  * /aplikacija/sw.js and deletes the "ductura-ljuska-" caches at sign-out). Only these two files, only these rules.
+ * Daniel 11. 12., WEB-LEKTA-PAKET PR #1941 (c.7628271805, c.7628491958): the files of packages/lekta that are
+ * Lekta's code byte for byte (or as PRILAGODBE.patch leaves them), each only for the rules it hits: its two
+ * analysis workers, reading own property descriptors in repair/contract/*, the tool's blob download, and text
+ * that only looks like a rule (top/parent/self, .action ===, location, entry.data ===, words in comments).
  */
 export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly string[]; readonly sha256: string }>> =
   Object.freeze({
@@ -81,7 +91,259 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
       rules: Object.freeze(["worker", "Cache API"]),
       sha256: "217046701332a735974242549213f60498b6d17fa2b8562da9493f8c9ffc5d24",
     },
+    // Daniel 11. 12., PR #1941: worker: starts its one module worker ./analyze-docx.worker.ts from this build (inline fallback without it).
+    "packages/lekta/src/analysis/analyze-docx-client.ts": {
+      rules: Object.freeze(["worker"]),
+      sha256: "000b04d601c0087c0fb3d631032b358a4e8a5dfaaec975470d02faedd6c868d5",
+    },
+    // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
+    "packages/lekta/src/analysis/analyze-docx.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "caf8336425dac33dc4dd7caaa6401635e2314debd7513290df01eb55110a63fc",
+    },
+    // Daniel 11. 12., PR #1941: test file import: test files named in comments.
+    "packages/lekta/src/analysis/check-fixer-map.ts": {
+      rules: Object.freeze(["test file import"]),
+      sha256: "7af402534a05d2e66b1b49e0e2baf82a22314ec1e5b793a460bc263fa5077199",
+    },
+    // Daniel 11. 12., PR #1941: global alias: a local variable named top; API URL: the word 'api' in a keyword list.
+    "packages/lekta/src/analysis/domains.ts": {
+      rules: Object.freeze(["global alias", "API URL"]),
+      sha256: "82db7c58fb02d79242982f393a85597663cd15bc4d05ca01c0eeae57d84f5a38",
+    },
+    // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
+    "packages/lekta/src/analysis/element-structure.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "9594e9f0b0e1f02dec70c0420f497463894b8adcb636d965701994c281aaa2d6",
+    },
+    // Daniel 11. 12., PR #1941: global alias: the margin key 'top' (w:top).
+    "packages/lekta/src/analysis/section-structure.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "3131f84117a549582ce11f62d0c9dc7e0e016ad2804d20d4b0ebccec3085c42f",
+    },
+    // Daniel 11. 12., PR #1941: worker: starts its one module worker ./source-cross-check.worker.ts from this build (inline fallback without it).
+    "packages/lekta/src/analysis/source-cross-check-client.ts": {
+      rules: Object.freeze(["worker"]),
+      sha256: "bf88ca4cadedd09a426c58cd528c24881aaa3b57d6447a24090579f88f5ac13d",
+    },
+    // Daniel 11. 12., PR #1941: eval: the word eval-om in a comment.
+    "packages/lekta/src/citations/citation-web.ts": {
+      rules: Object.freeze(["eval"]),
+      sha256: "e640ca82903e2b6138c6eed0e5e9a4a4a11f944b94e109d51da081e62a06eeaa",
+    },
+    // Daniel 11. 12., PR #1941: global alias: an option field named top.
+    "packages/lekta/src/citations/corpus-verify.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "cecfce7fef8d2a2ecc1e731253f33ed8b3221e522c70b7f47ba4602db9eabb86",
+    },
+    // Daniel 11. 12., PR #1941: global alias: the word self-DoS in a comment.
+    "packages/lekta/src/citations/parse-reference.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "aa33a0e4855ad2db174f4b691d06332aa4a67dc6e58220e8909d2a9e0796695a",
+    },
+    // Daniel 11. 12., PR #1941: fetch: the word fetch in comments; requests go through the injected transport (ductura-adapteri).
+    "packages/lekta/src/citations/verify-existence.ts": {
+      rules: Object.freeze(["fetch"]),
+      sha256: "bfebc7aae36690b5b1b652197abaa39cd1e0e41a0eaae75826f740e243e0d653",
+    },
+    // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
+    "packages/lekta/src/mentor/comment-tasks.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "f3894fa23f1a0107b9b36399112e691301828b58d6a51702565fe5aa9702ad6c",
+    },
+    // Daniel 11. 12., PR #1941: global alias: the words top-level in a comment.
+    "packages/lekta/src/profiles/profile-registry.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "54ef0f1681fb479b5fb7b7d7cc9fe8364272693a379b3f64d2c5dede76f3da92",
+    },
+    // Daniel 11. 12., PR #1941: global alias: the words top-level in a comment.
+    "packages/lekta/src/profiles/profile-runtime-maps.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "cb2cdfa535d2da0cbe147106c24a4467af1f3836f095df773d3d2e6b053af5b5",
+    },
+    // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; form submit: compares a fixer operation field .action.
+    "packages/lekta/src/repair/apply-fixers.ts": {
+      rules: Object.freeze(["test file import", "form submit"]),
+      sha256: "066b439301c1c29367575788947fd585e68132287e0cca6e365611c181df1894",
+    },
+    // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
+    "packages/lekta/src/repair/citation-bibliography-sync-fixer.ts": {
+      rules: Object.freeze(["form submit"]),
+      sha256: "1784e501f4a5b77f86350a14c3072b4e1d04934709b17e0199d7f3f69d06b1aa",
+    },
+    // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters; form submit: compares a repair operation field .action.
+    "packages/lekta/src/repair/contract/assisted-request-policy.ts": {
+      rules: Object.freeze(["Reflect", "property descriptor", "form submit"]),
+      sha256: "203efaa78950a0c499a78da33a426d09d630d29cf36aec7dad055eb680e5a4c5",
+    },
+    // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters.
+    "packages/lekta/src/repair/contract/canonical-json.ts": {
+      rules: Object.freeze(["Reflect", "property descriptor"]),
+      sha256: "a0950ab87e3dd38def93589325ba2eee6704114788277dd8d3545683ddcecfbf",
+    },
+    // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters.
+    "packages/lekta/src/repair/contract/contract-v1.ts": {
+      rules: Object.freeze(["Reflect", "property descriptor"]),
+      sha256: "0975f9e30a93d8487d9ca547ffff3021da6c028ae37d6b93744ba428daadadae",
+    },
+    // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters.
+    "packages/lekta/src/repair/contract/request-policy.ts": {
+      rules: Object.freeze(["Reflect", "property descriptor"]),
+      sha256: "ed69da3542e04d9f699b7b0828025dd93f30ada370da081efab7536315510f20",
+    },
+    // Daniel 11. 12., PR #1941: Reflect: Reflect.ownKeys over own descriptors checks plain data without running getters; property descriptor: reads own descriptors to check plain data without running getters.
+    "packages/lekta/src/repair/contract/signature.ts": {
+      rules: Object.freeze(["Reflect", "property descriptor"]),
+      sha256: "d1f4bbe95bc02a561b1b068fb7d729178f03914caf3ce370dc647fdb6af84576",
+    },
+    // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
+    "packages/lekta/src/repair/field-integrity-fixer.ts": {
+      rules: Object.freeze(["form submit"]),
+      sha256: "34b9cf56a0295030b9190d2e5dc2cd125343dea69d557f7496a0085cec88407b",
+    },
+    // Daniel 11. 12., PR #1941: navigation: a local variable named location.
+    "packages/lekta/src/repair/final-document-inspector-fixer.ts": {
+      rules: Object.freeze(["navigation"]),
+      sha256: "6b669974ac4780420ea37cfd9555986652612c3a4cbf530cf4780c8c6df876b9",
+    },
+    // Daniel 11. 12., PR #1941: global alias: a tree node field and local variable named parent/top.
+    "packages/lekta/src/repair/fixed-box-guard.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "de1fd9cb6f1fa312618aa62033fb57c5e8164ead5a01bc762a1c0428da8de0b1",
+    },
+    // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; global alias: the margin key 'w:top'.
+    "packages/lekta/src/repair/fixers.ts": {
+      rules: Object.freeze(["test file import", "global alias"]),
+      sha256: "b11465a5eed06489f155ecb5c47a9ac6306f3b6c1acf2d5a5d59f1cb73ea121a",
+    },
+    // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
+    "packages/lekta/src/repair/link-doi-fixer.ts": {
+      rules: Object.freeze(["form submit"]),
+      sha256: "95468beb567a1d819c78a7309339f8202c2297dc8a86ca92c69b980a6fd463a3",
+    },
+    // Daniel 11. 12., PR #1941: test file import: a test file named in a comment.
+    "packages/lekta/src/repair/local-runner/feature-flag.ts": {
+      rules: Object.freeze(["test file import"]),
+      sha256: "2172e7b207b4d2bcd85817f0c892ed83387c1af87ebf9082142afc8df24333dd",
+    },
+    // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
+    "packages/lekta/src/repair/ooxml-child-order.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "9529d7a6b7505614382cb9784122e9983bda7a7f6b5a655068354a9b9ce3f732",
+    },
+    // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
+    "packages/lekta/src/repair/param-authority.ts": {
+      rules: Object.freeze(["form submit"]),
+      sha256: "588914c00c3ebbb9c26e63f965d66a09265dfef2227c5bc241f46abf4cada152",
+    },
+    // Daniel 11. 12., PR #1941: test file import: a test file named in the recipe's text line.
+    "packages/lekta/src/repair/recipe.ts": {
+      rules: Object.freeze(["test file import"]),
+      sha256: "9ec1c2ad239ead6cd3cc86eb6bf0fd27b3d44320a2f702f446ef5eb59505a7d9",
+    },
+    // Daniel 11. 12., PR #1941: navigation: a local variable named location.
+    "packages/lekta/src/repair/section-surgery-fixer.ts": {
+      rules: Object.freeze(["navigation"]),
+      sha256: "e427b7fb9297746107d3f4aa5a609b63537f7d4694d97977dcd2016439db6b14",
+    },
+    // Daniel 11. 12., PR #1941: global alias: the word self-closing in a comment and the margin key top.
+    "packages/lekta/src/repair/xml-patch.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "f8737c84c5f706f44d3245d8333f6d46198c61acc854ad45446a7c541d252570",
+    },
+    // Daniel 11. 12., PR #1941: image or src: compares entry.data === (identity of a zip entry).
+    "packages/lekta/src/repair/zip-codec.ts": {
+      rules: Object.freeze(["image or src"]),
+      sha256: "27f14978a02d695f1f197ecc45faf372b47f18ac5d06866b7e19c8c34b81f832",
+    },
+    // Daniel 11. 12., PR #1941: test file import: a test file named in a comment.
+    "packages/lekta/src/scoring/evaluate/formatting.ts": {
+      rules: Object.freeze(["test file import"]),
+      sha256: "bc39194ac63ef74f31218afe8926e8f7825b4ee4bc72db6c04e323a37a8df761",
+    },
+    // Daniel 11. 12., PR #1941: code from URL: the words 'import (' in a comment.
+    "packages/lekta/src/scoring/evaluate/measurements.ts": {
+      rules: Object.freeze(["code from URL"]),
+      sha256: "dd296831917a35b585f544b5f9cd050963fc2b3d548764d18923c381416f4166",
+    },
+    // Daniel 11. 12., PR #1941: global alias: a local margin variable named top.
+    "packages/lekta/src/scoring/lines-per-page.ts": {
+      rules: Object.freeze(["global alias"]),
+      sha256: "eda3008c79bad5c0893c64e947dbc4cdd0bb04122d616ec8994300bcd116d504",
+    },
+    // Daniel 11. 12., PR #1941: test file import: a test file named in a comment; code from URL: URL.createObjectURL of the tool's own generated file for download; image or src: a.href set to that object URL for download.
+    "packages/lekta/src/tools/tool-ui.ts": {
+      rules: Object.freeze(["test file import", "code from URL", "image or src"]),
+      sha256: "169d3acff922681f86a51a22948173f709da0c3cf3451ec0767ce3e28b2484d4",
+    },
+    // Daniel 11. 12., PR #1941: test file import: a test file named in a comment.
+    "packages/lekta/src/ui/mentor-override.ts": {
+      rules: Object.freeze(["test file import"]),
+      sha256: "607e2858b6ac8fc5c58f4fb009d177872c40eea0c02c6b48b1325e430aca8b4f",
+    },
+    // Daniel 11. 12., PR #1941: form submit: compares a repair field .action; navigation: compares a finding field .location.
+    "packages/lekta/src/ui/repair-items.ts": {
+      rules: Object.freeze(["form submit", "navigation"]),
+      sha256: "0d96d3537e0b8038a585faa539b0cec9c21a244ba4282e07b940deb94cc2b2cd",
+    },
+    // Daniel 11. 12., PR #1941: code from URL: the word javascript: in a comment about rejecting it.
+    "packages/lekta/src/utils/helpers.ts": {
+      rules: Object.freeze(["code from URL"]),
+      sha256: "b3c2d6740d2327ab68c5056d8d2c9916132358500f1a091f74dca3d19a0057ec",
+    },
   });
+
+/** The waived files of packages/lekta (Daniel 11. 12., PR #1941), in the order of WAIVED_RULES. */
+const LEKTA_WAIVED = [
+  "packages/lekta/src/analysis/analyze-docx-client.ts",
+  "packages/lekta/src/analysis/analyze-docx.ts",
+  "packages/lekta/src/analysis/check-fixer-map.ts",
+  "packages/lekta/src/analysis/domains.ts",
+  "packages/lekta/src/analysis/element-structure.ts",
+  "packages/lekta/src/analysis/section-structure.ts",
+  "packages/lekta/src/analysis/source-cross-check-client.ts",
+  "packages/lekta/src/citations/citation-web.ts",
+  "packages/lekta/src/citations/corpus-verify.ts",
+  "packages/lekta/src/citations/parse-reference.ts",
+  "packages/lekta/src/citations/verify-existence.ts",
+  "packages/lekta/src/mentor/comment-tasks.ts",
+  "packages/lekta/src/profiles/profile-registry.ts",
+  "packages/lekta/src/profiles/profile-runtime-maps.ts",
+  "packages/lekta/src/repair/apply-fixers.ts",
+  "packages/lekta/src/repair/citation-bibliography-sync-fixer.ts",
+  "packages/lekta/src/repair/contract/assisted-request-policy.ts",
+  "packages/lekta/src/repair/contract/canonical-json.ts",
+  "packages/lekta/src/repair/contract/contract-v1.ts",
+  "packages/lekta/src/repair/contract/request-policy.ts",
+  "packages/lekta/src/repair/contract/signature.ts",
+  "packages/lekta/src/repair/field-integrity-fixer.ts",
+  "packages/lekta/src/repair/final-document-inspector-fixer.ts",
+  "packages/lekta/src/repair/fixed-box-guard.ts",
+  "packages/lekta/src/repair/fixers.ts",
+  "packages/lekta/src/repair/link-doi-fixer.ts",
+  "packages/lekta/src/repair/local-runner/feature-flag.ts",
+  "packages/lekta/src/repair/ooxml-child-order.ts",
+  "packages/lekta/src/repair/param-authority.ts",
+  "packages/lekta/src/repair/recipe.ts",
+  "packages/lekta/src/repair/section-surgery-fixer.ts",
+  "packages/lekta/src/repair/xml-patch.ts",
+  "packages/lekta/src/repair/zip-codec.ts",
+  "packages/lekta/src/scoring/evaluate/formatting.ts",
+  "packages/lekta/src/scoring/evaluate/measurements.ts",
+  "packages/lekta/src/scoring/lines-per-page.ts",
+  "packages/lekta/src/tools/tool-ui.ts",
+  "packages/lekta/src/ui/mentor-override.ts",
+  "packages/lekta/src/ui/repair-items.ts",
+  "packages/lekta/src/utils/helpers.ts",
+];
+/** Rules a packages/lekta file may have waived: the approved ones (worker, Reflect, property descriptor, blob download) and text look-alikes. */
+const LEKTA_RULES = new Set(["worker", "Reflect", "property descriptor", "code from URL", "image or src", "global alias", "form submit",
+  "navigation", "API URL", "eval", "fetch", "test file import"]);
+/** The two Lekta files that start a worker, and the one worker each starts beside it. */
+const LEKTA_WORKERS: Readonly<Record<string, string>> = {
+  "packages/lekta/src/analysis/analyze-docx-client.ts": "analyze-docx.worker.ts",
+  "packages/lekta/src/analysis/source-cross-check-client.ts": "source-cross-check.worker.ts",
+};
 
 /** Closed list of the workers the waived file starts, in its order: build files beside it in src/client. */
 const WORKER_FILES = ["evidence-compute.worker.ts", "checks.worker.ts"];
@@ -100,8 +362,23 @@ function workerStarts(text: string): string[] | null {
   return files;
 }
 
-/** Rules about what a file imports: the imported module is not frozen by the hash, so they are never waived. */
+/**
+ * Rules about what a file imports: the imported module is not frozen by the hash, so they are never waived.
+ * One narrow case (Daniel 11. 12., PR #1941): "test file import" may be waived on a file whose module
+ * specifiers (from, import, import(), require, @import, new URL) name no test file and no skipped
+ * directory, so the hit is only text (a test file named in a comment or a message). Any real import of
+ * such a path still cannot be waived.
+ */
 const UNWAIVABLE = new Set(["test file import", "test fakes", "generated client outside api.ts"]);
+
+/** A test file or a path through a directory the scan skips, as a module specifier. */
+const TEST_PATH = /\.(?:test|spec)(?:\.[cm]?[jt]sx?)?$|(?:^|[/\\])(?:e2e|dist|test-results|playwright-report|tests)(?:[/\\]|$)/i;
+
+/** Whether a text, raw or normalised, has a module specifier that names a test file or a skipped directory. */
+export function importsTestPath(text: string): boolean {
+  const specifier = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|@import\s+(?:url\()?|\bnew\s+URL\s*\(\s*)["'`]([^"'`]+)["'`]/g;
+  return [text, normalise(text)].some((t) => [...t.matchAll(specifier)].some((m) => TEST_PATH.test(m[1] ?? "")));
+}
 
 /** SHA-256 (lower-case hex) of a file's bytes with CRLF read as LF, so a Windows checkout hashes the same. */
 export function contentSha256(bytes: Uint8Array): string {
@@ -142,7 +419,10 @@ const BARE_IMPORTS = new Set(["react", "react-dom/client", "react/jsx-runtime", 
 const BARE_PREFIXES = ["@/", "next/", "@tiptap/", "highlight.js/lib/"];
 const BARE_PACKAGES = new Set(["next", "dexie", "react-dom", "katex",
   // The landing page's hand-drawn SVG (DAN-1520): drawing only, no fetch, XMLHttpRequest or WebSocket in the packages.
-  "perfect-freehand", "roughjs", "rough-notation"]);
+  "perfect-freehand", "roughjs", "rough-notation",
+  // WEB-LEKTA-PAKET (PR #1941): Lekta's XML parser for .docx (packages/lekta/src/docx/xml-dom-install.ts);
+  // parsing only, no fetch, XMLHttpRequest or WebSocket in the package.
+  "@xmldom/xmldom"]);
 const CONFIG_IMPORTS = new Set(["vite", "vitest/config", "@playwright/test", "@vitejs/plugin-react"]);
 
 const RULES: readonly (readonly [string, RegExp])[] = [
@@ -160,7 +440,7 @@ const RULES: readonly (readonly [string, RegExp])[] = [
   ["generated client outside api.ts", /["'`]@ductura\/contracts["'`]/],
   ["test fakes", /@ductura\/test-fakes/],
   // A test file or anything in a directory the scan skips (catalog/e2e, dist ...).
-  ["test file import", /["'`](?!katex\/dist\/katex\.min\.css["'`])[^"'`\n]*(?:\.(?:test|spec)(?:\.[cm]?[jt]sx?)?|(?:^|[/\\"'`])(?:e2e|dist|test-results|playwright-report)(?:[/\\][^"'`\n]*)?)["'`]/i],
+  ["test file import", /["'`](?!katex\/dist\/katex\.min\.css["'`])[^"'`\n]*(?:\.(?:test|spec)(?:\.[cm]?[jt]sx?)?|(?:^|[/\\"'`])(?:e2e|dist|test-results|playwright-report)(?:[/\\][^"'`\n]*)?|(?:^|[/\\"'`])tests[/\\][^"'`\n]*|[/\\]tests)["'`]/i],
   ["computed global", /\b(?:globalThis|window|self|top|parent|frames|opener|defaultView)\s*(?:\?\.)?\s*\[/],
   ["global alias", /(?:[=(,:]|\breturn)\s*(?:globalThis|window|self|top|parent|frames|opener)\b\s*(?![\s.?\w])|\(\s*(?:globalThis|window|self)\s+as\b/],
   ["Reflect", /\bReflect\b/],
@@ -236,6 +516,7 @@ function sources(dir: string, top: boolean, walk: Walk): string[] {
     const path = walk.join(dir, name);
     if (walk.isDirectory(path)) {
       if (SKIP_ANYWHERE.has(name) || (top && SKIP_TOP.has(name))) return [];
+      if (top && name === "tests" && LEKTA_TESTS.test(toPosix(dir, walk.sep))) return [];
       if (SKIP_SRC.has(name) && /\/src$/.test(toPosix(dir, walk.sep))) return [];
       return sources(path, isPackagesDir(dir, walk.sep), walk);
     }
@@ -303,7 +584,8 @@ export function violations(files: readonly string[], read: (file: string) => Uin
   const scanned = new Map(files.map((file) => {
     const bytes = read(file);
     // Hash and findings now, before the next read can reuse the same buffer.
-    return [file, { sha256: contentSha256(bytes), broken: directCalls(Buffer.from(bytes).toString("utf8"), file) }] as const;
+    const text = Buffer.from(bytes).toString("utf8");
+    return [file, { sha256: contentSha256(bytes), broken: directCalls(text, file), importsTest: importsTestPath(text) }] as const;
   }));
   const problems: string[] = [];
   if (Object.getPrototypeOf(list) !== Object.prototype) problems.push("the waiver list has another prototype");
@@ -320,7 +602,7 @@ export function violations(files: readonly string[], read: (file: string) => Uin
       else {
         for (const rule of entry.rules) {
           if (!RULES.some(([name]) => name === rule)) problems.push(`${key}: no such rule: ${rule}`);
-          else if (UNWAIVABLE.has(rule)) problems.push(`${key}: ${rule} cannot be waived`);
+          else if (UNWAIVABLE.has(rule) && !(rule === "test file import" && !file.importsTest)) problems.push(`${key}: ${rule} cannot be waived`);
           else if (!file.broken.includes(rule)) problems.push(`${key}: ${rule} has no hit`);
         }
         if (file.sha256 !== entry.sha256) problems.push(`${key}: stale, the content changed (sha256)`);
@@ -356,12 +638,14 @@ describe("no API call outside src/client/api.ts", () => {
     // 5000 ms on a loaded CI runner, so this one test has 30000 ms.
   }, 30000);
 
-  it("the waiver list is closed: only the workers' start, and only for starting them (PERF-6, PERF-12, NF-S-OFFLINE-WEB-1)", () => {
+  it("the waiver list is closed: only the workers' start, and only for starting them (PERF-6, PERF-12, NF-S-OFFLINE-WEB-1, PR #1941)", () => {
     expect(Reflect.ownKeys(WAIVED_RULES)).toEqual([
       "src/client/evidence-worker-start.ts",
       // Daniel 10. 12., NF-S-OFFLINE-WEB-1
       "packages/app/public/sw.js",
       "src/client/shell-cache.ts",
+      // Daniel 11. 12., WEB-LEKTA-PAKET PR #1941
+      ...LEKTA_WAIVED,
     ]);
     expect(WAIVED_RULES["src/client/evidence-worker-start.ts"]?.rules).toEqual(["worker"]);
     expect(WAIVED_RULES["packages/app/public/sw.js"]?.rules).toEqual(["fetch", "Cache API"]);
@@ -375,6 +659,21 @@ describe("no API call outside src/client/api.ts", () => {
     const start = readFileSync(join(ROOT, "src/client/evidence-worker-start.ts"), "utf8");
     expect(workerStarts(start)).toEqual(WORKER_FILES);
     for (const file of WORKER_FILES) expect(existsSync(join(ROOT, "src/client", file))).toBe(true);
+    // packages/lekta: only approved rules; "worker" only in the two analysis clients, each starting exactly its one
+    // worker beside it as a module of this build (never blob:, data: or another origin), and nothing else.
+    for (const file of LEKTA_WAIVED) {
+      const rules = WAIVED_RULES[file]?.rules ?? [];
+      expect(rules.filter((rule) => !LEKTA_RULES.has(rule)), file).toEqual([]);
+      if (rules.includes("worker")) expect(Object.keys(LEKTA_WORKERS)).toContain(file);
+    }
+    for (const [file, worker] of Object.entries(LEKTA_WORKERS)) {
+      const text = readFileSync(join(ROOT, file), "utf8");
+      const form = `new Worker(new URL('./${worker}', import.meta.url), { type: 'module' })`;
+      expect(text.split(form).length - 1, file).toBe(1);
+      expect((text.match(/\bWorker\s*\(/g) ?? []).length, file).toBe(1);
+      expect(text, file).not.toMatch(/SharedWorker|serviceWorker|createObjectURL|["'`](?:data|blob):/);
+      expect(existsSync(join(ROOT, file, "..", worker))).toBe(true);
+    }
     expect(Object.isFrozen(WAIVED_RULES)).toBe(true);
     expect(Object.getPrototypeOf(WAIVED_RULES)).toBe(Object.prototype);
   });
@@ -456,9 +755,10 @@ describe("paths read the same with Windows separators", () => {
   };
   const ENTRIES = ["public/app.js", "public/index.html", "src/client/api.ts", "src/client/x.test.ts", "src/a/e2e/b.ts",
     "packages/x/vite.config.ts", "packages/x/src/y.ts", "packages/x/e2e/z.ts", "packages/x/dist/z.js", "packages/x/node_modules/m/i.js",
+    "packages/x/tests/helpers/h.ts", "packages/lekta/tests/helpers/h.ts", "packages/lekta/src/l.ts",
     "catalog/e2e/v.ts", "catalog/src/main.tsx", "app/x.svg"];
   const LISTED = ["src/client/api.ts", "src/a/e2e/b.ts", "public/app.js", "public/index.html", "packages/x/vite.config.ts",
-    "packages/x/src/y.ts", "catalog/src/main.tsx", "app/x.svg"];
+    "packages/x/src/y.ts", "packages/x/tests/helpers/h.ts", "packages/lekta/src/l.ts", "catalog/src/main.tsx", "app/x.svg"];
 
   it("reads a synthetic tree through path.win32 as the same POSIX list, a C:, UNC or trailing root alike", () => {
     for (const root of ["C:\\repo", "C:\\repo\\", "C:\\work\\..\\repo", "\\\\srv\\share\\repo", "\\\\srv\\share\\repo\\"]) {
@@ -623,6 +923,33 @@ describe("a waiver lifts its rules only from the file whose content it froze", (
     expect(directCalls(text, FILE)).toContain(rule);
     expect(result.problems).toEqual([`${FILE}: ${rule} cannot be waived`]);
     expect(result.found).toEqual([[FILE, directCalls(text, FILE)]]);
+  });
+
+  it("test file import is waived only where no module specifier names a test path (PR #1941)", () => {
+    const waive = (text: string) => violations([FILE], () => bytes(text), { [FILE]: entry(["Reflect", "test file import"], contentSha256(bytes(text))) });
+    // Only text: a test file named in a comment or in a message.
+    for (const text of [`${TEXT}/** kept by \`tests/a.test.ts\` */\n`, `${TEXT}lines.push('see \`tests/b.test.ts\`.');\n`]) {
+      expect(directCalls(text, FILE), text).toContain("test file import");
+      expect(importsTestPath(text), text).toBe(false);
+      expect(waive(text), text).toEqual({ found: [], problems: [] });
+    }
+    // A real specifier, in any form, is still never waived.
+    for (const spec of ['import "./net.test";', 'export { a } from "../tests/helpers/a";', 'await import("./x.spec.ts");',
+      'require("../e2e/z");', 'new URL("./dist/w.js", import.meta.url);', 'import x from "./a/tests";', "import(`./${n}.test.ts`);",
+      '@import url("./tests/a.css");']) {
+      const text = `${TEXT}${spec}\n`;
+      expect(importsTestPath(text), spec).toBe(true);
+      expect(waive(text).problems, spec).toEqual([`${FILE}: test file import cannot be waived`]);
+    }
+    // A package's tests/ is skipped like its e2e/, so an import of it is a test file import; Lekta's XML parser is allowed.
+    expect(directCalls('import { h } from "../tests/helpers/h";', "packages/x/src/a.ts")).toEqual(["test file import"]);
+    // The directory itself, as ../tests or ./tests, is as much an import of it as a file inside it.
+    for (const spec of ['"../tests"', '"./tests"', '"../../lekta/tests"']) {
+      expect(directCalls(`import { h } from ${spec};`, "packages/x/src/a.ts"), spec).toEqual(["test file import"]);
+    }
+    // Only as a directory: the bare word (a generated enum value "tests", a message) is no path.
+    expect(directCalls('const kinds = ["tests", "notes"];', "packages/x/src/a.ts")).toEqual([]);
+    expect(directCalls('import { DOMParser } from "@xmldom/xmldom";', "packages/lekta/src/docx/x.ts")).toEqual([]);
   });
 
   it("a changed byte that is not valid UTF-8 still makes the waiver stale", () => {
