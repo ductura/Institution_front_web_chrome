@@ -420,8 +420,9 @@
 
 /* The structure button of the bar is the prototype's `.ib` with its "≡" drawn as a mask like the tools (the SVG
    file is the prototype's own path); it keeps its name, its shortcut and its behaviour. The prototype shows it
-   only below 1250 px, and so does this one (ED-CIJELI): on a wide window Ctrl+\ and the palette still hide and show the column. */
-@media (min-width: 1251px) {
+   only where the rail is a drawer, and so does this one (ED-CIJELI; ED-STUD-LIST-VELICINA: up to 1410 px, BREAKPOINTS.rail):
+   on a wide window Ctrl+\ and the palette still hide and show the column. */
+@media (min-width: 1411px) {
   :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] { display: none; }
 }
 :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] {

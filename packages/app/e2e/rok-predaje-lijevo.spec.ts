@@ -24,7 +24,8 @@ async function server(page: Page) {
 }
 
 test.describe("ED-37 submission deadline in the left panel", () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  // A computer's width with the rail as a column (ED-STUD-LIST-VELICINA: the rail is a drawer up to 1410 px).
+  test.use({ viewport: { width: 1440, height: 900 } });
 
   test("Rokovi shows the deadline of the assignment and the days to it", async ({ page }) => {
     await server(page);
