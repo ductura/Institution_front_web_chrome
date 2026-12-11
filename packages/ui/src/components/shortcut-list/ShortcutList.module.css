@@ -1,5 +1,5 @@
 .note { margin: 0 0 12px; color: var(--ink-2); font-size: 13px; }
-.scroll { max-height: 60vh; overflow-y: auto; }
+.scroll { max-height: calc(60vh / var(--shell-zoom, 1)); overflow-y: auto; }
 .group + .group { margin-top: 16px; }
 .title { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .list { margin: 0; padding: 0; list-style: none; }

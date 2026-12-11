@@ -9,6 +9,7 @@ import {
   groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, rowFor, settleWidth,
   startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
+import { pageScale } from "./page-scale";
 import { RailArt, railTone } from "./rail-art";
 import { DucturaMark, RailIcon, railIconFor, type RailIconName } from "./rail-icons";
 import styles from "./SideShell.module.css";
@@ -94,6 +95,8 @@ export type SideShellProps = {
   back?: SideShellItem | null;
   /** The prototype's .main.narrow (640 px; 680 px for the teacher). */
   narrow?: boolean;
+  /** The page keeps the window's scale (1): it scales itself (the work surfaces, until ED-TECNA-LJESTVICA). */
+  fixedScale?: boolean;
   /** The page brings its own `<main id="sadrzaj">` (the workspace). */
   ownMain?: boolean;
   /** Id of the side bar that the menu button controls. */
@@ -191,7 +194,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -270,6 +273,17 @@ export function SideShell({
     // `ready` only decides the first run; the listeners must not be re-bound by it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apply]);
+
+  // DIZ-TECNA-LJESTVICA: the window decides the scale of the whole shell (page-scale.ts). Pointer and box
+  // positions arrive in window px; inside the zoomed shell they are divided by the scale (`scaleRef`).
+  const [scale, setScale] = useState(1);
+  const scaleRef = useRef(1);
+  useEffect(() => {
+    const measure = () => setScale(pageScale(window.innerWidth, window.innerHeight));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
 
   const hideFlyout = useCallback(() => {
     window.clearTimeout(flyoutTimer.current);
@@ -375,7 +389,7 @@ export function SideShell({
   };
   const onHandleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (drag.current === null) return;
-    apply(dragWidth(drag.current.start, event.clientX - drag.current.x));
+    apply(dragWidth(drag.current.start, (event.clientX - drag.current.x) / scaleRef.current));
   };
   const onHandleUp = () => {
     if (drag.current === null) return;
@@ -397,7 +411,7 @@ export function SideShell({
     const show = () => {
       const box = element.getBoundingClientRect();
       flyoutShown.current = true;
-      setFlyout({ label, art, y: box.top, height: box.height, num });
+      setFlyout({ label, art, y: box.top / scaleRef.current, height: box.height / scaleRef.current, num });
     };
     if (immediate) show();
     else flyoutTimer.current = window.setTimeout(show, flyoutShown.current ? 60 : 150);
@@ -562,7 +576,7 @@ export function SideShell({
     const before = pageLeft.current;
     pageLeft.current = left;
     if (before === null || dragging || typeof page.animate !== "function") return;
-    const dx = flipOffset(before, left);
+    const dx = flipOffset(before, left) / scaleRef.current;
     if (dx === 0 || Math.abs(dx) > 400) return;
     let reduce = false;
     try {
@@ -639,7 +653,7 @@ export function SideShell({
     if (!nav || event.pointerType === "touch") return;
     const target = (event.target as HTMLElement).closest<HTMLElement>("a, button");
     if (!target || !nav.contains(target) || target.closest("[inert]") !== null) return;
-    const top = target.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+    const top = (target.getBoundingClientRect().top - nav.getBoundingClientRect().top) / scaleRef.current + nav.scrollTop;
     nav.style.setProperty("--pad-y", `${top}px`);
     nav.style.setProperty("--pad-h", `${target.offsetHeight}px`);
     if (nav.dataset.pad === "on") return;
@@ -653,8 +667,18 @@ export function SideShell({
     delete nav.dataset.pad;
     delete nav.dataset.padMoving;
   };
+  // Below the reference the scale is 1, so the narrow rail and the phone never meet the zoom.
+  const shellScale = rail && !fixedScale ? scale : 1;
+  scaleRef.current = shellScale;
+  // What lives on the body (the bell's toast, page portals) reads the same scale from the root.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (shellScale === 1) root.style.removeProperty("--page-scale");
+    else root.style.setProperty("--page-scale", String(shellScale));
+    return () => { root.style.removeProperty("--page-scale"); };
+  }, [shellScale]);
   const shellStyle = rail
-    ? ({ "--side-w": `${mode === "desktop" ? clampRail(width) : RAIL_MIN}px`, "--rail-w": `${clampRail(width)}px` } as CSSProperties)
+    ? ({ "--side-w": `${mode === "desktop" ? clampRail(width) : RAIL_MIN}px`, "--rail-w": `${clampRail(width)}px`, "--page-scale": shellScale } as CSSProperties)
     : undefined;
   const wideLabel = wide ? railText.collapse : railText.expand;
   const order = new Map(items.map((item, index) => [item.href, index]));

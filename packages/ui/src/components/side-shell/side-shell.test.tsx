@@ -208,6 +208,24 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
     expect(handle().tabIndex).toBe(0);
   });
 
+  it("scales with a wide window, but a page with fixedScale keeps 1 (DIZ-TECNA-LJESTVICA)", () => {
+    const size = { w: window.innerWidth, h: window.innerHeight };
+    Object.assign(window, { innerWidth: 2560, innerHeight: 1160 });
+    try {
+      wide = true;
+      mount();
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("2");
+      expect(document.documentElement.style.getPropertyValue("--page-scale")).toBe("2");
+      act(() => root?.unmount());
+      host.remove();
+      mount({ fixedScale: true });
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("1");
+      expect(document.documentElement.style.getPropertyValue("--page-scale")).toBe("");
+    } finally {
+      Object.assign(window, { innerWidth: size.w, innerHeight: size.h });
+    }
+  });
+
   it("moves by keyboard: Home 64, End 300, arrows step, Enter toggles, double click resets", () => {
     wide = true;
     mount();

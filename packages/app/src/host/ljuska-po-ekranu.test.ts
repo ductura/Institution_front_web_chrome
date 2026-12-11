@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { PAGES } from "../routes";
-import { SCREEN_FRAMES, frameOf, isNarrow, withoutShell } from "./ljuska-po-ekranu";
+import { SCREEN_FRAMES, frameOf, isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 
 describe("frame per screen (prototype shell: side | none, narrow)", () => {
   it("names only routes the app has", () => {
@@ -43,5 +43,20 @@ describe("frame per screen (prototype shell: side | none, narrow)", () => {
     expect(frameOf("/nastavnik/zadatak/a1/testovi", "teacher")).toMatchObject({ shell: "side", narrow: false });
     expect(frameOf("/nastavnik/mentorstva/dnevnik-prakse", "teacher")).toMatchObject({ shell: "side", narrow: false });
     expect(frameOf("/nema", "student")).toBeNull();
+  });
+});
+
+describe("routes that keep the window's scale (DIZ-TECNA-LJESTVICA)", () => {
+  it("keeps every work route at scale 1 until the editor takes the scale (ED-TECNA-LJESTVICA)", () => {
+    const work = PAGES.map((page) => page.path).filter((path) => path.split("/").includes("rad"));
+    expect(work.length).toBeGreaterThan(10);
+    for (const path of work) expect(keepsWindowScale(path.replace(/\[[^\]]+\]/g, "x1")), path).toBe(true);
+    expect(keepsWindowScale("/nastavnik/rad/5/reprodukcija")).toBe(true);
+    expect(keepsWindowScale("/zadatak/a1/recenzija/rad/t1")).toBe(true);
+    expect(keepsWindowScale("/nastavnik/zadatak/a1/rad/d1/jezik")).toBe(true);
+  });
+
+  it("scales the other pages", () => {
+    for (const path of ["/zadaci", "/zadaci/radovi", "/nastavnik", "/nastavnik/kolegiji/c1", "/profil", "/aktivne-sesije"]) expect(keepsWindowScale(path), path).toBe(false);
   });
 });
