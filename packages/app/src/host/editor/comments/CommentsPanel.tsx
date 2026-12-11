@@ -15,7 +15,7 @@ import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import styles from "./comments.module.css";
-import { zoomOf } from "../shell/editor-scale";
+import { cssZoomOf } from "@ductura/ui";
 import { commentTop, type AnchorView } from "../marks/comment-anchors";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
@@ -110,7 +110,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
         const markTop = id === null ? null : commentTop(view, comments, id);
         if (markTop === null) continue;
         // Screen px to the card's CSS px (ED-TECNA-LJESTVICA: the editor is zoomed above 1440 px).
-        const gap = (markTop - card.getBoundingClientRect().top) / zoomOf(card);
+        const gap = (markTop - card.getBoundingClientRect().top) / cssZoomOf(card);
         if (gap > 0) card.style.marginTop = `${Math.round(gap)}px`;
       }
     };

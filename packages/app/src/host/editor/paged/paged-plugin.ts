@@ -4,7 +4,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
-import { zoomOf } from "../shell/editor-scale";
+import { cssZoomOf } from "@ductura/ui";
 import type { Block, Break } from "./paged";
 
 export const PAGED_KEY = new PluginKey<Drawn>("ductura-paged");
@@ -81,7 +81,7 @@ export function measureBlocks(view: EditorView): Block[] {
     if (!(dom instanceof HTMLElement)) return;
     const style = window.getComputedStyle(dom);
     // The rect is in screen px; under the editor's zoom (ED-TECNA-LJESTVICA) it is divided back, so the pages break the same at any width.
-    const height = dom.getBoundingClientRect().height / zoomOf(dom) + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+    const height = dom.getBoundingClientRect().height / cssZoomOf(dom) + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
     out.push({ pos: offset, height, heading: node.type.name === "heading" });
   });
   return out;

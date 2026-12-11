@@ -2,7 +2,7 @@
 // Up to the reference width nothing changes; above it the whole page is zoomed in proportion, capped by the
 // window's height so a wide, short window does not push the page out of view. The value sits in
 // --editor-scale on <html>; prototype-look.css zooms <body> with it while the editor is open, never in print.
-// Code that turns screen px (getBoundingClientRect, clientX) into CSS px divides by element.currentCSSZoom.
+// Code that turns screen px (getBoundingClientRect, clientX) into CSS px divides by cssZoomOf (@ductura/ui).
 
 /** Up to this width the editor looks as it does today: every breakpoint (layout-settings BREAKPOINTS) is below it. */
 export const EDITOR_BASE_W = 1440;
@@ -42,10 +42,4 @@ export function followEditorScale(win: Window = window, root: HTMLElement = win.
     if (frame) win.cancelAnimationFrame(frame);
     root.style.removeProperty(EDITOR_SCALE_VAR);
   };
-}
-
-/** The zoom that applies to this element, so screen px from a rect or a pointer can be turned into its CSS px. */
-export function zoomOf(el: Element | null | undefined): number {
-  const zoom = (el as (Element & { currentCSSZoom?: number }) | null | undefined)?.currentCSSZoom;
-  return typeof zoom === "number" && zoom > 0 ? zoom : 1;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EDITOR_SCALE_VAR, editorScale, followEditorScale, zoomOf } from "./editor-scale";
+import { EDITOR_SCALE_VAR, editorScale, followEditorScale } from "./editor-scale";
 
 describe("editorScale", () => {
   it("stays 1 up to the 1440 px base and on a window without height", () => {
@@ -22,13 +22,7 @@ describe("editorScale", () => {
   });
 });
 
-describe("zoomOf", () => {
-  it("reads currentCSSZoom and falls back to 1", () => {
-    expect(zoomOf({ currentCSSZoom: 1.5 } as unknown as Element)).toBe(1.5);
-    expect(zoomOf({} as Element)).toBe(1);
-    expect(zoomOf({ currentCSSZoom: 0 } as unknown as Element)).toBe(1);
-  });
-});
+// The zoom read (cssZoomOf) is @ductura/ui's and is covered by its page-scale.test.ts.
 
 /** A window and an <html> that only do what followEditorScale needs. */
 function fakeWindow(width: number, height: number) {

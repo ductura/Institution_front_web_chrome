@@ -3,6 +3,7 @@
 // text (the selection bubble) still sits on the text. The server is the VIZ "puno" scenario; every text is invented.
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { skipGuide } from "./fixtures/guide";
 import { generatedServer } from "./viz/server";
 
 async function student(page: Page) {
@@ -15,16 +16,12 @@ async function student(page: Page) {
   });
 }
 
-async function skipGuide(page: Page) {
-  const skip = page.getByRole("button", { name: "Preskoči vodič" });
-  await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-}
-
+// The guide opens with the editor, so it is skipped once the editor is there (a slow first load would miss it).
 async function open(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
   await page.goto(`/aplikacija/rad/${T1}`);
+  await expect(page.getByRole("textbox", { name: "Tekst rada", exact: true })).toBeVisible({ timeout: 30_000 });
   await skipGuide(page);
-  await expect(page.getByRole("textbox", { name: "Tekst rada", exact: true })).toBeVisible();
 }
 
 const scaleOf = (page: Page) => page.evaluate(() => ({

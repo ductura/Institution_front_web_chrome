@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
-import { zoomOf } from "../shell/editor-scale";
+import { cssZoomOf } from "@ductura/ui";
 import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
@@ -99,7 +99,7 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
     const el = box.current;
     if (!shown || !el) return;
     // The box and the window are in screen px; the bubble's left and top are in its own CSS px (ED-TECNA-LJESTVICA).
-    const z = zoomOf(el);
+    const z = cssZoomOf(el);
     const b = shown.box;
     const at = bubblePlace({ left: b.left / z, ["top"]: b.top / z, width: b.width / z, bottom: b.bottom / z }, el.offsetWidth,
       { width: window.innerWidth / z, height: window.innerHeight / z });
