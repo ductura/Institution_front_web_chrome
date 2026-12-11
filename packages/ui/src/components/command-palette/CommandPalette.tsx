@@ -13,6 +13,10 @@ export type CommandPaletteProps = {
   commands: readonly Command[];
   inputLabel?: string;
   placeholder?: string;
+  /** The dialog's title and the name of its list; "Naredbe" by default. */
+  title?: string;
+  /** The line shown when nothing matches the query. */
+  emptyText?: string;
   /** Runs the chosen command; the palette closes first. */
   onRun: (id: string) => void;
   onClose: () => void;
@@ -22,7 +26,7 @@ export type CommandPaletteProps = {
  * Command palette (Ctrl+K), on the shared Dialog: search field, listbox moved with
  * Up/Down/Enter, groups, disabled items shown. Recent commands are kept locally.
  */
-export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", onRun, onClose }: CommandPaletteProps) {
+export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", onRun, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
@@ -64,7 +68,7 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
   };
 
   return (
-    <Dialog open={open} title="Naredbe" onClose={onClose} initialFocus={field}
+    <Dialog open={open} title={title} onClose={onClose} initialFocus={field}
       actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
       <div onKeyDown={onKeyDown}>
         <input ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
@@ -72,8 +76,8 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           placeholder={placeholder} autoComplete="off" value={query}
           onChange={(e) => setQuery(e.target.value)} />
-        <div id={listId} role="listbox" aria-label="Naredbe" className={styles.list}>
-          {flat.length === 0 ? <p className={styles.empty}>Nema takve naredbe.</p> : null}
+        <div id={listId} role="listbox" aria-label={title} className={styles.list}>
+          {flat.length === 0 ? <p className={styles.empty}>{emptyText}</p> : null}
           {groups.map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>
               <div className={styles.group} aria-hidden="true">{g.title}</div>
