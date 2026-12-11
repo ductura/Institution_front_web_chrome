@@ -25,7 +25,8 @@ async function server(page: Page) {
 }
 
 test.describe("ED-36 writing help of a chapter", () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  // A computer's width with the rail as a column (ED-STUD-LIST-VELICINA: the rail is a drawer up to 1410 px).
+  test.use({ viewport: { width: 1440, height: 900 } });
 
   test("a new chapter gets its role and advice, and the review marks it gotovo", async ({ page }) => {
     await server(page);

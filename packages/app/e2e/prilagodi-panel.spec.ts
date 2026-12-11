@@ -34,7 +34,8 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   const dialog = page.getByRole("dialog", { name: "Prilagodi panel" });
   await expect(dialog.getByText("Postavke vrijede samo za Vas")).toBeVisible();
   const width = dialog.getByRole("group", { name: "Širina na računalu" });
-  await expect(width.getByRole("button", { name: "Srednja" })).toHaveAttribute("aria-pressed", "true");
+  // ED-STUD-LIST-VELICINA: the default width is the narrow one, so the sheet keeps its true width on a laptop.
+  await expect(width.getByRole("button", { name: "Uska" })).toHaveAttribute("aria-pressed", "true");
   await width.getByRole("button", { name: "Široka" }).click();
   await expect(width.getByRole("button", { name: "Široka" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(railWidth).toBeGreaterThan(before);
@@ -58,9 +59,9 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   await page.getByRole("button", { name: "Prilagodi panel", exact: true }).click();
   await expect(dialog.getByRole("group", { name: "Gustoća" }).getByRole("button", { name: "Zbijeno" })).toHaveAttribute("aria-pressed", "true");
 
-  // "Vrati zadano" brings back the medium width and the airy density.
+  // "Vrati zadano" brings back the narrow width and the airy density.
   await dialog.getByRole("button", { name: "Vrati zadano" }).click();
-  await expect(dialog.getByRole("group", { name: "Širina na računalu" }).getByRole("button", { name: "Srednja" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("group", { name: "Širina na računalu" }).getByRole("button", { name: "Uska" })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByRole("group", { name: "Gustoća" }).getByRole("button", { name: "Prozračno" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(railWidth).toBe(before);
 });

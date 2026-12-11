@@ -48,7 +48,8 @@ async function openEditor(page: Page) {
 
 for (const theme of ["dark", "light"] as const) {
   test.describe(`ED-17 Vraćanje s pregledom razlike, ${theme}`, () => {
-    test.use({ viewport: { width: 1280, height: 900 } });
+    // A computer's width with the rail as a column (ED-STUD-LIST-VELICINA: the rail is a drawer up to 1410 px).
+    test.use({ viewport: { width: 1440, height: 900 } });
 
     test("the step shows the change against the newest version before Da, vrati", async ({ page }, info) => {
       const { compares, restores, restore } = await openEditor(page);
@@ -72,7 +73,7 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 test.describe("ED-17 Vraćanje bez mreže", () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  test.use({ viewport: { width: 1440, height: 900 } });
 
   test("without a network Da, vrati is off and says why; it comes back with the network", async ({ page }) => {
     const { restore } = await openEditor(page);

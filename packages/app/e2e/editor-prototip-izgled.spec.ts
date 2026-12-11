@@ -442,21 +442,32 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
-  test("390: the paged sheet stays on a phone, drawn at the page's width with the faculty's margins", async ({ page }) => {
+  test("390: with pages on, a phone reflows the text into the flat phone page; just above a phone the pages stay", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
-    await open(page);
+    const editor = await open(page);
     await closeGuide(page);
-    // Daniel 7. 12.: a narrow window keeps the pages, smaller, as Word's "page width"; the margins follow the width.
-    const sheet = page.locator("main > .sheet[data-paged]");
+    // ED-STUD-MOBITEL-PRIJELOM (Daniel 11. 12.): at 640 px and below the pages give way to the text at a readable size,
+    // as Word's reading view; the sheet is the same flat phone page as the sheet in one piece (the test above).
+    const sheet = page.locator("main > .sheet");
     await expect(sheet).toHaveCount(1);
-    const paper = await sheet.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat), radius: c.borderTopLeftRadius, shadow: c.boxShadow, width: s.clientWidth }; });
-    // The default faculty margins, 2.5 cm all round, on an A4 page 21 cm wide.
-    for (const pad of paper.pad) expect(pad).toBeCloseTo((paper.width / 21) * 2.5, 1);
-    // The page keeps the paged sheet's 2 px corners (`#sheet.pg`) at every width.
-    expect(paper.radius).toBe("2px");
+    await expect(page.locator("main > .sheet[data-paged]")).toHaveCount(0);
+    const paper = await sheet.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], radius: c.borderTopLeftRadius, shadow: c.boxShadow, width: s.getBoundingClientRect().width }; });
+    expect(paper.pad).toEqual(["26px", "20px", "34px", "20px"]);
+    expect(paper.radius).toBe("0px");
     expect(paper.shadow).toBe("none");
     expect(paper.width).toBeGreaterThanOrEqual(380);
+    const size = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Izmišljen tekst"; pm.appendChild(p); const s = parseFloat(getComputedStyle(p).fontSize); p.remove(); return s; });
+    expect(size).toBeGreaterThanOrEqual(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    // Daniel 7. 12. still holds above a phone: a narrow window keeps the pages, smaller, with the faculty's margins.
+    await page.setViewportSize({ width: 700, height: 900 });
+    const paged = page.locator("main > .sheet[data-paged]");
+    await expect(paged).toHaveCount(1);
+    const pg = await paged.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat), radius: c.borderTopLeftRadius, width: s.clientWidth }; });
+    // The default faculty margins, 2.5 cm all round, on an A4 page 21 cm wide.
+    for (const pad of pg.pad) expect(pad).toBeCloseTo((pg.width / 21) * 2.5, 1);
+    expect(pg.radius).toBe("2px");
   });
 
   // ED-PROTOTIP-USKLADI (8, detalji): the last details against editor.css `.ib` (57), `.rvar` (330), `.rhead` (332), `.racc` (348), `.rfoot` (350),
@@ -590,8 +601,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       return { text: Math.ceil(ctx.measureText(input.placeholder).width), box, placeholder: input.placeholder };
     });
     expect(fit.text).toBeLessThanOrEqual(fit.box);
-    // The prototype's placeholder (right.js vSrc): "Traži među N izvora".
-    expect(fit.placeholder).toMatch(/^Traži među \d+ izvora$/u);
+    // ED-STUD-LIST-VELICINA: the narrow default panel (300 px) has no room for the prototype's "Traži među N izvora"
+    // beside the buttons; the placeholder is "Traži izvore" and the count stays in the field's name.
+    expect(fit.placeholder).toBe("Traži izvore");
     // P1: the buttons stay on the field's row.
     const row = page.locator("[data-panel-scroll]").getByRole("button", { name: "+ Izvor", exact: true });
     const [a, b] = [await search.boundingBox(), await row.boundingBox()];
