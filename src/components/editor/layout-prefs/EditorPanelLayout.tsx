@@ -20,6 +20,7 @@ import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
+import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
 
 const w = messagesHr.workspace;
@@ -52,7 +53,19 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const [prefs, setPrefs] = useState(DEFAULT_PREFERENCES);
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
-  const [railVisible, setRailVisible] = useState(true);
+  // ED-PANEL-PREKIDAC: the wide-window columns, kept by the browser (side-visibility.ts).
+  const [sides, setSides] = useState<SideVisibility>(DEFAULT_VISIBILITY);
+  const railVisible = sides.rail;
+  const panelVisible = sides.panel;
+  const changeSides = (change: (old: SideVisibility) => Partial<SideVisibility>) => setSides((old) => {
+    const next = { ...old, ...change(old) };
+    writeVisibility(next);
+    return next;
+  });
+  const setRailVisible = (value: boolean | ((old: boolean) => boolean)) =>
+    changeSides((old) => ({ rail: typeof value === "function" ? value(old.rail) : value }));
+  const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) =>
+    changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
   const [selection, setSelection] = useState<PanelGroup | null>("sources");
   const [contextView, setContextView] = useState<PanelGroup | null>(null);
   const [focus, setFocus] = useState(false);
@@ -65,6 +78,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   useEffect(() => {
     setPrefs(readPreferences());
     setSizes(loadSettings());
+    setSides(readVisibility());
     // ED-39: a width chosen in the shell's "Raspored" menu shows at once, and in the dialog.
     return onSettingsChange(setSizes);
   }, []);
@@ -124,12 +138,24 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       if (narrow) setDrawer((open) => open === "left" ? null : "left");
       else setRailVisible((visible) => !visible);
     };
+    // ED-PANEL-PREKIDAC: Ctrl+Shift+\ does the same for the side panel on the right.
+    const togglePanel = () => {
+      const narrow = panelQuery.snapshot();
+      if (focus) {
+        setFocus(false);
+        if (narrow) setDrawer("right"); else setPanelVisible(true);
+        return;
+      }
+      if (narrow) setDrawer((open) => open === "right" ? null : "right");
+      else setPanelVisible((visible) => !visible);
+    };
     const onKey = (event: KeyboardEvent) => {
-      // The structure's own drawer is a modal dialog too; Ctrl+\ closes it, any other dialog keeps the key.
-      const own = drawer === "left" && railQuery.snapshot() ? 1 : 0;
-      if (!togglesRail(event, document.querySelectorAll("dialog:modal").length > own)) return;
-      event.preventDefault();
-      toggle();
+      // A side's own drawer is a modal dialog too; its key closes it, any other dialog keeps the key.
+      const modals = document.querySelectorAll("dialog:modal").length;
+      const ownLeft = drawer === "left" && railQuery.snapshot() ? 1 : 0;
+      const ownRight = drawer === "right" && panelQuery.snapshot() ? 1 : 0;
+      if (togglesRail(event, modals > ownLeft)) { event.preventDefault(); toggle(); return; }
+      if (togglesPanel(event, modals > ownRight)) { event.preventDefault(); togglePanel(); }
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener(STRUCTURE_RAIL_EVENT, toggle);
@@ -147,7 +173,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       setFocus(false);
       setSelection(group);
       setContextView(group);
-      if (panelQuery.snapshot()) setDrawer("right");
+      if (panelQuery.snapshot()) setDrawer("right"); else setPanelVisible(true);
     };
     document.addEventListener(OPEN_PANEL_EVENT, onRequest);
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
@@ -185,6 +211,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const rightLayout = effectiveLayout(prefs.right, phone);
   const vars = { "--rail-w": `${RAIL_WIDTHS[sizes.rail]}px`, "--panel-w": `${PANEL_WIDTHS[sizes.panel]}px` } as CSSProperties;
   const close = () => setDrawer(null);
+  const leftOpen = narrowRail ? drawer === "left" : railVisible;
+  const rightOpen = narrowPanel ? drawer === "right" : panelVisible;
   const pickWidth = (key: "rail" | "panel") => (size: "narrow" | "medium" | "wide") => { saveSettings({ ...sizes, [key]: size }); setSizes({ ...sizes, [key]: size }); };
   // ED-39 "Gustoća: Zbijeno": one class on the side's content; `display: contents` keeps the layout.
   // Always the same wrapper, only its density changes: a new element would mount the side again and
@@ -201,30 +229,29 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
 
   return <EditorShellFrame className={styles.workspace} focus={focus} style={vars}
     header={<>
-      <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={narrowRail ? drawer === "left" : railVisible}
-        aria-keyshortcuts="Control+\ Meta+\" data-shell-icon="rail"
+      {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
+          it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
+      <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
+        aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
         onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
-        {/* Fallback icon for hosts without the prototype shell (the /rad route); the prototype look masks its own. */}
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <path d="M3 4.5h12M3 9h8M3 13.5h10" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-        </svg>
+        <SideIcon side="left" open={leftOpen} />
       </Button>
       {header}
       <span className={shell.grow} />
-      {narrowPanel && <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={drawer === "right"}
-        onClick={() => setDrawer("right")}>
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" stroke="currentColor" strokeWidth="1.5" fill="none">
-          <rect x="2.5" y="3.5" width="13" height="11" rx="1.5" /><path d="M11 3.5v11" />
-        </svg>
-      </Button>}
+      <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
+        aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
+        onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
+        <SideIcon side="right" open={rightOpen} />
+      </Button>
     </>} headerNote={headerNote} tools={<>
       {tools}
       {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
         onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
     </>} status={status}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
+    // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
-      aria-label={w.panelTabs}>{right}</aside>}
+      aria-label={w.panelTabs} hidden={!panelVisible}>{right}</aside>}
     controls={<>
     {focus && <div className={styles.focusControls}>
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
@@ -241,4 +268,17 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       {children}
     </article>
   </EditorShellFrame>;
+}
+
+/**
+ * A window with its left or right pane, the pane filled while that side is open. Drawn for hosts without the
+ * prototype shell (the /rad route); the prototype look masks the same drawing from tool-icons/panel-*.svg.
+ */
+function SideIcon({ side, open }: { side: Side; open: boolean }) {
+  const x = side === "left" ? 7.25 : 10.75;
+  return <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+    {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
+    <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
+    <path d={`M${x} 3.25v11.5`} />
+  </svg>;
 }

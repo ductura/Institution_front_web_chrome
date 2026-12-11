@@ -11,7 +11,7 @@ import { goToSignIn, readSession, type SessionRead } from "../../../../src/clien
 import type { Base } from "../bases";
 import { barFor, browserRoute, parentOf, publicPage, resolve, shellRole, signedInHome, type Page } from "../routes";
 import { navLabel, useLocale } from "../i18n";
-import { isNarrow, withoutShell } from "./ljuska-po-ekranu";
+import { isNarrow, keepsWindowScale, withoutShell } from "./ljuska-po-ekranu";
 import { HostContext } from "./context";
 import { InstitutionLoading } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
@@ -152,6 +152,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
           ownMain={ownMain}
           narrow={narrow}
+          fixedScale={keepsWindowScale(screenRoute)}
         >
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts> : body}

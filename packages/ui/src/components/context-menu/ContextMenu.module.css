@@ -1,6 +1,6 @@
 /* The context menu (prototype #pop): raised surface, rows of 34 px. */
 .menu {
-  position: fixed; z-index: 60; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); max-height: 60vh; overflow: auto;
+  position: fixed; z-index: 60; min-width: 220px; max-width: min(340px, calc(100vw / var(--shell-zoom, 1) - 16px)); max-height: calc(60vh / var(--shell-zoom, 1)); overflow: auto;
   padding: 6px; background: var(--glass-fill), var(--glass-raised); color: var(--ink); border: 1px solid var(--glass-rim);
   border-radius: var(--radius-card); box-shadow: var(--glass-sheen), var(--glass-float);
   /* Glass (25 Nov 2026, prototype.css). */

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { codeFromQuery, editorPath, enrolError, enrolErrorPlace } from "./model";
 import { enrolText, noticeText } from "./messages.hr";
+import { homeText } from "../home/messages.hr";
 
 describe("WEB-2104 upis i obavijest", () => {
   it("reads the code of ?kod as R-10 stores it", () => {
@@ -22,6 +23,11 @@ describe("WEB-2104 upis i obavijest", () => {
     expect(enrolText.openAssignment).toBe("Otvori zadatak");
     expect(enrolText.another).toBe("Upiši drugi kolegij");
     expect(noticeText.facultyRule).toBe("Pravilo fakulteta (FPZG čl. 8)");
+  });
+
+  it("reads the field's example from the texts, the same as the home page's code form (STU-UPIS-GRESKE)", () => {
+    expect(enrolText.codePlaceholder).toBe("KOD-KOLEGIJA");
+    expect(enrolText.codePlaceholder).toBe(homeText.codePlaceholder);
   });
 
   it("says the prototype's text under the field", () => {

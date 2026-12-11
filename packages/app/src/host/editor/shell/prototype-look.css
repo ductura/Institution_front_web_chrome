@@ -418,21 +418,31 @@
    Prototype: editor.css `.ib` 57-58, `.rvar` 330/384, `.rhead` 332, `.rtxt` 333, `.racc`/`.raccs` 347-348, `.rfoot` 350,
    `.rptt`/`.rpback` 462-463, `.tabs .pclose` 145/296, the drawers 286-298 and 373. */
 
-/* The structure button of the bar is the prototype's `.ib` with its "≡" drawn as a mask like the tools (the SVG
-   file is the prototype's own path); it keeps its name, its shortcut and its behaviour. The prototype shows it
-   only where the rail is a drawer, and so does this one (ED-CIJELI; ED-STUD-LIST-VELICINA: up to 1410 px, BREAKPOINTS.rail):
-   on a wide window Ctrl+\ and the palette still hide and show the column. */
-@media (min-width: 1411px) {
-  :root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] { display: none; }
-}
-:root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] {
+/* ED-PANEL-PREKIDAC: the two side buttons of the bar are a mirrored pair at its ends, the structure on the left and the
+   side panel on the right, shown at every width: on a wide window they hide and show the column, where the side is a
+   drawer they open it. Each draws a window with that side's pane, the pane filled while the side is open, as a mask
+   like the tools (tool-icons/panel-*.svg); open, the button is a shade darker. */
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle] {
   inline-size: max(36px, var(--target)); block-size: max(36px, var(--target)); min-inline-size: 0; padding: 0; justify-content: center; color: var(--ink-2);
 }
-:root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"]:hover { color: var(--ink); }
-:root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"] > svg { display: none; }
-:root[data-editor-look] [data-editor-chrome] button[data-shell-icon="rail"]::before {
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle]:hover,
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle][aria-expanded="true"] { color: var(--ink); }
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle] > svg { display: none; }
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;
-  -webkit-mask: url("./tool-icons/outline.svg") center / 18px 18px no-repeat; mask: url("./tool-icons/outline.svg") center / 18px 18px no-repeat;
+  -webkit-mask: center / 18px 18px no-repeat; mask: center / 18px 18px no-repeat;
+}
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle="left"]::before {
+  -webkit-mask-image: url("./tool-icons/panel-left-closed.svg"); mask-image: url("./tool-icons/panel-left-closed.svg");
+}
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle="left"][aria-expanded="true"]::before {
+  -webkit-mask-image: url("./tool-icons/panel-left-open.svg"); mask-image: url("./tool-icons/panel-left-open.svg");
+}
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle="right"]::before {
+  -webkit-mask-image: url("./tool-icons/panel-right-closed.svg"); mask-image: url("./tool-icons/panel-right-closed.svg");
+}
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle="right"][aria-expanded="true"]::before {
+  -webkit-mask-image: url("./tool-icons/panel-right-open.svg"); mask-image: url("./tool-icons/panel-right-open.svg");
 }
 
 /* The rail's first row, the way of listing (`.rvar`): a framed line, the name at weight 500 and the settings as the `.rtxt` word. */

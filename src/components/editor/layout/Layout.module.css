@@ -94,6 +94,9 @@
   background: var(--hover); border-color: transparent; color: var(--ink);
 }
 .top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 14px; }
+/* ED-PANEL-PREKIDAC: the workspace's side buttons stand at every width, so the bar keeps their room on a wide window too. */
+.top:has(> button[data-side-toggle="left"]) > header { padding-inline-start: 62px; }
+.top:has(> button[data-side-toggle="right"]) > header { padding-inline-end: 62px; }
 
 @media (max-width: 1410px) {
   .onlyNarrow { display: grid; }
