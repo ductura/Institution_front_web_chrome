@@ -50,8 +50,9 @@ for (const width of [1440, 400]) {
     if (width === 1440) {
       await expect(rail).toBeVisible();
       await expect(panel).toBeVisible();
-      expect((await rail.boundingBox())!.width).toBe(288);
-      expect((await panel.boundingBox())!.width).toBe(340);
+      // The default widths are the narrow ones (ED-STUD-LIST-VELICINA: RAIL_WIDTHS.narrow, PANEL_WIDTHS.narrow).
+      expect((await rail.boundingBox())!.width).toBe(248);
+      expect((await panel.boundingBox())!.width).toBe(300);
       expect(Math.abs((await page.locator("article.sheet").boundingBox())!.y - 120)).toBeLessThanOrEqual(1);
       await chapter.press("Enter");
     } else {

@@ -1389,7 +1389,7 @@ const en = {
       readOnly: "The sheet is read-only; sources cannot be added.",
       list: {
         search: "Search the sources ({n})",
-        searchHint: "Search {n} sources",
+        searchHint: "Search sources",
         noMatch: "No source matches the search.",
         none: "The work has no sources yet. Add one with + Source or import them.",
         here: "In this chapter ({n})",

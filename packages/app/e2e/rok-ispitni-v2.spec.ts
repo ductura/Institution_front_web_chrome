@@ -55,6 +55,8 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
 }
 
 test("student: nedostupan odgovor se kaže kao nedostupan, ne kao prazno", async ({ page }) => {
+  // A computer's width with the rail as a column (ED-STUD-LIST-VELICINA: the rail is a drawer up to 1410 px).
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await student(page, 503);
   await page.goto(`/aplikacija/rad/${ID}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });

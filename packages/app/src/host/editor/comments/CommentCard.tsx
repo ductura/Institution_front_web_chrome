@@ -1,6 +1,6 @@
 "use client";
 
-// ED-98 (prototype text2.js `#t2card`, INVENTAR „Kartica komentara”): up to 1050 px a tap on a comment
+// ED-98 (prototype text2.js `#t2card`, INVENTAR „Kartica komentara”): up to the panel drawer (1160 px) a tap on a comment
 // in the text opens a card at the bottom of the screen: who wrote it, its kind, "i od N" or "riješeno",
 // the text with the last two replies, ‹ › through the open comments, "Odgovori" (the Comments card in
 // the panel) and "Riješeno" / "Otvori ponovno" while the work can be written. Esc closes it.

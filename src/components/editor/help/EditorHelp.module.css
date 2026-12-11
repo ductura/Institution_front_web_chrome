@@ -71,9 +71,9 @@
 
 /* A guide that came by itself to a student already writing hangs beside the sheet, without the scrim (no overlay over the
    text that has the focus). The anchor's box is the whole tools row, so right: 10px hung the guide over the right panel and
-   hid its heading: while the panel stands in the layout (above 1050 px) the guide opens beside it, over the sheet. */
-@media (min-width: 1051px) {
-  .guideAnchor { right: calc(var(--panel-w, 340px) + 10px); }
+   hid its heading: while the panel stands in the layout (above 1160 px, BREAKPOINTS.panel) the guide opens beside it, over the sheet. */
+@media (min-width: 1161px) {
+  .guideAnchor { right: calc(var(--panel-w, 300px) + 10px); }
 }
 
 /* ED-PROTO-JEDNAKO (P3): prototype #dlg and .dialog (editor.css): scrim, the card 620 px wide, 64 px from the top. */
