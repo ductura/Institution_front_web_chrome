@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+// ED-REPRODUKCIJA-RED: the edges of the replay's window: nothing to play, a row taken off while it glides, the key open
+// when playback stops on a mark, and a session that starts after a gap of the record.
+
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ReplaySession } from "@/client/replay";
+import { buildReplayPlayer } from "@/client/replay-record/replay-player";
+import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
+import { buildRecordV3, citeAndFootnote, pasteAt, typeAt, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
+import { messagesHr } from "@/lib/i18n/messages.hr";
+
+import { N09Player } from "./ReplayPage";
+import { n09Messages as m } from "./messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
+
+let root: Root | null = null;
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
+
+const append = (value: string): V3Edit => (state) => state.tr.insertText(value, state.doc.content.size - 1);
+const SESSIONS: ReplaySession[] = [
+  { number: 1, firstIndex: 0, lastIndex: 1, startedAt: "2026-10-14T09:00:00.000Z", endedAt: "2026-10-14T09:41:00.000Z" },
+  { number: 2, firstIndex: 2, lastIndex: 2, startedAt: "2026-10-15T08:02:00.000Z", endedAt: "2026-10-15T08:30:00.000Z" },
+];
+async function build(edits: V3Edit[][]) {
+  const r = await buildRecordV3(edits);
+  const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
+  if (!player.ok) throw new Error(player.reason);
+  return player;
+}
+type Player = Awaited<ReturnType<typeof build>>;
+function show(player: Player, sessions?: readonly ReplaySession[]): HTMLElement {
+  const host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  act(() => root!.render(h(N09Player, { player, sessions })));
+  return host;
+}
+const byText = (within: ParentNode, text: string) => [...within.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === text)!;
+const win = (host: HTMLElement) => host.querySelector<HTMLElement>(`[role=dialog][aria-label="${m.popTitle}"]`)!;
+const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.textContent;
+const tab = (host: HTMLElement, n: number) =>
+  [...host.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${m.sideSessionsTitle}"] button`)].find((b) => b.textContent === m.markerLabel(n))!;
+const lane = (host: HTMLElement, n: number) =>
+  [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
+
+describe("N09Player: the edges of the replay's window", () => {
+  it("opens the window on a work with nothing to play, so the sheet can be read", async () => {
+    const built = await build([[append(" Prva.")]]);
+    // A record with no change in it: the work is there, and there is no step to play.
+    const host = show({ ...built, entries: [], total: 0 });
+    const open = byText(host, m.popOpen);
+    expect(open.disabled).toBe(false);
+    await act(async () => { open.click(); await new Promise((done) => setTimeout(done, 40)); });
+    expect(win(host).hidden).toBe(false);
+    expect(win(host).querySelector("[role=document]")).not.toBeNull();
+    // Nothing plays: the play button stays off, and the focus is on the window's own close button.
+    const play = win(host).querySelector<HTMLButtonElement>("button[data-play]")!;
+    expect(play.disabled).toBe(true);
+    expect(play.getAttribute("aria-pressed")).toBe("false");
+    expect(document.activeElement).toBe(byText(win(host), m.popClose));
+    act(() => byText(win(host), m.popClose).click());
+    expect(document.activeElement).toBe(open);
+  });
+
+  it("lets go of a session's row taken off the page while it glides, so no frame is asked for ever after", async () => {
+    // Motion is allowed, the rows have somewhere to slide to, and a row off the page reads 0 and keeps nothing set on it.
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => { frames.push(cb); return frames.length; });
+    vi.stubGlobal("cancelAnimationFrame", () => undefined);
+    const left = new WeakMap<Element, number>();
+    const was = { left: Object.getOwnPropertyDescriptor(Element.prototype, "scrollLeft")!, width: Object.getOwnPropertyDescriptor(Element.prototype, "scrollWidth")! };
+    Object.defineProperty(Element.prototype, "scrollLeft", {
+      configurable: true,
+      get(this: Element) { return this.isConnected ? left.get(this) ?? 0 : 0; },
+      set(this: Element, value: number) { if (this.isConnected) left.set(this, value); },
+    });
+    Object.defineProperty(Element.prototype, "scrollWidth", { configurable: true, get: () => 500 });
+    // jsdom lays nothing out: the playhead is said to stand 300 px into its row, so the row has an aim to glide to.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const x = this.matches("[data-lane] [data-here]") ? 300 : 0;
+      return { x, y: 0, left: x, top: 0, right: x, bottom: 0, width: 0, height: 0, toJSON: () => ({}) };
+    });
+    try {
+      const host = show(await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]), SESSIONS);
+      const gliding = host.querySelector<HTMLElement>("[data-lane]")!;
+      expect(Number(gliding.dataset.aim)).toBeGreaterThan(1);
+      expect(frames.length).toBeGreaterThan(0);
+      // Another session's row is shown before the first frame: the row that glided is no longer on the page.
+      act(() => tab(host, 1).click());
+      expect(gliding.isConnected).toBe(false);
+      for (let i = 0; i < 300 && frames.length > 0; i++) act(() => { for (const cb of frames.splice(0)) cb(0); });
+      expect(frames).toHaveLength(0);
+    } finally {
+      Object.defineProperty(Element.prototype, "scrollLeft", was.left);
+      Object.defineProperty(Element.prototype, "scrollWidth", was.width);
+    }
+  });
+
+  it("leaves the focus in the key when playback stops on a mark behind it", async () => {
+    const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Izmišljeni zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
+    await act(async () => { byText(host, m.popOpen).click(); await new Promise((done) => setTimeout(done, 40)); });
+    // Playback starts again from the first change under the test's own clock, and the key is opened while it plays.
+    vi.useFakeTimers();
+    const region = host.querySelector("[role=group]")!;
+    for (const key of ["Home", " "]) act(() => { region.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
+    expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-pressed")).toBe("true");
+    act(() => byText(win(host), m.popLegend).click());
+    const close = byText(win(host).querySelector<HTMLElement>("#rp-legend")!, m.popClose);
+    close.focus();
+    for (let i = 0; i < 40; i++) await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+    // Playback stopped on the paste, and its card with "Nastavi" is there, behind the key.
+    expect(win(host).querySelector("button[data-play]")!.getAttribute("aria-label")).toBe(m.play);
+    expect(byText(win(host), m.eventGo)).toBeDefined();
+    expect(document.activeElement).toBe(close);
+  });
+
+  it("starts a session that follows a gap of the record at its first change, where the gap is said", async () => {
+    const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
+    // The v3 fixture writes no break: the gap the record goes on after is added before the second session's first change.
+    const host = show({ ...built, entries: [...built.entries, { entry: "gap" as const, gap: "resumed" as const, beforeIndex: 3 }] }, SESSIONS);
+    act(() => lane(host, 2).click());
+    expect(win(host).hidden).toBe(false);
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapTitle);
+  });
+
+  it("holds a beat on the work as the session found it when no gap comes before the session", async () => {
+    const host = show(await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]), SESSIONS);
+    act(() => lane(host, 2).click());
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+  });
+});
