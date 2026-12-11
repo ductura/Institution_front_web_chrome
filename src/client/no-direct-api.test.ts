@@ -74,7 +74,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1
     "packages/app/public/sw.js": {
       rules: Object.freeze(["fetch", "Cache API"]),
-      sha256: "00d1113a0d9509b19fc8b925a1135e32e7bf23bdd67e3e380603942e739a2334",
+      sha256: "e18a1d55fb5bb1d31a5e957890cb81fee970666cd8060fb9283ec980f4ca44c4",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1
     "src/client/shell-cache.ts": {

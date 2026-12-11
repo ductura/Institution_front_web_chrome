@@ -71,7 +71,8 @@ export function useReplay(documentId: string, session: SessionMark | null) {
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // D-118: once the session has ended in this browser the record is gone from the page.
   const outcome: Outcome = read !== null && read.key === key ? read.outcome : { kind: "loading" };
-  return { outcome: ended ? ({ kind: "signedOut" } as const) : outcome, retry };
+  // `current` goes out too, so a page that reads more about the same work asks under the same rule (F-093).
+  return { outcome: ended ? ({ kind: "signedOut" } as const) : outcome, retry, current };
 }
 
 /** The focus of the shown change: the paragraph it touched stays as it is, the others are dimmed (never a judgement, D-128). */
