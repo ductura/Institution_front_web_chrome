@@ -260,6 +260,7 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
       <div className={styles.bar}>
         <SegmentedControl
           slide
+          className={styles.filters}
           label={t.desk.filterLabel}
           value={filter}
           onChange={(value) => setFilter(value as DeskFilter)}
@@ -317,9 +318,9 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
             );
             // DIZ-ROK-PROSAO: the passed deadlines are a group that folds, closed at first; the filter shows them open.
             // (current is the lead row above the groups.)
-            // A closed fold alone would hide everything, so it folds only when something else is shown.
+            // Opens by default: a late task can still be handed in. It folds only when something else is shown.
             return group.key === "prosao" && filter !== "late" && (current !== null || groups.length > 1) ? (
-              <details className={`${styles.group} ${styles.fold}`} key={group.key}>
+              <details className={`${styles.group} ${styles.fold}`} key={group.key} open>
                 <summary className={styles.gtop}>{head}</summary>
                 {list}
               </details>

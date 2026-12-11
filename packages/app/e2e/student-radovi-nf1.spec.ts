@@ -59,7 +59,8 @@ for (const width of [390, 1280]) {
       await page.emulateMedia({ colorScheme });
       const asked = await student(page, STATES, { status: 200, json: HISTORY });
       await page.goto("/aplikacija/student/moji-radovi");
-      const rows = page.getByRole("list", { name: "Popis radova" }).getByRole("listitem");
+      // A work past its deadline sits in its own open group, „Rok prošao”, under the main list.
+      const rows = page.getByRole("list", { name: /^(Popis radova|Rok prošao)$/ }).getByRole("listitem");
       await expect(rows).toHaveCount(4);
 
       // P-7: only the extended assignment is asked for; the row tells the previous deadline, reason and scope.
@@ -107,7 +108,8 @@ test("P-5: no match under the state filter says so, and the reset link clears it
   await page.goto("/aplikacija/student/moji-radovi?stanje=predano");
   await expect(page.getByText("Nijedan rad ne odgovara odabiru.")).toBeVisible();
   await page.getByRole("link", { name: "Poništi odabir" }).click();
-  await expect(page.getByRole("list", { name: "Popis radova" }).getByRole("listitem")).toHaveCount(4);
+  // A work past its deadline sits in its own open group, „Rok prošao”, under the main list.
+  await expect(page.getByRole("list", { name: /^(Popis radova|Rok prošao)$/ }).getByRole("listitem")).toHaveCount(4);
 });
 
 test("P-7: a history that cannot be read leaves the row with 'Produljeni rok' alone", async ({ page }) => {

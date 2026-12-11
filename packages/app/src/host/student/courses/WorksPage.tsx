@@ -104,7 +104,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
             <>
               {current.length === 0 ? null : <TaskCardList label={w.list}>{current.map(card)}</TaskCardList>}
               {late.length === 0 ? null : (
-                <Details className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
+                <Details open className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
                   <TaskCardList label={t.filterStates.prosao}>{late.map(card)}</TaskCardList>
                 </Details>
               )}

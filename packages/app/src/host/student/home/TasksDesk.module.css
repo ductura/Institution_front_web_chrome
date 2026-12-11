@@ -52,8 +52,10 @@
 .desk h2 { margin: 0 0 4px; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; text-align: center; }
 
 /* One centred bar: the three views, the search, the order, with air between them (Daniel 4. 12.). */
-.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 32px; margin-block-end: 8px; }
+.bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 32px; margin-block-end: 8px; min-inline-size: 0; }
 .search { flex: none; }
+/* Four filters do not fit a phone: the row scrolls sideways inside itself instead of widening the page. */
+.filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 /* Open (or holding a query), the search takes its own row below; the two switches stay together above it. */
 .desk .bar:has(.search[data-open]) .search { order: 1; flex-basis: 100%; inline-size: 100%; max-inline-size: 640px; }
 
