@@ -8,7 +8,7 @@ import { EditorPanelLayout } from "./EditorPanelLayout";
 
 // The sides' contents read the local document; this test is about the frame around them.
 vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Izmišljena struktura</nav> }));
-vi.mock("./RightPanel", () => ({ RightPanel: () => <div>Izmišljena ploča</div> }));
+vi.mock("./RightPanel", () => ({ RightPanel: () => <div>Izmišljena ploča<textarea aria-label="Izmišljeni odgovor" /></div> }));
 import { onRevealSection, requestRevealSection } from "./reveal-section";
 import { requestStructureRail } from "./structure-rail";
 
@@ -29,6 +29,7 @@ const roots: Root[] = [];
 afterEach(() => {
   act(() => { while (roots.length) roots.pop()!.unmount(); });
   document.body.innerHTML = "";
+  localStorage.clear();
 });
 
 function mount(headerNote?: ReactNode) {
@@ -142,5 +143,80 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
     press({ key: "\\", code: "Backslash", ctrlKey: true });
     // jsdom may not know :modal; where it does, the open dialog keeps the key.
     expect(toggle().getAttribute("aria-expanded")).toBe(modal ? "false" : "true");
+  });
+});
+
+describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () => {
+  const panelToggle = () => document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
+  // The shown panel: a hidden one stays in the page with `hidden` (see the unsent-reply test below).
+  const panel = () => document.querySelector('aside[aria-label="Bočni panel"]:not([hidden])');
+
+  it("stand at both ends of the bar at every width, mirrored, each naming its keys", () => {
+    for (const at of [1440, 1250, 1050, 400]) {
+      width = at;
+      mount();
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[data-side-toggle]")];
+      expect(buttons.map((button) => button.dataset.sideToggle)).toEqual(["left", "right"]);
+      expect(panelToggle().getAttribute("aria-keyshortcuts")).toBe("Control+Shift+\\ Meta+Shift+\\");
+      act(() => { while (roots.length) roots.pop()!.unmount(); });
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("on a wide window the right button hides the side panel and shows it again", () => {
+    width = 1440;
+    mount();
+    expect(panel()).not.toBeNull();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("true");
+    act(() => panelToggle().click());
+    expect(panel()).toBeNull();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("false");
+    act(() => panelToggle().click());
+    expect(panel()).not.toBeNull();
+  });
+
+  it("hiding the side panel keeps it mounted, so an unsent reply is still there when it is shown again", () => {
+    width = 1440;
+    mount();
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Izmišljeni odgovor"]')!;
+    reply.value = "Izmišljeni neposlani odgovor";
+    act(() => panelToggle().click());
+    expect(panel()).toBeNull();
+    expect(reply.isConnected).toBe(true);
+    expect(reply.closest("aside")?.hidden).toBe(true);
+    act(() => panelToggle().click());
+    expect(document.querySelector('textarea[aria-label="Izmišljeni odgovor"]')).toBe(reply);
+    expect(reply.value).toBe("Izmišljeni neposlani odgovor");
+  });
+
+  it("Ctrl+Shift+\\ hides and shows the side panel and leaves the structure alone", () => {
+    width = 1440;
+    mount();
+    press({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    expect(panel()).toBeNull();
+    expect(rail()).not.toBeNull();
+    press({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    expect(panel()).not.toBeNull();
+  });
+
+  it("the browser keeps what was hidden, so the work opens as the student left it", () => {
+    width = 1440;
+    mount();
+    act(() => toggle().click());
+    act(() => panelToggle().click());
+    act(() => { while (roots.length) roots.pop()!.unmount(); });
+    document.body.innerHTML = "";
+    mount();
+    expect(rail()).toBeNull();
+    expect(panel()).toBeNull();
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("on a narrow screen the right button opens the panel's drawer", () => {
+    width = 1000;
+    mount();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("false");
+    act(() => panelToggle().click());
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("true");
   });
 });

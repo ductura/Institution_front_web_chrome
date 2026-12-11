@@ -205,6 +205,8 @@
 .workspace > [data-editor-chrome] > button { flex: none; }
 .workspace[data-focus="true"] > [data-editor-chrome],
 .workspace[data-focus="true"] .workspaceSide { display: none; }
+/* ED-PANEL-PREKIDAC: the hidden side panel stays mounted (its unsent replies live in it) and takes no room. */
+.workspace .workspaceSide[hidden] { display: none; }
 .workspace[data-focus="true"] main { padding-top: 48px; }
 .focusControls { position: fixed; inset: 4px 8px auto auto; display: grid; justify-items: end; gap: 4px; z-index: 2; }
 .bottomDrawer > dialog {
