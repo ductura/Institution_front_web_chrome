@@ -15,7 +15,7 @@ import { fakeServer } from "./fake-server";
 
 const SECTIONS_HR = [
   "Status usklađenosti", "Što je provjereno", "Nepristupačni sadržaj", "Priprema ove izjave",
-  "Povratne informacije i podaci za kontakt", "Postupak praćenja provedbe",
+  "Povratne informacije i podaci za kontakt", "Prijavite prepreku", "Postupak praćenja provedbe",
 ];
 
 function texts(node: unknown): string[] {

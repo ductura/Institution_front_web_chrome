@@ -41,9 +41,9 @@ const choose = (select: HTMLSelectElement, value: string) => act(() => {
   Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
   select.dispatchEvent(new Event("change", { bubbles: true }));
 });
-/** The control of the sessions card (the paragraph scope has a "whole work" option of its own). */
-const inSessions = (host: HTMLElement, label: string) =>
-  [...host.querySelector("#replay-sessions")!.closest("section")!.querySelectorAll<HTMLElement>("[role=radio], button")].find((b) => b.textContent === label)!;
+/** A session's own play button, by its label in either state. */
+const lane = (host: HTMLElement, n: number) =>
+  [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
 const jumpSelect = (host: HTMLElement) => [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(m.jump))!.querySelector("select")!;
 
 describe("N09Player sessions", () => {
@@ -74,24 +74,88 @@ describe("N09Player sessions", () => {
     const goTo2 = [...host.querySelectorAll("button")].find((b) => b.textContent === m.sessionGo(2))!;
     act(() => goTo2.click());
     expect(shown(host)).toBe(m.sliderValue(3, 3));
-    expect(host.textContent).not.toContain(m.sessionOnlyNote(2));
+    expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("2");
   });
 
-  it("plays one session alone: the steps and the slider stop at its edges", async () => {
+  it("plays one session alone from its own button: playback stops at the session's edge and the slider stays the whole work's", async () => {
+    vi.useFakeTimers();
+    try {
+      const host = await mount(SESSIONS);
+      const range = () => host.querySelector<HTMLInputElement>("#rp-r")!;
+      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      expect(lane(host, 2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+      act(() => lane(host, 1).click());
+      // Session 1 alone, from its first change; its button now pauses, and the slider still covers all three changes.
+      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      expect([range().min, range().max]).toEqual(["0", "2"]);
+      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.laneStop(1));
+      expect(lane(host, 2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+      // Pressed again it pauses where it is, and once more it goes on.
+      act(() => lane(host, 1).click());
+      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      act(() => lane(host, 1).click());
+      // Left to run, it stops on the session's last change and never enters session 2.
+      for (let i = 0; i < 20; i++) act(() => { vi.advanceTimersByTime(100); });
+      expect(shown(host)).toBe(m.sliderValue(2, 3));
+      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      expect(range().max).toBe("2");
+      // The keys are the whole work's: End goes to the work's last change, past the session that played alone.
+      const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
+      act(() => { bar.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true })); });
+      expect(shown(host)).toBe(m.sliderValue(3, 3));
+      // Another session's button moves to that session.
+      act(() => lane(host, 1).click());
+      act(() => lane(host, 2).click());
+      expect(shown(host)).toBe(m.sliderValue(3, 3));
+      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the large play button for the whole work: after a session played alone it plays on through every session", async () => {
+    vi.useFakeTimers();
+    try {
+      const host = await mount(SESSIONS);
+      const big = host.querySelector<HTMLButtonElement>("[data-play]")!;
+      act(() => lane(host, 1).click());
+      // The large button stops whatever plays, a session alone included.
+      act(() => big.click());
+      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      // From the stop it plays the whole work: past the edge of session 1, to the last change.
+      act(() => big.click());
+      for (let i = 0; i < 20; i++) act(() => { vi.advanceTimersByTime(100); });
+      expect(shown(host)).toBe(m.sliderValue(3, 3));
+      expect(big.getAttribute("aria-pressed")).toBe("false");
+      // Nothing in the bar speaks of one session, and the sessions card no longer narrows the replay.
+      expect(host.querySelector("#replay-session")).toBeNull();
+      expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("2");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the totals in the bar and keeps the cards under the sessions closed until opened", async () => {
     const host = await mount(SESSIONS);
-    act(() => inSessions(host, m.playOne).click());
-    // The change shown was in session 2, so that session is played.
-    expect(host.textContent).toContain(m.sessionOnlyNote(2));
-    const range = host.querySelector<HTMLInputElement>("#rp-r")!;
-    expect([range.min, range.max]).toEqual(["0", "0"]);
-    choose(host.querySelector<HTMLSelectElement>("#replay-session")!, "1");
-    expect(shown(host)).toBe(m.sliderValue(1, 3));
-    expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("1");
-    const region = host.querySelector("[role=group]")!;
-    act(() => { region.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true })); });
-    expect(shown(host)).toBe(m.sliderValue(2, 3));
-    act(() => inSessions(host, m.playWhole).click());
-    expect(host.textContent).not.toContain(m.sessionOnlyNote(1));
-    expect(host.querySelector<HTMLInputElement>("#rp-r")!.max).toBe("2");
+    const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
+    expect(bar.textContent).toContain(`2 ${m.totalsSessions(2)} 3 ${m.totalsChanges(3)}`);
+    const folds = [...host.querySelectorAll("details")];
+    expect(folds.length).toBeGreaterThanOrEqual(3);
+    expect(folds.every((d) => !d.open)).toBe(true);
+    // Each closed card keeps its title in the summary and its content inside its section.
+    for (const id of ["rp-more", "replay-scope", "replay-sessions"]) {
+      const title = host.querySelector(`#${id}`)!;
+      expect(title.closest("summary")).not.toBeNull();
+      expect(title.closest("section")!.getAttribute("aria-labelledby")).toBe(id);
+    }
+    expect(host.querySelector("#rp-more")!.closest("section")!.contains(jumpSelect(host))).toBe(true);
+    // Choosing one paragraph asks for its history, so that card comes open.
+    const history = () => host.querySelector("#replay-history")!.closest("details")!;
+    expect(history().open).toBe(false);
+    const one = host.querySelector("#replay-scope")!.closest("section")!.querySelectorAll<HTMLElement>("[role=radio], button")[1]!;
+    act(() => one.click());
+    expect(history().open).toBe(true);
   });
 });

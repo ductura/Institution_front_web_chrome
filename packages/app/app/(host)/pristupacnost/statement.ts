@@ -74,7 +74,7 @@ export const statementHr = {
   feedback: {
     heading: "Povratne informacije i podaci za kontakt",
     text:
-      "Ako uočite sadržaj koji nije pristupačan ili Vam treba informacija u pristupačnom obliku, javite se administratoru svog fakulteta. U poruci navedite ekran i što ste pokušali napraviti. Odgovor ćete dobiti najkasnije u roku od 15 dana od primitka upita.",
+      "Ako uočite sadržaj koji nije pristupačan ili Vam treba informacija u pristupačnom obliku, javite se administratoru svog fakulteta ili ispunite obrazac ispod. U poruci navedite ekran i što ste pokušali napraviti. Odgovor ćete dobiti najkasnije u roku od 15 dana od primitka upita.",
   },
   enforcement: {
     heading: "Postupak praćenja provedbe",
@@ -84,6 +84,14 @@ export const statementHr = {
     phone: "Telefon",
     email: "E-pošta",
     web: "Mrežna stranica",
+  },
+  barrier: {
+    heading: "Prijavite prepreku",
+    intro:
+      "Opišite što vam je teško ili nemoguće upotrijebiti: ekran, što ste pokušali i kako se koristite računalom (na primjer čitačem zaslona ili samo tipkovnicom). Obrazac ne traži ime ni broj indeksa. Odgovor dobivate najkasnije u roku od 15 dana.",
+    prefix: "[pristupačnost] ",
+    description: "Opis prepreke",
+    send: "Pošalji prijavu prepreke",
   },
   home: "Na početnu",
 };
@@ -136,7 +144,7 @@ export const statementEn: StatementText = {
   feedback: {
     heading: "Feedback and contact information",
     text:
-      "If you find content that is not accessible or need information in an accessible format, contact the administrator of your faculty. Say which screen it was and what you tried to do. You will receive a reply within 15 days of your enquiry at the latest.",
+      "If you find content that is not accessible or need information in an accessible format, contact the administrator of your faculty or fill in the form below. Say which screen it was and what you tried to do. You will receive a reply within 15 days of your enquiry at the latest.",
   },
   enforcement: {
     heading: "Enforcement procedure",
@@ -146,6 +154,14 @@ export const statementEn: StatementText = {
     phone: "Telephone",
     email: "Email",
     web: "Website",
+  },
+  barrier: {
+    heading: "Report a barrier",
+    intro:
+      "Describe what is hard or impossible to use: the screen, what you tried and how you use the computer (for example a screen reader or the keyboard only). The form asks for no name and no student number. You will receive a reply within 15 days at the latest.",
+    prefix: "[accessibility] ",
+    description: "Description of the barrier",
+    send: "Send the barrier report",
   },
   home: "To the home page",
 };

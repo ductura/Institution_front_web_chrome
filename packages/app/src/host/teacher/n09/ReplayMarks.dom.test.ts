@@ -59,7 +59,22 @@ describe("N09Player marks", () => {
     press(region, " ");
     await run();
     expect(shown(host)).toBe(m.sliderValue(n, total));
-    expect(host.querySelector("button")?.textContent).toBe(m.play);
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
+    // The prototype's card of the mark: the facts of the paste, and "Nastavi" takes the focus to play on.
+    const card = host.querySelector(`[aria-label="${m.sideLabel}"] section`)!;
+    expect(card.textContent).toContain(m.eventPaste);
+    expect(card.textContent).toContain(m.eventChars(m.chars([...PASTED].length)));
+    expect(document.activeElement?.textContent).toBe(m.eventGo);
+    // "Nastavi" only plays on: pressed while playing, it does not stop playback.
+    act(() => (document.activeElement as HTMLButtonElement).click());
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
+    act(() => [...card.querySelectorAll("button")].find((b) => b.textContent === m.eventGo)?.click());
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
+    // The card goes once playback moves on; the focus is on the play button, so the keys keep working.
+    expect(document.activeElement).toBe(host.querySelector("button[data-play]"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(host.querySelector(`[aria-label="${m.sideLabel}"] section`)).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector("button[data-play]"));
 
     const pause = [...host.querySelectorAll("label")].find((l) => l.textContent === m.pauseAtMarks)!.querySelector("input")!;
     act(() => pause.click());

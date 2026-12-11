@@ -44,9 +44,9 @@ describe("N09Player shortcuts", () => {
     press(region, "End");
     expect(shown(host)).toBe(m.sliderValue(total, total));
     press(region, " ");
-    expect(host.querySelector("button[aria-pressed=true]")?.textContent).toBe(m.stop);
+    expect(host.querySelector("button[data-play][aria-pressed=true]")?.getAttribute("aria-label")).toBe(m.stop);
     press(region, " ");
-    expect(host.querySelector("button")?.textContent).toBe(m.play);
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
   });
   it("leaves the arrows to the speed select", async () => {
     const host = await mount();
