@@ -103,9 +103,11 @@ function requiredOf(schema: Json | undefined): string[] {
  */
 function sameShapeUnion(branches: unknown): Json[] | undefined {
   if (!Array.isArray(branches) || branches.length < 2 || !branches.every(isObject)) return undefined;
+  const [first] = branches;
+  if (!first) return undefined;
   const shape = (schema: Json) => JSON.stringify([[...requiredOf(schema)].sort(), Object.keys(propertiesOf(schema)).sort()]);
   const untagged = (schema: Json) => Object.values(propertiesOf(schema)).every((property) => !isObject(property) || !Object.hasOwn(property, "const"));
-  const same = branches.every((schema) => untagged(schema) && requiredOf(schema).length > 0 && shape(schema) === shape(branches[0]));
+  const same = branches.every((schema) => untagged(schema) && requiredOf(schema).length > 0 && shape(schema) === shape(first));
   return same ? branches : undefined;
 }
 
