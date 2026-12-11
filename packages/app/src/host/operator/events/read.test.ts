@@ -52,7 +52,7 @@ describe("događaji sustava", () => {
 
   it("sažetak: broj, najnoviji zapis i najčešća vrsta (izjednačenje po imenu)", () => {
     const summary = eventsSummary([event(1, "job.done"), event(4, "auth.ok"), event(3, "job.done"), event(2, "auth.ok")]);
-    expect(summary).toEqual({ total: 4, latest: event(4, "auth.ok"), top: { kind: "auth.ok", count: 2 } });
-    expect(eventsSummary([])).toEqual({ total: 0, latest: null, top: null });
+    expect(summary).toEqual({ total: 4, latest: event(4, "auth.ok"), common: { kind: "auth.ok", count: 2 } });
+    expect(eventsSummary([])).toEqual({ total: 0, latest: null, common: null });
   });
 });

@@ -26,7 +26,7 @@ function EventsView({ page, prefix, onPrefix, onOlder, moreFailed }: {
     <>
       <section aria-label={t.summary} className={styles.tiles}>
         <StatTile title={t.loaded} value={count(summary.total)} detail={partial ? t.loadedPart : t.loadedAll} />
-        {summary.top && <StatTile title={t.top} value={summary.top.kind} detail={t.topCount.replace("{count}", count(summary.top.count))} />}
+        {summary.common && <StatTile title={t.common} value={summary.common.kind} detail={t.commonCount.replace("{count}", count(summary.common.count))} />}
         {summary.latest && <StatTile title={t.latest} value={clock.format(new Date(summary.latest.at))} detail={summary.latest.kind} />}
       </section>
       <div className={styles.chart}>

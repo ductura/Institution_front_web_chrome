@@ -32,7 +32,7 @@ export function eventsPerHour(events: readonly SystemEvent[], now: Date): HourCo
   return row;
 }
 
-export type EventsSummary = { total: number; latest: SystemEvent | null; top: { kind: string; count: number } | null };
+export type EventsSummary = { total: number; latest: SystemEvent | null; common: { kind: string; count: number } | null };
 
 /** The three numbers above the list: how many are loaded, the newest one and the kind seen most (ties go to the first name). */
 export function eventsSummary(events: readonly SystemEvent[]): EventsSummary {
@@ -42,9 +42,9 @@ export function eventsSummary(events: readonly SystemEvent[]): EventsSummary {
     counts.set(event.kind, (counts.get(event.kind) ?? 0) + 1);
     if (latest === null || event.seq > latest.seq) latest = event;
   }
-  let top: EventsSummary["top"] = null;
+  let common: EventsSummary["common"] = null;
   for (const [kind, count] of [...counts].sort(([a], [b]) => a.localeCompare(b))) {
-    if (top === null || count > top.count) top = { kind, count };
+    if (common === null || count > common.count) common = { kind, count };
   }
-  return { total: events.length, latest, top };
+  return { total: events.length, latest, common };
 }
