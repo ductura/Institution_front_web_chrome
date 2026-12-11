@@ -3,7 +3,7 @@
 // alone, the faculty's threshold of a large paste, and the keys over a line. Synthetic record: invented filler text only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
@@ -45,10 +45,28 @@ async function mount(pasteAbove?: number | null, put: (value: string) => V3Edit 
   act(() => root!.render(h(N09Player, { player, sessions: SESSIONS, ...(pasteAbove === undefined ? {} : { pasteAbove }) })));
   return host;
 }
+// jsdom has neither; the window's sheet asks both when it follows the place written at. Both are taken away after each test.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
 const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.textContent;
 const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
 const words = (host: HTMLElement, n: number) => host.querySelector<HTMLElement>(`[data-lane][aria-label="${m.laneWords(n)}"]`)!;
+// ED-REPRODUKCIJA-RED: one session's row is shown at a time; its tab brings the row and moves the replay to its start.
+const tab = (host: HTMLElement, n: number) =>
+  [...host.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${m.sideSessionsTitle}"] button`)].find((b) => b.textContent === m.markerLabel(n))!;
+const show = (host: HTMLElement, n: number) => act(() => tab(host, n).click());
+/** Opens the replay's window, where the sheet, the bar and the mark's card are; waits for the frame that moves the focus. */
+const open = (host: HTMLElement) => act(async () => {
+  [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();
+  await new Promise((done) => setTimeout(done, 40));
+});
 // Under act a state update renders, and sets the next timer, only when act ends: one tick per act.
 const run = async () => { for (let i = 0; i < 40; i++) await act(async () => { await vi.advanceTimersByTimeAsync(200); }); };
 /** Sends a key to an element; true when nobody took the key from the browser. */
@@ -61,9 +79,14 @@ const press = (el: Element, key: string): boolean => {
 describe("N09Player: a session played alone that ends on a mark", () => {
   it("stops on the paste at the session's end, and \"Nastavi\" plays on through the rest of the work", async () => {
     const host = await mount();
+    await open(host);
+    show(host, 1);
+    expect(tab(host, 1).getAttribute("aria-current")).toBe("true");
+    expect(lane(host, 2)).toBeUndefined();
     vi.useFakeTimers();
     act(() => lane(host, 1).click());
-    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    // ED-REPRODUKCIJA-RED: a session starts from the sheet before its first change.
+    expect(shown(host)).toBe(m.sliderValue(0, 3));
     await run();
     // The session's last change is a paste: playback stops there with the mark's card, "Nastavi" focused.
     expect(shown(host)).toBe(m.sliderValue(2, 3));
@@ -75,12 +98,62 @@ describe("N09Player: a session played alone that ends on a mark", () => {
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
     await run();
     expect(shown(host)).toBe(m.sliderValue(3, 3));
+    // The row shown follows the replay into session 2, and no session plays alone any more.
+    expect(tab(host, 2).getAttribute("aria-current")).toBe("true");
+    expect(lane(host, 2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+    show(host, 1);
     expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
   });
 });
 
+describe("N09Player: a later session played alone, after a session that ends on a mark", () => {
+  it("shows the sheet as the session found it, with nothing of the paste before it marked or said as the change shown", async () => {
+    const host = await mount();
+    const status = () => host.querySelector("[role=status]")!;
+    const card = () => host.querySelector(`[aria-label="${m.sideLabel}"] section`);
+    const marked = () => host.querySelector(`[aria-label="${m.marksLabel}"] [aria-current]`);
+    // Stopped on the paste itself (change 2), the paste is the change shown: its card, its mark, its paragraph and its source.
+    await open(host);
+    const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
+    press(bar, "End");
+    press(bar, "ArrowLeft");
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(card()!.textContent).toContain(m.eventPaste);
+    expect(marked()).not.toBeNull();
+    expect(host.querySelector('[data-focus="on"]')).not.toBeNull();
+    expect(status().textContent).toContain(m.sourceLead);
+    press(bar, "End");
+    // Session 2 played alone holds one step before its first change, which is that same change 2.
+    vi.useFakeTimers();
+    act(() => lane(host, 2).click());
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(lane(host, 2).getAttribute("aria-label")).toBe(m.laneStop(2));
+    expect(card()).toBeNull();
+    expect(marked()).toBeNull();
+    expect(host.querySelector('[data-focus="on"]')).toBeNull();
+    expect(status().textContent).not.toContain(m.sourceLead);
+    expect(status().textContent!.trim()).toBe(m.sliderValue(2, 3));
+    // The sheet still holds what session 1 left, the pasted words included.
+    expect(host.querySelector(`[role=dialog][aria-label="${m.popTitle}"]`)!.textContent).toContain(PASTED.trim());
+    // Paused in the hold it stays so.
+    act(() => lane(host, 2).click());
+    expect(card()).toBeNull();
+    expect(host.querySelector('[data-focus="on"]')).toBeNull();
+    act(() => lane(host, 2).click());
+    await run();
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    // A step back by hand onto the paste leaves the session's turn: the paste is the change shown again.
+    press(bar, "ArrowLeft");
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(card()!.textContent).toContain(m.eventPaste);
+    expect(host.querySelector('[data-focus="on"]')).not.toBeNull();
+    expect(status().textContent).toContain(m.sourceLead);
+  });
+});
+
 describe("N09Player: the threshold of a large paste", () => {
-  const big = (host: HTMLElement) => [...words(host, 1).querySelectorAll("[data-big]")].map((el) => el.textContent!.trim());
+  // The paste is in session 1: its row is brought by its tab first.
+  const big = (host: HTMLElement) => { show(host, 1); return [...words(host, 1).querySelectorAll("[data-big]")].map((el) => el.textContent!.trim()); };
   const key = (host: HTMLElement) => host.querySelector("[data-key=paste-big]");
 
   it("sets apart a paste of more characters than the threshold given, and names the threshold in the legend", async () => {
@@ -122,7 +195,9 @@ describe("N09Player: the keys over a session's line of words", () => {
     const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
     expect(press(bar, "Home")).toBe(false);
     expect(shown(host)).toBe(m.sliderValue(1, 3));
-    const line = words(host, 2);
+    // Change 1 is in session 1, so that session's row is the one shown.
+    expect(words(host, 2)).toBeNull();
+    const line = words(host, 1);
     expect(line.tabIndex).toBe(0);
     for (const arrow of ["ArrowRight", "ArrowLeft"]) {
       expect(press(line, arrow)).toBe(true);
