@@ -374,4 +374,30 @@ describe("NF-N-OBAV-WEB: a teacher's bell", () => {
     await flush();
     expect(calls).toEqual(["mute mentorship_opened,mentorship_requested"]);
   });
+
+describe("NF-N-OBJAVA-WEB: a course announcement in the bell", () => {
+  const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e10";
+  const line = { id: "00000000-0000-4000-8000-000000002009", kind: "course_announcement", targetId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0f01", courseId: COURSE, createdAt: row.createdAt, readAt: null, archivedAt: null, snoozedUntil: null };
+  const transport = (read: string[]): InboxTransport => ({
+    list: async () => ({ ok: true, body: { notifications: [], nextBefore: null } }),
+    listAnnouncements: async () => ({ ok: true, body: { notifications: [line], nextBefore: null } }),
+    markRead: async (id) => { read.push(id); return { ok: true, body: undefined }; },
+    mutedKinds: async () => ({ ok: true, body: { kinds: [] } }),
+  });
+  it("counts the line, says what happened, leads to the course, and marks it read by the server on opening", async () => {
+    const read: string[] = [];
+    await mount(transport(read));
+    const link = [...document.querySelectorAll("a")].find((a) => a.textContent?.includes("Nova obavijest kolegija"))!;
+    expect(link.getAttribute("href")).toBe(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+    act(() => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+    await flush();
+    expect(read).toEqual([line.id]);
+  });
+  it("a refused announcement inbox (a teacher's session) leaves the bell without an error line", async () => {
+    const t = { ...transport([]), list: async (): Promise<InboxAnswer> => ({ ok: true, body: { notifications: [row], nextBefore: null } }), listAnnouncements: async (): Promise<InboxAnswer> => ({ ok: false, status: 403 }) };
+    await mount(t);
+    expect(document.body.textContent).not.toContain("nisu dostupne");
+    expect(document.body.textContent).toContain("Novi komentar uz rad");
+  });
+});
 });

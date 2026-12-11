@@ -1,6 +1,7 @@
 "use client";
 
 import { courseStudentsPort } from "../n04/port";
+import CourseAnnouncements from "../n04/announcements/CourseAnnouncements";
 import GroupOverview from "./GroupOverview";
 import { groupFromSegment } from "./model";
 
@@ -8,5 +9,6 @@ import { groupFromSegment } from "./model";
 const port = courseStudentsPort();
 
 export default function GroupOverviewPage({ courseId, segment }: { courseId: string; segment: string }) {
-  return <GroupOverview courseId={courseId} group={groupFromSegment(segment)} port={port} />;
+  const group = groupFromSegment(segment);
+  return <GroupOverview courseId={courseId} group={group} port={port} announcements={group === "" ? undefined : <CourseAnnouncements courseId={courseId} groupName={group} />} />;
 }
