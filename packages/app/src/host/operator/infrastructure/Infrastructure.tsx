@@ -51,7 +51,7 @@ function Board({ data }: { data: InfrastructureMetrics }) {
     <div className={styles.board}>
       <div className={styles.chart}>
         <TimeChart title={t.cpuBusy} times={columns.times} series={[{ id: "cpu", label: t.cpu, values: columns.cpu }]}
-          format={percent} formatTime={time} labels={chartLabels} top={100} tone={cpuLevel} state={word(cpuLevel)} />
+          format={percent} formatTime={time} labels={chartLabels} ceiling={100} tone={cpuLevel} state={word(cpuLevel)} />
       </div>
       <div className={styles.chart}>
         <TimeChart title={t.memory} times={columns.times} area format={bytesText} formatTime={time} labels={chartLabels}
@@ -87,7 +87,7 @@ function Board({ data }: { data: InfrastructureMetrics }) {
           ]} />
       </div>
       <div className={styles.full}>
-        <BarChart title={t.cpuBars} format={percent} labels={{ ...barLabels, item: t.table.item }} top={100} names="ends" wide
+        <BarChart title={t.cpuBars} format={percent} labels={{ ...barLabels, item: t.table.item }} ceiling={100} names="ends" wide
           bars={cpuBars.map((value, index) => ({ id: String(index), label: time(columns.times[Math.min(columns.times.length - 1, index * perBar)] ?? 0), value, tone: levelOfShare(value), state: word(levelOfShare(value)) }))} />
       </div>
       <div className={styles.full}>

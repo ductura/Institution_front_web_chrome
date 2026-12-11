@@ -29,10 +29,10 @@ export function StatTile({ title, value, detail, trend, tone, state, level = 3 }
   const id = useId();
   const Title = level === 2 ? "h2" : "h3";
   const summary = trend ? summaryOf(trend) : null;
-  const top = niceMax(summary?.max ?? 0);
+  const ceiling = niceMax(summary?.max ?? 0);
   const count = trend?.length ?? 0;
   const xs = (trend ?? []).map((_, index) => (count < 2 ? W / 2 : (W * index) / (count - 1)));
-  const ys = (trend ?? []).map((reading) => (reading === null ? null : 2 + (H - 4) * (1 - Math.min(top, Math.max(0, reading)) / top)));
+  const ys = (trend ?? []).map((reading) => (reading === null ? null : 2 + (H - 4) * (1 - Math.min(ceiling, Math.max(0, reading)) / ceiling)));
   return (
     <figure className={styles.figure} data-tone={tone}>
       <figcaption><Title id={id} className={styles.title}>{title}</Title></figcaption>

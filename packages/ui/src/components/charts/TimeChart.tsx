@@ -28,7 +28,7 @@ export type TimeChartProps = {
   /** Fills the shape under each line. */
   area?: boolean;
   /** A fixed axis top (100 for a percentage); otherwise the top follows the data. */
-  top?: number;
+  ceiling?: number;
   /** A dashed level across the plot with its own name, such as the number of cores under a load line. */
   reference?: { value: number; label: string };
   /** The state the first series is in now; it colours that line. For a chart of one series. */
@@ -51,14 +51,14 @@ const SERIES = [styles.s0, styles.s1];
  * table under it carries every series with its lowest, highest, average and last value, and it is
  * always on the page, so the chart never says something the text does not. One axis only.
  */
-export function TimeChart({ title, times, series, format, formatTime, labels, area = false, top, reference, tone, state, level = 3 }: TimeChartProps) {
+export function TimeChart({ title, times, series, format, formatTime, labels, area = false, ceiling, reference, tone, state, level = 3 }: TimeChartProps) {
   const id = useId();
   const [at, setAt] = useState<number | null>(null);
   const Title = level === 2 ? "h2" : "h3";
   const shown = series.slice(0, 2);
   const summaries = shown.map((one) => summaryOf(one.values));
   const highest = Math.max(0, reference?.value ?? 0, ...summaries.map((summary) => summary?.max ?? 0));
-  const axisTop = top ?? niceMax(highest);
+  const axisTop = ceiling ?? niceMax(highest);
   const count = times.length;
   const plotW = W - LEFT - RIGHT;
   const plotH = H - TOP - BOTTOM;

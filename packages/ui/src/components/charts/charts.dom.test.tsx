@@ -38,7 +38,7 @@ const cells = (row: Element) => [...row.querySelectorAll("th, td")].map((cell) =
 
 describe("TimeChart", () => {
   const chart = (
-    <TimeChart title="Zauzetost procesora" times={[1, 2, 3, 4]} format={percent} formatTime={clock} labels={timeLabels} top={100}
+    <TimeChart title="Zauzetost procesora" times={[1, 2, 3, 4]} format={percent} formatTime={clock} labels={timeLabels} ceiling={100}
       series={[{ id: "cpu", label: "Procesor", values: [10, null, 30, 20] }, { id: "mem", label: "Memorija", values: [null, null, null, null] }]} />
   );
 
