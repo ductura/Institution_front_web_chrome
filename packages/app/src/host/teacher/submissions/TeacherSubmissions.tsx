@@ -17,6 +17,9 @@ import SubmissionHistory from "./history/SubmissionHistory";
 import WithdrawalSwitch from "./history/WithdrawalSwitch";
 import { LiteratureList } from "./v4-view/Notes";
 import V4Blocks from "./v4-view/V4Blocks";
+import { EMPTY, pruneTo, toggle, type Selection, type Subject } from "./skupno/model";
+import type { SkupnoPort } from "./skupno/port";
+import SkupnoBar, { SelectOne } from "./skupno/SkupnoBar";
 
 /**
  * The submissions of one assignment in its detail (WEB-1502; M7.2): student, revision, time and the
@@ -27,12 +30,15 @@ import V4Blocks from "./v4-view/V4Blocks";
  * links to the work page (`workHref`: comments and revision), as the card's first link.
  * PIL-D3-NASTAVNIK: with `history` the screen also holds the withdrawal switch (kept on the server)
  * and, per student, the history of submissions and withdrawals; a withdrawn submission stays in it.
+ * NF-N-SKUPNO-WEB: with `skupno` each student also has a checkbox and a bar offers "Produlji rok", "Vrati na doradu"
+ * and "Objavi komentare" over the selection, after a dialog and with the outcome per student.
  */
 export default function TeacherSubmissions(
-  { port, assignmentId, names = {}, history, workHref, onSignedOut }:
+  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno }:
   {
     port: TeacherSubmissionsPort; assignmentId: string; names?: Readonly<Record<string, string>>;
     history?: HistoryCall; workHref?: (documentId: string) => string; onSignedOut?: () => void;
+    skupno?: SkupnoPort;
   },
 ) {
   const [list, setList] = useState<ListState>(null);
@@ -45,6 +51,14 @@ export default function TeacherSubmissions(
     ?? text.unnamedStudent((read?.kind === "ready" ? read.rows.findIndex((r) => r.studentId === row.studentId) : 0) + 1);
   const [shown, setShown] = useState<{ assignmentId: string; row: SubmittedRow } | null>(null);
   const historyOf = shown?.assignmentId === assignmentId ? shown.row : null;
+  const [selected, setSelected] = useState<{ assignmentId: string; keys: Selection }>({ assignmentId, keys: EMPTY });
+  const selection = selected.assignmentId === assignmentId ? selected.keys : EMPTY;
+  // One person per student (a student may have several revisions); the work comes from any row that names it.
+  const subjects: readonly Subject[] = read?.kind === "ready" ? [...new Map(read.rows.map((row) => [row.studentId, {
+    key: row.studentId, studentId: row.studentId, name: nameOf(row),
+    documentId: read.rows.find((r) => r.studentId === row.studentId && r.documentId !== null)?.documentId ?? null,
+  } satisfies Subject])).values()] : [];
+  const choose = (keys: Selection) => setSelected({ assignmentId, keys: pruneTo(keys, subjects) });
 
   useEffect(() => {
     let active = true;
@@ -75,13 +89,17 @@ export default function TeacherSubmissions(
       {read === null ? <p role="status">{text.loading}</p>
         : read.rows.length === 0 ? <p className="meta">{text.empty}</p>
           : (
+            <>
+            {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} />}
             <TaskCardList label={text.caption}>
               {read.rows.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
+                  select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
               ))}
             </TaskCardList>
+            </>
           )}
     </Card>
     {history !== undefined && historyOf !== null && (
@@ -102,8 +120,8 @@ export default function TeacherSubmissions(
  * the server's "after the deadline" tag on the line under it, opening the version as its one action, and the
  * student's history beside it when the screen has it.
  */
-function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory }: {
-  row: SubmittedRow; student: string; opening: boolean; workHref?: string; onOpen: () => void; onHistory?: () => void;
+function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select }: {
+  row: SubmittedRow; student: string; opening: boolean; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
 }) {
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
@@ -124,8 +142,11 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory }: 
             : null}
         </>
       )}
-      tools={onHistory === undefined ? undefined : (
-        <Button tone="quiet" aria-label={historyMountText.openFor(student)} onClick={onHistory}>{historyMountText.open}</Button>
+      tools={onHistory === undefined && select === undefined ? undefined : (
+        <>
+          {select}
+          {onHistory === undefined ? null : <Button tone="quiet" aria-label={historyMountText.openFor(student)} onClick={onHistory}>{historyMountText.open}</Button>}
+        </>
       )} />
   );
 }

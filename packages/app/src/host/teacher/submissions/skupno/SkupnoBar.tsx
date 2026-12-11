@@ -1,0 +1,145 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
+
+import { SKUPNO_MAX, SKUPNO_REASONS, type SkupnoOp, type SkupnoOutcome } from "./contract";
+import {
+  afterOutcome, allSelected, chosen, counts, EMPTY_DRAFT, failureText, planOf, requestOf, resultLines,
+  type Draft, type Plan, type Selection, type Subject,
+} from "./model";
+import { skupnoMessages as text } from "./messages.hr";
+import type { SkupnoPort } from "./port";
+
+const OPS: readonly SkupnoOp[] = ["extend", "return", "publish"];
+
+/** A fresh key per opened dialog: a retry of the same dialog repeats the key, a new dialog does not. */
+const newKey = (): string => globalThis.crypto.randomUUID();
+
+/** The selection checkbox of one person, labelled with their name. */
+export function SelectOne({ subject, selection, onChange }: { subject: Subject; selection: Selection; onChange: (key: string) => void }) {
+  return <Checkbox label={text.selectOne(subject.name)} checked={selection.has(subject.key)} onChange={() => onChange(subject.key)} />;
+}
+
+type View =
+  | { phase: "form" }
+  | { phase: "sending" }
+  | { phase: "failed"; message: string }
+  | { phase: "result"; lines: readonly string[]; done: number; skipped: number };
+
+/**
+ * NF-N-SKUPNO-WEB: the bar over a selection and its dialog. Before sending, the dialog lists the chosen names
+ * (alphabetical) and the consequence; after sending it lists the outcome per person. The selection leaves only
+ * with the server's answer (B-6): on an error or an answer that proves nothing it stays, so the teacher can send again.
+ */
+export default function SkupnoBar({ subjects, selection, onSelection, assignmentId, port, children }: {
+  subjects: readonly Subject[];
+  selection: Selection;
+  onSelection: (next: Selection) => void;
+  /** The assignment the actions are for; null while none is chosen (the buttons stay off). */
+  assignmentId: string | null;
+  port: SkupnoPort;
+  /** Extra controls of the bar, e.g. the assignment choice of the course list. */
+  children?: React.ReactNode;
+}) {
+  const [op, setOp] = useState<SkupnoOp | null>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [view, setView] = useState<View>({ phase: "form" });
+  const key = useRef("");
+  const flying = useRef(false);
+  const safe = useRef<HTMLButtonElement>(null);
+
+  const people = chosen(selection, subjects);
+  const plan: Plan = op === null ? { sent: [], left: [] } : planOf(op, people);
+  const request = op === null || assignmentId === null ? null : requestOf(op, assignmentId, key.current, plan, draft);
+  const ready = view.phase === "form" || view.phase === "failed";
+
+  const open = (next: SkupnoOp) => {
+    key.current = newKey();
+    setDraft(EMPTY_DRAFT);
+    setView({ phase: "form" });
+    setOp(next);
+  };
+  const close = () => { if (view.phase !== "sending") setOp(null); };
+
+  const send = async () => {
+    if (op === null || request === null || flying.current) return;
+    flying.current = true;
+    setView({ phase: "sending" });
+    let outcome: SkupnoOutcome;
+    try { outcome = await port.send(request); } catch { outcome = { kind: "nepoznato" }; }
+    flying.current = false;
+    if (outcome.kind === "odgovor") {
+      onSelection(afterOutcome(selection, plan, outcome));
+      setView({ phase: "result", lines: resultLines(op, plan, outcome.items), ...counts(outcome.items) });
+    } else {
+      setView({ phase: "failed", message: failureText(outcome) });
+    }
+  };
+
+  const tooMany = selection.size > SKUPNO_MAX;
+  const none = selection.size === 0 || assignmentId === null || tooMany;
+  const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  const form = op === null ? null : (
+    <>
+      <p>{text.consequence[op]}</p>
+      <p id="skupno-list-h">{text.listHeading(plan.sent.length)}</p>
+      <ul aria-labelledby="skupno-list-h" data-testid="skupno-names">
+        {plan.sent.map(({ subject }) => <li key={subject.key}>{subject.name}</li>)}
+      </ul>
+      {plan.left.length > 0 && <p className="note">{text.notApplicable(plan.left.length)}</p>}
+      {plan.sent.length === 0 && <p className="note" role="status">{text.nothingToSend}</p>}
+      {op === "extend" && (
+        <>
+          <TextField label={text.dueLabel} hint={text.dueHint} type="datetime-local" value={draft.due} onChange={(e) => set({ due: e.target.value })} />
+          <Select label={text.reasonLabel} placeholder={text.reasonPlaceholder} value={draft.reasonId} onChange={(e) => set({ reasonId: e.target.value })}
+            options={SKUPNO_REASONS.map((value) => ({ value, label: text.reasons[value] }))} />
+        </>
+      )}
+      {op === "return" && (
+        <>
+          <TextArea label={text.commentLabel} hint={text.commentHint} value={draft.comment} maxLength={2000} onChange={(e) => set({ comment: e.target.value })} />
+          <TextField label={text.revisionDueLabel} hint={text.revisionDueHint} type="datetime-local" value={draft.revisionDue} onChange={(e) => set({ revisionDue: e.target.value })} />
+        </>
+      )}
+      <p className="note">{text.kept}</p>
+    </>
+  );
+
+  const resultView = view.phase === "result" && (
+    <>
+      <p role="status" data-testid="skupno-summary">{text.summary(view.done, view.skipped)}</p>
+      <ul aria-label={text.resultHeading} data-testid="skupno-result">
+        {view.lines.map((line) => <li key={line}>{line}</li>)}
+      </ul>
+    </>
+  );
+
+  return (
+    <section aria-label={text.barLabel} className="acts" data-testid="skupno-bar">
+      <Checkbox label={text.selectAll} checked={allSelected(selection, subjects)} disabled={subjects.length === 0}
+        onChange={(e) => onSelection(e.target.checked ? new Set(subjects.map((s) => s.key)) : new Set())} />
+      <p role="status" data-testid="skupno-count">{tooMany ? text.tooMany(SKUPNO_MAX) : text.selected(selection.size)}</p>
+      {children}
+      {OPS.map((value) => (
+        <Button key={value} tone="secondary" size="small" disabled={none} onClick={() => open(value)}>{text[value]}</Button>
+      ))}
+      <Button tone="quiet" size="small" disabled={selection.size === 0} onClick={() => onSelection(new Set())}>{text.clear}</Button>
+      <Dialog open={op !== null} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe}
+        title={op === null ? "" : text.dialogTitle(op)} error={view.phase === "failed" ? view.message : undefined}
+        actions={view.phase === "result" ? (
+          <Button ref={safe} tone="primary" onClick={() => setOp(null)}>{text.close}</Button>
+        ) : (
+          <>
+            <Button tone="primary" busy={view.phase === "sending"} disabled={!ready || request === null} onClick={() => void send()}>
+              {view.phase === "sending" ? text.sending : op === null ? "" : text.send[op]}
+            </Button>
+            <Button ref={safe} tone="secondary" disabled={view.phase === "sending"} onClick={close}>{text.cancel}</Button>
+          </>
+        )}>
+        {view.phase === "result" ? resultView : form}
+      </Dialog>
+    </section>
+  );
+}

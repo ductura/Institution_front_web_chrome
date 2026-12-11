@@ -1,0 +1,192 @@
+// @vitest-environment jsdom
+// NF-N-SKUPNO-WEB on both screens: checkboxes, the bar, the dialog with the names and the consequence, and the
+// outcome per student. The selection leaves only with the server's answer (B-6). Invented people only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { BASE } from "../../../../bases";
+import { HostContext, type HostValue } from "../../../context";
+import CourseStudents from "../../n04/CourseStudents";
+import type { SubmissionsRead, TeacherSubmissionsPort, VersionRead } from "../../../../../../../src/client/teacher-submissions.ts";
+import TeacherSubmissions from "../TeacherSubmissions";
+import type { SkupnoOutcome, SkupnoRequest } from "./contract";
+import { skupnoMessages as t } from "./messages.hr";
+import type { SkupnoPort } from "./port";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+const HOST = { base: BASE, page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+
+const A = "00000000-0000-4000-8000-0000000000a1";
+const B = "00000000-0000-4000-8000-0000000000b1";
+const ASSIGNMENT = "00000000-0000-4000-8000-0000000000cc";
+const NAMES = { [A]: "Šime Novak", [B]: "Ana Kovač" };
+const ROWS: SubmissionsRead = { kind: "ready", rows: [
+  { studentId: A, documentId: "doc-a", revision: 1, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" },
+  { studentId: B, documentId: "doc-b", revision: 1, late: false, requestedMinute: "2026-12-15T22:00:00.000Z" },
+] };
+
+describe("bulk actions over a selection", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+
+  const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
+  const button = (label: string, within: ParentNode = document) => [...within.querySelectorAll("button")].find((b) => b.textContent === label);
+  const box = (name: string) => document.querySelector<HTMLInputElement>(`input[type=checkbox]`
+    + `[id]`) && [...document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find((i) => i.closest("label")?.textContent === name);
+  const fill = async (el: Element | null | undefined, value: string) => {
+    await act(async () => {
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+      el!.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+    });
+  };
+  const field = (label: string) => [...document.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label))?.parentElement?.querySelector("input,textarea,select");
+
+  function skupno(answer: (request: SkupnoRequest) => SkupnoOutcome) {
+    const send = vi.fn(async (request: SkupnoRequest) => answer(request));
+    const port: SkupnoPort = { send };
+    return { port, send };
+  }
+  const done = (request: SkupnoRequest): SkupnoOutcome => ({ kind: "odgovor", items: request.ids.map((id) => ({ id, outcome: "done" as const })) });
+
+  async function mountSubmissions(port: SkupnoPort) {
+    const list = vi.fn(async () => ROWS);
+    const read: TeacherSubmissionsPort = { list, open: async (): Promise<VersionRead> => ({ kind: "nepoznato" }) };
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(TeacherSubmissions, { port: read, assignmentId: ASSIGNMENT, names: NAMES, skupno: port }))); });
+  }
+
+  it("has no checkboxes and no bar without the port", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(TeacherSubmissions, { port: { list: async () => ROWS, open: async (): Promise<VersionRead> => ({ kind: "nepoznato" }) }, assignmentId: ASSIGNMENT, names: NAMES }))); });
+    expect(document.querySelector("input[type=checkbox]")).toBeNull();
+    expect(document.querySelector("[data-testid=skupno-bar]")).toBeNull();
+  });
+
+  it("keeps the actions off until somebody is chosen; the count is announced", async () => {
+    const { port } = skupno(done);
+    await mountSubmissions(port);
+    expect(button(t.extend)?.disabled).toBe(true);
+    expect(document.querySelector("[data-testid=skupno-count]")?.getAttribute("role")).toBe("status");
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(0));
+    await click(box(t.selectOne("Ana Kovač")));
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(1));
+    expect(button(t.extend)?.disabled).toBe(false);
+    await click(box(t.selectAll));
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(2));
+  });
+
+  it("publishes comments: names alphabetical and the consequence first, then the outcome, and the selection goes", async () => {
+    const { port, send } = skupno(done);
+    await mountSubmissions(port);
+    await click(box(t.selectAll));
+    await click(button(t.publish));
+    expect(send).not.toHaveBeenCalled();
+    const names = [...document.querySelectorAll("[data-testid=skupno-names] li")].map((li) => li.textContent);
+    expect(names).toEqual(["Ana Kovač", "Šime Novak"]);
+    expect(document.querySelector("dialog")?.textContent).toContain(t.consequence.publish);
+    await click(button(t.send.publish, document.querySelector("dialog")!));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "publish", assignmentId: ASSIGNMENT, ids: ["doc-b", "doc-a"] });
+    const lines = [...document.querySelectorAll("[data-testid=skupno-result] li")].map((li) => li.textContent);
+    expect(lines).toEqual([`Ana Kovač: ${t.doneLine("publish")}`, `Šime Novak: ${t.doneLine("publish")}`]);
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(0));
+  });
+
+  it("keeps the selection and sends the same key again when the outcome is not known", async () => {
+    let first = true;
+    const { port, send } = skupno((request) => { if (first) { first = false; return { kind: "nepoznato" }; } return done(request); });
+    await mountSubmissions(port);
+    await click(box(t.selectOne("Ana Kovač")));
+    await click(button(t.publish));
+    await click(button(t.send.publish, document.querySelector("dialog")!));
+    expect(document.querySelector("dialog")?.textContent).toContain(t.unknown);
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(1));
+    await click(button(t.send.publish, document.querySelector("dialog")!));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls[1]![0].requestKey).toBe(send.mock.calls[0]![0].requestKey);
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(0));
+  });
+
+  it("extends the deadline only with a new deadline and a reason, and says who was skipped", async () => {
+    const { port, send } = skupno((request) => ({ kind: "odgovor", items: request.ids.map((id, i) => (i === 0 ? { id, outcome: "skipped" as const, reason: "not_later" as const } : { id, outcome: "done" as const })) }));
+    await mountSubmissions(port);
+    await click(box(t.selectAll));
+    await click(button(t.extend));
+    const dialog = document.querySelector("dialog")!;
+    expect(button(t.send.extend, dialog)?.disabled).toBe(true);
+    await fill(field(t.dueLabel), "20. 12. 2026. 23:59");
+    expect(button(t.send.extend, dialog)?.disabled).toBe(true);
+    await fill(field(t.reasonLabel), "technical");
+    expect(button(t.send.extend, dialog)?.disabled).toBe(false);
+    await click(button(t.send.extend, dialog));
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "extend", dueAt: "2026-12-20T22:59:00.000Z", reasonId: "technical", ids: [B, A] });
+    const lines = [...document.querySelectorAll("[data-testid=skupno-result] li")].map((li) => li.textContent);
+    expect(lines).toEqual([`Ana Kovač: ${t.skippedLine("not_later")}`, `Šime Novak: ${t.doneLine("extend")}`]);
+  });
+
+  it("returns for revision only with a comment and a revision deadline", async () => {
+    const { port, send } = skupno(done);
+    await mountSubmissions(port);
+    await click(box(t.selectOne("Šime Novak")));
+    await click(button(t.return));
+    const dialog = document.querySelector("dialog")!;
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    expect(button(t.send.return, dialog)?.disabled).toBe(true);
+    await fill(field(t.revisionDueLabel), "22. 12. 2026. 12:00");
+    await click(button(t.send.return, dialog));
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "return", comment: "Dopunite zaključak.", revisionDueAt: "2026-12-22T11:00:00.000Z", ids: ["doc-a"] });
+  });
+
+  it("does not send a student whose work the server names no id for, and says nothing to send", async () => {
+    const { port, send } = skupno(done);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const rows: SubmissionsRead = { kind: "ready", rows: [{ studentId: A, documentId: null, revision: 1, late: false, requestedMinute: null }] };
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(TeacherSubmissions, { port: { list: async () => rows, open: async (): Promise<VersionRead> => ({ kind: "nepoznato" }) }, assignmentId: ASSIGNMENT, names: NAMES, skupno: port }))); });
+    await click(box(t.selectOne("Šime Novak")));
+    await click(button(t.publish));
+    expect(document.querySelector("dialog")?.textContent).toContain(t.nothingToSend);
+    expect(button(t.send.publish, document.querySelector("dialog")!)?.disabled).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("Escape and Odustani close the dialog without sending", async () => {
+    const { port, send } = skupno(done);
+    await mountSubmissions(port);
+    await click(box(t.selectOne("Ana Kovač")));
+    await click(button(t.publish));
+    await click(button(t.cancel, document.querySelector("dialog")!));
+    expect(send).not.toHaveBeenCalled();
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(1));
+  });
+
+  it("on the course list the action is for the chosen assignment; a student without it is not sent", async () => {
+    const students = [
+      { studentId: A, name: "Šime Novak", group: null, works: [{ assignmentId: "as-1", title: "Esej", workType: "essay", status: "submitted" as const, documentId: "doc-a" }] },
+      { studentId: B, name: "Ana Kovač", group: null, works: [] },
+    ];
+    const { port, send } = skupno(done);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, {
+        courseId: "c1", skupno: port, port: { read: async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students } }) },
+      })));
+    });
+    await click(box(t.selectAll));
+    // No assignment chosen: the actions stay off.
+    expect(button(t.publish)?.disabled).toBe(true);
+    await fill(field(t.assignmentLabel), "as-1");
+    expect(button(t.publish)?.disabled).toBe(false);
+    await click(button(t.publish));
+    expect(document.querySelector("dialog")?.textContent).toContain(t.notApplicable(1));
+    await click(button(t.send.publish, document.querySelector("dialog")!));
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "publish", assignmentId: "as-1", ids: ["doc-a"] });
+  });
+});
