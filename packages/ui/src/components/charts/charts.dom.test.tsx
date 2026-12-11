@@ -137,3 +137,27 @@ describe("StatTile", () => {
     expect(result.violations).toEqual([]);
   });
 });
+
+describe("boja po stanju", () => {
+  it("mjerač nosi stanje kao oznaku i kao riječ, i u tekstu za čitač zaslona", () => {
+    const view = mount(<Gauge title="Memorija" percent={95} display="95 %" detail="15,2 GB od 16 GB" none="nema podatka" tone="critical" state="Kritično" />);
+    expect(view.querySelector("figure")!.getAttribute("data-tone")).toBe("critical");
+    expect(view.textContent).toContain("Kritično");
+    expect(view.querySelector('[role="meter"]')!.getAttribute("aria-valuetext")).toBe("95 %, Kritično, 15,2 GB od 16 GB");
+  });
+
+  it("mjerač bez podatka nema ni boju ni riječ stanja", () => {
+    const view = mount(<Gauge title="Memorija" percent={null} display="0 %" none="nema podatka" tone="ok" state="U redu" />);
+    expect(view.querySelector("figure")!.hasAttribute("data-tone")).toBe(false);
+    expect(view.textContent).not.toContain("U redu");
+  });
+
+  it("svaki stupac nosi svoje stanje, a pločica riječ stanja", () => {
+    const labels = { item: "Vrijeme", value: "Vrijednost", none: "nema podatka", empty: "Nema mjerenja", show: "Prikaži podatke" };
+    const bars = mount(<BarChart title="Procesor" format={String} labels={labels}
+      bars={[{ id: "a", label: "a", value: 20, tone: "ok" }, { id: "b", label: "b", value: 96, tone: "critical" }]} />);
+    expect([...bars.querySelectorAll("path[data-tone]")].map((bar) => bar.getAttribute("data-tone"))).toEqual(["ok", "critical"]);
+    const tile = mount(<StatTile title="Poslužitelji" value="2" tone="ok" state="U redu" />);
+    expect(tile.textContent).toContain("U redu");
+  });
+});

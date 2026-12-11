@@ -18,9 +18,9 @@ export function sampleMetrics(range: InfrastructureRange, now: number): Infrastr
     const gap = step % 97 === 0;
     return {
       at: new Date(step * interval * 1000).toISOString(),
-      cpuBusyPercent: gap ? null : Math.round((34 + wave(step, 19, 5) * 22 + (step % 41 === 0 ? 30 : 0)) * 10) / 10,
-      load1: gap ? null : Math.round((1.4 + wave(step, 23, 7) * 0.9) * 100) / 100,
-      memoryUsedBytes: gap ? null : Math.round((6.8 + wave(step, 61, 13) * 0.7) * GB),
+      cpuBusyPercent: gap ? null : Math.round(Math.min(100, 52 + wave(step, 19, 5) * 40 + (step % 60 > 46 && step % 60 < 50 ? 58 : step % 60 > 43 && step % 60 < 53 ? 44 : 0)) * 10) / 10,
+      load1: gap ? null : Math.round((3.2 + wave(step, 23, 7) * 1.5) * 100) / 100,
+      memoryUsedBytes: gap ? null : Math.round((11.4 + wave(step, 61, 13) * 0.9) * GB),
       residentBytes: gap ? null : Math.round((0.62 + wave(step, 47, 11) * 0.08) * GB),
     };
   });
@@ -36,8 +36,8 @@ export function sampleMetrics(range: InfrastructureRange, now: number): Infrastr
       coreLimit: null,
       cpuBusyPercent: latest.cpuBusyPercent,
       load1: latest.load1,
-      load5: 1.32,
-      load15: 1.18,
+      load5: 3.4,
+      load15: 2.6,
       memoryTotalBytes: 16 * GB,
       memoryAvailableBytes: 16 * GB - (latest.memoryUsedBytes ?? 0),
       memoryLimitBytes: null,

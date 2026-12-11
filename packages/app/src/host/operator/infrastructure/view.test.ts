@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sampleMetrics } from "./sample";
-import { bytesText, columnsOf, CONNECTION_ORDER, durationText, memoryCeiling, shareOf, toneOf } from "./view";
+import { bytesText, columnsOf, CONNECTION_ORDER, durationText, levelOfLoad, levelOfShare, memoryCeiling, shareOf, toneOf } from "./view";
 
 const GB = 1024 ** 3;
 
@@ -54,5 +54,21 @@ describe("infrastruktura: probni podaci razvojne gradnje", () => {
 
   it("ne sadrže ime računala, adresu ni osobu", () => {
     expect(JSON.stringify(sampleMetrics("1h", Date.UTC(2026, 11, 11)))).not.toMatch(/hostname|address|@|\d+\.\d+\.\d+\.\d+|name"/i);
+  });
+});
+
+describe("infrastruktura: stanje vrijednosti", () => {
+  it("udio: do 60 u redu, do 80 srednje, do 92 visoko, iznad kritično", () => {
+    expect([0, 59.9, 60, 79.9, 80, 91.9, 92, 100].map((value) => levelOfShare(value)))
+      .toEqual(["ok", "ok", "medium", "medium", "high", "high", "critical", "critical"]);
+    expect(levelOfShare(null)).toBeUndefined();
+    expect(levelOfShare(Number.NaN)).toBeUndefined();
+  });
+
+  it("opterećenje se mjeri prema broju jezgri", () => {
+    expect([2.7, 2.8, 3.9, 4, 5.9, 6].map((value) => levelOfLoad(value, 4))).toEqual(["ok", "medium", "medium", "high", "high", "critical"]);
+    expect(levelOfLoad(1, null)).toBeUndefined();
+    expect(levelOfLoad(null, 4)).toBeUndefined();
+    expect(levelOfLoad(1, 0)).toBeUndefined();
   });
 });

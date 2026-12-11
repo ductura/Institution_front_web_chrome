@@ -3,7 +3,7 @@
 import { useId, useState, type PointerEvent } from "react";
 
 import styles from "./Charts.module.css";
-import { areaPath, linePath, niceMax, summaryOf, ticksOf, type Reading } from "./scale";
+import { areaPath, linePath, niceMax, summaryOf, ticksOf, type Reading, type Tone } from "./scale";
 
 export type TimeSeries = { id: string; label: string; values: readonly Reading[] };
 
@@ -31,6 +31,8 @@ export type TimeChartProps = {
   top?: number;
   /** A dashed level across the plot with its own name, such as the number of cores under a load line. */
   reference?: { value: number; label: string };
+  /** The state the first series is in now; it colours that line. For a chart of one series. */
+  tone?: Tone;
   level?: 2 | 3;
 };
 
@@ -47,7 +49,7 @@ const SERIES = [styles.s0, styles.s1];
  * table under it carries every series with its lowest, highest, average and last value, and it is
  * always on the page, so the chart never says something the text does not. One axis only.
  */
-export function TimeChart({ title, times, series, format, formatTime, labels, area = false, top, reference, level = 3 }: TimeChartProps) {
+export function TimeChart({ title, times, series, format, formatTime, labels, area = false, top, reference, tone, level = 3 }: TimeChartProps) {
   const id = useId();
   const [at, setAt] = useState<number | null>(null);
   const Title = level === 2 ? "h2" : "h3";
@@ -74,7 +76,7 @@ export function TimeChart({ title, times, series, format, formatTime, labels, ar
   const tipLeft = at !== null && xs[at]! > W / 2;
 
   return (
-    <figure className={styles.figure}>
+    <figure className={styles.figure} data-tone={tone}>
       <figcaption><Title id={id} className={styles.title}>{title}</Title></figcaption>
       <svg className={styles.plot} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false"
         onPointerMove={move} onPointerLeave={() => setAt(null)}>

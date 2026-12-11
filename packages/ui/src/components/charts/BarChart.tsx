@@ -3,9 +3,10 @@
 import { useId, useState } from "react";
 
 import styles from "./Charts.module.css";
-import { niceMax, ticksOf, type Reading } from "./scale";
+import { niceMax, ticksOf, type Reading, type Tone } from "./scale";
 
-export type Bar = { id: string; label: string; value: Reading };
+/** A bar may carry the state its value is in, which picks its colour; the table and the page say it in words. */
+export type Bar = { id: string; label: string; value: Reading; tone?: Tone };
 
 export type BarChartProps = {
   title: string;
@@ -75,7 +76,7 @@ export function BarChart({ title, bars, format, labels, top, values = false, nam
             <g key={bar.id} onPointerEnter={() => setAt(index)}>
               <rect className={styles.hit} x={LEFT + slot * index} y={TOP} width={slot} height={plotH} />
               {height > 0 ? (
-                <path className={styles.bar} data-on={at === index || undefined}
+                <path className={styles.bar} data-tone={bar.tone} data-on={at === index || undefined}
                   d={`M${x} ${y + height}V${y + radius}Q${x} ${y} ${x + radius} ${y}H${x + width - radius}Q${x + width} ${y} ${x + width} ${y + radius}V${y + height}Z`} />
               ) : null}
               {values || at === index ? (

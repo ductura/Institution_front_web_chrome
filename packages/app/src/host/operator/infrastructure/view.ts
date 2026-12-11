@@ -54,3 +54,19 @@ export function columnsOf(series: InfrastructureMetrics["series"]) {
     resident: series.map((point) => point.residentBytes),
   };
 }
+
+/** The state of a measured value, from fine to on fire; the board colours by it and says it in words. */
+export type Level = "ok" | "medium" | "high" | "critical";
+
+/** A share of the whole in percent: under 60 is fine, under 80 middling, under 92 high, above that on fire. */
+export function levelOfShare(percent: number | null | undefined): Level | undefined {
+  if (percent == null || !Number.isFinite(percent)) return undefined;
+  return percent < 60 ? "ok" : percent < 80 ? "medium" : percent < 92 ? "high" : "critical";
+}
+
+/** Load against the cores it runs on: under 0.7 per core is fine, under 1 middling, under 1.5 high, above on fire. */
+export function levelOfLoad(load: number | null | undefined, cores: number | null | undefined): Level | undefined {
+  if (load == null || cores == null || !Number.isFinite(load) || cores <= 0) return undefined;
+  const perCore = load / cores;
+  return perCore < 0.7 ? "ok" : perCore < 1 ? "medium" : perCore < 1.5 ? "high" : "critical";
+}

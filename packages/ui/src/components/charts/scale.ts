@@ -1,5 +1,8 @@
 /** Pure numbers behind the charts (DIZ-INFRA): no DOM, no formatting, so each rule has its own test. */
 
+/** The state a value is in, from fine to on fire. It only picks a colour; the page says the state in words. */
+export type Tone = "ok" | "medium" | "high" | "critical";
+
 export type Reading = number | null;
 
 export type Summary = { min: number; max: number; average: number; last: number };

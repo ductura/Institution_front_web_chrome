@@ -7,7 +7,7 @@ import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
 import { infrastructureMessages as t } from "./messages.hr";
 import { readInfrastructure, type ConnectionState, type InfrastructureMetrics, type InfrastructureRange, type InfrastructureState } from "./read";
-import { bytesText, columnsOf, CONNECTION_ORDER, durationText, memoryCeiling, shareOf, toneOf } from "./view";
+import { bytesText, columnsOf, CONNECTION_ORDER, durationText, memoryCeiling, shareOf, levelOfLoad, levelOfShare, toneOf } from "./view";
 import styles from "./infrastructure.module.css";
 
 const RANGES: readonly InfrastructureRange[] = ["5m", "15m", "1h"];
@@ -41,47 +41,53 @@ function Board({ data }: { data: InfrastructureMetrics }) {
   const memoryShare = shareOf(host?.memoryUsedBytes, ceiling);
   const cpuBars = binned(columns.cpu, 40);
   const perBar = Math.max(1, Math.ceil(columns.times.length / 40));
+  const cores = host?.coreLimit ?? host?.cores ?? null;
+  const cpuLevel = levelOfShare(host?.cpuBusyPercent);
+  const memoryLevel = levelOfShare(memoryShare);
+  const loadLevel = levelOfLoad(host?.load1, cores);
+  const serversLevel = data.cluster.serversReporting > 0 ? "ok" : "critical";
   return (
     <div className={styles.board}>
       <div className={styles.chart}>
         <TimeChart title={t.cpuBusy} times={columns.times} series={[{ id: "cpu", label: t.cpu, values: columns.cpu }]}
-          format={percent} formatTime={time} labels={chartLabels} top={100} />
+          format={percent} formatTime={time} labels={chartLabels} top={100} tone={cpuLevel} />
       </div>
       <div className={styles.chart}>
         <TimeChart title={t.memory} times={columns.times} area format={bytesText} formatTime={time} labels={chartLabels}
           series={[{ id: "used", label: t.memoryUsed, values: columns.memory }, { id: "resident", label: t.processMemory, values: columns.resident }]} />
       </div>
       <div className={styles.gauge}>
-        <Gauge title={t.cpu} percent={host?.cpuBusyPercent ?? null} none={t.none}
+        <Gauge title={t.cpu} percent={host?.cpuBusyPercent ?? null} none={t.none} tone={cpuLevel} state={cpuLevel && t.level[cpuLevel]}
           display={host?.cpuBusyPercent == null ? t.none : percent(host.cpuBusyPercent)}
           detail={host?.cores == null ? undefined : t.cores.replace("{count}", String(host.coreLimit ?? host.cores))} />
       </div>
       <div className={styles.gauge}>
-        <Gauge title={t.memory} percent={memoryShare} none={t.none} display={memoryShare === null ? t.none : percent(memoryShare)}
+        <Gauge title={t.memory} percent={memoryShare} none={t.none} tone={memoryLevel} state={memoryLevel && t.level[memoryLevel]} display={memoryShare === null ? t.none : percent(memoryShare)}
           detail={host?.memoryUsedBytes == null || ceiling === null ? undefined
             : t.ofTotal.replace("{used}", bytesText(host.memoryUsedBytes)).replace("{total}", bytesText(ceiling))} />
       </div>
       <div className={styles.stats}>
         <StatTile title={t.uptime} value={durationText(data.process.uptimeSeconds)}
           detail={host?.uptimeSeconds == null ? undefined : t.hostUptime.replace("{value}", durationText(host.uptimeSeconds))} />
-        <StatTile title={t.servers} value={whole.format(data.cluster.serversReporting)} detail={t.serversDetail} trend={columns.load} />
+        <StatTile title={t.servers} value={whole.format(data.cluster.serversReporting)} detail={t.serversDetail}
+          tone={serversLevel} state={t.level[serversLevel]} />
       </div>
       <div className={styles.wide}>
         <TimeChart title={t.loadOverTime} times={columns.times} area series={[{ id: "load1", label: t.load, values: columns.load }]}
-          format={load} formatTime={time} labels={chartLabels}
+          format={load} formatTime={time} labels={chartLabels} tone={loadLevel}
           reference={host?.cores == null ? undefined : { value: host.coreLimit ?? host.cores, label: t.cores.replace("{count}", String(host.coreLimit ?? host.cores)) }} />
       </div>
       <div className={styles.side}>
         <BarChart title={t.loadAverages} format={load} labels={barLabels} values
           bars={[
-            { id: "1", label: t.minutes.one, value: host?.load1 ?? null },
-            { id: "5", label: t.minutes.five, value: host?.load5 ?? null },
-            { id: "15", label: t.minutes.fifteen, value: host?.load15 ?? null },
+            { id: "1", label: t.minutes.one, value: host?.load1 ?? null, tone: levelOfLoad(host?.load1, cores) },
+            { id: "5", label: t.minutes.five, value: host?.load5 ?? null, tone: levelOfLoad(host?.load5, cores) },
+            { id: "15", label: t.minutes.fifteen, value: host?.load15 ?? null, tone: levelOfLoad(host?.load15, cores) },
           ]} />
       </div>
       <div className={styles.full}>
         <BarChart title={t.cpuBars} format={percent} labels={{ ...barLabels, item: t.table.item }} top={100} names="ends" wide
-          bars={cpuBars.map((value, index) => ({ id: String(index), label: time(columns.times[Math.min(columns.times.length - 1, index * perBar)] ?? 0), value }))} />
+          bars={cpuBars.map((value, index) => ({ id: String(index), label: time(columns.times[Math.min(columns.times.length - 1, index * perBar)] ?? 0), value, tone: levelOfShare(value) }))} />
       </div>
       <div className={styles.full}>
         <Card title={t.connections} level={2}>

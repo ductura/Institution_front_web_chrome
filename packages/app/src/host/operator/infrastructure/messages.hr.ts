@@ -43,6 +43,7 @@ export const infrastructureMessages = {
     nije_konfigurirano: "Nije postavljeno",
     nije_provjereno: "Nije provjereno",
   },
+  level: { ok: "U redu", medium: "Srednje", high: "Visoko", critical: "Kritično" },
   table: {
     series: "Mjera", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnje",
     item: "Vrijeme", period: "Razdoblje", value: "Vrijednost", show: "Prikaži podatke",
