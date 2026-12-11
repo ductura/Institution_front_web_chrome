@@ -15,7 +15,7 @@ export type BarChartProps = {
   /** Column heads of the table that says the same as the bars, and the text for a missing value. */
   labels: { item: string; value: string; none: string; empty: string; show: string; state?: string };
   /** A fixed axis top (100 for a percentage); otherwise the top follows the data. */
-  top?: number;
+  ceiling?: number;
   /** Writes each bar's number above it; for a few wide bars. A long row shows the number on hover and in the table. */
   values?: boolean;
   /** Names under the bars: every one, or only the first, middle and last of a long row. */
@@ -37,7 +37,7 @@ const GAP = 2;
  * bars are one measure. The drawing is decoration for a screen reader; the same numbers stand in the
  * table under it, which a sighted reader opens with "Prikaži podatke" when the bars carry no numbers.
  */
-export function BarChart({ title, bars, format, labels, top, values = false, names = "all", wide = false, level = 3 }: BarChartProps) {
+export function BarChart({ title, bars, format, labels, ceiling, values = false, names = "all", wide = false, level = 3 }: BarChartProps) {
   const id = useId();
   const [at, setAt] = useState<number | null>(null);
   const Title = level === 2 ? "h2" : "h3";
@@ -45,7 +45,7 @@ export function BarChart({ title, bars, format, labels, top, values = false, nam
   const plotW = W - LEFT - RIGHT;
   const plotH = H - TOP - BOTTOM;
   const known = bars.map((bar) => bar.value).filter((value): value is number => value !== null);
-  const axisTop = top ?? niceMax(Math.max(0, ...known));
+  const axisTop = ceiling ?? niceMax(Math.max(0, ...known));
   const slot = bars.length === 0 ? plotW : plotW / bars.length;
   const width = Math.max(1, Math.min(72, slot - GAP));
   const xOf = (index: number) => LEFT + slot * index + (slot - width) / 2;

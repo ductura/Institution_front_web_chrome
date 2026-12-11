@@ -27,8 +27,8 @@ export function niceMax(value: number): number {
 }
 
 /** Evenly spaced axis values from zero to the top, both ends included. */
-export function ticksOf(top: number, parts = 4): number[] {
-  return Array.from({ length: parts + 1 }, (_, index) => (top * index) / parts);
+export function ticksOf(ceiling: number, parts = 4): number[] {
+  return Array.from({ length: parts + 1 }, (_, index) => (ceiling * index) / parts);
 }
 
 /** Averages of consecutive groups, so a long series fits a row of bars; a group with no value stays null. */
