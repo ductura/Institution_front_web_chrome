@@ -166,5 +166,5 @@ test("student: a failed read says unavailable, never that there are none", async
   await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
   await expect(page.getByText("Obavijesti kolegija trenutačno nisu dostupne. To ne znači da ih nema.")).toBeVisible();
   await expect(page.getByText("još nije objavio obavijest")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
+  await expect(page.getByTestId("objave-popis").getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
 });
