@@ -44,6 +44,9 @@ async function fakeServer(page: Page, me: Me) {
   // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
   await page.route("**/api/v1/profile/interface-locale", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ locale: null }) }));
+  // WEB-POSTAVKE-PROFIL: the shell's avatar reads the person's state and picture; none is set here.
+  await page.route("**/api/v1/profile/presence", (route) => route.fulfill({ json: { status: null } }));
+  await page.route("**/api/v1/me/profile-photo", (route) => route.fulfill({ json: { photo: null } }));
   await page.route("**/api/v1/student/assignments", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ready) }));
   // WEB-2102/WEB-2103/WEB-2105: the student's pages also read the state of each work; none is started here.
