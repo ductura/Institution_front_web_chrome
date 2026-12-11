@@ -17,7 +17,7 @@ import type { SkupnoPort } from "./port";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
-const HOST = { base: BASE, page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: BASE, page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 
 const A = "00000000-0000-4000-8000-0000000000a1";
 const B = "00000000-0000-4000-8000-0000000000b1";

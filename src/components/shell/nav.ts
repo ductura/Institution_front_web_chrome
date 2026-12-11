@@ -58,57 +58,57 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
   teacher: [
     // DAN-1082: three places. "Novi kolegij i zadatak" is an action, not a
     // place: it is the button on "Moji kolegiji" (TeacherCourses), not an item.
-    { href: "/nastavnik", label: t.shell.nav.courses },
+    { href: "/nastavnik/moji-kolegiji", label: t.shell.nav.courses },
     { href: "/nastavnik/brz-put", label: t.shell.nav.fastPath },
     // DAN-492 (N-16): the works the teacher mentors (DAN-477).
-    { href: "/nastavnik/mentorstva", label: t.shell.nav.mentoredWorks },
+    { href: "/nastavnik/radovi-uz-mentora", label: t.shell.nav.mentoredWorks },
     // WEB-17 (A-9, owner 19. 11. 2026., #2028 c.6997707653): "Zbirni" joins
     // the teacher's navigation; N-17 shows its empty state until its read.
-    { href: "/nastavnik/zbirni", label: t.shell.nav.summary },
+    { href: "/nastavnik/zbirni-pregled", label: t.shell.nav.summary },
     // NF-N-KAL-WEB: the teacher's deadlines, milestones and consultations by week and as a list.
     { href: "/nastavnik/kalendar", label: t.shell.nav.teacherCalendar },
   ],
   student: [
-    { href: "/zadaci", label: t.shell.nav.assignments },
+    { href: "/student/moji-zadaci", label: t.shell.nav.assignments },
     // DAN-344 (Archivum S02): the student's own courses, from the same read as /zadaci.
-    { href: "/zadaci/kolegiji", label: t.shell.nav.courses },
+    { href: "/student/moji-kolegiji", label: t.shell.nav.courses },
     // DAN-309 (B2): the student's own works across courses, from app.student_workspace().
-    { href: "/zadaci/radovi", label: t.shell.nav.works },
-    { href: "/rad", label: t.shell.nav.workspace },
+    { href: "/student/moji-radovi", label: t.shell.nav.works },
+    { href: "/student/nastavi-pisati", label: t.shell.nav.workspace },
     // WEB-1404: the request for a mentor, for final-year students only (Daniel 3. 12.).
-    { href: "/zadaci/mentorstvo", label: t.shell.nav.mentorshipRequest, only: "mentorship" },
+    { href: "/student/zahtjev-za-mentorstvo", label: t.shell.nav.mentorshipRequest, only: "mentorship" },
     // F4-V18-22-R01: screens that were reached only by typing the path.
-    { href: "/zadaci/upitnici", label: t.shell.nav.questionnaires, group: "more" },
+    { href: "/student/upitnici", label: t.shell.nav.questionnaires, group: "more" },
     // DIZ-IZBORNIK-ULAZI: the coding material and its export together under "Kodiranje".
-    { href: "/zadaci/gradivo-kodiranja", label: t.shell.nav.codingMaterials, group: "more", section: t.shell.nav.codingSection },
-    { href: "/zadaci/kodiranje-izvoz", label: t.shell.nav.codingExport, group: "more", section: t.shell.nav.codingSection },
-    { href: "/zadaci/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
+    { href: "/student/gradivo-za-kodiranje", label: t.shell.nav.codingMaterials, group: "more", section: t.shell.nav.codingSection },
+    { href: "/student/izvoz-kodiranja", label: t.shell.nav.codingExport, group: "more", section: t.shell.nav.codingSection },
+    { href: "/student/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
     // Daniel 4. 12.: the deadlines export of the home, also as a place of its own.
-    { href: "/zadaci/rokovi-kalendar", label: t.shell.nav.deadlinesCalendar, group: "more" },
+    { href: "/student/rokovi-u-kalendar", label: t.shell.nav.deadlinesCalendar, group: "more" },
     // Daniel 5. 12.: the first-visit guide once more, until "Postavke profila" can hold it.
-    { href: `/zadaci?${GUIDE_AGAIN}=1`, label: t.shell.nav.guideAgain, group: "more" },
+    { href: `/student/moji-zadaci?${GUIDE_AGAIN}=1`, label: t.shell.nav.guideAgain, group: "more" },
     // Daniel 3. 12.: enrolment mostly comes from ISVU, so the code form waits in "Ostalo".
-    { href: "/upis", label: t.shell.nav.enroll, group: "more" },
+    { href: "/student/upis-u-kolegij", label: t.shell.nav.enroll, group: "more" },
   ],
   // DAN-313 (A-01): the administrator's overview of their own institution.
   admin: [
-    { href: "/ustanova", label: t.shell.nav.institution },
+    { href: "/ustanova/pregled", label: t.shell.nav.institution },
     // DAN-581 (A-02): the administrator confirms and revokes the teacher role.
     { href: "/ustanova/korisnici", label: t.shell.nav.users },
     // DAN-591 (A-03): the courses, teams and groups by academic year, read only.
     { href: "/ustanova/kolegiji", label: t.shell.nav.institutionCourses },
     // Figma 7. 12.: the institution's bar is flat, every place of the faculty is one item.
     // DAN-590 (A-04): the faculty rule versions, read only.
-    { href: "/ustanova/pravila", label: t.shell.nav.facultyRules },
+    { href: "/ustanova/pravila-fakulteta", label: t.shell.nav.facultyRules },
     // WEB-1301 (A-05): the data classes and the legal holds.
-    { href: "/ustanova/cuvanje", label: t.shell.nav.dataRetention },
+    { href: "/ustanova/cuvanje-podataka", label: t.shell.nav.dataRetention },
     // WEB-1302 (SRV-1308): the registry office's requests, started by the administrator.
     { href: "/ustanova/izvoz-podataka", label: t.shell.nav.studentDataExport },
     // F4-V18-22-R01 (V22-08): the ISVU connection, until now reached only by its path.
     { href: "/ustanova/isvu", label: t.shell.nav.isvu },
-    { href: "/ustanova/postavke", label: t.shell.nav.facultySettings },
-    { href: "/ustanova/etape", label: t.shell.nav.milestoneTemplate },
-    { href: "/ustanova/pragovi", label: t.shell.nav.originThresholds },
+    { href: "/ustanova/postavke-fakulteta", label: t.shell.nav.facultySettings },
+    { href: "/ustanova/predlozak-etapa", label: t.shell.nav.milestoneTemplate },
+    { href: "/ustanova/pragovi-podrijetla", label: t.shell.nav.originThresholds },
     { href: "/ustanova/predlozak-rada", label: t.shell.nav.workTemplate },
     { href: "/ustanova/zavrsni-radovi", label: t.shell.nav.thesisOverview },
     // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark serve the
@@ -162,9 +162,9 @@ export function offersProblemReport(scope: string | null): boolean {
  * way; every page still checks the session on its own.
  */
 export function homeHref(role: ShellRole | null): string {
-  if (role === "teacher") return "/nastavnik";
-  if (role === "student") return "/zadaci";
-  if (role === "admin") return "/ustanova";
+  if (role === "teacher") return "/nastavnik/moji-kolegiji";
+  if (role === "student") return "/student/moji-zadaci";
+  if (role === "admin") return "/ustanova/pregled";
   return "/";
 }
 

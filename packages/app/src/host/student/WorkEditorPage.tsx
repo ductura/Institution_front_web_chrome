@@ -165,7 +165,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
   useEffect(() => {
     let live = true;
     if (attempt > 0) setShown({ kind: "loading" });
-    const here = appHref(base, `/rad/${assignmentId}`);
+    const here = appHref(base, `/student/radni-prostor/${assignmentId}`);
     void (async () => {
       const client = withMentoredAssignments(createApi());
       const [assignmentsAnswer, workAnswer, wordRange] = await Promise.all([
@@ -184,7 +184,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         rememberFrame(assignmentId, frameOf(assignmentId, assignmentsAnswer.body, workAnswer.body), offline);
       }
       if (read.kind === "signedOut") return goToSignIn(here);
-      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/zadatak/${assignmentId}`));
+      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       // Design alignment 27. 11. 2026. (A3): a 403 is not a read error; the heading and the way back to one's own space.
       if (read.kind === "denied") {
@@ -203,7 +203,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
-      const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/rad/${assignmentId}/nastavnik`)}>{bar}</ShellView> : bar;
+      const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/student/radni-prostor/${assignmentId}/kako-vidi-nastavnik`)}>{bar}</ShellView> : bar;
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
@@ -230,7 +230,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
-              openOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(assignmentId)}/podrijetlo`))} />}
+              openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
             literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
             hostSections={{
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
@@ -240,8 +240,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
-                  replayHref={appHref(base, `/rad/${assignmentId}/reprodukcija`)}
-                  onOrigin={() => router.push(nextPath(base, `/rad/${encodeURIComponent(id)}/podrijetlo`))} />
+                  replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)}
+                  onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
@@ -282,7 +282,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
-            renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/rad/${assignmentId}`} />}
+            renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />
               {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
@@ -290,7 +290,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-108: after a paste, "Zalijepljeno. Što je ovo?": a quote, a source note, the stash or the text as it is. */}
               <PasteWhatHost documentId={documentId} workId={assignmentId} />
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
-              <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/rad/${assignmentId}/reprodukcija`)} />
+              <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <ImportHost documentId={documentId} />

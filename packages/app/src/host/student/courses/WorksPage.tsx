@@ -43,7 +43,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
     void readCourses(createApi() as unknown as CoursesCall, true).then((r) => { if (live) setRead(r); });
     return () => { live = false; };
   }, [attempt]);
-  const here = appHref(base, "/zadaci/radovi");
+  const here = appHref(base, "/student/moji-radovi");
   const ready = read !== null && read.kind === "ready";
   const items = ready ? worksOf(read.courses, read.states) : [];
   const extensions = useExtensions(read);
@@ -56,7 +56,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const now = new Date();
   return (
     <Frame title={w.title} lede={w.lede}>
-      <State read={read} retry={retry} here="/zadaci/radovi" base={base} signedOut={t.signedOutWorks} />
+      <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
       {ready && items.length === 0 ? (
         <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
 
@@ -101,11 +101,11 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         </>
       ) : null}
       {/* F4-PM2-R20 (M7.13): the student's own figures, from saved versions. */}
-      {ready && items.length > 0 ? <MyNumbers here="/zadaci/radovi" /> : null}
+      {ready && items.length > 0 ? <MyNumbers here="/student/moji-radovi" /> : null}
       {/* KONZ-STUDENT-WEB: who opened the works and sessions and who changed a grade (student.action-log.get). */}
-      {ready && items.length > 0 ? <ActionLog here="/zadaci/radovi" /> : null}
+      {ready && items.length > 0 ? <ActionLog here="/student/moji-radovi" /> : null}
       {/* FUN-ETAPE-PREDAJA-WEB: the stages of the works and "Predaj etapu". */}
-      {ready && items.length > 0 ? <CourseStages here="/zadaci/radovi" /> : null}
+      {ready && items.length > 0 ? <CourseStages here="/student/moji-radovi" /> : null}
     </Frame>
   );
 }

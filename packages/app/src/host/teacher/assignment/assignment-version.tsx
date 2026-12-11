@@ -38,7 +38,7 @@ export default function AssignmentVersionPage({ assignmentId }: { assignmentId: 
         <PracticeReadBack current={current} />
         {practiceOf(current) && <PracticeFeedbackSetting key={assignmentId} assignmentId={assignmentId} />}
         <DocumentKindReadBack current={current} />
-        <AssignmentVersionForm current={current} backHref={href("/nastavnik")} onReload={retry} onPublished={setPublished} />
+        <AssignmentVersionForm current={current} backHref={href("/nastavnik/moji-kolegiji")} onReload={retry} onPublished={setPublished} />
         <SubmissionRulesLive assignmentId={assignmentId} />
         <RubricLive assignmentId={assignmentId} />
         <AssignmentMilestones assignmentId={assignmentId} opensAt={publishedDates?.opensAt ?? current.opensAt} dueAt={publishedDates?.dueAt ?? current.dueAt} />

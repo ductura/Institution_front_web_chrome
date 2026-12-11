@@ -10,7 +10,7 @@ import { ASSIGNMENT_ID } from "./a11y/fake-server";
 import type { Screen } from "./a11y/screens";
 import { otvori } from "./viz/otvori";
 
-const OVERVIEW: Screen = { name: "nastavnik: zbirni pregled", path: "/nastavnik/zbirni", role: "teacher" };
+const OVERVIEW: Screen = { name: "nastavnik: zbirni pregled", path: "/nastavnik/zbirni-pregled", role: "teacher" };
 const SUBMISSIONS: Screen = { name: "nastavnik: predaje zadatka", path: `/nastavnik/zadatak/${ASSIGNMENT_ID}/predaje`, role: "teacher" };
 const NOTICE = "Datoteka sadrži osobne podatke studenata i čuva se po pravilima fakulteta.";
 

@@ -311,25 +311,25 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
   switch (item.kind) {
     case "assignment_version":
     case "deadline_reminder":
-      return `/zadatak/${id}`;
+      return `/student/zadatak/${id}`;
     case "comment_posted":
-      return `/rad/${id}`;
+      return `/student/radni-prostor/${id}`;
     case "submission_recorded":
-      return `/rad/${id}/predaja/potvrda`;
+      return `/student/radni-prostor/${id}/predaja/potvrda`;
     case "course_handover":
-      return "/zadaci/kolegiji";
+      return "/student/moji-kolegiji";
     case "course_announcement":
-      return item.courseId === undefined || item.courseId === null ? "/zadaci/kolegiji" : `/zadaci/kolegiji/${encodeURIComponent(item.courseId)}`;
+      return item.courseId === undefined || item.courseId === null ? "/student/moji-kolegiji" : `/student/moji-kolegiji/${encodeURIComponent(item.courseId)}`;
     case "questionnaire_opened":
-      return "/zadaci/upitnici";
+      return "/student/upitnici";
     case "mentorship_opened":
-      return "/zadaci/mentorstvo";
+      return "/student/zahtjev-za-mentorstvo";
     // The teacher's lines: targetId is the assignment (submission_received, revision_sent) or the request (mentorship_requested).
     // The page names no work id, so revision_sent leads to the assignment's submissions, where the work is opened.
     case "submission_received":
     case "revision_sent":
       return `/nastavnik/zadatak/${id}/predaje`;
     case "mentorship_requested":
-      return "/nastavnik/mentorstva";
+      return "/nastavnik/radovi-uz-mentora";
   }
 }

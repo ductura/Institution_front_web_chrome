@@ -116,7 +116,7 @@ const studentNav = async (c: Locator) => {
   const items = c.locator(`nav[aria-label="${t.shell.workNav}"] a`);
   await expect(items).toHaveCount(11);
   await expect(items.first()).toHaveAttribute("aria-current", "page");
-  await expect(items.first()).toHaveAttribute("href", "/zadaci");
+  await expect(items.first()).toHaveAttribute("href", "/student/moji-zadaci");
 };
 const loading = (label: string) => async (c: Locator) => {
   await expect(c.getByRole("main")).toHaveAttribute("aria-busy", "true");
@@ -133,7 +133,7 @@ const errorScreen = (title: string, retry: boolean) => async (c: Locator) => {
 const home = t.student.home;
 // The invented list of catalog/src/entries.tsx: course A with two assignments (the second's notice first), course B empty.
 const studentList = async (c: Locator) => {
-  const links = c.locator('a[href^="/rad?zadatak="]');
+  const links = c.locator('a[href^="/student/nastavi-pisati?zadatak="]');
   await expect(links).toHaveCount(2);
   await expect(links.nth(0)).toContainText(home.open);
   await expect(links.nth(1)).toContainText(home.readNotice);
@@ -145,7 +145,7 @@ const studentList = async (c: Locator) => {
 const unavailable = async (c: Locator) => {
   await expect(c.getByRole("alert")).toContainText(home.unavailableHeading);
   await expect(c.getByRole("alert")).toContainText(home.unavailableBody);
-  await expect(c.locator('a[href^="/rad?zadatak="]')).toHaveCount(0);
+  await expect(c.locator('a[href^="/student/nastavi-pisati?zadatak="]')).toHaveCount(0);
 };
 const firstArrival = async (c: Locator) => {
   await expect(c.getByRole("heading", { name: home.empty.heading })).toBeVisible();
@@ -260,20 +260,20 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     greška: async (c) => {
       await expect(c.getByRole("heading", { level: 1 })).toHaveText(home.heading);
       await unavailable(c);
-      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/zadaci");
+      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/student/moji-zadaci");
       // Negative: the unavailable state keeps its heading at the start (891-1 centres only a list that loaded).
       await headingAt("start")(c);
     },
     puno: async (c) => {
       await expect(c.getByText(home.lede)).toBeVisible();
-      await expect(c.locator('a[href="/upis"]')).toHaveCount(1);
+      await expect(c.locator('a[href="/student/upis-u-kolegij"]')).toHaveCount(1);
       await studentList(c);
       await headingAt("centre")(c);
     },
     onemogućeno: async (c) => {
       await expect(c.getByRole("status")).toHaveText(t.student.assignments.signedOut);
-      await expect(c.getByRole("link", { name: t.student.signIn })).toHaveAttribute("href", "/prijava?returnTo=%2Fzadaci");
-      await expect(c.locator('a[href^="/rad?zadatak="]')).toHaveCount(0);
+      await expect(c.getByRole("link", { name: t.student.signIn })).toHaveAttribute("href", "/prijava?returnTo=%2Fstudent%2Fmoji-zadaci");
+      await expect(c.locator('a[href^="/student/nastavi-pisati?zadatak="]')).toHaveCount(0);
     },
   },
   MyAssignments: {
@@ -285,7 +285,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     greška: async (c) => {
       await expect(c.getByRole("heading", { level: 1 })).toHaveText(home.courses);
       await unavailable(c);
-      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/zadaci/kolegiji");
+      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/student/moji-kolegiji");
       await headingAt("start")(c);
     },
     puno: async (c) => {
@@ -410,7 +410,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     greška: async (c) => {
       await expect(c.getByRole("alert")).toHaveText(lib.teacherSummary.unavailable);
       await expect(c.getByRole("table")).toHaveCount(0);
-      await expect(c.getByRole("link", { name: lib.teacherSummary.retry })).toHaveAttribute("href", "/nastavnik/zbirni");
+      await expect(c.getByRole("link", { name: lib.teacherSummary.retry })).toHaveAttribute("href", "/nastavnik/zbirni-pregled");
     },
     puno: async (c) => {
       // Design alignment 27. 11. 2026.: the "revision" column stays hidden until wave 8 brings its data.

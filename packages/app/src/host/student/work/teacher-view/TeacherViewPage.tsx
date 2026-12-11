@@ -85,10 +85,10 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
   const read = current?.work ?? null;
   const summary = useStudentSummary(current?.reader?.documentId ?? null);
   if (id === null || read?.kind === "notFound") notFound();
-  const here = appHref(base, `/rad/${id}/nastavnik`);
-  const writeHref = appHref(base, `/rad/${id}`);
+  const here = appHref(base, `/student/radni-prostor/${id}/kako-vidi-nastavnik`);
+  const writeHref = appHref(base, `/student/radni-prostor/${id}`);
   if (read?.kind === "signedOut") { goToSignIn(here); return null; }
-  if (read?.kind === "noticeFirst") { router.replace(nextPath(base, `/zadatak/${id}`)); return null; }
+  if (read?.kind === "noticeFirst") { router.replace(nextPath(base, `/student/zadatak/${id}`)); return null; }
   // Design alignment 27. 11. 2026. (A3): a 403 is not a read error; the heading and the way back to one's own space.
   if (read?.kind === "denied") {
     return <main className="page" id="sadrzaj" tabIndex={-1}>
@@ -96,7 +96,7 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
     </main>;
   }
   const back = <p><a href={writeHref}>{t.back}</a></p>;
-  const replayHref = appHref(base, `/rad/${id}/reprodukcija`);
+  const replayHref = appHref(base, `/student/radni-prostor/${id}/reprodukcija`);
   const rows = read === null ? null : rowsOf(read);
   const reader = current?.reader;
   const facts = rows === null ? null : (
@@ -115,8 +115,8 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
         <h2 id="tv-seen">{t.seen}</h2>
         <p>{t.seenLead}</p>
         <ul>
-          <li><a href={appHref(base, `/rad/${id}/podrijetlo`)}>{t.origin}</a></li>
-          <li><a href={appHref(base, `/rad/${id}/reprodukcija`)}>{t.replay}</a></li>
+          <li><a href={appHref(base, `/student/radni-prostor/${id}/podrijetlo-teksta`)}>{t.origin}</a></li>
+          <li><a href={appHref(base, `/student/radni-prostor/${id}/reprodukcija`)}>{t.replay}</a></li>
         </ul>
       </section>
     </div>

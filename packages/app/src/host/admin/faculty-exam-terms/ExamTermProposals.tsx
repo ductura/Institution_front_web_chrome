@@ -26,7 +26,7 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
   const working = useRef(false);
   const load = useCallback(() => { setList(null); return readProposals(call()).then(setList); }, [call]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (list?.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/postavke")); }, [list, base]);
+  useEffect(() => { if (list?.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/postavke-fakulteta")); }, [list, base]);
 
   /** One decision at a time; the list is re-read after any answer, so what is shown is what the server holds. */
   const decide = async (p: Proposal, run: (c: TermsCall, id: string) => Promise<Decision>, success: string) => {
@@ -38,7 +38,7 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
     setBusy(null);
     if (d.kind === "done") { setAsking(null); setOutcome(success); await load(); return; }
     if (d.kind === "gone") { setAsking(null); setOutcome(t.gone); await load(); return; }
-    if (d.kind === "signedOut") { goToSignIn(appHref(base, "/ustanova/postavke")); return; }
+    if (d.kind === "signedOut") { goToSignIn(appHref(base, "/ustanova/postavke-fakulteta")); return; }
     if (asking !== null) setProblem(said(d)); else setOutcome(said(d));
   };
 

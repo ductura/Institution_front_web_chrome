@@ -33,7 +33,7 @@ describe("CourseStages", () => {
   const mount = async (read: () => Promise<StagesView>, submit?: never) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(CourseStages, { here: "/zadaci/radovi", read: read as never, submit })));
+    act(() => root!.render(h(CourseStages, { here: "/student/moji-radovi", read: read as never, submit })));
     await settle();
     return host;
   };

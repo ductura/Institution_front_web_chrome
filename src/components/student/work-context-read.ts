@@ -78,7 +78,7 @@ export type WorkContextRead =
 
 const NONE: WorkContextRead = { kind: "none" };
 
-/** The assignment id of `/rad?zadatak=<id>`: one well-formed UUID, or null. */
+/** The assignment id of `/student/nastavi-pisati?zadatak=<id>`: one well-formed UUID, or null. */
 export function assignmentParam(raw: string | string[] | undefined): string | null {
   return typeof raw === "string" && UUID.test(raw) ? raw : null;
 }

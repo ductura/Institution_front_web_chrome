@@ -1,7 +1,7 @@
 "use client";
 
 // HOST-S5 (graditelj, 21. 11. 2026.): the student's other pages in the host:
-// the access log (/rad/<id>/dnevnik-pristupa) and the replay (/rad/<id>/reprodukcija), read only through src/client.
+// the access log (/student/radni-prostor/<id>/dnevnik-pristupa) and the replay (.../reprodukcija), read only through src/client.
 //
 // The access log and the replay want the work (documentId); the contract has
 // no read-only route from the assignment to it, and evidence.open.post opens
@@ -28,13 +28,13 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import { StudentDenied } from "../read/denied";
 
 import { nextPath } from "../../../bases";
+import { workPagePath, workPath, type WorkDocumentPage } from "./work-pages";
 import { hostText } from "../../../text";
 import { useHost } from "../../context";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
 
-const workPath = (assignmentId: string) => `/rad/${encodeURIComponent(assignmentId)}`;
 
 /** What the assignment and its work allow the two pages to read. */
 export type WorkDocument =
@@ -48,9 +48,9 @@ export type WorkDocument =
 
 /**
  * The work's document, as far as the contract gives it read-only. Signed out
- * goes to AAI@EduHr back to `suffix`; a notice not yet acknowledged comes first.
+ * goes to AAI@EduHr back to `page` of this work; a notice not yet acknowledged comes first.
  */
-export function useWorkDocument(raw: string, suffix: string): WorkDocument | null {
+export function useWorkDocument(raw: string, page: WorkDocumentPage): WorkDocument | null {
   const { base } = useHost();
   const router = useRouter();
   const [shown, setShown] = useState<WorkDocument | null>(null);
@@ -61,7 +61,7 @@ export function useWorkDocument(raw: string, suffix: string): WorkDocument | nul
       setShown({ kind: "invalid" });
       return;
     }
-    const here = appHref(base, `${workPath(assignmentId)}/${suffix}`);
+    const here = appHref(base, workPagePath(assignmentId, page));
     void (async () => {
       const client = withMentoredAssignments(createApi());
       const [assignments, work] = await Promise.all([
@@ -71,7 +71,7 @@ export function useWorkDocument(raw: string, suffix: string): WorkDocument | nul
       if (!live) return;
       const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
       if (read.kind === "signedOut") return goToSignIn(here);
-      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/zadatak/${assignmentId}`));
+      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind !== "ready") return setShown({ kind: read.kind });
       if (read.workState === "not_started") return setShown({ kind: "notStarted" });
       if (read.workState !== "submitted") return setShown({ kind: "unavailable" });
@@ -85,7 +85,7 @@ export function useWorkDocument(raw: string, suffix: string): WorkDocument | nul
     return () => {
       live = false;
     };
-  }, [raw, base, suffix]);
+  }, [raw, base, page]);
   return shown;
 }
 
@@ -125,7 +125,7 @@ export function AccessLogPage({ assignmentId: raw, cursor }: { assignmentId: str
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;
   const id = assignmentIdOf(raw);
-  const here = id === null ? "" : appHref(base, `${workPath(id)}/dnevnik-pristupa`);
+  const here = id === null ? "" : appHref(base, workPagePath(id, "dnevnik-pristupa"));
   if (log?.kind === "signedOut") goToSignIn(here);
   if (log?.kind === "notFound") notFound();
   const back = id === null ? null : { href: appHref(base, workPath(id)), label: t.accessLog.backToWork };

@@ -37,7 +37,7 @@ function Panel<T>({ title, read, link, children }: {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(load, [load]);
   useEffect(() => {
-    if (part?.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/postavke"));
+    if (part?.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/postavke-fakulteta"));
   }, [part, base]);
   if (part === null) return <Card level={2} title={title} busy />;
   if (part.kind !== "ready") {
@@ -86,7 +86,7 @@ function ThesisSettingsBody({ initial }: { initial: ThesisSettings }) {
       setAsking(false);
       setDone(out.value.mentorConsentRequired ? t.thesisSettings.savedOn : t.thesisSettings.savedOff);
     } else if (out.kind === "signedOut") {
-      goToSignIn(appHref(base, "/ustanova/postavke"));
+      goToSignIn(appHref(base, "/ustanova/postavke-fakulteta"));
     } else if (out.kind === "unavailable") {
       // The answer may have been lost after the server applied the change: read it back before saying anything.
       const again = await readThesisSettingsPart();
@@ -125,7 +125,7 @@ export default function FacultySettingsPage() {
   return (
     <>
       <p>{t.lead}</p>
-      <Panel title={t.rules.title} read={readRulesPart} link={{ path: "/ustanova/pravila", label: t.rules.link }}>
+      <Panel title={t.rules.title} read={readRulesPart} link={{ path: "/ustanova/pravila-fakulteta", label: t.rules.link }}>
         {(rows) => {
           const sum = summariseRules(rows);
           return (
@@ -136,13 +136,13 @@ export default function FacultySettingsPage() {
           );
         }}
       </Panel>
-      <Panel title={t.thresholds.title} read={readThresholdsPart} link={{ path: "/ustanova/pragovi", label: t.thresholds.link }}>
+      <Panel title={t.thresholds.title} read={readThresholdsPart} link={{ path: "/ustanova/pragovi-podrijetla", label: t.thresholds.link }}>
         {(rows) => {
           const sum = summariseThresholds(rows);
           return <p>{sum.set === 0 ? t.thresholds.none : t.thresholds.count(sum.set, sum.total)}</p>;
         }}
       </Panel>
-      <Panel title={t.retention.title} read={readRetentionPart} link={{ path: "/ustanova/cuvanje", label: t.retention.link }}>
+      <Panel title={t.retention.title} read={readRetentionPart} link={{ path: "/ustanova/cuvanje-podataka", label: t.retention.link }}>
         {(rows) => {
           const sum = summariseRetention(rows);
           return (
@@ -179,7 +179,7 @@ export default function FacultySettingsPage() {
       </Panel>
       <Card level={2} title={examTermsTitle}><FacultyExamTermForm /></Card>
       <Card level={2} title={proposalMessages.title}><ExamTermProposals /></Card>
-      <p><a href={appHref(base, "/ustanova/postavke/asistent")}>{t.assistant.title}</a></p>
+      <p><a href={appHref(base, "/ustanova/postavke-fakulteta/asistent")}>{t.assistant.title}</a></p>
     </>
   );
 }

@@ -10,7 +10,7 @@ const UA = "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko)
 
 describe("ED-07 stopped-sending report", () => {
   it("names the stopped state and a technical problem, without the work", () => {
-    const body = stoppedReportBody("Veza je pala.", "/rad", UA);
+    const body = stoppedReportBody("Veza je pala.", "/student/nastavi-pisati", UA);
     expect(body).toEqual({
       appVersion: "0.1.0",
       browser: { family: "chromium", major: 131 },
@@ -22,12 +22,12 @@ describe("ED-07 stopped-sending report", () => {
   });
 
   it("an empty note says what stopped, since the report needs a description", () => {
-    expect(stoppedReportBody("   ", "/rad", UA)?.description).toBe(stoppedReportHr.defaultNote);
-    expect(stoppedReportBody("", "/rad", UA)?.description).toBe(stoppedReportHr.defaultNote);
+    expect(stoppedReportBody("   ", "/student/nastavi-pisati", UA)?.description).toBe(stoppedReportHr.defaultNote);
+    expect(stoppedReportBody("", "/student/nastavi-pisati", UA)?.description).toBe(stoppedReportHr.defaultNote);
   });
 
   it("refuses a note longer than the route takes", () => {
-    expect(stoppedReportBody("a".repeat(1001), "/rad", UA)).toBeNull();
+    expect(stoppedReportBody("a".repeat(1001), "/student/nastavi-pisati", UA)).toBeNull();
   });
 
   it("sends exactly the route's keys, once", async () => {
@@ -36,7 +36,7 @@ describe("ED-07 stopped-sending report", () => {
       calls.push({ id, input });
       return { ok: true, status: 201, body: { reference: "PR-00000A0007" } };
     };
-    const body = stoppedReportBody("", "/rad", UA);
+    const body = stoppedReportBody("", "/student/nastavi-pisati", UA);
     if (body === null) throw new Error("no body");
     const outcome = await sendProblemReport(call, { ...body, text: "tekst rada" } as typeof body, 0);
     expect(outcome).toEqual({ kind: "sent", reference: "PR-00000A0007" });

@@ -10,7 +10,7 @@ import { skipGuide } from "./fixtures/guide";
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
 const SCOPE = "d".repeat(64);
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function open(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({

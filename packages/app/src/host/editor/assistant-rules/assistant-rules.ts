@@ -40,10 +40,10 @@ export function instructionsOf(read: StudentNoticeRead | null): string | null {
   return text === "" ? null : text;
 }
 
-export const noticePath = (assignmentId: string) => `/zadatak/${encodeURIComponent(assignmentId)}`;
-export const declarationPath = (assignmentId: string) => `/rad/${encodeURIComponent(assignmentId)}/predaja/izjava`;
+export const noticePath = (assignmentId: string) => `/student/zadatak/${encodeURIComponent(assignmentId)}`;
+export const declarationPath = (assignmentId: string) => `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/izjava`;
 /** The work itself: where a sign-in from the declaration's dialog comes back to. */
-export const workPath = (assignmentId: string) => `/rad/${encodeURIComponent(assignmentId)}`;
+export const workPath = (assignmentId: string) => `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
 
 type Reader = (assignmentId: string) => Promise<StudentNoticeRead>;
 const cache = new Map<string, Promise<StudentNoticeRead>>();

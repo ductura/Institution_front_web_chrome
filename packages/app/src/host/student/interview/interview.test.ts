@@ -119,8 +119,8 @@ describe("PIL-K-RAZGOVOR student interview", () => {
   });
 
   it("is a student page of PAGES", () => {
-    expect(PAGES.some((p) => p.path === "/rad/[assignmentId]/razgovor" && p.roles.join() === "student")).toBe(true);
-    expect(resolve("/rad/zadatak-1/razgovor", "student").kind).toBe("page");
-    expect(resolve("/rad/zadatak-1/razgovor", "teacher").kind).toBe("redirect");
+    expect(PAGES.some((p) => p.path === "/student/radni-prostor/[assignmentId]/razgovor-o-radu" && p.roles.join() === "student")).toBe(true);
+    expect(resolve("/student/radni-prostor/zadatak-1/razgovor-o-radu", "student").kind).toBe("page");
+    expect(resolve("/student/radni-prostor/zadatak-1/razgovor-o-radu", "teacher").kind).toBe("redirect");
   });
 });

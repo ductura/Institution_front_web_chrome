@@ -215,7 +215,7 @@ test("student provjerava objavu po identifikatoru rada, uz ponovni pokušaj i pr
       publication: state === "empty" ? null : { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, publishedAt, criteria },
     } });
   });
-  await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+  await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
   await expect(page.getByText(student.unavailable, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: student.heading })).toHaveCount(0);
   state = "ready";
@@ -251,7 +251,7 @@ test("student vidi objavljenu povratnu informaciju uz upute tekstualnog rada", a
     return route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels: [], feedback: FEEDBACK, criteria, publishedAt } } });
   });
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+  await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
@@ -273,7 +273,7 @@ test("student vidi povratnu informaciju za prezentaciju bez zastavice u popisu z
   } }));
   await page.route("**/api/v1/works/" + DOCUMENT + "/rubric-publication", (route) =>
     route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
-  await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+  await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
   await expect(page.getByLabel("Uređivač slajdova").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });
@@ -288,7 +288,7 @@ test("student čita povratnu informaciju za dokument iz potvrde predaje", async 
     route.fulfill({ json: receipt }));
   await page.route("**/api/v1/works/" + confirmedDocument + "/rubric-publication", (route) =>
     route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
-  await page.goto("/aplikacija/rad/" + confirmedAssignment);
+  await page.goto("/aplikacija/student/radni-prostor/" + confirmedAssignment);
   await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });
@@ -321,7 +321,7 @@ for (const locale of ["hr", "en"] as const) {
         rubricVersion: 0, criteria: null, selectedLevels: [{ criterionId: "topic", level: 0 }],
         feedback: FEEDBACK, publishedAt,
       } } }));
-    await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+    await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const card = page.getByRole("region", { name: copy.student, exact: true });
     await expect(card.getByText(copy.criterion, { exact: true })).toBeVisible();

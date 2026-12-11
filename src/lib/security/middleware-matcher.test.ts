@@ -22,7 +22,7 @@ describe("middleware matcher (F4-V18-22-R04-MW)", () => {
   });
 
   it("keeps the page policy on every other page, including look-alike paths", () => {
-    for (const path of ["/", "/prijava", "/rad/1", "/code-run", "/code-runner/x", "/x/code-run/frame.html", "/_next/image", "/nepostojeca"])
+    for (const path of ["/", "/prijava", "/student/radni-prostor/1", "/code-run", "/code-runner/x", "/x/code-run/frame.html", "/_next/image", "/nepostojeca"])
       expect(matches(path), path).toBe(true);
   });
 

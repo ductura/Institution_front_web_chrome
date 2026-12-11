@@ -32,27 +32,27 @@ for (const width of [390, 1280]) {
     test(`PR-19: puno walks steps 2 to 5 by keyboard, then withdraws (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
-      await page.goto(`/aplikacija/rad/${T1}/predaja`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja`);
       await setTheme(page, theme);
       // E-8: the declaration the scenario confirmed for this text.
       await expect(page.getByText("Potvrda izjave je spremljena na poslužitelju.", { exact: false })).toBeVisible();
       await axe(page, info, `izjava-${width}-${theme}`);
       await pressOn(page, "Dalje");
       // E-9: nothing blocks, and the summary of the process is read.
-      await expect(page).toHaveURL(new RegExp(`/rad/${T1}/predaja/pregled(\\?|$)`));
+      await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/pregled(\\?|$)`));
       await expect(page.getByText("Ništa ne blokira predaju.")).toBeVisible();
       await expect(page.getByText(/^Potvrđena 4\. 11\. 2026\. u 11:00\./)).toBeVisible();
       await expect(page.getByText("1 sesija", { exact: true })).toBeVisible();
       await axe(page, info, `pregled-${width}-${theme}`);
       await pressOn(page, "Dalje");
       // E-10: the dialog, then the receipt for what was sent.
-      await expect(page).toHaveURL(new RegExp(`/rad/${T1}/predaja/slanje(\\?|$)`));
+      await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/slanje(\\?|$)`));
       await axe(page, info, `slanje-${width}-${theme}`);
       await pressOn(page, "Predaj rad");
       const dialog = page.getByRole("dialog", { name: "Predati rad?" });
       await expect(dialog.getByText(/spremljen na poslužitelju, s izjavom\. Riječi: 10\./)).toBeVisible();
       await dialog.getByRole("button", { name: "Predaj rad" }).click();
-      await expect(page).toHaveURL(new RegExp(`/rad/${T1}/predaja/potvrda(\\?|$)`));
+      await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/potvrda(\\?|$)`));
       await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
       await expect(main(page).getByText("Verzija teksta: V1")).toBeVisible();
       await axe(page, info, `potvrda-${width}-${theme}`);
@@ -80,12 +80,12 @@ for (const { ishod, heading, text } of OUTCOMES) {
   test(`PR-19: puno answers the submission with "${ishod}" and the page says it`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await student(page, ishod);
-    await page.goto(`/aplikacija/rad/${T1}/predaja/slanje`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
     await pressOn(page, "Predaj rad");
     await page.getByRole("dialog", { name: "Predati rad?" }).getByRole("button", { name: "Predaj rad" }).click();
     if (heading !== undefined) await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(main(page).getByText(text).first()).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/rad/${T1}/predaja/slanje$`));
+    await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/slanje$`));
     await axe(page, info, `ishod-${ishod}`);
   });
 }

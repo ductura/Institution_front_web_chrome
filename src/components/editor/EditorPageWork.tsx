@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The editor mounted on `/rad/<assignmentId>` (WEB-14b) for a work already
+ * The editor mounted on `/student/radni-prostor/<assignmentId>` (WEB-14b) for a work already
  * started. First the person's journal scope is read from the session route (WEB-14c,
  * fail closed: without a valid `journalScope` and `sessionTag` nothing is
  * opened). The session mark goes to SessionObserver and the provider, so a

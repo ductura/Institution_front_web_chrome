@@ -51,7 +51,7 @@ describe("CourseSearch", () => {
     const action = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === t.searchEnrol)!;
     expect(action).toBeTruthy();
     await act(async () => action.click());
-    expect(push).toHaveBeenCalledWith("/upis");
+    expect(push).toHaveBeenCalledWith("/student/upis-u-kolegij");
   });
 
   it("choosing a hit moves the focus to that course", async () => {

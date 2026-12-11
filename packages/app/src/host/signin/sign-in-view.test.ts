@@ -39,6 +39,6 @@ describe("footer and skip (KA-05-WEB)", () => {
   it("never sends a signed-in visitor back to the sign-in", () => {
     expect(skipTarget(null)).toBe("/");
     expect(skipTarget("/prijava")).toBe("/");
-    expect(skipTarget("/zadaci")).toBe("/zadaci");
+    expect(skipTarget("/student/moji-zadaci")).toBe("/student/moji-zadaci");
   });
 });

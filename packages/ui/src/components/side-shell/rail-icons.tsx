@@ -67,36 +67,36 @@ export type RailIconName = keyof typeof SHAPES;
 
 // The place an item leads to, by the end of its path (the app may be served under a prefix).
 const BY_PATH: readonly (readonly [string, RailIconName])[] = [
-  ["/zadaci/kolegiji", "courses"],
-  ["/zadaci/radovi", "works"],
-  ["/zadaci/upitnici", "questionnaire"],
-  ["/zadaci/gradivo-kodiranja", "highlight"],
-  ["/zadaci/kodiranje-izvoz", "download"],
-  ["/zadaci/dnevnik-prakse", "journal"],
-  ["/zadaci/rokovi-kalendar", "calendar"],
-  ["/zadaci/mentorstvo", "mentor"],
-  ["/zadaci", "tasks"],
-  ["/rad", "workspace"],
-  ["/upis", "key"],
+  ["/student/moji-kolegiji", "courses"],
+  ["/student/moji-radovi", "works"],
+  ["/student/upitnici", "questionnaire"],
+  ["/student/gradivo-za-kodiranje", "highlight"],
+  ["/student/izvoz-kodiranja", "download"],
+  ["/student/dnevnik-prakse", "journal"],
+  ["/student/rokovi-u-kalendar", "calendar"],
+  ["/student/zahtjev-za-mentorstvo", "mentor"],
+  ["/student/moji-zadaci", "tasks"],
+  ["/student/nastavi-pisati", "workspace"],
+  ["/student/upis-u-kolegij", "key"],
   ["/nastavnik/brz-put", "fast"],
-  ["/nastavnik/mentorstva", "people"],
-  ["/nastavnik/zbirni", "summary"],
+  ["/nastavnik/radovi-uz-mentora", "people"],
+  ["/nastavnik/zbirni-pregled", "summary"],
   ["/nastavnik/kalendar", "calendar"],
-  ["/nastavnik", "courses"],
+  ["/nastavnik/moji-kolegiji", "courses"],
   ["/ustanova/korisnici", "people"],
   ["/ustanova/kolegiji", "courses"],
-  ["/ustanova/pravila", "rules"],
-  ["/ustanova/cuvanje", "hourglass"],
+  ["/ustanova/pravila-fakulteta", "rules"],
+  ["/ustanova/cuvanje-podataka", "hourglass"],
   ["/ustanova/izvoz-podataka", "personExport"],
   ["/ustanova/isvu", "link"],
-  ["/ustanova/postavke", "settings"],
-  ["/ustanova/etape", "tasks"],
-  ["/ustanova/pragovi", "submitted"],
+  ["/ustanova/postavke-fakulteta", "settings"],
+  ["/ustanova/predlozak-etapa", "tasks"],
+  ["/ustanova/pragovi-podrijetla", "submitted"],
   ["/ustanova/predlozak-rada", "works"],
   ["/ustanova/zavrsni-radovi", "mentor"],
   ["/ustanova/dnevnik-radnji", "journal"],
   ["/ustanova/prijave-problema", "flag"],
-  ["/ustanova", "institution"],
+  ["/ustanova/pregled", "institution"],
   // The operator's bar (Figma 7. 12.).
   ["/operater/mjerila-pilota", "summary"],
   ["/operater/dogadaji", "layers"],
@@ -115,8 +115,8 @@ export function railIconFor(href: string): RailIconName {
   // Daniel 5. 12.: "Ponovi vodič" leads to Moji zadaci with a query, and wears the help icon.
   if (/[?&]vodic=1\b/.test(href)) return "help";
   const path = href.split(/[?#]/)[0] ?? href;
-  // Daniel 3. 12.: a pinned work (/rad/<id>, /nastavnik/rad/<id>) wears the icon of "Moji radovi".
-  if (/\/rad\/[^/]+$/.test(path)) return "works";
+  // Daniel 3. 12.: a pinned work (/student/radni-prostor/<id>, /nastavnik/rad/<id>) wears the icon of "Moji radovi".
+  if (/\/(?:radni-prostor|rad)\/[^/]+$/.test(path)) return "works";
   return BY_PATH.find(([end]) => path.endsWith(end))?.[1] ?? "place";
 }
 

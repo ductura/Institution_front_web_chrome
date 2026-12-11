@@ -30,7 +30,7 @@ describe("StartWork after the server opened the work", () => {
   it("goes to the editor from the card", async () => {
     await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", call: started as never, template: none })); });
     await click();
-    expect(push).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/rad/${ASSIGNMENT}$`)));
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/student/radni-prostor/${ASSIGNMENT}$`)));
   });
 
   it("on the work page reads the work again in place of going to the address already open", async () => {

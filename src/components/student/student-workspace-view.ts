@@ -64,5 +64,5 @@ export function workState(item: StudentWorkspaceItem): WorkState {
 
 /** Where an item leads: /rad, which checks access and sends an unconfirmed notice first. */
 export function itemHref(item: StudentWorkspaceItem): string {
-  return `/rad?zadatak=${item.assignmentId}`;
+  return `/student/nastavi-pisati?zadatak=${item.assignmentId}`;
 }

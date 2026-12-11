@@ -49,6 +49,30 @@ export const PROBLEM_REPORT_ROUTES = [
 ] as const;
 export type ProblemReportRoute = (typeof PROBLEM_REPORT_ROUTES)[number];
 
+/**
+ * NAZ-ULOGE-ADRESE: the addresses the browser shows now name the role and the page; the server's list above is
+ * unchanged, so a page at its new address is reported by its template on the wire. Only the templates of the
+ * list that moved; the others are the same at both.
+ */
+export const PROBLEM_REPORT_ADDRESSES: Readonly<Record<string, ProblemReportRoute>> = {
+  "/nastavnik/moji-kolegiji": "/nastavnik",
+  "/nastavnik/kolegiji-i-kodovi": "/nastavnik/kolegiji",
+  "/nastavnik/radovi-uz-mentora": "/nastavnik/mentorstva",
+  "/student/nastavi-pisati": "/rad",
+  "/student/radni-prostor/[assignmentId]/dnevnik-pristupa": "/rad/[assignmentId]/dnevnik-pristupa",
+  "/student/radni-prostor/[assignmentId]/predaja": "/rad/[assignmentId]/predaja",
+  "/student/radni-prostor/[assignmentId]/reprodukcija": "/rad/[assignmentId]/reprodukcija",
+  "/student/upis-u-kolegij": "/upis",
+  "/student/upis-u-kolegij/[courseId]": "/upis/kolegij/[courseId]",
+  "/ustanova/pregled": "/ustanova",
+  "/ustanova/pravila-fakulteta": "/ustanova/pravila",
+  "/student/moji-zadaci": "/zadaci",
+  "/student/moji-kolegiji": "/zadaci/kolegiji",
+  "/student/moji-radovi": "/zadaci/radovi",
+  "/student/zadatak/[id]": "/zadatak/[id]",
+  "/nastavnik/zadatak/[assignmentId]": "/zadatak/[id]",
+};
+
 const isRoute = (value: string): value is ProblemReportRoute => (PROBLEM_REPORT_ROUTES as readonly string[]).includes(value);
 
 /**
@@ -60,13 +84,17 @@ export function problemReportRoute(pathname: string): ProblemReportRoute | null 
   const path = pathname.split(/[?#]/, 1)[0] ?? "";
   if (!path.startsWith("/")) return null;
   const trimmed = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  if (Object.hasOwn(PROBLEM_REPORT_ADDRESSES, trimmed)) return PROBLEM_REPORT_ADDRESSES[trimmed] ?? null;
   if (isRoute(trimmed)) return trimmed;
   const segments = trimmed.split("/");
-  return PROBLEM_REPORT_ROUTES.find((template) => {
+  const matches = (template: string) => {
     const parts = template.split("/");
     return parts.length === segments.length
       && parts.every((part, i) => (part.startsWith("[") ? segments[i] !== "" : part === segments[i]));
-  }) ?? null;
+  };
+  const moved = Object.keys(PROBLEM_REPORT_ADDRESSES).find(matches);
+  if (moved !== undefined) return PROBLEM_REPORT_ADDRESSES[moved] ?? null;
+  return PROBLEM_REPORT_ROUTES.find(matches) ?? null;
 }
 
 /** Family and major version only; the rest of the user agent stays here. */

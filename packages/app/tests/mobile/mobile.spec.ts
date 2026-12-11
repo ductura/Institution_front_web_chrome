@@ -32,7 +32,7 @@ test("kako Ductura radi: says what is recorded, what is not and who sees what, a
 
 test("prijavi problem: the form says the work's content is not sent, and sends no more than six keys", async ({ page }) => {
   await page.setViewportSize({ width: WIDTH, height: 740 });
-  await open(page, { name: "moji zadaci", path: "/zadaci", role: "student" });
+  await open(page, { name: "moji zadaci", path: "/student/moji-zadaci", role: "student" });
   const sent: unknown[] = [];
   // The route is not in the contract yet (TODO(ugovor)), so the client refuses before any request.
   page.on("request", (request) => {

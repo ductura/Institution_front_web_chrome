@@ -19,8 +19,8 @@ describe("no direct API in Kolegiji i kodovi za upis", () => {
     expect(readFileSync(join(DIR, "CourseCodesPage.tsx"), "utf8")).not.toMatch(/enrollment-code(-revocation)?\.post/);
   });
   it("the route page mounts the page, and keeps forwarding a link that still carries a query", () => {
-    const route = readFileSync(join(DIR, "../../../../app/(host)/nastavnik/kolegiji/page.tsx"), "utf8");
+    const route = readFileSync(join(DIR, "../../../../app/(host)/nastavnik/kolegiji-i-kodovi/page.tsx"), "utf8");
     expect(route).toContain("CourseCodesRoot");
-    expect(route).toContain("redirect(`/nastavnik?${rest}`)");
+    expect(route).toContain("redirect(`/nastavnik/moji-kolegiji?${rest}`)");
   });
 });

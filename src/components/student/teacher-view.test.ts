@@ -11,7 +11,7 @@ const ASSIGNMENT: WorkDocumentPlan = {
   kind: "assignment", journal: JOURNAL, assignmentId: ID, dueAt: "2026-11-30T22:59:00.000Z",
   comments: true, live: true, submission: true,
 };
-const HREF = `/rad?zadatak=${ID}&prikaz=nastavnik`;
+const HREF = `/student/nastavi-pisati?zadatak=${ID}&prikaz=nastavnik`;
 
 describe("teacherViewMode", () => {
   it("links the student's own assignment work to its teacher's view", () => {
@@ -46,6 +46,6 @@ describe("teacherViewMode", () => {
 
   it("encodes the assignment id in the link", () => {
     const odd = { ...ASSIGNMENT, assignmentId: "a&b c" } as WorkDocumentPlan;
-    expect(teacherViewMode(odd, undefined).teacherViewHref).toBe("/rad?zadatak=a%26b%20c&prikaz=nastavnik");
+    expect(teacherViewMode(odd, undefined).teacherViewHref).toBe("/student/nastavi-pisati?zadatak=a%26b%20c&prikaz=nastavnik");
   });
 });

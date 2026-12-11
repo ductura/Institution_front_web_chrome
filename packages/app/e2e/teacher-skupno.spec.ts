@@ -126,7 +126,7 @@ test("submissions: extending the deadline asks for the date and the reason, and 
 
 test("student list: the actions wait for an assignment and act on the chosen one; axe finds nothing", async ({ page }) => {
   const sent = await session(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`);
   await page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" }).check();
   await expect(page.getByRole("button", { name: "Objavi komentare" })).toBeDisabled();
   await page.getByLabel("Zadatak za radnju").selectOption(ASSIGNMENT);

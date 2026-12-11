@@ -5,18 +5,18 @@ import { signedInRedirect, signInHref, signInTarget } from "./sign-in-link";
 describe("signInTarget", () => {
   // DAN-325: "/" sends the signed-in person on by role, never to /rad for all.
   it("defaults to the home page", () => {
-    for (const raw of [undefined, null, "", "/", ["/rad", "/upis"]]) {
+    for (const raw of [undefined, null, "", "/", ["/student/nastavi-pisati", "/student/upis-u-kolegij"]]) {
       expect(signInTarget(raw)).toBe("/");
     }
   });
 
   it("keeps a path of this application", () => {
-    expect(signInTarget("/zadatak/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")).toBe(
-      "/zadatak/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    expect(signInTarget("/student/zadatak/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")).toBe(
+      "/student/zadatak/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
-    expect(signInTarget("/upis?kod=AB12")).toBe("/upis?kod=AB12");
-    expect(signInTarget("/rad")).toBe("/rad");
-    expect(signInTarget("/nastavnik")).toBe("/nastavnik");
+    expect(signInTarget("/student/upis-u-kolegij?kod=AB12")).toBe("/student/upis-u-kolegij?kod=AB12");
+    expect(signInTarget("/student/nastavi-pisati")).toBe("/student/nastavi-pisati");
+    expect(signInTarget("/nastavnik/moji-kolegiji")).toBe("/nastavnik/moji-kolegiji");
   });
 
   it("refuses another origin and the auth routes", () => {
@@ -37,8 +37,8 @@ describe("signInTarget", () => {
 describe("signInHref", () => {
   it("points at the login route with an encoded returnTo", () => {
     expect(signInHref("/")).toBe("/api/auth/login?returnTo=%2F");
-    expect(signInHref("/rad")).toBe("/api/auth/login?returnTo=%2Frad");
-    expect(signInHref("/upis?kod=AB12")).toBe("/api/auth/login?returnTo=%2Fupis%3Fkod%3DAB12");
+    expect(signInHref("/student/nastavi-pisati")).toBe("/api/auth/login?returnTo=%2Fstudent%2Fnastavi-pisati");
+    expect(signInHref("/student/upis-u-kolegij?kod=AB12")).toBe("/api/auth/login?returnTo=%2Fstudent%2Fupis-u-kolegij%3Fkod%3DAB12");
   });
 });
 
@@ -63,7 +63,7 @@ describe("signedInRedirect with a page to come back to", () => {
   const token = "A".repeat(43);
 
   it("forwards to a safe page of this application", () => {
-    expect(signedInRedirect(token, "/nastavnik")).toBe("/nastavnik");
+    expect(signedInRedirect(token, "/nastavnik/moji-kolegiji")).toBe("/nastavnik/moji-kolegiji");
     expect(signedInRedirect(token, "/nastavnik/brz-put?zadatak=x")).toBe("/nastavnik/brz-put?zadatak=x");
   });
 
@@ -74,12 +74,12 @@ describe("signedInRedirect with a page to come back to", () => {
   });
 
   it("falls back to the home page for another origin or an API route", () => {
-    for (const raw of ["//example.test", "https://example.test/rad", "/api/auth/logout", ["/rad"]]) {
+    for (const raw of ["//example.test", "https://example.test/rad", "/api/auth/logout", ["/student/nastavi-pisati"]]) {
       expect(signedInRedirect(token, raw), String(raw)).toBe("/");
     }
   });
 
   it("keeps the sign-in screen without a session-shaped cookie, whatever the page", () => {
-    expect(signedInRedirect(undefined, "/nastavnik")).toBeNull();
+    expect(signedInRedirect(undefined, "/nastavnik/moji-kolegiji")).toBeNull();
   });
 });
