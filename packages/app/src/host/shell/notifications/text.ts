@@ -42,6 +42,7 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   course_handover: "Promjena na kolegiju",
   questionnaire_opened: "Otvoren je novi upitnik",
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
+  course_announcement: "Nova obavijest kolegija",
   ...teacherKindText,
 };
 

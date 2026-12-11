@@ -20,6 +20,7 @@ import { protoDateTime, protoToday } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
+import { AnnouncementList } from "./AnnouncementList";
 import RequestPanel from "./extension-request/RequestPanel";
 import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
 import { daysUntil, isNearDays, yearLabel } from "./model";
@@ -267,6 +268,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {ready === null ? null : (
         <>
           <Header c={ready.course} />
+          <AnnouncementList role="student" courseId={courseId} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} />
           <WeeklyPlan courseId={courseId} role="student" />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}

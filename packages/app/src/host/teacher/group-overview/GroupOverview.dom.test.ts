@@ -28,6 +28,20 @@ describe("GroupOverview", () => {
     return host;
   };
 
+  it("draws the announcements slot of the group (NF-N-OBJAVA-WEB) only when the group is found", async () => {
+    const withSlot = async (group: string) => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      const port: CourseStudentsPort = { read: async () => ready };
+      await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(GroupOverview, { courseId: "c1", group, port, announcements: h("div", { "data-testid": "slot-objave" }, "Nova objava") }))); });
+      return host;
+    };
+    expect((await withSlot("A")).querySelectorAll('[data-testid="slot-objave"]')).toHaveLength(1);
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    expect((await withSlot("Nema")).querySelector('[data-testid="slot-objave"]')).toBeNull();
+  });
   it("shows counts, who has not submitted and each student's state", async () => {
     const host = await render(async () => ready, "A");
     expect(host.querySelector("h1")?.textContent).toBe(t.title("A"));
