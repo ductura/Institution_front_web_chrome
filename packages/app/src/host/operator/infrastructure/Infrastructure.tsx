@@ -1,12 +1,12 @@
 "use client";
 
-import { BarChart, binned, Button, Card, Gauge, PageFrame, SegmentedControl, StatTile, TimeChart } from "@ductura/ui";
+import { BarChart, binned, Button, Card, Gauge, PageFrame, SegmentedControl, StatTile, StatusMark, TimeChart } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
 import { infrastructureMessages as t } from "./messages.hr";
-import { readInfrastructure, type ConnectionState, type InfrastructureMetrics, type InfrastructureRange, type InfrastructureState } from "./read";
+import { readInfrastructure, type InfrastructureMetrics, type InfrastructureRange, type InfrastructureState } from "./read";
 import { bytesText, columnsOf, CONNECTION_ORDER, durationText, hostReports, memoryCeiling, shareOf, levelOfLoad, levelOfShare, toneOf } from "./view";
 import styles from "./infrastructure.module.css";
 
@@ -23,17 +23,6 @@ const chartLabels = { series: t.table.series, min: t.table.min, max: t.table.max
 const barLabels = { item: t.table.period, value: t.table.value, none: t.none, empty: t.empty, show: t.table.show, state: t.table.state };
 const word = (level: ReturnType<typeof levelOfShare>) => (level ? t.level[level] : undefined);
 
-function StateMark({ state }: { state: ConnectionState }) {
-  const tone = toneOf(state);
-  return (
-    <svg className={styles.mark} data-tone={tone} viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="7" />
-      {tone === "ok" && <path d="M4.6 8.3l2.3 2.3 4.5-4.9" />}
-      {tone === "down" && <path d="M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6" />}
-      {tone === "unknown" && <path d="M4.8 8h6.4" />}
-    </svg>
-  );
-}
 
 function Board({ data }: { data: InfrastructureMetrics }) {
   const { host } = data;
@@ -95,7 +84,7 @@ function Board({ data }: { data: InfrastructureMetrics }) {
           <ul className={styles.connections}>
             {CONNECTION_ORDER.map((id) => (
               <li key={id} data-tone={toneOf(data.connections[id])}>
-                <StateMark state={data.connections[id]} />
+                <StatusMark status={toneOf(data.connections[id])} />
                 <span className={styles.name}>{t.connection[id]}</span>
                 <span className={styles.state}>{t.state[data.connections[id]]}</span>
               </li>

@@ -1,3 +1,7 @@
+import type { Status, Tone as Level } from "@ductura/ui";
+
+import { statusOf } from "../level-words.hr";
+
 import type { ConnectionState, InfrastructureMetrics } from "./read";
 
 /** Share of a whole in percent, null when either side is unknown or the whole is nothing. */
@@ -43,10 +47,7 @@ export const CONNECTION_ORDER = ["mainDatabase", "logsDatabase", "legalDatabase"
 export type ConnectionId = (typeof CONNECTION_ORDER)[number];
 
 /** How a connection's state reads at a glance: fine, broken, or not known. */
-export function toneOf(state: ConnectionState): "ok" | "down" | "unknown" {
-  if (state === "ok") return "ok";
-  return state === "nedostupno" ? "down" : "unknown";
-}
+export const toneOf: (state: ConnectionState) => Status = statusOf;
 
 /** The series as columns, oldest first, the times in milliseconds. */
 export function columnsOf(series: InfrastructureMetrics["series"]) {
@@ -59,14 +60,8 @@ export function columnsOf(series: InfrastructureMetrics["series"]) {
   };
 }
 
-/** The state of a measured value, from fine to on fire; the board colours by it and says it in words. */
-export type Level = "ok" | "medium" | "high" | "critical";
-
-/** A share of the whole in percent: under 60 is fine, under 80 middling, under 92 high, above that on fire. */
-export function levelOfShare(percent: number | null | undefined): Level | undefined {
-  if (percent == null || !Number.isFinite(percent)) return undefined;
-  return percent < 60 ? "ok" : percent < 80 ? "medium" : percent < 92 ? "high" : "critical";
-}
+/** The state of a measured value and the limits for a share are the same on every board (OP-PLOCICE-STANJA). */
+export { levelOfShare, type Tone as Level } from "@ductura/ui";
 
 /** Load against the cores it runs on: under 0.7 per core is fine, under 1 middling, under 1.5 high, above on fire. */
 export function levelOfLoad(load: number | null | undefined, cores: number | null | undefined): Level | undefined {
