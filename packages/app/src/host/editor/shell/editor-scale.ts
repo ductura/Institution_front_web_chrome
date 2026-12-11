@@ -20,7 +20,7 @@ export function editorScale(width: number, height: number): number {
 }
 
 /** Keeps --editor-scale on <html> in step with the window until the returned cleanup runs. */
-export function followEditorScale(win: Window = window, root: HTMLElement = win.document.documentElement): () => void {
+export function followEditorScale(win: Window = globalThis.window, root: HTMLElement = win.document.documentElement): () => void {
   let frame = 0;
   let measuredZoomed = false;
   const apply = () => {
