@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { readEvents, WINDOW_MS } from "./read";
-import { visibleEvents } from "./view";
+import { eventsPerHour, eventsSummary, visibleEvents } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const now = new Date("2026-11-26T12:00:00.000Z");
@@ -34,5 +34,25 @@ describe("događaji sustava", () => {
     expect(visibleEvents(events, " JOB ").map((e) => e.seq)).toEqual([3, 2]);
     expect(visibleEvents(events, "").map((e) => e.seq)).toEqual([3, 2, 1]);
     expect(visibleEvents(events, "xyz")).toEqual([]);
+  });
+
+  it("broji po satu samo od najstarijeg učitanog sata do sada, sate imenuje po Zagrebu", () => {
+    const events = [event(1, "a.b", { at: "2026-11-26T09:10:00.000Z" }), event(2, "a.b", { at: "2026-11-26T09:50:00.000Z" }), event(3, "c.d", { at: "2026-11-26T11:59:59.000Z" })];
+    const row = eventsPerHour(events, now);
+    expect(row.map((bar) => bar.value)).toEqual([2, 0, 1, 0]);
+    expect(row.map((bar) => bar.label)).toEqual(["10 h", "11 h", "12 h", "13 h"]);
+    expect(eventsPerHour([], now)).toEqual([]);
+  });
+
+  it("ne crta više od 24 sata ni kad je zapis stariji", () => {
+    const row = eventsPerHour([event(1, "a.b", { at: "2026-11-24T12:00:00.000Z" }), event(2, "a.b")], now);
+    expect(row).toHaveLength(24);
+    expect(row.reduce((sum, bar) => sum + bar.value, 0)).toBe(1);
+  });
+
+  it("sažetak: broj, najnoviji zapis i najčešća vrsta (izjednačenje po imenu)", () => {
+    const summary = eventsSummary([event(1, "job.done"), event(4, "auth.ok"), event(3, "job.done"), event(2, "auth.ok")]);
+    expect(summary).toEqual({ total: 4, latest: event(4, "auth.ok"), top: { kind: "auth.ok", count: 2 } });
+    expect(eventsSummary([])).toEqual({ total: 0, latest: null, top: null });
   });
 });

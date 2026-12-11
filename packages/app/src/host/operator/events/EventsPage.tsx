@@ -1,20 +1,57 @@
 "use client";
 
-import { Button, Card, DataTable, TextField, PageFrame, type DataTableColumn } from "@ductura/ui";
+import { BarChart, Button, Card, StatTile, TextField, PageFrame } from "@ductura/ui";
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
+import styles from "./events.module.css";
 import { eventsMessages as t } from "./messages.hr";
 import { readEvents, type EventsPage as Page, type EventsState, type SystemEvent } from "./read";
-import { visibleEvents } from "./view";
+import { eventsPerHour, eventsSummary, visibleEvents } from "./view";
 
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
-const columns: DataTableColumn<SystemEvent>[] = [
-  { id: "at", header: t.time, cell: (row) => <time dateTime={row.at}>{date.format(new Date(row.at))}</time>, rowHeader: true },
-  { id: "kind", header: t.kind, cell: (row) => row.kind },
-  { id: "account", header: t.account, cell: (row) => row.accountKind ?? t.noAccount },
-];
+const clock = new Intl.DateTimeFormat("hr-HR", { timeStyle: "short", timeZone: "Europe/Zagreb" });
+const count = (value: number) => String(value);
+const chartLabels = { item: t.hour, value: t.count, none: t.none, empty: t.noHours, show: t.show };
+
+/** OP-EKRAN-DOGADAJI: three tiles, events per hour and the timeline, all from the rows loaded so far. */
+function EventsView({ page, prefix, onPrefix, onOlder, moreFailed }: {
+  page: Page; prefix: string; onPrefix: (value: string) => void; onOlder: () => void; moreFailed: boolean;
+}) {
+  const summary = eventsSummary(page.events);
+  const rows = visibleEvents(page.events, prefix);
+  const partial = page.next !== null;
+  return (
+    <>
+      <section aria-label={t.summary} className={styles.tiles}>
+        <StatTile title={t.loaded} value={count(summary.total)} detail={partial ? t.loadedPart : t.loadedAll} />
+        {summary.top && <StatTile title={t.top} value={summary.top.kind} detail={t.topCount.replace("{count}", count(summary.top.count))} />}
+        {summary.latest && <StatTile title={t.latest} value={clock.format(new Date(summary.latest.at))} detail={summary.latest.kind} />}
+      </section>
+      <div className={styles.chart}>
+        <BarChart level={2} title={t.perHour} format={count} labels={chartLabels} names="ends" wide bars={eventsPerHour(rows, new Date())} />
+        {partial && <p className={styles.note}>{t.partNote}</p>}
+      </div>
+      <Card title={t.eventsTitle} level={2}>
+        <TextField label={t.filter} hint={t.filterHint} value={prefix} onChange={(e) => onPrefix(e.target.value)} />
+        {rows.length === 0 ? <p className={styles.empty}>{t.noMatch}</p> : (
+          <ol className={styles.timeline} aria-label={t.table}>
+            {rows.map((row: SystemEvent) => (
+              <li key={row.seq}>
+                <time dateTime={row.at}>{date.format(new Date(row.at))}</time>
+                <span className={styles.kind}>{row.kind}</span>
+                <span className={styles.account}>{t.account}: {row.accountKind ?? t.noAccount}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {moreFailed && <p role="alert">{t.moreFailed}</p>}
+        {partial && <Button tone="secondary" onClick={onOlder}>{t.more}</Button>}
+      </Card>
+    </>
+  );
+}
 
 /** F4-PM2-R16: the system's events for the operator. States: loading, empty, error with a retry, no authority (401/403). */
 export default function EventsPage() {
@@ -50,12 +87,7 @@ export default function EventsPage() {
         )}
         {view.kind === "ready" && view.data.events.length === 0 && <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />}
         {view.kind === "ready" && view.data.events.length > 0 && (
-          <Card title={t.eventsTitle} level={2}>
-            <TextField label={t.filter} hint={t.filterHint} value={prefix} onChange={(e) => setPrefix(e.target.value)} />
-            <DataTable caption={t.table} columns={columns} rows={visibleEvents(view.data.events, prefix)} rowKey={(row) => String(row.seq)} empty={t.noMatch} />
-            {moreFailed && <p role="alert">{t.moreFailed}</p>}
-            {view.data.next !== null && <Button tone="secondary" onClick={() => void older(view.data)}>{t.more}</Button>}
-          </Card>
+          <EventsView page={view.data} prefix={prefix} onPrefix={setPrefix} moreFailed={moreFailed} onOlder={() => void older(view.data)} />
         )}
       </PageFrame>
     </section>
