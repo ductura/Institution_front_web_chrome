@@ -51,6 +51,14 @@ describe("N09Player marks", () => {
 
   it("stops playback on the paste, and plays past it when pausing is off", async () => {
     const host = await mount();
+    // ED-REPRODUKCIJA-RED: the bar and the mark's card are in the replay's window; the frame waited for moves the focus.
+    // jsdom has neither; the window's sheet asks both when it follows the place written at.
+    Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+    await act(async () => {
+      [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();
+      await new Promise((done) => setTimeout(done, 40));
+    });
     const n = Number(/promjena (\d+)/.exec(marks(host)[0]!.getAttribute("aria-label")!)![1]);
     const total = Number(/od (\d+)/.exec(shown(host)!)![1]);
     const region = host.querySelector("[role=group]")!;

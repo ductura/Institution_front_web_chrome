@@ -49,6 +49,18 @@ const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.text
 const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
 const words = (host: HTMLElement, n: number) => host.querySelector<HTMLElement>(`[data-lane][aria-label="${m.laneWords(n)}"]`)!;
+// ED-REPRODUKCIJA-RED: one session's row is shown at a time; its tab brings the row and moves the replay to its start.
+const tab = (host: HTMLElement, n: number) =>
+  [...host.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${m.sideSessionsTitle}"] button`)].find((b) => b.textContent === m.markerLabel(n))!;
+const show = (host: HTMLElement, n: number) => act(() => tab(host, n).click());
+/** Opens the replay's window, where the sheet, the bar and the mark's card are; waits for the frame that moves the focus. */
+const open = (host: HTMLElement) => act(async () => {
+  // jsdom has neither; the window's sheet asks both when it follows the place written at.
+  Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+  [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();
+  await new Promise((done) => setTimeout(done, 40));
+});
 // Under act a state update renders, and sets the next timer, only when act ends: one tick per act.
 const run = async () => { for (let i = 0; i < 40; i++) await act(async () => { await vi.advanceTimersByTimeAsync(200); }); };
 /** Sends a key to an element; true when nobody took the key from the browser. */
@@ -61,9 +73,14 @@ const press = (el: Element, key: string): boolean => {
 describe("N09Player: a session played alone that ends on a mark", () => {
   it("stops on the paste at the session's end, and \"Nastavi\" plays on through the rest of the work", async () => {
     const host = await mount();
+    await open(host);
+    show(host, 1);
+    expect(tab(host, 1).getAttribute("aria-current")).toBe("true");
+    expect(lane(host, 2)).toBeUndefined();
     vi.useFakeTimers();
     act(() => lane(host, 1).click());
-    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    // ED-REPRODUKCIJA-RED: a session starts from the sheet before its first change.
+    expect(shown(host)).toBe(m.sliderValue(0, 3));
     await run();
     // The session's last change is a paste: playback stops there with the mark's card, "Nastavi" focused.
     expect(shown(host)).toBe(m.sliderValue(2, 3));
@@ -75,12 +92,17 @@ describe("N09Player: a session played alone that ends on a mark", () => {
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-pressed")).toBe("true");
     await run();
     expect(shown(host)).toBe(m.sliderValue(3, 3));
+    // The row shown follows the replay into session 2, and no session plays alone any more.
+    expect(tab(host, 2).getAttribute("aria-current")).toBe("true");
+    expect(lane(host, 2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+    show(host, 1);
     expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
   });
 });
 
 describe("N09Player: the threshold of a large paste", () => {
-  const big = (host: HTMLElement) => [...words(host, 1).querySelectorAll("[data-big]")].map((el) => el.textContent!.trim());
+  // The paste is in session 1: its row is brought by its tab first.
+  const big = (host: HTMLElement) => { show(host, 1); return [...words(host, 1).querySelectorAll("[data-big]")].map((el) => el.textContent!.trim()); };
   const key = (host: HTMLElement) => host.querySelector("[data-key=paste-big]");
 
   it("sets apart a paste of more characters than the threshold given, and names the threshold in the legend", async () => {
@@ -122,7 +144,9 @@ describe("N09Player: the keys over a session's line of words", () => {
     const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
     expect(press(bar, "Home")).toBe(false);
     expect(shown(host)).toBe(m.sliderValue(1, 3));
-    const line = words(host, 2);
+    // Change 1 is in session 1, so that session's row is the one shown.
+    expect(words(host, 2)).toBeNull();
+    const line = words(host, 1);
     expect(line.tabIndex).toBe(0);
     for (const arrow of ["ArrowRight", "ArrowLeft"]) {
       expect(press(line, arrow)).toBe(true);

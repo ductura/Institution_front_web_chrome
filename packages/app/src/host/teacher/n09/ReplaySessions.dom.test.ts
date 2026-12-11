@@ -44,7 +44,11 @@ const choose = (select: HTMLSelectElement, value: string) => act(() => {
 /** A session's own play button, by its label in either state. */
 const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
-const jumpSelect = (host: HTMLElement) => [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(m.jump))!.querySelector("select")!;
+// ED-REPRODUKCIJA-RED: one session's row is shown at a time; its tab brings the row and moves the replay to its start.
+const tab = (host: HTMLElement, n: number) =>
+  [...host.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${m.sideSessionsTitle}"] button`)].find((b) => b.textContent === m.markerLabel(n))!;
+const show = (host: HTMLElement, n: number) => act(() => tab(host, n).click());
+const jumpSelect =(host: HTMLElement) => [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(m.jump))!.querySelector("select")!;
 
 describe("N09Player sessions", () => {
   it("keeps the unavailable jump and its note for a record with no sessions", async () => {
@@ -82,21 +86,31 @@ describe("N09Player sessions", () => {
     try {
       const host = await mount(SESSIONS);
       const range = () => host.querySelector<HTMLInputElement>("#rp-r")!;
-      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      // The work opens on its last change, in session 2: that session's row and button are the ones shown.
+      expect(tab(host, 2).getAttribute("aria-current")).toBe("true");
       expect(lane(host, 2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+      expect(lane(host, 1)).toBeUndefined();
+      show(host, 1);
+      expect(tab(host, 1).getAttribute("aria-current")).toBe("true");
+      expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
+      expect(lane(host, 2)).toBeUndefined();
       act(() => lane(host, 1).click());
-      // Session 1 alone, from its first change; its button now pauses, and the slider still covers all three changes.
-      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      // Session 1 alone, from the sheet before its first change (ED-REPRODUKCIJA-RED); its button now pauses, and the
+      // slider still covers all three changes.
+      expect(shown(host)).toBe(m.sliderValue(0, 3));
       expect([range().min, range().max]).toEqual(["0", "2"]);
       expect(lane(host, 1).getAttribute("aria-label")).toBe(m.laneStop(1));
-      expect(lane(host, 2).getAttribute("aria-label")).toBe(m.lanePlay(2));
+      expect(tab(host, 2).getAttribute("aria-current")).toBeNull();
       // Pressed again it pauses where it is, and once more it goes on.
       act(() => lane(host, 1).click());
       expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
-      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      expect(shown(host)).toBe(m.sliderValue(0, 3));
       act(() => lane(host, 1).click());
+      // After a short hold on the sheet before it, the session's first change comes.
+      for (let i = 0; i < 10; i++) act(() => { vi.advanceTimersByTime(100); });
+      expect(shown(host)).not.toBe(m.sliderValue(0, 3));
       // Left to run, it stops on the session's last change and never enters session 2.
-      for (let i = 0; i < 20; i++) act(() => { vi.advanceTimersByTime(100); });
+      for (let i = 0; i < 40; i++) act(() => { vi.advanceTimersByTime(100); });
       expect(shown(host)).toBe(m.sliderValue(2, 3));
       expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
       expect(range().max).toBe("2");
@@ -104,10 +118,17 @@ describe("N09Player sessions", () => {
       const bar = host.querySelector(`[role=group][aria-label="${m.controlsLabel}"]`)!;
       act(() => { bar.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true })); });
       expect(shown(host)).toBe(m.sliderValue(3, 3));
-      // Another session's button moves to that session.
+      // Another session's tab and button move to that session, and the first one no longer plays alone.
+      show(host, 1);
       act(() => lane(host, 1).click());
+      show(host, 2);
       act(() => lane(host, 2).click());
+      // Session 2 is the third change alone; it starts from the sheet before it and then shows it.
+      expect(shown(host)).toBe(m.sliderValue(2, 3));
+      for (let i = 0; i < 20; i++) act(() => { vi.advanceTimersByTime(100); });
       expect(shown(host)).toBe(m.sliderValue(3, 3));
+      expect(lane(host, 1)).toBeUndefined();
+      show(host, 1);
       expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
     } finally {
       vi.useRealTimers();
@@ -119,14 +140,15 @@ describe("N09Player sessions", () => {
     try {
       const host = await mount(SESSIONS);
       const big = host.querySelector<HTMLButtonElement>("[data-play]")!;
+      show(host, 1);
       act(() => lane(host, 1).click());
       // The large button stops whatever plays, a session alone included.
       act(() => big.click());
       expect(lane(host, 1).getAttribute("aria-label")).toBe(m.lanePlay(1));
-      expect(shown(host)).toBe(m.sliderValue(1, 3));
+      expect(shown(host)).toBe(m.sliderValue(0, 3));
       // From the stop it plays the whole work: past the edge of session 1, to the last change.
       act(() => big.click());
-      for (let i = 0; i < 20; i++) act(() => { vi.advanceTimersByTime(100); });
+      for (let i = 0; i < 50; i++) act(() => { vi.advanceTimersByTime(100); });
       expect(shown(host)).toBe(m.sliderValue(3, 3));
       expect(big.getAttribute("aria-pressed")).toBe("false");
       // Nothing in the bar speaks of one session, and the sessions card no longer narrows the replay.
