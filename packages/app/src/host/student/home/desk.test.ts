@@ -27,7 +27,7 @@ describe("home desk: colour, search, filters, grouping", () => {
     expect(matchesQuery(r, "fizika")).toBe(false);
   });
 
-  it("counts this week without submitted work, and keeps a passed deadline in it", () => {
+  it("counts this week without submitted work and without a passed deadline", () => {
     const rows = [
       row({ id: "1", dueAt: "2026-11-22T10:00:00Z" }),
       row({ id: "2", dueAt: "2026-12-30T10:00:00Z" }),
@@ -35,7 +35,9 @@ describe("home desk: colour, search, filters, grouping", () => {
       row({ id: "4", dueAt: "2026-11-21T10:00:00Z", kind: "predano" }),
       row({ id: "5", dueAt: "nije datum" }),
     ];
-    expect(counts(rows, NOW)).toEqual({ all: 5, week: 2, submitted: 1 });
+    expect(counts(rows, NOW)).toEqual({ all: 5, week: 1, submitted: 1 });
+    expect(inWeek(rows[0]!, NOW)).toBe(true);
+    expect(inWeek(rows[2]!, NOW)).toBe(false);
     expect(inWeek(rows[3]!, NOW)).toBe(false);
     expect(inWeek(rows[4]!, NOW)).toBe(false);
     expect(rows.filter((r) => matchesFilter(r, "submitted", NOW)).map((r) => r.id)).toEqual(["4"]);
