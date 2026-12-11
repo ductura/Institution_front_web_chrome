@@ -1,4 +1,6 @@
-import type { Tone as Level } from "@ductura/ui";
+import type { Status, Tone as Level } from "@ductura/ui";
+
+import { statusOf } from "../level-words.hr";
 
 import type { ConnectionState, InfrastructureMetrics } from "./read";
 
@@ -41,10 +43,7 @@ export const CONNECTION_ORDER = ["mainDatabase", "logsDatabase", "legalDatabase"
 export type ConnectionId = (typeof CONNECTION_ORDER)[number];
 
 /** How a connection's state reads at a glance: fine, broken, or not known. */
-export function toneOf(state: ConnectionState): "ok" | "down" | "unknown" {
-  if (state === "ok") return "ok";
-  return state === "nedostupno" ? "down" : "unknown";
-}
+export const toneOf: (state: ConnectionState) => Status = statusOf;
 
 /** The series as columns, oldest first, the times in milliseconds. */
 export function columnsOf(series: InfrastructureMetrics["series"]) {

@@ -2,7 +2,7 @@ import { levelOfShare } from "@ductura/ui";
 import { describe, expect, it } from "vitest";
 
 import { infrastructureMessages } from "./infrastructure/messages.hr";
-import { LEVEL_WORDS, levelWord } from "./level-words.hr";
+import { LEVEL_WORDS, levelWord, STATUS_WORDS, statusOf } from "./level-words.hr";
 
 describe("operater: riječi stanja", () => {
   it("svako stanje ima svoju riječ, pa boja nikad ne stoji sama", () => {
@@ -15,7 +15,13 @@ describe("operater: riječi stanja", () => {
     expect(levelWord(levelOfShare(null))).toBeUndefined();
   });
 
+  it("stanje provjere ima riječ i znak: radi, ne radi ili se ne zna", () => {
+    expect((["ok", "nedostupno", "nije_konfigurirano", "nije_provjereno"] as const).map(statusOf)).toEqual(["ok", "down", "unknown", "unknown"]);
+    expect(Object.values(STATUS_WORDS)).toEqual(["Radi", "Nedostupno", "Nije postavljeno", "Nije provjereno"]);
+  });
+
   it("ploča „Infrastruktura” koristi iste riječi", () => {
     expect(infrastructureMessages.level).toBe(LEVEL_WORDS);
+    expect(infrastructureMessages.state).toBe(STATUS_WORDS);
   });
 });

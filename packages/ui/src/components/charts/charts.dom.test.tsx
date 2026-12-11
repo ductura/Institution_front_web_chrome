@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BarChart } from "./BarChart";
 import { Gauge } from "./Gauge";
 import { StatTile } from "./StatTile";
+import { StatusMark } from "./StatusMark";
 import { TimeChart } from "./TimeChart";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,6 +36,21 @@ const barLabels = { item: "Vrijeme", value: "Zauzetost", none: "nema podatka", e
 const percent = (value: number) => `${Math.round(value)} %`;
 const clock = (time: number) => `t${time}`;
 const cells = (row: Element) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent);
+
+describe("StatusMark", () => {
+  it("draws a ring with one sign per status and stays out of the way of a screen reader", async () => {
+    for (const status of ["ok", "down", "unknown"] as const) {
+      const view = mount(<p><StatusMark status={status} /> Stanje</p>);
+      const svg = view.querySelector("svg")!;
+      expect(svg.getAttribute("data-status")).toBe(status);
+      expect(svg.getAttribute("aria-hidden")).toBe("true");
+      expect(svg.querySelectorAll("circle, path")).toHaveLength(2);
+      expect((await axe.run(view)).violations).toEqual([]);
+      act(() => root?.unmount());
+      host?.remove();
+    }
+  });
+});
 
 describe("TimeChart", () => {
   const chart = (

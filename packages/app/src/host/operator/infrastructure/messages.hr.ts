@@ -1,4 +1,4 @@
-import { LEVEL_WORDS } from "../level-words.hr";
+import { LEVEL_WORDS, STATUS_WORDS } from "../level-words.hr";
 
 export const infrastructureMessages = {
   title: "Infrastruktura",
@@ -39,12 +39,7 @@ export const infrastructureMessages = {
     signing: "Potpisivanje",
     queue: "Red poslova",
   },
-  state: {
-    ok: "Radi",
-    nedostupno: "Nedostupno",
-    nije_konfigurirano: "Nije postavljeno",
-    nije_provjereno: "Nije provjereno",
-  },
+  state: STATUS_WORDS,
   level: LEVEL_WORDS,
   table: {
     series: "Mjera", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnje",
