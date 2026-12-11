@@ -224,7 +224,7 @@ export function fieldIntegrityFixer(parts: DocxXmlParts, params: FieldIntegrityP
     const offset = offsetOf(field.id);
     const raw = xml.slice(offset).match(/^(?:<w:fldSimple\b[\s\S]*?<\/w:fldSimple>|<w:fldChar\b[\s\S]*?<w:fldChar\b[^>]*w:fldCharType=["']end["'][^>]*\/?>(?:<\/w:fldChar>)?)/i)?.[0];
     if (!raw || fieldAnchorFingerprint(field.part, raw, offset) !== target.anchorFingerprint) { noteFailure('stale-anchor'); continue; }
-    if (target['action'] === 'remove-orphan-control') {
+    if (target.action === 'remove-orphan-control') {
       const span = balancedOuterFieldSpan(xml, offset);
       const isConservativeOrphan = field.kind === 'toc'
         && field.cachedResult === ''

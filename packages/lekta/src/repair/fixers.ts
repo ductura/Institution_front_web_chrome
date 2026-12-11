@@ -204,9 +204,12 @@ function twipsToMultiplierLabel(twips: string): string {
 
 // Imena strana za margins changelog: bez ovoga korisnik vidi samo vrijednosti
 // i ne zna KOJA se margina promijenila.
-const MARGIN_SIDE_LABELS: Record<string, string> = Object.fromEntries(
-  ([['top', 'gornja'], ['right', 'desna'], ['bottom', 'donja'], ['left', 'lijeva']] as const).map(([side, label]) => [`w:${side}`, label]),
-);
+const MARGIN_SIDE_LABELS: Record<string, string> = {
+  'w:top': 'gornja',
+  'w:right': 'desna',
+  'w:bottom': 'donja',
+  'w:left': 'lijeva',
+};
 
 function joinMarginLabels(entries: Record<string, string>): string {
   return Object.entries(entries)
@@ -248,7 +251,7 @@ function withFixedBoxesFrozen(parts: DocxXmlParts, stylesAfter: string): DocxXml
   return { ...parts, stylesXml: stylesAfter, documentXml: frozenDocument(parts, stylesAfter) };
 }
 
-/** Jedino mjesto zamrzavanja (sidro mutacije u tests/gate-mutations-repair-poredak.test.ts). */
+/** Jedino mjesto zamrzavanja (sidro mutacije u `tests/gate-mutations-repair-poredak.test.ts`). */
 function frozenDocument(parts: DocxXmlParts, stylesAfter: string): string {
   return freezeFixedBoxParagraphs(parts.documentXml, parts.stylesXml, stylesAfter).xml;
 }
@@ -770,7 +773,7 @@ function patchTitlePageSection(section: string, margins?: TitlePageRepairTarget[
     };
     const current = out.match(/<w:pgMar\b[^>]*\/?>/)?.[0];
     if (current) {
-      const attrs = current.replace(/\s+w:(?:right|bottom|left|top)="[^"]*"/g, '').replace(/\s*\/?>(?:\s*)$/, '');
+      const attrs = current.replace(/\s+w:(?:top|right|bottom|left)="[^"]*"/g, '').replace(/\s*\/?>(?:\s*)$/, '');
       const values = (['top', 'right', 'bottom', 'left'] as const).flatMap((key) => {
         const value = safe(key);
         return value === undefined ? [] : [` w:${key}="${value}"`];

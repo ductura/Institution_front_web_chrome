@@ -7,7 +7,7 @@
  *
  * Semantika je preslikana 1:1 iz lekta-pipeline/lekta_pipeline/modules/m2_references.py (grana
  * "Domaci korpus"), da server i pipeline ne daju razlicite presude nad istim podatkom:
- *   - kandidati: title_hits (min_ratio 0.55, najvise 5 kandidata)
+ *   - kandidati: title_hits(min_ratio=0.55, top=5)
  *   - bodovanje: title_similarity + 0.05 kad je godina unutar +-1 (klamp na 1.0)
  *   - >= 0.80 pronadjeno, >= 0.60 vjerojatno, ispod toga NIKAKVA presuda (fall-through)
  *
@@ -152,7 +152,7 @@ export async function verifyAgainstCorpus(
   if (!title) return null;
   let candidates: CorpusCandidate[] = [];
   try {
-    candidates = await fetchCandidates(title, { top: CORPUS_TOP, min: CORPUS_CANDIDATE_MIN });
+    candidates = await fetchCandidates(title, { min: CORPUS_CANDIDATE_MIN, top: CORPUS_TOP });
   } catch {
     return null; // ostecen indeks ili nedostupna baza ne smiju proizvesti lazni "ne postoji"
   }
@@ -239,7 +239,7 @@ export async function verifyCorpusBatch(
     const keys = slice.map((it) => corpusKey(it?.title));
     let candidates: Array<CorpusCandidate[]> = [];
     try {
-      candidates = await fetchBatch(keys, { top: CORPUS_TOP, min: CORPUS_CANDIDATE_MIN });
+      candidates = await fetchBatch(keys, { min: CORPUS_CANDIDATE_MIN, top: CORPUS_TOP });
     } catch {
       // RE-42: pala serija NE broji se kao "checked" (prije je ovo diglo checked===total i sakrilo
       // pad baze iza postenog izgleda "sve provjereno, nista nije prepoznato"). Ostaje bez presude

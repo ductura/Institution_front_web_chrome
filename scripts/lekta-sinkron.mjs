@@ -51,6 +51,8 @@ export function ukljuceno(p) {
   if (FILES.includes(p)) return true;
   // Sintetski i javni JSON fixtureri; .docx radovi (moguće anonimizirani studentski) NE ulaze.
   if (/^tests\/fixtures\/(crossref|repair-contract-v1|repair-local-status-v1)\/[^/]+\.json$/.test(p)) return true;
+  // Javni ključ za provjeru potpisa testnog ugovora (repair-contract-fixture.test.ts); nije tajna.
+  if (p === "tests/fixtures/repair-contract-v1/public-key.spki.b64url") return true;
   if (/^data\/tools\/citation-specs\/verified\/[^/]+\.json$/.test(p)) return true;
   if (/^tests\/setup\/(xml-dom|web-storage|web-storage-guard)\.ts$/.test(p)) return true;
   return DIR_PREFIXES.some((d) => p.startsWith(d)) && CODE.test(p);
@@ -131,9 +133,6 @@ const IZVAN_TESTA = /fixtures\/(docx|docx-word|docx-authored|intake|real-corpus|
 const OVISE_O_IZVANA = new Set([
   "src/repair/section-insert.test.ts",
   "src/repair/toc-field.test.ts",
-  "tests/analyze-docx-cancel.test.ts",
-  "tests/analyze-docx-supersede.test.ts",
-  "tests/analyze-docx-timeout.test.ts",
   "tests/benchmark-fixture.test.ts",
   "tests/citation-quote-locator.test.ts",
   "tests/citation-specs.test.ts",
@@ -143,7 +142,6 @@ const OVISE_O_IZVANA = new Set([
   "tests/profile-no-mutation.test.ts",
   "tests/repair-anchor-collision.test.ts",
   "tests/repair-contract-adapter.test.ts",
-  "tests/repair-contract-fixture.test.ts",
   "tests/repair-contract-request-policy.test.ts",
   "tests/repair-element-anchor.test.ts",
   "tests/repair-package-integrity.test.ts",

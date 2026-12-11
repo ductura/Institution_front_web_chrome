@@ -13,7 +13,7 @@
 // fontove i medij; svako ponovno pakiranje je nova prilika da paket suptilno
 // odstupi od onoga sto je Word napisao.
 //
-// Kriterij "netaknut" je IDENTITET OBJEKTA (`entry['data'] === entry.raw.originalData`),
+// Kriterij "netaknut" je IDENTITET OBJEKTA (`entry.data === entry.raw.originalData`),
 // isto pravilo na koje se apply-fixers vec oslanja: fixer koji nista ne mijenja vraca
 // isti Uint8Array. Promijenjen entry se komprimira DEFLATE-om i dobiva deterministicki
 // timestamp, jer njegov sadrzaj ionako vise nije onaj koji je Word zapisao.
@@ -28,7 +28,7 @@ import { DOCX_MAX_TOTAL_DECOMPRESSED_BYTES, DOCX_MAX_ZIP_ENTRIES } from './docx-
  * suptilno razlikuje od onoga sto je Word napisao.
  *
  * `originalData` je REFERENCA na dekomprimirani sadrzaj kakav je readZip vratio. Usporedba
- * identiteta (`entry['data'] === raw.originalData`) je tocno pravilo koje fixeri vec postuju:
+ * identiteta (`entry.data === raw.originalData`) je tocno pravilo koje fixeri vec postuju:
  * dio koji nitko nije dirao zadrzava isti objekt, promijenjen dio dobiva novi.
  */
 export interface ZipEntryRaw {
@@ -365,9 +365,9 @@ export async function writeZip(entries: ZipEntry[]): Promise<Uint8Array> {
     // od onoga sto je Word napisao, a uz to su se gubili timestampovi, extra polja i atributi.
     //
     // Kriterij je identitet objekta: fixeri koji nista ne mijenjaju vracaju ISTI `Uint8Array`
-    // (na tome se vec oslanja postojeci komentar u apply-fixers), pa `entry['data'] === originalData`
+    // (na tome se vec oslanja postojeci komentar u apply-fixers), pa `entry.data === originalData`
     // pouzdano znaci "nitko nije dirao ovaj dio".
-    const untouched = entry.raw && entry['data'] === entry.raw.originalData;
+    const untouched = entry.raw && entry.data === entry.raw.originalData;
     if (untouched) {
       const raw = entry.raw!;
       prepared.push({

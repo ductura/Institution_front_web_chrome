@@ -76,18 +76,18 @@ export function childOrderViolations(xml: string): ChildOrderViolation[] {
     const name = match[2];
     if (!name) continue;
     if (match[1] === '/') { stack.pop(); continue; }
-    const frame = stack[stack.length - 1];
-    if (frame && frame.name.startsWith('w:') && name.startsWith('w:')) {
-      const parentLocal = frame.name.slice(2);
+    const parent = stack[stack.length - 1];
+    if (parent && parent.name.startsWith('w:') && name.startsWith('w:')) {
+      const parentLocal = parent.name.slice(2);
       const order = ORDERS[parentLocal];
       const local = name.slice(2);
       const pos = order?.get(local);
       if (order && pos !== undefined) {
-        if (pos < frame.maxPos) {
-          out.push({ parent: parentLocal as ChildOrderViolation['parent'], child: local, after: frame.maxName, offset: match.index });
-        } else if (pos > frame.maxPos) {
-          frame.maxPos = pos;
-          frame.maxName = local;
+        if (pos < parent.maxPos) {
+          out.push({ parent: parentLocal as ChildOrderViolation['parent'], child: local, after: parent.maxName, offset: match.index });
+        } else if (pos > parent.maxPos) {
+          parent.maxPos = pos;
+          parent.maxName = local;
         }
       }
     }

@@ -11,7 +11,7 @@
 import { applyDemotion, type ScoreBase } from './advisory-levers';
 import type { RuleEntry } from './profile-schema';
 
-// Dinamicki uvoz (await na razini modula): advisory mapa ostaje izvan pocetnog statickog grafa ulaza `rad`.
+// Dinamicki uvoz (top-level await): advisory mapa ostaje izvan pocetnog statickog grafa ulaza `rad`.
 // Modul se ne evaluira dok mapa nije ucitana, pa applyBakedAdvisory nikad ne vidi praznu mapu i ne
 // moze tiho bodovati profil bez demotije; kvar dohvata rusi ucitavanje (otvoren kvar).
 const { default: advisoryMapRaw } = await import('../../data/profiles/advisory-map.json');

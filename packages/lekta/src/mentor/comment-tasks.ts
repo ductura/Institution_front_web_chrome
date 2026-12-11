@@ -90,9 +90,9 @@ export function extractCommentTasks(source: CommentSource): CommentTask[] {
   for (const m of extended.matchAll(/<w15:commentEx\b([^>]*)\/?>/gi)) {
     const attrs = m[1];
     const paraId = /w15:paraId="([^"]+)"/i.exec(attrs)?.[1]?.toUpperCase();
-    const parentId = /w15:paraIdParent="([^"]+)"/i.exec(attrs)?.[1]?.toUpperCase();
+    const parent = /w15:paraIdParent="([^"]+)"/i.exec(attrs)?.[1]?.toUpperCase();
     const done = /w15:done="1"/i.test(attrs);
-    if (parentId) { threaded.add(parentId); if (paraId) threaded.add(paraId); }
+    if (parent) { threaded.add(parent); if (paraId) threaded.add(paraId); }
     if (done && paraId) threaded.add(paraId);
   }
   for (const match of source.commentsXml.matchAll(/<w:comment\b([^>]*)>([\s\S]*?)<\/w:comment\s*>/gi)) {

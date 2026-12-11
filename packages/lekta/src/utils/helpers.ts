@@ -31,7 +31,7 @@ export const reframeStatusNote = (note: unknown): string => {
 
 /**
  * Sigurna href vrijednost: dopusta samo http(s), mailto i relativne/sidrene putanje.
- * Sve ostalo (npr. shema javascript) svede na `#`, da otrovana konfiguracija ili buduci
+ * Sve ostalo (npr. `javascript:`) svede na `#`, da otrovana konfiguracija ili buduci
  * podatkovni izvor ne mogu ubaciti izvrsivu shemu. NIJE zamjena za escapeHtml u atributu.
  */
 export const safeHref = (url: unknown): string => {

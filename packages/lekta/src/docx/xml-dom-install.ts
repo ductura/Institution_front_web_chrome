@@ -1,7 +1,7 @@
 /**
  * Instalacija @xmldom/xmldom kao globalnog DOMParsera; jedan izvor istine za oba potrosaca:
  *
- *  - testni setup (tests/setup/xml-dom.spec.ts) FORCE podmece implementaciju preko happy-doma,
+ *  - testni setup (tests/setup/xml-dom.ts) FORCE podmece implementaciju preko happy-doma,
  *    jer happy-dom ne radi pravi XML namespace parsing (vidi komentar u setupu); golden
  *    snapshoti su snimljeni upravo ovom implementacijom;
  *  - Web Worker analize (src/analysis/analyze-docx.worker.ts) je instalira jer worker

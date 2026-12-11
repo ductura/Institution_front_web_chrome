@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import { applyFixers, detectIntegrityFailure } from '../src/repair/apply-fixers';
 import { readZip, writeZip } from '../src/repair/zip-codec';
-import { singleSectionDocx } from './helpers/synthetic-docx.spec';
+import { singleSectionDocx } from './helpers/synthetic-docx';
 
 /** Doslovan RE-47 oblik: atribut IZA kose crte samozatvarajuceg taga. */
 const MALFORMED_RUN = '<w:r><w:fldChar w:fldCharType="begin"/ w:dirty="true"><w:t>NASLOVNICA</w:t></w:r>';

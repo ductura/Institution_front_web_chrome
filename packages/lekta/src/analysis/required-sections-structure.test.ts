@@ -395,7 +395,7 @@ describe('sidra obveznih dijelova: jedan indeksni prostor', () => {
 
 describe('sidro obveznog dijela uz sadrzaj (audit 2026-12-09)', () => {
   it('nijedan scenarij ne sidri na stavku sadrzaja, susjedni oblici ostaju', async () => {
-    const { requiredSectionAnchorProblems } = await import('../../tests/helpers/required-section-anchor.spec');
+    const { requiredSectionAnchorProblems } = await import('../../tests/helpers/required-section-anchor');
     expect(requiredSectionAnchorProblems(analyzeRequiredSectionsStructure)).toEqual([]);
   });
 });

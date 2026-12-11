@@ -5,7 +5,7 @@
  * fusnota, ieee, vancouver) i citationMeta iz citation-meta.ts, te dodaje derivaciju
  * engine-stila iz recommendedCitation tokena i shemu polja forme. Generator ga esbuildom
  * bundla u IIFE (globalName LektaCitation) i inlinea u staticke stranice; isti bundle Node
- * izvrsavanjem (evaluacijom) cita citationMeta/engineStyleFor pri gradnji mape fakultet -> stil. Bez duplog
+ * eval-om cita citationMeta/engineStyleFor pri gradnji mape fakultet -> stil. Bez duplog
  * odrzavanja logike formatiranja.
  */
 import { formatCitation, parseAuthors, SOURCE_TYPE_FIELDS } from '../tools/citation';

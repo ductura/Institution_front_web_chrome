@@ -5,7 +5,7 @@
  * Ovo je "facts" polovica para: druga polovica (pravila) vec postoji kao
  * src/integration/academic-core-export.ts (exportAcademicRuleSet). Zajedno omogucuju
  * cistu evaluaciju (measurements, rules) -> Check[] koja moze zivjeti i u Deno Edge
- * funkciji: zato ova datoteka NEMA nijedan uvoz (ni DOM, ni zip, ni helpere) i sutra
+ * funkciji: zato ova datoteka NEMA nijedan import (ni DOM, ni zip, ni helpere) i sutra
  * ide u Deno netaknuta.
  *
  * IME: NIJE "DocumentFacts" jer profile.facts vec postoji i znaci nesto drugo (cinjenice

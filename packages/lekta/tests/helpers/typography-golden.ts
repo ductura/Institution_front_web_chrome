@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { analyzeTypographyStructure } from '../../src/analysis/typography-structure';
 import { croatianTypographyFixer } from '../../src/repair/croatian-typography-fixer';
 import { croatianTypographyRepairableItem } from '../../src/ui/repair-items';
-import { TYPOGRAPHY_SCENARIOS, applyOnce, docXml, visibleBodyTexts, type TypographyContractDeps } from './typography-contract.spec';
+import { TYPOGRAPHY_SCENARIOS, applyOnce, docXml, visibleBodyTexts, type TypographyContractDeps } from './typography-contract';
 
 export const TYPOGRAPHY_GOLDEN_PATH = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'analysis', '__golden__', 'typography-scenarios.json');
 

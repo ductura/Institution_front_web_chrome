@@ -116,13 +116,13 @@ function alreadyApplied(documentXml: string, rels: string, operation: LinkDoiFix
   if (!range) return false;
   const text = textOf(range.xml);
   const replacement = operation.replacementText ?? operation.before;
-  if (operation['action'] === 'make-hyperlink' || operation['action'] === 'normalize-doi') {
+  if (operation.action === 'make-hyperlink' || operation.action === 'normalize-doi') {
     const linkId = range.xml.match(/<w:hyperlink\b[^>]*\br:id=["']([^"']+)["']/i)?.[1];
     const relation = linkId ? rels.match(new RegExp(`<Relationship\\b[^>]*\\bId=["']${escapeRegex(linkId)}["'][^>]*>`, 'i'))?.[0] : undefined;
     return !!operation.targetUrl && new RegExp(`<w:hyperlink\\b[^>]*>[^]*${escapeRegex(replacement)}[^]*</w:hyperlink>`, 'i').test(range.xml) && !!relation && new RegExp(`\\bTarget=["']${escapeRegex(operation.targetUrl)}["']`, 'i').test(relation);
   }
-  if (operation['action'] === 'remove-tracking') return operation.targetUrl ? text.includes(replacement) && !hasTracking(operation.targetUrl) : false;
-  if (operation['action'] === 'remove-link-styling') return text.includes(operation.before) && !/<w:(?:color|u)\b/i.test(range.xml);
+  if (operation.action === 'remove-tracking') return operation.targetUrl ? text.includes(replacement) && !hasTracking(operation.targetUrl) : false;
+  if (operation.action === 'remove-link-styling') return text.includes(operation.before) && !/<w:(?:color|u)\b/i.test(range.xml);
   return replacement === operation.before || text.includes(replacement);
 }
 function escapeRegex(value: string): string { return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -270,8 +270,8 @@ export function linkDoiFixer(parts: DocxXmlParts, params: LinkDoiFixParams): Fix
     claimedRanges.add(claimKey);
     if (parent?.id && operation.targetUrl && ['normalize-doi', 'remove-tracking', 'replace-canonical-url'].includes(operation.action)) rels = updateRelationshipTarget(rels, parent.id, operation.targetUrl);
     let replacement: string;
-    if (operation['action'] === 'remove-link-styling') replacement = stripLinkStyle(run.xml);
-    else if (operation['action'] === 'make-hyperlink' || operation['action'] === 'normalize-doi') {
+    if (operation.action === 'remove-link-styling') replacement = stripLinkStyle(run.xml);
+    else if (operation.action === 'make-hyperlink' || operation.action === 'normalize-doi') {
       if (!operation.targetUrl) return noOp(parts, 'invalid-params');
       const relation = parent?.id ? { rels, id: parent.id } : addRelationship(rels, operation.targetUrl); rels = relation.rels;
       const visible = operation.replacementText ?? oldText;

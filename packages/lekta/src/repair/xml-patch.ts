@@ -6,7 +6,7 @@
 // imenovanog taga (sve pojave), ostavljajuci apsolutno svaki drugi bajt netaknut.
 //
 // Razlog: DOMParser/XMLSerializer round-trip moze suptilno promijeniti
-// formatiranje (poredak atributa, whitespace, notaciju samozatvarajuceg taga) na
+// formatiranje (poredak atributa, whitespace, self-closing notaciju) na
 // DIJELOVIMA dokumenta koje NISMO namjeravali dirati, sto je tocno onaj tihi
 // rizik zbog kojeg GOLDEN.md postoji. Regex na tocno imenovanom atributu
 // unutar tocno imenovanog taga je uze i sigurnije: ili se atribut nade i
@@ -108,10 +108,10 @@ export function patchMargins(
   opts: { minimum?: boolean } = {},
 ): PatchResult {
   const attrUpdates: Record<string, string> = {};
-  for (const side of ['top', 'right', 'bottom', 'left'] as const) {
-    const twips = marginsTwips[side];
-    if (twips !== undefined) attrUpdates[`w:${side}`] = String(twips);
-  }
+  if (marginsTwips.top !== undefined) attrUpdates['w:top'] = String(marginsTwips.top);
+  if (marginsTwips.right !== undefined) attrUpdates['w:right'] = String(marginsTwips.right);
+  if (marginsTwips.bottom !== undefined) attrUpdates['w:bottom'] = String(marginsTwips.bottom);
+  if (marginsTwips.left !== undefined) attrUpdates['w:left'] = String(marginsTwips.left);
   if (!opts.minimum) return patchTagAttributes(documentXml, /<w:pgMar\b[^>]*\/?>/, attrUpdates);
   /**
    * Propis "NAJMANJE X cm" (`marginsMinimum`): svaka strana SVAKE sekcije dize se samo ako je ispod

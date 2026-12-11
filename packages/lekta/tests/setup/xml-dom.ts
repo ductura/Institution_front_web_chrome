@@ -8,6 +8,6 @@
  * Ista implementacija instalira se i u produkcijskom Web Workeru analize
  * (src/docx/xml-dom-install.ts), pa golden korpus pokriva worker putanju.
  */
-import { installXmlDomParser } from './xml-dom-install.spec';
+import { installXmlDomParser } from '../../src/docx/xml-dom-install';
 
 installXmlDomParser(true);

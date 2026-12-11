@@ -54,9 +54,9 @@ function revisionTarget(packageXml: Record<string, string>, part: string, revisi
     const raw = match[0];
     if (attr(raw, 'w:id') !== revisionId) continue;
     const kind = match[1];
-    const spot = kind + ':' + (match.index ?? 0);
-    const current = inspectorFingerprint(part, spot + '|' + raw.slice(0, 160));
-    return current === fingerprint ? { state: 'target' as const, raw, kind, location: spot } : { state: 'stale' as const };
+    const location = kind + ':' + (match.index ?? 0);
+    const current = inspectorFingerprint(part, location + '|' + raw.slice(0, 160));
+    return current === fingerprint ? { state: 'target' as const, raw, kind, location } : { state: 'stale' as const };
   }
   return { state: 'missing' as const };
 }
@@ -68,8 +68,8 @@ function hiddenTarget(packageXml: Record<string, string>, part: string, fingerpr
     const raw = match[0];
     if (!/<w:(?:vanish|specVanish)\b/i.test(raw) || !/<w:t\b/i.test(raw)) continue;
     const display = [...raw.matchAll(/<w:t\b[^>]*>([^]*?)<\/w:t\s*>/gi)].map((item) => item[1]).join(' ').slice(0, 160);
-    const spot = 'hidden-run:' + (match.index ?? 0);
-    if (inspectorFingerprint(part, spot + '|' + display) === fingerprint) return { state: 'target' as const, raw, location: spot };
+    const location = 'hidden-run:' + (match.index ?? 0);
+    if (inspectorFingerprint(part, location + '|' + display) === fingerprint) return { state: 'target' as const, raw, location };
   }
   return { state: 'missing' as const };
 }

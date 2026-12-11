@@ -1,7 +1,7 @@
 /** Mentorova iznimka ima prednost pred vrijednoscu fakulteta u graditelju stavki popravka. */
 import { describe, expect, it } from 'vitest';
 import { buildRepairableItems } from '../src/ui/repair-items';
-import { FACULTY_ENTRIES, MENTOR_PROFILE, mentorOverrideProblems } from './helpers/typography-contract.spec';
+import { FACULTY_ENTRIES, MENTOR_PROFILE, mentorOverrideProblems } from './helpers/typography-contract';
 
 describe('buildRepairableItems: mentorova iznimka', () => {
   it('cilja mentorove vrijednosti za font, velicinu, prored i margine', () => {

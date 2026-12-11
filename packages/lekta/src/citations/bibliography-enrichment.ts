@@ -1,6 +1,7 @@
 import { normalizeDoi, crossrefQueryUrl, crossrefWorksUrl } from './verify-existence';
 import type { CitationInput } from '../tools/citation';
 import { normalize } from '../utils/helpers';
+import { zadaniPrijenos } from '../integration/ductura-adapteri';
 
 export interface BibliographyEnrichmentInput {
   id: string;
@@ -47,7 +48,7 @@ export async function enrichWithDomesticCorpus(
   options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
 ): Promise<BibliographyEnrichmentCandidate[]> {
   if (!endpoint || options.consent !== true) return [];
-  const fetchImpl = options.fetchImpl;
+  const fetchImpl = options.fetchImpl || zadaniPrijenos('domaci-korpus');
   if (!fetchImpl) return [];
   try {
     const response = await fetchImpl(endpoint, {
@@ -114,7 +115,7 @@ export async function enrichWithCrossref(
   options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
 ): Promise<BibliographyEnrichmentCandidate[]> {
   if (options.consent !== true) return [];
-  const fetchImpl = options.fetchImpl;
+  const fetchImpl = options.fetchImpl || (zadaniPrijenos('obogacivanje-crossref') as FetchImpl | null);
   if (!fetchImpl) return [];
   const out: BibliographyEnrichmentCandidate[] = [];
   for (const input of inputs.slice(0, 60)) {

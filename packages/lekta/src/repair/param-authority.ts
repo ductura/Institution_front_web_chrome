@@ -79,7 +79,7 @@ const SKIPPED_NO_PERMISSION = 'zapis literature nije umetnut: profil fakulteta n
 /** Z36: zahtjev sinkronizacije bez umetanja zapisa literature ('add') i bez veza na te zapise. */
 function withoutEntryInsertion(params: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(params.entries)) return params;
-  const isAdd = (entry: unknown) => !!entry && typeof entry === 'object' && (entry as Record<string, unknown>)['action'] === 'add';
+  const isAdd = (entry: unknown) => !!entry && typeof entry === 'object' && (entry as Record<string, unknown>).action === 'add';
   const added = new Set(params.entries.filter(isAdd).map((entry) => (entry as Record<string, unknown>).id));
   if (!added.size) return params;
   const mappings = Array.isArray(params.mappings)

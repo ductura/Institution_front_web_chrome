@@ -348,10 +348,10 @@ function validateParams(params: CitationBibliographySyncParams): boolean {
   const entryIds = new Set<string>();
   for (const entry of params.entries) {
     if (!entry || typeof entry.id !== 'string' || !entry.id.trim() || entryIds.has(entry.id) || !Array.isArray(entry.paragraphIndices) || entry.paragraphIndices.some((index) => !Number.isInteger(index) || index < 1) || typeof entry.anchorFingerprint !== 'string' || entry.anchorFingerprint.length > 100 || !['add', 'replace', 'remove'].includes(entry.action)) return false;
-    if (entry['action'] === 'replace' && (typeof entry.replacementText !== 'string' || entry.replacementText.length > 20000)) return false;
-    if (entry['action'] === 'remove' && entry.replacementText !== undefined) return false;
+    if (entry.action === 'replace' && (typeof entry.replacementText !== 'string' || entry.replacementText.length > 20000)) return false;
+    if (entry.action === 'remove' && entry.replacementText !== undefined) return false;
     if (entry.action !== 'add' && entry.citationId !== undefined) return false;
-    if (entry['action'] === 'add') {
+    if (entry.action === 'add') {
       if (!entry.insertionAnchor || !Number.isInteger(entry.insertionAnchor.paragraphIndex) || entry.insertionAnchor.paragraphIndex < 1 || typeof entry.insertionAnchor.anchorFingerprint !== 'string') return false;
       if (entry.replacementText !== undefined && (typeof entry.replacementText !== 'string' || entry.replacementText.length > 20000)) return false;
       if (entry.citationId !== undefined && (typeof entry.citationId !== 'string' || !citationIds.has(entry.citationId))) return false;
@@ -513,7 +513,7 @@ export function citationBibliographySyncFixer(parts: DocxXmlParts, params: Citat
   let readOnlyCitations = 0;
   // Krug 5: citati iz kojih predlozak cita prezime i godinu, i oni od njih koji se ne mogu ni procitati
   // nepromijenjeni ni upisati (preskace se samo njihov predlozak, s razlogom).
-  const templateSources = new Set(params.entries.flatMap((entry) => (entry['action'] === 'add' && !entry.replacementText?.trim() && entry.citationId !== undefined ? [entry.citationId] : [])));
+  const templateSources = new Set(params.entries.flatMap((entry) => (entry.action === 'add' && !entry.replacementText?.trim() && entry.citationId !== undefined ? [entry.citationId] : [])));
   const blockedCitations = new Set<string>();
 
   // Rasponi svih citata po odlomku (i nepromijenjenih), da se preklapanje odbije kao i prije.
@@ -590,10 +590,10 @@ export function citationBibliographySyncFixer(parts: DocxXmlParts, params: Citat
   const replacedParagraphs = new Set<number>();
   // Popis do sidra, jednom po sidru (pregled drugog providera: ne za svaki predlozak iznova).
   const lists = new Map<number, ListUpToAnchor | null>();
-  const adds = params.entries.filter((entry) => entry['action'] === 'add');
+  const adds = params.entries.filter((entry) => entry.action === 'add');
   const region = adds.length ? insertionRegion(paragraphs, adds.map((entry) => entry.insertionAnchor!.paragraphIndex), adds.length) : null;
   for (const entry of params.entries) {
-    if (entry['action'] === 'add') {
+    if (entry.action === 'add') {
       const literal = entry.replacementText?.trim() ? entry.replacementText : null;
       let insertionText = literal;
       if (literal === null) {
@@ -663,9 +663,9 @@ export function citationBibliographySyncFixer(parts: DocxXmlParts, params: Citat
     if (!bibliographyFingerprintMatches(entry.paragraphIndices, blocks, entry.anchorFingerprint)
       && !(entry.paragraphIndices.length === 1 && citationAnchorFingerprint(entry.paragraphIndices[0], paragraphText(firstBlock)) === entry.anchorFingerprint)) return noOp(parts, 'invalid-params');
     for (const index of entry.paragraphIndices) entryParagraphs.add(index);
-    if (entry['action'] === 'replace') for (const index of entry.paragraphIndices) replacedParagraphs.add(index);
-    const replacement = entry['action'] === 'replace' ? replaceParagraphText(firstBlock, entry.replacementText!) : '';
-    if (entry['action'] === 'replace' && replacement === null) return noOp(parts, 'unsupported-structure');
+    if (entry.action === 'replace') for (const index of entry.paragraphIndices) replacedParagraphs.add(index);
+    const replacement = entry.action === 'replace' ? replaceParagraphText(firstBlock, entry.replacementText!) : '';
+    if (entry.action === 'replace' && replacement === null) return noOp(parts, 'unsupported-structure');
     operations.push({ start: firstRange.start, end: firstRange.end, replacement: replacement || '', priority: 1 });
     for (const range of entryRanges.slice(1)) operations.push({ start: range.start, end: range.end, replacement: '', priority: 1 });
     changed = true;

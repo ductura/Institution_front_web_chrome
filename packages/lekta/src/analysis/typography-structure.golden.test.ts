@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TYPOGRAPHY_GOLDEN_PATH, typographyGolden } from '../../tests/helpers/typography-golden.spec';
+import { TYPOGRAPHY_GOLDEN_PATH, typographyGolden } from '../../tests/helpers/typography-golden';
 
 describe('golden: tipografski prijedlozi i vidljivi tekst', () => {
   it('odgovara zapisanom zapisu', () => {

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { analyzeRequiredSectionsStructure } from '../src/analysis/required-sections-structure';
-import { requiredSectionAnchorProblems } from './helpers/required-section-anchor.spec';
+import { requiredSectionAnchorProblems } from './helpers/required-section-anchor';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(root, 'src/analysis/required-sections-structure.ts');
