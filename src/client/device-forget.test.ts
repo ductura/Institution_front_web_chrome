@@ -61,6 +61,7 @@ const PERSONAL = [
 ];
 const DISPLAY = [
   "ductura.theme",
+  "ductura.display.v1",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.toolbar.prefs.v1",
@@ -281,7 +282,7 @@ const REMOVED_AT_SIGN_OUT = [
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
-const NOT_STORAGE = ["ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
+const NOT_STORAGE = ["ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

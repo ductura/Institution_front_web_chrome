@@ -45,6 +45,7 @@ export const PERSONAL_NOTES: readonly string[] = [
 /** Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote. */
 export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.theme",
+  "ductura.display.v1",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.reading.rate.v1",
