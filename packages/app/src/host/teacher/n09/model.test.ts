@@ -46,6 +46,10 @@ describe("N-09 model", () => {
     expect(keyAction("End", div)).toBe("last");
     expect(keyAction("a", div)).toBeNull();
     expect(keyAction(" ", { tagName: "BUTTON" })).toBeNull();
+    // A card's title opens it with Space or Enter, so those keys are left to it.
+    expect(keyAction(" ", { tagName: "SUMMARY" })).toBeNull();
+    expect(keyAction("Enter", { tagName: "SUMMARY" })).toBeNull();
+    expect(keyAction("ArrowRight", { tagName: "SUMMARY" })).toBe("next");
     expect(keyAction("ArrowRight", { tagName: "BUTTON" })).toBe("next");
     expect(keyAction("ArrowRight", { tagName: "INPUT" })).toBeNull();
     expect(keyAction("ArrowRight", { tagName: "SELECT" })).toBeNull();

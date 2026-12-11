@@ -12,7 +12,6 @@ export const n09Messages = {
   error: "Promjene rada trenutačno nije moguće učitati. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
   empty: "Nema promjena za prikaz: rad još nije započet.",
-  playerTitle: "Reprodukcija",
   controlsLabel: "Kontrole reprodukcije",
   play: "Pokreni",
   stop: "Zaustavi",
@@ -33,16 +32,11 @@ export const n09Messages = {
   sessionChanges: (first: number, last: number): string => (first === last ? `promjena ${first}` : `promjene ${first} do ${last}`),
   sessionGo: (n: number): string => `Skoči na sesiju ${n}`,
   sessionNow: "Sada je prikazana ova sesija.",
-  playWhole: "Cijeli rad",
-  playOne: "Jedna sesija",
-  playScope: "Što se reproducira",
-  playSession: "Sesija",
-  sessionOnlyNote: (n: number): string => `Reproducira se samo sesija ${n}.`,
   markersLabel: "Granice sesija",
   markerLabel: (n: number): string => `Sesija ${n}`,
   markersNote: (list: string): string => `Sesije počinju na promjenama: ${list}.`,
   timeNote: "Vrijeme sesije služi snalaženju u zapisu; ne mjeri ni tempo ni trud.",
-  keys: "Prečaci: razmak pokreće i zaustavlja, strelice lijevo i desno mijenjaju promjenu, Home i End vode na prvu i zadnju promjenu.",
+  keys: "Prečaci: razmak pokreće i zaustavlja, strelice lijevo i desno mijenjaju promjenu, a nad retkom riječi sesije pomiču taj redak, Home i End vode na prvu i zadnju promjenu.",
   slider: "Promjena",
   sliderValue: (n: number, total: number): string => `Promjena ${n} od ${total}`,
   sourceLead: "izvor ove promjene:",
@@ -58,5 +52,37 @@ export const n09Messages = {
   legendDelete: "veće brisanje",
   legendSession: "početak sesije",
   pauseAtMarks: "Zastani na oznakama",
-  /** ED-REPRODUKCIJA-VIDEO B: the sheet, facts only. */
+  /** ED-REPRODUKCIJA-VIDEO C: the layout of the replay prototype; the card of a mark and the totals, facts only. */
+  position: (session: number | null, percent: number): string => (session === null ? `${percent} %` : `Sesija ${session}, ${percent} %`),
+  sideLabel: "Činjenice o radu",
+  eventPaste: "Zalijepljeno",
+  eventDrop: "Ispušteno",
+  eventDelete: "Obrisana veća cjelina",
+  eventChars: (chars: string): string => `${chars} odjednom`,
+  /** The citation is read from the finished work, so the sentence says so: at the change shown it may not be there yet. */
+  eventCited: (cited: "yes" | "no" | "gone", many: boolean): string => {
+    if (cited === "gone") return many ? "Ti odlomci nisu u završnoj verziji." : "Odlomak nije u završnoj verziji.";
+    const of = many ? "tih odlomaka" : "odlomka";
+    return cited === "yes" ? `U završnoj verziji ${of} naveden je izvor.` : `U završnoj verziji ${of} nije naveden izvor.`;
+  },
+  eventLater: (later: number, many: boolean): string => {
+    if (later === 0) return many ? "Ti odlomci poslije nisu mijenjani." : "Odlomak poslije nije mijenjan.";
+    return `${many ? "Ti odlomci su" : "Odlomak je"} poslije mijenjan${many ? "i" : ""} još ${later} ${pluralHr(later, "put", "puta", "puta")}.`;
+  },
+  eventGo: "Nastavi",
+  totalsTitle: "Ovaj rad ukupno",
+  totalsSessions: (n: number): string => pluralHr(n, "sesija", "sesije", "sesija"),
+  totalsChanges: (n: number): string => pluralHr(n, "promjena", "promjene", "promjena"),
+  sideSessionsTitle: "Sesije",
+  /** The sessions as lanes (Daniel 10. 12.): across is the order of the changes, not the clock (no time axis inside a session). */
+  lanesNote: "Svaki redak je jedna sesija, a u njemu riječi redom promjena.",
+  lanesLegend: "Oznake",
+  lanesDeleted: "obrisano",
+  lanesPastedBig: (n: number) => `više od ${n} znakova odjednom`,
+  laneJump: "skok na početak sesije",
+  laneWords: (n: number) => `Riječi sesije ${n}`,
+  /** Each session has its own play button (Daniel 10. 12.): it plays that session alone, from its start. */
+  lanePlay: (n: number) => `Reproduciraj samo sesiju ${n}`,
+  laneStop: (n: number) => `Zaustavi reprodukciju sesije ${n}`,
+  moreTitle: "Kontrole i napomene",
 } as const;

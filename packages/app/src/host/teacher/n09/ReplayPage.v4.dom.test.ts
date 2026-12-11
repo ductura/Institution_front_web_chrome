@@ -4,7 +4,7 @@
 // the replay route), so the replayer is chosen by the step format of the record, as in the browser.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
@@ -15,6 +15,11 @@ import ReplayPage from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// The summary read of the teacher's page: not found unless a test gives a summary. Only its threshold of a large paste is used.
+const summaryRead = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock("@/client/process-summary", async (original) => ({ ...(await original<typeof import("@/client/process-summary")>()), fetchProcessSummary: summaryRead.fetch }));
+beforeEach(() => { summaryRead.fetch.mockReset().mockResolvedValue({ kind: "notFound" }); });
 
 const DOC = "00000000-0000-4000-8000-000000000004";
 type V4Record = Awaited<ReturnType<typeof buildRecordV4>>;
@@ -87,12 +92,59 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(replayed).toEqual([0, 1]);
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
-    expect(text).toContain(m.play);
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     expect(text).toContain("Izmišljena rečenica.");
     expect(text).toContain("Druga rečenica.");
     const sessions = host.querySelector("#replay-sessions")!.closest("section")!.textContent!;
     expect(sessions).toContain("Sesija 1: 14. 10. 2026., oko 41 min");
     expect(sessions).toContain("Sesija 2: 15. 10. 2026., oko 28 min");
+  });
+
+  it("teacher: the threshold of a large paste is the one the process summary gives, read under the session's rule", async () => {
+    serveV4(SESSIONS);
+    summaryRead.fetch.mockResolvedValue({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    await vi.waitFor(() => expect(host.querySelector("[data-key=paste-big]")?.textContent).toContain(m.lanesPastedBig(150)));
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+    const [documentId, current] = summaryRead.fetch.mock.calls[0] as [string, () => boolean];
+    expect(documentId).toBe(DOC);
+    expect(current()).toBe(true);
+  });
+
+  it("teacher: with no summary read the replay still plays and no paste is set apart as large", async () => {
+    serveV4(SESSIONS);
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    await vi.waitFor(() => expect(summaryRead.fetch).toHaveBeenCalledTimes(1));
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).toContain("Druga rečenica.");
+    expect(host.querySelector("[data-key=paste-big]")).toBeNull();
+  });
+
+  it("teacher: the summary is read once for the work, only when the replay is read, also after a retry", async () => {
+    serveV4(SESSIONS);
+    const served = globalThis.fetch;
+    let failed = false;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!failed) { failed = true; return new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }); }
+      return served(input, init);
+    }));
+    summaryRead.fetch.mockResolvedValue({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.textContent).toContain(m.error);
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
+    const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === m.retry)!;
+    await act(async () => { retry.click(); });
+    await vi.waitFor(() => expect(host.querySelector("[data-key=paste-big]")?.textContent).toContain(m.lanesPastedBig(150)));
+    // Rendering again (playing, moving the slider) reads nothing more.
+    await act(async () => { host.querySelector<HTMLButtonElement>("button[data-play]")!.click(); });
+    await act(async () => { host.querySelector<HTMLButtonElement>("button[data-play]")!.click(); });
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("student: the student's replay page does not read the summary", async () => {
+    serveV4(SESSIONS);
+    await mount(h(ReplayView, { documentId: DOC, session: null, student: true }));
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
   });
 
   it("teacher: a v4 record with no sessions still plays, with the intro of no sessions", async () => {
