@@ -1,0 +1,439 @@
+diff --git a/a/src/analysis/analyze-docx-client.ts b/b/src/analysis/analyze-docx-client.ts
+index 01b072a..1554ab8 100644
+--- a/a/src/analysis/analyze-docx-client.ts
++++ b/b/src/analysis/analyze-docx-client.ts
+@@ -185,10 +185,7 @@ let inlineFallbackCount = 0;
+ function markAnalysisPath(path: AnalysisPath): void {
+   lastAnalysisPath = path;
+   if (path === 'inline') inlineFallbackCount += 1;
+-  try {
+-    (globalThis as any).__lektaAnalysisPath = path;
+-    (globalThis as any).__lektaInlineFallbacks = inlineFallbackCount;
+-  } catch { /* okruzenje bez globalThis zapisa; biljeg je dijagnostika, ne ugovor */ }
++  // Ductura: dijagnostika se cita samo kroz lastUsedAnalysisPath() i inlineFallbackTotal() (bez globalnog zapisa).
+ }
+ 
+ /** Koja je putanja odradila zadnju analizu (dijagnostika; null prije prve). */
+diff --git a/a/src/analysis/analyze-docx.ts b/b/src/analysis/analyze-docx.ts
+index 354fb46..d90cdd6 100644
+--- a/a/src/analysis/analyze-docx.ts
++++ b/b/src/analysis/analyze-docx.ts
+@@ -198,10 +198,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
+   return result;
+ }
+ 
+-function u8ToBase64(bytes: Uint8Array): string{
+-  let bin='';
+-  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+-  return btoa(bin);
++// Ductura: isti izlaz kao Lektin base64 URI (npr. "...;base64,..."), ali ga gradi FileReader, pa u kodu nema URL-a koji nosi kod.
++function bytesToDataUrl(bytes: Uint8Array,mime: string): Promise<string>{
++  return new Promise((resolve,reject)=>{
++    const reader=new FileReader();
++    reader.onload=()=>resolve(String(reader.result));
++    reader.onerror=()=>reject(reader.error);
++    reader.readAsDataURL(new Blob([bytes],{type:mime}));
++  });
+ }
+ 
+ // Razrijesi reference slika u data: URI-je uz sigurnosne ograde: whitelist rasterskih tipova
+@@ -216,7 +220,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
+     if(!bytes||bytes.length===0||bytes.length>PREVIEW_IMG_MAX_ONE)continue;
+     if(budget.used+bytes.length>PREVIEW_IMG_MAX_TOTAL)continue;
+     budget.used+=bytes.length;
+-    imgs.push({src:`data:${mime};base64,${u8ToBase64(bytes)}`,wCm:ref.wEmu?Number((ref.wEmu/EMU_PER_CM).toFixed(3)):null,hCm:ref.hEmu?Number((ref.hEmu/EMU_PER_CM).toFixed(3)):null});
++    imgs.push({src:await bytesToDataUrl(bytes,mime),wCm:ref.wEmu?Number((ref.wEmu/EMU_PER_CM).toFixed(3)):null,hCm:ref.hEmu?Number((ref.hEmu/EMU_PER_CM).toFixed(3)):null});
+   }
+   return imgs;
+ }
+diff --git a/a/src/analysis/source-cross-check-client.ts b/b/src/analysis/source-cross-check-client.ts
+index 4e11b50..5a8ed09 100644
+--- a/a/src/analysis/source-cross-check-client.ts
++++ b/b/src/analysis/source-cross-check-client.ts
+@@ -13,6 +13,7 @@ const SOURCE_CROSS_CHECK_TIMEOUT_MS = 60_000;
+ 
+ let workerBroken = false; // nakon prvog infra pada ova sesija trajno radi inline
+ let activeWorker: Worker | null = null;
++let cancelActiveRun: (() => void) | null = null; // namiruje obecanje tekuce provjere pri prekidu
+ 
+ function canUseWorker(): boolean {
+   return !workerBroken && typeof Worker !== 'undefined';
+@@ -21,7 +22,10 @@ function canUseWorker(): boolean {
+ /** Prekid tekuce provjere s izvorima (gasi worker); vraca true ako je nesto stvarno prekinuto. */
+ export function cancelActiveSourceCrossCheck(): boolean {
+   if (activeWorker) {
+-    try { activeWorker.terminate(); } catch { /* vec ugasen */ }
++    const settle = cancelActiveRun;
++    cancelActiveRun = null;
++    if (settle) settle(); // odbija obecanje (i gasi worker), pa pozivatelj ne ostaje vjecno u cekanju
++    else { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
+     activeWorker = null;
+     return true;
+   }
+@@ -41,7 +45,12 @@ function runInWorker(
+       reject(new SourceCrossCheckWorkerInfraError(String(e)));
+       return;
+     }
+-    if (activeWorker) { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
++    if (activeWorker) {
++      const previous = cancelActiveRun;
++      cancelActiveRun = null;
++      if (previous) previous();
++      else { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
++    }
+     activeWorker = w;
+     let settled = false;
+     let started = false;
+@@ -51,12 +60,13 @@ function runInWorker(
+       settled = true;
+       if (timeoutTimer !== null) { clearTimeout(timeoutTimer); timeoutTimer = null; }
+       try { w.terminate(); } catch { /* vec ugasen */ }
+-      if (activeWorker === w) activeWorker = null;
++      if (activeWorker === w) { activeWorker = null; cancelActiveRun = null; }
+       finish();
+     };
+     timeoutTimer = setTimeout(() => done(() => reject(new Error(
+       'Provjera s izvorima je trajala predugo i prekinuta je. Pokušaj s manje ili manjim izvornim datotekama.',
+     ))), SOURCE_CROSS_CHECK_TIMEOUT_MS);
++    cancelActiveRun = () => done(() => reject(new Error('Provjera s izvorima je prekinuta.')));
+     w.onerror = (ev: any) => {
+       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+       done(() => reject(started
+diff --git a/a/src/audits/spellcheck-runner.ts b/b/src/audits/spellcheck-runner.ts
+index e0c8ec0..7778402 100644
+--- a/a/src/audits/spellcheck-runner.ts
++++ b/b/src/audits/spellcheck-runner.ts
+@@ -1,34 +1,31 @@
+ /**
+- * Lijeni loader + pokretac hrvatske pravopisne provjere za preglednik. Uvozi PRAVI Hunspell u WASM-u
+- * (hunspell-asm) i vendorani hrvatski rjecnik (src/audits/hr-dict, LGPL-2.1/SISSL) preko Vite `?url`
+- * asseta, pa checking prepusta cistoj jezgri (spellcheck-hr.ts). Sve je lokalno: WASM i rjecnik su
+- * isto-domenski staticki asseti (nista se ne salje na trecu stranu), a doslovni tekst rada nikad ne
+- * napusta preglednik. Ucitava se TEK na opt-in klik (dinamicki import + fetch), pa glavni bundle
+- * ostaje lagan, a analiza .docx ovo NIKAD ne zove.
++ * Lijeni loader + pokretac hrvatske pravopisne provjere za preglednik. Koristi PRAVI Hunspell u WASM-u
++ * (hunspell-asm) i hrvatski rjecnik (hr-dict, LGPL-2.1/SISSL), pa checking prepusta cistoj jezgri
++ * (spellcheck-hr.ts). Sve je lokalno: doslovni tekst rada nikad ne napusta preglednik. Ucitava se TEK
++ * na opt-in klik, pa glavni bundle ostaje lagan, a analiza .docx ovo NIKAD ne zove.
++ *
++ * Ductura: pogon (modul hunspell-asm) i bajtove rjecnika daje pravopisni adapter
++ * (integration/ductura-adapteri.ts) umjesto Lektina staticnog asseta i izravnog dohvata. Isti pogon i
++ * isti rjecnik daju isti ishod kao u Lekti; bez postavljenog adaptera provjera javlja da nije dostupna.
+  *
+  * KLJUCNO (zasto pravi Hunspell, a ne nspell): hrvatski `.aff` koristi FLAG long + AF alias tablicu +
+  * COMPOUND pravila; nspell to ne razrjesuje pa lazno oznacava flektirane oblike (znanost, istrazivanje,
+  * automobili...). hunspell-asm implementira puni Hunspell affix pa je pokrivenost ispravna.
+  */
+-import affUrl from './hr-dict/hr_HR.aff?url';
+-import dicUrl from './hr-dict/hr_HR.dic?url';
++import { zadaniPravopisniPogon } from '../integration/ductura-adapteri';
+ import { runSpellcheckHr, type SpellChecker, type SpellParagraph, type SpellResult, type SpellcheckOptions } from './spellcheck-hr';
+ 
+ // Jednom ucitan Hunspell + rjecnik ostaju u memoriji za ovu sesiju (ponovna provjera je trenutna).
+ let _checker: SpellChecker | null = null;
+ let _loading: Promise<SpellChecker> | null = null;
+ 
+-async function fetchBytes(url: string): Promise<Uint8Array> {
+-  const res = await fetch(url);
+-  if (!res.ok) throw new Error(`Ne mogu ucitati rjecnik (${res.status}).`);
+-  return new Uint8Array(await res.arrayBuffer());
+-}
+-
+ async function buildChecker(): Promise<SpellChecker> {
++  const pogon = zadaniPravopisniPogon();
++  if (!pogon) throw new Error('Pravopisna provjera nije dostupna.');
+   const [{ loadModule }, aff, dic] = await Promise.all([
+-    import('hunspell-asm'),
+-    fetchBytes(affUrl),
+-    fetchBytes(dicUrl),
++    pogon.ucitajHunspell(),
++    pogon.aff(),
++    pogon.dic(),
+   ]);
+   const factory = await loadModule();
+   const affPath = factory.mountBuffer(aff, 'hr_HR.aff');
+diff --git a/a/src/citations/bibliography-enrichment.ts b/b/src/citations/bibliography-enrichment.ts
+index 1b1fac8..a3b4f82 100644
+--- a/a/src/citations/bibliography-enrichment.ts
++++ b/b/src/citations/bibliography-enrichment.ts
+@@ -1,6 +1,7 @@
+ import { normalizeDoi, crossrefQueryUrl, crossrefWorksUrl } from './verify-existence';
+ import type { CitationInput } from '../tools/citation';
+ import { normalize } from '../utils/helpers';
++import { zadaniPrijenos } from '../integration/ductura-adapteri';
+ 
+ export interface BibliographyEnrichmentInput {
+   id: string;
+@@ -44,10 +45,10 @@ export function buildDomesticCorpusPayload(inputs: BibliographyEnrichmentInput[]
+ export async function enrichWithDomesticCorpus(
+   endpoint: string,
+   inputs: BibliographyEnrichmentInput[],
+-  options: { consent: boolean; fetchImpl?: typeof fetch; signal?: AbortSignal } = { consent: false },
++  options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
+ ): Promise<BibliographyEnrichmentCandidate[]> {
+   if (!endpoint || options.consent !== true) return [];
+-  const fetchImpl = options.fetchImpl || globalThis.fetch;
++  const fetchImpl = options.fetchImpl || zadaniPrijenos('domaci-korpus');
+   if (!fetchImpl) return [];
+   try {
+     const response = await fetchImpl(endpoint, {
+@@ -75,9 +76,12 @@ function titleScore(left: string | undefined, right: string | undefined): number
+   const a = normalize(left), b = normalize(right);
+   if (!a || !b) return 0;
+   if (a === b) return 1;
+-  const words = new Set(a.split(/\s+/));
+-  const shared = b.split(/\s+/).filter((word) => words.has(word)).length;
+-  return shared / Math.max(words.size, b.split(/\s+/).length);
++  // normalize() brise razmake, pa se rijeci odvajaju PRIJE normalizacije (inace svaki ne-identican naslov dobije 0).
++  const tokens = (value: string | undefined) => String(value || '').split(/\s+/).map((word) => normalize(word)).filter(Boolean);
++  const words = new Set(tokens(left));
++  const other = tokens(right);
++  const shared = other.filter((word) => words.has(word)).length;
++  return shared / Math.max(words.size, other.length);
+ }
+ 
+ function crossrefFields(message: any): Partial<CitationInput> {
+@@ -114,7 +118,7 @@ export async function enrichWithCrossref(
+   options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
+ ): Promise<BibliographyEnrichmentCandidate[]> {
+   if (options.consent !== true) return [];
+-  const fetchImpl = options.fetchImpl || (globalThis.fetch as unknown as FetchImpl);
++  const fetchImpl = options.fetchImpl || (zadaniPrijenos('obogacivanje-crossref') as FetchImpl | null);
+   if (!fetchImpl) return [];
+   const out: BibliographyEnrichmentCandidate[] = [];
+   for (const input of inputs.slice(0, 60)) {
+diff --git a/a/src/citations/verify-existence.ts b/b/src/citations/verify-existence.ts
+index 02f5717..9d1147e 100644
+--- a/a/src/citations/verify-existence.ts
++++ b/b/src/citations/verify-existence.ts
+@@ -14,6 +14,7 @@
+  */
+ import { parseAuthors, type CitationInput } from '../tools/citation.ts';
+ import { normalize } from '../utils/helpers.ts';
++import { zadaniPrijenos } from '../integration/ductura-adapteri.ts';
+ 
+ export type ExistenceVerdict = 'found' | 'weak' | 'not-found' | 'not-indexed' | 'unchecked';
+ 
+@@ -238,7 +239,7 @@ export interface VerifyOptions {
+ /** Provjeri jednu referencu. DOI -> works/<doi> (200 found / 404 not-found); inace bibliografski upit.
+  *  Mrezna greska/abort -> 'unchecked' (nikad lazna sigurnost). */
+ export async function verifyReference(inp: Partial<CitationInput>, opts: VerifyOptions = {}): Promise<ExistenceResult> {
+-  const fetchImpl = opts.fetchImpl || (globalThis.fetch as unknown as FetchImpl);
++  const fetchImpl = opts.fetchImpl || (zadaniPrijenos('provjera-postojanja') as FetchImpl | null);
+   if (!fetchImpl) return { verdict: 'unchecked' };
+   const headers = { Accept: 'application/json' };
+ 
+diff --git a/a/src/history/revision-snapshot.ts b/b/src/history/revision-snapshot.ts
+index b20669e..876f6f2 100644
+--- a/a/src/history/revision-snapshot.ts
++++ b/b/src/history/revision-snapshot.ts
+@@ -101,13 +101,28 @@ export function storedRevisionFromResult(result: ResultLike, documentGroupId: st
+  */
+ export type LinkVerdict = 'same' | 'weak' | 'different';
+ 
++/** Naslovi poglavlja koje dijeli gotovo svaki rad (normalizirani kao u otisku); sami ne dokazuju isti rad. */
++const GENERIC_HEADINGS: ReadonlySet<string> = new Set([
++  'uvod', 'uvodnidio', 'zakljucak', 'zakljucci', 'zakljucnarazmatranja', 'rasprava', 'diskusija', 'literatura',
++  'popisliteature', 'izvori', 'sazetak', 'abstract', 'sadrzaj', 'metodologija', 'metode', 'rezultati', 'prilozi',
++  'teorijskiokvir', 'pregledliterature', 'zahvala', 'zahvale',
++]);
++
+ export function linkVerdict(previous: DocumentFingerprint, next: DocumentFingerprint): LinkVerdict {
+   if (fingerprintMatch(previous, next)) return 'same';
+   const sim = sequenceSimilarity(previous.headings, next.headings);
+   // Bez naslova i autora (LibreOffice i Google Docs izvoz cesto nemaju docProps), GOTOVO IDENTICAN skup od barem tri
+   // poglavlja je dovoljan dokaz istog rada: verzija nakon popravka oblikovanja ima ista poglavlja. Prag je namjerno
+   // visok (0,9), jer "Uvod, Rasprava, Zakljucak" dijele svi radovi, pa tri genericka naslova nisu dovoljna.
+-  if (sim >= 0.9 && Math.min(previous.headings.length, next.headings.length) >= 3) return 'same';
++  // Genericki naslovi (uvod, zakljucak, ...) nisu dokaz i ne ulaze u ovaj pogodak, a izricito razlicit naslov ili
++  // autor (oba poznata) ne smije se pregaziti sličnošću poglavlja: tada najviše može biti 'weak' (traži potvrdu).
++  const known = (a: string, b: string) => a.length > 0 && b.length > 0;
++  const contradictory = (known(previous.titleNorm, next.titleNorm) && previous.titleNorm !== next.titleNorm)
++    || (known(previous.authorNorm, next.authorNorm) && previous.authorNorm !== next.authorNorm);
++  const distinctivePrev = previous.headings.filter((h) => !GENERIC_HEADINGS.has(h));
++  const distinctiveNext = next.headings.filter((h) => !GENERIC_HEADINGS.has(h));
++  if (!contradictory && Math.min(distinctivePrev.length, distinctiveNext.length) >= 3
++    && sequenceSimilarity(distinctivePrev, distinctiveNext) >= 0.9) return 'same';
+   const sameAuthor = previous.authorNorm.length > 0 && previous.authorNorm === next.authorNorm;
+   if (sim >= 0.3 || sameAuthor) return 'weak';
+   return 'different';
+diff --git a/b/src/integration/ductura-adapteri.ts b/b/src/integration/ductura-adapteri.ts
+new file mode 100644
+index 0000000..bc49dfc
+--- /dev/null
++++ b/b/src/integration/ductura-adapteri.ts
+@@ -0,0 +1,63 @@
++/**
++ * Ductura: adapteri za ono sto Lekta u pregledniku radi izravno (mreza, analitika, pravopisni pogon).
++ *
++ * Ova datoteka NIJE iz Lekte: dodaje je PRILAGODBE.patch. Lektine datoteke koje bi same zvale mrezu
++ * (Crossref, domaci korpus, analitika alata) ili ucitavale Hunspell i rjecnik ovdje traze prijenos.
++ * Ductura ga postavlja pri pokretanju (packages/lekta/ductura/adapteri.ts) tako da svaki poziv ide
++ * kroz Ductura API sloj. Dok prijenos nije postavljen, Lektin kod radi kao Lekta bez mreze: provjera
++ * postojanja vraca 'unchecked', obogacivanje prazan popis, analitika nista ne salje (zadano iskljucena),
++ * a pravopisna provjera javlja da nije dostupna.
++ */
++
++/** Odgovor u obliku koji Lektin kod cita (ok, status, json). */
++export interface PrijenosOdgovor {
++  ok: boolean;
++  status: number;
++  json: () => Promise<any>;
++}
++
++/** Prijenos u obliku Lektina `fetchImpl` (URL Lektina odredista i opcije zahtjeva). */
++export type Prijenos = (url: string, init?: {
++  method?: string;
++  headers?: Record<string, string> | HeadersInit;
++  body?: string | null | BodyInit;
++  signal?: AbortSignal | null;
++  keepalive?: boolean;
++}) => Promise<PrijenosOdgovor>;
++
++/** Mjesta u Lekti koja salju mrezni zahtjev, svako sa svojim prijenosom. */
++export type PrijenosVrsta = 'provjera-postojanja' | 'obogacivanje-crossref' | 'domaci-korpus' | 'analitika-alata';
++
++/** Hunspell pogon i rjecnik za hrvatsku pravopisnu provjeru (isti modul i iste datoteke kao u Lekti). */
++export interface PravopisniPogon {
++  /** Modul s `loadModule` (u Lekti dinamicki uvoz hunspell-asm). */
++  ucitajHunspell: () => Promise<{ loadModule: () => Promise<any> }>;
++  /** Bajtovi hr_HR.aff. */
++  aff: () => Promise<Uint8Array>;
++  /** Bajtovi hr_HR.dic. */
++  dic: () => Promise<Uint8Array>;
++}
++
++const prijenosi = new Map<PrijenosVrsta, Prijenos>();
++let pravopis: PravopisniPogon | null = null;
++
++/** Postavi (ili s null ukloni) prijenos za jedno mjesto. */
++export function postaviPrijenos(vrsta: PrijenosVrsta, prijenos: Prijenos | null): void {
++  if (prijenos) prijenosi.set(vrsta, prijenos);
++  else prijenosi.delete(vrsta);
++}
++
++/** Postavljeni prijenos za mjesto, ili null (tada se nista ne salje). */
++export function zadaniPrijenos(vrsta: PrijenosVrsta): Prijenos | null {
++  return prijenosi.get(vrsta) ?? null;
++}
++
++/** Postavi (ili s null ukloni) pravopisni pogon. */
++export function postaviPravopisniPogon(pogon: PravopisniPogon | null): void {
++  pravopis = pogon;
++}
++
++/** Postavljeni pravopisni pogon, ili null. */
++export function zadaniPravopisniPogon(): PravopisniPogon | null {
++  return pravopis;
++}
+diff --git a/b/src/integration/katedra-capture.ts b/b/src/integration/katedra-capture.ts
+new file mode 100644
+index 0000000..a5bc71a
+--- /dev/null
++++ b/b/src/integration/katedra-capture.ts
+@@ -0,0 +1,10 @@
++/**
++ * Ductura: zamjena za Lektin src/integration/katedra-capture.ts (dodaje je PRILAGODBE.patch).
++ *
++ * U Lekti funkcija sprema rezultat samo kad je sesija usla iz Katedre (postoji Katedra projekt);
++ * za obicnog korisnika Lekte vraca false i ne radi nista. U Ducturi ulaza iz Katedre nema, pa je
++ * ishod uvijek onaj za obicnog korisnika: false, bez spremanja i bez mreznog predaje.
++ */
++export function captureKatedraHandoffCandidate(_result: any, _profile: any, _settings: any): boolean {
++  return false;
++}
+diff --git a/a/src/repair/submission-metadata-fixer.ts b/b/src/repair/submission-metadata-fixer.ts
+index 04b65af..81d334b 100644
+--- a/a/src/repair/submission-metadata-fixer.ts
++++ b/b/src/repair/submission-metadata-fixer.ts
+@@ -62,7 +62,8 @@ export function submissionMetadataFixer(parts: DocxXmlParts, params: SubmissionM
+       if (current === field.replacementText) continue;
+       return noOp(parts, 'stale-anchor');
+     }
+-    next = next.replace(pattern, '$1' + xmlEncode(field.replacementText) + '$3');
++    const encoded = xmlEncode(field.replacementText);
++    next = next.replace(pattern, (_all, open: string, _inner: string, close: string) => open + encoded + close);
+     changed = true;
+   }
+   if (!changed) return noOp(parts, 'already-ok');
+diff --git a/a/src/repair/workflow-controller.ts b/b/src/repair/workflow-controller.ts
+index 2c90ccb..61f4bcf 100644
+--- a/a/src/repair/workflow-controller.ts
++++ b/b/src/repair/workflow-controller.ts
+@@ -119,7 +119,15 @@ export class RepairWorkflowController<TRequest, TResult> {
+     }
+     if (this.isStale(runId, token)) return this.getState(); // zakasnjeli rezultat stare sesije: odbacen
+     this.go('verifying');
+-    const verified = await this.adapter.verify(result);
++    let verified: Awaited<ReturnType<RepairWorkflowAdapter<TRequest, TResult>['verify']>>;
++    try {
++      verified = await this.adapter.verify(result);
++    } catch (error) {
++      if (this.isStale(runId, token)) return this.getState();
++      this.state = { ...this.state, result, lastError: error instanceof Error ? error.message : String(error) };
++      this.go('failed');
++      return this.getState();
++    }
+     if (this.isStale(runId, token)) return this.getState();
+     if (verified.ok) {
+       this.state = { ...this.state, result };
+diff --git a/b/src/report/pricing.ts b/b/src/report/pricing.ts
+new file mode 100644
+index 0000000..a1d4baf
+--- /dev/null
++++ b/b/src/report/pricing.ts
+@@ -0,0 +1,20 @@
++/**
++ * Ductura: zamjena za Lektin src/report/pricing.ts (dodaje je PRILAGODBE.patch), bez cjenika i naplate.
++ *
++ * Analiza (report/work-type-estimate.ts) iz cjenika treba samo popis naplatnih vrsta rada i provjeru
++ * pripadnosti. Ovdje su iste vrste i ista provjera (`in` nad objektom s istim kljucevima, kao u Lekti),
++ * bez iznosa, prozora slota i natpisa cjenika.
++ */
++export type ReportWorkType = 'seminarski' | 'zavrsni' | 'diplomski' | 'specijalisticki' | 'doktorski';
++
++const VRSTE: Record<ReportWorkType, true> = {
++  seminarski: true,
++  zavrsni: true,
++  diplomski: true,
++  specijalisticki: true,
++  doktorski: true,
++};
++
++export function isReportWorkType(value: unknown): value is ReportWorkType {
++  return typeof value === 'string' && value in VRSTE;
++}
+diff --git a/a/src/tools/tool-analytics.ts b/b/src/tools/tool-analytics.ts
+index ad4e92d..b8b7066 100644
+--- a/a/src/tools/tool-analytics.ts
++++ b/b/src/tools/tool-analytics.ts
+@@ -12,6 +12,7 @@
+ // oznacenu CTA ili staru #analyzer poveznicu, delegirano).
+ 
+ import { DEPLOYMENT_CONFIG } from '../config/deployment';
++import { zadaniPrijenos } from '../integration/ductura-adapteri';
+ 
+ const CONSENT_KEY = 'lekta.analytics-consent.v1';
+ const PRODUCTION_KEY = 'lekta.production.v2.1';
+@@ -53,9 +54,11 @@ function consentGranted(): boolean {
+ /** Salje dogadjaj SAMO uz vec danu privolu (fail-closed, isto kao trackEvent u app.ts). */
+ export async function trackToolEvent(event: string): Promise<boolean> {
+   const endpoint = analyticsEndpoint();
+-  if (!endpoint || !consentGranted()) return false;
++  // Ductura: dogadjaj ide samo kroz postavljeni prijenos (zadano nijedan, analitika iskljucena).
++  const send = zadaniPrijenos('analitika-alata');
++  if (!endpoint || !consentGranted() || !send) return false;
+   try {
+-    await fetch(endpoint, {
++    await send(endpoint, {
+       method: 'POST',
+       headers: { 'Content-Type': 'application/json' },
+       body: JSON.stringify({ event, path: location.pathname || '/', timestamp: new Date().toISOString() }),
+@@ -94,6 +97,7 @@ function ensureBanner(): HTMLElement | null {
+ 
+ function renderBanner(): void {
+   if (!analyticsEndpoint()) return; // admin je eksplicitno ugasio analitiku
++  if (!zadaniPrijenos('analitika-alata')) return; // Ductura: bez prijenosa nema analitike ni pitanja o privoli
+   if (readJson(CONSENT_KEY)) return; // izbor je vec napravljen, bilo gdje na stranici
+   ensureBanner()?.classList.add('is-visible');
+ }
