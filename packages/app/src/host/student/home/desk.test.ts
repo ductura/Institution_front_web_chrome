@@ -49,7 +49,7 @@ describe("home desk: colour, search, filters, grouping", () => {
 
   it("keeps the links of the list: notice first, then the receipt, else the work", () => {
     expect(rowRoute({ id: "x y", kind: "obavijest" })).toBe("/zadatak/x%20y");
-    expect(rowRoute({ id: "a", kind: "predano" })).toBe("/rad/a");
+    expect(rowRoute({ id: "a", kind: "predano" })).toBe("/rad/a/predaja/potvrda");
     expect(rowRoute({ id: "a", kind: "rad" })).toBe("/rad/a");
     expect(rowRoute({ id: "a", kind: "zadatak" })).toBe("/rad/a");
   });
