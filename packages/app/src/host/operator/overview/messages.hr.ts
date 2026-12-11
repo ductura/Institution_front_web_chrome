@@ -1,28 +1,45 @@
-/** Interface text of the operator's monitoring panel (MI-POCETNA): a summary of three existing reads, ids and counts only. */
+/** Interface text of the operator's monitoring tiles (MI-POCETNA, OP-EKRAN-MJERILA): a summary of four existing reads, counts and shares only. */
 export const overviewMessages = {
   title: "Nadzor sustava",
   denied: "Za ovaj račun nije dostupno.",
   unavailable: "Trenutačno nije moguće učitati.",
+  none: "Nema podatka",
   health: {
     title: "Stanje sustava",
     ok: "Sve usluge su u redu.",
     notReady: "Poslužitelj nije spreman.",
     draining: "Poslužitelj se gasi.",
     problems: "Usluge koje nisu u redu: {count}.",
+    detail: "Usluge koje nisu u redu",
+    stateOk: "U redu",
+    stateProblems: "Poremećaj",
+    stateNotReady: "Poslužitelj nije spreman",
+    stateDraining: "Poslužitelj se gasi",
     link: "Stanje sustava",
+    open: "Otvori stanje sustava",
   },
   sessions: {
     title: "Aktivne sesije",
     total: "Ukupno aktivnih sesija: {count}.",
-    institutions: "Ustanova s aktivnom sesijom: {count}.",
+    institutions: "Ustanova s aktivnom sesijom: {count}",
     link: "Aktivne sesije",
+    open: "Otvori aktivne sesije",
   },
   events: {
     title: "Događaji u zadnja 24 sata",
     count: "Zabilježenih događaja: {count}.",
     countMore: "Zabilježenih događaja: najmanje {count}.",
+    atLeast: "{count}+",
+    last: "Zadnji u {time}",
     none: "Nema zabilježenih događaja.",
     link: "Događaji sustava",
+    open: "Otvori događaje sustava",
+  },
+  load: {
+    title: "Opterećenje procesora",
+    percent: "{count} %",
+    memory: "Memorija: {count} %",
+    open: "Otvori infrastrukturu",
   },
   /** The label the operator home's navigation has had since NF-O-STRANICE-PRAVA. */
   links: "Druge stranice mrežnog inženjera",

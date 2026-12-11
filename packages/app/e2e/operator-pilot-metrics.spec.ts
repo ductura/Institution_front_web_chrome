@@ -62,6 +62,16 @@ test("only the allowed aggregates are shown, a hidden one as hidden; axe at 1250
   await expect(table.getByRole("row", { name: /Predaje bez potvrde/ })).toContainText("Nije prikazano (manje od 5)");
   await expect(table.getByRole("row", { name: /medijan/ })).toContainText("3.000 ms");
   await expect(page.getByText("Prag je 5 zapisa.", { exact: false })).toBeVisible();
+  // OP-EKRAN-MJERILA: the same measures as tiles, a hidden one as hidden, and the top row leading to its pages.
+  await expect(page.getByRole("group", { name: "Zabilježene predaje" })).toHaveText("10");
+  await expect(page.getByRole("group", { name: "Predaje bez potvrde" })).toHaveText("SkrivenoManje od 5 zapisa");
+  await expect(page.getByRole("group", { name: "Vrijeme do potvrde (medijan)" })).toHaveText("3.000 ms");
+  const top = page.getByRole("region", { name: "Nadzor sustava" });
+  await expect(top.getByRole("group")).toHaveCount(4);
+  // This server answers none of the four reads: every tile says so itself and shows no number.
+  await expect(top.getByRole("group", { name: "Stanje sustava" })).toHaveText("Nema podatkaTrenutačno nije moguće učitati.");
+  await expect(top.getByRole("link", { name: "Otvori stanje sustava" })).toHaveAttribute("href", "/aplikacija/operater/stanje-sustava");
+  await expect(top.getByRole("link", { name: "Otvori infrastrukturu" })).toHaveAttribute("href", "/aplikacija/operater/infrastruktura");
   await expect(page.locator("main").getByRole("button")).toHaveCount(0);
   expect(seen.metrics).toBe(1);
   expect(await serious(page)).toEqual([]);

@@ -11,6 +11,8 @@ export const pilotMetricsMessages = {
   asOf: "Presjek podataka",
   hiddenNote: "Poslužitelj skriva male skupine i vrijednosti koje bi ih mogle otkriti. Prag je {minimum} zapisa.",
   hidden: "Nije prikazano (manje od {minimum})",
+  hiddenShort: "Skriveno",
+  hiddenDetail: "Manje od {minimum} zapisa",
   table: "Zbirna mjerila pilota",
   measure: "Mjerilo",
   value: "Vrijednost",

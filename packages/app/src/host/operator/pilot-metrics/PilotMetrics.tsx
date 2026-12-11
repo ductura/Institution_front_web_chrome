@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, StatTile, type DataTableColumn } from "@ductura/ui";
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
@@ -28,17 +28,26 @@ const columnsFor = (minimum: number): DataTableColumn<MeasureRow>[] => [
 function MetricsView({ data }: { data: PilotMetricsData }) {
   const rows = measuresOf(data);
   const columns = columnsFor(data.minimumGroup);
+  const minimum = String(data.minimumGroup);
   const visible = rows.filter((row): row is MeasureRow & { value: number } => !row.duration && row.value !== null);
   const max = Math.max(1, ...visible.map((row) => row.value));
   return (
-    <Card title={t.overview} level={2}>
-      <p>{t.asOf}: <time dateTime={data.asOf}>{date.format(new Date(data.asOf))}</time></p>
-      {rows.some((row) => row.value === null) && <p>{t.hiddenNote.replace("{minimum}", String(data.minimumGroup))}</p>}
-      <DataTable caption={t.table} columns={columns} rows={rows} rowKey={(row) => row.id} empty={t.noMeasures} />
-      {visible.length > 0 ? (
-        <section className={styles.chart} aria-hidden="true">
-          <h3>{t.chart}</h3>
-          <ul>
+    <>
+      <section className={styles.measures} aria-labelledby="pilot-measures">
+        <h2 id="pilot-measures">{t.overview}</h2>
+        <p className={styles.note}>{t.asOf}: <time dateTime={data.asOf}>{date.format(new Date(data.asOf))}</time></p>
+        {rows.some((row) => row.value === null) && <p className={styles.note}>{t.hiddenNote.replace("{minimum}", minimum)}</p>}
+        {/* No colour by state here: the thresholds are for shares, and these are counts with no agreed limit. */}
+        <div className={pageStyles.tiles}>
+          {rows.map((row) => (
+            <StatTile key={row.id} title={row.label} value={row.value === null ? t.hiddenShort : display(row, data.minimumGroup)}
+              detail={row.value === null ? t.hiddenDetail.replace("{minimum}", minimum) : undefined} />
+          ))}
+        </div>
+      </section>
+      <Card title={t.chart} level={2}>
+        {visible.length > 0 ? (
+          <ul className={styles.chart} aria-hidden="true">
             {visible.map((row) => (
               <li key={row.id}>
                 <span>{row.label}</span>
@@ -47,9 +56,10 @@ function MetricsView({ data }: { data: PilotMetricsData }) {
               </li>
             ))}
           </ul>
-        </section>
-      ) : <p>{t.noCounts}</p>}
-    </Card>
+        ) : <p>{t.noCounts}</p>}
+        <DataTable caption={t.table} columns={columns} rows={rows} rowKey={(row) => row.id} empty={t.noMeasures} />
+      </Card>
+    </>
   );
 }
 
