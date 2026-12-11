@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { ISSUER } from "./e2e/fixtures/issuer";
 import { BLOCK_SHELL_WORKER } from "./e2e/fixtures/shell-worker";
 
 // The host of the institution front on `next start` (#2028 c.6993786629 §1,
@@ -44,7 +45,7 @@ export default defineConfig({
     // In CI the step Build has built the app (with the same server URL), so
     // the server only starts it; locally the build stays in the command.
     command: ci ? start : `pnpm run build && ${start}`,
-    env: { INSTITUTION_SERVER_URL: institutionServer },
+    env: { INSTITUTION_SERVER_URL: institutionServer, OIDC_ISSUER: ISSUER },
     url: `http://127.0.0.1:${port}/aplikacija/`,
     reuseExistingServer: !ci,
   },
