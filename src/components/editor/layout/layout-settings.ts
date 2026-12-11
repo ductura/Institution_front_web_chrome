@@ -9,8 +9,13 @@ export const HEADER_HEIGHT = 48;
 export const TOOLS_HEIGHT = 44;
 export const SHEET_MAX_WIDTH = 820;
 
-/** Breakpoints in px, as in the prototype: the rail drawer, the panel drawer, one-column grids, phone. */
-export const BREAKPOINTS = { rail: 1250, panel: 1050, grid: 760, phone: 640 } as const;
+/**
+ * Breakpoints in px: the rail drawer, the panel drawer, one-column grids, phone. ED-STUD-LIST-VELICINA: the sheet is
+ * drawn at its true size (794 px, 12 pt = 16 px) or close to it, so the columns become drawers before they squeeze it.
+ * With the narrow columns (248 + 300 px) and the stage's padding, the sheet is about 612 px narrower than the window
+ * while both stand, and about 363 px narrower once the rail is a drawer: above 1410 and above 1160 it keeps 794 px.
+ */
+export const BREAKPOINTS = { rail: 1410, panel: 1160, grid: 760, phone: 640 } as const;
 
 export const RAIL_WIDTHS = { narrow: 248, medium: 288, wide: 340 } as const;
 export const PANEL_WIDTHS = { narrow: 300, medium: 340, wide: 400 } as const;
@@ -19,7 +24,8 @@ export type RailSize = keyof typeof RAIL_WIDTHS;
 export type PanelSize = keyof typeof PANEL_WIDTHS;
 export type LayoutSettings = { readonly rail: RailSize; readonly panel: PanelSize };
 
-export const DEFAULT_SETTINGS: LayoutSettings = { rail: "medium", panel: "medium" };
+/** ED-STUD-LIST-VELICINA: the narrow columns, so the sheet is the largest part of the screen. */
+export const DEFAULT_SETTINGS: LayoutSettings = { rail: "narrow", panel: "narrow" };
 export const STORAGE_KEY = "ductura.editor.layout";
 /**
  * ED-39: the event a width choice sends on the page (detail: the new

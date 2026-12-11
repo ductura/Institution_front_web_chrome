@@ -73,7 +73,8 @@
 .onlyNarrow, .onlyMid { display: none; }
 .norail .rail { display: none; }
 
-@media (min-width: 1051px) { .panel { width: var(--panel-w, 340px); } }
+/* The drawer breakpoints are layout-settings.ts BREAKPOINTS (rail 1410, panel 1160); CSS cannot read them, so they are repeated here. */
+@media (min-width: 1161px) { .panel { width: var(--panel-w, 300px); } }
 
 /* Prototip .ib (36 px, 44 px up to 640) u `header.top` (padding 0 14px, razmak 12): the ≡ and ▥ buttons are the first and last child of the
    row, but they are laid over the row's padding (absolute, centred), and the bar (`header`) carries the room for them as its own padding, so the
@@ -94,13 +95,13 @@
 }
 .top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 14px; }
 
-@media (max-width: 1250px) {
+@media (max-width: 1410px) {
   .onlyNarrow { display: grid; }
   .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 62px; }
   .rail { display: none; }
 }
 
-@media (max-width: 1050px) {
+@media (max-width: 1160px) {
   .onlyMid { display: grid; }
   .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 62px; }
   .panel { display: none; }

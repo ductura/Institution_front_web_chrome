@@ -60,7 +60,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
 
 /**
  * Header, tools, rail, sheet area, panel and status bar in the prototype's
- * measures (E§1). Rail and panel become drawers at 1250 and 1050 px; Esc and
+ * measures (E§1). Rail and panel become drawers at 1410 and 1160 px; Esc and
  * the scrim close them. Widths come from the writer's local choice.
  */
 export default function EditorShell({ header, tools = null, rail = null, panel = null, status, children, railLabel, panelLabel, closeLabel }: EditorShellProps) {
