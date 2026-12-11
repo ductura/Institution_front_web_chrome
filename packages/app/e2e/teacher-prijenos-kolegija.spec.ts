@@ -38,7 +38,7 @@ test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", as
   const link = page.getByRole("link", { name: "Prenesi zadatke u drugi kolegij" });
   await link.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp("/nastavnik/moji-kolegiji/" + courseId + "/prijenos$"));
+  await expect(page).toHaveURL(new RegExp("/nastavnik/moji-kolegiji/" + courseId + "/prijenos-zadataka$"));
   await expect(page.getByRole("heading", { name: "Prijenos zadataka" })).toBeVisible();
   const target = page.getByRole("combobox", { name: "Ciljni kolegij" });
   await expect(target.locator("option", { hasText: "Izvorni kolegij" })).toHaveCount(0);

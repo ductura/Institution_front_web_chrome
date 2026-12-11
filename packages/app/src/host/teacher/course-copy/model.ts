@@ -4,7 +4,7 @@ import { zagrebEpochMs, zagrebWall } from "@/lib/i18n/zagreb";
 export const DEFAULT_SHIFT_DAYS = 364;
 export const MAX_SHIFT_DAYS = 731;
 
-export const courseCopyPath = (courseId: string) => "/nastavnik/moji-kolegiji/" + encodeURIComponent(courseId) + "/prijenos";
+export const courseCopyPath = (courseId: string) => "/nastavnik/moji-kolegiji/" + encodeURIComponent(courseId) + "/prijenos-zadataka";
 export const newAssignmentPath = (assignmentId: string) => "/nastavnik/zadatak/" + encodeURIComponent(assignmentId) + "/uredi";
 
 export function targetsOf(courses: readonly TeacherCourse[], sourceId: string): TeacherCourse[] {

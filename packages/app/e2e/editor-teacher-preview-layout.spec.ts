@@ -31,7 +31,7 @@ async function open(page: Page, beforeSummary?: Promise<void>) {
   const body = canonicalizeJcs(doc);
   const etag = `"${createHash("sha256").update(body).digest("hex")}"`;
   await page.route("**/api/v1/live/**", (route) => route.fulfill({ contentType: "application/json", headers: { etag }, body }));
-  await page.goto(`/aplikacija${WORK.path}/nastavnik`);
+  await page.goto(`/aplikacija${WORK.path}/kako-vidi-nastavnik`);
 }
 
 for (const width of [1440, 400]) {

@@ -9,7 +9,18 @@ import nextConfig from "../../next.config";
 import type { SessionRole } from "../../../../src/client/api.ts";
 import { homeHref, navFor, type ShellRole } from "../../../../src/components/shell/nav.ts";
 import { BASE } from "../bases";
-import { internalRoute, NO_ACCESS, PAGES, pathMatches, resolve, signedInHome } from "../routes";
+import { internalRoute, NO_ACCESS, PAGES, parentOf, pathMatches, resolve, signedInHome } from "../routes";
+import { courseCopyPath, newAssignmentPath } from "./teacher/course-copy/model";
+import { courseRulesPath } from "./teacher/course-rules/model";
+import { aggregatePath } from "./teacher/course-aggregate/model";
+import { groupPath } from "./teacher/group-overview/model";
+import { rosterPath } from "./teacher/n04/model";
+import { coursePagePath, courseOverviewPath, taskPaths } from "./teacher/assignment-card/model";
+import { extensionPath } from "./teacher/n06/model";
+import { courseHref, noticeHref } from "./student/enrol/course-read";
+import { editorPath } from "./student/enrol/model";
+import { receiptPath } from "./student/submission/receipt/model";
+import { declarationPath, noticePath, workPath } from "./editor/assistant-rules/assistant-rules";
 import {
   ADDRESS_MOVES, ADMIN_HOME, addressRedirects, isOldAddress, movedAddress, SHARED_MOVES, sharedMovedAddress, STUDENT_HOME,
   TEACHER_HOME,
@@ -98,6 +109,8 @@ describe("old addresses (NAZ-ULOGE-ADRESE)", () => {
     expect(resolve("/nastavnik/zadatak/a1", "student")).toEqual({ kind: "redirect", to: STUDENT_HOME });
     expect(resolve("/nastavnik/zadatak/novi", "teacher")).toMatchObject({ kind: "page", page: { path: "/nastavnik/zadatak/novi" } });
     expect(resolve("/nastavnik/zadatak/a1", "teacher")).toMatchObject({ kind: "page", page: { path: "/nastavnik/zadatak/[assignmentId]" } });
+    // The teacher's notice does not become the way back of the assignment's own pages (merlin, uredi, predaje …).
+    expect(parentOf("/nastavnik/zadatak/a1/merlin", "teacher")?.path).toBe(TEACHER_HOME);
   });
 
   it("match only the whole address: an unknown old path stays not found, and a malformed one is no move", () => {
@@ -146,6 +159,18 @@ describe("new addresses (NAZ-ULOGE-ADRESE)", () => {
 });
 
 describe("links of the app (NAZ-ULOGE-ADRESE)", () => {
+  // The screens build some addresses by joining pieces; each built address must be a page of its own role.
+  it("built by the screens' path builders open as pages for their role", () => {
+    const opens = (href: string, role: ShellRole) => {
+      const path = href.split(/[?#]/, 1)[0] ?? "";
+      expect(resolve(path, role), `${href} for ${role}`).toMatchObject({ kind: "page" });
+    };
+    for (const href of [courseCopyPath("k1"), newAssignmentPath("a1"), courseRulesPath("k1"), aggregatePath("k1"), groupPath("k1", "G1"),
+      rosterPath("k1"), coursePagePath("k1"), courseOverviewPath("k1"), extensionPath("a1"), ...Object.values(taskPaths("a1"))]) opens(href, "teacher");
+    for (const href of [courseHref("k1"), noticeHref("a1"), editorPath("a1"), receiptPath("a1"), declarationPath("a1"), noticePath("a1"), workPath("a1")]) opens(href, "student");
+  });
+
+
   // The screens, the shell and the host write their links as quoted paths; none may be an old address any more.
   const root = join(import.meta.dirname, "../../../..");
   const DIRS = ["packages/app/src", "packages/app/app", "packages/ui/src", "src/components", "src/lib", "src/client"];

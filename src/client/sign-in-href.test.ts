@@ -17,7 +17,7 @@ async function wirePath(): Promise<string> {
     sent = String(input);
     return Promise.resolve(new Response(null, { status: 303, headers: { location: "/" } }));
   };
-  await createClient(ORIGIN, capture)("auth.login.get", { params: undefined, query: { returnTo: "/student/nastavi-pisati" }, body: undefined });
+  await createClient(ORIGIN, capture)("auth.login.get", { params: undefined, query: { returnTo: "/rad" }, body: undefined });
   return new URL(sent).pathname;
 }
 
@@ -30,7 +30,7 @@ const ATTACKS: readonly [string, unknown][] = [
   ["protocol-relative, backslash", "/\\zlo.test"],
   ["two backslashes", "\\\\zlo.test"],
   ["slash backslash slash", "/\\/zlo.test"],
-  ["backslash inside", "/student/nastavi-pisati\\zlo.test"],
+  ["backslash inside", "/rad\\zlo.test"],
   ["encoded slashes, not a path", "%2F%2Fzlo.test"],
   ["dot segment to //", "/.//zlo.test"],
   ["dot dot segment to //", "/a/..//zlo.test"],
@@ -41,13 +41,13 @@ const ATTACKS: readonly [string, unknown][] = [
   ["dot dot to /\\", "/a/../\\zlo.test"],
   ["tab", "/\tzlo.test"],
   ["line feed", "/\n/zlo.test"],
-  ["carriage return", "/student/nastavi-pisati\r\n"],
+  ["carriage return", "/rad\r\n"],
   ["NUL", "/\u0000"],
   ["lone surrogate", "/\ud800"],
   ["zero width space", "/​/zlo.test"],
   ["left-to-right mark", "/‎/zlo.test"],
-  ["right-to-left override", "/student/nastavi-pisati‮"],
-  ["line separator", "/student/nastavi-pisati "],
+  ["right-to-left override", "/rad‮"],
+  ["line separator", "/rad "],
   ["api route", "/api/auth/login"],
   ["api prefix", "/api"],
   ["api with query", "/api?x=1"],
@@ -63,33 +63,33 @@ const ATTACKS: readonly [string, unknown][] = [
   ["empty", ""],
   ["over 512", `/${"a".repeat(512)}`],
   ["over 512 in characters that expand", `/${"č".repeat(512)}`],
-  ["DEL", "/student/nastavi-pisati\u007f"],
+  ["DEL", "/rad\u007f"],
   ["Windows path", "C:\\Users\\rad"],
   ["Windows path after slash", "/C:\\Users"],
   ["undefined", undefined],
   ["null", null],
   ["number", 42],
-  ["array", ["/student/nastavi-pisati"]],
-  ["object", { path: "/student/nastavi-pisati" }],
-  ["object with toString", { toString: () => "/student/nastavi-pisati" }],
-  ["String object", new String("/student/nastavi-pisati")],
-  ["symbol", Symbol("/student/nastavi-pisati")],
+  ["array", ["/rad"]],
+  ["object", { path: "/rad" }],
+  ["object with toString", { toString: () => "/rad" }],
+  ["String object", new String("/rad")],
+  ["symbol", Symbol("/rad")],
 ];
 
 const KEPT: readonly [string, string, string][] = [
-  ["valid path", "/student/nastavi-pisati", "/student/nastavi-pisati"],
+  ["valid path", "/rad", "/rad"],
   ["root", "/", "/"],
-  ["path with query", "/student/nastavi-pisati?x=1", "/student/nastavi-pisati?x=1"],
+  ["path with query", "/rad?x=1", "/rad?x=1"],
   ["path with hash", "/kolegij/DEMO-101#upute", "/kolegij/DEMO-101#upute"],
-  ["path with query and hash", "/student/radni-prostor/%C5%A1kola?q=a%20b#x%20y", "/student/radni-prostor/%C5%A1kola?q=a%20b#x%20y"],
+  ["path with query and hash", "/rad/%C5%A1kola?q=a%20b#x%20y", "/rad/%C5%A1kola?q=a%20b#x%20y"],
   ["encoded slashes stay a path", "/%2F%2Fzlo.test", "/%2F%2Fzlo.test"],
   ["dot segment removed", "/a/../b", "/b"],
   ["only /api itself is refused", "/apis", "/apis"],
-  ["api deeper is a path", "/student/radni-prostor/api", "/student/radni-prostor/api"],
+  ["api deeper is a path", "/rad/api", "/rad/api"],
   ["exactly 512", `/${"a".repeat(511)}`, `/${"a".repeat(511)}`],
-  ["query with & and =", "/student/nastavi-pisati?a=1&b=2", "/student/nastavi-pisati?a=1&b=2"],
-  ["NBSP is percent-encoded", "/student/nastavi-pisati\u00a0x?q=\u00a0#\u00a0", "/rad%C2%A0x?q=%C2%A0#%C2%A0"],
-  ["space in query and hash", "/student/nastavi-pisati?q=a b#c d", "/student/nastavi-pisati?q=a%20b#c%20d"],
+  ["query with & and =", "/rad?a=1&b=2", "/rad?a=1&b=2"],
+  ["NBSP is percent-encoded", "/rad\u00a0x?q=\u00a0#\u00a0", "/rad%C2%A0x?q=%C2%A0#%C2%A0"],
+  ["space in query and hash", "/rad?q=a b#c d", "/rad?q=a%20b#c%20d"],
 ];
 
 /**
@@ -103,8 +103,8 @@ const EXPANDING: readonly [string, string][] = [
   ["exactly 512, č in path, query and hash", `/${"č".repeat(170)}?${"š".repeat(170)}#${"ž".repeat(169)}`],
   ["NBSP to the limit", `/${"\u00a0".repeat(511)}`],
   // The URL parser trims trailing spaces, so the query ends in a letter.
-  ["spaces to the limit", `/student/nastavi-pisati?q=${" ".repeat(504)}x`],
-  ["quotes and angle brackets to the limit", `/student/nastavi-pisati?q=${"\"<>".repeat(168)}`],
+  ["spaces to the limit", `/rad?q=${" ".repeat(504)}x`],
+  ["quotes and angle brackets to the limit", `/rad?q=${"\"<>".repeat(168)}`],
   ["one-, two- and three-byte UTF-8 to the limit", `/${"é€ ".repeat(170)}x`],
   ["astral characters", `/${"😀".repeat(255)}`],
   ["expansion with dot segments", `/a/../${"č".repeat(300)}`],

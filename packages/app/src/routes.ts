@@ -128,6 +128,8 @@ export type Page = {
    * none); `roles` is then not read. Every other account is refused (NO_ACCESS), not led home.
    */
   readonly accounts?: readonly SessionRole[];
+  /** NAZ-ULOGE-ADRESE: never the way back of the pages below it (parentOf), which keep their former parent. */
+  readonly notParent?: true;
 };
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
@@ -248,7 +250,7 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/rad/[id]/konzultacije", label: consultationMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   { path: "/nastavnik/zadatak/novi", label: t.teacher.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // After "novi", so that address stays the form: a bracketed segment matches any one.
-  { path: "/nastavnik/zadatak/[assignmentId]", label: t.student.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
+  { path: "/nastavnik/zadatak/[assignmentId]", label: t.student.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji", notParent: true },
   { path: "/nastavnik/zadatak/[assignmentId]/uredi", label: t.teacher.newVersion.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   { path: "/nastavnik/zadatak/[assignmentId]/rad/[documentId]/jezik", label: t.teacher.workLanguageException.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // HOST-T3: N-13 "Produljenje roka" (WEB-1113), reached from the overview page (N-17).
@@ -401,7 +403,7 @@ export function crumbsOf(page: Page, role: ShellRole | null): readonly string[] 
 export function parentOf(route: string, role: ShellRole | null): { path: string; page: Page } | null {
   const home = homeHref(role);
   if (route === home) return null;
-  const opens = (page: Page) => page.public !== true && page.accounts === undefined
+  const opens = (page: Page) => page.public !== true && page.accounts === undefined && page.notParent !== true
     && (page.roles.length === 0 || (role !== null && page.roles.includes(role)));
   const parts = route.split("/").filter(Boolean);
   for (let n = parts.length - 1; n > 0; n -= 1) {

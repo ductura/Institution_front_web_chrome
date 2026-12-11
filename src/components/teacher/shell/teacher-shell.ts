@@ -41,7 +41,7 @@ export function currentTeacherItem(pathname: string, items: readonly NavItem[] =
   }
   // NAZ-ULOGE-ADRESE: the home is /nastavnik/moji-kolegiji, no longer the parent of every teacher's page; a page of
   // the teacher's space under no item of its own still belongs to "Moji kolegiji", as before.
-  const space = homeHref("teacher").replace(/^(\/[^/]+).*$/, "$1");
-  if (best === undefined && (path === space || path.startsWith(`${space}/`))) best = items.find((item) => item.href === homeHref("teacher"));
+  const space = homeHref("teacher").split("/").slice(0, 2).join("/");
+  if (best === undefined && (path === space || path.startsWith(space + "/"))) best = items.find((item) => homeHref("teacher") === item.href);
   return best;
 }
