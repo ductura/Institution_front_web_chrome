@@ -153,6 +153,14 @@ describe("StatTile", () => {
     expect(view.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("leads to the page that explains the number, with a link that reads alone", () => {
+    const view = mount(<StatTile title="Aktivne sesije" value="3" link={{ href: "/aplikacija/operater/aktivne-sesije", label: "Otvori aktivne sesije" }} />);
+    const link = view.querySelector("a")!;
+    expect(link.textContent).toBe("Otvori aktivne sesije");
+    expect(link.getAttribute("href")).toBe("/aplikacija/operater/aktivne-sesije");
+    expect(view.querySelector('[role="group"]')!.contains(link)).toBe(false);
+  });
+
   it("is the number alone without a trend", async () => {
     const view = mount(<StatTile title="Rad bez prekida" value="3 d 4 h" />);
     expect(view.querySelector("svg")).toBeNull();
