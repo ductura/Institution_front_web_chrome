@@ -66,7 +66,11 @@ const sha = git(lekta, "rev-parse", "--verify", `${arg("--sha") ?? pin?.sha}^{co
   .trim();
 
 const list = git(lekta, "ls-tree", "-r", "--name-only", sha).toString().split("\n").filter(Boolean);
-const read = (p) => git(lekta, "show", `${sha}:${p}`);
+// Tekstualne datoteke se normaliziraju na LF (CI zabranjuje CRLF u indeksu); sadržaj je inače doslovan.
+const read = (p) => {
+  const buf = git(lekta, "show", `${sha}:${p}`);
+  return /\.(ts|json)$/.test(p) ? Buffer.from(buf.toString("utf8").replace(/\r\n/g, "\n")) : buf;
+};
 const inTree = new Set(list);
 // Prijelazna zatvorenost: čiste ovisnosti (src/**, tests/helpers/**, data/**) koje navedene
 // datoteke uvoze. Granica paketa: UI, integracije, auth, sesija, analitika i tajni podaci
