@@ -14,7 +14,7 @@ import { requestStructureRail } from "./structure-rail";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-let width = 1400;
+let width = 1440;
 beforeAll(() => {
   window.matchMedia = ((query: string) => {
     const max = Number(/max-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity);
@@ -63,7 +63,7 @@ it("keeps a header note in its own chrome row at a narrow width", () => {
 
 describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {
   it("has the sheet area the root layout's one skip link leads to, and no second link", () => {
-    width = 1400;
+    width = 1440;
     mount();
     expect(document.querySelector("main#sadrzaj")).not.toBeNull();
     expect(document.querySelector('a[href="#sadrzaj"]')).toBeNull();
@@ -72,7 +72,7 @@ describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {
 
 describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   it("Ctrl+\\ hides the rail and shows it again; the button says so and names its keys", () => {
-    width = 1400;
+    width = 1440;
     mount();
     expect(toggle().getAttribute("aria-keyshortcuts")).toBe("Control+\\ Meta+\\");
     expect(rail()).not.toBeNull();
@@ -85,7 +85,7 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   });
 
   it("a request to reveal a section shows the hidden rail, then repeats the request for the panel that mounts", async () => {
-    width = 1400;
+    width = 1440;
     mount();
     press({ key: "\\", code: "Backslash", ctrlKey: true });
     expect(rail()).toBeNull();
@@ -107,7 +107,7 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   });
 
   it("the palette's request does the same", () => {
-    width = 1400;
+    width = 1440;
     mount();
     act(() => requestStructureRail());
     expect(rail()).toBeNull();
@@ -116,7 +116,7 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   });
 
   it("in focus mode it leaves focus mode and shows the structure", () => {
-    width = 1400;
+    width = 1440;
     mount();
     press({ key: "\\", code: "Backslash", ctrlKey: true });
     expect(rail()).toBeNull();

@@ -31,7 +31,7 @@ export const institutionBrandingMessages = {
   loading: "Učitavam znak ustanove",
   denied: "Nemate ovlasti za znak ustanove ili nema prijave u ustanovu.",
   unavailable: "Znak ustanove trenutačno nije moguće učitati. Pokušajte ponovno.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   outcome: {
     saved: "Znak ustanove je spremljen na poslužitelju.",
     signedOut: "Prijava je istekla. Prijavite se ponovno pa spremite znak.",

@@ -1,7 +1,7 @@
 /* Daniel 9. 12.: a fact that is fine is light blue, one that is not is red; a mark and the word say it too, never the colour alone. */
 .tone {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
   font-weight: 600;
 }
@@ -17,3 +17,45 @@
 .line {
   margin: 0;
 }
+
+/* OP-EKRAN-STANJE: the parts of the system as small cards, as many side by side as the frame allows. */
+.parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--space-3, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1, 4px) var(--space-2, 8px);
+  padding: var(--space-3, 12px) var(--space-4, 16px);
+  border: 1px solid var(--rule-2);
+  border-radius: var(--radius-sm, 8px);
+}
+
+.part > svg { margin-block-start: 3px; }
+.partName { margin: 0; color: var(--ink); font-weight: 600; }
+.partState { margin: 0; color: var(--ink-3); font-size: 0.875rem; white-space: nowrap; }
+.part[data-status="down"] .partState { color: var(--ink); font-weight: 600; }
+.partNeeds { grid-column: 2 / -1; margin: 0; color: var(--ink-3); font-size: 0.875rem; }
+
+.data { margin-block-start: var(--space-4, 16px); }
+.data > summary {
+  display: inline-flex; align-items: center; gap: var(--space-2, 8px);
+  min-block-size: 44px; padding-inline: var(--space-2, 8px); margin-inline-start: calc(-1 * var(--space-2, 8px));
+  border-radius: var(--radius-sm, 6px); cursor: pointer; color: var(--ink-2, var(--ink)); list-style: none;
+}
+.data > summary::-webkit-details-marker { display: none; }
+.data > summary:hover { color: var(--ink); background: var(--hover, transparent); }
+.dataIcon { flex: none; transform: rotate(-90deg); transition: transform 150ms ease; }
+.data[open] .dataIcon { transform: none; }
+@media (prefers-reduced-motion: reduce) { .dataIcon { transition: none; } }
+.data > summary:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.data[open] > summary { margin-block-end: var(--space-3, 12px); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); }
+.checked { margin: 0; color: var(--ink-2, var(--ink)); font-size: var(--text-sm, 0.875rem); font-variant-numeric: tabular-nums; }

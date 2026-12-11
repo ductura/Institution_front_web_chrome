@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
-import { INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_SETTINGS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "../paths";
+import { INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_SETTINGS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "../paths";
 import { scopeOf } from "../sessions-live/read";
 import { operatorSettingsMessages } from "../settings/messages.hr";
 import { overviewMessages as t } from "./messages.hr";
@@ -21,7 +21,7 @@ type State = { kind: "loading" } | { kind: "ready"; overview: Overview };
  * sessions, events of the last 24 hours, load of the servers), each leading to the page that explains it, and a
  * navigation to the operator's other pages. Problem reports are not read: they are the faculty's page and the
  * server refuses the operator. It only reads; every tile has its own "denied" and "unavailable" state, so one
- * failed read never hides the others. It has no button of its own: the page's "Pokušaj ponovno" reads it again
+ * failed read never hides the others. It has no button of its own: the page's "Pokušajte ponovno" reads it again
  * (`attempt`).
  */
 export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
@@ -50,7 +50,6 @@ export function OverviewPanel({ attempt = 0 }: { attempt?: number }) {
       <nav className={styles.more} aria-label={t.links}>
         <ul>
           {link(SYSTEM_HEALTH, t.health.link)}
-          {link(SYSTEM_TOPOLOGY, t.topologyLink)}
           {link(LIVE_SESSIONS, t.sessions.link)}
           {link(SYSTEM_EVENTS, t.events.link)}
           {link(SECURITY_KEY, t.securityKey)}

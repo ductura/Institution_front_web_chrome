@@ -23,6 +23,7 @@ const serious = async (page: Page) =>
 test("očekivani par: inačice u tablici, bez upozorenja, axe bez nalaza", async ({ page }) => {
   await fakeServer(page, { status: "ok", state: "ok", apiVersion: "1.154.0", serverVersion: "1.154.0", minClientVersion: "0.1.0" });
   await page.goto("/aplikacija/operater/stanje-sustava");
+  await page.getByText(t.board.data, { exact: true }).click();
   await expect(page.getByText(t.webVersion, { exact: true })).toBeVisible();
   await expect(page.getByText("1.154.0", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(t.versionWarnings.clientTooOld)).toHaveCount(0);
