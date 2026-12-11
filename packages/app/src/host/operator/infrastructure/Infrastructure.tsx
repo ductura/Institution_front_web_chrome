@@ -50,36 +50,36 @@ function Board({ data }: { data: InfrastructureMetrics }) {
   return (
     <div className={styles.board}>
       <div className={styles.chart}>
-        <TimeChart title={t.cpuBusy} times={columns.times} series={[{ id: "cpu", label: t.cpu, values: columns.cpu }]}
+        <TimeChart level={2} title={t.cpuBusy} times={columns.times} series={[{ id: "cpu", label: t.cpu, values: columns.cpu }]}
           format={percent} formatTime={time} labels={chartLabels} ceiling={100} tone={cpuLevel} state={word(cpuLevel)} />
       </div>
       <div className={styles.chart}>
-        <TimeChart title={t.memory} times={columns.times} area format={bytesText} formatTime={time} labels={chartLabels}
+        <TimeChart level={2} title={t.memory} times={columns.times} area format={bytesText} formatTime={time} labels={chartLabels}
           series={[{ id: "used", label: t.memoryUsed, values: columns.memory }, { id: "resident", label: t.processMemory, values: columns.resident }]} />
       </div>
       <div className={styles.gauge}>
-        <Gauge title={t.cpu} percent={host?.cpuBusyPercent ?? null} none={t.none} tone={cpuLevel} state={cpuLevel && t.level[cpuLevel]}
+        <Gauge level={2} title={t.cpu} percent={host?.cpuBusyPercent ?? null} none={t.none} tone={cpuLevel} state={cpuLevel && t.level[cpuLevel]}
           display={host?.cpuBusyPercent == null ? t.none : percent(host.cpuBusyPercent)}
           detail={host?.cores == null ? undefined : t.cores.replace("{count}", String(host.coreLimit ?? host.cores))} />
       </div>
       <div className={styles.gauge}>
-        <Gauge title={t.memory} percent={memoryShare} none={t.none} tone={memoryLevel} state={memoryLevel && t.level[memoryLevel]} display={memoryShare === null ? t.none : percent(memoryShare)}
+        <Gauge level={2} title={t.memory} percent={memoryShare} none={t.none} tone={memoryLevel} state={memoryLevel && t.level[memoryLevel]} display={memoryShare === null ? t.none : percent(memoryShare)}
           detail={host?.memoryUsedBytes == null || ceiling === null ? undefined
             : t.ofTotal.replace("{used}", bytesText(host.memoryUsedBytes)).replace("{total}", bytesText(ceiling))} />
       </div>
       <div className={styles.stats}>
-        <StatTile title={t.uptime} value={durationText(data.process.uptimeSeconds)}
+        <StatTile level={2} title={t.uptime} value={durationText(data.process.uptimeSeconds)}
           detail={host?.uptimeSeconds == null ? undefined : t.hostUptime.replace("{value}", durationText(host.uptimeSeconds))} />
-        <StatTile title={t.servers} value={whole.format(data.cluster.serversReporting)} detail={t.serversDetail}
+        <StatTile level={2} title={t.servers} value={whole.format(data.cluster.serversReporting)} detail={t.serversDetail}
           tone={serversLevel} state={t.level[serversLevel]} />
       </div>
       <div className={styles.wide}>
-        <TimeChart title={t.loadOverTime} times={columns.times} area series={[{ id: "load1", label: t.load, values: columns.load }]}
+        <TimeChart level={2} title={t.loadOverTime} times={columns.times} area series={[{ id: "load1", label: t.load, values: columns.load }]}
           format={load} formatTime={time} labels={chartLabels} tone={loadLevel} state={word(loadLevel)}
           reference={host?.cores == null ? undefined : { value: host.coreLimit ?? host.cores, label: t.cores.replace("{count}", String(host.coreLimit ?? host.cores)) }} />
       </div>
       <div className={styles.side}>
-        <BarChart title={t.loadAverages} format={load} labels={barLabels} values
+        <BarChart level={2} title={t.loadAverages} format={load} labels={barLabels} values
           bars={[
             { id: "1", label: t.minutes.one, value: host?.load1 ?? null, tone: levelOfLoad(host?.load1, cores), state: word(levelOfLoad(host?.load1, cores)) },
             { id: "5", label: t.minutes.five, value: host?.load5 ?? null, tone: levelOfLoad(host?.load5, cores), state: word(levelOfLoad(host?.load5, cores)) },
@@ -87,7 +87,7 @@ function Board({ data }: { data: InfrastructureMetrics }) {
           ]} />
       </div>
       <div className={styles.full}>
-        <BarChart title={t.cpuBars} format={percent} labels={{ ...barLabels, item: t.table.item }} ceiling={100} names="ends" wide
+        <BarChart level={2} title={t.cpuBars} format={percent} labels={{ ...barLabels, item: t.table.item }} ceiling={100} names="ends" wide
           bars={cpuBars.map((value, index) => ({ id: String(index), label: time(columns.times[Math.min(columns.times.length - 1, index * perBar)] ?? 0), value, tone: levelOfShare(value), state: word(levelOfShare(value)) }))} />
       </div>
       <div className={styles.full}>
@@ -135,7 +135,7 @@ export function Infrastructure() {
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-screen="infrastructure">
       <PageFrame title={t.title} lede={t.lead}>
         <div className={styles.controls}>
-          <SegmentedControl label={t.range} value={range} slide onChange={(value) => setRange(value as InfrastructureRange)}
+          <SegmentedControl className={styles.range} label={t.range} value={range} slide onChange={(value) => setRange(value as InfrastructureRange)}
             options={RANGES.map((value) => ({ value, label: t.ranges[value] }))} />
           <Button onClick={() => setAttempt((n) => n + 1)}>{t.refresh}</Button>
           {view.kind === "ready" && (
