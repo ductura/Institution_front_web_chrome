@@ -27,11 +27,15 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ node, focus, edit, origins, pasteNow, sources }: {
+export function SheetBlock({ node, focus, edit, origins, pasteNow, sources, noteNumbers }: {
   node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
+  /** When given, a footnote is a raised number in the text (its words stand at the foot of the sheet), by child index. */
+  noteNumbers?: ReadonlyMap<number, number>;
 }) {
   const all = blockPieces(node.children.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
   const children = node.children.map((child, i) => {
+    const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
+    if (number !== undefined) return <sup key={i} data-atom="footnote" className={styles.noteRef}>{number}</sup>;
     // A citation, a footnote or a cross reference (v3) is shown, never left out (INT-23).
     if (child.type !== "text") return <span key={i} data-atom={child.type}>{atomLabel(child, sources)}</span>;
     const wrap = (inner: ReactNode): ReactNode => {
