@@ -87,15 +87,15 @@ export const ORDERS: readonly Order[] = ["rok", "kolegij"];
 /** P-4: a deadline within this many days (or already passed) is "Uskoro". */
 export const SOON_DAYS = 14;
 
-export type SectionKey = "uskoro" | "kasnije" | "predano";
+export type SectionKey = "prosao" | "uskoro" | "kasnije" | "predano";
 export type Section = { readonly key: SectionKey; readonly rows: readonly TaskRow[] };
 
 /**
- * P-4 (E-2d, E-2e): the list by deadline, nearest first, in "Uskoro" (up to
- * SOON_DAYS ahead, or already passed), "Kasnije" and "Predano" (submitted rows at
- * the bottom). Empty sections are left out; a stable sort keeps the read's order
- * for equal deadlines. Order "kolegij" is one section of the rows as read, so
- * the list is only reordered when the student does not ask for the old order.
+ * P-4 (E-2d, E-2e): the list by deadline, nearest first, in "Rok prošao" (DIZ-ROK-PROSAO: open work whose
+ * deadline has passed, a group of its own the desk folds), "Uskoro" (up to SOON_DAYS ahead), "Kasnije" and
+ * "Predano" (submitted rows at the bottom). Empty sections are left out; a stable sort keeps the read's order
+ * for equal deadlines. Order "kolegij" is one section of the rows as read, so the list is only reordered
+ * when the student does not ask for the old order.
  */
 export function sections(rows: readonly TaskRow[], now: number, order: Order = "rok"): Section[] {
   if (order === "kolegij") return rows.length === 0 ? [] : [{ key: "uskoro", rows }];
@@ -103,7 +103,8 @@ export function sections(rows: readonly TaskRow[], now: number, order: Order = "
   const open = rows.filter((row) => row.kind !== "predano").sort(byDue);
   const horizon = now + SOON_DAYS * 86_400_000;
   const groups: Section[] = [
-    { key: "uskoro", rows: open.filter((row) => dueTime(row) <= horizon) },
+    { key: "prosao", rows: open.filter((row) => dueTime(row) < now) },
+    { key: "uskoro", rows: open.filter((row) => dueTime(row) >= now && dueTime(row) <= horizon) },
     { key: "kasnije", rows: open.filter((row) => dueTime(row) > horizon) },
     { key: "predano", rows: rows.filter((row) => row.kind === "predano").sort(byDue) },
   ];

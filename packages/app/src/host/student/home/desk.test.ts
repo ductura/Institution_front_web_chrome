@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COURSE_SLOTS, counts, courseSlot, courseStats, groupByCourse, inWeek, matchesFilter, matchesQuery, urgency } from "./desk";
+import { COURSE_SLOTS, counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, matchesQuery, urgency } from "./desk";
 import { rowRoute, type TaskRow } from "./model";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
@@ -35,13 +35,31 @@ describe("home desk: colour, search, filters, grouping", () => {
       row({ id: "4", dueAt: "2026-11-21T10:00:00Z", kind: "predano" }),
       row({ id: "5", dueAt: "nije datum" }),
     ];
-    expect(counts(rows, NOW)).toEqual({ all: 5, week: 1, submitted: 1 });
+    expect(counts(rows, NOW)).toEqual({ all: 5, week: 1, late: 1, submitted: 1 });
     expect(inWeek(rows[0]!, NOW)).toBe(true);
     expect(inWeek(rows[2]!, NOW)).toBe(false);
     expect(inWeek(rows[3]!, NOW)).toBe(false);
     expect(inWeek(rows[4]!, NOW)).toBe(false);
     expect(rows.filter((r) => matchesFilter(r, "submitted", NOW)).map((r) => r.id)).toEqual(["4"]);
     expect(rows.filter((r) => matchesFilter(r, "all", NOW))).toHaveLength(5);
+  });
+
+  it("Rok prošao is open work whose deadline has passed, not submitted work and not a broken date (DIZ-ROK-PROSAO)", () => {
+    const rows = [
+      row({ id: "1", dueAt: "2026-11-01T10:00:00Z" }),
+      row({ id: "2", dueAt: "2026-11-01T10:00:00Z", kind: "predano" }),
+      row({ id: "3", dueAt: "nije datum" }),
+      row({ id: "4", dueAt: "2026-11-20T10:00:00Z" }),
+      row({ id: "5", dueAt: "2026-11-01T10:00:00Z", kind: "obavijest" }),
+    ];
+    expect(isLate(rows[0]!, NOW)).toBe(true);
+    expect(isLate(rows[1]!, NOW)).toBe(false);
+    expect(isLate(rows[2]!, NOW)).toBe(false);
+    // A deadline at this very moment has not passed yet: it is this week.
+    expect(isLate(rows[3]!, NOW)).toBe(false);
+    expect(inWeek(rows[3]!, NOW)).toBe(true);
+    expect(rows.filter((r) => matchesFilter(r, "late", NOW)).map((r) => r.id)).toEqual(["1", "5"]);
+    expect(counts(rows, NOW).late).toBe(2);
   });
 
   it("groups by course in first-appearance order and keeps the row order", () => {

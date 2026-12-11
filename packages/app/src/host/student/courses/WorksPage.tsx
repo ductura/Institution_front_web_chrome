@@ -4,7 +4,7 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
-import { Button, PageState, SearchField, Select, TaskCardList } from "@ductura/ui";
+import { Button, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -12,7 +12,7 @@ import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-v
 
 import { useHost } from "../../context";
 import { coursesText as t } from "./messages.hr";
-import { effectiveDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type StateFilter } from "./model";
+import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
 import { readCourses, type CoursesCall } from "./read";
 import { courseSlot } from "../home/desk";
@@ -48,12 +48,40 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const items = ready ? worksOf(read.courses, read.states) : [];
   const extensions = useExtensions(read);
   const kindOf = (item: (typeof items)[number]) => rowKind(item.noticeFirst, item.state);
+  const now = new Date();
+  const pastDue = (item: (typeof items)[number]) => isPastDue(kindOf(item), effectiveDue(item.dueAt, item.extendedDueAt), now.getTime());
   const narrowed = filterWorks(items, filter);
-  const shown = narrowed.filter((item) => matchesState(kindOf(item), stateFilter));
+  const shown = narrowed.filter((item) => matchesState(kindOf(item), stateFilter, pastDue(item)));
+  // DIZ-ROK-PROSAO: the work whose deadline has passed is a group of its own that folds, unless it is the view asked for
+  // or there is nothing else to show (a closed fold alone would hide everything).
+  const fold = stateFilter !== "prosao" && shown.some((item) => !pastDue(item));
+  const current = fold ? shown.filter((item) => !pastDue(item)) : shown;
+  const late = fold ? shown.filter(pastDue) : [];
   const filtered = filter.q !== "" || filter.year !== "" || stateFilter !== "sve";
   const years = yearsOf(items);
   if (filter.year !== "" && !years.includes(filter.year)) years.push(filter.year);
-  const now = new Date();
+  const card = (item: (typeof items)[number]) => {
+    const kind = kindOf(item);
+    const submitted = read !== null && read.kind === "ready" ? read.submitted?.get(item.assignmentId) ?? null : null;
+    const due = effectiveDue(item.dueAt, item.extendedDueAt);
+    const text = kind === "submitted" ? submittedLine(submitted, whenHr) : kind === "notice" ? STATE_TEXT.notice
+      : item.state === null || item.state === "submitted" ? null : STATE_TEXT[item.state];
+    const course = (
+      <>
+        <span>{item.courseName}</span>
+        {item.academicYear === "" ? null : <span>{yearLabel(item.academicYear)}</span>}
+      </>
+    );
+    const a = { id: item.assignmentId, title: item.title, dueAt: item.dueAt, extendedDueAt: item.extendedDueAt, noticeFirst: item.noticeFirst };
+    const line = (
+      <>
+        {text === null ? null : <span>{text}</span>}
+        {kind === "submitted" || whenHr(due) === "" ? null : <span>{`Rok ${whenHr(due)}`}</span>}
+      </>
+    );
+    return <TaskItem key={item.assignmentId} a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
+      extension={extensions.get(item.assignmentId) ?? null} />;
+  };
   return (
     <Frame title={w.title} lede={w.lede}>
       <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
@@ -73,30 +101,14 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
             {filtered ? <a className={own.reset} href={here}>{w.reset}</a> : null}
           </form>
           {shown.length === 0 ? <p className={own.noMatch} role="status">{w.noMatch}</p> : (
-            <TaskCardList label={w.list}>
-              {shown.map((item) => {
-                const kind = kindOf(item);
-                const submitted = read.kind === "ready" ? read.submitted?.get(item.assignmentId) ?? null : null;
-                const due = effectiveDue(item.dueAt, item.extendedDueAt);
-                const text = kind === "submitted" ? submittedLine(submitted, whenHr) : kind === "notice" ? STATE_TEXT.notice
-                  : item.state === null || item.state === "submitted" ? null : STATE_TEXT[item.state];
-                const course = (
-                  <>
-                    <span>{item.courseName}</span>
-                    {item.academicYear === "" ? null : <span>{yearLabel(item.academicYear)}</span>}
-                  </>
-                );
-                const a = { id: item.assignmentId, title: item.title, dueAt: item.dueAt, extendedDueAt: item.extendedDueAt, noticeFirst: item.noticeFirst };
-                const line = (
-                  <>
-                    {text === null ? null : <span>{text}</span>}
-                    {kind === "submitted" || whenHr(due) === "" ? null : <span>{`Rok ${whenHr(due)}`}</span>}
-                  </>
-                );
-                return <TaskItem key={item.assignmentId} a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
-                  extension={extensions.get(item.assignmentId) ?? null} />;
-              })}
-            </TaskCardList>
+            <>
+              {current.length === 0 ? null : <TaskCardList label={w.list}>{current.map(card)}</TaskCardList>}
+              {late.length === 0 ? null : (
+                <Details className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
+                  <TaskCardList label={t.filterStates.prosao}>{late.map(card)}</TaskCardList>
+                </Details>
+              )}
+            </>
           )}
         </>
       ) : null}

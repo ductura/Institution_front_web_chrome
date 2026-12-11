@@ -106,6 +106,13 @@
 .ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); }
 .gshare { font-size: var(--fs-sm); color: var(--ink-2); }
 .group[data-slot] .ghead { color: var(--kc); }
+/* DIZ-ROK-PROSAO: the folding group says it folds with a chevron that turns; the summary is the whole head. */
+.fold > summary { cursor: pointer; list-style: none; border-radius: 8px; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ""; inline-size: 7px; block-size: 7px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform 0.2s var(--ease); }
+.fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { .fold > summary::before { transition: none; } }
 .gcount { display: inline-grid; place-items: center; min-inline-size: 20px; block-size: 18px; padding: 0 6px; border-radius: 9px; background: color-mix(in srgb, var(--ink) 7%, transparent); font-size: var(--fs-sm); font-weight: 400; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .dot { inline-size: 9px; block-size: 9px; border-radius: 50%; background: var(--kc); flex: none; }
 
