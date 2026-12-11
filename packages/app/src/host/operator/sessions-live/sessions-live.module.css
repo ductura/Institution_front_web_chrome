@@ -1,37 +1,95 @@
-.counts {
+/* OP-EKRAN-SESIJE: the role capsule and the institution choice in one row; on a narrow frame they stack. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3, 12px) var(--space-4, 16px);
+  margin-block-end: var(--space-3, 12px);
+}
+
+.filters > :last-child:not(.capsule) {
+  flex: 1 1 14rem;
+  max-inline-size: 22rem;
+}
+
+/* The capsule keeps its pill shape; a row longer than the frame scrolls sideways instead of breaking. */
+.capsule {
+  max-inline-size: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+/* Sessions by role: name, a level bar from a common start, the number; one colour, because the bars are one measure. */
+.bars {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-2, 8px);
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.counts > div {
+.bar {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--well);
+  grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: var(--space-3, 12px);
+  min-block-size: 28px;
 }
 
-.counts dt {
-  margin: 0;
+.barName { color: var(--ink-2, var(--ink)); font-size: var(--text-sm, 0.875rem); }
+
+.track {
+  block-size: 12px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  overflow: hidden;
 }
 
-.counts dd {
+.fill {
+  display: block;
+  block-size: 100%;
+  min-inline-size: 4px;
+  border-radius: 4px;
+  background: var(--role-fill);
+}
+
+/*
+ * One colour per role, fixed to the role (never to its rank), so a bar keeps its colour as counts change.
+ * Six categorical hues in this order pass the adjacent-pair colour-vision and normal-vision checks in both
+ * themes. Every bar also carries its role name and number in text, so colour is never the only cue; the
+ * light steps sit under 3:1 on white for four hues, which that text relieves.
+ */
+.fill[data-role="institution_admin"] { --role-fill: #338ced; }
+.fill[data-role="network_engineer"] { --role-fill: #e76624; }
+.fill[data-role="mentor"] { --role-fill: #00a888; }
+.fill[data-role="teacher"] { --role-fill: #9887ef; }
+.fill[data-role="student"] { --role-fill: #d28e05; }
+.fill[data-role="none"] { --role-fill: #e24d8b; }
+
+:global(:root[data-theme="light"]) .fill[data-role="institution_admin"] { --role-fill: #257de0; }
+:global(:root[data-theme="light"]) .fill[data-role="network_engineer"] { --role-fill: #f47230; }
+:global(:root[data-theme="light"]) .fill[data-role="mentor"] { --role-fill: #00b894; }
+:global(:root[data-theme="light"]) .fill[data-role="teacher"] { --role-fill: #6a4ce2; }
+:global(:root[data-theme="light"]) .fill[data-role="student"] { --role-fill: #f2a600; }
+:global(:root[data-theme="light"]) .fill[data-role="none"] { --role-fill: #ee7fac; }
+
+.barValue {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.muted {
   margin: 0;
-  font-size: 1.5rem;
+  color: var(--ink-3);
+  font-size: var(--text-sm, 0.875rem);
   font-variant-numeric: tabular-nums;
 }
 
-.toolbar {
+.actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.75rem 1rem;
-}
-
-.filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 0.75rem 1rem;
+  align-items: center;
+  gap: var(--space-3, 12px);
 }
