@@ -23,6 +23,7 @@ import { coursesText, coursePageText as t } from "./messages.hr";
 import { AnnouncementList } from "./AnnouncementList";
 import RequestPanel from "./extension-request/RequestPanel";
 import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
+import { Syllabus } from "./syllabus/Syllabus";
 import { daysUntil, isNearDays, yearLabel } from "./model";
 import own from "./courses.module.css";
 import page from "./coursePage.module.css";
@@ -271,6 +272,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
           <AnnouncementList role="student" courseId={courseId} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} />
           <WeeklyPlan courseId={courseId} role="student" />
+          <Syllabus courseId={courseId} />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}
           <Reading literature={literature} links={ready.course.links} />
         </>
