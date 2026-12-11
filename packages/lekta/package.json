@@ -1,0 +1,33 @@
+{
+  "name": "@ductura/lekta",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lektina čista logika (parser, analiza, provjere, alati, citati, naslovnice, povijest, popravak) pribijena s fiksnog Lektina commita; vidi LEKTA-PIN.json i README.md",
+  "type": "module",
+  "exports": {
+    "./docx/parser": "./src/docx/parser.ts",
+    "./profiles/compose-profile": "./src/profiles/compose-profile.ts",
+    "./mentor/comment-tasks": "./src/mentor/comment-tasks.ts",
+    "./analysis/*": "./src/analysis/*.ts",
+    "./audits/*": "./src/audits/*.ts",
+    "./tools/*": "./src/tools/*.ts",
+    "./citations/*": "./src/citations/*.ts",
+    "./title-pages/*": "./src/title-pages/*.ts",
+    "./history/*": "./src/history/*.ts",
+    "./repair/*": "./src/repair/*.ts"
+  },
+  "scripts": {
+    "sinkron": "node ../../scripts/lekta-sinkron.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "0.9.12"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "fast-check": "4.11.0",
+    "happy-dom": "21.0.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

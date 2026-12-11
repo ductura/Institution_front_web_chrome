@@ -1,0 +1,4608 @@
+{
+  "generatedAt": "2026-06-30",
+  "source": "seed-law-drafts (Faza C); staging od Faze C.5",
+  "note": "Staging nacrti pravnih profila. Svi su status draft/advisory i scored:false dok ih covjek ne verificira kroz verifikacijsku konzolu. Promocija u profil ide tek nakon verifikacije.",
+  "profiles": {
+    "pravo-integrirani-diplomski": [
+      {
+        "ruleId": "pravo-integrirani-diplomski--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) velicina fonta: 12",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) prored: 1,5 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--margins",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--citation-style",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-fusnote",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 5. Navodenje bibliografskih podataka (citiranje)",
+        "quote": "Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "declaration",
+            "label": "izjava o izvornosti",
+            "terms": [
+              "izjava o izvornosti",
+              "izjava autora o izvornosti"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadrzaj",
+              "contents",
+              "table of contents"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod",
+              "introduction"
+            ]
+          },
+          {
+            "key": "body",
+            "label": "središnji dio",
+            "terms": [
+              "sredisnji dio",
+              "razrada",
+              "poglavlje",
+              "glava",
+              "chapter"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zakljucak",
+              "conclusion"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "izvori i literatura / bibliografija",
+            "terms": [
+              "izvori i literatura",
+              "popis izvora i literature",
+              "popis literature",
+              "bibliografija",
+              "literatura",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4 (obvezni dijelovi rada) i odjeljak 2 (sadrzaj)",
+        "quote": "Rad mora imati uvodni dio, sredisnji dio (s vise poglavlja i/ili potpoglavlja) te zakljucni dio. Na kraju rada treba biti popis koristenih izvora i literature (bibliografija). Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "note": "Strukturni dijelovi (sadrzaj/uvod/sredisnji/zakljucak/literatura) iz Uputa; izjava o izvornosti iz snapshotirane stranice studijskog programa (additionalSources). Kompozitno pravilo.",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "additionalSources": [
+          {
+            "sourceId": "pravo-studij-integrirani-pravo",
+            "sourcePage": "odjeljak o postupku prijave/obrane rada, pod 'Izjava o izvornosti' (sastavni dio rada)",
+            "quote": "Diplomski rad na pocetku mora sadrzavati izjavu autora o izvornosti. Unutar diplomskog/zavrsnog rada u pdf-u Student potpisuje Izjavu o izvornosti koja je sastavni dio diplomskog/zavrsnog rada.",
+            "covers": "izjava o izvornosti (declaration)",
+            "verifiedHash": "e3278f20d2e88136eaaae5a160d32723abde6e81845c3503cb8450cee9d361a8"
+          }
+        ]
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 2. Sadrzaj",
+        "quote": "Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Stranice rada trebaju biti numerirane, odnosno na svakoj stranici (osim naslovnice) treba biti automatski umetnut broj stranice.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) velicina fonta: 10",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) prored: 1 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "mechanical",
+        "checkId": "heading-rules",
+        "value": {
+          "size": 12,
+          "align": "left",
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": true,
+          "maxLevel": 3,
+          "levels": {
+            "1": {
+              "uppercase": true
+            },
+            "2": {
+              "bold": true
+            },
+            "3": {
+              "bold": true,
+              "italic": true
+            }
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 3. Naslovi",
+        "quote": "naslov 1. razine: font 12, TISKANA SLOVA; naslov 2. razine: font 12, podebljano (bold); naslov 3. razine: font 12, podebljano i kurzivirano (bold i italik). Naslovi se poravnavaju slijeva (left aligned).",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--page-count",
+        "checkId": "page-count",
+        "value": {
+          "target": 30
+        },
+        "category": "scope",
+        "label": "Opseg (broj stranica)",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje glavnog teksta",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) poravnanje s obiju strana (justified)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-integrirani-diplomski--legal-footnote-repair-rules",
+        "checkId": "legal-footnote-repair-rules",
+        "value": {
+          "mode": "legal-notes",
+          "marker": {
+            "convertManualNumbers": true
+          },
+          "firstCitation": {
+            "requireFullCitation": true,
+            "standardize": true
+          },
+          "repeatedCitation": {
+            "ibidPolicy": "immediate-previous"
+          }
+        },
+        "category": "citation",
+        "label": "Oblik pravnih fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "str. 1 (uvod: upute su preporuka, mentor ima prvenstvo), str. 5 (odjeljak 5. i 6.1.), str. 10-11 (6.2. op. cit. i ibid.)",
+        "quote": "Ako student/ica nije dobio/la drugacije upute od mentora, ove upute se preporucuju koristiti za oblikovanje i uredjenje teksta i navodjenje izvora. (...) Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane. Biljeske se ubacuju automatski preko izbornika Reference (References) i opcije Umetni fusnotu (Insert footnote). (...) Ako se biljeske koje slijede jedna iza druge odnose na isto djelo, rabi se oznaka ibid.",
+        "status": "ai-confirmed",
+        "confirmedVia": "ai-source-read",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "fixerId": "legal-footnote-repair-fixer",
+        "scored": false
+      }
+    ],
+    "pravo-javna-uprava-prijediplomski": [
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) velicina fonta: 12",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) prored: 1,5 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--margins",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--citation-style",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-fusnote",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 5. Navodenje bibliografskih podataka (citiranje)",
+        "quote": "Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "declaration",
+            "label": "izjava o izvornosti",
+            "terms": [
+              "izjava o izvornosti",
+              "izjava autora o izvornosti"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadrzaj",
+              "contents",
+              "table of contents"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod",
+              "introduction"
+            ]
+          },
+          {
+            "key": "body",
+            "label": "središnji dio",
+            "terms": [
+              "sredisnji dio",
+              "razrada",
+              "poglavlje",
+              "glava",
+              "chapter"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zakljucak",
+              "conclusion"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "izvori i literatura / bibliografija",
+            "terms": [
+              "izvori i literatura",
+              "popis izvora i literature",
+              "popis literature",
+              "bibliografija",
+              "literatura",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4 (obvezni dijelovi rada) i odjeljak 2 (sadrzaj)",
+        "quote": "Rad mora imati uvodni dio, sredisnji dio (s vise poglavlja i/ili potpoglavlja) te zakljucni dio. Na kraju rada treba biti popis koristenih izvora i literature (bibliografija). Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "note": "Strukturni dijelovi (sadrzaj/uvod/sredisnji/zakljucak/literatura) iz Uputa; izjava o izvornosti iz snapshotirane stranice studijskog programa (additionalSources). Kompozitno pravilo.",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "additionalSources": [
+          {
+            "sourceId": "pravo-studij-javna-uprava-prijediplomski",
+            "sourcePage": "odjeljak o postupku prijave/obrane rada, pod 'Izjava o izvornosti' (sastavni dio rada)",
+            "quote": "Unutar diplomskog/zavrsnog rada u pdf-u Student potpisuje Izjavu o izvornosti koja je sastavni dio diplomskog/zavrsnog rada.",
+            "covers": "izjava o izvornosti (declaration)",
+            "verifiedHash": "a245e189b28ac9da87ec2c95d419dd9ed6432db86bd9e325902d893a427b6e90"
+          }
+        ]
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 2. Sadrzaj",
+        "quote": "Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Stranice rada trebaju biti numerirane, odnosno na svakoj stranici (osim naslovnice) treba biti automatski umetnut broj stranice.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) velicina fonta: 10",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) prored: 1 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "mechanical",
+        "checkId": "heading-rules",
+        "value": {
+          "size": 12,
+          "align": "left",
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": true,
+          "maxLevel": 3,
+          "levels": {
+            "1": {
+              "uppercase": true
+            },
+            "2": {
+              "bold": true
+            },
+            "3": {
+              "bold": true,
+              "italic": true
+            }
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 3. Naslovi",
+        "quote": "naslov 1. razine: font 12, TISKANA SLOVA; naslov 2. razine: font 12, podebljano (bold); naslov 3. razine: font 12, podebljano i kurzivirano (bold i italik). Naslovi se poravnavaju slijeva (left aligned).",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje glavnog teksta",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) poravnanje s obiju strana (justified)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-prijediplomski--legal-footnote-repair-rules",
+        "checkId": "legal-footnote-repair-rules",
+        "value": {
+          "mode": "legal-notes",
+          "marker": {
+            "convertManualNumbers": true
+          },
+          "firstCitation": {
+            "requireFullCitation": true,
+            "standardize": true
+          },
+          "repeatedCitation": {
+            "ibidPolicy": "immediate-previous"
+          }
+        },
+        "category": "citation",
+        "label": "Oblik pravnih fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "str. 1 (uvod: upute su preporuka, mentor ima prvenstvo), str. 5 (odjeljak 5. i 6.1.), str. 10-11 (6.2. op. cit. i ibid.)",
+        "quote": "Ako student/ica nije dobio/la drugacije upute od mentora, ove upute se preporucuju koristiti za oblikovanje i uredjenje teksta i navodjenje izvora. (...) Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane. Biljeske se ubacuju automatski preko izbornika Reference (References) i opcije Umetni fusnotu (Insert footnote). (...) Ako se biljeske koje slijede jedna iza druge odnose na isto djelo, rabi se oznaka ibid.",
+        "status": "ai-confirmed",
+        "confirmedVia": "ai-source-read",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "fixerId": "legal-footnote-repair-fixer",
+        "scored": false
+      }
+    ],
+    "pravo-javna-uprava-diplomski": [
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) velicina fonta: 12",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) prored: 1,5 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--margins",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--citation-style",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-fusnote",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 5. Navodenje bibliografskih podataka (citiranje)",
+        "quote": "Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "declaration",
+            "label": "izjava o izvornosti",
+            "terms": [
+              "izjava o izvornosti",
+              "izjava autora o izvornosti"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadrzaj",
+              "contents",
+              "table of contents"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod",
+              "introduction"
+            ]
+          },
+          {
+            "key": "body",
+            "label": "središnji dio",
+            "terms": [
+              "sredisnji dio",
+              "razrada",
+              "poglavlje",
+              "glava",
+              "chapter"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zakljucak",
+              "conclusion"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "izvori i literatura / bibliografija",
+            "terms": [
+              "izvori i literatura",
+              "popis izvora i literature",
+              "popis literature",
+              "bibliografija",
+              "literatura",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4 (obvezni dijelovi rada) i odjeljak 2 (sadrzaj)",
+        "quote": "Rad mora imati uvodni dio, sredisnji dio (s vise poglavlja i/ili potpoglavlja) te zakljucni dio. Na kraju rada treba biti popis koristenih izvora i literature (bibliografija). Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "note": "Strukturni dijelovi (sadrzaj/uvod/sredisnji/zakljucak/literatura) iz Uputa; izjava o izvornosti iz snapshotirane stranice studijskog programa (additionalSources). Kompozitno pravilo.",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "additionalSources": [
+          {
+            "sourceId": "pravo-studij-javna-uprava-diplomski",
+            "sourcePage": "odjeljak o postupku prijave/obrane rada, pod 'Izjava o izvornosti' (sastavni dio rada)",
+            "quote": "Unutar diplomskog/zavrsnog rada u pdf-u Student potpisuje Izjavu o izvornosti koja je sastavni dio diplomskog/zavrsnog rada.",
+            "covers": "izjava o izvornosti (declaration)",
+            "verifiedHash": "d4e3d06da249a754cb684c6058221641c1810aebc7ca1ce8ee7e74455dd4eee6"
+          }
+        ]
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 2. Sadrzaj",
+        "quote": "Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Stranice rada trebaju biti numerirane, odnosno na svakoj stranici (osim naslovnice) treba biti automatski umetnut broj stranice.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) velicina fonta: 10",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) prored: 1 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "mechanical",
+        "checkId": "heading-rules",
+        "value": {
+          "size": 12,
+          "align": "left",
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": true,
+          "maxLevel": 3,
+          "levels": {
+            "1": {
+              "uppercase": true
+            },
+            "2": {
+              "bold": true
+            },
+            "3": {
+              "bold": true,
+              "italic": true
+            }
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 3. Naslovi",
+        "quote": "naslov 1. razine: font 12, TISKANA SLOVA; naslov 2. razine: font 12, podebljano (bold); naslov 3. razine: font 12, podebljano i kurzivirano (bold i italik). Naslovi se poravnavaju slijeva (left aligned).",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje glavnog teksta",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) poravnanje s obiju strana (justified)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-javna-uprava-diplomski--legal-footnote-repair-rules",
+        "checkId": "legal-footnote-repair-rules",
+        "value": {
+          "mode": "legal-notes",
+          "marker": {
+            "convertManualNumbers": true
+          },
+          "firstCitation": {
+            "requireFullCitation": true,
+            "standardize": true
+          },
+          "repeatedCitation": {
+            "ibidPolicy": "immediate-previous"
+          }
+        },
+        "category": "citation",
+        "label": "Oblik pravnih fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "str. 1 (uvod: upute su preporuka, mentor ima prvenstvo), str. 5 (odjeljak 5. i 6.1.), str. 10-11 (6.2. op. cit. i ibid.)",
+        "quote": "Ako student/ica nije dobio/la drugacije upute od mentora, ove upute se preporucuju koristiti za oblikovanje i uredjenje teksta i navodjenje izvora. (...) Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane. Biljeske se ubacuju automatski preko izbornika Reference (References) i opcije Umetni fusnotu (Insert footnote). (...) Ako se biljeske koje slijede jedna iza druge odnose na isto djelo, rabi se oznaka ibid.",
+        "status": "ai-confirmed",
+        "confirmedVia": "ai-source-read",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "fixerId": "legal-footnote-repair-fixer",
+        "scored": false
+      }
+    ],
+    "pravo-porezni-prijediplomski": [
+      {
+        "ruleId": "pravo-porezni-prijediplomski--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) velicina fonta: 12",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) prored: 1,5 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--margins",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--citation-style",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-fusnote",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 5. Navodenje bibliografskih podataka (citiranje)",
+        "quote": "Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "declaration",
+            "label": "izjava o izvornosti",
+            "terms": [
+              "izjava o izvornosti",
+              "izjava autora o izvornosti"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadrzaj",
+              "contents",
+              "table of contents"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod",
+              "introduction"
+            ]
+          },
+          {
+            "key": "body",
+            "label": "središnji dio",
+            "terms": [
+              "sredisnji dio",
+              "razrada",
+              "poglavlje",
+              "glava",
+              "chapter"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zakljucak",
+              "conclusion"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "izvori i literatura / bibliografija",
+            "terms": [
+              "izvori i literatura",
+              "popis izvora i literature",
+              "popis literature",
+              "bibliografija",
+              "literatura",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4 (obvezni dijelovi rada) i odjeljak 2 (sadrzaj)",
+        "quote": "Rad mora imati uvodni dio, sredisnji dio (s vise poglavlja i/ili potpoglavlja) te zakljucni dio. Na kraju rada treba biti popis koristenih izvora i literature (bibliografija). Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "note": "Strukturni dijelovi (sadrzaj/uvod/sredisnji/zakljucak/literatura) iz Uputa; izjava o izvornosti iz snapshotirane stranice studijskog programa (additionalSources). Kompozitno pravilo.",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "additionalSources": [
+          {
+            "sourceId": "pravo-studij-porezni-prijediplomski",
+            "sourcePage": "odjeljak o postupku prijave/obrane rada, pod 'Izjava o izvornosti' (sastavni dio rada)",
+            "quote": "Unutar diplomskog/zavrsnog rada u pdf-u Student potpisuje Izjavu o izvornosti koja je sastavni dio diplomskog/zavrsnog rada.",
+            "covers": "izjava o izvornosti (declaration)",
+            "verifiedHash": "7b2c9dc6ef2b5d95f974d957aaef5fd93947a58adf51584255fe5ba8bc85dd59"
+          }
+        ]
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 2. Sadrzaj",
+        "quote": "Nakon naslovne stranice treba biti stranica sa sadrzajem.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Stranice rada trebaju biti numerirane, odnosno na svakoj stranici (osim naslovnice) treba biti automatski umetnut broj stranice.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) velicina fonta: 10",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) prored: 1 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "mechanical",
+        "checkId": "heading-rules",
+        "value": {
+          "size": 12,
+          "align": "left",
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": true,
+          "maxLevel": 3,
+          "levels": {
+            "1": {
+              "uppercase": true
+            },
+            "2": {
+              "bold": true
+            },
+            "3": {
+              "bold": true,
+              "italic": true
+            }
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 3. Naslovi",
+        "quote": "naslov 1. razine: font 12, TISKANA SLOVA; naslov 2. razine: font 12, podebljano (bold); naslov 3. razine: font 12, podebljano i kurzivirano (bold i italik). Naslovi se poravnavaju slijeva (left aligned).",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje glavnog teksta",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) poravnanje s obiju strana (justified)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-porezni-prijediplomski--legal-footnote-repair-rules",
+        "checkId": "legal-footnote-repair-rules",
+        "value": {
+          "mode": "legal-notes",
+          "marker": {
+            "convertManualNumbers": true
+          },
+          "firstCitation": {
+            "requireFullCitation": true,
+            "standardize": true
+          },
+          "repeatedCitation": {
+            "ibidPolicy": "immediate-previous"
+          }
+        },
+        "category": "citation",
+        "label": "Oblik pravnih fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "str. 1 (uvod: upute su preporuka, mentor ima prvenstvo), str. 5 (odjeljak 5. i 6.1.), str. 10-11 (6.2. op. cit. i ibid.)",
+        "quote": "Ako student/ica nije dobio/la drugacije upute od mentora, ove upute se preporucuju koristiti za oblikovanje i uredjenje teksta i navodjenje izvora. (...) Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane. Biljeske se ubacuju automatski preko izbornika Reference (References) i opcije Umetni fusnotu (Insert footnote). (...) Ako se biljeske koje slijede jedna iza druge odnose na isto djelo, rabi se oznaka ibid.",
+        "status": "ai-confirmed",
+        "confirmedVia": "ai-source-read",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "fixerId": "legal-footnote-repair-fixer",
+        "scored": false
+      }
+    ],
+    "pravo-socijalni-rad-zavrsni": [
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1 Osnovne upute",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1 Osnovne upute",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1",
+        "quote": "prored treba biti: 1,5",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--margins",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "margins",
+        "value": {
+          "top": 3,
+          "right": 3,
+          "bottom": 3,
+          "left": 3.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1",
+        "quote": "margine trebaju biti slijedece: 3,5 cm s lijeve strane te 3 cm s desne strane, gore i dolje",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "autoFixable": true,
+        "fixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--citation-style",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "citation-style",
+        "value": "pravo-social-author",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 13, Navodjenje autora u tekstu",
+        "quote": "Referenca u tekstu se stavlja u zagrade, a sadrzi prezime autora i godinu izdanja. Ako je rijec o preciznijem navodu ili citatu u referencu treba ukljuciti i broj stranice.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--required-sections",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "declaration",
+            "label": "izjava o izvornosti",
+            "terms": [
+              "izjava o izvornosti"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadržaj",
+              "contents"
+            ]
+          },
+          {
+            "key": "abstractHr",
+            "label": "sažetak na hrvatskom",
+            "terms": [
+              "sažetak"
+            ]
+          },
+          {
+            "key": "abstractEn",
+            "label": "abstract na engleskom",
+            "terms": [
+              "abstract"
+            ]
+          },
+          {
+            "key": "keywordsHr",
+            "label": "ključne riječi",
+            "terms": [
+              "ključne riječi"
+            ]
+          },
+          {
+            "key": "keywordsEn",
+            "label": "keywords",
+            "terms": [
+              "keywords",
+              "key words"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zaključak"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "literatura",
+            "terms": [
+              "literatura",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 2-4 i 7, Struktura zavrsnog rada / Formativni izgled",
+        "quote": "Struktura zavrsnog rada: Sazetak, Uvod, Razrada teme po poglavljima, Zakljucak, Literatura, Prilog. Na drugoj stranici se nalazi sadrzaj; Treca stranica sadrzava naslov, sazetak, kljucne rijeci na hrvatskom i engleskom jeziku; Cetvrta stranica sadrzi izjavu o izvornosti.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "human",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 4 i 6, Formativni izgled / Drugi list (Sadrzaj)",
+        "quote": "Na drugoj stranici se nalazi sadrzaj rada i ona se ne numerira; preporucuje se decimalna numeracija poglavlja i odlomaka u poglavljima (npr. 1.1., 1.2.)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1",
+        "quote": "stranice trebaju biti oznacene rednim brojem (dolje desno), pri cemu se prva brojcana oznaka stavlja na prvu stranicu uvoda",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--paper-size",
+        "checkId": "paper-size",
+        "value": true,
+        "category": "format",
+        "label": "A4 format",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "paper-size-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "mechanical",
+        "checkId": "heading-rules",
+        "value": {
+          "size": 12,
+          "align": "left",
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": false,
+          "maxLevel": 5,
+          "levels": {
+            "1": {
+              "bold": true
+            },
+            "2": {
+              "italic": true
+            },
+            "3": {
+              "italic": true
+            },
+            "4": {
+              "italic": true
+            },
+            "5": {
+              "italic": true
+            }
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1",
+        "quote": "glavni naslovi trebaju biti oznaceni masnim slovima (bold), a podnaslovi kosim slovima (italic) s brojcanim oznacavanjem arapskim brojkama, pri cemu je prije naslova, a iza zadnjeg broja potrebno staviti tocku, npr. 1. ...1.2. ...1.2.1... (najvise 5 u nizu)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-zavrsni--page-count",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-count",
+        "value": {
+          "min": 20,
+          "max": 30
+        },
+        "category": "scope",
+        "label": "Opseg (broj stranica)",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 2, Opce napomene",
+        "quote": "Ukupna duljina zavrsnog rada treba biti u rasponu izmedju 20 i 30 stranica teksta.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e"
+      }
+    ],
+    "pravo-socijalni-rad-diplomski": [
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "prored treba biti: 1,5",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--margins",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "margins",
+        "value": {
+          "left": 3.5,
+          "right": 3,
+          "top": 3,
+          "bottom": 3
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "authority": "general",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "sourcePage": "str. 11, odjeljak 'Upute za oblikovanje teksta rada' (1. Osnovne upute)",
+        "quote": "margine trebaju biti slijedee: 3,5cm s lijeve strane te 3cm s desne strane, gore i dolje",
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--citation-style",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-social-author",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 13 i 17, Upute za navodjenje literature / Navodjenje citata i referenci u tekstu",
+        "quote": "Referenca u tekstu se stavlja u zagrade, a sadrzi prezime autora i godinu izdanja; prema uputama iz Revije za socijalnu politiku ili iz Ljetopisa socijalnog rada",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--required-sections",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "declaration",
+            "label": "izjava o izvornosti",
+            "terms": [
+              "izjava o izvornosti"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadržaj",
+              "contents"
+            ]
+          },
+          {
+            "key": "abstractHr",
+            "label": "sažetak na hrvatskom",
+            "terms": [
+              "sažetak"
+            ]
+          },
+          {
+            "key": "abstractEn",
+            "label": "abstract na engleskom",
+            "terms": [
+              "abstract"
+            ]
+          },
+          {
+            "key": "keywordsHr",
+            "label": "ključne riječi",
+            "terms": [
+              "ključne riječi"
+            ]
+          },
+          {
+            "key": "keywordsEn",
+            "label": "keywords",
+            "terms": [
+              "keywords",
+              "key words"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zaključak"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "literatura",
+            "terms": [
+              "literatura",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 3-10, struktura rada i naslovni listovi",
+        "quote": "Treca stranica sadrzava naslov, sazetak, kljucne rijeci na hrvatskom i engleskom jeziku; Cetvrta stranica sadrzi izjavu o izvornosti",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 7-9, Drugi list (Sadrzaj)",
+        "quote": "Na drugoj stranici se nalazi sadrzaj rada i ona se ne numerira",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "stranice trebaju biti oznacene rednim brojem (dolje desno), pri cemu se prva brojcana oznaka stavlja na prvu stranicu uvoda",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--paper-size",
+        "checkId": "paper-size",
+        "value": true,
+        "category": "format",
+        "label": "A4 format",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "paper-size-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "mechanical",
+        "checkId": "heading-rules",
+        "value": {
+          "size": 12,
+          "align": "left",
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": false,
+          "maxLevel": 5,
+          "levels": {
+            "1": {
+              "bold": true
+            },
+            "2": {
+              "italic": true
+            },
+            "3": {
+              "italic": true
+            },
+            "4": {
+              "italic": true
+            },
+            "5": {
+              "italic": true
+            }
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "glavni naslovi trebaju biti oznaceni masnim slovima (bold), a podnaslovi kosim slovima (italic) s brojcanim oznacavanjem arapskim brojkama, pri cemu je iza zadnjeg broja potrebno staviti tocku (najvise 5 u nizu)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--page-count",
+        "checkId": "page-count",
+        "value": {
+          "min": 30,
+          "max": 60
+        },
+        "category": "scope",
+        "label": "Opseg (broj stranica)",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje",
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "authority": "general",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "sourcePage": "str. 11, odjeljak 'Upute za oblikovanje teksta rada' (1. Osnovne upute)",
+        "quote": "tekst je potrebno pisati s obostranim poravnanjem",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-rad-diplomski--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fonta fusnota",
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "authority": "general",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "sourcePage": "str. 11, odjeljak 'Upute za oblikovanje teksta rada' (1. Osnovne upute)",
+        "quote": "biljeske (fusnote) se ispisuju na dnu svake stranice - oznacavaju se od rednog broja 1 i nadalje, velicina slova je 10",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      }
+    ],
+    "pravo-socijalna-politika-diplomski": [
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "prored treba biti: 1,5",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--margins",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "margins",
+        "value": {
+          "left": 3.5,
+          "right": 3,
+          "top": 3,
+          "bottom": 3
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "authority": "general",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "sourcePage": "str. 11, odjeljak 'Upute za oblikovanje teksta rada' (1. Osnovne upute)",
+        "quote": "margine trebaju biti slijedee: 3,5cm s lijeve strane te 3cm s desne strane, gore i dolje",
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--citation-style",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-social-author",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 13 i 17, Upute za navodjenje literature / Navodjenje citata i referenci u tekstu",
+        "quote": "Referenca u tekstu se stavlja u zagrade, a sadrzi prezime autora i godinu izdanja; prema uputama iz Revije za socijalnu politiku ili iz Ljetopisa socijalnog rada",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--required-sections",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "declaration",
+            "label": "izjava o izvornosti",
+            "terms": [
+              "izjava o izvornosti"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadržaj",
+              "contents"
+            ]
+          },
+          {
+            "key": "abstractHr",
+            "label": "sažetak na hrvatskom",
+            "terms": [
+              "sažetak"
+            ]
+          },
+          {
+            "key": "abstractEn",
+            "label": "abstract na engleskom",
+            "terms": [
+              "abstract"
+            ]
+          },
+          {
+            "key": "keywordsHr",
+            "label": "ključne riječi",
+            "terms": [
+              "ključne riječi"
+            ]
+          },
+          {
+            "key": "keywordsEn",
+            "label": "keywords",
+            "terms": [
+              "keywords",
+              "key words"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zaključak"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "literatura",
+            "terms": [
+              "literatura",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 3-10, struktura rada i naslovni listovi",
+        "quote": "Treca stranica sadrzava naslov, sazetak, kljucne rijeci na hrvatskom i engleskom jeziku; Cetvrta stranica sadrzi izjavu o izvornosti",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 7-9, Drugi list (Sadrzaj)",
+        "quote": "Na drugoj stranici se nalazi sadrzaj rada i ona se ne numerira",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "stranice trebaju biti oznacene rednim brojem (dolje desno), pri cemu se prva brojcana oznaka stavlja na prvu stranicu uvoda",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--paper-size",
+        "checkId": "paper-size",
+        "value": true,
+        "category": "format",
+        "label": "A4 format",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "paper-size-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "mechanical",
+        "checkId": "heading-rules",
+        "value": {
+          "size": 12,
+          "align": "left",
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": false,
+          "maxLevel": 5,
+          "levels": {
+            "1": {
+              "bold": true
+            },
+            "2": {
+              "italic": true
+            },
+            "3": {
+              "italic": true
+            },
+            "4": {
+              "italic": true
+            },
+            "5": {
+              "italic": true
+            }
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "sourcePage": "str. 11, Upute za oblikovanje teksta rada, t.1",
+        "quote": "glavni naslovi trebaju biti oznaceni masnim slovima (bold), a podnaslovi kosim slovima (italic) s brojcanim oznacavanjem arapskim brojkama, pri cemu je iza zadnjeg broja potrebno staviti tocku (najvise 5 u nizu)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--page-count",
+        "checkId": "page-count",
+        "value": {
+          "min": 30,
+          "max": 60
+        },
+        "category": "scope",
+        "label": "Opseg (broj stranica)",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje",
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "authority": "general",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "sourcePage": "str. 11, odjeljak 'Upute za oblikovanje teksta rada' (1. Osnovne upute)",
+        "quote": "tekst je potrebno pisati s obostranim poravnanjem",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalna-politika-diplomski--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fonta fusnota",
+        "sourceId": "pravo-scsr-upute-diplomski-2021",
+        "authority": "general",
+        "verifiedHash": "278bacc828637eec754614afa9bd51c66bdca22539ae1540d9f6a827dcb15c70",
+        "sourcePage": "str. 11, odjeljak 'Upute za oblikovanje teksta rada' (1. Osnovne upute)",
+        "quote": "biljeske (fusnote) se ispisuju na dnu svake stranice - oznacavaju se od rednog broja 1 i nadalje, velicina slova je 10",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      }
+    ],
+    "pravo-opci-pravni-akademski-rad": [
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) velicina fonta: 12",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) prored: 1,5 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--margins",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--citation-style",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-fusnote",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 5. Navodenje bibliografskih podataka (citiranje)",
+        "quote": "Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [{"key": "intro", "label": "uvod", "terms": ["uvod", "uvodni dio", "introduction"]}, {"key": "body", "label": "sredisnji dio", "terms": ["sredisnji dio", "razrada", "poglavlje", "glava", "chapter"]}, {"key": "conclusion", "label": "zakljucak", "terms": ["zakljucak", "zakljucni dio", "conclusion"]}, {"key": "refs", "label": "popis koristenih izvora i literature", "terms": ["izvori i literatura", "popis literature", "literatura", "bibliografija", "references"]}],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Rad mora imati uvodni dio, sredisnji dio (s vise poglavlja i/ili potpoglavlja) te zakljucni dio. Na kraju rada treba biti popis koristenih izvora i literature (bibliografija).",
+        "status": "verified",
+        "note": "Izjavu o izvornosti potkrijepiti iz Pravilnika/postupka; nije navedena u ovim Uputama.",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) velicina fonta: 10",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Biljeske (fusnote) (...) prored: 1 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje glavnog teksta",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) poravnanje s obiju strana (justified)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeracija stranica",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Stranice rada trebaju biti numerirane, odnosno na svakoj stranici (osim naslovnice) treba biti automatski umetnut broj stranice.",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-opci-pravni-akademski-rad--legal-footnote-repair-rules",
+        "checkId": "legal-footnote-repair-rules",
+        "value": {
+          "mode": "legal-notes",
+          "marker": {
+            "convertManualNumbers": true
+          },
+          "firstCitation": {
+            "requireFullCitation": true,
+            "standardize": true
+          },
+          "repeatedCitation": {
+            "ibidPolicy": "immediate-previous"
+          }
+        },
+        "category": "citation",
+        "label": "Oblik pravnih fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "str. 1 (uvod: upute su preporuka, mentor ima prvenstvo), str. 5 (odjeljak 5. i 6.1.), str. 10-11 (6.2. op. cit. i ibid.)",
+        "quote": "Ako student/ica nije dobio/la drugacije upute od mentora, ove upute se preporucuju koristiti za oblikovanje i uredjenje teksta i navodjenje izvora. (...) Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane. Biljeske se ubacuju automatski preko izbornika Reference (References) i opcije Umetni fusnotu (Insert footnote). (...) Ako se biljeske koje slijede jedna iza druge odnose na isto djelo, rabi se oznaka ibid.",
+        "status": "ai-confirmed",
+        "confirmedVia": "ai-source-read",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "fixerId": "legal-footnote-repair-fixer",
+        "scored": false
+      }
+    ],
+    "pravo-socijalni-opci-akademski-rad": [
+      {
+        "ruleId": "pravo-socijalni-opci-akademski-rad--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1 Osnovne upute",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "note": "Covjek potvrdio uz otvoren snapshot prijediplomskih SCSR Uputa; opci akademski rad mapiran na prijediplomsku razinu (odluka korisnika, margine 3,5/3 se poklapaju). verifiedHash zabiljezen.",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-opci-akademski-rad--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1 Osnovne upute",
+        "quote": "oblik i velicina slova treba biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "note": "Covjek potvrdio uz otvoren snapshot prijediplomskih SCSR Uputa; opci akademski rad mapiran na prijediplomsku razinu (odluka korisnika, margine 3,5/3 se poklapaju). verifiedHash zabiljezen.",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-opci-akademski-rad--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1",
+        "quote": "prored treba biti: 1,5",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "note": "Covjek potvrdio uz otvoren snapshot prijediplomskih SCSR Uputa; opci akademski rad mapiran na prijediplomsku razinu (odluka korisnika, margine 3,5/3 se poklapaju). verifiedHash zabiljezen.",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-opci-akademski-rad--margins",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "margins",
+        "value": {
+          "top": 3,
+          "right": 3,
+          "bottom": 3,
+          "left": 3.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 8, Upute za oblikovanje teksta, t.1",
+        "quote": "margine trebaju biti slijedece: 3,5 cm s lijeve strane te 3 cm s desne strane, gore i dolje",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "note": "Covjek potvrdio uz otvoren snapshot prijediplomskih SCSR Uputa; opci akademski rad mapiran na prijediplomsku razinu (odluka korisnika, margine 3,5/3 se poklapaju). verifiedHash zabiljezen.",
+        "autoFixable": true,
+        "fixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalni-opci-akademski-rad--citation-style",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "citation-style",
+        "value": "pravo-social-author",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 13, Navodjenje autora u tekstu",
+        "quote": "Referenca u tekstu se stavlja u zagrade, a sadrzi prezime autora i godinu izdanja. Ako je rijec o preciznijem navodu ili citatu u referencu treba ukljuciti i broj stranice.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "note": "Covjek potvrdio uz otvoren snapshot prijediplomskih SCSR Uputa; opci akademski rad mapiran na prijediplomsku razinu (odluka korisnika, margine 3,5/3 se poklapaju). verifiedHash zabiljezen."
+      },
+      {
+        "ruleId": "pravo-socijalni-opci-akademski-rad--required-sections",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [{"key": "abstract", "label": "sazetak", "terms": ["sazetak", "abstract"]}, {"key": "intro", "label": "uvod", "terms": ["uvod", "introduction"]}, {"key": "body", "label": "razrada teme po poglavljima", "terms": ["razrada", "poglavlje", "glava", "chapter"]}, {"key": "conclusion", "label": "zakljucak", "terms": ["zakljucak", "conclusion"]}, {"key": "refs", "label": "literatura", "terms": ["literatura", "popis literature", "bibliografija", "references"]}],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-zavrsni-2024",
+        "sourcePage": "str. 2-3, Struktura zavrsnog rada",
+        "quote": "Struktura zavrsnog rada: Sazetak, Uvod, Razrada teme po poglavljima, Zakljucak, Literatura, Prilog.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "f23d811384c5e80415aaf498c023488527d8d93eb6b9b13dc9bc07323535706e",
+        "note": "Genericki opci prijediplomski rad; value ostaje prazan (bez stroge liste), citiran opci strukturni okvir iz prijediplomskih SCSR uputa (odluka korisnika: mapiranje na zavrsni izvor jer se margine 3,5/3 poklapaju)."
+      },
+      {
+        "ruleId": "pravo-socijalni-opci-akademski-rad--paper-size",
+        "checkId": "paper-size",
+        "value": true,
+        "category": "format",
+        "label": "A4 format",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "paper-size-fixer"
+      }
+    ],
+    "pravo-specijalisticki-pravni-opci": [
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) velicina fonta: 12",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) prored: 1,5 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--margins",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--citation-style",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-fusnote",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 5. Navodenje bibliografskih podataka (citiranje)",
+        "quote": "Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [{"key": "intro", "label": "uvod", "terms": ["uvod", "uvodni dio", "introduction"]}, {"key": "body", "label": "sredisnji dio", "terms": ["sredisnji dio", "razrada", "poglavlje", "glava", "chapter"]}, {"key": "conclusion", "label": "zakljucak", "terms": ["zakljucak", "zakljucni dio", "conclusion"]}, {"key": "refs", "label": "popis koristenih izvora i literature", "terms": ["izvori i literatura", "popis literature", "literatura", "bibliografija", "references"]}],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Rad mora imati uvodni dio, sredisnji dio (s vise poglavlja i/ili potpoglavlja) te zakljucni dio. Na kraju rada treba biti popis koristenih izvora i literature (bibliografija).",
+        "status": "verified",
+        "note": "Izjavu o izvornosti potkrijepiti iz Pravilnika/postupka; nije navedena u ovim Uputama.",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje glavnog teksta",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) poravnanje s obiju strana (justified)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta, Biljeske (fusnote)",
+        "quote": "Biljeske (fusnote) - font: Times New Roman",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fonta fusnota",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta, Biljeske (fusnote)",
+        "quote": "Biljeske (fusnote) - velicina fonta: 10",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta, Biljeske (fusnote)",
+        "quote": "Biljeske (fusnote) - prored: 1 (razmak 0 i prije i poslije)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeracija stranica",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Stranice rada trebaju biti numerirane, odnosno na svakoj stranici (osim naslovnice) treba biti automatski umetnut broj stranice.",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-specijalisticki-pravni-opci--legal-footnote-repair-rules",
+        "checkId": "legal-footnote-repair-rules",
+        "value": {
+          "mode": "legal-notes",
+          "marker": {
+            "convertManualNumbers": true
+          },
+          "firstCitation": {
+            "requireFullCitation": true,
+            "standardize": true
+          },
+          "repeatedCitation": {
+            "ibidPolicy": "immediate-previous"
+          }
+        },
+        "category": "citation",
+        "label": "Oblik pravnih fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "str. 1 (uvod: upute su preporuka, mentor ima prvenstvo), str. 5 (odjeljak 5. i 6.1.), str. 10-11 (6.2. op. cit. i ibid.)",
+        "quote": "Ako student/ica nije dobio/la drugacije upute od mentora, ove upute se preporucuju koristiti za oblikovanje i uredjenje teksta i navodjenje izvora. (...) Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane. Biljeske se ubacuju automatski preko izbornika Reference (References) i opcije Umetni fusnotu (Insert footnote). (...) Ako se biljeske koje slijede jedna iza druge odnose na isto djelo, rabi se oznaka ibid.",
+        "status": "ai-confirmed",
+        "confirmedVia": "ai-source-read",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "fixerId": "legal-footnote-repair-fixer",
+        "scored": false
+      }
+    ],
+    "pravo-doktorski-pravne-znanosti": [
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--font",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) font: Times New Roman",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--font-size",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) velicina fonta: 12",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) prored: 1,5 (razmak 0 i prije i poslije)",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--margins",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": null,
+        "sourcePage": null,
+        "quote": null,
+        "status": "advisory",
+        "recommendedFixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--citation-style",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "citation-style",
+        "value": "pravo-fusnote",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 5. Navodenje bibliografskih podataka (citiranje)",
+        "quote": "Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-3pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [{"key": "intro", "label": "uvod", "terms": ["uvod", "uvodni dio", "introduction"]}, {"key": "body", "label": "sredisnji dio", "terms": ["sredisnji dio", "razrada", "poglavlje", "glava", "chapter"]}, {"key": "conclusion", "label": "zakljucak", "terms": ["zakljucak", "zakljucni dio", "conclusion"]}, {"key": "refs", "label": "popis koristenih izvora i literature", "terms": ["izvori i literatura", "popis literature", "literatura", "bibliografija", "references"]}],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Rad mora imati uvodni dio, sredisnji dio (s vise poglavlja i/ili potpoglavlja) te zakljucni dio. Na kraju rada treba biti popis koristenih izvora i literature (bibliografija).",
+        "status": "verified",
+        "note": "Izjavu o izvornosti potkrijepiti iz Pravilnika/postupka; nije navedena u ovim Uputama.",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--justify",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "justify",
+        "value": true,
+        "category": "format",
+        "label": "Poravnanje glavnog teksta",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Glavni tekst (...) poravnanje s obiju strana (justified)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch",
+        "autoFixable": true,
+        "fixerId": "alignment-fixer"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta, Biljeske (fusnote)",
+        "quote": "Biljeske (fusnote) - font: Times New Roman",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fonta fusnota",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta, Biljeske (fusnote)",
+        "quote": "Biljeske (fusnote) - velicina fonta: 10",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta, Biljeske (fusnote)",
+        "quote": "Biljeske (fusnote) - prored: 1 (razmak 0 i prije i poslije)",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeracija stranica",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "authority": "general",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "sourcePage": "odjeljak 4. Oblikovanje i uredenje teksta",
+        "quote": "Stranice rada trebaju biti numerirane, odnosno na svakoj stranici (osim naslovnice) treba biti automatski umetnut broj stranice.",
+        "machineCheckable": true,
+        "status": "verified",
+        "scored": true,
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "lastVerified": "2026-07-27",
+        "confirmedVia": "ai-1pass-batch"
+      },
+      {
+        "ruleId": "pravo-doktorski-pravne-znanosti--legal-footnote-repair-rules",
+        "checkId": "legal-footnote-repair-rules",
+        "value": {
+          "mode": "legal-notes",
+          "marker": {
+            "convertManualNumbers": true
+          },
+          "firstCitation": {
+            "requireFullCitation": true,
+            "standardize": true
+          },
+          "repeatedCitation": {
+            "ibidPolicy": "immediate-previous"
+          }
+        },
+        "category": "citation",
+        "label": "Oblik pravnih fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-upute-oblikovanje-2024",
+        "sourcePage": "str. 1 (uvod: upute su preporuka, mentor ima prvenstvo), str. 5 (odjeljak 5. i 6.1.), str. 10-11 (6.2. op. cit. i ibid.)",
+        "quote": "Ako student/ica nije dobio/la drugacije upute od mentora, ove upute se preporucuju koristiti za oblikovanje i uredjenje teksta i navodjenje izvora. (...) Bibliografski podatci o koristenim izvorima navode se u biljeskama (fusnotama) koje moraju biti numerirane. Biljeske se ubacuju automatski preko izbornika Reference (References) i opcije Umetni fusnotu (Insert footnote). (...) Ako se biljeske koje slijede jedna iza druge odnose na isto djelo, rabi se oznaka ibid.",
+        "status": "ai-confirmed",
+        "confirmedVia": "ai-source-read",
+        "verifiedHash": "1917a74d113d9b60dd5873958406be1317447ab55736df6d238b0253c1fb5959",
+        "fixerId": "legal-footnote-repair-fixer",
+        "scored": false
+      }
+    ],
+    "pravo-socijalne-djelatnosti-specijalisticki": [
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--font",
+        "modality": "obligation",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman",
+          "Arial"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "oblik i velicina slova mora biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman ili Arial)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--font-size",
+        "modality": "obligation",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "oblik i velicina slova mora biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman ili Arial)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "prored: 1,5",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--margins",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "margine: 2,5 cm s lijeve strane te 2,5 cm s desne strane, gore i dolje",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--citation-style",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "citation-style",
+        "value": "pravo-social-author",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 18, Citiranje i navodjenje autora u tekstu",
+        "quote": "Referenca u tekstu se stavlja u zagrade, a sadrzi prezime autora i godinu izdanja. Ako je rijec o preciznijem navodu ili citatu u referencu treba ukljuciti i broj stranice.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "human",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadržaj",
+              "contents",
+              "table of contents"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod",
+              "introduction"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zaključak",
+              "conclusion"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "literatura",
+            "terms": [
+              "literatura",
+              "popis literature",
+              "bibliografija",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 5-7, Okvirna struktura specijalistickog zavrsnog rada / Format teksta",
+        "quote": "Okvirna struktura specijalistickog zavrsnog rada: Uvod, Prikaz koncepata i pojmova, Pregledno poglavlje (informacije o problemu), Analiza problema, Prikaz nalaza, Prikaz preporuka, Zakljucak. Obavezni redoslijed dijelova: naslovna stranica, sadrzaj, popis kratica, uvod, sredisnji dio, zakljucak, popis tablica i slika, literatura, prilozi.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 12, Sadrzaj",
+        "quote": "U sadrzaju je potrebno navesti popis svih naslova i podnaslova poglavlja s naznakom stranica na kojima se ista nalaze (do trece razine numeracije), ukljucujuci i popis kratica, tablica, slika, literature, priloga; naslov Sadrzaj pise se na vrhu stranice lijevo i ne oznacava se brojem.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--page-numbers",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "stranice moraju biti oznacene rednim brojem (dolje desno), pri cemu se prva brojcana oznaka stavlja na prvu stranicu uvoda",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-specijalisticki--word-count",
+        "modality": "recommendation",
+        "scope": "whole",
+        "modalitySource": "human",
+        "checkId": "word-count",
+        "value": {
+          "min": 20000,
+          "max": 25000
+        },
+        "category": "scope",
+        "label": "Opseg (broj rijeci)",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 4, Specijalisticki zavrsni rad",
+        "quote": "Specijalisticki zavrsni rad duzinom u pravilu treba obuhvatiti izmedju 20 000 i 25 000 rijeci (izmedju 70 i 90 kartica).",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      }
+    ],
+    "pravo-socijalne-djelatnosti-doktorski": [
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--font",
+        "modality": "obligation",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman",
+          "Arial"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "oblik i velicina slova mora biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman ili Arial)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--font-size",
+        "modality": "obligation",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "oblik i velicina slova mora biti jednaka u cijelom tekstu (velicina: 12, oblik: Times New Roman ili Arial)",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--line-spacing",
+        "modality": "directive",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "prored: 1,5",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--margins",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "margins",
+        "value": {
+          "top": 2.5,
+          "right": 2.5,
+          "bottom": 2.5,
+          "left": 2.5
+        },
+        "category": "format",
+        "label": "Margine",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "margine: 2,5 cm s lijeve strane te 2,5 cm s desne strane, gore i dolje",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09",
+        "autoFixable": true,
+        "fixerId": "margins-fixer"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--citation-style",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "citation-style",
+        "value": "pravo-social-author",
+        "category": "citation",
+        "label": "Stil citiranja",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 18, Citiranje i navodjenje autora u tekstu",
+        "quote": "Referenca u tekstu se stavlja u zagrade, a sadrzi prezime autora i godinu izdanja. Ako je rijec o preciznijem navodu ili citatu u referencu treba ukljuciti i broj stranice.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "abstractHr",
+            "label": "sažetak na hrvatskom",
+            "terms": [
+              "sažetak"
+            ]
+          },
+          {
+            "key": "abstractEn",
+            "label": "abstract na engleskom",
+            "terms": [
+              "abstract",
+              "summary"
+            ]
+          },
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadržaj",
+              "contents",
+              "table of contents"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod",
+              "introduction"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zaključak",
+              "conclusion"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "literatura",
+            "terms": [
+              "literatura",
+              "popis literature",
+              "bibliografija",
+              "references"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 6-7, Okvirna struktura disertacije / Format teksta",
+        "quote": "Svaka doktorska disertacija mora imati sazetak na hrvatskom i engleskom jeziku, opsega do 1 000 rijeci. Okvirna struktura disertacije: Sazetak (HR i EN), Uvod, Pregled relevantne literature, Prikaz glavnih teza, Opis koristene metodologije, Prikaz i interpretacija nalaza, Zakljucak + prilozi.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 12, Sadrzaj",
+        "quote": "U sadrzaju je potrebno navesti popis svih naslova i podnaslova poglavlja s naznakom stranica na kojima se ista nalaze (do trece razine numeracije), ukljucujuci i popis kratica, tablica, slika, literature, priloga; naslov Sadrzaj pise se na vrhu stranice lijevo i ne oznacava se brojem.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--page-numbers",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 7, Format teksta",
+        "quote": "stranice moraju biti oznacene rednim brojem (dolje desno), pri cemu se prva brojcana oznaka stavlja na prvu stranicu uvoda",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      },
+      {
+        "ruleId": "pravo-socijalne-djelatnosti-doktorski--word-count",
+        "modality": "recommendation",
+        "scope": "whole",
+        "modalitySource": "human",
+        "checkId": "word-count",
+        "value": {
+          "min": 45000,
+          "max": 60000
+        },
+        "category": "scope",
+        "label": "Opseg (broj rijeci)",
+        "machineCheckable": true,
+        "sourceId": "pravo-scsr-upute-poslijediplomski",
+        "sourcePage": "str. 5, Doktorska disertacija",
+        "quote": "Doktorska disertacija duzinom u pravilu treba obuhvatiti izmedju 45 000 i 60 000 rijeci ili izmedju 150 i 200 kartica.",
+        "status": "verified",
+        "authority": "program-page",
+        "verifiedBy": "Daniel",
+        "reviewedBy": null,
+        "lastVerified": "2026-07-16",
+        "verifiedHash": "8ba1b9167a5b0e03ad0cfcc3542a2657e2f7c731fb34b042a6ef5ec0fcde3c09"
+      }
+    ],
+    "trgovacko-pravo": [
+      {
+        "ruleId": "trgovacko-pravo--required-sections",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "toc",
+            "label": "sadržaj",
+            "terms": [
+              "sadržaj"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zaključak"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "popis literature i pravnih izvora",
+            "terms": [
+              "popis literature",
+              "izvori i literatura",
+              "literatura",
+              "bibliografija"
+            ]
+          },
+          {
+            "key": "abbr",
+            "label": "popis kratica",
+            "terms": [
+              "popis kratica",
+              "kratice"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-trgovacko-upute",
+        "sourcePage": "str. 1, odjeljak STRUKTURA",
+        "quote": "Rad je nuzno strukturirati tako da sadrzi uvod, sredisnji dio rada, zakljucak te popis literature. Prije uvoda nalazi se sadrzaj rada. Prije uvoda potrebno je navesti popis koristenih kratica.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "341a8e574ffba61c8ba49f79c89bb2162f29ff2903c77bd21d2a5d23b2fe8092"
+      },
+      {
+        "ruleId": "trgovacko-pravo--toc",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-trgovacko-upute",
+        "sourcePage": "str. 1, odjeljak STRUKTURA",
+        "quote": "Prije uvoda nalazi se sadrzaj rada sa svim poglavljima i oznacenim brojem stranica za svako poglavlje.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "341a8e574ffba61c8ba49f79c89bb2162f29ff2903c77bd21d2a5d23b2fe8092"
+      },
+      {
+        "ruleId": "trgovacko-pravo--page-numbers",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-trgovacko-upute",
+        "sourcePage": "str. 2, odjeljak FONT, PRORED I DRUGE FORMALNOSTI",
+        "quote": "Stranice Rada moraju biti numerirane na doljnjem desnom rubu stranice (naslovna stranica se ne numerira).",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "341a8e574ffba61c8ba49f79c89bb2162f29ff2903c77bd21d2a5d23b2fe8092"
+      },
+      {
+        "ruleId": "trgovacko-pravo--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-trgovacko-upute",
+        "sourcePage": "str. 2, odjeljak FONT, PRORED (font fusnota implicitno)",
+        "quote": "Rad se pise upotrebom fonta Times New Roman velicine 12 s proredom 1,5; velicina fonta u biljeskama iznosi 10.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "341a8e574ffba61c8ba49f79c89bb2162f29ff2903c77bd21d2a5d23b2fe8092"
+      },
+      {
+        "ruleId": "trgovacko-pravo--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-trgovacko-upute",
+        "sourcePage": "str. 2, odjeljak FONT, PRORED",
+        "quote": "Velicina fonta u biljeskama iznosi 10 s proredom 1,15 izmedu redova teksta.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "341a8e574ffba61c8ba49f79c89bb2162f29ff2903c77bd21d2a5d23b2fe8092"
+      },
+      {
+        "ruleId": "trgovacko-pravo--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1.15,
+        "category": "format",
+        "label": "Prored fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-trgovacko-upute",
+        "sourcePage": "str. 2, odjeljak FONT, PRORED",
+        "quote": "Velicina fonta u biljeskama iznosi 10 s proredom 1,15 izmedu redova teksta.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "341a8e574ffba61c8ba49f79c89bb2162f29ff2903c77bd21d2a5d23b2fe8092"
+      }
+    ],
+    "radno-socijalno-pravo": [
+      {
+        "ruleId": "radno-socijalno-pravo--toc",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-radno-socijalno-upute-2021",
+        "sourcePage": "str. 2, odjeljak 1 (Opce napomene)",
+        "quote": "Svi radovi moraju imati sadrzaj, uvod, razradu teme po smislenim cjelinama i zakljucak.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "c37e637935f230e0e47c213fe7147a32b845352ef3a22beb63f0e1a4036971c1"
+      },
+      {
+        "ruleId": "radno-socijalno-pravo--page-numbers",
+        "modality": "directive",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-radno-socijalno-upute-2021",
+        "sourcePage": "str. 3, odjeljak 2",
+        "quote": "Stranice trebaju biti oznacene arapskim brojevima (dolje desno), pri cemu se prva brojcana oznaka stavlja na prvu stranicu uvoda.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "c37e637935f230e0e47c213fe7147a32b845352ef3a22beb63f0e1a4036971c1"
+      },
+      {
+        "ruleId": "radno-socijalno-pravo--footnote-font",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-radno-socijalno-upute-2021",
+        "sourcePage": "str. 3, odjeljak 2 (font fusnota implicitno)",
+        "quote": "Tip slova Times New Roman; za tekst u biljeskama velicina slova 10.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "c37e637935f230e0e47c213fe7147a32b845352ef3a22beb63f0e1a4036971c1"
+      },
+      {
+        "ruleId": "radno-socijalno-pravo--footnote-size",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-size",
+        "value": [
+          10
+        ],
+        "category": "format",
+        "label": "Velicina fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-radno-socijalno-upute-2021",
+        "sourcePage": "str. 3, odjeljak 2",
+        "quote": "Za tekst u biljeskama (fusnotama) potrebno je koristiti velicinu slova 10.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "c37e637935f230e0e47c213fe7147a32b845352ef3a22beb63f0e1a4036971c1"
+      },
+      {
+        "ruleId": "radno-socijalno-pravo--footnote-spacing",
+        "modality": "directive",
+        "scope": "footnote",
+        "modalitySource": "mechanical",
+        "checkId": "footnote-spacing",
+        "value": 1,
+        "category": "format",
+        "label": "Prored fusnota",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-radno-socijalno-upute-2021",
+        "sourcePage": "str. 3, odjeljak 2 (bez proreda = jednostruki)",
+        "quote": "Za tekst u biljeskama potrebno je koristiti velicinu slova 10, bez proreda i razmaka nakon svake biljeske.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-06-30",
+        "verifiedHash": "c37e637935f230e0e47c213fe7147a32b845352ef3a22beb63f0e1a4036971c1"
+      },
+      {
+        "ruleId": "radno-socijalno-pravo--heading-rules",
+        "modality": "directive",
+        "scope": "heading",
+        "modalitySource": "agent-read",
+        "checkId": "heading-rules",
+        "value": {
+          "numberRequired": true,
+          "trailingDot": true,
+          "romanLevelOneAllowed": false,
+          "maxLevel": 3,
+          "levels": {
+            "1": {
+              "uppercase": true
+            },
+            "2": {},
+            "3": {}
+          }
+        },
+        "category": "structure",
+        "label": "Oblikovanje naslova po razinama",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-radno-socijalno-upute-2021",
+        "sourcePage": "str. 3, odjeljak 5 (Oznacavanje cjelina i sadrzaj)",
+        "quote": "Cjeline unutar pojedinog rada (glave, odjeljke i pododjeljke) oznacavajte samo arapskim brojevima i njihovom decimalnom kombinacijom, a nikako ne slovima ili rimskim brojevima.",
+        "status": "verified",
+        "scored": true,
+        "verifiedHash": "c37e637935f230e0e47c213fe7147a32b845352ef3a22beb63f0e1a4036971c1",
+        "lastVerified": "2026-07-02",
+        "verifiedBy": "Daniel Risavi",
+        "reviewedBy": "Daniel Risavi",
+        "confirmedVia": "human-audit"
+      }
+    ],
+    "sociologija": [
+      {
+        "ruleId": "sociologija--font",
+        "modality": "obligation",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font",
+        "value": [
+          "Times New Roman"
+        ],
+        "category": "format",
+        "label": "Font glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-sociologija-upute",
+        "sourcePage": "odjeljak 'Opcenita struktura rada', recenica o oblikovanju rada",
+        "quote": "Stranice moraju biti numerirane, font Times New Roman, velicina 12, obostrano poravnanje, prored 1,5.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "98eb269b496a9de605ad1845da7b0276d6b70b711af54c6ae3a3dcad480d5bae",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "sociologija--font-size",
+        "modality": "obligation",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "font-size",
+        "value": [
+          12
+        ],
+        "category": "format",
+        "label": "Velicina fonta glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-sociologija-upute",
+        "sourcePage": "odjeljak 'Opcenita struktura rada', recenica o oblikovanju rada",
+        "quote": "Stranice moraju biti numerirane, font Times New Roman, velicina 12, obostrano poravnanje, prored 1,5.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "98eb269b496a9de605ad1845da7b0276d6b70b711af54c6ae3a3dcad480d5bae",
+        "autoFixable": true,
+        "fixerId": "font-fixer"
+      },
+      {
+        "ruleId": "sociologija--line-spacing",
+        "modality": "obligation",
+        "scope": "body",
+        "modalitySource": "mechanical",
+        "checkId": "line-spacing",
+        "value": 1.5,
+        "category": "format",
+        "label": "Prored glavnog teksta",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-sociologija-upute",
+        "sourcePage": "odjeljak 'Opcenita struktura rada', recenica o oblikovanju rada",
+        "quote": "Stranice moraju biti numerirane, font Times New Roman, velicina 12, obostrano poravnanje, prored 1,5.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "98eb269b496a9de605ad1845da7b0276d6b70b711af54c6ae3a3dcad480d5bae",
+        "autoFixable": true,
+        "fixerId": "line-spacing-fixer"
+      },
+      {
+        "ruleId": "sociologija--required-sections",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "human",
+        "checkId": "required-sections",
+        "value": [
+          {
+            "key": "toc",
+            "label": "kratak sadržaj",
+            "terms": [
+              "sadržaj",
+              "kratak sadržaj"
+            ]
+          },
+          {
+            "key": "intro",
+            "label": "uvod",
+            "terms": [
+              "uvod"
+            ]
+          },
+          {
+            "key": "body",
+            "label": "razrada rada po poglavljima",
+            "terms": [
+              "razrada",
+              "sredisnji dio",
+              "poglavlje",
+              "glava",
+              "chapter"
+            ]
+          },
+          {
+            "key": "conclusion",
+            "label": "zaključak",
+            "terms": [
+              "zaključak"
+            ]
+          },
+          {
+            "key": "refs",
+            "label": "popis literature",
+            "terms": [
+              "literatura",
+              "popis literature"
+            ]
+          }
+        ],
+        "category": "structure",
+        "label": "Obvezni dijelovi rada",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-sociologija-upute",
+        "sourcePage": "odjeljak 'Opcenita struktura rada' (obvezni dijelovi rada)",
+        "quote": "Pisani rad mora imati: naslovnicu, kratak sadrzaj, uvod, razradu rada po poglavljima, zakljucak, popis literature i popis priloga (ukoliko ih ima).",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "98eb269b496a9de605ad1845da7b0276d6b70b711af54c6ae3a3dcad480d5bae"
+      },
+      {
+        "ruleId": "sociologija--toc",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "agent-read",
+        "checkId": "toc",
+        "value": true,
+        "category": "structure",
+        "label": "Sadrzaj",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-sociologija-upute",
+        "sourcePage": "odjeljak 'Opcenita struktura rada' (obvezni dijelovi rada)",
+        "quote": "Kratak sadrzaj mora imati popis svih naslova poglavlja i potpoglavlja s odgovarajucom stranicom na kojoj poglavlje/potpoglavlje pocinje.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "98eb269b496a9de605ad1845da7b0276d6b70b711af54c6ae3a3dcad480d5bae"
+      },
+      {
+        "ruleId": "sociologija--page-numbers",
+        "modality": "obligation",
+        "scope": "whole",
+        "modalitySource": "mechanical",
+        "checkId": "page-numbers",
+        "value": true,
+        "category": "format",
+        "label": "Numeriranje stranica",
+        "machineCheckable": true,
+        "authority": "general",
+        "sourceId": "pravo-katedra-sociologija-upute",
+        "sourcePage": "odjeljak 'Opcenita struktura rada', recenica o oblikovanju rada",
+        "quote": "Stranice moraju biti numerirane, font Times New Roman, velicina 12, obostrano poravnanje, prored 1,5.",
+        "status": "verified",
+        "verifiedBy": "Daniel Risavi",
+        "confirmedVia": "ai-1pass-batch",
+        "lastVerified": "2026-07-02",
+        "verifiedHash": "98eb269b496a9de605ad1845da7b0276d6b70b711af54c6ae3a3dcad480d5bae"
+      }
+    ]
+  }
+}
