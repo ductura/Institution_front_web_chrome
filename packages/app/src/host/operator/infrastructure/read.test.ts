@@ -1,24 +1,50 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { readInfrastructure } from "./read";
+import { sampleMetrics } from "./sample";
 
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+const baseUrl = "https://ductura.example.invalid";
+const demo = sampleMetrics("5m", Date.UTC(2026, 11, 11));
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("infrastruktura: čitanje mjerenja", () => {
-  it.each(["production", "test"])("izvan razvojne gradnje (%s) ne izmišlja brojke", async (mode) => {
+  it("čita odgovor poslužitelja za traženo razdoblje jednim pozivom kroz zajednički klijent", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(demo));
+    await expect(readInfrastructure("5m", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "ready", data: demo });
+    expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+      new URL("/api/v1/infrastructure/metrics?range=5m", baseUrl), expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it.each(["production", "development", "test"])("u gradnji %s čita isto, bez probnih brojki", async (mode) => {
     vi.stubEnv("NODE_ENV", mode);
-    await expect(readInfrastructure("15m")).resolves.toEqual({ kind: "unavailable" });
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(demo));
+    await expect(readInfrastructure("5m", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "ready", data: demo });
+    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
-  it("u razvojnoj gradnji daje probna mjerenja za traženo razdoblje", async () => {
-    vi.stubEnv("NODE_ENV", "development");
-    const result = await readInfrastructure("5m", Date.UTC(2026, 11, 11));
-    expect(result).toMatchObject({ kind: "ready", data: { permission: "infrastructure", range: "5m" } });
+  it.each([401, 403])("uz odgovor %s kaže da pristup nije dopušten", async (status) => {
+    const fetchImpl = async () => Response.json(demo, { status });
+    await expect(readInfrastructure("15m", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "denied" });
   });
 
-  it.each([["odbijeno", "denied"], ["nedostupno", "unavailable"]])("u razvojnoj gradnji ?infra=%s pokazuje stanje %s", async (value, kind) => {
-    vi.stubEnv("NODE_ENV", "development");
-    vi.stubGlobal("location", { search: `?infra=${value}` });
-    await expect(readInfrastructure("15m")).resolves.toEqual({ kind });
+  it.each([400, 500, 503])("uz odgovor %s ne izmišlja brojke", async (status) => {
+    const fetchImpl = async () => Response.json({ error: { code: "unavailable" } }, { status });
+    await expect(readInfrastructure("1h", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "unavailable" });
+  });
+
+  it.each([
+    { ...demo, hostname: "demo" },
+    { ...demo, host: { ...demo.host, address: "demo" } },
+    { ...demo, connections: { ...demo.connections, queue: "sporo" } },
+  ])("odbija odgovor izvan ugovora, pa ime računala ni adresa ne mogu doći do ploče", async (body) => {
+    const fetchImpl = async () => Response.json(body);
+    await expect(readInfrastructure("5m", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "unavailable" });
+  });
+
+  it("ne prikazuje zamjenske brojke kad poziv ne uspije", async () => {
+    const fetchImpl = async () => { throw new Error("offline"); };
+    await expect(readInfrastructure("5m", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "unavailable" });
   });
 });

@@ -7,7 +7,7 @@ import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
 import { infrastructureMessages as t } from "./messages.hr";
 import { readInfrastructure, type ConnectionState, type InfrastructureMetrics, type InfrastructureRange, type InfrastructureState } from "./read";
-import { bytesText, columnsOf, CONNECTION_ORDER, durationText, memoryCeiling, shareOf, levelOfLoad, levelOfShare, toneOf } from "./view";
+import { bytesText, columnsOf, CONNECTION_ORDER, durationText, hostReports, memoryCeiling, shareOf, levelOfLoad, levelOfShare, toneOf } from "./view";
 import styles from "./infrastructure.module.css";
 
 const RANGES: readonly InfrastructureRange[] = ["5m", "15m", "1h"];
@@ -39,13 +39,13 @@ function Board({ data }: { data: InfrastructureMetrics }) {
   const { host } = data;
   const columns = columnsOf(data.series);
   const ceiling = memoryCeiling(host);
-  const memoryShare = shareOf(host?.memoryUsedBytes, ceiling);
+  const memoryShare = shareOf(host.memoryUsedBytes, ceiling);
   const cpuBars = binned(columns.cpu, 40);
   const perBar = Math.max(1, Math.ceil(columns.times.length / 40));
-  const cores = host?.coreLimit ?? host?.cores ?? null;
-  const cpuLevel = levelOfShare(host?.cpuBusyPercent);
+  const cores = host.coreLimit ?? host.cores ?? null;
+  const cpuLevel = levelOfShare(host.cpuBusyPercent);
   const memoryLevel = levelOfShare(memoryShare);
-  const loadLevel = levelOfLoad(host?.load1, cores);
+  const loadLevel = levelOfLoad(host.load1, cores);
   const serversLevel = data.cluster.serversReporting > 0 ? "ok" : "critical";
   return (
     <div className={styles.board}>
@@ -58,32 +58,32 @@ function Board({ data }: { data: InfrastructureMetrics }) {
           series={[{ id: "used", label: t.memoryUsed, values: columns.memory }, { id: "resident", label: t.processMemory, values: columns.resident }]} />
       </div>
       <div className={styles.gauge}>
-        <Gauge level={2} title={t.cpu} percent={host?.cpuBusyPercent ?? null} none={t.none} tone={cpuLevel} state={cpuLevel && t.level[cpuLevel]}
-          display={host?.cpuBusyPercent == null ? t.none : percent(host.cpuBusyPercent)}
-          detail={host?.cores == null ? undefined : t.cores.replace("{count}", String(host.coreLimit ?? host.cores))} />
+        <Gauge level={2} title={t.cpu} percent={host.cpuBusyPercent ?? null} none={t.none} tone={cpuLevel} state={cpuLevel && t.level[cpuLevel]}
+          display={host.cpuBusyPercent == null ? t.none : percent(host.cpuBusyPercent)}
+          detail={host.cores == null ? undefined : t.cores.replace("{count}", String(host.coreLimit ?? host.cores))} />
       </div>
       <div className={styles.gauge}>
         <Gauge level={2} title={t.memory} percent={memoryShare} none={t.none} tone={memoryLevel} state={memoryLevel && t.level[memoryLevel]} display={memoryShare === null ? t.none : percent(memoryShare)}
-          detail={host?.memoryUsedBytes == null || ceiling === null ? undefined
+          detail={host.memoryUsedBytes == null || ceiling === null ? undefined
             : t.ofTotal.replace("{used}", bytesText(host.memoryUsedBytes)).replace("{total}", bytesText(ceiling))} />
       </div>
       <div className={styles.stats}>
         <StatTile level={2} title={t.uptime} value={durationText(data.process.uptimeSeconds)}
-          detail={host?.uptimeSeconds == null ? undefined : t.hostUptime.replace("{value}", durationText(host.uptimeSeconds))} />
+          detail={host.uptimeSeconds == null ? undefined : t.hostUptime.replace("{value}", durationText(host.uptimeSeconds))} />
         <StatTile level={2} title={t.servers} value={whole.format(data.cluster.serversReporting)} detail={t.serversDetail}
           tone={serversLevel} state={t.level[serversLevel]} />
       </div>
       <div className={styles.wide}>
         <TimeChart level={2} title={t.loadOverTime} times={columns.times} area series={[{ id: "load1", label: t.load, values: columns.load }]}
           format={load} formatTime={time} labels={chartLabels} tone={loadLevel} state={word(loadLevel)}
-          reference={host?.cores == null ? undefined : { value: host.coreLimit ?? host.cores, label: t.cores.replace("{count}", String(host.coreLimit ?? host.cores)) }} />
+          reference={host.cores == null ? undefined : { value: host.coreLimit ?? host.cores, label: t.cores.replace("{count}", String(host.coreLimit ?? host.cores)) }} />
       </div>
       <div className={styles.side}>
         <BarChart level={2} title={t.loadAverages} format={load} labels={barLabels} values
           bars={[
-            { id: "1", label: t.minutes.one, value: host?.load1 ?? null, tone: levelOfLoad(host?.load1, cores), state: word(levelOfLoad(host?.load1, cores)) },
-            { id: "5", label: t.minutes.five, value: host?.load5 ?? null, tone: levelOfLoad(host?.load5, cores), state: word(levelOfLoad(host?.load5, cores)) },
-            { id: "15", label: t.minutes.fifteen, value: host?.load15 ?? null, tone: levelOfLoad(host?.load15, cores), state: word(levelOfLoad(host?.load15, cores)) },
+            { id: "1", label: t.minutes.one, value: host.load1 ?? null, tone: levelOfLoad(host.load1, cores), state: word(levelOfLoad(host.load1, cores)) },
+            { id: "5", label: t.minutes.five, value: host.load5 ?? null, tone: levelOfLoad(host.load5, cores), state: word(levelOfLoad(host.load5, cores)) },
+            { id: "15", label: t.minutes.fifteen, value: host.load15 ?? null, tone: levelOfLoad(host.load15, cores), state: word(levelOfLoad(host.load15, cores)) },
           ]} />
       </div>
       <div className={styles.full}>
@@ -152,7 +152,7 @@ export function Infrastructure() {
             <Button onClick={() => { setView({ kind: "loading" }); setAttempt((n) => n + 1); }}>{t.retry}</Button>
           </>
         )}
-        {view.kind === "ready" && view.data.host === null && <Card title={t.cpu} level={2} empty={t.noHost} />}
+        {view.kind === "ready" && !hostReports(view.data.host) && <Card title={t.cpu} level={2} empty={t.noHost} />}
       </PageFrame>
       {view.kind === "ready" && <Board data={view.data} />}
     </section>
