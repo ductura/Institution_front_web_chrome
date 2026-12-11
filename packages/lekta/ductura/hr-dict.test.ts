@@ -76,4 +76,18 @@ describe("Lektina pravopisna provjera na pravom Hunspellu i hr-dict", () => {
     expect(h.spell("Ducturaxzy")).toBe(false);
     expect(sha(readFileSync(join(DICT, "hr_HR.dic")))).toBe("fb436f3a758cd4faf9ef4cd5c2e6e2a1e3abe535ee183095a2f59fd18dad0731");
   });
+
+  it("propalo citanje dopuna se ne pamti: ponovni pokusaj cita datoteku ponovno", async () => {
+    let poziva = 0;
+    const pogon = stvoriHrDictPogon({
+      ucitajHunspell,
+      citaj: async (d) => {
+        if (d === HR_DICT_DATOTEKE.dopune && ++poziva === 1) throw new Error("mreza");
+        return d === HR_DICT_DATOTEKE.dopune ? new TextEncoder().encode("Ducturaxyz\n") : citaj(d.replace("./", ""));
+      },
+    });
+    await expect(pogon.ucitajHunspell()).rejects.toThrow("mreza");
+    await expect(pogon.ucitajHunspell()).resolves.toBeDefined();
+    expect(poziva).toBe(2);
+  });
 });

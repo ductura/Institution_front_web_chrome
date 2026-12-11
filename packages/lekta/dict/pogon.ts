@@ -40,9 +40,13 @@ export interface HrDictOpcije {
 export function stvoriHrDictPogon(opcije: HrDictOpcije): PravopisniPogon {
   let dopune: Promise<string[]> | null = null;
   const dopuneJednom = () =>
-    (dopune ??= opcije
-      .citaj(HR_DICT_DATOTEKE.dopune)
-      .then((b) => procitajDopune(new TextDecoder("utf-8").decode(b))));
+    (dopune ??= opcije.citaj(HR_DICT_DATOTEKE.dopune).then(
+      (b) => procitajDopune(new TextDecoder("utf-8").decode(b)),
+      (greska) => {
+        dopune = null; // propali citanje se ne pamti: sljedeci pokusaj cita datoteku ponovno
+        throw greska;
+      },
+    ));
   return {
     ucitajHunspell: async () => {
       const modul = await opcije.ucitajHunspell();
