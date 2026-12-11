@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { areaPath, binned, gaugeArc, linePath, niceMax, summaryOf, ticksOf } from "./scale";
+import { areaPath, binned, gaugeArc, levelOfShare, linePath, niceMax, summaryOf, ticksOf } from "./scale";
+
+describe("levelOfShare", () => {
+  it("puts a share in one of four states at 60, 80 and 92 percent", () => {
+    expect([0, 59.9, 60, 79.9, 80, 91.9, 92, 100].map((value) => levelOfShare(value)))
+      .toEqual(["ok", "ok", "medium", "medium", "high", "high", "critical", "critical"]);
+  });
+
+  it("gives no state when the share is not known", () => {
+    expect(levelOfShare(null)).toBeUndefined();
+    expect(levelOfShare(undefined)).toBeUndefined();
+    expect(levelOfShare(Number.NaN)).toBeUndefined();
+    expect(levelOfShare(Number.POSITIVE_INFINITY)).toBeUndefined();
+  });
+});
 
 describe("summaryOf", () => {
   it("gives min, max, average and the last known value, skipping gaps", () => {
