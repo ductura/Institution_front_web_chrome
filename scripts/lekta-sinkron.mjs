@@ -11,6 +11,7 @@
 // Bez --sha koristi commit iz packages/lekta/LEKTA-PIN.json ("ponovno pribija").
 // Lekta se nikad ne mijenja: čita se samo `git ls-tree` i `git show`.
 import { execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -39,6 +40,8 @@ const FILES = [
   "src/docx/xml-dom-install.ts",
   "src/profiles/compose-profile.ts",
   "src/mentor/comment-tasks.ts",
+  // Čisti tipovi i sanitizacija spremljene revizije (bez pohrane); history/revision-snapshot.ts ih izvozi.
+  "src/session/revision-storage.ts",
 ];
 const CODE = /\.(ts|json)$/;
 
@@ -258,7 +261,14 @@ if (process.argv.includes("--primijeni")) {
     fs.mkdirSync(path.dirname(dest(p)), { recursive: true });
     fs.writeFileSync(dest(p), buf);
   }
-  fs.writeFileSync(PIN, JSON.stringify({ repo: "Lekta", sha, files: wanted.size }, null, 2) + "\n");
+  // Manifest doslovnog pina: SHA-256 svake datoteke kakvu Lekta ima na pinu (tekst s LF), i popis datoteka
+  // koje PRILAGODBE.patch mijenja ili dodaje. ductura/pin.test.ts drži paket uz manifest.
+  const prilagodbeDatoteke = fs.existsSync(PATCH)
+    ? [...new Set([...fs.readFileSync(PATCH, "utf8").matchAll(/^diff --git a\/[ab]\/(\S+) b\/b\/\S+$/gm)].map((m) => m[1]))].sort()
+    : [];
+  const izvor = Object.fromEntries([...pristine].sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([p, buf]) => [p, crypto.createHash("sha256").update(buf).digest("hex")]));
+  fs.writeFileSync(PIN, JSON.stringify({ repo: "Lekta", sha, files: wanted.size, prilagodbe: prilagodbeDatoteke, izvor }, null, 2) + "\n");
   console.log("Primijenjeno; pin zapisan u packages/lekta/LEKTA-PIN.json");
 } else {
   console.log("Samo ispis razlika (dodaj --primijeni za prepisivanje).");

@@ -1,9 +1,9 @@
 # @ductura/lekta
 
-Lektina čista logika (parser, analiza, provjere, alati, citati, naslovnice, povijest, popravak),
-preuzeta **bez izmjena ponašanja** s pribijenog Lektina commita (`LEKTA-PIN.json`).
-Datoteke su doslovne kopije osim popisa u `PRILAGODBE.patch` (vidi niže); ne uređuju se ručno
-mimo skripte. Lekta se samo čita.
+Lekta u Ducturi: Lektin kod (parser, analiza, provjere, alati, citati, naslovnice, povijest, popravak)
+preuzet **doslovno** s pribijenog Lektina commita (`LEKTA-PIN.json`). Iste funkcije, isti rezultati,
+ista brzina: ništa se ne izbacuje radi provjera. Jedine izmjene su adapteri u `PRILAGODBE.patch`
+(vidi niže); datoteke se ne uređuju ručno mimo skripte. Lekta se samo čita.
 
 ## Sinkronizacija
 
@@ -14,61 +14,84 @@ node scripts/lekta-sinkron.mjs --lekta <putanja> [--sha <commit>] --primijeni   
 ```
 
 Skripta uzme doslovni pin, na njega primijeni `PRILAGODBE.patch` i tek onda ispisuje dodano, promijenjeno
-i uklonjeno, popis neriješenih uvoza (granica paketa) i testove koji ostaju izvan paketa. Nakon ručne izmjene
-paketa: `node scripts/lekta-sinkron.mjs --lekta <putanja> --zapisi-prilagodbe` ponovno zapiše zakrpu;
-`--pristine <dir>` zapiše doslovni pin bez prilagodbi (za usporedbu).
+i uklonjeno, popis neriješenih uvoza (granica paketa) i testove koji ostaju izvan paketa. `--primijeni`
+zapisuje i manifest u `LEKTA-PIN.json`: SHA-256 svake Lektine datoteke s pina (`izvor`) i popis datoteka
+koje zakrpa mijenja (`prilagodbe`); `ductura/pin.test.ts` drži paket uz taj manifest. Nakon izmjene
+adaptera: `--zapisi-prilagodbe` ponovno zapiše zakrpu; `--pristine <dir>` zapiše doslovni pin bez prilagodbi.
 
-## Prilagodbe (`PRILAGODBE.patch`)
+## Prilagodbe (`PRILAGODBE.patch`): samo adapteri
 
-Paket je čista logika: bez mrežnih poziva (fetch/XHR/WebSocket), bez workera, bez eval/`new Function` i bez
-refleksije koju skener `src/client/no-direct-api.test.ts` prijavljuje. Baseline skenera se ne dira. Zato
-zakrpa nad pinom radi ovo (ponašanje čiste logike ostaje isto):
+Lekta iz preglednika sama zove mrežu ili učitava statične datoteke. U Ducturi svaki takav poziv ide kroz
+adapter (`src/integration/ductura-adapteri.ts`, dodaje ga zakrpa), a Ductura ga postavlja u
+`ductura/adapteri.ts`:
 
-- **Izbačeno iz paketa** (mreža, workeri, DOM i poslužiteljski dio): `analysis/analyze-docx-client.ts` i
-  `analyze-docx.worker.ts`, `analysis/source-cross-check-client.ts` i `source-cross-check.worker.ts`
-  (workeri), `audits/spellcheck-runner.ts` (fetch rječnika, hr-dict se ionako ne uvodi), `tools/tool-analytics.ts`
-  (fetch analitike), `tools/tool-ui.ts` (preuzimanje preko blob URL-a, analitika), `repair/contract/*` i
-  `repair/local-runner/*` (potpisani ugovor popravka, claim/status HTTP i izdavanje; poslužiteljska logika koja
-  koristi `Reflect` i opisnike svojstava), s pripadnim testovima i fixtureima. Njihov dom je poslužiteljski paket,
-  zaseban zadatak.
-- **Bez zadanog `fetch`**: `citations/verify-existence.ts` i `citations/bibliography-enrichment.ts` više ne
-  posežu za `globalThis.fetch`; prijenos mora injektirati pozivatelj (u Ducturi kroz `src/client/api.ts`), a bez
-  njega rezultat je `unchecked`, odnosno prazan popis.
-- **Preimenovanja i prepisi koji ne mijenjaju ponašanje** (skener čita tekst, ne AST): lokalne varijable `top` i
-  `parent` dobile su druga imena, `x.action ===` je `x['action'] ===` (isto za `.data` i `.location`),
-  nazivi testnih datoteka u komentarima bez povratnih navodnika.
-- **Testna potpora** (`tests/helpers/*`, `tests/setup/*`, `xml-dom-install`) preimenovana je u `*.spec.ts`:
-  skener je ne smatra isporučenim kodom (ne ulazi u `exports`, vitest je ne pokreće jer uključuje samo `*.test.ts`),
-  a uvozi `fast-check`, `happy-dom`, `@xmldom/xmldom` i `node:*`.
-- `tests/tool-ui.test.ts` je izbačen s `tool-ui.ts`; njegov `vi.stubGlobal('URL', ...)` je bio uzrok pogreške
-  „URL is not a constructor” u drugim testovima.
-- U `tests/repair-field-orphan-control.test.ts` uklonjena je jedna tvrdnja (`validateAssistedParams`) jer
-  validator odlazi s ugovorom; ostale tvrdnje ostaju.
+| Lektina datoteka | U Lekti | U Ducturi |
+| --- | --- | --- |
+| `citations/verify-existence.ts` | Crossref izravno (`globalThis.fetch`) | prijenos `provjera-postojanja`: Ductura API, `citations.verify-existence.get` |
+| `citations/bibliography-enrichment.ts` | Crossref i domaći korpus izravno | prijenosi `obogacivanje-crossref` (`citations.enrich.get`) i `domaci-korpus` (nema rute, bez prijenosa) |
+| `tools/tool-analytics.ts` | POST na Lektinu analitiku uz privolu | prijenos `analitika-alata`, zadano nijedan: analitika isključena, bez pitanja o privoli |
+| `audits/spellcheck-runner.ts` | `hunspell-asm` i hr-dict kao statični asset | pravopisni pogon iz adaptera (isti Hunspell i rječnik daju isti ishod); bez pogona „nije dostupna” |
+| `integration/katedra-capture.ts` | sprema rezultat samo za sesiju iz Katedre | uvijek ishod običnog korisnika (`false`), nema Katedre |
+| `report/pricing.ts` | cjenik (iznosi, prozori slota, natpisi) | samo popis vrsta rada i `isReportWorkType` koje analiza treba, bez cjenika |
+| `tests/tool-analytics.test.ts` | — | prijenos vezan na zamijenjeni `fetch`, sve Lektine tvrdnje ostaju |
+
+Kad prijenos nije postavljen, Lektin kod radi kao Lekta bez mreže (`unchecked`, prazan popis). Ductura API
+klijent veže se kroz `postaviDucturaAdaptere({ poziv })`; dok rute SRV-CITAT-PROVJERA nisu u izvatku ugovora,
+testovi koriste lažnu rutu koja vraća Crossref odgovor kao poslužiteljski proxy.
+
+Workeri (`analysis/analyze-docx-client.ts`, `source-cross-check-client.ts`) su doslovni: svaki pokreće svoj
+modul-worker iz istog builda, a bez Workera Lekta sama pada na glavnu nit s istim izlazom.
+
+## Čuvar `no-direct-api`
+
+Baseline se ne dira. Lektine datoteke koje čuvar prijavljuje imaju usku iznimku u `WAIVED_RULES`
+(`src/client/no-direct-api.test.ts`), vezanu na SHA-256 točnog sadržaja i samo za pravila koja se u njima
+javljaju, s razlogom u komentaru (Daniel 11. 12., PR #1941): dva workera, čitanje opisnika svojstava u
+`repair/contract/*`, preuzimanje datoteke u `tools/tool-ui.ts` i tekst koji samo liči na pravilo
+(`top`/`parent`, `.action ===`, `location`, riječi u komentarima). Promjena bilo kojeg bajta takve datoteke
+(nova sinkronizacija) ruši iznimku dok je pregled ponovno ne potvrdi.
+
+## Jednakost i brzina
+
+`ductura/jednakost.test.ts` analizira izmišljene radove (tri veličine, dva profila) i uspoređuje izlaz sa
+snimkom Lektina izlaza (`ductura/jednakost/lekta-izlaz.json`) i mjerenjem (`ductura/jednakost/mjerenje.json`).
+Uživo usporedba i ponovno snimanje iz Lektina koda s pina:
+
+```
+node scripts/lekta-sinkron.mjs --lekta <putanja> --pristine packages/lekta/node_modules/.lekta-izvor
+cd packages/lekta && LEKTA_IZVOR=node_modules/.lekta-izvor LEKTA_JEDNAKOST_SNIMI=1 npx vitest run ductura/jednakost.test.ts
+```
+
+`ductura/pin.test.ts` drži svaku datoteku uz SHA-256 s pina, a `ductura/uvozi.test.ts` učitava svaki modul.
+`ductura/adapteri.test.ts` dokazuje isti ishod provjere postojanja i obogaćivanja kroz Ductura API kao Lekta
+s izravnim Crossrefom (svi verdikti, povučeni radovi, greške, prekid).
 
 ## Što je unutra
 
 `src/docx/parser.ts`, `src/analysis/*`, `src/audits/*` (bez `hr-dict`), `src/tools/*` (bez `*-page.ts`),
 `src/citations/*`, `src/title-pages/*`, `src/profiles/compose-profile.ts`, `src/history/*`,
-`src/mentor/comment-tasks.ts`, `src/repair/*`, uz Lektine testove, plus čiste ovisnosti koje te datoteke
-uvoze (`src/profiles`, `src/scoring`, `src/utils`, `src/config`, `data/*.json` javni profili i predlošci).
+`src/mentor/comment-tasks.ts`, `src/repair/*` (uz `contract/*` i `local-runner/*`), uz Lektine testove, plus
+čiste ovisnosti koje te datoteke uvoze (`src/profiles`, `src/scoring`, `src/utils`, `src/config`, `src/session/revision-storage.ts`, `data/*.json`
+javni profili i predlošci). Testna potpora (`tests/helpers/*`, `tests/setup/*`) je doslovna; `ductura/setup/`
+je Ductura dodatak (poveznica za preuzimanje ne navigira, kao u pregledniku).
 
 ## Granica paketa (otvoreno)
 
-Namjerno izvan paketa: komercijalno (cjenik, naplata, referral), Supabase, UI-stranice, integracije,
-sesija, analitika, hrvatski rječnik. Zato ovi uvozi ostaju neriješeni (ispis skripte):
+Namjerno izvan paketa: komercijalno (cjenik, naplata, referral), Supabase, UI-stranice, integracije, sesija.
+Ovi uvozi ostaju neriješeni (ispis skripte):
 
-- `src/report/pricing.ts` (cjenik) uvozi `work-type-estimate.ts`: treba čisti `isReportWorkType` bez cjenika.
-- `src/session/revision-storage.ts` uvozi `history/revision-snapshot.ts`.
-- `data/sources/source-registry.json`, `data/verification/ledger.json` (tajni/draft podaci) uvozi `verification-registry.ts`.
+- `data/sources/source-registry.json`, `data/verification/ledger.json` (tajni/draft podaci) uvozi `verification-registry.ts`,
+  a njega `repair/recipe.ts`. U Lekti su oba PRIVATE-IP i ne idu u preglednik; ovdje se ne učitavaju
+  (`ductura/uvozi.test.ts`), pa su `repair-contract-adapter` i `repair-contract-request-policy` testovi izvan paketa.
 - `src/ui/repair-panel.ts` (samo tipovi) uvozi `ui/repair-items.ts`.
+- `audits/hr-dict/hr_HR.aff|dic`: rječnik dolazi kroz WEB-LEKTA-HRDICT (pravopisni pogon).
 
 Testovi koji trebaju stvarne (anonimizirane) studentske radove, Supabase, UI ili skripte nisu preneseni;
 `.docx` fixtureri nisu preneseni (pravilo: nikad stvarni studentski radovi).
 
-## Hrvatski rječnik (hr-dict): NE uvodi se
+## Hrvatski rječnik (hr-dict)
 
-Datoteka `hr-dict/DICTIONARY-LICENSE.txt` u Lekti kaže doslovno:
-„OpenOffice dictionary. Language: Croatian (hr HR). License: LGPL/SISSL license, 2003.
-Author: delacko@linux.hr (Denis Lackovic).” Dakle LGPL ili SISSL (dvojna licenca), bez dodatnih uvjeta u datoteci.
-Odluka o uvođenju (LGPL zahtijeva da izmjene rječnika ostanu pod LGPL-om i da se licenca/atribucija prilože
-uz distribuciju; SISSL je alternativa) ide orkestratoru. `audits/spellcheck-runner.ts` je izbačen iz paketa (vidi Prilagodbe).
+`hr-dict/DICTIONARY-LICENSE.txt` u Lekti: „OpenOffice dictionary. Language: Croatian (hr HR). License:
+LGPL/SISSL license, 2003. Author: delacko@linux.hr (Denis Lackovic).” Daniel je 11. 12. odobrio iznimku za
+hr-dict kao nepromijenjenu datoteku podataka; uvodi se zasebnim zadatkom WEB-LEKTA-HRDICT, ne ovdje. Pogon
+`hunspell-asm` (MIT omotač, Hunspell je MPL/GPL/LGPL) nije ovisnost paketa: daje ga pravopisni adapter.

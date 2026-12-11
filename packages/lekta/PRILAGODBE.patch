@@ -191,6 +191,32 @@ index 0000000..a5bc71a
 +export function captureKatedraHandoffCandidate(_result: any, _profile: any, _settings: any): boolean {
 +  return false;
 +}
+diff --git a/b/src/report/pricing.ts b/b/src/report/pricing.ts
+new file mode 100644
+index 0000000..a1d4baf
+--- /dev/null
++++ b/b/src/report/pricing.ts
+@@ -0,0 +1,20 @@
++/**
++ * Ductura: zamjena za Lektin src/report/pricing.ts (dodaje je PRILAGODBE.patch), bez cjenika i naplate.
++ *
++ * Analiza (report/work-type-estimate.ts) iz cjenika treba samo popis naplatnih vrsta rada i provjeru
++ * pripadnosti. Ovdje su iste vrste i ista provjera (`in` nad objektom s istim kljucevima, kao u Lekti),
++ * bez iznosa, prozora slota i natpisa cjenika.
++ */
++export type ReportWorkType = 'seminarski' | 'zavrsni' | 'diplomski' | 'specijalisticki' | 'doktorski';
++
++const VRSTE: Record<ReportWorkType, true> = {
++  seminarski: true,
++  zavrsni: true,
++  diplomski: true,
++  specijalisticki: true,
++  doktorski: true,
++};
++
++export function isReportWorkType(value: unknown): value is ReportWorkType {
++  return typeof value === 'string' && value in VRSTE;
++}
 diff --git a/a/src/tools/tool-analytics.ts b/b/src/tools/tool-analytics.ts
 index ad4e92d..b8b7066 100644
 --- a/a/src/tools/tool-analytics.ts

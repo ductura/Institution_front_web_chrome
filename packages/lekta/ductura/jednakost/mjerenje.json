@@ -1,0 +1,10 @@
+{
+  "rijeci": 6053,
+  "profil": "fpzg-politologija-zavrsni",
+  "ponavljanja": 5,
+  "paketMsPo1000Rijeci": 61.1,
+  "lektaMsPo1000Rijeci": 61.8,
+  "omjer": 0.99,
+  "procesor": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "node": "v24.24.0"
+}
