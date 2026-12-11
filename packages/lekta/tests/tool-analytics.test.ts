@@ -9,7 +9,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const CONSENT_KEY = 'lekta.analytics-consent.v1';
 const PRODUCTION_KEY = 'lekta.production.v2.1';
-const DEFAULT_ENDPOINT = 'https://zrrjttizjyfcxmcpgzml.supabase.co/functions/v1/analytics-event';
+// Ductura: paket nema zadano odredište (nema URL-a ni ključa), pa ga test zadaje kroz spremljenu konfiguraciju.
+const TEST_ENDPOINT = 'https://example.test/analytics-event';
 const BANNER_ID = 'lekta-tool-consent-banner';
 
 async function loadFresh() {
@@ -22,6 +23,9 @@ async function loadFresh() {
 
 beforeEach(() => {
   localStorage.clear();
+  // Ductura: Lektino zadano odredište ovdje zamjenjuje spremljena konfiguracija s izmišljenim URL-om; testovi koji
+  // ispituju vlastiti analyticsEndpoint ili njegov nedostatak to pregaze.
+  localStorage.setItem(PRODUCTION_KEY, JSON.stringify({ analyticsEndpoint: TEST_ENDPOINT }));
   document.body.innerHTML = '';
   vi.resetModules();
 });
@@ -39,8 +43,20 @@ describe('trackToolEvent', () => {
     vi.unstubAllGlobals();
   });
 
+  it('bez zadanog odredišta ne salje nista ni uz privolu i prijenos (Ductura)', async () => {
+    localStorage.removeItem(PRODUCTION_KEY);
+    localStorage.setItem(CONSENT_KEY, JSON.stringify('granted'));
+    const fetchMock = vi.fn().mockResolvedValue({});
+    vi.stubGlobal('fetch', fetchMock);
+    const { trackToolEvent } = await loadFresh();
+    expect(await trackToolEvent('tool_copy')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('uz privolu salje POST na zadani endpoint s event/path/timestamp', async () => {
     localStorage.setItem(CONSENT_KEY, JSON.stringify('granted'));
+    localStorage.setItem(PRODUCTION_KEY, JSON.stringify({ analyticsEndpoint: TEST_ENDPOINT }));
     const fetchMock = vi.fn().mockResolvedValue({});
     vi.stubGlobal('fetch', fetchMock);
     const { trackToolEvent } = await loadFresh();
@@ -51,7 +67,7 @@ describe('trackToolEvent', () => {
     expect(ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, opts] = fetchMock.mock.calls[0];
-    expect(url).toBe(DEFAULT_ENDPOINT);
+    expect(url).toBe(TEST_ENDPOINT);
     expect(opts.method).toBe('POST');
     expect(opts.keepalive).toBe(true);
     const body = JSON.parse(opts.body);

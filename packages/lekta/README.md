@@ -33,7 +33,14 @@ adapter (`src/integration/ductura-adapteri.ts`, dodaje ga zakrpa), a Ductura ga 
 | `audits/spellcheck-runner.ts` | `hunspell-asm` i hr-dict kao statični asset | pravopisni pogon iz adaptera (isti Hunspell i rječnik daju isti ishod); bez pogona „nije dostupna” |
 | `integration/katedra-capture.ts` | sprema rezultat samo za sesiju iz Katedre | uvijek ishod običnog korisnika (`false`), nema Katedre |
 | `report/pricing.ts` | cjenik (iznosi, prozori slota, natpisi) | samo popis vrsta rada i `isReportWorkType` koje analiza treba, bez cjenika |
-| `tests/tool-analytics.test.ts` | — | prijenos vezan na zamijenjeni `fetch`, sve Lektine tvrdnje ostaju |
+| `tests/tool-analytics.test.ts` | — | prijenos vezan na zamijenjeni `fetch`, odredište zadano u testu (izmišljeni URL), sve Lektine tvrdnje ostaju; zamjena cijele datoteke |
+| `config/deployment.ts` | URL i javni ključ Lektina backenda, `functionEndpoint` gradi adresu | **bez ikakvog URL-a i ključa**: `supabaseUrl`, `supabaseAnonKey`, `localRepairRunner*` su prazni, `functionEndpoint` vraća prazno (prazno odredište znači „isključeno”, pa analitika ništa ne šalje); zamjena cijele datoteke |
+| `analysis/analyze-docx-client.ts` | uz izvedbu zapisuje dijagnostiku u `globalThis` | bez globalnog zapisa; dijagnostika ostaje u `lastUsedAnalysisPath()` i `inlineFallbackTotal()` |
+| `analysis/analyze-docx.ts` | sliku za pregled gradi kao base64 URI iz niza | isti URI gradi `FileReader.readAsDataURL` (isti izlaz), pa u kodu nema URL-a koji nosi kod |
+
+Zamjene u cijelosti (`config/deployment.ts`, `tests/tool-analytics.test.ts`) žive u `ductura/zamjene/<putanja u paketu>` i
+skripta ih stavlja preko pina; nisu u `PRILAGODBE.patch` jer zakrpa nosi i uklonjene retke, a Lektin URL i ključ ne smiju
+stajati nigdje u paketu. U `LEKTA-PIN.json` su među `prilagodbe`.
 
 Kad prijenos nije postavljen, Lektin kod radi kao Lekta bez mreže (`unchecked`, prazan popis). Ductura API
 klijent veže se kroz `postaviDucturaAdaptere({ poziv })`; dok rute SRV-CITAT-PROVJERA nisu u izvatku ugovora,
@@ -44,11 +51,13 @@ modul-worker iz istog builda, a bez Workera Lekta sama pada na glavnu nit s isti
 
 ## Čuvar `no-direct-api`
 
-Baseline se ne dira. Lektine datoteke koje čuvar prijavljuje imaju usku iznimku u `WAIVED_RULES`
-(`src/client/no-direct-api.test.ts`), vezanu na SHA-256 točnog sadržaja i samo za pravila koja se u njima
-javljaju, s razlogom u komentaru (Daniel 11. 12., PR #1941): dva workera, čitanje opisnika svojstava u
-`repair/contract/*`, preuzimanje datoteke u `tools/tool-ui.ts` i tekst koji samo liči na pravilo
-(`top`/`parent`, `.action ===`, `location`, riječi u komentarima). Promjena bilo kojeg bajta takve datoteke
+Baseline se ne dira. Skenira se sve u `packages/lekta` osim njegove mape `tests/` (jedina preskočena mapa `tests`; u
+ostalim paketima se skenira), a uvoz same mape (`../tests`, `./tests`) je „test file import”. Lektine datoteke koje čuvar
+prijavljuje imaju usku iznimku u `WAIVED_RULES` (`src/client/no-direct-api.test.ts`), vezanu na SHA-256 točnog
+sadržaja i samo za pravila koja se u njima javljaju, s razlogom u komentaru (Daniel 11. 12., PR #1941): dva workera,
+čitanje opisnika svojstava u `repair/contract/*`, preuzimanje datoteke u `tools/tool-ui.ts` i tekst koji samo liči na
+pravilo (`top`/`parent`, `.action ===`, `location`, riječi u komentarima). Stvarne upotrebe `global alias` (globalni
+zapis dijagnostike) i `code from URL` (`data:` URL slike) nisu u iznimkama: uklonjene su prilagodbom (tablica gore). Promjena bilo kojeg bajta takve datoteke
 (nova sinkronizacija) ruši iznimku dok je pregled ponovno ne potvrdi.
 
 ## Jednakost i brzina
@@ -86,8 +95,25 @@ Ovi uvozi ostaju neriješeni (ispis skripte):
 - `src/ui/repair-panel.ts` (samo tipovi) uvozi `ui/repair-items.ts`.
 - `audits/hr-dict/hr_HR.aff|dic`: rječnik dolazi kroz WEB-LEKTA-HRDICT (pravopisni pogon).
 
-Testovi koji trebaju stvarne (anonimizirane) studentske radove, Supabase, UI ili skripte nisu preneseni;
-`.docx` fixtureri nisu preneseni (pravilo: nikad stvarni studentski radovi).
+Testovi za module u paketu ulaze svi osim dvanaest (popis i razlog po testu ispisuje skripta, `OVISE_O_IZVANA`):
+`benchmark-fixture` (treba `data/benchmark`), `citation-specs` i tri `repair-contract-*`/`repair-z36-recept-dozvola`
+(tajni registar izvora i ledger), `citation-quote-locator`, `repair-anchor-collision`, `repair-element-anchor` i
+`repair-package-integrity` (stvarni `.docx` fixtureri) te `evaluate-formatting`, `evaluate-structure` i
+`profile-no-mutation` (cijeli `describe.skipIf` bez `.docx` fixturea, pa bi se prazno preskočili). Vraćeni su
+`section-insert`, `toc-field`, `measurements-tripwire` i `work-type-estimate`. `.docx` fixtureri nisu preneseni
+(pravilo: nikad stvarni studentski radovi).
+
+## Zabranjeni izrazi (PRODUCT §5), otvoreno za odluku vlasnika
+
+Paket je doslovna Lektina logika i nije montiran, a `scripts/forbidden-terms` ne čita `packages/lekta`. U Lektinim
+tekstovima ima izraza iz rječnika §5, npr. `tools/tool-ui.ts` („Kopirano ✓”), `analysis/final-document-inspector.ts`
+(„skriven”), `citations/verify-badges.ts` („Vjerojatno”), uz „spremljeno”, „Izjava o izvornosti” bez „rada”,
+„nedostajućih podataka”, „prepisan” i „rizik”. Sukob „doslovno” i §5 rješava vlasnik/orkestrator prije montiranja
+(WEB-LEKTA-DOCX, WEB-LEKTA-ALATI): ili mapa tekstova pri prikazu, ili odluka. Ovdje se tekstovi ne mijenjaju.
+
+## Typecheck (otvoreno)
+
+Paket nema `typecheck` skriptu, pa ga `pnpm -r run typecheck` preskače (Lektin kod ima oko 160 TS grešaka). Ostaje otvoreno.
 
 ## Hrvatski rječnik (hr-dict)
 

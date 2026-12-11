@@ -185,10 +185,7 @@ let inlineFallbackCount = 0;
 function markAnalysisPath(path: AnalysisPath): void {
   lastAnalysisPath = path;
   if (path === 'inline') inlineFallbackCount += 1;
-  try {
-    (globalThis as any).__lektaAnalysisPath = path;
-    (globalThis as any).__lektaInlineFallbacks = inlineFallbackCount;
-  } catch { /* okruzenje bez globalThis zapisa; biljeg je dijagnostika, ne ugovor */ }
+  // Ductura: dijagnostika se cita samo kroz lastUsedAnalysisPath() i inlineFallbackTotal() (bez globalnog zapisa).
 }
 
 /** Koja je putanja odradila zadnju analizu (dijagnostika; null prije prve). */

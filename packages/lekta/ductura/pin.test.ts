@@ -35,23 +35,37 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
 
   it("prilagodbe su tocno datoteke iz PRILAGODBE.patch, a izmijenjene se stvarno razlikuju od Lekte", () => {
     const zakrpa = readFileSync(join(PKG, "PRILAGODBE.patch"), "utf8");
-    const uZakrpi = [...new Set([...zakrpa.matchAll(/^diff --git a\/[ab]\/(\S+) b\/b\/\S+$/gm)].map((m) => m[1]))].sort();
-    expect(pin.prilagodbe).toEqual(uZakrpi);
+    const uZakrpi = [...new Set([...zakrpa.matchAll(/^diff --git a\/[ab]\/(\S+) b\/b\/\S+$/gm)].map((m) => m[1]))];
+    // Zamjene u cijelosti (ductura/zamjene/<putanja>) nisu u zakrpi, a paket ih ima bajt za bajt.
+    const ZAMJENE = join(PKG, "ductura", "zamjene");
+    const zamjene = datoteke(ZAMJENE).map((p) => relative("ductura/zamjene", p).split(sep).join("/"));
+    for (const p of zamjene) expect(readFileSync(join(PKG, p)).equals(readFileSync(join(ZAMJENE, p))), p).toBe(true);
+    expect(pin.prilagodbe).toEqual([...new Set([...uZakrpi, ...zamjene])].sort());
     for (const p of pin.prilagodbe) {
       expect(PAKET, p).toContain(p);
       if (pin.izvor[p]) expect(sha256(p), p).not.toBe(pin.izvor[p]);
     }
-    // Prilagodbe su samo adapteri (mreza, analitika, pravopis) i zamjene bez Katedre i bez cjenika.
+    // Prilagodbe su samo adapteri (mreza, analitika, pravopis), zamjene bez Katedre, cjenika i URL-a backenda te dvije uklonjene upotrebe (globalni zapis, data: URL).
     expect(pin.prilagodbe).toEqual([
+      "src/analysis/analyze-docx-client.ts",
+      "src/analysis/analyze-docx.ts",
       "src/audits/spellcheck-runner.ts",
       "src/citations/bibliography-enrichment.ts",
       "src/citations/verify-existence.ts",
+      "src/config/deployment.ts",
       "src/integration/ductura-adapteri.ts",
       "src/integration/katedra-capture.ts",
       "src/report/pricing.ts",
       "src/tools/tool-analytics.ts",
       "tests/tool-analytics.test.ts",
     ]);
+  });
+
+  it("nigdje u paketu (ni u zakrpi ni u zamjenama) nema URL-a ni ključa Lektina backenda", () => {
+    const ZAMJENE = join(PKG, "ductura", "zamjene");
+    const sve = [...PAKET, "PRILAGODBE.patch", "README.md", ...datoteke(ZAMJENE)];
+    const pogodak = sve.filter((p) => /zrrjttizjyfcxmcpgzml|eyJhbGciOi/.test(readFileSync(join(PKG, p), "utf8")));
+    expect(pogodak).toEqual([]);
   });
 
   it("nema datoteke koja nije ni s pina ni iz zakrpe, i nema Lektine datoteke koja fali", () => {

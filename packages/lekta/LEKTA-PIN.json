@@ -1,11 +1,14 @@
 {
   "repo": "Lekta",
   "sha": "272ea0f90c42d4eb30b48f08d725f1b821b3a49d",
-  "files": 414,
+  "files": 418,
   "prilagodbe": [
+    "src/analysis/analyze-docx-client.ts",
+    "src/analysis/analyze-docx.ts",
     "src/audits/spellcheck-runner.ts",
     "src/citations/bibliography-enrichment.ts",
     "src/citations/verify-existence.ts",
+    "src/config/deployment.ts",
     "src/integration/ductura-adapteri.ts",
     "src/integration/katedra-capture.ts",
     "src/report/pricing.ts",
@@ -269,6 +272,7 @@
     "src/repair/required-section-fixer.ts": "63a5f9a857c2c4bd9a339c9ec27be586d3725a6cece8cd59ad855cd4e7a720d7",
     "src/repair/run-level.test.ts": "8e061575cc7b2628a938a7007be8c0ef1fd3ef998dc16e5cc655a7032a576422",
     "src/repair/run-level.ts": "db9a3727087f69c813162d8df9e911fda6c42b1a069007acf331244a0d8439ec",
+    "src/repair/section-insert.test.ts": "1514c68b9b2e13db4bb269a8f0a5be8e7c220ea14c92801460e0b47947141bf4",
     "src/repair/section-surgery-fixer.test.ts": "c0e4a359e63be9b0b76b1bb7f54e39876a688975a7c4b6748fef45e8466f10cd",
     "src/repair/section-surgery-fixer.ts": "e427b7fb9297746107d3f4aa5a609b63537f7d4694d97977dcd2016439db6b14",
     "src/repair/submission-metadata-fixer.test.ts": "316194c05e13ba5e62e2c22f5d4a985ff9328a17de5ab451fd6ddb7f798de114",
@@ -277,6 +281,7 @@
     "src/repair/table-figure-rescue-fixer.ts": "4f558548a010a056038232e9ec23d0f70f7507ff704880e81a5d07d7f1821627",
     "src/repair/target-constraint.ts": "3286c7419d95d9f0586c1993719b943ff039e99610d15d8723fcf05613475d8d",
     "src/repair/title-page-fixer.test.ts": "57755fa3f7387cf946a54389349b336862b56c5199486e4a0d547345b6b3194d",
+    "src/repair/toc-field.test.ts": "b1eb289945d02a5621a967f2565e0b92c483dfa0a2b4b2625ef508306494d46d",
     "src/repair/workflow-controller.ts": "4bf0aaeb5bf792fd74a41be99bc0eb212427387c82f81505a0728be135615f61",
     "src/repair/xml-patch.test.ts": "b14d7ddbc90b532d288a21c968670552db3adcd1032408922bc8ba240151f7a9",
     "src/repair/xml-patch.ts": "f8737c84c5f706f44d3245d8333f6d46198c61acc854ad45446a7c541d252570",
@@ -364,6 +369,7 @@
     "tests/helpers/typography-golden.ts": "e255215f952e9350c5319583ce84d078edda4ae0f924f56c487b4591cec4db30",
     "tests/hr-date.test.ts": "756d80bfb4cc5978ed0a4d559db1b6643028679e9e2805979f4a5af08548e84f",
     "tests/import-references.test.ts": "2f5a4d93c9b6489420655486ef3c4ede4c48edf919d66f4183257379cdfb6d2f",
+    "tests/measurements-tripwire.test.ts": "bd68be341f2f3826ff94facf8b146613b2beb9cb84444b7c889fb0262996506e",
     "tests/memory-budget.test.ts": "b0e5d5d2c9454fd7b3eca5fdd24fe510269aef075c53f72c978ea114aa2790c1",
     "tests/no-points-for-unverifiable.test.ts": "23cd79b93aa05c501aeac561561c0c150d83dc0e89e3c060f13d48187009a295",
     "tests/numeric-consistency.test.ts": "66c56645e0ffcdebbfa0f9db4795f78d58d001e7ba7ec774482598863f84f64b",
@@ -423,6 +429,7 @@
     "tests/tool-ui.test.ts": "6b2d21f62bca45563d6d88de7f27fd5def36768d905d3310e8ef119268619b98",
     "tests/typo-lint.test.ts": "45c36d3c1fb97f3a8112623955a8d2498a9961dfdaf881d110cdc206f66bc6f2",
     "tests/typography-contract.test.ts": "069bca57f33e5c53c9364674a6fe39b27dbb068fa8f2b68b42376de38a887afa",
-    "tests/verify-existence.test.ts": "d9eff74e6d98c5336c7eaaa22c512f773577d6f93b7db06167b29750d85b13b4"
+    "tests/verify-existence.test.ts": "d9eff74e6d98c5336c7eaaa22c512f773577d6f93b7db06167b29750d85b13b4",
+    "tests/work-type-estimate.test.ts": "eab2174eedcd5c4de1e630ece7df20290e9a86770bf4fccd8fc51f6dc8f58627"
   }
 }

@@ -24,6 +24,9 @@ const PIN = path.join(PKG, "LEKTA-PIN.json");
 // refleksije koje skener no-direct-api prijavljuje). Zapisane su kao zakrpa nad doslovnim pinom, pa se
 // paket uvijek može ponovno složiti iz pina + zakrpe, a razlike prema Lekti ostaju vidljive i pregledive.
 const PATCH = path.join(PKG, "PRILAGODBE.patch");
+// Zamjene: datoteke koje Ductura stavlja preko Lektine u cijelosti (ductura/zamjene/<putanja u paketu>), jer zakrpa
+// mora imati i uklonjene retke, a Lektin URL i ključ backenda se ne smiju pojaviti nigdje u paketu (README, "Prilagodbe").
+const ZAMJENE = path.join(PKG, "ductura", "zamjene");
 
 // Što ulazi u paket (putanje u Lekti). Bez *-page.ts, bez hr-dict, bez Supabasea.
 const DIR_PREFIXES = [
@@ -131,25 +134,22 @@ for (const t of testCandidates) {
 
 // Test ostaje izvan paketa ako treba stvarne radove, Supabase, skripte, UI ili esbuild.
 const IZVAN_TESTA = /fixtures\/(docx|docx-word|docx-authored|intake|real-corpus|agents|deploy-drift|osv|pr-intake|preflight)|real-corpus|laya|supabase\/|['"`.\/]scripts\/|src\/ui\/(?!repair)|\besbuild\b|import\.meta\.glob/;
-// Testovi koji na pribijenom commitu ovise o onome što je izvan paketa (cjenik, Katedra, .docx
-// fixtureri, tajni JSON, UI); vraćaju se kad se granica paketa riješi (vidi README, "Otvoreno").
-const OVISE_O_IZVANA = new Set([
-  "src/repair/section-insert.test.ts",
-  "src/repair/toc-field.test.ts",
-  "tests/benchmark-fixture.test.ts",
-  "tests/citation-quote-locator.test.ts",
-  "tests/citation-specs.test.ts",
-  "tests/evaluate-formatting.test.ts",
-  "tests/evaluate-structure.test.ts",
-  "tests/measurements-tripwire.test.ts",
-  "tests/profile-no-mutation.test.ts",
-  "tests/repair-anchor-collision.test.ts",
-  "tests/repair-contract-adapter.test.ts",
-  "tests/repair-contract-request-policy.test.ts",
-  "tests/repair-element-anchor.test.ts",
-  "tests/repair-package-integrity.test.ts",
-  "tests/repair-z36-recept-dozvola.test.ts",
-  "tests/work-type-estimate.test.ts",
+// Jedini testovi koji ostaju izvan paketa, svaki s razlogom (ispisuje se skriptom i stoji u opisu PR-a).
+// Svi drugi Lektini testovi za module u paketu ulaze; izbacuju se samo oni koji ne mogu proći ili bi
+// se prazno preskočili jer treba ono što nije u paketu.
+const OVISE_O_IZVANA = new Map([
+  ["tests/benchmark-fixture.test.ts", "čita data/benchmark/lekta-benchmark-v1.json (nije u paketu)"],
+  ["tests/citation-quote-locator.test.ts", "stvarni .docx (fixtures/docx-authored), nikad stvarni radovi"],
+  ["tests/citation-specs.test.ts", "čita data/sources/source-registry.json (tajni registar, ne ide u preglednik)"],
+  ["tests/repair-anchor-collision.test.ts", "stvarni .docx (fixtures/docx)"],
+  ["tests/repair-element-anchor.test.ts", "stvarni .docx (fixtures/docx)"],
+  ["tests/repair-package-integrity.test.ts", "prolazi sve .docx fixtureove (nisu preneseni)"],
+  ["tests/repair-contract-adapter.test.ts", "uvozi verification-registry.ts, koji treba tajni source-registry.json i ledger.json"],
+  ["tests/repair-contract-request-policy.test.ts", "isto: verification-registry.ts treba tajni registar"],
+  ["tests/repair-z36-recept-dozvola.test.ts", "isto: verification-registry.ts treba tajni registar"],
+  ["tests/evaluate-formatting.test.ts", "describe.skipIf bez .docx fixturea: prazno bi se preskočio"],
+  ["tests/evaluate-structure.test.ts", "describe.skipIf bez .docx fixturea: prazno bi se preskočio"],
+  ["tests/profile-no-mutation.test.ts", "describe.skipIf bez .docx fixturea: prazno bi se preskočio"],
 ]);
 const odbijeniTestovi = [];
 const jeTest = (p) => /\.test\.ts$/.test(p);
@@ -183,6 +183,7 @@ const readTree = (dir) => {
   walk(dir);
   return out;
 };
+const zamjene = () => (fs.existsSync(ZAMJENE) ? readTree(ZAMJENE) : new Map());
 const packageFiles = () => {
   const out = new Map();
   for (const top of ["src", "tests", "data"]) {
@@ -195,8 +196,9 @@ const packageFiles = () => {
 if (process.argv.includes("--zapisi-prilagodbe")) {
   // Zakrpa = razlika između doslovnog pina i trenutnog paketa (samo src, tests, data).
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lekta-prilagodbe-"));
-  writeTree(path.join(tmp, "a"), pristine);
-  writeTree(path.join(tmp, "b"), packageFiles());
+  const zam = zamjene();
+  writeTree(path.join(tmp, "a"), new Map([...pristine].filter(([p]) => !zam.has(p))));
+  writeTree(path.join(tmp, "b"), new Map([...packageFiles()].filter(([p]) => !zam.has(p))));
   let diff = "";
   try {
     execFileSync("git", ["diff", "--no-index", "--no-color", "--binary", "a", "b"], { cwd: tmp, maxBuffer: 1 << 28 });
@@ -226,6 +228,7 @@ if (fs.existsSync(PATCH)) {
   fs.rmSync(tmp, { recursive: true, force: true });
   prilagodbe = (fs.readFileSync(PATCH, "utf8").match(/^diff --git /gm) ?? []).length;
 }
+for (const [p, buf] of zamjene()) { wanted.set(p, buf); prilagodbe += 1; }
 
 const dest = (p) => path.join(PKG, p);
 const existing = [];
@@ -252,6 +255,7 @@ console.log(`Datoteke u paketu: ${wanted.size} (doslovni pin: src ${srcSet.size}
 console.log(`Izvan paketa (neriješeni uvozi, Otvoreno): ${izvanPaketa.size}`);
 for (const k of [...izvanPaketa.keys()].slice(0, 40)) console.log(`! ${k}`);
 console.log(`Testovi izvan paketa (trebaju stvarne radove, Supabase, UI ili skripte): ${odbijeniTestovi.length}`);
+for (const [p, razlog] of OVISE_O_IZVANA) console.log(`  - ${p}: ${razlog}`);
 console.log(`Dodano: ${dodano.length}, promijenjeno: ${promijenjeno.length}, uklonjeno: ${uklonjeno.length}`);
 for (const [n, a] of [["+", dodano], ["~", promijenjeno], ["-", uklonjeno]]) for (const p of a.slice(0, 50)) console.log(`${n} ${p}`);
 
@@ -263,9 +267,10 @@ if (process.argv.includes("--primijeni")) {
   }
   // Manifest doslovnog pina: SHA-256 svake datoteke kakvu Lekta ima na pinu (tekst s LF), i popis datoteka
   // koje PRILAGODBE.patch mijenja ili dodaje. ductura/pin.test.ts drži paket uz manifest.
-  const prilagodbeDatoteke = fs.existsSync(PATCH)
-    ? [...new Set([...fs.readFileSync(PATCH, "utf8").matchAll(/^diff --git a\/[ab]\/(\S+) b\/b\/\S+$/gm)].map((m) => m[1]))].sort()
-    : [];
+  const prilagodbeDatoteke = [...new Set([
+    ...(fs.existsSync(PATCH) ? [...fs.readFileSync(PATCH, "utf8").matchAll(/^diff --git a\/[ab]\/(\S+) b\/b\/\S+$/gm)].map((m) => m[1]) : []),
+    ...zamjene().keys(),
+  ])].sort();
   const izvor = Object.fromEntries([...pristine].sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([p, buf]) => [p, crypto.createHash("sha256").update(buf).digest("hex")]));
   fs.writeFileSync(PIN, JSON.stringify({ repo: "Lekta", sha, files: wanted.size, prilagodbe: prilagodbeDatoteke, izvor }, null, 2) + "\n");

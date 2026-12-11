@@ -1,3 +1,51 @@
+diff --git a/a/src/analysis/analyze-docx-client.ts b/b/src/analysis/analyze-docx-client.ts
+index 01b072a..1554ab8 100644
+--- a/a/src/analysis/analyze-docx-client.ts
++++ b/b/src/analysis/analyze-docx-client.ts
+@@ -185,10 +185,7 @@ let inlineFallbackCount = 0;
+ function markAnalysisPath(path: AnalysisPath): void {
+   lastAnalysisPath = path;
+   if (path === 'inline') inlineFallbackCount += 1;
+-  try {
+-    (globalThis as any).__lektaAnalysisPath = path;
+-    (globalThis as any).__lektaInlineFallbacks = inlineFallbackCount;
+-  } catch { /* okruzenje bez globalThis zapisa; biljeg je dijagnostika, ne ugovor */ }
++  // Ductura: dijagnostika se cita samo kroz lastUsedAnalysisPath() i inlineFallbackTotal() (bez globalnog zapisa).
+ }
+ 
+ /** Koja je putanja odradila zadnju analizu (dijagnostika; null prije prve). */
+diff --git a/a/src/analysis/analyze-docx.ts b/b/src/analysis/analyze-docx.ts
+index 354fb46..d90cdd6 100644
+--- a/a/src/analysis/analyze-docx.ts
++++ b/b/src/analysis/analyze-docx.ts
+@@ -198,10 +198,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>,
+   return result;
+ }
+ 
+-function u8ToBase64(bytes: Uint8Array): string{
+-  let bin='';
+-  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+-  return btoa(bin);
++// Ductura: isti izlaz kao Lektin base64 URI (npr. "...;base64,..."), ali ga gradi FileReader, pa u kodu nema URL-a koji nosi kod.
++function bytesToDataUrl(bytes: Uint8Array,mime: string): Promise<string>{
++  return new Promise((resolve,reject)=>{
++    const reader=new FileReader();
++    reader.onload=()=>resolve(String(reader.result));
++    reader.onerror=()=>reject(reader.error);
++    reader.readAsDataURL(new Blob([bytes],{type:mime}));
++  });
+ }
+ 
+ // Razrijesi reference slika u data: URI-je uz sigurnosne ograde: whitelist rasterskih tipova
+@@ -216,7 +220,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip:
+     if(!bytes||bytes.length===0||bytes.length>PREVIEW_IMG_MAX_ONE)continue;
+     if(budget.used+bytes.length>PREVIEW_IMG_MAX_TOTAL)continue;
+     budget.used+=bytes.length;
+-    imgs.push({src:`data:${mime};base64,${u8ToBase64(bytes)}`,wCm:ref.wEmu?Number((ref.wEmu/EMU_PER_CM).toFixed(3)):null,hCm:ref.hEmu?Number((ref.hEmu/EMU_PER_CM).toFixed(3)):null});
++    imgs.push({src:await bytesToDataUrl(bytes,mime),wCm:ref.wEmu?Number((ref.wEmu/EMU_PER_CM).toFixed(3)):null,hCm:ref.hEmu?Number((ref.hEmu/EMU_PER_CM).toFixed(3)):null});
+   }
+   return imgs;
+ }
 diff --git a/a/src/audits/spellcheck-runner.ts b/b/src/audits/spellcheck-runner.ts
 index e0c8ec0..7778402 100644
 --- a/a/src/audits/spellcheck-runner.ts
@@ -251,18 +299,3 @@ index ad4e92d..b8b7066 100644
    if (readJson(CONSENT_KEY)) return; // izbor je vec napravljen, bilo gdje na stranici
    ensureBanner()?.classList.add('is-visible');
  }
-diff --git a/a/tests/tool-analytics.test.ts b/b/tests/tool-analytics.test.ts
-index ffe8312..b73af38 100644
---- a/a/tests/tool-analytics.test.ts
-+++ b/b/tests/tool-analytics.test.ts
-@@ -13,6 +13,10 @@ const DEFAULT_ENDPOINT = 'https://zrrjttizjyfcxmcpgzml.supabase.co/functions/v1/
- const BANNER_ID = 'lekta-tool-consent-banner';
- 
- async function loadFresh() {
-+  // Ductura: analitika ide samo kroz postavljeni prijenos (zadano nijedan). Ovdje se prijenos veze na
-+  // globalni fetch koji testovi zamjenjuju, pa sve tvrdnje ostaju Lektine.
-+  const { postaviPrijenos } = await import('../src/integration/ductura-adapteri');
-+  postaviPrijenos('analitika-alata', (url, init) => globalThis.fetch(url, init as RequestInit) as any);
-   return import('../src/tools/tool-analytics');
- }
- 

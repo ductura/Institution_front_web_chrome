@@ -22,12 +22,14 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const SCANNED = ["src", "public", "packages", "catalog", "app"];
 /** Skipped by name at any depth (installed or built output). */
 const SKIP_ANYWHERE = new Set(["node_modules", ".git"]);
+/** Skipped only directly under catalog/ or packages/<name>/ (their own e2e and build output). */
+const SKIP_TOP = new Set(["e2e", "dist", "test-results", "playwright-report"]);
 /**
- * Skipped only directly under catalog/ or packages/<name>/ (their own e2e, test support and build output).
- * "tests" (WEB-LEKTA-PAKET, PR #1941): packages/lekta/tests holds Lekta's test helpers and setup, which
- * import fast-check, happy-dom and node:*; like e2e, nothing shipped may import it ("test file import").
+ * The one "tests" directory that is skipped (WEB-LEKTA-PAKET, PR #1941): packages/lekta/tests holds Lekta's
+ * test helpers and setup, which import fast-check, happy-dom and node:*. Every other package's tests/ is scanned.
+ * Like e2e, nothing shipped may import it ("test file import", the bare "../tests" included).
  */
-const SKIP_TOP = new Set(["e2e", "dist", "test-results", "playwright-report", "tests"]);
+const LEKTA_TESTS = /(?:^|\/)packages\/lekta$/;
 /** Skipped directly under src/: pages parked until their own PR moves them back (WEB-01), not built, not shipped. */
 const SKIP_SRC = new Set(["_cekanje"]);
 const SOURCE = /\.(?:[cm]?[jt]sx?|html?|xhtml|svg|css|svelte|vue)$/;
@@ -89,15 +91,15 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
       rules: Object.freeze(["worker", "Cache API"]),
       sha256: "217046701332a735974242549213f60498b6d17fa2b8562da9493f8c9ffc5d24",
     },
-    // Daniel 11. 12., PR #1941: worker: starts its one module worker ./analyze-docx.worker.ts from this build (inline fallback without it); global alias: (globalThis as any) only writes two diagnostic counters.
+    // Daniel 11. 12., PR #1941: worker: starts its one module worker ./analyze-docx.worker.ts from this build (inline fallback without it).
     "packages/lekta/src/analysis/analyze-docx-client.ts": {
-      rules: Object.freeze(["worker", "global alias"]),
-      sha256: "21332f60615e4caf8aaf7cda2232ece85ab9991337db94bb0e5b43d109705cc2",
+      rules: Object.freeze(["worker"]),
+      sha256: "000b04d601c0087c0fb3d631032b358a4e8a5dfaaec975470d02faedd6c868d5",
     },
-    // Daniel 11. 12., PR #1941: global alias: a local variable named parent; code from URL: a data: image URL of the document's own picture for the preview, not code.
+    // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
     "packages/lekta/src/analysis/analyze-docx.ts": {
-      rules: Object.freeze(["global alias", "code from URL"]),
-      sha256: "70128a7f8a24192f2e3b0a09e48801234ab21d2c16c57010c12c4bd54ad17b6f",
+      rules: Object.freeze(["global alias"]),
+      sha256: "caf8336425dac33dc4dd7caaa6401635e2314debd7513290df01eb55110a63fc",
     },
     // Daniel 11. 12., PR #1941: test file import: test files named in comments.
     "packages/lekta/src/analysis/check-fixer-map.ts": {
@@ -438,7 +440,7 @@ const RULES: readonly (readonly [string, RegExp])[] = [
   ["generated client outside api.ts", /["'`]@ductura\/contracts["'`]/],
   ["test fakes", /@ductura\/test-fakes/],
   // A test file or anything in a directory the scan skips (catalog/e2e, dist ...).
-  ["test file import", /["'`](?!katex\/dist\/katex\.min\.css["'`])[^"'`\n]*(?:\.(?:test|spec)(?:\.[cm]?[jt]sx?)?|(?:^|[/\\"'`])(?:e2e|dist|test-results|playwright-report)(?:[/\\][^"'`\n]*)?|(?:^|[/\\"'`])tests[/\\][^"'`\n]*)["'`]/i],
+  ["test file import", /["'`](?!katex\/dist\/katex\.min\.css["'`])[^"'`\n]*(?:\.(?:test|spec)(?:\.[cm]?[jt]sx?)?|(?:^|[/\\"'`])(?:e2e|dist|test-results|playwright-report)(?:[/\\][^"'`\n]*)?|(?:^|[/\\"'`])tests[/\\][^"'`\n]*|[/\\]tests)["'`]/i],
   ["computed global", /\b(?:globalThis|window|self|top|parent|frames|opener|defaultView)\s*(?:\?\.)?\s*\[/],
   ["global alias", /(?:[=(,:]|\breturn)\s*(?:globalThis|window|self|top|parent|frames|opener)\b\s*(?![\s.?\w])|\(\s*(?:globalThis|window|self)\s+as\b/],
   ["Reflect", /\bReflect\b/],
@@ -514,6 +516,7 @@ function sources(dir: string, top: boolean, walk: Walk): string[] {
     const path = walk.join(dir, name);
     if (walk.isDirectory(path)) {
       if (SKIP_ANYWHERE.has(name) || (top && SKIP_TOP.has(name))) return [];
+      if (top && name === "tests" && LEKTA_TESTS.test(toPosix(dir, walk.sep))) return [];
       if (SKIP_SRC.has(name) && /\/src$/.test(toPosix(dir, walk.sep))) return [];
       return sources(path, isPackagesDir(dir, walk.sep), walk);
     }
@@ -752,10 +755,10 @@ describe("paths read the same with Windows separators", () => {
   };
   const ENTRIES = ["public/app.js", "public/index.html", "src/client/api.ts", "src/client/x.test.ts", "src/a/e2e/b.ts",
     "packages/x/vite.config.ts", "packages/x/src/y.ts", "packages/x/e2e/z.ts", "packages/x/dist/z.js", "packages/x/node_modules/m/i.js",
-    "packages/x/tests/helpers/h.ts",
+    "packages/x/tests/helpers/h.ts", "packages/lekta/tests/helpers/h.ts", "packages/lekta/src/l.ts",
     "catalog/e2e/v.ts", "catalog/src/main.tsx", "app/x.svg"];
   const LISTED = ["src/client/api.ts", "src/a/e2e/b.ts", "public/app.js", "public/index.html", "packages/x/vite.config.ts",
-    "packages/x/src/y.ts", "catalog/src/main.tsx", "app/x.svg"];
+    "packages/x/src/y.ts", "packages/x/tests/helpers/h.ts", "packages/lekta/src/l.ts", "catalog/src/main.tsx", "app/x.svg"];
 
   it("reads a synthetic tree through path.win32 as the same POSIX list, a C:, UNC or trailing root alike", () => {
     for (const root of ["C:\\repo", "C:\\repo\\", "C:\\work\\..\\repo", "\\\\srv\\share\\repo", "\\\\srv\\share\\repo\\"]) {
@@ -940,6 +943,10 @@ describe("a waiver lifts its rules only from the file whose content it froze", (
     }
     // A package's tests/ is skipped like its e2e/, so an import of it is a test file import; Lekta's XML parser is allowed.
     expect(directCalls('import { h } from "../tests/helpers/h";', "packages/x/src/a.ts")).toEqual(["test file import"]);
+    // The directory itself, as ../tests or ./tests, is as much an import of it as a file inside it.
+    for (const spec of ['"../tests"', '"./tests"', '"../../lekta/tests"']) {
+      expect(directCalls(`import { h } from ${spec};`, "packages/x/src/a.ts"), spec).toEqual(["test file import"]);
+    }
     // Only as a directory: the bare word (a generated enum value "tests", a message) is no path.
     expect(directCalls('const kinds = ["tests", "notes"];', "packages/x/src/a.ts")).toEqual([]);
     expect(directCalls('import { DOMParser } from "@xmldom/xmldom";', "packages/lekta/src/docx/x.ts")).toEqual([]);

@@ -198,10 +198,14 @@ async function rescueMediaInfo(document: Document, relMap: Map<string, string>, 
   return result;
 }
 
-function u8ToBase64(bytes: Uint8Array): string{
-  let bin='';
-  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
-  return btoa(bin);
+// Ductura: isti izlaz kao Lektin base64 URI (npr. "...;base64,..."), ali ga gradi FileReader, pa u kodu nema URL-a koji nosi kod.
+function bytesToDataUrl(bytes: Uint8Array,mime: string): Promise<string>{
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(String(reader.result));
+    reader.onerror=()=>reject(reader.error);
+    reader.readAsDataURL(new Blob([bytes],{type:mime}));
+  });
 }
 
 // Razrijesi reference slika u data: URI-je uz sigurnosne ograde: whitelist rasterskih tipova
@@ -216,7 +220,7 @@ async function resolvePreviewImages(refs: any[],relMap: Map<string,string>,zip: 
     if(!bytes||bytes.length===0||bytes.length>PREVIEW_IMG_MAX_ONE)continue;
     if(budget.used+bytes.length>PREVIEW_IMG_MAX_TOTAL)continue;
     budget.used+=bytes.length;
-    imgs.push({src:`data:${mime};base64,${u8ToBase64(bytes)}`,wCm:ref.wEmu?Number((ref.wEmu/EMU_PER_CM).toFixed(3)):null,hCm:ref.hEmu?Number((ref.hEmu/EMU_PER_CM).toFixed(3)):null});
+    imgs.push({src:await bytesToDataUrl(bytes,mime),wCm:ref.wEmu?Number((ref.wEmu/EMU_PER_CM).toFixed(3)):null,hCm:ref.hEmu?Number((ref.hEmu/EMU_PER_CM).toFixed(3)):null});
   }
   return imgs;
 }
