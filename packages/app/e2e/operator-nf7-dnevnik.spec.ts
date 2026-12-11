@@ -86,8 +86,8 @@ for (const width of [390, 1280]) {
       const nav = page.getByRole("navigation", { name: NAV });
       for (const { label, now } of MOVED) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${now}`);
       for (const { old } of MOVED) await expect(nav.locator(`a[href$="${old}"]`)).toHaveCount(0);
-      // QA-ADMIN-VIDI-OPERATER: the operator's eight places follow in the administrator's "Ostalo" (MI-POSTAVKE added the settings).
-      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(8);
+      // QA-ADMIN-VIDI-OPERATER: the operator's nine places follow in the administrator's "Ostalo" (MI-POSTAVKE added the settings, DIZ-INFRA the infrastructure board).
+      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(9);
       await expect(nav.getByRole("link", { name: "Postavke", exact: true })).toHaveAttribute("href", "/aplikacija/operater/postavke");
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
@@ -101,8 +101,8 @@ for (const width of [390, 1280]) {
       expect(await serious(page)).toEqual([]);
     });
 
-    // Figma 7. 12.: the operator's own bar (MI-ALATI-WEB, MI-POSTAVKE and MI-UPUTE made it eight places); NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
-    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its eight places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
+    // Figma 7. 12.: the operator's own bar (MI-ALATI-WEB, MI-POSTAVKE and MI-UPUTE made it eight places, DIZ-INFRA nine); NF-O-STRANICE-PRAVA: no link to a page the server refuses it.
+    test(`NF-O-STRANICE-PRAVA: the operator's bar lists its nine places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
       const seen = await fakeServer(page, ["network_engineer"]);
@@ -119,6 +119,7 @@ for (const width of [390, 1280]) {
         ["Događaji sustava", "/operater/dogadaji"],
         ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
         ["Stanje sustava", "/operater/stanje-sustava"],
+        ["Infrastruktura", "/operater/infrastruktura"],
         ["Aktivne sesije", "/operater/aktivne-sesije"],
         ["Alati", "/operater/alati"],
         ["Postavke", "/operater/postavke"],

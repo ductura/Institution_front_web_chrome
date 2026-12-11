@@ -114,18 +114,19 @@ describe("navFor", () => {
   });
 
   // QA-ADMIN-VIDI-OPERATER (Toma/Daniel 10. 12.): the administrator has the operator's places too, in Ostalo; a teacher and a student none.
-  it("gives the administrator the operator's seven places in Ostalo, and no teacher or student", () => {
+  it("gives the administrator the operator's places in Ostalo, and no teacher or student", () => {
     expect(navFor("admin").filter((item) => item.href.startsWith("/operater/"))).toEqual(navFor("operator").map((item) => ({ ...item, group: "more" })));
     expect(navFor("teacher").concat(navFor("student")).some((item) => item.href.startsWith("/operater"))).toBe(false);
   });
 
-  // Figma 7. 12.: the operator has a bar of its own; the faculty's pages are not on it. MI-ALATI-WEB adds the tools, MI-POSTAVKE the settings, MI-UPUTE the guide.
-  it("gives the operator its own flat bar of eight places, none of them a faculty page", () => {
+  // Figma 7. 12.: the operator has a bar of its own; the faculty's pages are not on it. MI-ALATI-WEB adds the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board of the servers' load.
+  it("gives the operator its own flat bar of nine places, none of them a faculty page", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava" },
+      { href: "/operater/infrastruktura", label: "Infrastruktura" },
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije" },
       { href: "/operater/alati", label: "Alati" },
       { href: "/operater/postavke", label: "Postavke" },
@@ -161,6 +162,7 @@ describe("navFor", () => {
       { href: "/operater/dogadaji", label: "Događaji sustava", group: "more" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ", group: "more" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava", group: "more" },
+      { href: "/operater/infrastruktura", label: "Infrastruktura", group: "more" },
       { href: "/operater/aktivne-sesije", label: "Aktivne sesije", group: "more" },
       { href: "/operater/alati", label: "Alati", group: "more" },
       { href: "/operater/postavke", label: "Postavke", group: "more" },
