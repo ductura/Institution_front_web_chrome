@@ -52,6 +52,9 @@ describe("N09Player marks", () => {
     const label = mark!.getAttribute("aria-label")!;
     const n = Number(/promjena (\d+)/.exec(label)![1]);
     expect(label).toBe(m.markPaste(n, m.chars([...PASTED].length)));
+    // Every mark has the same size, set by the stylesheet: none carries a size of its own, whatever came in at once.
+    expect(mark!.style.width).toBe("");
+    expect(mark!.style.height).toBe("");
     const total = Number(/od (\d+)/.exec(shown(host)!)![1]);
     press(host.querySelector("[role=group]")!, "Home");
     act(() => mark!.click());

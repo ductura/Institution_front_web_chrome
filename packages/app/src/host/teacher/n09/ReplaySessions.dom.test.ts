@@ -2,7 +2,7 @@
 // N-09 sessions over the mounted player (REPRO-SESIJE-WEB). Synthetic record: invented filler text only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
@@ -36,9 +36,15 @@ async function mount(sessions: readonly ReplaySession[]): Promise<HTMLElement> {
   act(() => root!.render(h(N09Player, { player, sessions })));
   return host;
 }
-// jsdom has neither; the window's sheet asks both when it follows the place written at.
-Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
-Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+// jsdom has neither; the window's sheet asks both when it follows the place written at. Both are taken away after each test.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
 const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.textContent;
 const pop = (host: HTMLElement) => host.querySelector<HTMLElement>(`[role=dialog][aria-label="${m.popTitle}"]`)!;
 const choose = (select: HTMLSelectElement, value: string) => act(() => {

@@ -83,6 +83,64 @@ describe("N09Player: the replay's own window", () => {
     expect(sessions.closest("[role=dialog]")).toBeNull();
   });
 
+  it("locks the page's scroll while it is open and gives back what the page had", async () => {
+    document.body.style.overflow = "scroll";
+    try {
+      const host = await mount();
+      expect(document.body.style.overflow).toBe("scroll");
+      open(host);
+      expect(document.body.style.overflow).toBe("hidden");
+      act(() => byText(win(host), m.popClose).click());
+      expect(document.body.style.overflow).toBe("scroll");
+      // Taken off the page while open, it leaves no lock behind.
+      open(host);
+      expect(document.body.style.overflow).toBe("hidden");
+      act(() => root?.unmount());
+      root = null;
+      expect(document.body.style.overflow).toBe("scroll");
+    } finally {
+      document.body.style.overflow = "";
+    }
+  });
+
+  it("moves the sheet to the place of a move made by hand, at once when motion is to be reduced, and leaves it when the place is in view", async () => {
+    // jsdom lays nothing out: every box is given the same measure, so the place stands at `bottom` of a sheet 400 high.
+    let bottom = 380;
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 0, bottom, height: 400 }) as DOMRect);
+    const scrolled = vi.fn();
+    Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: scrolled });
+    try {
+      // Below the band the eye rests in, motion reduced: the sheet goes there at once.
+      let host = await mount();
+      act(() => byText(host, m.previous).click());
+      expect(win(host).hidden).toBe(false);
+      expect(scrolled).toHaveBeenLastCalledWith({ top: 200, behavior: "auto" });
+      const stage = scrolled.mock.contexts.at(-1) as HTMLElement;
+      expect(win(host).contains(stage)).toBe(true);
+      expect(stage.querySelector('[data-focus="on"]')).not.toBeNull();
+      act(() => root?.unmount());
+      document.body.innerHTML = "";
+
+      // The same with motion allowed: the sheet glides.
+      vi.stubGlobal("matchMedia", () => ({ matches: false }));
+      host = await mount();
+      act(() => byText(host, m.previous).click());
+      expect(scrolled).toHaveBeenLastCalledWith({ top: 200, behavior: "smooth" });
+      act(() => root?.unmount());
+      document.body.innerHTML = "";
+
+      // The place is already in view: the sheet stays where it is.
+      scrolled.mockClear();
+      bottom = 200;
+      host = await mount();
+      act(() => byText(host, m.previous).click());
+      expect(win(host).hidden).toBe(false);
+      expect(scrolled).not.toHaveBeenCalled();
+    } finally {
+      box.mockRestore();
+    }
+  });
+
   it("opens the window from every control on the page that moves the replay, so the move is seen and said", async () => {
     const said = (host: HTMLElement) => win(host).querySelector("[role=status] b")!.textContent;
     // "Prethodna promjena": the work stands on its last change, so the move goes to change 1.

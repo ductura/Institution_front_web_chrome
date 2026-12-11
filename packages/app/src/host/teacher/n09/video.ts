@@ -156,6 +156,3 @@ export function sessionPieces(
 /** How far the replay is through a session, from 0 before its first change to 1 at its last. */
 export const sessionShare = (first: number, last: number, n: number): number =>
   Math.min(1, Math.max(0, (n - first + 1) / Math.max(1, last - first + 1)));
-
-/** A mark's size in pixels: 12 for a few characters, growing with the characters that came in at once, 28 at most. */
-export const markSize = (chars: number): number => Math.round(Math.min(28, 12 + 3 * Math.log2(Math.max(1, chars / 20))));

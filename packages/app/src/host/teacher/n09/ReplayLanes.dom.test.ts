@@ -3,7 +3,7 @@
 // alone, the faculty's threshold of a large paste, and the keys over a line. Synthetic record: invented filler text only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
@@ -45,9 +45,15 @@ async function mount(pasteAbove?: number | null, put: (value: string) => V3Edit 
   act(() => root!.render(h(N09Player, { player, sessions: SESSIONS, ...(pasteAbove === undefined ? {} : { pasteAbove }) })));
   return host;
 }
-// jsdom has neither; the window's sheet asks both when it follows the place written at.
-Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
-Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+// jsdom has neither; the window's sheet asks both when it follows the place written at. Both are taken away after each test.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
 const shown = (host: HTMLElement) => host.querySelector("[role=status] b")!.textContent;
 const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
@@ -58,9 +64,6 @@ const tab = (host: HTMLElement, n: number) =>
 const show = (host: HTMLElement, n: number) => act(() => tab(host, n).click());
 /** Opens the replay's window, where the sheet, the bar and the mark's card are; waits for the frame that moves the focus. */
 const open = (host: HTMLElement) => act(async () => {
-  // jsdom has neither; the window's sheet asks both when it follows the place written at.
-  Object.defineProperty(window, "matchMedia", { configurable: true, value: () => ({ matches: true }) });
-  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();
   await new Promise((done) => setTimeout(done, 40));
 });
