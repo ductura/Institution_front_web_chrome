@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import CourseStudents from "./CourseStudents";
 import { courseAssistantPort } from "../course-assistant/port";
 import { courseStudentsPort, signInWhenSignedOut } from "./port";
+import CourseAnnouncements from "./announcements/CourseAnnouncements";
 import { createApi } from "../../../../../../src/client/api";
 import { useHost } from "../../context";
 import type { SkupnoCall } from "../submissions/skupno/contract";
@@ -21,5 +22,5 @@ export default function CourseStudentsPage({ courseId }: { courseId: string }) {
     () => skupnoPort(createApi() as unknown as SkupnoCall, () => signInWhenSignedOut({ kind: "signedOut" }, base, courseId)),
     [base, courseId],
   );
-  return <CourseStudents courseId={courseId} port={port} assistant={assistant} skupno={skupno} />;
+  return <CourseStudents courseId={courseId} port={port} assistant={assistant} skupno={skupno} announcements={<CourseAnnouncements courseId={courseId} />} />;
 }

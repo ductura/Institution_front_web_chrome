@@ -23,12 +23,12 @@ export function applyRead(state: NotificationsState, read: InboxRead): Notificat
  * The inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
  * questionnaire or mentorship read keeps the lines of that kind already known, so the bell does not forget them for a hiccup.
  */
-export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }): NotificationsState {
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }): NotificationsState {
   if (main.kind !== "available") return { ...state, status: "unavailable" };
   const keep = (read: InboxRead, kind: AnyInboxKind) => (read.kind === "available" ? read.items : state.items.filter((n) => n.kind === kind));
   // A teacher page that is refused (a student's session) or fails keeps what is known; for a student that is nothing.
   const keepWork = workEvents.kind === "available" ? workEvents.items : state.items.filter((n) => (WORK_EVENT_KINDS as readonly string[]).includes(n.kind));
-  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork]
+  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement")]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { ...state, status: "ready", items };
 }
@@ -75,6 +75,8 @@ export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: Withd
 export const kindOf: Record<AnyInboxKind, NotificationKind> = {
   assignment_version: "assignment", deadline_reminder: "deadline", comment_posted: "comment", submission_recorded: "submission", course_handover: "course",
   questionnaire_opened: "questionnaire", mentorship_opened: "mentorship",
+  // NF-N-OBJAVA-WEB: an announcement of a course takes the icon of the course; the server cannot mute it (muted-kinds has no such kind), so it is not in serverKindOf.
+  course_announcement: "course",
   // The bell's own kinds are fixed by @ductura/ui (not this lane): a teacher's line takes the icon of its nearest kind and keeps its own text.
   submission_received: "submission", revision_sent: "assignment", mentorship_requested: "mentorship",
 };

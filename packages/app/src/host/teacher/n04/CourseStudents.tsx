@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -32,10 +32,12 @@ import { skupnoMessages as bulkText } from "../submissions/skupno/messages.hr";
  * return (F4-PM1-R09), each after a confirmation; the server decides who may (403 is said, not hidden).
  * A failed read says "unavailable" with a button, never an empty list.
  */
-export default function CourseStudents({ courseId, port = unavailablePort, assistant, skupno }: {
+export default function CourseStudents({ courseId, port = unavailablePort, assistant, skupno, announcements }: {
   courseId: string; port?: CourseStudentsPort;
   /** NF-N-SKUPNO-WEB: the bulk actions over the students ticked; without a port the list has no checkboxes. */
   skupno?: SkupnoPort;
+  /** NF-N-OBJAVA-WEB: "Nova objava" and the list of earlier announcements of the course (CourseAnnouncements); the route passes it. */
+  announcements?: ReactNode;
   /** F4-PM1-R07: the course's switch of the Asistent; without a port the card is not shown. */
   assistant?: CourseAssistantPort;
 }) {
@@ -144,6 +146,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
           <p className="note">{text.emptyBody}</p>
           <a className="btn" href={appHref(base, issueCodePath(courseId))}>{text.emptyAction}</a>
         </section>
+        {announcements}
         {removedSection}
         {assistantCard}
         {dialog}
@@ -207,6 +210,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
               );
             })}
           </TaskCardList>
+          {announcements}
           {removedSection}
           {assistantCard}
           {dialog}

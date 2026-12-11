@@ -33,4 +33,18 @@ describe("CourseStudents group link", () => {
     expect(host.querySelector('[data-testid="n04-group-overview"]')?.getAttribute("href"))
       .toBe("/aplikacija/nastavnik/kolegiji/c%201/grupe/Grupa%20A%2F1");
   });
+
+  it("draws the announcements slot (NF-N-OBJAVA-WEB) with a roster, and with an empty one", async () => {
+    for (const students of [STUDENTS, []]) {
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      const slot = h("div", { "data-testid": "slot-objave" }, "Nova objava");
+      const here: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students } }) };
+      await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port: here, announcements: slot }))); });
+      expect(host.querySelectorAll('[data-testid="slot-objave"]')).toHaveLength(1);
+      act(() => root?.unmount());
+      host.remove();
+    }
+  });
 });

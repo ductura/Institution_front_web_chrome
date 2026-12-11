@@ -8,7 +8,7 @@ const ID = "00000000-0000-4000-8000-000000003001";
 const OTHER = "00000000-0000-4000-8000-000000003002";
 const line = (id: string, archivedAt: string | null = null): InboxItem => ({
   id, kind: "comment_posted", targetId: "a5000000-0000-4000-8000-000000000001", createdAt: "2026-12-04T08:00:00.000Z",
-  readAt: null, archivedAt, snoozedUntil: null, archivable: true, studentId: null, studentName: null,
+  readAt: null, archivedAt, snoozedUntil: null, archivable: true, studentId: null, studentName: null, courseId: null,
 });
 const page = (...items: InboxItem[]): InboxRead => ({ kind: "available", items, nextBefore: null });
 const empty: InboxRead = { kind: "available", items: [], nextBefore: null };
