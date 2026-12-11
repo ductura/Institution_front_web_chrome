@@ -36,6 +36,7 @@ adapter (`src/integration/ductura-adapteri.ts`, dodaje ga zakrpa), a Ductura ga 
 | `tests/tool-analytics.test.ts` | — | prijenos vezan na zamijenjeni `fetch`, odredište zadano u testu (izmišljeni URL), sve Lektine tvrdnje ostaju; zamjena cijele datoteke |
 | `config/deployment.ts` | URL i javni ključ Lektina backenda, `functionEndpoint` gradi adresu | **bez ikakvog URL-a i ključa**: `supabaseUrl`, `supabaseAnonKey`, `localRepairRunner*` su prazni, `functionEndpoint` vraća prazno (prazno odredište znači „isključeno”, pa analitika ništa ne šalje); zamjena cijele datoteke |
 | `analysis/analyze-docx-client.ts` | uz izvedbu zapisuje dijagnostiku u `globalThis` | bez globalnog zapisa; dijagnostika ostaje u `lastUsedAnalysisPath()` i `inlineFallbackTotal()` |
+| `history/revision-snapshot.ts`, `citations/bibliography-enrichment.ts`, `repair/workflow-controller.ts`, `analysis/source-cross-check-client.ts`, `repair/submission-metadata-fixer.ts`, `repair/link-doi-fixer.ts`, `analysis/consistency-structure.ts`, `citations/verify-existence.ts` (rok) | nalazi Codex pregleda (vlak #1973, #1980, #1981, #1985) | ispravci u zakrpi; testovi u `ductura/codex-nalazi.test.ts`. Isti ispravci trebaju stići i u Lektu |
 | `analysis/analyze-docx.ts` | sliku za pregled gradi kao base64 URI iz niza | isti URI gradi `FileReader.readAsDataURL` (isti izlaz), pa u kodu nema URL-a koji nosi kod |
 
 Zamjene u cijelosti (`config/deployment.ts`, `tests/tool-analytics.test.ts`) žive u `ductura/zamjene/<putanja u paketu>` i

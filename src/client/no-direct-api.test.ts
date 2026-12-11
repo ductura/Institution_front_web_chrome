@@ -144,7 +144,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: fetch: the word fetch in comments; requests go through the injected transport (ductura-adapteri).
     "packages/lekta/src/citations/verify-existence.ts": {
       rules: Object.freeze(["fetch"]),
-      sha256: "bfebc7aae36690b5b1b652197abaa39cd1e0e41a0eaae75826f740e243e0d653",
+      sha256: "1a1db36ba3341ddd0d7175994aee9d907042c723b294aac0963d369f31a02c44",
     },
     // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
     "packages/lekta/src/mentor/comment-tasks.ts": {
@@ -219,7 +219,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/link-doi-fixer.ts": {
       rules: Object.freeze(["form submit"]),
-      sha256: "95468beb567a1d819c78a7309339f8202c2297dc8a86ca92c69b980a6fd463a3",
+      sha256: "60b92ce24f21a05d7dfad560a4136be4cee799aa2dd416ba2236d2fa7527f059",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment.
     "packages/lekta/src/repair/local-runner/feature-flag.ts": {

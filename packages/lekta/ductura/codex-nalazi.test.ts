@@ -97,3 +97,83 @@ describe('cancelActiveSourceCrossCheck: prekid namiruje obecanje', () => {
     }
   });
 });
+
+// Neriješene niti vlaka (#1973, #1980, #1981, #1985): svaki test pada bez ispravka u zakrpi.
+const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+
+describe('linkDoiFixer: prva hiperveza stvara dokument relacija', () => {
+  it('bez dokumenta relacija r:id pokazuje na relaciju koja stvarno postoji', async () => {
+    const { linkDoiFixer } = await import('../src/repair/link-doi-fixer');
+    const { extractBodyParagraphs } = await import('../src/analysis/typography-structure');
+    const documentXml = `<w:document ${W}><w:body><w:p><w:r><w:t>doi:10.1234/abc</w:t></w:r></w:p></w:body></w:document>`;
+    const anchor = extractBodyParagraphs(documentXml)[0];
+    const operation = { id: 'doi', part: 'word/document.xml', paragraphIndex: 1, start: 0, end: 15, anchorFingerprint: anchor.fingerprint, before: 'doi:10.1234/abc', replacementText: 'https://doi.org/10.1234/abc', targetUrl: 'https://doi.org/10.1234/abc', action: 'normalize-doi' as const, confirmed: true as const };
+    for (const documentRelsXml of [undefined, '', '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>']) {
+      const out = linkDoiFixer({ documentXml, stylesXml: '', documentRelsXml } as never, { version: 1, operations: [operation] });
+      expect(out.applied).toBe(true);
+      const rels = (out.parts as { documentRelsXml: string }).documentRelsXml;
+      expect(rels).toContain('<Relationships');
+      expect(rels).toContain('</Relationships>');
+      const id = out.parts.documentXml.match(/<w:hyperlink r:id="([^"]+)"/)?.[1];
+      expect(id).toBeTruthy();
+      expect(rels).toContain(`Id="${id}"`);
+      expect(rels).toContain('https://doi.org/10.1234/abc');
+    }
+  });
+});
+
+describe('linkDoiFixer: uklanjanje pracenja gleda trenutnu adresu', () => {
+  it('adresa s utm_ parametrom u tekstu i relaciji se stvarno ocisti, ne preskace se', async () => {
+    const { linkDoiFixer } = await import('../src/repair/link-doi-fixer');
+    const { extractBodyParagraphs } = await import('../src/analysis/typography-structure');
+    const dirty = 'https://primjer.hr/rad?utm_source=x';
+    const clean = 'https://primjer.hr/rad';
+    const documentXml = `<w:document ${W} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:hyperlink r:id="rId1"><w:r><w:t>${dirty}</w:t></w:r></w:hyperlink></w:p></w:body></w:document>`;
+    const rels = `<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${dirty}" TargetMode="External"/></Relationships>`;
+    const anchor = extractBodyParagraphs(documentXml)[0];
+    const operation = { id: 't', part: 'word/document.xml', paragraphIndex: 1, start: 0, end: dirty.length, anchorFingerprint: anchor.fingerprint, before: dirty, replacementText: clean, targetUrl: clean, action: 'remove-tracking' as const, confirmed: true as const };
+    const out = linkDoiFixer({ documentXml, stylesXml: '', documentRelsXml: rels } as never, { version: 1, operations: [operation] });
+    expect(out.reason).not.toBe('already-ok');
+    expect(out.applied).toBe(true);
+    expect(out.parts.documentXml).not.toContain('utm_source');
+    expect((out.parts as { documentRelsXml: string }).documentRelsXml).not.toContain('utm_source');
+    // Vec ocisceno stanje i dalje je already-ok.
+    expect(linkDoiFixer(out.parts, { version: 1, operations: [operation] }).reason).toBe('already-ok');
+  });
+});
+
+describe('verifyReferences: rok prekida i poziv u tijeku', () => {
+  it('prijenos koji nikad ne odgovori ne drzi seriju iza roka', async () => {
+    const { verifyReferences, _clearExistenceCache } = await import('../src/citations/verify-existence');
+    _clearExistenceCache();
+    let signalSeen: AbortSignal | undefined;
+    const fetchImpl = ((_url: string, init?: { signal?: AbortSignal }) => { signalSeen = init?.signal; return new Promise(() => {}); }) as never;
+    const started = Date.now();
+    const out = await verifyReferences([{ doi: '10.1234/spor' }, { doi: '10.1234/drugi' }], { fetchImpl, delayMs: 0, deadlineMs: 50 });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(out.map((r) => r.verdict)).toEqual(['unchecked', 'unchecked']);
+    expect(signalSeen?.aborted).toBe(true);
+  });
+});
+
+describe('analyzeConsistencyStructure: isto pojavljivanje se ne broji dvaput', () => {
+  it('kratica koju pogode dva uzorka ima jedno pojavljivanje po mjestu', async () => {
+    const { analyzeConsistencyStructure } = await import('../src/analysis/consistency-structure');
+    const p = (t: string) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const documentXml = `<w:document ${W}><w:body>${p('Studija HAZU i Hrvatska akademija znanosti i umjetnosti.')}${p('Zatim Hrvatska akademija znanosti i umjetnosti ponovno.')}</w:body></w:document>`;
+    const result = analyzeConsistencyStructure({ documentXml } as never);
+    for (const group of result.groups) for (const variant of group.variants) {
+      const keys = variant.occurrences.map((o) => `${o.paragraphIndex}:${o.start}:${o.end}`);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(variant.count).toBe(variant.occurrences.length);
+    }
+  });
+});
+
+describe('linkVerdict: isti autor s genericnim poglavljima ne daje "same"', () => {
+  it('dva razlicita rada istog autora bez razlikovnih poglavlja traze potvrdu', () => {
+    const a = rad('Klimatske promjene u priobalju', 'Ana Anić');
+    const b = rad('Povijest tiskarstva', 'Ana Anić');
+    expect(linkVerdict(a, b)).not.toBe('same');
+  });
+});
