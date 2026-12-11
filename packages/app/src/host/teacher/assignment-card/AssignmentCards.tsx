@@ -22,7 +22,7 @@ import { followUp, openRevisions } from "../assignment-facts/read";
 import { canRevoke, chosenInstant, codeStateOf, codeStateText, firstValidUntil, revocationOf, type CodeState } from "./code-state";
 import { assignmentCardMessages as t } from "./messages.hr";
 import {
-  courseOverviewPath, coursePagePath, dueText, enrolledText, nextDeadline, pickedPath, roleOf, taskOptions, taskPaths,
+  byNextDeadline, courseOverviewPath, coursePagePath, dueText, enrolledText, nextDeadline, pickedPath, roleOf, taskOptions, taskPaths,
   type CardRole, type TaskPick,
 } from "./model";
 import { usePractice } from "./practice";
@@ -429,7 +429,7 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
   if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik/moji-kolegiji")} />;
   return (
     <TaskCardList label={t.title}>
-      {courses.map((course) => <CourseListCard key={course.id} course={course} />)}
+      {byNextDeadline(courses, Date.now()).map((course) => <CourseListCard key={course.id} course={course} />)}
     </TaskCardList>
   );
 }

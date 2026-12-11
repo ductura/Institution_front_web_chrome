@@ -31,6 +31,20 @@ export function nextDeadline(course: Pick<TeacherCourse, "assignments">, now: nu
   return best;
 }
 
+/**
+ * NAS-POREDAK-ROK: the courses by their nearest deadline not yet passed, the nearest first; a course with no
+ * future deadline goes last. Equal deadlines (and the courses at the end) keep the order of the read.
+ */
+export function byNextDeadline<C extends Pick<TeacherCourse, "assignments">>(courses: readonly C[], now: number): C[] {
+  const at = (course: C) => {
+    const next = nextDeadline(course, now);
+    return next === null ? Infinity : Date.parse(next.dueAt);
+  };
+  return courses.map((course, index) => ({ course, index, ms: at(course) }))
+    .sort((a, b) => (a.ms === b.ms ? 0 : a.ms < b.ms ? -1 : 1) || a.index - b.index)
+    .map((entry) => entry.course);
+}
+
 /** "4 studenta, grupe 2 i 4", from the team view; null when the view is not there. */
 export function enrolledText(view: TeachingTeamView | null): string | null {
   if (view === null) return null;
