@@ -43,7 +43,7 @@ export const usageMessages = {
   roles,
   activeTitle: "Aktivne osobe po ulozi",
   chartLabels: { series: "Uloga", min: "Min.", max: "Maks.", average: "Prosj.", last: "Zadnja", none: "n/p", empty: "Nema vidljivih brojeva" },
-  chartNote: "U sažetku svakog grafa „n/p” znači „nije prikazano” (manja skupina), a „Zadnja” je zadnja prikazana vrijednost u 28 dana. Brojevi po danima su u tablici po danima.",
+  chartNote: "U sažetku svakog grafa „n/p” znači „nije prikazano” (manja skupina), a „Zadnja” je vrijednost zadnjeg dana (ako je taj dan neprikazan, piše „n/p”). Brojevi po danima su u tablici po danima.",
   dailyTable: "Aktivne osobe po danu i ulozi",
   day: "Dan",
   showDaily: "Tablica po danima",

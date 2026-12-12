@@ -35,7 +35,7 @@ function Active({ metrics }: { metrics: UsageMetrics }) {
       {ROLES.map((role) => (
         <TimeChart key={role} level={3} title={t.roles[role]} times={times}
           series={[{ id: role, label: t.roles[role], values: seriesOf(metrics, role) }]}
-          format={(value) => number.format(value)} formatTime={(time) => dateFormat.format(time)} labels={t.chartLabels} />
+          format={(value) => number.format(value)} formatTime={(time) => dateFormat.format(time)} labels={t.chartLabels} lastIsFinalReading />
       ))}
       <Details summary={t.showDaily}>
         <DataTable caption={t.dailyTable} columns={columns} rows={rows} rowKey={(row) => row.day} empty={t.empty} />
