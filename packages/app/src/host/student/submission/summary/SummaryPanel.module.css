@@ -1,0 +1,11 @@
+/* WEB-PREDAJA-SAZETO: the three figures on top of the summary, plain and on the panel's own ground. */
+.figures { display: grid; gap: 6px; min-width: 0; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.tile {
+  display: grid; align-content: start; justify-items: center; text-align: center; gap: 2px; min-width: 0;
+  border: 1px solid var(--rule-2); border-radius: var(--radius-control, 6px); padding: 8px 10px;
+}
+.tile dt { font: 400 12.5px/1.35 var(--ff-ui); color: var(--ink-2); overflow-wrap: anywhere; }
+.tile dd { margin: 0; overflow-wrap: anywhere; }
+.tile dd:not(:global(.meta)) { font: 600 17px/1.3 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+@media (max-width: 420px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
