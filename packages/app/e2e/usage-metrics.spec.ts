@@ -75,7 +75,7 @@ for (const role of ["teacher", "student"]) {
   test(`${role} is turned away and nothing is read`, async ({ page }) => {
     const reads = await server(page, role);
     await page.goto("/aplikacija/ustanova/koristenje-sustava");
-    await expect(page.getByText("Aktivni korisnici po ulozi")).toHaveCount(0);
+    await expect(page.getByText("Aktivne osobe po ulozi")).toHaveCount(0);
     expect(reads).toEqual([]);
   });
 }
