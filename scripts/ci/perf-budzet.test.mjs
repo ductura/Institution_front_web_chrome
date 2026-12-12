@@ -85,9 +85,9 @@ test("the command line exits 1 above the budget and 0 within it", () => {
   assert.ok(out.some((line) => line.includes("Namjerno usporenje: unos 40 ms")));
 });
 
-test("the committed budget file is valid and gates the open time and the input p95", () => {
+test("the committed budget file is valid and gates the scaled open time and input p95", () => {
   const committed = JSON.parse(readFileSync(new URL("../../e2e/sistem/perf-budzet.json", import.meta.url), "utf8"));
   const limits = readBudget(committed);
-  assert.deepEqual(Object.keys(limits).sort(), ["otvaranjeMs", "unosP95Ms"]);
+  assert.deepEqual(Object.keys(limits).sort(), ["otvaranjeNormMs", "unosP95NormMs"]);
   assert.equal(committed.dodatak, 0.2);
 });

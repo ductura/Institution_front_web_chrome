@@ -2,8 +2,8 @@
   "opis": "CI-PERF-BUDZET: proračun brzine na stvarnom stogu (sistem.yml, ci-ok). Medijan triju ponavljanja iz e2e/sistem/perf-budzet.sistem.ts ne smije prijeći prag. Pragovi = medijan zadnjih 5 zelenih runova + dodatak; računa ih scripts/ci/perf-budzet.mjs pragovi, mijenjaju se samo PR-om (docs/ci/perf-budzet.md).",
   "dodatak": 0.2,
   "pragovi": {
-    "otvaranjeMs": 600000,
-    "unosP95Ms": 60000
+    "otvaranjeNormMs": 600000,
+    "unosP95NormMs": 60000
   },
   "izvor": {
     "metoda": "privremeno do kalibracije"

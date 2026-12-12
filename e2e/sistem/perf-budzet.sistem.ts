@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { join } from 'node:path';
 
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import {
-  EDITOR, PARAGRAPHS, PARAGRAPHS_OR_PLACEHOLDERS, WORDS_PER_PARAGRAPH, installOpenProbe, installSlowdown, keystrokeToPaint,
-  longParagraphs, median, readInputProbe, readOpen, startInputProbe, stats,
+  EDITOR, PARAGRAPHS, PARAGRAPHS_OR_PLACEHOLDERS, REFERENCE_MS, WORDS_PER_PARAGRAPH, calibrate, installOpenProbe, installSlowdown,
+  keystrokeToPaint, longParagraphs, median, normalised, readInputProbe, readOpen, startInputProbe, stats,
 } from './perf-mjera';
 import { demoTeacherHome, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
@@ -18,7 +19,8 @@ describePageOnFailure();
 // train and in ci-ok) a work of about 15 000 invented words is opened and typed in three times, each time
 // in a fresh browser context (no local journal, the work comes from the server). Per repetition: the open
 // time (navigation start -> the editor shows the whole document) and the p95 of keydown -> paint while
-// typing. The median of the three goes to test-results/sistem/perf-budzet.json; the step "Proračun brzine"
+// typing. Both are also scaled to a reference runner by the calibration of perf-mjera.ts
+// (`otvaranjeNormMs`, `unosP95NormMs`): runners differ by about 1.5x, and the budget gates the scaled figures. The median of the three goes to test-results/sistem/perf-budzet.json; the step "Proračun brzine"
 // of sistem.yml compares it with e2e/sistem/perf-budzet.json (scripts/ci/perf-budzet.mjs) and fails the
 // job when a budget is exceeded. This test only measures and checks that the measurement is whole.
 
@@ -66,12 +68,17 @@ async function fillLongDocument(student: Page, marker: string) {
   await expect(saved(student)).toHaveText('Spremljeno na poslužitelju', { timeout: 60_000 });
 }
 
-type Repetition = { otvaranjeMs: number; unosP95Ms: number; unosP50Ms: number; obradaP95Ms: number; rijeci: number; izmjereno: number; utipkano: number };
+type Repetition = {
+  kalibracijaMs: number; otvaranjeNormMs: number; unosP95NormMs: number;
+  otvaranjeMs: number; unosP95Ms: number; unosP50Ms: number; obradaP95Ms: number; rijeci: number; izmjereno: number; utipkano: number;
+};
 
 /** One repetition in a fresh context: open the work from the server, then type in the middle of it. */
 async function measureOnce(browser: Browser, workPath: string): Promise<Repetition> {
   const context = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 900 } });
   try {
+    // The runner's speed first, on an empty page of the same browser, before the slowdown (if any) is installed.
+    const kalibracijaMs = Math.round((await calibrate(context)) * 10) / 10;
     await installOpenProbe(context, OPEN_AT);
     await installSlowdown(context, slowdown);
     const page = await context.newPage();
@@ -105,7 +112,9 @@ async function measureOnce(browser: Browser, workPath: string): Promise<Repetiti
     expect(paint.count, 'izmjereni pritisci tipki').toBeGreaterThanOrEqual(Math.floor(utipkano * 0.9));
     // The typed text reaches the server before the context closes, so the next open reads it from there.
     await expect(saved(page)).toHaveText('Spremljeno na poslužitelju', { timeout: 60_000 });
-    return { otvaranjeMs: Math.round(otvaranjeMs), unosP95Ms: paint.p95, unosP50Ms: paint.p50, obradaP95Ms: processing.p95, rijeci, izmjereno: paint.count, utipkano };
+    return {
+      kalibracijaMs, otvaranjeNormMs: normalised(otvaranjeMs, kalibracijaMs), unosP95NormMs: normalised(paint.p95, kalibracijaMs),
+      otvaranjeMs: Math.round(otvaranjeMs), unosP95Ms: paint.p95, unosP50Ms: paint.p50, obradaP95Ms: processing.p95, rijeci, izmjereno: paint.count, utipkano };
   } finally {
     await context.close();
   }
@@ -141,7 +150,7 @@ test('CI-PERF-BUDZET: otvaranje rada od oko 15 000 riječi i kašnjenje unosa, m
     ponavljanja.push(await test.step(`Ponavljanje ${i}/${REPETITIONS}: otvaranje i tipkanje`, () => measureOnce(browser, workPath)));
   }
 
-  const metrics = ['otvaranjeMs', 'unosP95Ms', 'unosP50Ms', 'obradaP95Ms'] as const;
+  const metrics = ['otvaranjeNormMs', 'unosP95NormMs', 'kalibracijaMs', 'otvaranjeMs', 'unosP95Ms', 'unosP50Ms', 'obradaP95Ms'] as const;
   const medijan = Object.fromEntries(metrics.map((m) => [m, median(ponavljanja.map((r) => r[m]))])) as Record<(typeof metrics)[number], number>;
   // Noise: the spread of the three repetitions relative to their median (0.1 = 10 %).
   const sum = Object.fromEntries(metrics.map((m) => {
@@ -153,6 +162,7 @@ test('CI-PERF-BUDZET: otvaranje rada od oko 15 000 riječi i kašnjenje unosa, m
     measuredAt: new Date().toISOString(),
     sha: { web: process.env.SHA_WEB ?? null, server: process.env.SHA_SERVER ?? null, preloader: process.env.SHA_PRELOADER ?? null },
     runUrl: process.env.RUN_URL ?? null,
+    runner: { cpu: cpus()[0]?.model ?? null, jezgri: cpus().length, referentnaKalibracijaMs: REFERENCE_MS },
     dokument: { odlomaka: PARAGRAPHS, rijeci: Math.min(...ponavljanja.map((r) => r.rijeci)) },
     tipkanje: { naleta: BURSTS, znakovaPoNaletu: CHARS_PER_BURST, razmakTipkiMs: KEY_DELAY_MS, stankaMs: PAUSE_MS },
     usporenje: { unosMs: slowdown.inputMs, otvaranjeMs: slowdown.openMs },

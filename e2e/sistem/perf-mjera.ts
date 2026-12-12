@@ -125,3 +125,50 @@ export const readInputProbe = (page: Page) => page.evaluate(() => (window as unk
 
 /** keydown -> paint of each typed character that was painted. */
 export const keystrokeToPaint = (probe: InputProbe) => probe.keys.filter((k) => k.paint !== null).map((k) => k.paint! - k.start);
+
+/**
+ * The calibration of the runner (CI-PERF-BUDZET): the same CI job lands on runners whose speed differs
+ * by about 1.5x (5 green runs: input p95 29 to 47 ms, open 1.5 to 2.2 s, each with a noise of at most
+ * 10 % within the run). A fixed piece of main-thread work (sorting, text splitting, creating and laying
+ * out paragraphs) is timed on an empty page of the same browser; its median of five rounds says how
+ * fast this runner is. Measured times are scaled to a reference runner where it takes REFERENCE_MS.
+ */
+export const REFERENCE_MS = 100;
+
+export async function calibrate(context: BrowserContext): Promise<number> {
+  const page = await context.newPage();
+  try {
+    await page.setContent('<!doctype html><html><body></body></html>');
+    return await page.evaluate(() => {
+      const rounds: number[] = [];
+      let sink = 0;
+      for (let round = 0; round < 6; round++) {
+        const start = performance.now();
+        const numbers = Array.from({ length: 150_000 }, (_, i) => (i * 7919) % 100_003);
+        numbers.sort((a, b) => a - b);
+        sink += numbers[numbers.length >> 1]!;
+        const text = Array.from({ length: 20_000 }, (_, i) => `riječ${i % 97}`).join(' ');
+        sink += text.split(/\s+/u).length;
+        const box = document.createElement('div');
+        document.body.append(box);
+        for (let i = 0; i < 1500; i++) {
+          const p = document.createElement('p');
+          p.textContent = `Izmišljeni odlomak ${i} ${text.slice(i, i + 120)}`;
+          box.append(p);
+        }
+        sink += box.offsetHeight;
+        box.remove();
+        // The first round warms the JIT and is not counted.
+        if (round > 0) rounds.push(performance.now() - start);
+      }
+      rounds.sort((a, b) => a - b);
+      (window as unknown as { __sink: number }).__sink = sink;
+      return rounds[rounds.length >> 1]!;
+    });
+  } finally {
+    await page.close();
+  }
+}
+
+/** A time measured on this runner, as it would be on the reference runner. */
+export const normalised = (ms: number, calibrationMs: number) => Math.round((ms * REFERENCE_MS / calibrationMs) * 10) / 10;
