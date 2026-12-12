@@ -46,7 +46,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
   const task = (id: string, rest: string) => appHref(base, `/nastavnik/zadatak/${encodeURIComponent(id)}/${rest}`);
   // NZ-2: the overview of one course (from its card) says so and leads back to all courses.
   const scope = read?.kind === "ready" && read.course !== undefined ? (
-    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}</a></p>
+    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}<LinkArrow /></a></p>
   ) : null;
   return (
     <TeacherPage title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}

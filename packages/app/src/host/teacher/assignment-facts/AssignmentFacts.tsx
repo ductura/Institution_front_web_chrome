@@ -56,7 +56,7 @@ function Facts({ reads, assignmentId, assignmentTitle, onResult }: { reads: Assi
       ) : (
         <p className="note" data-testid="open-requests">
           {text.requests.open(reads.openRequests)}
-          {reads.openRequests > 0 ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`)} aria-label={text.requests.linkOf(assignmentTitle)}>{text.requests.link}</a></> : null}
+          {reads.openRequests > 0 ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`)} aria-label={text.requests.linkOf(assignmentTitle)}>{text.requests.link}<LinkArrow /></a></> : null}
         </p>
       )}
       {facts.rows.map((row) => (
@@ -85,7 +85,7 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
     <>
       {late ? (
         <p className="note" role={late.tone === "alert" ? "alert" : "status"}>
-          {late.text}{late.assignmentId ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(late.assignmentId)}/produljenje`)}>{text.late.list}</a></> : null}
+          {late.text}{late.assignmentId ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(late.assignmentId)}/produljenje`)}>{text.late.list}<LinkArrow /></a></> : null}
         </p>
       ) : null}
       <TaskCardList>

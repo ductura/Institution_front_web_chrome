@@ -102,7 +102,12 @@ describe("Stranica kolegija", () => {
     expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
     expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).not.toBeNull();
     expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T2}/predaja/potvrda"]`)).not.toBeNull();
-    expect(host.querySelector('a[href="https://merlin.example.invalid/kolegij"]')?.textContent).toBe("Merlin");
+    const merlin = host.querySelector('a[href="https://merlin.example.invalid/kolegij"]');
+    expect(merlin?.textContent).toBe("Merlin (otvara se u novoj kartici)");
+    expect(merlin?.getAttribute("target")).toBe("_blank");
+    expect(merlin?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(merlin?.querySelector("svg[aria-hidden='true'][data-link-arrow='external']")).not.toBeNull();
+    expect(merlin?.querySelector("span.visually-hidden")?.textContent).toBe(" (otvara se u novoj kartici)");
     expect(host.querySelector('a[href="/aplikacija/student/moji-kolegiji"]')).not.toBeNull();
     // DIZ-KARTICE-KOLEGIJI: no style attribute; the only one jsdom shows is the task card's bar, set through the CSSOM.
     expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style")).filter((s) => !/^--left: [\d.]+;$/u.test(s ?? ""))).toEqual([]);
@@ -139,7 +144,7 @@ describe("Stranica kolegija", () => {
       "Izmišljena povijestA. Izmišljena, Izmišljena naklada, 2019.",
       "Kratki uvodZavod za primjere, 2017.",
     ]);
-    expect(host.querySelector('section[aria-labelledby="kolegij-vise"]')?.textContent).toBe("PovezniceMerlinmaterijali s nastave");
+    expect(host.querySelector('section[aria-labelledby="kolegij-vise"]')?.textContent).toBe("PovezniceMerlin (otvara se u novoj kartici)materijali s nastave");
     expect(await violations(host)).toEqual([]);
   });
 
