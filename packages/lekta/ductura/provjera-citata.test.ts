@@ -48,4 +48,15 @@ describe("provjeriCitate (FPZG)", () => {
     expect(provjeriCitate(redom(o), "nepostojeci")).toBeNull();
     expect(profilProvjereCitata("fpzg")?.requirePageForDirectQuotes).toBe(true);
   });
+
+  it("zapis iste godine drugog autora ne skriva nedostajuci zapis", () => {
+    const o = [{ index: 1, text: "Tvrdnja (Novak, 2021)." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.brojevi.navodBezZapisa).toBe(1);
+  });
+
+  it("FPZG lokator s dvotockom je stranica", () => {
+    const o = [{ index: 1, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ (Horvat, 2021: 14)." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    expect(provjeriCitate(redom(o))!.brojevi.doslovniCitatBezStranice).toBe(0);
+  });
 });

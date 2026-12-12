@@ -50,8 +50,12 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
 
   // 1. Navod bez zapisa: samo kad literatura postoji (bez nje je to zasebna provjera "nema literature").
   if (imaLiteraturu) {
-    for (const navod of sync.missingEntries) {
-      nalazi.push({ vrsta: "navod-bez-zapisa", odlomak: navod.paragraphIndex, tekst: navod.rawText, poruka: `Navod ${navod.rawText} nema zapis u popisu literature.` });
+    // Uz `missing` i `author-year-mismatch`: zapis iste godine drugog autora ne smije sakriti nedostajuci zapis.
+    for (const navod of sync.citations) {
+      const status = sync.links.find((l) => l.citationId === navod.id)?.status;
+      if (status === "missing" || status === "author-year-mismatch") {
+        nalazi.push({ vrsta: "navod-bez-zapisa", odlomak: navod.paragraphIndex, tekst: navod.rawText, poruka: `Navod ${navod.rawText} nema zapis u popisu literature.` });
+      }
     }
   }
   // 2. Zapis bez navoda.
@@ -63,7 +67,10 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
     }
   }
   // 3. Doslovni citat bez stranice.
+  // FPZG lokator moze biti i "(Horvat, 2021: 14)" (dvotocka bez oznake "str."); motor prepoznaje samo oznacene.
+  const dvotocka = /(?:18|19|20)\d{2}[a-z]?\s*:\s*\d{1,4}/;
   for (const p of sync.pageIssues) {
+    if (dvotocka.test(p.rawText)) continue;
     nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: p.paragraphIndex, tekst: p.rawText, poruka: p.reason });
   }
   nalazi.sort((a, b) => a.odlomak - b.odlomak || a.vrsta.localeCompare(b.vrsta));
