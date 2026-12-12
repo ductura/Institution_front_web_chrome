@@ -15,7 +15,7 @@
 
 /* The two groups, with no dots before their names (Daniel 12. 12.). */
 .group { display: grid; gap: 8px; min-width: 0; }
-.groupTitle { margin: 0; font: 600 11.5px/1.4 var(--ff-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.groupTitle { margin: 0; font: 600 13px/1.4 var(--ff-ui); color: var(--ink-2); }
 .cards { display: grid; gap: 8px; }
 .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tiles > * { flex: 0 1 120px; }
