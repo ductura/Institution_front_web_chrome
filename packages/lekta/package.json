@@ -12,6 +12,7 @@
     "./audits/*": "./src/audits/*.ts",
     "./tools/*": "./src/tools/*.ts",
     "./citations/*": "./src/citations/*.ts",
+    "./provjera-citata": "./ductura/provjera-citata.ts",
     "./title-pages/*": "./src/title-pages/*.ts",
     "./history/*": "./src/history/*.ts",
     "./repair/*": "./src/repair/*.ts"
