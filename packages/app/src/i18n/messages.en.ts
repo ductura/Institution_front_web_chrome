@@ -106,6 +106,7 @@ export const pageLabelsEn = {
   courseOpenings: "Opened courses",
   profileCoverage: "Lekta profile coverage",
   lektaTools: "Lekta tools",
+  lektaSources: "Check against your own sources",
   milestoneTemplate: "Milestone template",
   thesisOverview: "Final and graduate theses",
   workTemplate: "Work template",
