@@ -4,6 +4,8 @@
 // sees izvori.d.mts instead of these sources; at run time this file is the one that runs.
 import { analyzeSourceCrossCheckOffThread, cancelActiveSourceCrossCheck } from '../src/analysis/source-cross-check-client.ts';
 import { extractSourceMaterialText } from '../src/analysis/source-material-text.ts';
+import { ZipReader } from '../src/docx/parser.ts';
+import { extractDocxText } from '../src/tools/docx-text.ts';
 
 export { analyzeSourceCrossCheckOffThread, cancelActiveSourceCrossCheck };
 
@@ -25,12 +27,31 @@ async function withLfLineEndings(file) {
   return new File([text.replace(/\r\n?/g, '\n')], file.name, { type: file.type, lastModified: file.lastModified });
 }
 
+const DOCX = /\.docx$/i;
+
+/**
+ * The paragraphs of a DOCX work, one per w:p, read with Lekta's own ZIP reader and text extraction. Lekta's
+ * extractSourceMaterialText writes a manual line break (Shift+Enter, w:br or w:cr) as the same newline that ends a
+ * paragraph and then splits on it, so one paragraph would become several short ones: they fall under the overlap
+ * check's minimum length and shift the numbers of the paragraphs after them. Here a manual break is a space.
+ * @param {File} file
+ */
+async function docxParagraphs(file) {
+  const xml = await new ZipReader(await file.arrayBuffer()).text('word/document.xml');
+  return xml.split(/<\/w:p>/)
+    .map((chunk) => extractDocxText(chunk).replace(/[ \t]*\n[ \t]*/g, ' ').trim())
+    .filter(Boolean);
+}
+
 /**
  * The paragraphs of the student's work from a chosen file, by Lekta's own extraction, numbered from 1 in reading
- * order; line endings do not change them. Throws Lekta's UnsupportedSourceMaterialError for any other type.
+ * order; line endings and manual line breaks do not change them. Throws Lekta's UnsupportedSourceMaterialError for
+ * any other type.
  * @param {File} file
  */
 export async function workParagraphsFromFile(file) {
-  const doc = await extractSourceMaterialText(await withLfLineEndings(file));
-  return doc.paragraphs.map((text, i) => ({ index: i + 1, text }));
+  const paragraphs = DOCX.test(file.name || '')
+    ? await docxParagraphs(file)
+    : (await extractSourceMaterialText(await withLfLineEndings(file))).paragraphs;
+  return paragraphs.map((text, i) => ({ index: i + 1, text }));
 }
