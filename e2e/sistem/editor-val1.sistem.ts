@@ -201,8 +201,8 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
 
     // ED-TRAKA-GORE: at 1250 px the one top bar folds Popis and Blok-citat into Više; from there they still change the text.
     const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
-    for (const [name, element] of [['Popis', 'li'], ['Blok-citat', 'blockquote']] as const) {
-      const block = editor.locator(element, { hasText: text });
+    for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
+      const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });
       for (const count of [1, 0]) {
         await selectParagraph(page, text);
         await more.click();
