@@ -1364,8 +1364,10 @@
     height: 44px;
   }
 
+  /* As in the prototype: sideways the strip under the rail already names the marks, so the row with the totals
+     and the key gives its height to the sheet. */
   .pop .legend {
-    padding-bottom: 0;
+    display: none;
   }
 }
 

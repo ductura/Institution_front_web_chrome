@@ -411,6 +411,14 @@
   }
 }
 
+/* A phone held sideways: the sheet needs the height, so the session names and the rail are shorter. */
+@media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
+  .box { margin-top: 2px; }
+  .parts { height: 22px; }
+  .rail { height: 36px; }
+  .strip { margin-top: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tag .dot {
     transition: none;
