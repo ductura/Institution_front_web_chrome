@@ -496,6 +496,25 @@ export function LocalDocumentProvider({
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
+  // Daniel 12. 12.: writing shows no frame around the text. The focus ring stays while the text was only reached by
+  // Tab (keyboard users must see where focus went); the first click or key other than Tab marks the text as being
+  // written in, and the ring goes until focus leaves it (`data-writing`, editor/shell/prototype-look.css).
+  useEffect(() => {
+    if (!editor) return;
+    const dom = editor.view.dom as HTMLElement;
+    const writing = () => { dom.dataset.writing = ""; };
+    const key = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
+    const left = () => { delete dom.dataset.writing; };
+    dom.addEventListener("pointerdown", writing);
+    dom.addEventListener("keydown", key);
+    dom.addEventListener("focusout", left);
+    return () => {
+      dom.removeEventListener("pointerdown", writing);
+      dom.removeEventListener("keydown", key);
+      dom.removeEventListener("focusout", left);
+    };
+  }, [editor]);
+
   // Daniel 7. 12.: at most 20 ms a letter. ProseMirror dispatches a typed letter inside the browser's input event, so every
   // panel that reads the editor on its events would be drawn before the letter. As transitions they are drawn right after it.
   // Only while typing: a click or a command draws its panels at once, as before.
