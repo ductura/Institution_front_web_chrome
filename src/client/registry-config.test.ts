@@ -28,6 +28,13 @@ const TARBALLS: Record<string, string> = {
 };
 const TOKEN_USE = /NODE_AUTH_TOKEN|GITHUB_TOKEN|github\.token|secrets\./;
 const STAGING_SMOKE = ".github/workflows/staging-smoke.yml";
+/**
+ * WEB-CI-BRZINA: the job `changes` (contents: read, actions: read, nothing else) gives its read-only token to
+ * one step, which runs scripts/ci/vec-zeleno.mjs to read the markers, runs and jobs of other CI runs. That step
+ * installs nothing; only this exact line in it is set aside, and the test below holds the rest.
+ */
+const GREEN_STEP = "node scripts/ci/vec-zeleno.mjs";
+const GREEN_TOKEN = "GH_TOKEN: ${{ github.token }}";
 /** The staging smoke's address secret is not a token; only that exact expression in that workflow is set aside. */
 function withoutStagingAddress(file: string, text: string): string {
   if (file === DEPLOY_STAGING) return DEPLOY_STAGING_ENV.reduce((rest, line) => rest.replaceAll(line, ""), text);
@@ -120,7 +127,15 @@ describe("registry configuration", () => {
   it("the job token reaches the client install step only", () => {
     const ci = read(".github/workflows/ci.yml");
     const steps = ci.split(/\n(?=\s*- )/);
-    const withToken = steps.filter((step) => TOKEN_USE.test(step));
+    const green = steps.filter((step) => step.includes(GREEN_STEP));
+    expect(green).toHaveLength(1);
+    expect(green[0].split(GREEN_TOKEN)).toHaveLength(2);
+    expect(green[0].replace(GREEN_TOKEN, "")).not.toMatch(TOKEN_USE);
+    expect(green[0]).not.toMatch(/install|pnpm|npm|npx/);
+    const changesJob = ci.slice(ci.indexOf("\n  changes:\n"), ci.indexOf("\n  build:\n"));
+    expect(changesJob).toContain(green[0]);
+    expect(changesJob).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n {4}#/);
+    const withToken = steps.filter((step) => step !== green[0] && TOKEN_USE.test(step));
     expect(withToken).toHaveLength(1);
     expect(withToken[0]).toMatch(/run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts\n/);
     expect(withToken[0]).toMatch(/NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}$/);
