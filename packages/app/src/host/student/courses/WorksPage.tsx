@@ -12,23 +12,31 @@ import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-v
 
 import { useHost } from "../../context";
 import { coursesText as t } from "./messages.hr";
-import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type StateFilter } from "./model";
+import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
 import { readCourses, type CoursesCall } from "./read";
 import { courseSlot } from "../home/desk";
-import MyNumbers from "../my-numbers/MyNumbers";
+import { NumbersStatus, NumbersStrip, useMyNumbers } from "../my-numbers/MyNumbers";
+import { myNumbersText } from "../my-numbers/messages.hr";
 import ActionLog from "../action-log/ActionLog";
-import CourseStages from "../course-stages/CourseStages";
+import { StagesStatus, WorkStages, useCourseStages } from "../course-stages/CourseStages";
 import own from "./courses.module.css";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, type ReactNode } from "react";
 import type { CoursesRead } from "./read";
 
 const w = messagesHr.student.works;
 const STATE_TEXT = {
   notice: w.state.notice, not_started: w.state.notStarted, in_progress: w.state.inProgress,
 } as const;
+
+// Groups by state; "Rok prošao" stays its own folding group below.
+const GROUPS = [
+  { key: "zapredati", has: (k: RowKind) => k === "work" || k === "task" },
+  { key: "obavijest", has: (k: RowKind) => k === "notice" },
+  { key: "predano", has: (k: RowKind) => k === "submitted" },
+] as const;
 
 export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const { base } = useHost();
@@ -60,7 +68,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const filtered = filter.q !== "" || filter.year !== "" || stateFilter !== "sve";
   const years = yearsOf(items);
   if (filter.year !== "" && !years.includes(filter.year)) years.push(filter.year);
-  const card = (item: (typeof items)[number]) => {
+  const card = (item: (typeof items)[number], foot?: ReactNode) => {
     const kind = kindOf(item);
     const submitted = read !== null && read.kind === "ready" ? read.submitted?.get(item.assignmentId) ?? null : null;
     const due = effectiveDue(item.dueAt, item.extendedDueAt);
@@ -80,10 +88,11 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
       </>
     );
     return <TaskItem key={item.assignmentId} a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
-      extension={extensions.get(item.assignmentId) ?? null} />;
+      extension={extensions.get(item.assignmentId) ?? null} foot={foot} />;
   };
   return (
-    <Frame title={w.title} lede={w.lede}>
+    <Frame title={w.title} lede={null} align="start">
+      <p className="visually-hidden">{`${w.lede} ${myNumbersText.lead}`}</p>
       <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
       {ready && items.length === 0 ? (
         <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
@@ -97,27 +106,60 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
               placeholder={w.allYears} options={years.map((y) => ({ value: y, label: yearLabel(y) }))} />
             <Select label={t.filterState} name="stanje" defaultValue={stateFilter} autoComplete="off"
               options={STATE_FILTERS.map((f) => ({ value: f, label: t.filterStates[f] }))} />
-            <Button type="submit">{w.apply}</Button>
+            <Button type="submit" tone="secondary">{w.apply}</Button>
             {filtered ? <a className={own.reset} href={here}>{w.reset}</a> : null}
           </form>
-          {shown.length === 0 ? <p className={own.noMatch} role="status">{w.noMatch}</p> : (
-            <>
-              {current.length === 0 ? null : <TaskCardList label={w.list}>{current.map(card)}</TaskCardList>}
-              {late.length === 0 ? null : (
-                <Details open className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
-                  <TaskCardList label={t.filterStates.prosao}>{late.map(card)}</TaskCardList>
-                </Details>
-              )}
-            </>
-          )}
+          {shown.length === 0 ? <p className={own.noMatch} role="status">{w.noMatch}</p> : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} />}
         </>
       ) : null}
-      {/* F4-PM2-R20 (M7.13): the student's own figures, from saved versions. */}
-      {ready && items.length > 0 ? <MyNumbers here="/student/moji-radovi" /> : null}
       {/* KONZ-STUDENT-WEB: who opened the works and sessions and who changed a grade (student.action-log.get). */}
       {ready && items.length > 0 ? <ActionLog here="/student/moji-radovi" /> : null}
-      {/* FUN-ETAPE-PREDAJA-WEB: the stages of the works and "Predaj etapu". */}
-      {ready && items.length > 0 ? <CourseStages here="/student/moji-radovi" /> : null}
     </Frame>
+  );
+}
+
+type Item = ReturnType<typeof worksOf>[number];
+
+/**
+ * DIZ-POPIS-RADOVI (Daniel 12. 12.): one card per work. The work's figures and its stages sit under its card, so the
+ * title is said once; they are read once for the page. A row with no work yet (a notice, not started) has no foot.
+ */
+function WorkGroups({ current, late, kindOf, card }: {
+  current: readonly Item[]; late: readonly Item[]; kindOf: (item: Item) => RowKind; card: (item: Item, foot?: ReactNode) => ReactNode;
+}) {
+  const numbers = useMyNumbers("/student/moji-radovi");
+  const stages = useCourseStages({ here: "/student/moji-radovi" });
+  const figuresOf = new Map(numbers.view?.kind === "ready" ? numbers.view.items.map((n) => [n.work.assignmentId, n] as const) : []);
+  const stagesOf = new Map(stages.view?.kind === "ready" ? stages.view.works.map((s) => [s.assignmentId, s] as const) : []);
+  const withFoot = (item: Item) => {
+    const n = figuresOf.get(item.assignmentId);
+    const s = stagesOf.get(item.assignmentId);
+    const foot = n === undefined && s === undefined ? undefined : (
+      <>
+        {n === undefined ? null : <NumbersStrip n={n} />}
+        {s === undefined || s.milestones.length === 0 ? null : <WorkStages work={s} stages={stages} />}
+      </>
+    );
+    return card(item, foot);
+  };
+  return (
+    <>
+      <NumbersStatus read={numbers} />
+      <StagesStatus stages={stages} />
+      {GROUPS.map((g) => {
+        const rows = current.filter((item) => g.has(kindOf(item)));
+        return rows.length === 0 ? null : (
+          <section key={g.key} aria-labelledby={`radovi-${g.key}`}>
+            <h2 id={`radovi-${g.key}`} className={own.groupTitle}>{`${t.filterStates[g.key]}: ${hrCount(rows.length, t.workForms)}`}</h2>
+            <TaskCardList label={t.filterStates[g.key]}>{rows.map(withFoot)}</TaskCardList>
+          </section>
+        );
+      })}
+      {late.length === 0 ? null : (
+        <Details open className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
+          <TaskCardList label={t.filterStates.prosao}>{late.map(withFoot)}</TaskCardList>
+        </Details>
+      )}
+    </>
   );
 }

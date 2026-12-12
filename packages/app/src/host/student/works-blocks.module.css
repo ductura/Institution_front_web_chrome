@@ -5,17 +5,96 @@
 .list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-width: 0; }
 .course { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3) var(--space-4); margin: var(--space-3) 0 0; }
-.figures > div { display: grid; gap: 2px; min-width: 0; }
-.figures dt { color: var(--ink-3); font-size: var(--fs-sm); }
-.figures dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+/*
+ * DIZ-POPIS-RADOVI (Daniel 12. 12., "svugdje ista pravila"). The card's foot follows the card itself:
+ * 1. Two columns only: the content on the card's text edge, the actions on its right edge. Every button in the card ends
+ *    on the same line as "Otvori rad" and is at least as wide (148 px), so the actions read as one column.
+ * 2. One shape: the controls keep the control radius; nothing in the card is a capsule or a circle.
+ * 3. Three kinds of text: a title (the stage, display face), a line (ink-2, the card's size) and a label
+ *    (small, ink-3, the same for the figures and "Verzije iz datoteke").
+ * 4. One divider: every block of the foot and every stage starts with the same hairline and the same space above.
+ * 5. Dates are written as the card's own deadline; the state is a plain word, as on the card.
+ */
+.figures {
+  display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6, 32px); margin: var(--space-3) 0 0;
+  padding-block-start: var(--space-3); border-block-start: 1px solid var(--rule-2);
+}
+.figures > div { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); min-width: 0; }
+.figures dt { display: grid; color: var(--ink-3); }
+.figures dt, .stage > section > :is(h4, h5) {
+  margin: 0; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 500; line-height: 1.4; letter-spacing: 0.02em;
+}
+.figures dd { margin: 0; color: var(--ink); font: 500 var(--fs-title)/1.15 var(--ff-display); font-variant-numeric: tabular-nums; }
 
-.stages { display: grid; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
-.stage { display: grid; gap: 4px; padding-block: var(--space-3); border-block-start: 1px solid var(--rule-2); min-width: 0; }
-.stage:first-child { padding-block-start: 0; border-block-start: 0; }
-.stage h4 { margin: 0; font: 500 var(--fs-md)/1.3 var(--ff-display); color: var(--ink); }
-.stage p { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.stage p.state { color: var(--ink); }
-.stage > button { justify-self: start; margin-block-start: var(--space-2); }
+/*
+ * The stages as one track: a step per stage, evenly spaced, joined by a line that is drawn full up to the current step.
+ * The mark's shape says the state; the line says how far the work has come. Narrow screens turn the track upright.
+ */
+.track {
+  --mark: 22px;
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: var(--space-3);
+  margin: var(--space-4) 0 0; padding: var(--space-4) 0 0; border-block-start: 1px solid var(--rule-2); list-style: none;
+}
+.track::before, .track::after {
+  content: ""; position: absolute; inset-block-start: calc(var(--space-4) + var(--mark) / 2 - 1px); block-size: 2px;
+  inset-inline-start: calc(50% / var(--n)); border-radius: 1px;
+}
+.track::before { inline-size: calc(100% - 100% / var(--n)); background: var(--rule-2); }
+.track::after { inline-size: calc((100% - 100% / var(--n)) * var(--done)); background: var(--ink); }
+.step {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-1);
+  min-width: 0; text-align: center;
+}
+.step > h3 { margin: var(--space-1) 0 0; font: 500 var(--fs-ui)/1.3 var(--ff-display); color: var(--ink); overflow-wrap: anywhere; }
+.step p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
+.step > .day { color: var(--ink-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.step > .word { color: var(--ink); font-weight: 500; }
+.step > .about { color: var(--ink-3); font-size: var(--fs-xs); }
+.step > .note { max-inline-size: 28ch; }
+.step > button { margin-block-start: var(--space-1); }
+.step:not([data-current], [data-state="revision_requested"]) > h3 { color: var(--ink-2); font-weight: 400; }
+
+/* The mark: empty, half, full with a tick, or a broken ring. The current step is larger and haloed. */
+.mark {
+  box-sizing: border-box; inline-size: var(--mark); block-size: var(--mark); border-radius: 50%;
+  border: 2px solid var(--ink-3); background: var(--card); display: grid; place-items: center;
+}
+.step[data-state="submitted"] > .mark { border-color: var(--ink); background: linear-gradient(90deg, var(--ink) 50%, var(--card) 50%); }
+.step[data-state="approved"] > .mark { border-color: var(--ink); background: var(--ink); }
+.step[data-state="approved"] > .mark::after {
+  content: ""; inline-size: 5px; block-size: 9px; margin-block-start: -2px; transform: rotate(45deg);
+  border: solid var(--card); border-width: 0 2px 2px 0;
+}
+.step[data-state="revision_requested"] > .mark { border: 2px dashed var(--ink); }
+.step[data-state="revision_requested"] > .mark::after { content: ""; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ink); }
+.step[data-current] > .mark { box-shadow: 0 0 0 5px var(--card), 0 0 0 6px var(--ink-3); }
+
+/* The versions of a stage fold: a quiet line under the step. */
+.files { inline-size: 100%; margin-block-start: var(--space-1); }
+.files > summary {
+  display: grid; place-items: center; inline-size: 28px; block-size: 28px; margin-inline: auto; cursor: pointer;
+  color: var(--ink-3); border-radius: var(--radius-control); list-style: none;
+}
+.files > summary::-webkit-details-marker { display: none; }
+.files > summary:hover, .files[open] > summary { color: var(--ink); background: var(--rule-2); }
+.files > summary > svg, .figures svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.files[open] > summary { margin-block-end: var(--space-2); }
+.files > section { display: grid; gap: var(--space-1); justify-items: center; text-align: center; }
+.files > section > :is(h4, h5) { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0.02em; }
+.files > section > ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+
+@media (max-width: 640px) {
+  .track { grid-auto-flow: row; grid-auto-columns: auto; row-gap: var(--space-4); }
+  .track::before, .track::after {
+    inset-inline-start: calc(var(--mark) / 2 - 1px); inset-block-start: calc(var(--space-4) + var(--mark) / 2);
+    inline-size: 2px; block-size: calc(100% - var(--space-4) - var(--mark));
+  }
+  .track::after { block-size: calc((100% - var(--space-4) - var(--mark)) * var(--done)); }
+  .step { align-items: flex-start; text-align: start; padding-inline-start: calc(var(--mark) + var(--space-3)); }
+  .step > .mark { position: absolute; inset-inline-start: 0; inset-block-start: 0; }
+  .step > h3 { margin: 0; }
+  .files > summary { margin-inline: 0; }
+  .files > section { justify-items: start; text-align: start; }
+}
 
 .notice { margin: 0; color: var(--ink-2); }

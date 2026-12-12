@@ -15,7 +15,10 @@ describe("no direct API in the work-in-numbers module", () => {
   });
   it("is mounted on the 'Moji radovi' page, not only in a test", () => {
     const page = readFileSync(join(import.meta.dirname, "../courses/WorksPage.tsx"), "utf8");
-    expect(page).toMatch(/import MyNumbers from "\.\.\/my-numbers\/MyNumbers"/);
-    expect(page).toMatch(/<MyNumbers here=/);
+    // DIZ-POPIS-RADOVI: read once for the page; each work's figures sit under its card.
+    expect(page).toContain('import { NumbersStatus, NumbersStrip, useMyNumbers } from "../my-numbers/MyNumbers"');
+    expect(page).toContain('useMyNumbers("/student/moji-radovi")');
+    expect(page).toContain("<NumbersStrip n={n} />");
+    expect(page).toContain("<NumbersStatus read={numbers} />");
   });
 });

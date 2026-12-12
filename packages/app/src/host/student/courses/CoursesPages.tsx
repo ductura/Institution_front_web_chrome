@@ -75,9 +75,9 @@ export function useExtensions(read: CoursesRead | null): ReadonlyMap<string, Ext
  * Wave 2 (Daniel 4. 12.): the shared student page frame, the title centred like the home's. `meta` (the sync line)
  * and `actions` (the "Više" menu) sit on one line under the title; both optional.
  */
-export function Frame({ title, lede, actions, meta, children }: { title: string; lede: string | null; actions?: ReactNode; meta?: ReactNode; children: ReactNode }) {
+export function Frame({ title, lede, align, actions, meta, children }: { title: string; lede: string | null; align?: "center" | "start"; actions?: ReactNode; meta?: ReactNode; children: ReactNode }) {
   return (
-    <PageFrame title={title} lede={lede ?? undefined}>
+    <PageFrame title={title} lede={lede ?? undefined} align={align}>
       {actions === undefined && meta === undefined ? null : <div className={own.tools}>{meta ?? <span />}{actions}</div>}
       {children}
     </PageFrame>
@@ -112,11 +112,13 @@ export function State({ read, retry, here, base, signedOut = t.signedOut }: { re
  * reader hears the state and the deadline with the button (E-2h). NF-1 P-6/P-7: the submission time where the
  * server gave one, and the history of an extended deadline where the history read answered.
  */
-export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, showWork }: {
+export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, showWork, foot }: {
   a: Assignment; course: ReactNode | null; slot?: number; kind: RowKind; now: Date; line?: ReactNode;
   extension?: ExtensionNote | null; submitted?: Submitted | null;
   /** STU-R14: E-3 only, the work kind and the mentor from the server's answer. */
   showWork?: boolean;
+  /** DIZ-POPIS-RADOVI: what stays open under the card (the work's figures and stages on "Moji radovi"). */
+  foot?: ReactNode;
 }) {
   const { base } = useHost();
   const due = effectiveDue(a.dueAt, a.extendedDueAt);
@@ -150,6 +152,7 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
           aria-label={t.openNamed.replace("{action}", action.label).replace("{title}", a.title)} aria-describedby={whenId}>{action.label}</TaskCardLink>
       }
       time={kind === "submitted" ? null : timeLeftOf(due, now.getTime(), timeLabels)}
+      foot={foot}
     />
   );
 }
