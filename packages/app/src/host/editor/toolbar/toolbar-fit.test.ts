@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CounterId } from "./counters";
-import { FIT_WEIGHT, nextToFold, rowToolKey, spansRows, wrapsToSecondRow } from "./toolbar-fit";
+import { FIT_WEIGHT, nextToFold, rowToolKey, spansRows, wrapsInsteadOfFolding, wrapsToSecondRow } from "./toolbar-fit";
 
 describe("nextToFold", () => {
   const bar = ["undo", "redo", "bold", "italic", "bulletList", "quote"];
@@ -54,6 +54,21 @@ describe("the row's tools (ED-CIJELI, prototype TL weights)", () => {
     expect(nextToFold(row, left)).toBe("row:insert");
     expect(nextToFold(row, [...left, "row:insert"])).toBe("row:comment");
     expect(nextToFold(row, [...left, "row:insert", "row:comment"])).toBe("row:cite");
+  });
+});
+
+describe("wrapsInsteadOfFolding (ED-TRAKA-GORE)", () => {
+  it("takes a second row rather than fold the one bar's editing group above 640 px", () => {
+    for (const id of ["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "row:insert", "row:cite", "row:comment"]) {
+      expect(wrapsInsteadOfFolding(id, true, 1440)).toBe(true);
+      expect(wrapsInsteadOfFolding(id, true, 1051)).toBe(true);
+    }
+  });
+  it("still folds the rest, the bar outside the top bar, and everything at 640 px and below", () => {
+    for (const id of ["quote", "row:send", "row:find", "row:view", "row:export", "row:commands", "row:focus", "newTool"]) expect(wrapsInsteadOfFolding(id, true, 1440)).toBe(false);
+    expect(wrapsInsteadOfFolding("marker", false, 1440)).toBe(false);
+    expect(wrapsInsteadOfFolding("marker", true, 640)).toBe(false);
+    expect(wrapsInsteadOfFolding("marker", true, 400)).toBe(false);
   });
 });
 

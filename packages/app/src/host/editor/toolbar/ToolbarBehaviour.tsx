@@ -12,7 +12,7 @@ import { toolbarBehaviourHr as t } from "./messages.hr";
 import { quickBarVisible, QUICK_TOOLS, QUICK_MAX_WIDTH, keyboardInset, type QuickTool } from "./quick-tools";
 import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
-import { nextToFold, OPEN_FROM_MORE, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
+import { nextToFold, OPEN_FROM_MORE, ROW_TOOLS, rowToolKey, spansRows, wrapsInsteadOfFolding } from "./toolbar-fit";
 import { toolbarGlyph } from "./ToolbarGlyph";
 import { cssZoomOf } from "@ductura/ui";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
@@ -288,8 +288,16 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     if (!spansRows(tops)) return;
     // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
     const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey) : [];
-    const next = nextToFold([...onBar, ...rowIds], folded, row?.closest("[data-in-bar]") != null);
-    if (next !== null) setFolded([...folded, next]);
+    const inBar = row?.closest("[data-in-bar]") != null;
+    const next = nextToFold([...onBar, ...rowIds], folded, inBar);
+    if (next === null) return;
+    // ED-TRAKA-GORE: the editing group is not folded; the one bar takes its second row instead, kept until the width changes.
+    const header = row?.closest<HTMLElement>("[data-one-bar]");
+    if (header && wrapsInsteadOfFolding(next, inBar, window.innerWidth)) {
+      if (!header.hasAttribute("data-two-rows")) header.setAttribute("data-two-rows", String(window.innerWidth));
+      return;
+    }
+    setFolded([...folded, next]);
   });
   useEffect(() => {
     // The row, not only the formatting tools: the bar's own width does not change while the row's tools wrap.
@@ -297,6 +305,9 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     // and never resizes), and the editor's fonts arriving late re-measure as well; otherwise "Više" wrapped alone.
     if (!on) return;
     const measure = () => {
+      // A new window width looks again with the one bar on one row (it took two at another width).
+      const header = wrap.current?.closest<HTMLElement>("[data-one-bar]");
+      if (header?.dataset.twoRows !== undefined && header.dataset.twoRows !== String(window.innerWidth)) header.removeAttribute("data-two-rows");
       const el = wrap.current?.closest<HTMLElement>("[data-student-tools]") ?? wrap.current;
       const box = el?.getBoundingClientRect();
       const w = box ? Math.round(box.width) : 0;

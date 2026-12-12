@@ -136,6 +136,12 @@
   .one .opt { display: inline-flex; }
   .one .title { max-width: none; }
 }
+/* ED-TRAKA-GORE: wider than 1050 px the editing group may not fit beside the title and the actions (a long title, a long
+   deadline); the bar then takes the second row of 1050 px instead of folding a tool of the group (ToolbarBehaviour). */
+@media (min-width: 1051px) {
+  .bar.one[data-two-rows] { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "lead group" "center center"; }
+  .one[data-two-rows] .title { max-width: none; }
+}
 /* 400 px: the mark, the title and the buttons on the first row, the whole deadline on the second, the tools on the third. */
 @media (max-width: 640px) {
   .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "mark title acts" "due due slot" "center center center"; grid-auto-rows: auto; column-gap: 8px; }
@@ -146,6 +152,9 @@
   .one > .group { display: contents; }
   .one .acts { grid-area: acts; justify-self: end; min-height: 48px; gap: 4px; }
   .one .group > .slot { grid-area: slot; justify-self: end; }
+  /* While writing the switch is in Prikaz: the deadline has the whole second row (its empty slot sits in the same cell). */
+  .bar.one:has([data-shell-mode="write"]) { grid-template-areas: "mark title acts" "due due due" "center center center"; }
+  .bar.one:has([data-shell-mode="write"]) .group > .slot { grid-area: due; }
 }
 /* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
 .panelSubmit { display: flex; align-items: center; padding: 8px 0; }

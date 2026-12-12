@@ -6,6 +6,7 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
@@ -40,11 +41,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.locator("html")).toHaveAttribute("data-editor-look", "");
     expect(await target(page)).toBe("32px");
 
-    // ED-PROTO-JEDNAKO (H1): the top bar no longer has "Povijest"; the bar's words are the toolbar's, e.g. Prikaz.
-    const view = page.locator('[data-editor-chrome] button[data-tool="view"]');
-    await expect(view).toBeVisible();
-    expect((await view.boundingBox())!.height).toBe(32);
-    await expect(view).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    // ED-TRAKA-GORE: the bar's words are the editing group's, e.g. Navod (Prikaz may be in Više at this width).
+    const cite = page.locator('[data-editor-chrome] button[data-tool="cite"]');
+    await expect(cite).toBeVisible();
+    expect((await cite.boundingBox())!.height).toBe(32);
+    await expect(cite).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 
     // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
     await editor.focus();
@@ -52,65 +53,63 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await hiddenFocus(page)).toEqual([]);
   });
 
-  test("1440: the tools are one row, as the prototype's #tools", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page);
-    const top = async (tool: string) => {
-      const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
-      await expect(button).toBeVisible();
-      return (await button.boundingBox())!.y;
-    };
-    const first = await top("insert");
-    for (const tool of ["export", "view", "commands"]) expect(Math.abs((await top(tool)) - first)).toBeLessThanOrEqual(8);
-    // "Pregled ispisa" stays the first entry of "Izvezi ▾"; on the bar it is not repeated.
-    await expect(page.locator("[data-editor-chrome] [data-print-open]")).toBeHidden();
-  });
-
+  // ED-TRAKA-GORE (Daniel 12. 12.): one top bar. The editing group (Poništi … Umetni, Navod, Komentar) is never folded at
+  // these widths: it stays whole, in its order, on one line (the bar takes a second row instead); every other tool of the
+  // row is either on the bar or an item of Više; nothing overflows. Replaces the prototype's one-row and edge checks.
   for (const width of [1051, 1280, 1440]) {
-    test(`${width}: editing tools start at the left and document actions reach the right edge`, async ({ page }) => {
+    test(`${width}: the editing group stays whole and in order, the rest is on the bar or in Više`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await open(page);
-      const bar = page.locator("[data-student-tools]");
-      const undo = bar.locator('button[data-toolbar-action="undo"]');
-      const commands = bar.locator('button[data-tool="commands"]');
-      await expect(undo).toBeVisible();
-      await expect(commands).toBeVisible();
-      // ED-DIZ (alatna traka, Daniel 9. 12.): "Pomoć" (a "?" icon) is shown in the document tools, before Naredbe.
-      const help = bar.locator('[data-tool="help"] button[aria-haspopup]');
-      await expect(help).toBeVisible();
-      await expect(help).toHaveAccessibleName(/^Pomoć/);
-      // ED-DIZ (alatna traka): the row's content box is the edge (it is centred, at most 1400 px wide).
-      const row = await bar.evaluate((el) => {
-        const b = el.getBoundingClientRect(), s = getComputedStyle(el);
-        const start = parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), end = parseFloat(s.borderRightWidth) + parseFloat(s.paddingRight);
-        return { x: b.x + start, width: b.width - start - end };
-      });
-      const first = (await undo.boundingBox())!;
-      const last = (await commands.boundingBox())!;
-      expect((await help.boundingBox())!.x).toBeLessThan(last.x);
-      expect(Math.abs(first.x - row.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(row.x + row.width - last.x - last.width)).toBeLessThanOrEqual(3);
-      expect(Math.abs(first.y + first.height / 2 - last.y - last.height / 2)).toBeLessThan(3);
-      expect(await bar.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      const chrome = page.locator("[data-editor-chrome]");
+      const group = [
+        chrome.locator('[data-toolbar-action="undo"]'), chrome.locator('[data-toolbar-action="redo"]'),
+        chrome.getByRole("combobox", { name: "Stil odlomka" }), chrome.locator('[data-toolbar-action="bold"]'),
+        chrome.locator('[data-toolbar-action="italic"]'), chrome.locator('[data-toolbar-action="marker"]'),
+        chrome.locator('[data-toolbar-action="bulletList"]'), chrome.locator('button[data-tool="cite"]'),
+        chrome.locator('button[data-tool="comment"]'), chrome.locator('button[data-tool="insert"]'),
+      ];
+      const boxes = [];
+      for (const tool of group) {
+        await expect(tool.first()).toBeVisible();
+        boxes.push((await tool.first().boundingBox())!);
+      }
+      const centers = boxes.map((b) => b.y + b.height / 2);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(3);
+      expect(boxes.every((b, i) => i === 0 || b.x >= boxes[i - 1]!.x + boxes[i - 1]!.width - 1)).toBe(true);
+      // Nothing of the bar is cut off or scrolls.
+      expect(await chrome.locator("header").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+      // Every other row tool: on the bar, or its name is an item of Više.
+      const hidden = await page.locator("[data-student-tools] > [data-tool], [data-student-tools] > [data-counters] > [data-tool]").evaluateAll((all) => all
+        .filter((e) => e.hasAttribute("data-folded"))
+        // Named as Više names them (ToolbarBehaviour moreItems): aria-label, a wrapper's title, else the text.
+        .map((e) => (e.getAttribute("aria-label") ?? (e instanceof HTMLButtonElement ? null : e.getAttribute("title")) ?? e.textContent ?? "")
+          .replace(/ ?▾$/, "").replace(/\s+/g, " ").trim()));
+      if (hidden.length > 0) {
+        await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
+        const items = await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem").allInnerTexts();
+        for (const name of hidden) expect(items.some((item) => item.trim().startsWith(name)), `${name} in Više: ${items.join(" | ")}`).toBe(true);
+        await page.keyboard.press("Escape");
+      }
     });
   }
 
-  test("1440: the tools are the prototype's icons, each keeps its name and tells it on hover", async ({ page }) => {
+  test("1440: Umetni, Navod and Komentar are icons that keep their word, name and title", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // ED-DIZ (alatna traka): from 1400 px Umetni also shows its word beside the icon.
-    for (const [tool, name, text] of [["insert", /^Umetni/, "12.5px"], ["view", /^Prikaz/, "0px"], ["export", /^Izvezi/, "0px"], ["find", /^Traži/, "0px"], ["commands", /^Naredbe/, "0px"]] as const) {
+    for (const [tool, name] of [["insert", /^Umetni/], ["cite", /^Navod/], ["comment", /^Komentar/]] as const) {
       const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`);
       await expect(button).toBeVisible();
       await expect(button).toHaveAccessibleName(name);
       await expect(button).toHaveAttribute("title", name);
+      await expect(button).toContainText(name);
       expect(await button.evaluate((b) => {
         const icon = getComputedStyle(b, "::before");
         return { text: getComputedStyle(b).fontSize, icon: (icon.maskImage || icon.webkitMaskImage).startsWith("url(") };
-      })).toEqual({ text, icon: true });
+      })).toEqual({ text: "12.5px", icon: true });
     }
   });
-
   test("1440: block style is one select, as the prototype", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
@@ -212,67 +211,51 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   });
-  test("1440: the top bar is the prototype's, in its order; no layout menu and Povijest rada is in Prikaz", async ({ page }) => {
+  test("1440: one top bar, no view switch or header tools; Prikaz has Kako vidi nastavnik, Povijest rada, Prečaci, the sheet", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // ED-DIZ (gornja traka, Daniel 9. 12.; the app, not the prototype, is the editor's source since 7. 12.): mark, then
-    // Povijest, Prečaci and the sheet's colour as icon buttons named by their word, then Pisanje / Kako vidi nastavnik beside
-    // Predaja rada.
-    const header = page.locator("[data-editor-chrome] header");
+    // ED-TRAKA-GORE (Daniel 12. 12.): the mark and the title on the left, the editing group in the middle, Fokus and
+    // Predaja rada on the right. Povijest, Prečaci, the sheet's colour and "Kako vidi nastavnik" are in Prikaz.
+    const header = page.locator("[data-editor-chrome] header").first();
+    await expect(header).toHaveAttribute("data-one-bar", "");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
-      // Drawn controls only.
-      .filter((e) => e.checkVisibility({ visibilityProperty: true }))
-      // The mark is drawn (DucturaMark, 7. 12.), so a control without text is read by its accessible name.
+      .filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest("[data-student-tools]"))
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim() || (e.getAttribute("aria-label") ?? "")));
-    const order = [/^Ductura/, /^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Pisanje/, /^Kako vidi nastavnik/, /^Predaja rada/];
-    expect(names).toHaveLength(order.length);
-    order.forEach((pattern, i) => expect(names[i]).toMatch(pattern));
-    await expect(header.getByRole("button", { name: "Povijest", exact: true })).toHaveAttribute("title", "Povijest i usporedba");
-    await expect(header.getByRole("button", { name: "Prečaci", exact: true })).toHaveAttribute("title", "Prečaci (Ctrl+/)");
-    await expect(header.getByRole("button", { name: /^(Bijeli|Tamni) list$/ })).toHaveAttribute("title", "Prebaci boju lista");
+    const ductura = names.findIndex((n) => /^Ductura/.test(n));
+    const fokus = names.indexOf("Fokus");
+    const predaja = names.findIndex((n) => /^Predaja rada/.test(n));
+    expect(ductura, names.join(" | ")).toBeGreaterThanOrEqual(0);
+    expect(fokus).toBeGreaterThan(ductura);
+    expect(predaja).toBeGreaterThan(fokus);
+    for (const gone of [/^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Pisanje$/, /^Kako vidi nastavnik$/]) {
+      expect(names.some((n) => gone.test(n)), `${gone} in ${names.join(" | ")}`).toBe(false);
+    }
     await expect(header.getByRole("link", { name: "Predaja rada" })).toBeVisible();
 
-    // The prototype's header has no layout menu: its entries are in Prikaz (toolbar2.js 124), as "Procjena stranica u rubu".
-    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    // No function left: Prikaz has the layout entries ("Procjena stranica u rubu") and "Kako vidi nastavnik"...
+    await clickBarTool(page, "view", /^Prikaz ›/u);
     await expect(page.getByRole("menuitem", { name: /Procjena stranica u rubu/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Kako vidi nastavnik" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // The prototype's Prikaz menu has "Povijest rada": it opens the same dialog as the bar's "Povijest".
-    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    // ...and "Povijest rada" opens the history dialog.
+    await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Povijest rada" }).click();
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Povijest i usporedba" })).toBeVisible();
     await page.keyboard.press("Escape");
 
     // ...and "Prečaci" (Ctrl+/) opens the shortcut list, "Tamni/Bijeli" is the sheet's colour.
-    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await clickBarTool(page, "view", /^Prikaz ›/u);
     await expect(page.getByRole("menuitem", { name: /Tamni|Bijeli/ }).first()).toBeVisible();
     await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
     await expect(page.getByRole("dialog", { name: "Prečaci" })).toBeVisible();
   });
 
-  test("1440: the bar's right side as the prototype's, with icons, names and the same actions", async ({ page }) => {
+  test("1440: Navod, Komentar and Umetni in order; Za provjeru, Komentar and Fokus do what they did", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
-    const tools = await page.locator("[data-editor-chrome] [data-tool]").evaluateAll((all) => all
-      .filter((e) => e.getClientRects().length > 0 && !e.closest("[role=menu]"))
-      .map((e) => e.getAttribute("data-tool") ?? ""));
-    // toolbar2.js: Navod, Komentar, Za provjeru, then the menus; Traži, Prikaz, Izvezi and Fokus close the row.
-    const order = ["cite", "comment", "hole", "marks", "insert", "convert", "find", "view", "export", "focus"];
-    const at = order.map((id) => tools.indexOf(id));
-    expect(at.every((i) => i >= 0), `missing in ${tools.join(",")}`).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-
-    // Each is an icon with its word kept as the name and as the title; Traži starts the right group.
     const bar = page.locator("[data-editor-chrome]");
-    for (const [id, name] of [["cite", "Navod"], ["comment", "Komentar"], ["hole", "Za provjeru"], ["focus", "Fokus"], ["find", "Traži"], ["view", "Prikaz"], ["export", "Izvezi"]] as const) {
-      const button = bar.locator(`button[data-tool="${id}"]`).first();
-      await expect(button).toBeVisible();
-      await expect(button).toContainText(name);
-      await expect(button).toHaveAttribute("title", new RegExp(name));
-      const icon = await button.evaluate((b) => { const s = getComputedStyle(b, "::before"); return (s.maskImage || s.webkitMaskImage).slice(0, 40); });
-      expect(icon, `the ${id} icon`).toMatch(/^url\(/);
-    }
-    const bounds = await Promise.all(order.map((id) =>
+    const bounds = await Promise.all(["cite", "comment", "insert"].map((id) =>
       bar.locator(`button[data-tool="${id}"]:visible`).first().evaluate((button) => {
         const { left, right, y, height } = button.getBoundingClientRect();
         return { left, right, center: y + height / 2 };
@@ -282,16 +265,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
     await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
-    // They still do what they did: Za provjeru leaves its mark, Komentar asks for a selection, Fokus hides the panels.
+    // Za provjeru (from the bar or Više) leaves its mark, Komentar asks for a selection, Fokus (beside Predaja) hides the panels.
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Rečenica za provjeru");
-    await bar.locator('button[data-tool="hole"]').click();
+    await clickBarTool(page, "hole", /^Za provjeru/u);
     await expect(editor).toContainText("?");
     await bar.locator('button[data-tool="comment"]').click();
     await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
-    await bar.locator('button[data-tool="focus"]').click();
+    await bar.locator('header button[data-tool-bar="focus"]').click();
     await expect(page.locator('[data-focus="true"]').first()).toBeAttached();
   });
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
