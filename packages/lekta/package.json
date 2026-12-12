@@ -19,13 +19,14 @@
   },
   "scripts": {
     "sinkron": "node ../../scripts/lekta-sinkron.mjs",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.11.0",
     "happy-dom": "21.0.4",
     "hunspell-asm": "4.0.2",

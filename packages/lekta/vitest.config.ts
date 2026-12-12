@@ -9,5 +9,12 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "tests/**/*.test.ts", "ductura/**/*.test.ts"],
     exclude: ["**/node_modules/**", "ductura/zamjene/**"], // zamjene su izvor datoteka, ne dodatni testovi
     testTimeout: 30_000,
+    // Provjera pravopisa (dict/spell) je nova i nasa: CI trazi >= 95 % pokrivenosti grana.
+    coverage: {
+      provider: "v8",
+      include: ["dict/spell/**"],
+      reporter: ["text-summary"],
+      thresholds: { branches: 95 },
+    },
   },
 });

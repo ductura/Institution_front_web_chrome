@@ -17,7 +17,10 @@ import { leafOf } from "../../home/taskCard";
 import { summaryText as t } from "./messages.hr";
 import { summaryEventId, type SummaryEventSection } from "./model";
 import { LOADING_EXTRAS, readDeclarationBlocks, readExtras, type Read, type SummaryExtras } from "./extras";
+import Fold from "./Fold";
+import styles from "./SummaryPanel.module.css";
 import NoteForm from "./NoteForm";
+import Track from "./Track";
 import { at, panelSections } from "./panel-model";
 
 export type SummaryPanelProps = {
@@ -44,6 +47,8 @@ export type SummaryPanelProps = {
   /** Changes when the declaration was read again (the dialog closed); the declaration's blocks are then read again too. */
   readonly declarationKey?: unknown;
   readonly disputes?: { readonly port: EventDisputesPort; readonly documentId: string };
+  /** The replay of the work; the track under the figures links there (WEB-PREDAJA-SAZETO). */
+  readonly replayHref?: string;
 };
 
 /** The sections the summary route does not carry, read once per assignment and work (F4-PRE-R04). */
@@ -114,8 +119,32 @@ function Event({ section, index, marked, from, ...card }: EventProps) {
     foot={marked ? <EventDisputeSlot eventId={id} role="student" /> : undefined} />;
 }
 
-function Part({ title, tag, children }: { title: string; tag?: ReactNode; children: ReactNode }) {
-  return <StepSection label={title} heading tag={tag}>{children}</StepSection>;
+/** WEB-PREDAJA-SAZETO: a section as one line with its state; the details are folded under it. */
+function Part({ title, tag, state, open, children }: { title: string; tag?: ReactNode; state?: ReactNode; open?: boolean; children: ReactNode }) {
+  return <Fold title={title} heading tag={tag} state={state} open={open}>{children}</Fold>;
+}
+
+/** The state of an extra read on the folded line: said only once it is read. */
+function extraState<T>(read: Read<T> | undefined, of: (value: T) => string): string | undefined {
+  return read?.kind === "ready" ? of(read.value) : undefined;
+}
+
+/** The three figures on top: editing time, sessions and versions; the note on editing time stays with them. */
+function Figures({ items, note }: { items: readonly { label: string; value: string; meta?: string }[]; note: string }) {
+  return (
+    <div className={styles.figures}>
+      <dl className={styles.tiles}>
+        {items.map((item) => (
+          <div key={item.label} className={styles.tile}>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+            {item.meta && <dd className="meta">{item.meta}</dd>}
+          </div>
+        ))}
+      </dl>
+      <p className="note">{note}</p>
+    </div>
+  );
 }
 
 /**
@@ -146,26 +175,32 @@ export default function SummaryPanel(props: SummaryPanelProps) {
   const body = (
     <>
       {s.intro && <p className="note">{s.intro}</p>}
-      <Part title={t.period.title} tag={observed}>
+      <Figures note={t.editing.note} items={[
+        { label: t.editing.title, value: s.editing.value, meta: s.editing.label },
+        { label: t.sessions.title, value: s.sessions.value },
+        { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
+      ]} />
+      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: raw.gaps.items }}
+        replayHref={props.replayHref} />
+      <Part title={t.period.title} tag={observed}
+        state={s.period.kind === "none" ? s.period.text : s.period.rows.length === 1 ? s.period.rows[0]?.value
+          : t.period.range.replace("{from}", s.period.rows[0]?.value ?? "").replace("{to}", s.period.rows[1]?.value ?? "")}>
         {s.period.kind === "none" ? <p>{s.period.text}</p> : s.period.rows.map((row) => <StepKv key={row.label} label={row.label}>{row.value}</StepKv>)}
       </Part>
-      <Part title={t.sessions.title} tag={observed}>
+      <Part title={t.sessions.title} tag={observed} state={s.sessions.value}>
         <StepKv label={t.sessions.label}>{s.sessions.value}</StepKv>
         <p className="meta">{s.sessions.meta}</p>
         {s.sessions.list.length > 0 && <StepDetails summary={t.sessions.list}><TaskCardList label={t.sessions.list}>{s.sessions.list.map((line, i) => (
           <Event key={i} section="sessions" index={i} marked={marked} slot={SLOT.sessions} from={raw.sessions.items[i]?.from ?? ""} title={line} />
         ))}</TaskCardList></StepDetails>}
       </Part>
-      <Part title={t.editing.title} tag={observed}>
-        <StepKv label={s.editing.label}>{s.editing.value}</StepKv>
-        <p className="note">{t.editing.note}</p>
-      </Part>
       <Part title={t.versions.title} tag={observed}>
         <Extra read={extras?.versions} fallback={t.versions.unavailable}>{(v) => v.lines.length === 0 ? <p>{t.versions.none}</p> : (
           <><ul className="facts">{v.lines.map((line, i) => <li key={i}>{line}</li>)}</ul>{v.more && <p className="meta">{t.versions.more}</p>}</>
         )}</Extra>
       </Part>
-      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}>
+      <Part title={t.pastes.title} tag={s.pastes.items.length > 0 ? observed : undefined}
+        state={s.pastes.items.length === 0 ? t.pastes.none : t.pastes.count.replace("{n}", String(s.pastes.items.length))}>
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
           <TaskCardList label={t.pastes.title}>{s.pastes.items.map((line, i) => (
             <Event key={i} section="pastes" index={i} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
@@ -174,7 +209,7 @@ export default function SummaryPanel(props: SummaryPanelProps) {
         )}
         <p className="meta">{s.pastes.meta}</p>
       </Part>
-      <Part title={t.assistant.title}>
+      <Part title={t.assistant.title} state={extraState(extras?.assistant, (a) => a.enabled ? t.assistant.enabled : t.assistant.disabled)}>
         <Extra read={extras?.assistant} fallback={t.assistant.unavailable}>{(a) => (
           <>
             <p>{a.enabled ? t.assistant.enabled : t.assistant.disabled}</p>
@@ -183,27 +218,26 @@ export default function SummaryPanel(props: SummaryPanelProps) {
         )}</Extra>
         <p className="meta">{t.assistant.meta}</p>
       </Part>
-      <Part title={t.gaps.title} tag={observed}>
+      <Part title={t.gaps.title} tag={observed} open={s.gaps.items.length > 0}
+        state={s.gaps.items.length === 0 ? t.gaps.none : t.gaps.count.replace("{n}", String(s.gaps.items.length))}>
         {s.gaps.items.length === 0 ? <p>{t.gaps.none}</p> : <TaskCardList label={t.gaps.title}>{s.gaps.items.map((line, i) => (
           <Event key={i} section="gaps" index={i} marked={marked} slot={SLOT.gaps} from={raw.gaps.items[i]?.previousEndedAt ?? ""} title={line} meta={t.gaps.why} />
         ))}</TaskCardList>}
         {s.gaps.hint && <p className="meta">{s.gaps.hint}</p>}
       </Part>
-      <Part title={t.declaration.title}>
+      <Part title={t.declaration.title} state={confirmed || submitted ? t.declaration.confirmed : t.declaration.missing}>
         {confirmed || submitted ? <>
-          <p className="meta">{t.declaration.confirmed}</p>
           <Extra read={extras?.declaration} fallback={t.declaration.detailsUnavailable}>{(blocks) => blocks === null
             ? <p className="note">{t.declaration.detailsUnavailable}</p>
             : <>
               <StepSection label={t.declaration.recordedTitle} heading>{blocks.recorded.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
               <StepSection label={t.declaration.studentTitle} heading>{blocks.student.map((line, i) => <p key={i}>{line}</p>)}</StepSection>
             </>}</Extra>
-        </> : <p>{t.declaration.missing}</p>}
+        </> : undefined}
       </Part>
       {notes}
-      <Part title={t.record.title} tag={observed}>
-        <p>{s.record.state}</p>
-        {s.record.unchanged && <p className="meta">{s.record.unchanged}</p>}
+      <Part title={t.record.title} tag={observed} state={s.record.state}>
+        {s.record.unchanged ? <p className="meta">{s.record.unchanged}</p> : undefined}
       </Part>
       <Part title={t.provenance.title}>
         <Extra read={extras?.provenance} fallback={t.provenance.unavailable}>{(p) => (
