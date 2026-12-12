@@ -6,7 +6,7 @@ import { axe } from "../../../../e2e/support/axe.js";
 import { copiedFrontAliases } from "../../vitest.alias.ts";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const fixture = fileURLToPath(new URL("EditorPanelLayout.fixture.tsx", import.meta.url));
+const fixture = fileURLToPath(new URL("EditorPanelLayout.fixture.tsx", import.meta.url)).replaceAll("\\", "/");
 const localDocument = fileURLToPath(new URL("../LocalDocument.tsx", import.meta.url)).replaceAll("\\", "/");
 const requireCatalogue = createRequire(new URL("../../../../catalog/package.json", import.meta.url));
 const { createServer } = requireCatalogue("vite");
@@ -21,7 +21,7 @@ const app = await createServer({
     enforce: "pre",
     // Any import that resolves to LocalDocument (relative, alias or with extension) gets the fixture.
     async resolveId(id, importer) {
-      if (!id.includes("LocalDocument") || importer === fixture) return null;
+      if (!id.includes("LocalDocument") || importer?.split("?")[0].replaceAll("\\", "/") === fixture) return null;
       const resolved = await this.resolve(id, importer, { skipSelf: true });
       return resolved && resolved.id.split("?")[0].replaceAll("\\", "/") === localDocument ? fixture : null;
     },
@@ -79,8 +79,13 @@ try {
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveCSS("width", "320px");
     if (width === 640) {
+      // A jump closes the drawer on purpose (EditorPanelLayout passes onJump={close}); the outline is there on reopening.
       await dialog.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ }).click();
-      await expect(dialog.getByRole("button", { name: /Navike i zajednička pravila/ })).toBeVisible();
+      await expect(dialog).toHaveCount(0);
+      await toggleRail.click();
+      await expect(dialog).toBeVisible();
+      // The drawer shows the chapter cards ("Dvije razine"): the jump moved the cursor, so the chapter's card is the current place.
+      await expect(dialog.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ })).toHaveAttribute("aria-current", "location");
     }
     await axe(page);
     await page.keyboard.press("Escape");
