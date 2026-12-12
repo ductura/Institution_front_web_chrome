@@ -27,7 +27,8 @@
 //
 // Usage (job `changes`, after the path rules):
 //   PATHS='<steps.paths.outputs as JSON>' EVENT=pull_request REPO=o/r RUN_ID=1 \
-//   GH_TOKEN=… MARKER=<file> node scripts/ci/vec-zeleno.mjs
+//   GH_TOKEN=… MARKER=<file> node scripts/ci/vec-zeleno.mjs | tee -a "$GITHUB_OUTPUT"
+// stdout holds only the outputs (key=value); everything else goes to stderr.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -148,11 +149,11 @@ function main(env) {
         repo: env.REPO,
         runId: env.RUN_ID,
         mergeTree: gitMergeTree,
-        log: (m) => console.log(`vec-zeleno: ${m}`),
+        log: (m) => console.error(`vec-zeleno: ${m}`),
       });
       result = decide(paths, verified);
     } catch (e) {
-      console.log(`::warning::vec-zeleno: no lookup, every job the paths need runs (${e.message.split("\n")[0]})`);
+      console.error(`::warning::vec-zeleno: no lookup, every job the paths need runs (${e.message.split("\n")[0]})`);
     }
     // The marker of this run: the merge commit's parents and what `changes` said.
     const [base, head] = [1, 2].map((n) => {
@@ -166,13 +167,11 @@ function main(env) {
       writeFileSync(env.MARKER, `${JSON.stringify({ tree, base, head, outputs: result.outputs })}\n`);
     }
   }
-  for (const n of result.notes) console.log(`vec-zeleno: ${n}`);
+  for (const n of result.notes) console.error(`vec-zeleno: ${n}`);
   if (env.GITHUB_STEP_SUMMARY && result.notes.length) {
     appendFileSync(env.GITHUB_STEP_SUMMARY, `### Već zeleno na istom stablu ${tree}\n\n${result.notes.map((n) => `- ${n}`).join("\n")}\n`);
   }
-  const lines = [...KEYS.map((k) => `${k}=${result.outputs[k]}`), `tree=${tree}`];
-  console.log(lines.join("\n"));
-  appendFileSync(env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
+  process.stdout.write(`${[...KEYS.map((k) => `${k}=${result.outputs[k]}`), `tree=${tree}`].join("\n")}\n`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

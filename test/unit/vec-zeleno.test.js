@@ -152,15 +152,14 @@ function runScript(event) {
     mkdirSync(bin);
     writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho "gh: no token" >&2\nexit 1\n');
     chmodSync(join(bin, 'gh'), 0o755);
-    const out = join(dir, 'out');
-    writeFileSync(out, '');
     const r = spawnSync(process.execPath, [SCRIPT], {
       cwd: dir,
       encoding: 'utf8',
-      env: { PATH: `${bin}:${process.env.PATH}`, EVENT: event, REPO, RUN_ID: '1', PATHS: JSON.stringify(ALL_ON), GITHUB_OUTPUT: out, MARKER: join(dir, 'm.json') },
+      env: { PATH: `${bin}:${process.env.PATH}`, EVENT: event, REPO, RUN_ID: '1', PATHS: JSON.stringify(ALL_ON), MARKER: join(dir, 'm.json') },
     });
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    return Object.fromEntries(readFileSync(out, 'utf8').trim().split('\n').map((l) => l.split('=')));
+    // stdout is what the step appends to GITHUB_OUTPUT: key=value lines only.
+    return Object.fromEntries(r.stdout.trim().split('\n').map((l) => l.split('=')));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -181,7 +180,7 @@ const green = changes.steps.find((s) => s.id === 'green');
 
 test('changes takes its outputs from the already-green step, which reads the path step', () => {
   assert.ok(green, 'changes has a step with id green');
-  assert.match(green.run, /node scripts\/ci\/vec-zeleno\.mjs/);
+  assert.match(green.run, /node scripts\/ci\/vec-zeleno\.mjs \| tee -a "\$GITHUB_OUTPUT"/);
   assert.equal(green.env.PATHS, '${{ toJSON(steps.paths.outputs) }}');
   assert.equal(green.env.EVENT, '${{ github.event_name }}');
   assert.equal(green.env.GH_TOKEN, '${{ github.token }}');

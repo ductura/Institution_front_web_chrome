@@ -140,7 +140,7 @@ jobs:
           MARKER: ${{ runner.temp }}/stablo/stablo.json
         run: |
           mkdir -p "$(dirname "$MARKER")"
-          node scripts/ci/vec-zeleno.mjs
+          node scripts/ci/vec-zeleno.mjs | tee -a "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ github.event_name == 'pull_request' }}
         with:
@@ -184,6 +184,20 @@ jobs:
       - name: Install src/client
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      # WEB-CI-BRZINA (1): the Turbopack cache of `next build` (.next/cache,
+      # ~200 MB). Locally it took the compile from 17 s to 0.4 s (build 69 s
+      # to 48 s; the type check, ~50 s, is not cached). Restored on every run,
+      # saved only on a push (main, the base), so pull requests do not crowd
+      # the repository's caches; a pull request reads the newest one of its
+      # base. Turbopack keys its entries by content, so a stale entry only
+      # costs time, and the build artifact leaves .next/cache out as before.
+      - name: Restore the Next compile cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Build
         env:
           INSTITUTION_SERVER_URL: http://127.0.0.1:9
@@ -191,6 +205,12 @@ jobs:
       # SIG-CSP-WEB: the page middleware is in the build and reaches every page, the bare base too.
       - name: Middleware is in the build
         run: node scripts/ci/middleware-manifest.mjs
+      - name: Save the Next compile cache
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build
@@ -609,6 +629,15 @@ jobs:
   # the whole workflow. Since CI-BRZ-WEB-SHARD the shards split the spec files
   # by measured time (step below). ci-ok needs the job `app`, whose result is
   # success only when every shard succeeded.
+  #
+  # Nine shards since WEB-CI-BRZINA (4): six held ~1030 s of measured test
+  # time each (6100 s in all, mean of the train web#1995 and its pull request
+  # web#1959), and the same files took 4:36 to 8:12 on different runners, so
+  # the slowest shard was 9:10 (Session, routes and axe 8:18). Nine hold ~690
+  # s each, about 4 minutes of a step at three workers, under 6 minutes also
+  # on a slow runner. a11y/screens.spec.ts, ~12 minutes of test time in one
+  # file, is two files of half the screens each (screens-2.spec.ts), so no
+  # file is larger than a shard. Every test still runs, on exactly one shard.
   app:
     needs: [changes, build]
     if: ${{ needs.changes.outputs.app == 'true' }}
@@ -617,7 +646,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]
+        shard: ["1/9", "2/9", "3/9", "4/9", "5/9", "6/9", "7/9", "8/9", "9/9"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
