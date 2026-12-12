@@ -96,7 +96,7 @@ try {
   await expect(panel).toHaveCount(0);
 
   await page.keyboard.press("Control+Period");
-  await expect(page.getByRole("button", { name: "Izađi iz načina fokusa" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Izađi iz fokusa" })).toBeVisible();
   await expect(toggleRail).toBeHidden();
   await expect(page.getByRole("main")).toBeVisible();
   await axe(page);

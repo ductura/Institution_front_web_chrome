@@ -156,7 +156,7 @@ if (process.env.DUCTURA_STOG === '1') {
       await openWork(page, workUrl);
       const editor = editorOf(page);
       const enter = button(page, 'Način fokusa');
-      const exit = button(page, 'Izađi iz načina fokusa');
+      const exit = button(page, 'Izađi iz fokusa');
       await enter.click();
       await expect(exit).toBeFocused();
       await expect(sheetOf(page)).toBeVisible();

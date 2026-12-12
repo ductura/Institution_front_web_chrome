@@ -1,0 +1,15 @@
+/* ED-FOKUS-TELEFON: the phone's bottom bar. Drawn only by the layout at 640 px or less. */
+.bar {
+  position: fixed; inset-inline: 0; bottom: var(--keyboard-inset, 0); z-index: 35; display: flex; justify-content: space-around; gap: 2px;
+  padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+  background: var(--glass-fill), var(--glass-bar); border-top: 1px solid var(--glass-rim); box-shadow: var(--glass-sheen);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+/* The quick bar ("Brzi alati", 53 px) is above the keyboard; this bar stands over it. */
+.bar[data-quick-bar="above"] { bottom: calc(var(--keyboard-inset, 0) + 53px); }
+.bar button {
+  flex: 1 1 0; min-width: 44px; min-height: 44px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 2px 0;
+  font: inherit; font-size: 12px; line-height: 1.1; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: var(--radius-control);
+}
+.bar button:hover { background: var(--hover); }
+.bar button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }

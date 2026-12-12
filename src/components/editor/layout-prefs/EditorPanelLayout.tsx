@@ -16,7 +16,8 @@ import styles from "../SidePanels.module.css";
 import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettings } from "./PanelSettings";
 import { FOCUS_MODE_EVENT, togglesFocus } from "./focus-mode";
-import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
+import { OPEN_PANEL_EVENT, requestedPanel, requestPanel } from "./open-panel";
+import { PhoneBar } from "./PhoneBar";
 import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
@@ -211,6 +212,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const rightLayout = effectiveLayout(prefs.right, phone);
   const vars = { "--rail-w": `${RAIL_WIDTHS[sizes.rail]}px`, "--panel-w": `${PANEL_WIDTHS[sizes.panel]}px` } as CSSProperties;
   const close = () => setDrawer(null);
+  const closeLabel = phone ? t.close : t.closePanel;
+  const drawerWrap = (bottomSheet: boolean) => phone ? styles.phoneDrawer : bottomSheet ? styles.bottomDrawer : undefined;
   const leftOpen = narrowRail ? drawer === "left" : railVisible;
   const rightOpen = narrowPanel ? drawer === "right" : panelVisible;
   const pickWidth = (key: "rail" | "panel") => (size: "narrow" | "medium" | "wide") => { saveSettings({ ...sizes, [key]: size }); setSizes({ ...sizes, [key]: size }); };
@@ -227,7 +230,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
-  return <EditorShellFrame className={styles.workspace} focus={focus} style={vars}
+  return <EditorShellFrame className={`${styles.workspace} ${phone && !focus ? styles.withPhoneBar : ""}`} focus={focus} style={vars}
     header={<>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
@@ -257,10 +260,17 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
     <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
-    {narrowRail && <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>{left}</Drawer>}
-    {narrowPanel && <div className={rightLayout === "c" ? styles.bottomDrawer : undefined}>
-      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>{right}</Drawer>
+    {narrowRail && <div className={drawerWrap(false)}>
+      <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={closeLabel} onClose={close}>{left}</Drawer>
     </div>}
+    {narrowPanel && <div className={drawerWrap(rightLayout === "c")}>
+      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={closeLabel} onClose={close}>{right}</Drawer>
+    </div>}
+    {/* ED-FOKUS-TELEFON: the five places of the editor at the bottom of a phone; focus mode shows only the sheet and the status bar. */}
+    {phone && !focus && <PhoneBar labels={t.phoneBar}
+      onStructure={() => setDrawer("left")} onPanel={() => setDrawer("right")} onComments={() => requestPanel("comments")}
+      onTools={() => clickTool('[data-student-tools] [data-toolbar-action="more"]')}
+      onInsert={() => clickTool('[data-student-tools] button[data-tool="insert"], [data-student-tools] [data-tool="insert"] button', '[data-student-tools] [data-toolbar-action="more"]')} />}
     </>}>
     <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
       {aboveTitle}
@@ -268,6 +278,14 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       {children}
     </article>
   </EditorShellFrame>;
+}
+
+/** Presses a tool of the toolbar that is on the page (the phone bar reuses the toolbar's own menus); `fallback` when it is folded away. */
+function clickTool(selector: string, fallback?: string) {
+  const shown = (el: Element | null): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0;
+  const found = Array.from(document.querySelectorAll(selector)).find(shown)
+    ?? (fallback ? Array.from(document.querySelectorAll(fallback)).find(shown) : undefined);
+  found?.click();
 }
 
 /**

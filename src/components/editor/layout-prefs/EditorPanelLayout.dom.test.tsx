@@ -220,3 +220,68 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
     expect(panelToggle().getAttribute("aria-expanded")).toBe("true");
   });
 });
+
+describe("ED-FOKUS-TELEFON", () => {
+  const bar = () => document.querySelector<HTMLElement>("[data-phone-bar]");
+  const action = (key: string) => document.querySelector<HTMLButtonElement>(`[data-phone-action="${key}"]`)!;
+
+  it("on a phone the bottom bar has five labelled buttons; on a wider screen there is no bar", () => {
+    width = 400;
+    mount();
+    expect(Array.from(bar()!.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Struktura", "Alati", "Umetni", "Komentari", "Panel"]);
+    act(() => { while (roots.length) roots.pop()!.unmount(); });
+    document.body.innerHTML = "";
+    width = 700;
+    mount();
+    expect(bar()).toBeNull();
+  });
+
+  it("Struktura and Panel open their drawers full screen with a close named Zatvori", () => {
+    width = 400;
+    mount();
+    act(() => action("structure").click());
+    const left = document.querySelector('dialog[data-drawer-side="left"]')!;
+    expect(left.parentElement?.className).toContain("phoneDrawer");
+    expect(left.querySelector('button[aria-label="Zatvori"]')).not.toBeNull();
+    act(() => left.querySelector<HTMLButtonElement>('button[aria-label="Zatvori"]')!.click());
+    expect(document.querySelector('dialog[data-drawer-side="left"]')).toBeNull();
+    act(() => action("panel").click());
+    expect(document.querySelector('dialog[data-drawer-side="right"] button[aria-label="Zatvori"]')).not.toBeNull();
+  });
+
+  it("Komentari asks for the comments group, Alati and Umetni press the toolbar's own buttons", () => {
+    width = 400;
+    mount();
+    const asked: unknown[] = [];
+    document.addEventListener("ductura:open-panel", (e) => asked.push((e as CustomEvent).detail));
+    act(() => action("comments").click());
+    expect(asked).toEqual(["comments"]);
+    const host = document.createElement("div");
+    host.setAttribute("data-student-tools", "");
+    host.innerHTML = '<button data-toolbar-action="more">Više</button><button data-tool="insert">Umetni</button>';
+    document.body.append(host);
+    const rect = () => [{}] as unknown as DOMRectList;
+    host.querySelectorAll("button").forEach((b) => { b.getClientRects = rect; });
+    const pressed: string[] = [];
+    host.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => pressed.push(b.textContent ?? "")));
+    act(() => action("tools").click());
+    act(() => action("insert").click());
+    expect(pressed).toEqual(["Više", "Umetni"]);
+  });
+
+  it("focus mode hides the bar and offers a visible 'Izađi iz fokusa' that Esc and Ctrl+. also do", () => {
+    width = 400;
+    mount();
+    press({ key: ".", ctrlKey: true });
+    expect(bar()).toBeNull();
+    const exit = Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Izađi iz fokusa");
+    expect(exit).toBeDefined();
+    press({ key: "Escape" });
+    expect(document.querySelector('[data-focus="true"]')).toBeNull();
+    expect(bar()).not.toBeNull();
+    press({ key: ".", ctrlKey: true });
+    expect(document.querySelector('[data-focus="true"]')).not.toBeNull();
+    act(() => Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Izađi iz fokusa")!.click());
+    expect(document.querySelector('[data-focus="true"]')).toBeNull();
+  });
+});

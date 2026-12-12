@@ -108,7 +108,9 @@ export const editorPanelLayoutsHr = {
   noParagraphs: "Poglavlje još nema odlomaka.",
   backToContext: "‹ Uz tekst",
   focus: "Način fokusa",
-  exitFocus: "Izađi iz načina fokusa",
+  exitFocus: "Izađi iz fokusa",
+  // ED-FOKUS-TELEFON: the phone's bottom bar, one word under each icon.
+  phoneBar: { bar: "Alati na telefonu", structure: "Struktura", tools: "Alati", insert: "Umetni", comments: "Komentari", panel: "Panel" },
   focusNotice: "Način fokusa. Esc ili Ctrl+. za izlaz.",
   notices: "Obavijesti",
   close: "Zatvori",
