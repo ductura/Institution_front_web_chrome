@@ -11,6 +11,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
+import { coverageMessages } from "../lekta/coverage/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
@@ -90,6 +91,7 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title },
     { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title },
     { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
+    { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>

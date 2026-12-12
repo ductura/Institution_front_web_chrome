@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { Button, PageFrame, PageState, PlaceArt, PracticeBadge, Tag, TaskCard, TaskCardLink, timeLeftOf } from "@ductura/ui";
+import { Button, PageFrame, PageState, PlaceArt, PracticeBadge, Tag, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -75,7 +75,7 @@ export function useExtensions(read: CoursesRead | null): ReadonlyMap<string, Ext
  * Wave 2 (Daniel 4. 12.): the shared student page frame, the title centred like the home's. `meta` (the sync line)
  * and `actions` (the "Više" menu) sit on one line under the title; both optional.
  */
-export function Frame({ title, lede, align, actions, meta, children }: { title: string; lede: string | null; align?: "center" | "start"; actions?: ReactNode; meta?: ReactNode; children: ReactNode }) {
+export function Frame({ title, lede, actions, meta, align, children }: { title: string; lede: string | null; actions?: ReactNode; meta?: ReactNode; align?: "center" | "start"; children: ReactNode }) {
   return (
     <PageFrame title={title} lede={lede ?? undefined} align={align}>
       {actions === undefined && meta === undefined ? null : <div className={own.tools}>{meta ?? <span />}{actions}</div>}
@@ -179,7 +179,7 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
   const next = nextDeadline(c, states, now);
   const days = next === null ? null : daysUntil(next.dueAt, now);
   return (
-    <section aria-labelledby={id}>
+    <li><section aria-labelledby={id}>
       <TaskCard
         slot={courseSlot(c.name)}
         leaf={next === null ? null : leafOf(next.dueAt, days !== null && isNearDays(days) ? "near" : undefined)}
@@ -198,7 +198,7 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
         }
         time={next === null ? null : timeLeftOf(next.dueAt, now.getTime(), timeLabels)}
       />
-    </section>
+    </section></li>
   );
 }
 
@@ -209,7 +209,7 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const shown = read !== null && read.kind === "ready";
   const groups = shown ? bySemester(read.courses) : null;
   return (
-    <Frame title={home.courses} lede={home.coursesLede}>
+    <Frame title={home.courses} lede={home.coursesLede} align="start">
       <State read={read} retry={retry} here="/student/moji-kolegiji" base={base} />
       {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
@@ -217,7 +217,9 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
         <PageState kind="empty" text={t.coursesEmpty} action={<EnrollLink base={base} />} />
 
       ) : null}
-      {shown && groups === null ? read.courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />) : null}
+      {shown && groups === null && read.courses.length > 0 ? (
+        <TaskCardList label={home.courses}>{read.courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />)}</TaskCardList>
+      ) : null}
       {shown && groups !== null ? groups.map((g) => {
         const id = `semestar-${g.semester ?? "ostali"}`;
         return (
@@ -226,7 +228,9 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
               <h2 id={id}>{g.semester === null ? t.semesterOther : coursePageText.semester[g.semester]}</h2>
               <span className={own.semesterMeta}>{groupSummary(g.courses)}</span>
             </div>
-            {g.courses.map((c) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={3} />)}
+            <TaskCardList label={g.semester === null ? t.semesterOther : coursePageText.semester[g.semester]}>
+              {g.courses.map((c) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={3} />)}
+            </TaskCardList>
           </section>
         );
       }) : null}
