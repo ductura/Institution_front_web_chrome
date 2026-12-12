@@ -98,6 +98,7 @@ export const pageLabelsHr = {
   courseOpenings: "Otvoreni kolegiji",
   profileCoverage: "Pokrivenost profila Lekte",
   lektaTools: "Lektini alati",
+  lektaSources: "Provjera s vlastitim izvorima",
   milestoneTemplate: "Predložak etapa",
   thesisOverview: "Završni i diplomski radovi",
   workTemplate: "Predložak rada",
