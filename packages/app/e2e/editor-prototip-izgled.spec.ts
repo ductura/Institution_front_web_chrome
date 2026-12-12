@@ -368,7 +368,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await sheet.evaluate((s) => (s as HTMLElement).checkVisibility({ visibilityProperty: true }))).toBe(true);
     const paper = await sheet.evaluate((s) => {
       const c = getComputedStyle(s);
-      return { width: s.getBoundingClientRect().width, pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], radius: c.borderTopLeftRadius, shadow: c.boxShadow, ground: c.backgroundColor, ink: c.color };
+      // ED-TECNA-LJESTVICA: at 1920 the editor is zoomed, so the drawn width is read back in the sheet's own CSS px.
+      const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+      return { width: Math.round(s.getBoundingClientRect().width / zoom), pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft], radius: c.borderTopLeftRadius, shadow: c.boxShadow, ground: c.backgroundColor, ink: c.color };
     });
     expect(paper.width).toBe(820);
     expect(paper.pad).toEqual(["56px", "50px", "48px", "50px"]);
@@ -393,7 +395,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const read = (e: HTMLElement) => { const c = getComputedStyle(e); return { size: c.fontSize, weight: c.fontWeight, style: c.fontStyle, line: c.lineHeight, top: c.marginTop, bottom: c.marginBottom, left: c.marginLeft, align: c.textAlign, drawn: e.checkVisibility({ visibilityProperty: true }) }; };
       const nodes = [make("p"), make("h2", { "data-chapter-number": "1" }), make("h3", { "data-chapter-number": "1.1" }), make("h1"),
         make("p", { "data-block": "bullet-item" }), make("p", { "data-block": "quote" })];
-      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h2: read(nodes[1]!), h3: read(nodes[2]!), h1: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
+      // ED-TECNA-LJESTVICA: the text's 40vh floor is divided by the editor's zoom, so on screen it is still 40vh.
+      const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: Math.round(parseFloat(getComputedStyle(pm).minHeight) * zoom) + "px", p: read(nodes[0]!), h2: read(nodes[1]!), h3: read(nodes[2]!), h1: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
         number: getComputedStyle(nodes[1]!, "::before").fontStyle };
       for (const n of nodes) n.remove();
       return out;
@@ -413,7 +417,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(probe.quote).toMatchObject({ size: "15.5px", left: "24.8px", bottom: "13.95px" });
 
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
-    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: c.borderTopWidth, size: own.fontSize, gap: own.columnGap }; });
+    // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
+    const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
     expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], rowSide: ["0px", "0px"], top: "1px", size: "12px", gap: "14px" });
     expect(bar.height).toBeGreaterThanOrEqual(30);
 
