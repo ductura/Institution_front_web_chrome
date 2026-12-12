@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDocument } from 'yaml';
-import { KEYS, WORKFLOW, decide, distrust, gitMergeTree, groupGreen, markerName, trustedRuns } from '../../scripts/ci/vec-zeleno.mjs';
+import { CLIENT_STEPS, KEYS, WORKFLOW, clientGreen, decide, distrust, gitMergeTree, gitOnMain, groupGreen, markerName, trustedRuns } from '../../scripts/ci/vec-zeleno.mjs';
 
 const REPO = 'ductura/Institution_front_web_chrome';
 const T = 'a'.repeat(40);
@@ -17,12 +17,20 @@ const B = 'b'.repeat(40);
 const H = 'c'.repeat(40);
 const SCRIPT = fileURLToPath(new URL('../../scripts/ci/vec-zeleno.mjs', import.meta.url));
 
+const B2 = 'd'.repeat(40);
+const OTHER = 'f'.repeat(40);
+// The ui part `checks` with both src/client steps, as GitHub's jobs API lists them.
+const clientSteps = (conclusion) => [{ name: 'Install', conclusion: 'success' }, ...CLIENT_STEPS.map((n) => ({ name: `${n} (x)`, conclusion }))];
 const ALL_JOBS = [
   'changes', 'build', 'test', 'ui (checks)', 'ui (unit 1/2)', 'ui (axe)', 'app (1/6)', 'app (6/6)', 'sistem / sistem', 'ci-ok',
-].map((name) => ({ name, conclusion: 'success' }));
-const goodRun = { id: 7, path: WORKFLOW, event: 'pull_request', head_sha: H, html_url: 'https://x/runs/7', repository: { full_name: REPO }, head_repository: { full_name: REPO } };
-const goodMarker = { tree: T, base: B, head: H, outputs: { client: 'true' } };
-const ctx = { repo: REPO, runId: 99, tree: T, mergeTree: () => T };
+].map((name) => ({ name, conclusion: 'success', ...(name === 'ui (checks)' ? { steps: clientSteps('success') } : {}) }));
+const NO_CLIENT_JOBS = ALL_JOBS.map((j) => (j.name === 'ui (checks)' ? { ...j, steps: clientSteps('skipped') } : j));
+// run.pull_requests as GitHub records it at the start of the run: base and head then.
+const pr = (over = {}) => ({ number: 5, head: { sha: H, ref: 'x' }, base: { ref: 'main', sha: B, repo: { url: `https://api.github.com/repos/${REPO}` } }, ...over });
+const goodRun = { id: 7, path: WORKFLOW, event: 'pull_request', head_sha: H, html_url: 'https://x/runs/7', repository: { full_name: REPO }, head_repository: { full_name: REPO }, pull_requests: [pr()] };
+// Only base B (on main) and head H merge to this tree T.
+const mergeTree = (base, head) => (base === B && head === H ? T : OTHER);
+const ctx = { repo: REPO, runId: 99, tree: T, mergeTree, onMain: (sha) => sha === B || sha === B2 };
 const paths = (on) => Object.fromEntries(KEYS.map((k) => [k, on.includes(k) ? 'true' : 'false']));
 const ALL_ON = paths(['test', 'client', 'ui', 'app', 'app-build', 'sistem', 'build']);
 
@@ -47,7 +55,7 @@ test('after a partial re-run every job counts by its newest attempt, also the on
 });
 
 test('a trusted run on the same tree turns every green group off, build too', () => {
-  const { outputs, notes } = decide(ALL_ON, [{ run: goodRun, marker: goodMarker, jobs: ALL_JOBS }]);
+  const { outputs, notes } = decide(ALL_ON, [{ run: goodRun, jobs: ALL_JOBS }]);
   for (const k of ['test', 'ui', 'app', 'app-build', 'sistem', 'build']) assert.equal(outputs[k], 'false', k);
   assert.equal(outputs.client, 'true', 'client only steers steps inside ui');
   assert.equal(notes.length, 4);
@@ -57,53 +65,88 @@ test('a trusted run on the same tree turns every green group off, build too', ()
 test('without a trusted run the path outputs stay exactly as they are', () => {
   assert.deepEqual(decide(ALL_ON, []).outputs, ALL_ON);
   const docs = paths([]);
-  assert.deepEqual(decide(docs, [{ run: goodRun, marker: goodMarker, jobs: ALL_JOBS }]).outputs, docs, 'never turns a job on or off beyond the paths');
+  assert.deepEqual(decide(docs, [{ run: goodRun, jobs: ALL_JOBS }]).outputs, docs, 'never turns a job on or off beyond the paths');
 });
 
 test('only the green groups go off: a red sistem runs again and keeps the build', () => {
   const jobs = ALL_JOBS.map((j) => (j.name === 'sistem / sistem' ? { ...j, conclusion: 'failure' } : j));
-  const { outputs } = decide(ALL_ON, [{ run: goodRun, marker: goodMarker, jobs }]);
+  const { outputs } = decide(ALL_ON, [{ run: goodRun, jobs }]);
   assert.equal(outputs.sistem, 'true');
   assert.equal(outputs.build, 'true');
   assert.equal(outputs.app, 'false');
 });
 
-test('ui stays on when the src/client checks are needed but did not run there', () => {
-  const marker = { ...goodMarker, outputs: { client: 'false' } };
-  assert.equal(decide(ALL_ON, [{ run: goodRun, marker, jobs: ALL_JOBS }]).outputs.ui, 'true');
-  assert.equal(decide({ ...ALL_ON, client: 'false' }, [{ run: goodRun, marker, jobs: ALL_JOBS }]).outputs.ui, 'false');
+test('ui stays on when the src/client checks are needed but GitHub does not report both of them green there', () => {
+  assert.equal(clientGreen(ALL_JOBS), true);
+  assert.equal(clientGreen(NO_CLIENT_JOBS), false);
+  const oneStep = ALL_JOBS.map((j) => (j.name === 'ui (checks)' ? { ...j, steps: j.steps.slice(0, 2) } : j));
+  assert.equal(clientGreen(oneStep), false, 'one of the two src/client steps is not enough');
+  assert.equal(clientGreen(ALL_JOBS.map(({ steps, ...j }) => j)), false, 'no steps listed, no proof');
+  assert.equal(decide(ALL_ON, [{ run: goodRun, jobs: NO_CLIENT_JOBS }]).outputs.ui, 'true');
+  assert.equal(decide({ ...ALL_ON, client: 'false' }, [{ run: goodRun, jobs: NO_CLIENT_JOBS }]).outputs.ui, 'false');
+  assert.equal(decide(ALL_ON, [{ run: goodRun, jobs: ALL_JOBS }]).outputs.ui, 'false');
 });
 
-test('a marker is trusted only from another ci.yml pull request run of this repository whose head merges to this tree', () => {
-  assert.equal(distrust(goodRun, goodMarker, ctx), '');
+test('a merge train never skips the system pass, also when it is green on the same tree; the rest it skips', () => {
+  const { outputs, notes } = decide(ALL_ON, [{ run: goodRun, jobs: ALL_JOBS }], { train: true });
+  assert.equal(outputs.sistem, 'true');
+  assert.equal(outputs.build, 'true', 'sistem needs the build');
+  for (const k of ['test', 'ui', 'app', 'app-build']) assert.equal(outputs[k], 'false', k);
+  assert.doesNotMatch(notes.join('\n'), /sistem/);
+  assert.equal(decide(paths(['test']), [], { train: true }).outputs.sistem, 'false', 'the train flag never turns a job on');
+});
+
+test('a run is trusted only from GitHub\'s record: another ci.yml pull request run of this repository whose base on main and head merge to this tree', () => {
+  assert.equal(distrust(goodRun, ctx), '');
+  const prs = (...list) => ({ ...goodRun, pull_requests: list });
   const cases = [
-    ['this run', { ...goodRun, id: 99 }, goodMarker, ctx],
-    ['workflow', { ...goodRun, path: '.github/workflows/other.yml' }, goodMarker, ctx],
-    ['event push', { ...goodRun, event: 'push' }, goodMarker, ctx],
-    ['fork', { ...goodRun, head_repository: { full_name: 'someone/fork' } }, goodMarker, ctx],
-    ['another tree', goodRun, { ...goodMarker, tree: 'd'.repeat(40) }, ctx],
-    ['head is not the run head', goodRun, { ...goodMarker, head: 'e'.repeat(40) }, ctx],
-    ['base is not a sha', goodRun, { ...goodMarker, base: 'main' }, ctx],
-    ['no marker', goodRun, null, ctx],
-    ['merge gives another tree', goodRun, goodMarker, { ...ctx, mergeTree: () => 'f'.repeat(40) }],
-    ['merge failed', goodRun, goodMarker, { ...ctx, mergeTree: () => '' }],
+    ['this run', { ...goodRun, id: 99 }, ctx],
+    ['workflow', { ...goodRun, path: '.github/workflows/other.yml' }, ctx],
+    ['event push', { ...goodRun, event: 'push' }, ctx],
+    ['fork', { ...goodRun, head_repository: { full_name: 'someone/fork' } }, ctx],
+    ['no head', { ...goodRun, head_sha: 'main' }, ctx],
+    ['no pull request listed', prs(), ctx],
+    ['pull_requests missing', { ...goodRun, pull_requests: undefined }, ctx],
+    ['pull request with another head', prs(pr({ head: { sha: 'e'.repeat(40) } })), ctx],
+    ['pull request into another branch', prs(pr({ base: { ...pr().base, ref: 'vlak/x' } })), ctx],
+    ['pull request of another repository', prs(pr({ base: { ...pr().base, repo: { url: 'https://api.github.com/repos/someone/fork' } } })), ctx],
+    ['base is not a sha', prs(pr({ base: { ...pr().base, sha: 'main' } })), ctx],
+    ['base is not on main', goodRun, { ...ctx, onMain: () => false }],
+    ['merge gives another tree', goodRun, { ...ctx, tree: B2 }],
+    ['merge failed', goodRun, { ...ctx, mergeTree: () => '' }],
+    ['no tree here', goodRun, { ...ctx, tree: '' }],
   ];
-  for (const [name, run, marker, c] of cases) assert.notEqual(distrust(run, marker, c), '', name);
+  for (const [name, run, c] of cases) assert.notEqual(distrust(run, c), '', name);
 });
 
-test('the lookup skips this run, expired and unreadable markers, and says why a run is not trusted', () => {
+test('a base the run did not have cannot vouch for it: only the base GitHub recorded for the run counts', () => {
+  // Attack (ductura/sigurnosni-nalazi#96): the run really merged B with its
+  // head (another tree), and some other commit B2 of main would merge with
+  // the same head to this tree. A marker naming B2 must not make it trusted.
+  const lying = (base) => (base === B2 ? T : OTHER);
+  assert.notEqual(distrust(goodRun, { ...ctx, mergeTree: lying }), '');
+  // Two pull requests listed with the same head but different bases: the run
+  // tested one merge only, and which one is not on record, so neither counts.
+  const both = { ...goodRun, pull_requests: [pr(), pr({ number: 6, base: { ...pr().base, sha: B2 } })] };
+  assert.notEqual(distrust(both, { ...ctx, mergeTree: lying }), '');
+  assert.notEqual(distrust(both, ctx), '');
+  const same = { ...goodRun, pull_requests: [pr(), pr({ number: 6 })] };
+  assert.equal(distrust(same, ctx), '', 'two pull requests with the same base and head are one merge');
+});
+
+test('the lookup skips this run, expired markers and unreadable runs, never reads a marker, and says why a run is not trusted', () => {
   const said = [];
   const artifact = (id, expired = false) => ({ name: markerName(T), expired, workflow_run: { id } });
   const github = {
     markers: (tree) => (tree === T ? [artifact(7), artifact(7), artifact(8, true), artifact(9), artifact(10), artifact(99)] : []),
-    run: (id) => ({ ...goodRun, id, ...(id === 9 ? { event: 'push' } : {}) }),
-    marker: (id) => {
+    run: (id) => {
       if (id === 10) throw new Error('gone');
-      return goodMarker;
+      return { ...goodRun, id, ...(id === 9 ? { event: 'push' } : {}) };
     },
     jobs: () => ALL_JOBS,
+    // No marker download: what is inside a marker plays no part.
   };
-  const out = trustedRuns(T, { github, repo: REPO, runId: 99, mergeTree: () => T, log: (m) => said.push(m) });
+  const out = trustedRuns(T, { github, repo: REPO, runId: 99, mergeTree, onMain: ctx.onMain, log: (m) => said.push(m) });
   assert.deepEqual(out.map((v) => v.run.id), [7]);
   assert.deepEqual(said, ['run 9: not trusted (event push)', 'run 10: not read (gone)']);
 });
@@ -135,12 +178,20 @@ test('git merge-tree of base and head is the tree of their merge commit, from a 
     const base = commit('c.txt', 'c\n', 'base moved');
     sh(origin, '-c', 'user.name=a', '-c', 'user.email=a@example.invalid', 'merge', '-q', '--no-ff', '-m', 'merge', head);
     const tree = sh(origin, 'rev-parse', 'HEAD^{tree}');
+    sh(origin, 'checkout', '-q', '-b', 'side', base);
+    const side = commit('d.txt', 'd\n', 'never on main');
+    sh(origin, 'checkout', '-q', 'main');
     const work = join(dir, 'work');
     sh(dir, 'clone', '-q', '--depth=1', `file://${origin}`, 'work');
     process.chdir(work);
     assert.equal(gitMergeTree(base, head), tree);
     assert.equal(gitMergeTree(base, base), sh(origin, 'rev-parse', `${base}^{tree}`), 'another pair gives another tree');
     assert.equal(gitMergeTree(base, '0'.repeat(40)), '', 'a missing commit is no tree');
+    assert.equal(gitOnMain(base), true, 'a commit of main');
+    assert.equal(gitOnMain(head), true, 'a commit merged into main');
+    assert.equal(gitOnMain(side), false, 'a commit only on another branch');
+    assert.equal(gitOnMain('0'.repeat(40)), false, 'a missing commit');
+    assert.equal(gitOnMain('main'), false, 'not a sha');
   } finally {
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });
@@ -192,6 +243,7 @@ test('changes takes its outputs from the already-green step, which reads the pat
   assert.match(green.run, /node scripts\/ci\/vec-zeleno\.mjs \| tee -a "\$GITHUB_OUTPUT"/);
   assert.equal(green.env.PATHS, '${{ toJSON(steps.paths.outputs) }}');
   assert.equal(green.env.EVENT, '${{ github.event_name }}');
+  assert.equal(green.env.HEAD_REF, '${{ github.head_ref }}', 'a merge train is told by its branch');
   assert.equal(green.env.GH_TOKEN, '${{ github.token }}');
   assert.equal(green.if, undefined, 'it runs on every event');
   assert.equal(green['continue-on-error'], undefined, 'a failure fails changes and with it ci-ok');
