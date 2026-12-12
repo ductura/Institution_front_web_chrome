@@ -25,7 +25,8 @@ const GAP = 10;
 
 type Highlights = { set(name: string, value: unknown): void; delete(name: string): void };
 const highlights = (): Highlights | null => (globalThis.CSS as { highlights?: Highlights } | undefined)?.highlights ?? null;
-const HighlightCtor = (globalThis as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+// Typed as maybe missing: older browsers and jsdom have no Highlight.
+const HighlightCtor: (new (...r: Range[]) => unknown) | undefined = globalThis.Highlight;
 
 /** Shades `span` in the text where the browser can (CSS Custom Highlight API); elsewhere it shows nothing. */
 function preview(editor: Editor, span: Span | null) {
