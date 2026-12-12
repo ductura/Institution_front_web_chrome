@@ -1,9 +1,75 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import { copiedFrontAliases } from "../../src/components/vitest.alias.ts";
+
+const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-report/**/*.test.ts"];
+
+// WEB-TEST-BRZINA: vmForks builds the jsdom/node environment once per worker
+// instead of once per file (environment setup was ~45 % of the run). These
+// files fail in a VM context even when run alone (non-configurable
+// `location` for vi.stubGlobal, no crypto.subtle, cross-realm instanceof and
+// plain-object checks), so they keep the default forks pool and run exactly
+// as before. Every file matches exactly one project.
+const forksOnly = [
+  "src/host/addresses.test.ts",
+  "src/host/admin/thesis-overview/thesis-overview.dom.test.ts",
+  "src/host/editor/bibliography/student/SheetLiterature.test.ts",
+  "src/host/editor/bibliography/student/footnote-list.test.ts",
+  "src/host/editor/code-block/code-commands.test.ts",
+  "src/host/editor/comments/CommentsHost.dom.test.ts",
+  "src/host/editor/comments/alongside.dom.test.ts",
+  "src/host/editor/comments/ed42.dom.test.ts",
+  "src/host/editor/comments/kinds-note.dom.test.ts",
+  "src/host/editor/comments/suggestion-host.dom.test.ts",
+  "src/host/editor/comments/suggestions.dom.test.ts",
+  "src/host/editor/evidence-protocol.test.ts",
+  "src/host/editor/paste-source/PasteSource.dom.test.ts",
+  "src/host/editor/paste-source/paste-source.test.ts",
+  "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
+  "src/host/editor/sheet-export/SheetExport.dom.test.ts",
+  "src/host/editor/sheet/SheetPage.test.ts",
+  "src/host/editor/source-notebook/notebook.test.ts",
+  "src/host/editor/sources-mention/mention-model.test.ts",
+  "src/host/editor/stem/latex-export-menu.test.ts",
+  "src/host/public/studomat-entry/studomat-entry.dom.test.ts",
+  "src/host/slides/editor/SlideEditor.test.ts",
+  "src/host/slides/editor/editor-model.test.ts",
+  "src/host/slides/sync/slides-saver.test.ts",
+  "src/host/student/document-history/restore/evidence-path.test.ts",
+  "src/host/student/submission/SubmittedWork.dom.test.ts",
+  "src/host/student/submission/declaration/step-ports.test.ts",
+  "src/host/teacher/mentorships/work-messages.dom.test.ts",
+  "src/host/teacher/n09/ReplayEdges.dom.test.ts",
+  "src/host/teacher/n09/ReplayKeys.dom.test.ts",
+  "src/host/teacher/n09/ReplayLanes.dom.test.ts",
+  "src/host/teacher/n09/ReplayMarks.dom.test.ts",
+  "src/host/teacher/n09/ReplayPage.v3.test.ts",
+  "src/host/teacher/n09/ReplayPage.v4.dom.test.ts",
+  "src/host/teacher/n09/ReplaySessions.dom.test.ts",
+  "src/host/teacher/n09/ReplayWindow.dom.test.ts",
+  "src/host/teacher/review/event-log/event-log.dom.test.ts",
+  "src/host/teacher/work/review/export.dom.test.ts",
+];
 
 // Unit tests of the host's pure parts; the pages run in e2e/ on next start.
 export default defineConfig({
   oxc: { jsx: { runtime: "automatic" } },
   resolve: { alias: copiedFrontAliases },
-  test: { include: ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-report/**/*.test.ts"] },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "vm",
+          include,
+          exclude: [...configDefaults.exclude, ...forksOnly],
+          pool: "vmForks",
+          vmMemoryLimit: 0.1,
+        },
+      },
+      {
+        extends: true,
+        test: { name: "forks", include: forksOnly, pool: "forks" },
+      },
+    ],
+  },
 });
