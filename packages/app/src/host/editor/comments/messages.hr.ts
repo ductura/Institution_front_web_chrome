@@ -176,4 +176,12 @@ export const commentsHr = {
     resolve: "Riješeno",
     reopen: "Otvori ponovno",
   },
+  // ED-KOMENTAR-UZ-TEKST: the card beside the sheet, level with the marked text, and its marker in the sheet's margin.
+  margin: {
+    marker: "Komentar uz ovaj dio",
+    cardLabel: "Komentar uz tekst na listu",
+    quoteLabel: "Označeni tekst",
+    openSources: "Otvori izvore",
+    showInText: "Prikaži u tekstu",
+  },
 } as const;

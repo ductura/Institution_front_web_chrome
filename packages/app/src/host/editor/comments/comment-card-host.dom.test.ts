@@ -123,6 +123,43 @@ it("places early comments when the work arrives and clears an anchor that no lon
   }
 });
 
+it("puts a named marker in the sheet's margin for each open comment, and no card where there is no room", async () => {
+  const sheet = document.createElement("article");
+  sheet.className = "sheet";
+  const editorHost = document.createElement("div");
+  const reactHost = document.createElement("div");
+  sheet.append(editorHost);
+  document.body.append(sheet, reactHost);
+  const editor = new Editor({
+    element: editorHost,
+    enableCoreExtensions: V4_CORE_EXTENSIONS,
+    extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content: [{ type: "paragraph" }] },
+  });
+  // jsdom has no layout: the marked line is placed by hand.
+  vi.spyOn(editor.view, "coordsAtPos").mockReturnValue({ top: 120, bottom: 140, left: 0, right: 0 });
+  const root = createRoot(reactHost);
+  fixture.editor = editor;
+  vi.mocked(listComments).mockResolvedValueOnce({ kind: "ok", threads: [thread(0, ids[0], first)] });
+  const settle = () => act(async () => { await new Promise((done) => setTimeout(done, TEXT_READ_DELAY_MS + 20)); });
+  try {
+    await act(async () => { root.render(h(CommentCardHost, { documentId: "doc-1", session: null })); });
+    await act(async () => { expect(replaceWithStoredDocumentV4(editor.view, work)).toEqual({ ok: true }); });
+    await settle();
+    const marker = sheet.querySelector<HTMLElement>("[data-comment-marker]");
+    expect(marker?.getAttribute("aria-label")).toBe("Komentar uz ovaj dio");
+    expect(marker?.style.top).toBe("120px");
+    // The sheet fills its stage in jsdom (no widths): there is no room beside it, so the card stays in the panel.
+    expect(sheet.querySelector("[data-margin-comment]")).toBeNull();
+  } finally {
+    await act(async () => { root.unmount(); });
+    fixture.editor = null;
+    editor.destroy();
+    sheet.remove();
+    reactHost.remove();
+  }
+});
+
 it("indexes each document once for independent comment anchor reads", () => {
   const editor = new Editor({
     element: document.createElement("div"),

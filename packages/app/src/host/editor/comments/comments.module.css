@@ -70,6 +70,19 @@
 .card2Foot { display: flex; align-items: center; gap: 6px; padding: 8px 10px 10px; }
 .card2Foot button, .card2Head button { min-height: 38px; min-width: 38px; }
 @media print { .card2 { display: none !important; } }
+/* ED-KOMENTAR-UZ-TEKST: the marker in the sheet's margin and the card right of the sheet, level with the marked text.
+   No coloured bar on any side: a plain rule all round. Positioned inside the sheet (position: relative is set by the host). */
+.marginMarker { position: absolute; right: 12px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-3); cursor: pointer; }
+.marginMarker:hover { background: var(--well); color: var(--ink); }
+.marginMarker:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.marginCard { position: absolute; left: calc(100% + 16px); box-sizing: border-box; padding: 10px 12px; background: var(--raised); color: var(--ink); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius-lg); font: 13px / 1.45 var(--ff-ui); overflow-wrap: anywhere; }
+.marginCard:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.marginCard p { margin: 0 0 6px; }
+.marginQuote { font-family: var(--ff-display); color: var(--ink-2); font-size: 12.5px; }
+.marginWho { color: var(--ink-2); }
+.marginText { font-size: 13px; }
+.marginActions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+@media print { .marginMarker, .marginCard { display: none !important; } }
 
 /* ED-97: the scope of the list (prototype .rpscope / .rpwhere) and the link to the other chapters (.rpmore). */
 .scope { margin: 8px 0 4px; }

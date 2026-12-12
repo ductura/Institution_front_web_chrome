@@ -13,7 +13,7 @@ import { listsStartWholeWork } from "@/components/editor/layout-prefs/preference
 
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
-import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
+import { COMMENTS_CHANGED_EVENT, COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import styles from "./comments.module.css";
 import { cssZoomOf } from "@ductura/ui";
 import { commentTop, type AnchorView } from "../marks/comment-anchors";
@@ -154,6 +154,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     try { result = await port.read(workId); } catch { result = { kind: "unavailable" as const }; }
     if (!alive.current) return;
     setLoad(result);
+    if (result.kind === "ready") document.dispatchEvent(new CustomEvent(COMMENTS_CHANGED_EVENT));
     if (result.kind === "signedOut") onSessionEnd?.();
   }, [port, workId, onSessionEnd]);
   useEffect(() => { void read(); }, [read]);

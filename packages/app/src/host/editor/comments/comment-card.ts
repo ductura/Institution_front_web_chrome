@@ -14,6 +14,9 @@ export const COMMENT_CARD_EVENT = "ductura:comment-card";
 /** Up to the panel drawer breakpoint: there the panel is a drawer and the card stands in for it. */
 export const CARD_MAX_WIDTH = BREAKPOINTS.panel;
 
+/** ED-KOMENTAR-UZ-TEKST: the Comments panel has read the list again; the cards beside the text read it too. */
+export const COMMENTS_CHANGED_EVENT = "ductura:comments-changed";
+
 /** Asks the card for the comment at `pos` in the text. */
 export function requestCommentCard(pos: number, target: EventTarget = document): void {
   target.dispatchEvent(new CustomEvent(COMMENT_CARD_EVENT, { detail: { pos } }));

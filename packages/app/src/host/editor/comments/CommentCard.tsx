@@ -15,8 +15,9 @@ import { useLocalEditor } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { anchorRange, commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 
-import { COMMENT_CARD_EVENT, cardFits, cardPosition, commentAt } from "./comment-card";
+import { COMMENTS_CHANGED_EVENT, COMMENT_CARD_EVENT, cardFits, cardPosition, commentAt } from "./comment-card";
 import styles from "./comments.module.css";
+import { MarginComments } from "./MarginComments";
 import { commentsHr as t } from "./messages.hr";
 import { abilities, type Comment } from "./model";
 import { commentsPort } from "./port";
@@ -139,9 +140,19 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
     return () => document.removeEventListener(COMMENT_CARD_EVENT, onAsk);
   }, [comments]);
 
+  // ED-KOMENTAR-UZ-TEKST: the panel says when it read the comments again (added, resolved, answered).
+  useEffect(() => {
+    const again = () => { void read(); };
+    document.addEventListener(COMMENTS_CHANGED_EVENT, again);
+    return () => document.removeEventListener(COMMENTS_CHANGED_EVENT, again);
+  }, [read]);
+  const openComments = useMemo(() => openInText(comments).filter((c) => !c.general), [comments]);
+
   const close = useCallback(() => setActiveId(null), []);
   const active = comments.find((c) => c.id === activeId && !c.place.lost) ?? null;
-  if (!editor || editor.isDestroyed || !active || !cardFits(width) || (watchRef.current?.ended() ?? false)) return null;
+  if (!editor || editor.isDestroyed || (watchRef.current?.ended() ?? false)) return null;
+  const margin = <MarginComments editor={editor} doc={doc} comments={openComments} />;
+  if (!active || !cardFits(width)) return margin;
 
   const step = (by: 1 | -1) => {
     const open = openInText(comments);
@@ -168,6 +179,9 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
     setBusy(false);
     await read();
   };
-  return <CommentCard comment={active} comments={comments} submitted={!editor.isEditable} busy={busy}
-    onClose={close} onStep={step} onReply={reply} onResolve={(r) => void resolve(r)} />;
+  return <>
+    {margin}
+    <CommentCard comment={active} comments={comments} submitted={!editor.isEditable} busy={busy}
+      onClose={close} onStep={step} onReply={reply} onResolve={(r) => void resolve(r)} />
+  </>;
 }
