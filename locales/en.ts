@@ -1932,6 +1932,7 @@ const en = {
       },
     },
     description: "Description",
+    descriptionHint: "Do not enter names or personal data.",
     counter: "{n} of {max} characters",
     attachedTitle: "Sent with the description",
     attachedPage: "Kind of page, without the work's identifier",

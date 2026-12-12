@@ -1921,6 +1921,7 @@ export const hr = {
       course: { label: "Pitanje o uputama ili roku", who: "Odgovara koordinator pilota." },
     },
     description: "Opis",
+    descriptionHint: "Ne upisujte imena ni osobne podatke.",
     counter: "{n} od {max} znakova",
     attachedTitle: "Uz opis se šalje",
     attachedPage: "Vrsta stranice, bez oznake rada",
