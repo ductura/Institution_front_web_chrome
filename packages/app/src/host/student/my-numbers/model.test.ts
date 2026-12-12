@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { daysToDeadline, distinctDays, numbersOf, type MyWork } from "./model";
 
-const WORK: MyWork = { workId: "w1", title: "Izmišljeni zadatak", courseName: "Izmišljeni kolegij", dueAt: "2026-12-10T10:00:00.000Z", state: "in_progress" };
+const WORK: MyWork = { workId: "w1", assignmentId: "as-w1", title: "Izmišljeni zadatak", courseName: "Izmišljeni kolegij", dueAt: "2026-12-10T10:00:00.000Z", state: "in_progress" };
 
 describe("distinctDays", () => {
   it("counts calendar days, not versions, and drops the time of day", () => {

@@ -9,7 +9,7 @@ const SIGNED_OUT: ReadonlySet<string> = new Set(["unauthorized", "session_expire
 /** One read of the page is bounded: the newest works only. */
 export const MAX_WORKS = 50;
 
-export type StageWork = { readonly workId: string; readonly title: string; readonly courseName: string; readonly milestones: readonly StudentMilestone[] };
+export type StageWork = { readonly workId: string; readonly assignmentId: string; readonly title: string; readonly courseName: string; readonly milestones: readonly StudentMilestone[] };
 export type StagesView =
   | { readonly kind: "ready"; readonly works: readonly StageWork[] }
   | { readonly kind: "empty" }
@@ -33,7 +33,7 @@ export async function readCourseStages(call: Api): Promise<StagesView> {
   const works: StageWork[] = [];
   for (const { w, read } of each) {
     if (read !== null && read.ok && read.body.milestones.length > 0) {
-      works.push({ workId: w.workId, title: w.assignmentTitle, courseName: w.courseName, milestones: read.body.milestones });
+      works.push({ workId: w.workId, assignmentId: w.assignmentId, title: w.assignmentTitle, courseName: w.courseName, milestones: read.body.milestones });
     }
   }
   return works.length === 0 ? { kind: "empty" } : { kind: "ready", works };

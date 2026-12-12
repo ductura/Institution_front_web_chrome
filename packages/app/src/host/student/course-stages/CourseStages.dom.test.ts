@@ -5,7 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import CourseStages from "./CourseStages";
+import { StagesStatus, WorkStages, useCourseStages } from "./CourseStages";
 import type { StagesView } from "./read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,20 +20,27 @@ const stage = (id: string, title: string, state: string, extra: Record<string, u
   id, title, description: "", dueAt: "2026-12-10T22:59:00.000Z", state, everSubmitted: state !== "not_submitted", submittedRevisionId: null,
   submittedAt: null, revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null, ...extra,
 });
-const VIEW = (): StagesView => ({ kind: "ready", works: [{ workId: "w1", title: "Seminar", courseName: "Izmišljeni kolegij", milestones: [
+const VIEW = (): StagesView => ({ kind: "ready", works: [{ workId: "w1", assignmentId: "a1", title: "Seminar", courseName: "Izmišljeni kolegij", milestones: [
   stage(ID1, "Nacrt", "not_submitted"),
   stage(ID2, "Literatura", "submitted", { submittedAt: "2026-12-05T10:00:00.000Z" }),
   stage(ID3, "Uvod", "revision_requested", { revisionComment: "Dopunite uvod.", revisionDueAt: "2026-12-20T22:59:00.000Z" }),
 ] }] }) as never;
 
-describe("CourseStages", () => {
+// DIZ-POPIS-RADOVI: "Moji radovi" reads the stages once and puts each work's stages under its card; this host does the same.
+function Host({ read, submit }: { read: () => Promise<StagesView>; submit?: never }) {
+  const stages = useCourseStages({ here: "/student/moji-radovi", read: read as never, submit });
+  const works = stages.view?.kind === "ready" ? stages.view.works : [];
+  return h("section", null, h("h2", null, "Moji radovi"), h(StagesStatus, { stages }), ...works.map((work) => h(WorkStages, { key: work.workId, work, stages })));
+}
+
+describe("course stages under the work's card", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => { await Promise.resolve(); }); };
   const mount = async (read: () => Promise<StagesView>, submit?: never) => {
     const host = document.body.appendChild(document.createElement("div"));
     root = createRoot(host);
-    act(() => root!.render(h(CourseStages, { here: "/student/moji-radovi", read: read as never, submit })));
+    act(() => root!.render(h(Host, { read, submit })));
     await settle();
     return host;
   };
@@ -95,8 +102,36 @@ describe("CourseStages", () => {
     expect(host.textContent).toContain("Nacrt");
   });
 
-  it("empty says so", async () => {
-    expect((await mount(async () => ({ kind: "empty" }))).textContent).toContain("Nijedan Vaš rad trenutačno nema etapa.");
+  it("no stages adds nothing under the cards and no alert", async () => {
+    const host = await mount(async () => ({ kind: "empty" }));
+    expect(host.querySelector("[role=alert]")).toBeNull();
+    expect(host.querySelector("ul, ol")).toBeNull();
+  });
+
+  it("every stage has the files button first and the submit slot after it, in the same order (DIZ-POPIS-RADOVI)", async () => {
+    const host = await mount(async () => VIEW());
+    const rows = [...host.querySelectorAll<HTMLElement>("[data-testid^=course-stage-]")];
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows) {
+      const files = row.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+      expect(files.getAttribute("aria-expanded")).toBe("false");
+      expect(files.parentElement!.firstElementChild).toBe(files);
+      expect(files.nextElementSibling).not.toBeNull();
+      const panel = document.getElementById(files.getAttribute("aria-controls")!)!;
+      expect(panel.hidden).toBe(true);
+    }
+    const first = rows[0]!.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+    act(() => first.click());
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(first.getAttribute("aria-controls")!)!;
+    expect(panel.hidden).toBe(false);
+    const filled = panel.childElementCount;
+    expect(filled).toBeGreaterThan(0);
+    // Closed again, the files stay mounted (hidden), so an upload under way keeps its answer.
+    act(() => first.click());
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.hidden).toBe(true);
+    expect(panel.childElementCount).toBe(filled);
   });
 
   it("axe (WCAG A and AA) finds nothing", async () => {

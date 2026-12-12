@@ -5,17 +5,88 @@
 .list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-width: 0; }
 .course { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3) var(--space-4); margin: var(--space-3) 0 0; }
-.figures > div { display: grid; gap: 2px; min-width: 0; }
-.figures dt { color: var(--ink-3); font-size: var(--fs-sm); }
-.figures dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+/*
+ * DIZ-POPIS-RADOVI (Daniel 12. 12., "svugdje ista pravila"). The card's foot follows the card itself:
+ * 1. Two columns only: the content on the card's text edge, the actions on its right edge. Every button in the card ends
+ *    on the same line as "Otvori rad" and is at least as wide (148 px), so the actions read as one column.
+ * 2. One shape: the controls keep the control radius; nothing in the card is a capsule or a circle.
+ * 3. Three kinds of text: a title (the stage, display face), a line (ink-2, the card's size) and a label
+ *    (small, ink-3, the same for the figures and "Verzije iz datoteke").
+ * 4. One divider: every block of the foot and every stage starts with the same hairline and the same space above.
+ * 5. Dates are written as the card's own deadline; the state is a plain word, as on the card.
+ */
 
-.stages { display: grid; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
-.stage { display: grid; gap: 4px; padding-block: var(--space-3); border-block-start: 1px solid var(--rule-2); min-width: 0; }
-.stage:first-child { padding-block-start: 0; border-block-start: 0; }
-.stage h4 { margin: 0; font: 500 var(--fs-md)/1.3 var(--ff-display); color: var(--ink); }
-.stage p { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.stage p.state { color: var(--ink); }
-.stage > button { justify-self: start; margin-block-start: var(--space-2); }
+/* The figures: a number in the display face and its unit right after it, on one line. */
+.figures {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-5, 24px); margin: var(--space-3) 0 0;
+  padding-block-start: var(--space-3); border-block-start: 1px solid var(--rule-2);
+}
+.figures > div { min-width: 0; }
+.figures dd { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.4; }
+.figures strong {
+  margin-inline-end: 2px; color: var(--ink); font: 500 var(--fs-title)/1 var(--ff-display); font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The stages: one row each, the same slots in the same order (Daniel 12. 12.). Mark, title with day and state, then the
+ * files and "Predaj etapu" on the card's right edge. An empty slot keeps its room, so the icon and the button never move.
+ * What only some stages have (a note, a revision deadline, the opened files) sits under the row.
+ */
+.track {
+  --mark: 32px; --submit: 12.5rem;
+  display: grid; margin: var(--space-3) 0 0; padding: 0; list-style: none;
+}
+.step {
+  display: grid; grid-template-columns: var(--mark) minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-2);
+  align-items: center; padding-block: var(--space-3); border-block-start: 1px solid var(--rule-2);
+}
+.head { grid-column: 2; display: grid; gap: 2px; min-width: 0; }
+.head > h3 { margin: 0; font: 500 var(--fs-ui)/1.3 var(--ff-display); color: var(--ink); overflow-wrap: anywhere; }
+.step p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
+.head > .meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); color: var(--ink-3); font-size: var(--fs-xs); }
+.meta > .day { min-inline-size: 3.5em; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.meta > .word { color: var(--ink-2); }
+.step[data-state="revision_requested"] .word, .step[data-current] .word { color: var(--ink); font-weight: 500; }
+.step[data-state="approved"] > .head > h3 { color: var(--ink-2); }
+
+/* The mark: the stage's number while it waits for the student; an hourglass with the teacher, a turn when returned, a tick when approved. */
+.mark {
+  grid-column: 1; grid-row: 1; box-sizing: border-box; display: grid; place-items: center;
+  inline-size: var(--mark); block-size: var(--mark); border: 1px solid var(--rule); border-radius: var(--radius-control);
+  color: var(--ink-2); font: 500 var(--fs-sm)/1 var(--ff-display); font-variant-numeric: tabular-nums;
+}
+.mark > svg { inline-size: 16px; block-size: 16px; }
+.step[data-current] > .mark { border-color: var(--ink); color: var(--ink); }
+.step[data-state="revision_requested"] > .mark { border: 1.5px solid var(--ink); color: var(--ink); }
+.step[data-state="approved"] > .mark { border-color: var(--ink); background: var(--ink); color: var(--card); }
+
+/* The slots: the files first, then the submit button of a fixed width, in every stage. */
+.actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: var(--space-2); }
+.filesButton {
+  display: grid; place-items: center; inline-size: var(--target); block-size: var(--target); padding: 0;
+  border: 1px solid var(--rule); border-radius: var(--radius-control); background: transparent; color: var(--ink-2); cursor: pointer;
+}
+.filesButton:hover, .filesButton[aria-expanded="true"] { color: var(--ink); border-color: var(--ink-3); background: var(--rule-2); }
+.filesButton:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
+.submitSlot { display: flex; inline-size: var(--submit); }
+.submitSlot > button { inline-size: 100%; }
+
+/* Under the row, in the title's column: the note, the revision deadline and the opened files. */
+.extra { grid-column: 2 / -1; display: grid; gap: var(--space-1); }
+.extra > .about { color: var(--ink-3); font-size: var(--fs-xs); }
+.extra > .note { color: var(--ink); }
+.noteLabel { color: var(--ink-3); }
+.files { grid-column: 2 / -1; }
+.files[hidden] { display: none; }
+.files > section { display: grid; gap: var(--space-1); }
+.files > section > :is(h4, h5) { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0.02em; }
+.files > section > ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+
+/* Narrow: the slots move under the title, still the files first and the button after, the same in every stage. */
+@media (max-width: 640px) {
+  .step { grid-template-columns: var(--mark) minmax(0, 1fr); }
+  .actions { grid-column: 2; grid-row: 2; }
+  .submitSlot { inline-size: auto; flex: 1; max-inline-size: var(--submit); }
+}
 
 .notice { margin: 0; color: var(--ink-2); }
