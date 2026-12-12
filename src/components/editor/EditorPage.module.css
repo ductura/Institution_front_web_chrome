@@ -7,16 +7,19 @@
   min-height: calc(60vh / var(--editor-scale, 1));
   margin: 0 auto;
   padding: 56px 50px 48px;
-  border-radius: var(--radius);
+  border-radius: 0;
   background: var(--sheet);
   color: var(--ink);
-  box-shadow: var(--lift);
+  box-shadow: none;
   font: 16.5px / 1.7 var(--ff-manuscript);
   outline: none;
 }
 .sheet:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 /* ED-CIJELI: the prototype's `#ed h1` (editor.css 108): 29 px, weight 500, 1.15, tight tracking, flush left. */
 .title { margin: 0 0 1em; font: 500 29px / 1.15 var(--ff-manuscript); letter-spacing: -0.02em; text-align: start; }
+/* ED-LIST-ZAGLAVLJE: the kind of work and the course above the title, plain letters, two short lines. */
+.lead { margin: 0 0 14px; color: var(--ink-2); font: 14px / 1.45 var(--ff-ui); }
+.lead > span { display: block; }
 .note { margin: 0 0 12px; color: var(--ink-2); font-family: var(--ff-ui); font-size: 14px; line-height: 1.5; }
 /* S-07 (E4, E5): the frame of a failed read, in the error colour (--color-error), no fill. */
 .alertFrame { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--color-error); border-radius: 4px; background: none; color: var(--color-error); font-family: var(--ff-ui); font-size: var(--fs-ui); line-height: 1.5; }
@@ -30,5 +33,5 @@
 .editWorkPart:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media print { .workPartFooter { display: none; } }
 @media (max-width: 640px) {
-  .sheet { padding: 26px 20px 34px; border-radius: 0; box-shadow: none; }
+  .sheet { padding: 26px 20px 34px; }
 }

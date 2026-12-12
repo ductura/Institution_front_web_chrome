@@ -20,7 +20,7 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
-import { workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
+import { workKindLabel, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
@@ -70,6 +70,7 @@ import { StudentToolbar } from "../editor/toolbar/StudentToolbar";
 import { SelectionBubbleHost } from "../editor/selection-bubble/SelectionBubbleHost";
 import { CodeRunMount } from "../editor/code-run/CodeRunPanel";
 import { SheetToc } from "../editor/toc/SheetToc";
+import { ChapterMarginHost } from "../editor/chapter-margin/ChapterMarginHost";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
@@ -224,7 +225,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       if (read.kind === "ready" && frame.variant === "puno") {
         return setShown({
           kind: "page",
-          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
+          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} workKind={workKindLabel(read.workType)} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
             statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
@@ -273,6 +274,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               sheetTop: ({ editor, scope, documentId }) => <>
                 {/* The prototype's #banner sits on the sheet above the contents: the assistant match notice goes there, not under the page. */}
                 <AssistantMatchNoticeHost documentId={documentId} />
+                <ChapterMarginHost editor={editor} />
                 <SheetToc editor={editor as unknown as TocEditor | null} scope={scope} documentId={documentId} />
                 <SheetAbbreviations editor={editor as unknown as AbbreviationsEditor | null} scope={scope} documentId={documentId} />
               </>,

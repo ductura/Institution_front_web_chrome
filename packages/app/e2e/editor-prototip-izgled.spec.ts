@@ -374,8 +374,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     });
     expect(paper.width).toBe(820);
     expect(paper.pad).toEqual(["56px", "50px", "48px", "50px"]);
-    expect(paper.radius).not.toBe("0px");
-    expect(paper.shadow).not.toBe("none");
+    // ED-LIST-ZAGLAVLJE: the sheet is flat: no rounded corners, no shadow (the focus ring is the only box-shadow it ever has).
+    expect(paper.radius).toBe("0px");
+    expect(paper.shadow).toBe("none");
     // The paper is the sheet's own colour (`--sheet`), the ink its own (`--ink`): never the page's.
     expect(paper.ground).toBe(await sheet.evaluate((s) => { const p = document.createElement("i"); p.style.background = "var(--sheet)"; s.appendChild(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v; }));
 
@@ -472,7 +473,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const pg = await paged.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat), radius: c.borderTopLeftRadius, width: s.clientWidth }; });
     // The default faculty margins, 2.5 cm all round, on an A4 page 21 cm wide.
     for (const pad of pg.pad) expect(pad).toBeCloseTo((pg.width / 21) * 2.5, 1);
-    expect(pg.radius).toBe("2px");
+    expect(pg.radius).toBe("0px");
   });
 
   // ED-PROTOTIP-USKLADI (8, detalji): the last details against editor.css `.ib` (57), `.rvar` (330), `.rhead` (332), `.racc` (348), `.rfoot` (350),

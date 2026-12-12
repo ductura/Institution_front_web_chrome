@@ -7,6 +7,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
+import { SheetLeadLines, type SheetLead } from "./SheetLead";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings,
@@ -39,13 +40,15 @@ export type EditorPanelLayoutProps = {
   title: string;
   /** ED-CIJELI (prototype `#toc` before the document's level-1 title): what stands on the sheet above the work's title. */
   aboveTitle?: ReactNode;
+  /** ED-LIST-ZAGLAVLJE: the kind of work and the course, in plain letters on two lines directly above the title. */
+  lead?: SheetLead;
   children: ReactNode;
   leftSections?: LeftSections;
   rightSections?: RightSections;
   renderWork?: (closeDrawer: () => void) => ReactNode;
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, status, title, aboveTitle, lead, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
   const theme = useSheetTheme();
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
@@ -264,6 +267,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     </>}>
     <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
       {aboveTitle}
+      <SheetLeadLines lead={lead} />
       <h1 className={sheet.title}>{title}</h1>
       {children}
     </article>
