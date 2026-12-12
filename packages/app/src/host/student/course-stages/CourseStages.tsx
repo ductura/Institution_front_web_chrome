@@ -3,8 +3,10 @@
 // FUN-ETAPE-PREDAJA-WEB (FUN2-P1): the student's stages of the works of course assignments, mounted on "Moji radovi":
 // the state of each stage, the teacher's note after a return, and "Predaj etapu" for a stage not sent yet or returned.
 // The teacher's side (approve, return for revision) is the section "Međurokovi" of the teacher's work view.
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Button, PageState } from "@ductura/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, PageState, type RailIconName } from "@ductura/ui";
+// The Lucide set of the rail, as InstitutionLoading takes the mark: the app's icon library changes in a PR of its own.
+import { RailIcon } from "../../../../../ui/src/components/side-shell/rail-icons";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { maySubmit, submitMilestone, type StudentMilestone } from "../../../../../../src/client/milestone-submit";
@@ -20,14 +22,18 @@ import css from "../works-blocks.module.css";
 type Notice = keyof typeof t.notices;
 type Submit = (workId: string, milestoneId: string) => ReturnType<typeof submitMilestone>;
 
+/** The mark of a stage: its number while it waits for the student, a shape once it is with the teacher or done. */
+const MARK: Partial<Record<StudentMilestone["state"], RailIconName>> = { submitted: "hourglass", revision_requested: "revise", approved: "check" };
+
 /**
- * DIZ-POPIS-RADOVI (Daniel 12. 12., "manje teksta, više vizualnog"): a stage is a step on the work's track. Its state is
- * the shape of its mark (empty: not sent; half: waiting for the teacher; full with a tick: approved; broken ring:
- * returned), never colour alone; the state word stays for screen readers and is written out only where something is
- * asked of the student (the current step and a returned one). The day is short ("1. 12."); the full dates stay readable
- * to screen readers. The versions of a stage fold under "Datoteke".
+ * DIZ-POPIS-RADOVI (Daniel 12. 12., "sve mora biti identično cijelo vrijeme"): every stage is the same row with the
+ * same slots, in the same order: the mark, the title with its day and state, then the files and "Predaj etapu" on one
+ * line, always in the same place. A slot with nothing in it keeps its room, so nothing moves from stage to stage. What
+ * only some stages have (the teacher's note, the revision deadline) comes last, under the row, never between the slots.
+ * The state is the mark's shape and a word, never colour alone. The versions of a stage open under the row.
  */
-function Stage({ item, current, busy, onSubmit }: { item: StudentMilestone; current: boolean; busy: boolean; onSubmit: (id: string) => void }) {
+function Stage({ item, index, current, busy, onSubmit }: { item: StudentMilestone; index: number; current: boolean; busy: boolean; onSubmit: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
   const when = (iso: string | null) => (iso === null || dueText(iso) === null ? null : protoDateTime(iso));
   const due = when(item.dueAt);
   const revisionDue = when(item.revisionDueAt);
@@ -35,37 +41,45 @@ function Stage({ item, current, busy, onSubmit }: { item: StudentMilestone; curr
   const approved = when(item.approvedAt);
   const visible = busy ? t.submitting : item.state === "revision_requested" ? t.resubmit : t.submit;
   const day = item.dueAt === null || due === null ? null : shortDate(item.dueAt);
-  const spoken = current || item.state === "revision_requested";
+  const mark = MARK[item.state];
+  const note = item.state === "revision_requested" && item.revisionComment !== null && item.revisionComment !== "" ? item.revisionComment : null;
+  const panel = `stage-files-${item.id}`;
   return (
     <li data-testid={`course-stage-${item.id}`} className={css.step} data-state={item.state} data-current={current ? "" : undefined}>
-      <span className={css.mark} aria-hidden="true" />
-      <h3>{item.title}</h3>
-      <p className={css.day}>
-        <span className="visually-hidden">{due === null ? t.noDue : `${t.due} ${due}`}</span>
-        <span aria-hidden="true">{day ?? "–"}</span>
-      </p>
-      <p className={spoken ? css.word : "visually-hidden"}>{t.states[item.state]}</p>
-      {item.description !== "" ? <p className={css.about}>{item.description}</p> : null}
-      {item.state === "submitted" && submitted !== null ? <p className="visually-hidden">{`${t.submittedAt} ${submitted}`}</p> : null}
-      {item.state === "approved" && approved !== null ? <p className="visually-hidden">{`${t.approvedAt} ${approved}`}</p> : null}
-      {item.state === "revision_requested" ? (
-        <>
-          {item.revisionComment !== null && item.revisionComment !== "" ? <p className={css.note}>{t.revisionComment}: {item.revisionComment}</p> : null}
-          {revisionDue !== null ? <p className={css.about}>{`${t.revisionDue} ${revisionDue}`}</p> : null}
-        </>
-      ) : null}
-      {maySubmit(item) ? (
-        <Button tone="secondary" busy={busy} aria-label={t.submitFor(visible, item.title)} onClick={() => onSubmit(item.id)}>
-          {visible}
-        </Button>
-      ) : null}
-      <details className={css.files}>
-        <summary title={t.files}>
+      <span className={css.mark} aria-hidden="true">{mark === undefined ? index + 1 : <RailIcon name={mark} />}</span>
+      <div className={css.head}>
+        <h3>{item.title}</h3>
+        <p className={css.meta}>
+          <span className="visually-hidden">{due === null ? t.noDue : `${t.due} ${due}`}</span>
+          <span aria-hidden="true" className={css.day}>{day ?? "–"}</span>
+          <span className={css.word}>{t.states[item.state]}</span>
+        </p>
+        {item.state === "submitted" && submitted !== null ? <p className="visually-hidden">{`${t.submittedAt} ${submitted}`}</p> : null}
+        {item.state === "approved" && approved !== null ? <p className="visually-hidden">{`${t.approvedAt} ${approved}`}</p> : null}
+      </div>
+      <div className={css.actions}>
+        <button type="button" className={css.filesButton} aria-expanded={open} aria-controls={panel} title={t.files} onClick={() => setOpen((o) => !o)}>
           <span className="visually-hidden">{`${t.files}: ${item.title}`}</span>
-          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M4 1.5h5.5L12 4v10.5H4zM9.5 1.5V4H12M6 7.5h4M6 10h4" /></svg>
-        </summary>
-        <StageVersions milestoneId={item.id} stage={item.title} level={4} />
-      </details>
+          <RailIcon name="files" />
+        </button>
+        <span className={css.submitSlot}>
+          {maySubmit(item) ? (
+            <Button tone="secondary" busy={busy} aria-label={t.submitFor(visible, item.title)} onClick={() => onSubmit(item.id)}>
+              {visible}
+            </Button>
+          ) : null}
+        </span>
+      </div>
+      {item.description !== "" || note !== null || (item.state === "revision_requested" && revisionDue !== null) ? (
+        <div className={css.extra}>
+          {item.description !== "" ? <p className={css.about}>{item.description}</p> : null}
+          {note !== null ? <p className={css.note}><span className={css.noteLabel}>{t.revisionComment}:</span> {note}</p> : null}
+          {item.state === "revision_requested" && revisionDue !== null ? <p className={css.about}>{`${t.revisionDue} ${revisionDue}`}</p> : null}
+        </div>
+      ) : null}
+      <div id={panel} className={css.files} hidden={!open}>
+        {open ? <StageVersions milestoneId={item.id} stage={item.title} level={4} /> : null}
+      </div>
     </li>
   );
 }
@@ -123,18 +137,15 @@ export function useCourseStages({ here, read = readCourseStages, submit }: { her
 
 /** The stages of one work, inside its card: one line each, the versions of the stage under it. */
 export function WorkStages({ work, stages }: { work: StageWork; stages: CourseStagesRead }) {
-  // The current step is the first one not approved; the track is drawn full up to it.
-  const n = work.milestones.length;
+  // The current stage is the first one not approved.
   const first = work.milestones.findIndex((m) => m.state !== "approved");
-  const at = first === -1 ? n - 1 : first;
-  const track = { "--n": n, "--done": n < 2 ? 0 : (first === -1 ? n - 1 : first) / (n - 1) } as CSSProperties;
   return (
     <WorkVersions documentId={work.workId} student onSessionEnd={stages.versionsSessionEnded}>
-      <ul aria-label={t.workLabel(work.title)} className={css.track} style={track}>
+      <ol aria-label={t.workLabel(work.title)} className={css.track}>
         {work.milestones.map((item, i) => (
-          <Stage key={item.id} item={item} current={first !== -1 && i === at} busy={stages.busyId === item.id} onSubmit={(id) => stages.send(work.workId, id)} />
+          <Stage key={item.id} item={item} index={i} current={i === first} busy={stages.busyId === item.id} onSubmit={(id) => stages.send(work.workId, id)} />
         ))}
-      </ul>
+      </ol>
     </WorkVersions>
   );
 }

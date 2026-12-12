@@ -105,7 +105,25 @@ describe("course stages under the work's card", () => {
   it("no stages adds nothing under the cards and no alert", async () => {
     const host = await mount(async () => ({ kind: "empty" }));
     expect(host.querySelector("[role=alert]")).toBeNull();
-    expect(host.querySelector("ul")).toBeNull();
+    expect(host.querySelector("ul, ol")).toBeNull();
+  });
+
+  it("every stage has the files button first and the submit slot after it, in the same order (DIZ-POPIS-RADOVI)", async () => {
+    const host = await mount(async () => VIEW());
+    const rows = [...host.querySelectorAll<HTMLElement>("[data-testid^=course-stage-]")];
+    expect(rows.length).toBeGreaterThan(1);
+    for (const row of rows) {
+      const files = row.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+      expect(files.getAttribute("aria-expanded")).toBe("false");
+      expect(files.parentElement!.firstElementChild).toBe(files);
+      expect(files.nextElementSibling).not.toBeNull();
+      const panel = document.getElementById(files.getAttribute("aria-controls")!)!;
+      expect(panel.hidden).toBe(true);
+    }
+    const first = rows[0]!.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+    act(() => first.click());
+    expect(first.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(first.getAttribute("aria-controls")!)!.hidden).toBe(false);
   });
 
   it("axe (WCAG A and AA) finds nothing", async () => {

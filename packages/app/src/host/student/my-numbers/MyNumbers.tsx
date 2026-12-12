@@ -36,14 +36,15 @@ export function useMyNumbers(here: string): MyNumbersRead {
 /** The figures of one work, inside its card (DIZ-POPIS-RADOVI): the card already says the deadline and the stages. */
 export function NumbersStrip({ n }: { n: WorkNumbers }) {
   return (
-    <dl className={css.figures} aria-label={t.title} title={t.lead}>
-      <div title={t.versions}>
-        <dt><span className="visually-hidden">{t.versions}</span><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M4.5 2.5h5l2.5 2.5v6.5h-7.5zM6.5 13.5h7v-7" /></svg></dt>
-        <dd>{n.versions === null ? t.notAvailable : n.versions.more ? t.versionsMore(n.versions.count) : String(n.versions.count)}</dd>
+    <dl className={css.figures} aria-label={t.title}>
+      {/* DIZ-POPIS-RADOVI (Daniel 12. 12., "šta to znači"): a number always comes with its unit, never alone or with an icon. */}
+      <div>
+        <dt className="visually-hidden">{t.versions}</dt>
+        <dd>{n.versions === null ? t.notAvailable : <><strong>{n.versions.more ? t.versionsMore(n.versions.count) : n.versions.count}</strong> {t.versionsUnit(n.versions.count, n.versions.more)}</>}</dd>
       </div>
-      <div title={t.days}>
-        <dt><span className="visually-hidden">{t.days}</span><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2.5v3M10.5 2.5v3" /></svg></dt>
-        <dd>{n.days === null ? t.notAvailable : n.days.more ? t.daysMore(n.days.count) : String(n.days.count)}</dd>
+      <div>
+        <dt className="visually-hidden">{t.days}</dt>
+        <dd>{n.days === null ? t.notAvailable : <><strong>{n.days.more ? t.daysMore(n.days.count) : n.days.count}</strong> {t.daysUnit(n.days.count, n.days.more)}</>}</dd>
       </div>
     </dl>
   );

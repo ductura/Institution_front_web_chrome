@@ -15,86 +15,78 @@
  * 4. One divider: every block of the foot and every stage starts with the same hairline and the same space above.
  * 5. Dates are written as the card's own deadline; the state is a plain word, as on the card.
  */
+
+/* The figures: a number in the display face and its unit right after it, on one line. */
 .figures {
-  display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6, 32px); margin: var(--space-3) 0 0;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-5, 24px); margin: var(--space-3) 0 0;
   padding-block-start: var(--space-3); border-block-start: 1px solid var(--rule-2);
 }
-.figures > div { display: flex; flex-direction: row; align-items: center; gap: var(--space-2); min-width: 0; }
-.figures dt { display: grid; color: var(--ink-3); }
-.figures dt, .stage > section > :is(h4, h5) {
-  margin: 0; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 500; line-height: 1.4; letter-spacing: 0.02em;
+.figures > div { min-width: 0; }
+.figures dd { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); line-height: 1.4; }
+.figures strong {
+  margin-inline-end: 2px; color: var(--ink); font: 500 var(--fs-title)/1 var(--ff-display); font-variant-numeric: tabular-nums;
 }
-.figures dd { margin: 0; color: var(--ink); font: 500 var(--fs-title)/1.15 var(--ff-display); font-variant-numeric: tabular-nums; }
 
 /*
- * The stages as one track: a step per stage, evenly spaced, joined by a line that is drawn full up to the current step.
- * The mark's shape says the state; the line says how far the work has come. Narrow screens turn the track upright.
+ * The stages: one row each, the same slots in the same order (Daniel 12. 12.). Mark, title with day and state, then the
+ * files and "Predaj etapu" on the card's right edge. An empty slot keeps its room, so the icon and the button never move.
+ * What only some stages have (a note, a revision deadline, the opened files) sits under the row.
  */
 .track {
-  --mark: 22px;
-  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: var(--space-3);
-  margin: var(--space-4) 0 0; padding: var(--space-4) 0 0; border-block-start: 1px solid var(--rule-2); list-style: none;
+  --mark: 32px; --submit: 12.5rem;
+  display: grid; margin: var(--space-3) 0 0; padding: 0; list-style: none;
 }
-.track::before, .track::after {
-  content: ""; position: absolute; inset-block-start: calc(var(--space-4) + var(--mark) / 2 - 1px); block-size: 2px;
-  inset-inline-start: calc(50% / var(--n)); border-radius: 1px;
-}
-.track::before { inline-size: calc(100% - 100% / var(--n)); background: var(--rule-2); }
-.track::after { inline-size: calc((100% - 100% / var(--n)) * var(--done)); background: var(--ink); }
 .step {
-  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: var(--space-1);
-  min-width: 0; text-align: center;
+  display: grid; grid-template-columns: var(--mark) minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: var(--space-2);
+  align-items: center; padding-block: var(--space-3); border-block-start: 1px solid var(--rule-2);
 }
-.step > h3 { margin: var(--space-1) 0 0; font: 500 var(--fs-ui)/1.3 var(--ff-display); color: var(--ink); overflow-wrap: anywhere; }
+.head { grid-column: 2; display: grid; gap: 2px; min-width: 0; }
+.head > h3 { margin: 0; font: 500 var(--fs-ui)/1.3 var(--ff-display); color: var(--ink); overflow-wrap: anywhere; }
 .step p { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; }
-.step > .day { color: var(--ink-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-.step > .word { color: var(--ink); font-weight: 500; }
-.step > .about { color: var(--ink-3); font-size: var(--fs-xs); }
-.step > .note { max-inline-size: 28ch; }
-.step > button { margin-block-start: var(--space-1); }
-.step:not([data-current], [data-state="revision_requested"]) > h3 { color: var(--ink-2); font-weight: 400; }
+.head > .meta { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); color: var(--ink-3); font-size: var(--fs-xs); }
+.meta > .day { min-inline-size: 3.5em; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.meta > .word { color: var(--ink-2); }
+.step[data-state="revision_requested"] .word, .step[data-current] .word { color: var(--ink); font-weight: 500; }
+.step[data-state="approved"] > .head > h3 { color: var(--ink-2); }
 
-/* The mark: empty, half, full with a tick, or a broken ring. The current step is larger and haloed. */
+/* The mark: the stage's number while it waits for the student; an hourglass with the teacher, a turn when returned, a tick when approved. */
 .mark {
-  box-sizing: border-box; inline-size: var(--mark); block-size: var(--mark); border-radius: 50%;
-  border: 2px solid var(--ink-3); background: var(--card); display: grid; place-items: center;
+  grid-column: 1; grid-row: 1; box-sizing: border-box; display: grid; place-items: center;
+  inline-size: var(--mark); block-size: var(--mark); border: 1px solid var(--rule); border-radius: var(--radius-control);
+  color: var(--ink-2); font: 500 var(--fs-sm)/1 var(--ff-display); font-variant-numeric: tabular-nums;
 }
-.step[data-state="submitted"] > .mark { border-color: var(--ink); background: linear-gradient(90deg, var(--ink) 50%, var(--card) 50%); }
-.step[data-state="approved"] > .mark { border-color: var(--ink); background: var(--ink); }
-.step[data-state="approved"] > .mark::after {
-  content: ""; inline-size: 5px; block-size: 9px; margin-block-start: -2px; transform: rotate(45deg);
-  border: solid var(--card); border-width: 0 2px 2px 0;
-}
-.step[data-state="revision_requested"] > .mark { border: 2px dashed var(--ink); }
-.step[data-state="revision_requested"] > .mark::after { content: ""; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ink); }
-.step[data-current] > .mark { box-shadow: 0 0 0 5px var(--card), 0 0 0 6px var(--ink-3); }
+.mark > svg { inline-size: 16px; block-size: 16px; }
+.step[data-current] > .mark { border-color: var(--ink); color: var(--ink); }
+.step[data-state="revision_requested"] > .mark { border: 1.5px solid var(--ink); color: var(--ink); }
+.step[data-state="approved"] > .mark { border-color: var(--ink); background: var(--ink); color: var(--card); }
 
-/* The versions of a stage fold: a quiet line under the step. */
-.files { inline-size: 100%; margin-block-start: var(--space-1); }
-.files > summary {
-  display: grid; place-items: center; inline-size: 28px; block-size: 28px; margin-inline: auto; cursor: pointer;
-  color: var(--ink-3); border-radius: var(--radius-control); list-style: none;
+/* The slots: the files first, then the submit button of a fixed width, in every stage. */
+.actions { grid-column: 3; grid-row: 1; display: flex; align-items: center; gap: var(--space-2); }
+.filesButton {
+  display: grid; place-items: center; inline-size: var(--target); block-size: var(--target); padding: 0;
+  border: 1px solid var(--rule); border-radius: var(--radius-control); background: transparent; color: var(--ink-2); cursor: pointer;
 }
-.files > summary::-webkit-details-marker { display: none; }
-.files > summary:hover, .files[open] > summary { color: var(--ink); background: var(--rule-2); }
-.files > summary > svg, .figures svg { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.files[open] > summary { margin-block-end: var(--space-2); }
-.files > section { display: grid; gap: var(--space-1); justify-items: center; text-align: center; }
+.filesButton:hover, .filesButton[aria-expanded="true"] { color: var(--ink); border-color: var(--ink-3); background: var(--rule-2); }
+.filesButton:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
+.submitSlot { display: flex; inline-size: var(--submit); }
+.submitSlot > button { inline-size: 100%; }
+
+/* Under the row, in the title's column: the note, the revision deadline and the opened files. */
+.extra { grid-column: 2 / -1; display: grid; gap: var(--space-1); }
+.extra > .about { color: var(--ink-3); font-size: var(--fs-xs); }
+.extra > .note { color: var(--ink); }
+.noteLabel { color: var(--ink-3); }
+.files { grid-column: 2 / -1; }
+.files[hidden] { display: none; }
+.files > section { display: grid; gap: var(--space-1); }
 .files > section > :is(h4, h5) { margin: 0; color: var(--ink-3); font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0.02em; }
 .files > section > ul { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
 
+/* Narrow: the slots move under the title, still the files first and the button after, the same in every stage. */
 @media (max-width: 640px) {
-  .track { grid-auto-flow: row; grid-auto-columns: auto; row-gap: var(--space-4); }
-  .track::before, .track::after {
-    inset-inline-start: calc(var(--mark) / 2 - 1px); inset-block-start: calc(var(--space-4) + var(--mark) / 2);
-    inline-size: 2px; block-size: calc(100% - var(--space-4) - var(--mark));
-  }
-  .track::after { block-size: calc((100% - var(--space-4) - var(--mark)) * var(--done)); }
-  .step { align-items: flex-start; text-align: start; padding-inline-start: calc(var(--mark) + var(--space-3)); }
-  .step > .mark { position: absolute; inset-inline-start: 0; inset-block-start: 0; }
-  .step > h3 { margin: 0; }
-  .files > summary { margin-inline: 0; }
-  .files > section { justify-items: start; text-align: start; }
+  .step { grid-template-columns: var(--mark) minmax(0, 1fr); }
+  .actions { grid-column: 2; grid-row: 2; }
+  .submitSlot { inline-size: auto; flex: 1; max-inline-size: var(--submit); }
 }
 
 .notice { margin: 0; color: var(--ink-2); }
