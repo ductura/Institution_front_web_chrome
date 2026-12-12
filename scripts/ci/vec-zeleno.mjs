@@ -10,18 +10,21 @@
 // artifact named `stablo-<tree>`. The name is only an index; nothing inside
 // the artifact is believed (any job of that run could have written it).
 // What the run tested comes from GitHub's own record of the run, never from
-// the marker: a later pull request run with the same tree trusts a run only if
+// the marker or from the run's jobs. ci.yml calls sistem.yml as a local
+// reusable workflow, so GitHub records in run.referenced_workflows the commit
+// it loaded the workflow from: the merge commit refs/pull/<n>/merge the run
+// started on (also when the job sistem is then skipped). A later pull request
+// run with the same tree trusts a run only if
 //   - it is another run of .github/workflows/ci.yml, on a pull_request from
 //     this repository (no fork, no other workflow);
-//   - GitHub lists, for that run, a pull request of this repository into
-//     main whose head is the run's head (run.pull_requests: base and head
-//     as they were when the run started, not as the pull request is now);
-//   - that base is a commit of main (an ancestor of origin/main);
-//   - `git merge-tree` of that base and the run's head gives this very tree.
-// GitHub ran that run on the merge commit of exactly that base and head, so
-// its workflow and every script it ran are the ones in this tree: a lie in
-// that run is in the code under review here. A base or head the marker names
-// plays no part, so no one can pick a base that merges to another tree.
+//   - GitHub recorded exactly one merge commit for it: sistem.yml of this
+//     repository loaded from refs/pull/<n>/merge, n a pull request of this
+//     repository into main that GitHub lists for the run;
+//   - that merge commit's second parent is the run's head (run.head_sha), its
+//     first parent is a commit of main, and its tree is this very tree.
+// The run's workflow and every script it ran are then the ones in this tree:
+// a lie in that run is in the code under review here. No base or head that a
+// marker names plays a part (ductura/sigurnosni-nalazi#96).
 // A job group (test, ui, app, sistem) counts as green only when it ran in
 // that run and the newest attempt of every one of its jobs (all shards)
 // succeeded (a partial re-run lists only what it re-ran, so all attempts are read);
@@ -80,13 +83,17 @@ export function clientGreen(jobs) {
   );
 }
 
+/** The reusable workflow whose recorded commit is the merge commit a ci.yml run started on. */
+export const REFERENCED = ".github/workflows/sistem.yml";
+
 /**
  * Why GitHub's record of `run` does not prove that it tested `tree` ("" when
- * it does). Only the API's run is read: its head, and the base of a pull
- * request it lists. `onMain(sha)` says whether a commit is on main,
- * `mergeTree(base, head)` gives the tree of their merge ("" on failure).
+ * it does). Only the API's run is read: its head, the pull requests it lists
+ * and the merge commit it loaded sistem.yml from. `commit(sha)` gives that
+ * commit's { tree, parents } (null when it cannot be read), `onMain(sha)`
+ * whether a commit is on main.
  */
-export function distrust(run, { repo, runId, tree, mergeTree, onMain }) {
+export function distrust(run, { repo, runId, tree, commit, onMain }) {
   if (String(run?.id) === String(runId)) return "this run";
   if (run?.path !== WORKFLOW) return `workflow ${run?.path}`;
   if (run.event !== "pull_request") return `event ${run.event}`;
@@ -94,21 +101,25 @@ export function distrust(run, { repo, runId, tree, mergeTree, onMain }) {
   if (!SHA.test(tree ?? "")) return "no tree";
   const head = run.head_sha ?? "";
   if (!SHA.test(head)) return "no head";
-  const prs = (Array.isArray(run.pull_requests) ? run.pull_requests : []).filter(
-    (pr) =>
-      pr?.head?.sha === head &&
-      pr.base?.ref === BASE_BRANCH &&
-      String(pr.base?.repo?.url ?? "").endsWith(`/repos/${repo}`) &&
-      SHA.test(pr.base?.sha ?? ""),
-  );
-  if (!prs.length) return `no pull request into ${BASE_BRANCH} of this repository with the run's head`;
-  // Two pull requests with the same head and different bases: which merge the
-  // run tested is not on record, so it proves nothing.
-  const bases = [...new Set(prs.map((pr) => pr.base.sha))];
-  if (bases.length !== 1) return "pull requests with the run's head have different bases";
-  const [base] = bases;
-  if (!onMain(base)) return `base is not on ${BASE_BRANCH}`;
-  if (mergeTree(base, head) !== tree) return "base and head merge to another tree";
+  const ours = (r) => String(r?.repo?.url ?? "").endsWith(`/repos/${repo}`);
+  const numbers = (Array.isArray(run.pull_requests) ? run.pull_requests : [])
+    .filter((pr) => Number.isInteger(pr?.number) && pr.base?.ref === BASE_BRANCH && ours(pr.base) && ours(pr.head))
+    .map((pr) => pr.number);
+  if (!numbers.length) return `no pull request into ${BASE_BRANCH} of this repository`;
+  const merges = [
+    ...new Set(
+      (Array.isArray(run.referenced_workflows) ? run.referenced_workflows : [])
+        .filter((w) => SHA.test(w?.sha ?? "") && w.path === `${repo}/${REFERENCED}@${w.sha}` && numbers.some((n) => w.ref === `refs/pull/${n}/merge`))
+        .map((w) => w.sha),
+    ),
+  ];
+  // None or several recorded merge commits: which one the run tested is not on record.
+  if (merges.length !== 1) return `${merges.length} recorded merge commits`;
+  const c = commit(merges[0]);
+  if (!c || !Array.isArray(c.parents)) return "merge commit not read";
+  if (c.parents.length !== 2 || c.parents[1] !== head) return "merge commit is not of the run's head";
+  if (!onMain(c.parents[0])) return `merge base side is not on ${BASE_BRANCH}`;
+  if (c.tree !== tree) return "merge commit has another tree";
   return "";
 }
 
@@ -142,13 +153,15 @@ function gitFetch(...refspecs) {
   run("git", ["fetch", "--quiet", "--no-tags", "--filter=tree:0", ...(shallow ? ["--unshallow"] : []), "origin", ...refspecs]);
 }
 
-/** The tree of merging `base` and `head`, fetched with their whole history (commits only); "" when it fails. */
-export function gitMergeTree(base, head) {
+/** The tree and parents of commit `sha`, fetched from origin (commit objects only); null when it fails. */
+export function gitCommit(sha) {
   try {
-    gitFetch(base, head);
-    return git("merge-tree", "--write-tree", base, head).split("\n")[0];
+    if (!SHA.test(sha)) return null;
+    gitFetch(sha);
+    const [tree, ...parents] = git("log", "-1", "--format=%T %P", sha).split(" ");
+    return SHA.test(tree) && parents.every((p) => SHA.test(p)) ? { tree, parents } : null;
   } catch {
-    return "";
+    return null;
   }
 }
 
@@ -190,14 +203,14 @@ export function githubApi(repo) {
 }
 
 /** Trusted runs with a marker of `tree`: [{ run, jobs }]; `log` hears why one is not trusted. */
-export function trustedRuns(tree, { github, repo, runId, mergeTree, onMain, log }) {
+export function trustedRuns(tree, { github, repo, runId, commit, onMain, log }) {
   const ids = [...new Set(github.markers(tree).filter((a) => !a.expired).map((a) => a.workflow_run?.id).filter(Boolean))];
   const out = [];
   for (const id of ids) {
     if (String(id) === String(runId)) continue;
     try {
       const r = github.run(id);
-      const why = distrust(r, { repo, runId, tree, mergeTree, onMain });
+      const why = distrust(r, { repo, runId, tree, commit, onMain });
       if (why) log(`run ${id}: not trusted (${why})`);
       else out.push({ run: r, jobs: github.jobs(id) });
     } catch (e) {
@@ -218,7 +231,7 @@ function main(env) {
         github: githubApi(env.REPO),
         repo: env.REPO,
         runId: env.RUN_ID,
-        mergeTree: gitMergeTree,
+        commit: gitCommit,
         onMain: gitOnMain,
         log: (m) => console.error(`vec-zeleno: ${m}`),
       });
@@ -227,7 +240,7 @@ function main(env) {
       console.error(`::warning::vec-zeleno: no lookup, every job the paths need runs (${e.message.split("\n")[0]})`);
     }
     // The marker of this run: its name is the index a later run looks up; the
-    // content (the merge commit's parents and what `changes` said) is only
+    // content (the merge commit, its parents and what `changes` said) is only
     // for people reading it, a later run believes none of it.
     const [base, head] = [1, 2].map((n) => {
       try {
@@ -237,7 +250,7 @@ function main(env) {
       }
     });
     if (env.MARKER && SHA.test(base) && SHA.test(head)) {
-      writeFileSync(env.MARKER, `${JSON.stringify({ tree, base, head, outputs: result.outputs })}\n`);
+      writeFileSync(env.MARKER, `${JSON.stringify({ tree, merge: git("rev-parse", "HEAD"), base, head, outputs: result.outputs })}\n`);
     }
   }
   for (const n of result.notes) console.error(`vec-zeleno: ${n}`);

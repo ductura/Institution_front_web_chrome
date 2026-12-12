@@ -124,9 +124,10 @@ jobs:
       # train (vlak/*) mostly has the tree its pull request's last run had, and
       # ran every job a second time (web#1959 and train web#1995, ~11 min each,
       # one tree). The marker artifact is only an index: a run is trusted when
-      # GitHub's own record of it (its head and the base of its pull request
-      # into main, as at its start) merges to this tree and that base is on
-      # main; nothing inside the marker is believed. A group counts only when
+      # GitHub's own record of it (the merge commit it loaded sistem.yml from,
+      # refs/pull/<n>/merge) has this tree, the run's head as second parent
+      # and a commit of main as first; nothing inside the marker is believed
+      # (the job sistem below must stay a local call). A group counts only when
       # all its jobs succeeded there. Only off, never on; the system pass is
       # never off on a train (WEB-CI-BRZINA (2)); a push, a schedule and a run
       # by hand keep the paths. Every error keeps the paths too (the safe
