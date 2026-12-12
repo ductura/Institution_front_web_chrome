@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addDeleted,
   entriesReaching,
   cssImportsOf,
   estimate,
@@ -260,4 +261,38 @@ test('a changed runtime asset selects the specs that fetch it or name its file',
   const none = run('packages/app/public/favicon.svg');
   assert.deepEqual(none.specs, []);
   assert.deepEqual(none.loose, ['packages/app/public/favicon.svg']);
+});
+
+test('a deleted page still selects the specs that open its route; a deleted nested layout its routes', () => {
+  const gone = P('student/moji-radovi/');
+  const layout = 'packages/app/app/(host)/nastavnik/layout.tsx';
+  const all = new Map(pages);
+  const reach = new Map();
+  addDeleted([gone, layout, 'packages/app/src/old.ts', 'packages/app/app/(host)/student/moji-radovi/Card.tsx'], all, reach);
+  assert.deepEqual(all.get(gone), ['student', 'moji-radovi']);
+  assert.deepEqual([...reach.keys()].sort(), [layout, gone].sort());
+  const opened = new Map([
+    ['packages/app/e2e/student-other.spec.ts', ['/student/moji-radovi']],
+    ['packages/app/e2e/nastavnik.spec.ts', ['/nastavnik/rad/novi']],
+    ['packages/app/e2e/ostalo.spec.ts', ['/kontakt']],
+  ]);
+  const run = (f) => select({ changed: [f], reach, pages: all, specs: opened, screens });
+  assert.deepEqual(run(gone).byRoute, ['packages/app/e2e/student-other.spec.ts']);
+  assert.deepEqual(run(gone).loose, []);
+  assert.deepEqual(run(layout).byRoute, ['packages/app/e2e/nastavnik.spec.ts']);
+});
+
+test('a workspace package manifest or tsconfig touches every page', () => {
+  for (const f of ['packages/ui/package.json', 'packages/ui/tsconfig.json', 'packages/editor-core/tsconfig.build.json', 'tsconfig.base.json']) {
+    const sel = select({ changed: [f], reach: new Map(), pages, specs, screens });
+    assert.deepEqual(sel.every, [f], f);
+  }
+  const src = select({ changed: ['packages/ui/src/package.json'], reach: new Map(), pages, specs, screens });
+  assert.deepEqual(src.every, []);
+});
+
+test('a template that starts with an origin keeps the path after it', () => {
+  const text = 'await page.goto(`${origin}/aplikacija/student/radni-prostor/${T1}`);\n'
+    + 'await page.goto(`${baseURL}/kontakt?x=1`);\nawait page.goto(baseURL + "/nastavnik");\nconst u = `${other}/ne`;';
+  assert.deepEqual(literalsOf(text).sort(), ['/kontakt', '/nastavnik', '/student/radni-prostor/\u0000'].sort());
 });

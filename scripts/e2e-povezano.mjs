@@ -51,8 +51,9 @@ const SCREENS_SPEC = "e2e/a11y/screens.spec.ts";
 const SCREENS_LIST = `${APP}e2e/a11y/screens.ts`;
 const PUBLIC = `${APP}public/`;
 const ADDRESSES = `${APP}src/host/addresses.ts`;
-// Changes that alter how every page is built, though no page imports them.
-const BUILD = /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.json|packages\/app\/(package\.json|tsconfig\.json|next\.config\.ts|playwright\.config\.ts|src\/rewrites\.ts))$/;
+// Changes that alter how every page is built, though no page imports them. A workspace package's manifest and
+// tsconfig count too: the app takes stylesheets through the UI package's exports and extends its tsconfig.
+const BUILD = /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[\w.-]*\.json|packages\/[^/]+\/(package\.json|tsconfig[\w.-]*\.json)|packages\/app\/(next\.config\.ts|playwright\.config\.ts|src\/rewrites\.ts))$/;
 const SPEC = /^packages\/app\/(e2e\/.*|tests\/mobile\/.*)\.spec\.ts$/;
 const CODE = /\.(m?[jt]sx?)$/;
 const STYLE = /\.css$/;
@@ -76,6 +77,8 @@ export function scopeOf(wrapper) {
 
 // A placeholder for ${...} inside a template literal: it may stand for any text of one segment.
 const ANY = "\u0000";
+// Names of an origin a spec puts before a path in a template.
+const ORIGIN = /^(origin|baseURL|baseUrl|BASE_URL)$/;
 
 /**
  * Source text with every ${...} of a template literal written as ANY, braces counted, so an interpolation with
@@ -95,9 +98,10 @@ export function withPlaceholders(text, consts = new Map()) {
       if (c === "\\") { emit(text.slice(i, i + 2)); i++; }
       else if (c === "`") { emit(c); stack.pop(); }
       else if (c === "$" && text[i + 1] === "{") {
-        // ${NAME} of a path constant of the file stands for its value, any other interpolation for ANY.
+        // ${NAME} of a path constant of the file stands for its value, an origin (${origin}/aplikacija/..., with
+        // origin from Playwright's baseURL) for nothing, so the path after it is read; any other interpolation for ANY.
         const name = /^\$\{\s*([A-Za-z_$][\w$]*)\s*\}/.exec(text.slice(i, i + 80))?.[1];
-        emit(name !== undefined && consts.has(name) ? consts.get(name) : ANY);
+        emit(name !== undefined && consts.has(name) ? consts.get(name) : name !== undefined && ORIGIN.test(name) ? "" : ANY);
         stack.push({ depth: 0 }); code++; i++;
       }
       else emit(c);
@@ -471,6 +475,26 @@ export function importGraph(entries) {
   return edges;
 }
 
+/**
+ * Pages and wrappers the branch deleted are in no walk of the working tree: they are put back into the page map
+ * (by their route) and reach themselves, so the specs that open the removed route still run.
+ */
+export function addDeleted(deleted, pages, reach) {
+  for (const f of deleted) {
+    if (!f.startsWith(APP_DIR) || !CODE.test(f)) continue;
+    const name = f.slice(f.lastIndexOf("/") + 1);
+    if (name === "page.tsx") pages.set(f, routeOf(f));
+    else if (!WRAPPERS.has(name)) continue;
+    reach.set(f, [f]);
+  }
+}
+
+/** Files the branch deleted against base, plus uncommitted deletions (only when head is HEAD). */
+function deletedFiles(base, head) {
+  const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 }).split("\n").filter(Boolean);
+  return [...new Set([...git("diff", "--name-only", "--diff-filter=D", `${base}...${head}`), ...(head !== "HEAD" ? [] : git("diff", "--name-only", "--diff-filter=D", "HEAD"))])].map(posix);
+}
+
 /** Changed files of the branch against base, plus uncommitted ones (only when head is HEAD). */
 function changedFiles(base, head) {
   const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 }).split("\n").filter(Boolean);
@@ -574,6 +598,7 @@ async function main(argv) {
     specs.set(s, sources.flatMap((t) => [...literalsOf(t), ...screenPathsOf(t, screens), ...publicFilesOf(t)]).flatMap((l) => movedLiterals(l, moves)));
   }
   const pages = new Map(pageFiles.map((p) => [p, routeOf(p)]));
+  addDeleted(deletedFiles(base, value("--do", "HEAD")), pages, reach);
   const sel = select({ changed, reach, pages, specs, screens, near: nearPages(changed, edges, pageFiles, hubs) });
 
   const timings = JSON.parse(readFileSync(join(ROOT, "scripts/ci/pw-shard-timings.json"), "utf8"));
