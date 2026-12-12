@@ -31,6 +31,7 @@ function Active({ metrics }: { metrics: UsageMetrics }) {
   ];
   return (
     <Card level={2} title={t.activeTitle}>
+      <p>{t.chartNote}</p>
       {ROLES.map((role) => (
         <TimeChart key={role} level={3} title={t.roles[role]} times={times}
           series={[{ id: role, label: t.roles[role], values: seriesOf(metrics, role) }]}

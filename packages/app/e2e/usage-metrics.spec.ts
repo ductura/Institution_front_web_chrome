@@ -37,7 +37,7 @@ test("the administrator sees source, as-of, rounding, threshold and role, with a
   await page.goto("/aplikacija/ustanova/koristenje-sustava");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Korištenje sustava");
   await expect(page.getByText("zaokruženi na višekratnike broja 5")).toBeVisible();
-  await expect(page.getByText("Skupine manje od 5 korisnika")).toBeVisible();
+  await expect(page.getByText("Skupine manje od 5 osoba")).toBeVisible();
   await expect(page.getByText("Administrator ustanove").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Tok obrade predanih radova" }).first()).toBeVisible();
   await expect(page.getByText("Nije ocjena nastavnika")).toBeVisible();
