@@ -12,9 +12,13 @@ Zadatak: Daniel 13. 12. 2026. („brutalnije”, t. 1). Na svakom vlaku sistemsk
    - `otvaranjeMs`: vrijeme od početka navigacije na rad do trenutka kad editor prikazuje cijeli dokument (98 % odlomaka ili njihovih zamjenskih okvira);
    - `unosP95Ms`: p95 kašnjenja od pritiska tipke do iscrtavanja, za 4 naleta od po 30 znakova (70 ms između tipki, stanka 900 ms) usred dokumenta;
    - samo za informaciju, bez praga: `unosP50Ms` i `obradaP95Ms` (Event Timing, obrada događaja tipke).
+   - `kalibracijaMs`: brzina runnera. Na praznoj stranici istog preglednika mjeri se stalni komad posla na glavnoj niti (sortiranje, dijeljenje teksta, izrada i raspored odlomaka), kao medijan pet krugova.
+   - `otvaranjeNormMs` i `unosP95NormMs`: otvaranje i p95 unosa preračunati na referentni runner, na kojem kalibracija traje 100 ms (`mjera × 100 / kalibracijaMs`). **Pragovi vrijede za ove dvije mjere.**
 4. Za svaku mjeru uzima se **medijan** triju ponavljanja. Šum se bilježi kao raspon triju vrijednosti podijeljen medijanom (`sum`). Sve to ide u `test-results/sistem/perf-budzet.json` (artifact `sistem`).
 
 Test sam provjerava samo da je mjerenje potpuno: dokument ima barem 93 % od 15 000 riječi, izmjereno je barem 90 % utipkanih znakova, a i tekst i tipkanje stižu na poslužitelj. Proračun provjerava sljedeći korak.
+
+Zašto preračun: prvih pet zelenih runova istog koda razlikovalo se oko 1,5 puta, ovisno o runneru (p95 unosa 29 do 47 ms, otvaranje 1,5 do 2,2 s). Šum unutar jednog runa bio je najviše 10 %. Uz sirove brojke prag „medijan + 20 %” srušio bi dva od tih pet zdravih runova. Mjerenje zapisuje i model CPU-a runnera (`runner.cpu`).
 
 ## Vrata
 
