@@ -115,6 +115,8 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole("link", { name: "Odlomak 1 ([izvor])" })).toBeVisible();
       await expect(page.getByRole("link", { name: "2. Izmišljena analiza, odlomak 1 ([?])" })).toBeVisible();
       // WEB-V17-FORMAT-CHECK: the form check is real now; the invented text is below the invented 100-word minimum.
+      // WEB-PREDAJA-SAZETO: the form check is one card; its list opens under it.
+      await openWorkFolds(page, ["Pravila oblika"]);
       await expect(page.getByText(/Broj riječi: odstupa\. \d+ riječi, najmanje 100\./)).toBeVisible();
       await expect(page.getByText("Savjetodavno: provjera oblika ne zaustavlja predaju.")).toBeVisible();
       // WEB-PREDAJA-SAZETO: the pastes are one line with their count; the list and its note open under it.
