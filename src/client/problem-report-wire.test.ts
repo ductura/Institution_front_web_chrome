@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createApi } from "./api.ts";
+import { createApi } from "./api";
 
 /**
  * "Prijavi problem" and the list for the administrator: both routes are in the
