@@ -1366,51 +1366,139 @@
   margin: 4px 0 0;
 }
 
+/* The window is the prototype's page: top bar, the stage with the sheet and "Tijek pisanja", the deck. The default frame is the
+   dark "Grafit"; its colours are custom properties of the window only, so a light frame is a second set of values. */
 .pop {
+  --rp-bg: #222321;
+  --rp-bar: #252624;
+  --rp-surface: #2b2c29;
+  --rp-raised: #333430;
+  --rp-hover: #383935;
+  --rp-border: #ffffff20;
+  --rp-weak: #ffffff13;
+  --rp-dim: #bcbcb4;
+  --rp-ink: #f8f7f1;
+  --rp-mid: #e1e0da;
+  --rp-accent: #d9b979;
+  --rp-line: #5e6059;
+  --rp-paper: #fcfbf7;
+  --rp-play1: #eacd90;
+  --rp-play2: #ccac6e;
+  --rp-playInk: #252620;
+  --rp-r: 8px;
+  --rp-stage: 1216px;
+  --rp-gutter: clamp(24px, 4vw, 82px);
+  --rp-gap: clamp(30px, 3.8vw, 60px);
+  --rp-aside: clamp(320px, 26vw, 360px);
+  --rp-serif: "Ductura Display", Georgia, serif;
+  --rp-book: "Ductura Literata", Georgia, serif;
+  --rp-mono: "Ductura Mono", ui-monospace, monospace;
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(min(12rem, 40dvh), 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
   /* On a short window (a laptop at 200 % zoom) the head and an opened mark card can be taller than the window: the
      sheet keeps a readable height and the window itself scrolls, so the card's end is never cut off. */
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 max(16px, calc((100vw - 1100px) / 2)) 16px;
-  background: var(--rp-ground);
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--rp-surface) 70%, var(--rp-bg)), var(--rp-bg) 60%);
+  color: var(--rp-ink);
+  font-family: var(--rp-ui);
 }
 
-/* While the window has room, the sheet's region is the only thing that scrolls; the head stays on top and the bar at
+/* While the window has room, the sheet's region is the only thing that scrolls; the top bar stays on top and the deck at
    the bottom. */
 .pop .stage {
-  flex: 1;
-  min-height: min(12rem, 40dvh);
+  min-height: 0;
   overflow-y: auto;
-  padding: 8px 0 40px;
+  padding: 0 0 24px;
   scrollbar-width: thin;
 }
 
+/* The deck: the prototype's bar under the stage, full width, one line above it. */
 .pop .bar {
   position: relative;
   bottom: auto;
-  flex: none;
-  margin-top: 12px;
+  margin: 0;
+  padding: clamp(12px, 1.9vh, 23px) 0 max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rp-border);
+  border-radius: 0;
+  background: var(--rp-bar);
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--rp-ink);
 }
 
 .pop .barIn {
-  padding: 6px 22px 4px;
+  width: min(100% - 2 * var(--rp-gutter), var(--rp-stage));
+  margin: 0 auto;
+  padding: 10px 0 0;
 }
 
+/* The strip under the rail: totals and the key. */
 .pop .legend {
-  padding-bottom: 18px;
+  width: min(100% - 2 * var(--rp-gutter), var(--rp-stage));
+  margin: 0 auto;
+  padding: 8px 0 0;
+  color: var(--rp-dim);
+}
+
+/* The 56 px gold play button of the prototype. */
+.pop .play {
+  width: 56px;
+  height: 56px;
+  margin: 0 6px;
+  padding: 0 0 0 2px;
+  background: linear-gradient(180deg, var(--rp-play1), var(--rp-play2));
+  color: var(--rp-playInk);
+}
+
+.pop .play[aria-pressed="true"] {
+  padding-left: 0;
+}
+
+.pop .play:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--rp-play1), var(--rp-play2));
+  scale: 1.04;
+}
+
+@media (max-width: 1110px) {
+  .pop {
+    --rp-aside: 305px;
+    --rp-gutter: 26px;
+    --rp-gap: 26px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pop .play {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+@media (max-width: 620px) {
+  .pop {
+    --rp-gutter: 14px;
+  }
+
+  .pop .play {
+    width: 46px;
+    height: 46px;
+  }
 }
 
 /* A phone held sideways: the window does not scroll; the sheet and the panel share what is left above the bar. */
 @media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
   .pop {
     overflow-y: hidden;
-    padding-bottom: 6px;
+    --rp-gutter: 12px;
+    --rp-gap: 12px;
+    --rp-aside: minmax(200px, 260px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   .pop .stage {
@@ -1419,11 +1507,16 @@
   }
 
   .pop .bar {
-    margin-top: 6px;
+    padding-top: 6px;
+  }
+
+  .pop .play {
+    width: 44px;
+    height: 44px;
   }
 
   .pop .legend {
-    padding-bottom: 6px;
+    padding-bottom: 0;
   }
 }
 
@@ -1507,7 +1600,32 @@
 
 /* The list of speeds opens in the bar's own dark, not as a white sheet. */
 .pop .speed {
+  height: 39px;
+  padding: 0 10px;
+  border: 1px solid var(--rp-border);
+  border-radius: 9px;
+  background: var(--rp-surface);
+  color: var(--rp-mid);
+  font-family: var(--rp-mono);
+  font-size: 0.84rem;
   color-scheme: dark;
+}
+
+.pop .speed:hover {
+  background: var(--rp-hover);
+}
+
+.pop .legendOpen {
+  border: 1px solid var(--rp-border);
+  border-radius: 9px;
+  background: var(--rp-surface);
+  color: var(--rp-mid);
+  font: 500 0.84rem/1 var(--rp-ui);
+}
+
+.pop .legendOpen:hover,
+.pop .legendOpen[aria-expanded="true"] {
+  background: var(--rp-hover);
 }
 
 .pop .speed option {
@@ -1574,25 +1692,3 @@
   display: none;
 }
 
-.popHead {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex: none;
-  padding: 14px 0;
-  background: var(--rp-ground);
-  font-family: var(--rp-ui);
-}
-
-/* On a narrow screen the head wraps instead of pushing "Zatvori" off the edge. */
-@media (max-width: 560px) {
-  .popHead {
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    padding: 10px 0;
-  }
-}

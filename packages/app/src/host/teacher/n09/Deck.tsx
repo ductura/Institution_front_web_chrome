@@ -31,7 +31,8 @@ export function Deck(p: DeckProps) {
       <div className={deck.controls}>
         <div className={deck.left}>
           <span className={deck.chip} title={p.scope}>{p.scope}</span>
-          <span className={deck.count}>{m.changeOf(p.n, p.total)}</span>
+          {/* Reads "Promjena N / total" (m.changeOf); the word goes first so the narrow deck can drop it. */}
+          <span className={deck.count}><span className={deck.label}>{m.changeWord}{" "}</span><b>{p.n}</b>{" / "}{p.total}</span>
         </div>
         <div className={deck.transport} role="group" aria-label={m.transportLabel}>
           <button type="button" className={deck.step} aria-label={m.first} title={m.first} disabled={p.noSteps || p.atFirst} onClick={p.onFirst}>

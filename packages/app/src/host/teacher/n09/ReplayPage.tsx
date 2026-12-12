@@ -32,6 +32,7 @@ import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
 import { Rail } from "./Rail";
 import { Panel } from "./Panel";
+import { TopBar } from "./TopBar";
 import { PAUSE_PATH, PLAY_PATH } from "./icons";
 import panelStyles from "./Panel.module.css";
 import { markFacts } from "./summary";
@@ -398,6 +399,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
   const theme = useSheetTheme();
+  // "Samo tekst": a stub for now (hides the side panel); the other tools of the top bar are wired by later steps.
+  const [textOnly, setTextOnly] = useState(false);
   const themeSwitch = (
     <SegmentedControl slide label={sw.sheetTheme} value={theme}
       options={[{ value: "dark", label: sw.sheetThemeDark }, { value: "light", label: sw.sheetThemeLight }]}
@@ -566,7 +569,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
           {m.popOpen}
         </button>
       </section>
-      <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle}
+      <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-text-only={textOnly ? "on" : undefined}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
           // While the key is open its keys are its own: Home, End and the arrows scroll it and never move the replay behind it.
@@ -575,11 +578,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
           // Escape closes the key first, and only then the window.
           if (legendOpen) { setLegendOpen(false); legendRef.current?.focus(); } else closePop();
         }}>
-        <div className={styles.popHead}>
-          <span className={styles.sideTitle}>{m.popTitle}</span>
-          {themeSwitch}
-          <button ref={closeRef} type="button" className="btn secondary" onClick={closePop}>{m.popClose}</button>
-        </div>
+        <TopBar theme={themeSwitch} closeRef={closeRef} onClose={closePop} textOnly={textOnly}
+          onTextOnly={() => setTextOnly((v) => !v)} />
       <div className={panelStyles.main}>
       <Stage stageRef={stageRef}>
           <Text nodes={nodes} touched={new Set(n > 0 && !held ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}

@@ -19,10 +19,24 @@ import stageStyles from "./Stage.module.css";
 const t = messagesHr.replay;
 
 /** The scrolling region the sheet stands in; the page follows the writing inside it. */
-export function Stage({ stageRef, children }: { stageRef: Ref<HTMLDivElement>; children: ReactNode }) {
+export function Stage({ stageRef, folio, children }: {
+  stageRef: Ref<HTMLDivElement>;
+  /** The folio line above the sheet, "kind ── title"; shown only when the work's data is there. */
+  folio?: { kind: string; title: string } | null; children: ReactNode;
+}) {
   return (
     <div className={`${styles.stage} ${stageStyles.stage}`} ref={stageRef}>
-      <div className={styles.sheetCol}>{children}</div>
+      <div className={styles.sheetCol}>
+        {folio != null && (
+          <p className={stageStyles.folio}>
+            <span>{folio.kind}</span>
+            <span className={stageStyles.rule} aria-hidden="true" />
+            <span className={stageStyles.folioTitle}>{folio.title}</span>
+          </p>
+        )}
+        {/* Two sheets lie under the one shown, as in the prototype. */}
+        <div className={stageStyles.pagewrap}>{children}</div>
+      </div>
     </div>
   );
 }
