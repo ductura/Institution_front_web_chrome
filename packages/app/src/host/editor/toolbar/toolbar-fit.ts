@@ -12,8 +12,9 @@ export const FIT_WEIGHT: Readonly<Record<string, number>> = {
 };
 
 /**
- * ED-TRAKA-GORE (Daniel 12. 12.): in the one top bar the editing group stays (Poništi, Ponovi, Odlomak, B, I, marker,
- * lists, Umetni, Navod, Komentar) and everything else goes to "Više" first; a tool not named here folds before all of them.
+ * ED-TRAKA-GORE (Daniel 12. 12.): the one top bar is always one row. Everything else goes to "Više" first; the editing
+ * group (Poništi, Ponovi, B, I, marker, lists, Umetni, Navod, Komentar) folds last, only where the width leaves no room.
+ * A tool not named here folds before all of them.
  */
 export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
   "row:cite": 90, "row:comment": 85, bold: 80, italic: 79, undo: 78, redo: 77, "row:insert": 70,
@@ -23,18 +24,6 @@ export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
   "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 15,
 };
 const BAR_DEFAULT_WEIGHT = 10;
-/** From this weight on a tool belongs to the one bar's editing group: it is not folded while the bar can take a second row. */
-const BAR_REQUIRED_WEIGHT = 64;
-/** Up to this width the one bar is already in rows of its own (the deadline on its own row, the tools below). */
-const BAR_ROWS_WIDTH = 640;
-
-/**
- * Whether the one top bar takes a second row instead of folding `next` into Više: the editing group stays whole on a
- * wider screen (ED-TRAKA-GORE, "a second row is allowed when the bar doesn't fit").
- */
-export function wrapsInsteadOfFolding(next: string, inBar: boolean, viewportWidth: number): boolean {
-  return inBar && viewportWidth > BAR_ROWS_WIDTH && (BAR_FIT_WEIGHT[next] ?? BAR_DEFAULT_WEIGHT) >= BAR_REQUIRED_WEIGHT;
-}
 
 /** The row's own tools that can fold: the buttons and menus after the formatting tools, and the counters. */
 export const ROW_TOOLS = ":scope > [data-tool], :scope > [data-counters] > [data-counter], :scope > [data-counters] > [data-tool]";

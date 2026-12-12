@@ -53,29 +53,51 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await hiddenFocus(page)).toEqual([]);
   });
 
-  // ED-TRAKA-GORE (Daniel 12. 12.): one top bar. The editing group (Poništi … Umetni, Navod, Komentar) is never folded at
-  // these widths: it stays whole, in its order, on one line (the bar takes a second row instead); every other tool of the
-  // row is either on the bar or an item of Više; nothing overflows. Replaces the prototype's one-row and edge checks.
-  for (const width of [1051, 1280, 1440]) {
-    test(`${width}: the editing group stays whole and in order, the rest is on the bar or in Više`, async ({ page }) => {
+  // ED-TRAKA-GORE (Daniel 12. 12.): one top bar, always one row, at every width. Every visible control of the bar (the
+  // mark, the tools, Fokus, Predaja rada, the side toggles) sits on one line; every row tool that is not on the bar is an
+  // item of Više; nothing overflows. At 1440 the editing group is whole and in its order.
+  // Replaces the prototype's one-row and edge checks and the earlier "second row" check.
+  for (const width of [400, 640, 1050, 1051, 1250, 1280, 1440]) {
+    test(`${width}: the top bar is one row, the rest is in Više`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await open(page);
       const chrome = page.locator("[data-editor-chrome]");
-      const group = [
-        chrome.locator('[data-toolbar-action="undo"]'), chrome.locator('[data-toolbar-action="redo"]'),
-        chrome.getByRole("combobox", { name: "Stil odlomka" }), chrome.locator('[data-toolbar-action="bold"]'),
-        chrome.locator('[data-toolbar-action="italic"]'), chrome.locator('[data-toolbar-action="marker"]'),
-        chrome.locator('[data-toolbar-action="bulletList"]'), chrome.locator('button[data-tool="cite"]'),
-        chrome.locator('button[data-tool="comment"]'), chrome.locator('button[data-tool="insert"]'),
-      ];
-      const boxes: { x: number; y: number; width: number; height: number }[] = [];
-      for (const tool of group) {
-        await expect(tool.first()).toBeVisible();
-        boxes.push((await tool.first().boundingBox())!);
+      // The bar and the side toggles beside it (its parent).
+      const { boxes: shown, height } = await page.locator("header[data-one-bar]").evaluate((bar) => {
+        const out: { name: string; left: number; right: number; center: number }[] = [];
+        for (const el of (bar.parentElement ?? bar).querySelectorAll<HTMLElement>("button, select, a")) {
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          // Visible controls only: not folded, not a hidden helper (the skip link, clipped until focused), not a menu.
+          if (box.width === 0 || box.height === 0 || el.closest("[role=menu], [role=dialog], [popover]")
+            || style.opacity === "0" || style.clipPath !== "none" || /^Preskoči/.test(el.textContent ?? "")) continue;
+          out.push({ name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "", left: box.left, right: box.right, center: box.top + box.height / 2 });
+        }
+        return { boxes: out.sort((a, b) => a.left - b.left), height: bar.getBoundingClientRect().height };
+      });
+      const centers = shown.map((b) => b.center);
+      expect(shown.length).toBeGreaterThan(3);
+      expect(Math.max(...centers) - Math.min(...centers), `one row at ${width}`).toBeLessThan(12);
+      expect(height, `bar height at ${width}`).toBeLessThanOrEqual(56);
+      // Side by side, none over another (a wrapped tool can share a centre line with the row and still overlap it).
+      for (let i = 1; i < shown.length; i++) {
+        expect(shown[i]!.left, `${shown[i]!.name} after ${shown[i - 1]!.name} at ${width}`).toBeGreaterThanOrEqual(shown[i - 1]!.right - 1);
       }
-      const centers = boxes.map((b) => b.y + b.height / 2);
-      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(3);
-      expect(boxes.every((b, i) => i === 0 || b.x >= boxes[i - 1]!.x + boxes[i - 1]!.width - 1)).toBe(true);
+      if (width >= 1440) {
+        const group = [
+          chrome.locator('[data-toolbar-action="undo"]'), chrome.locator('[data-toolbar-action="redo"]'),
+          chrome.getByRole("combobox", { name: "Stil odlomka" }), chrome.locator('[data-toolbar-action="bold"]'),
+          chrome.locator('[data-toolbar-action="italic"]'), chrome.locator('[data-toolbar-action="marker"]'),
+          chrome.locator('[data-toolbar-action="bulletList"]'), chrome.locator('button[data-tool="cite"]'),
+          chrome.locator('button[data-tool="comment"]'), chrome.locator('button[data-tool="insert"]'),
+        ];
+        const boxes: { x: number; y: number; width: number; height: number }[] = [];
+        for (const tool of group) {
+          await expect(tool.first()).toBeVisible();
+          boxes.push((await tool.first().boundingBox())!);
+        }
+        expect(boxes.every((b, i) => i === 0 || b.x >= boxes[i - 1]!.x + boxes[i - 1]!.width - 1)).toBe(true);
+      }
       // Nothing of the bar is cut off or scrolls.
       expect(await chrome.locator("header").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

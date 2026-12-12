@@ -111,15 +111,14 @@
 @media (max-width: 480px) { .bar { gap: 4px; } .slot.slot.slot [role="group"] > :is(button, a) { padding: 0 7px; } .mark { font-size: 15px; } .btn { padding: 0 9px; } .count, .countN { margin-left: 4px; } }
 /* ED-TRAKA-GORE (Daniel 12. 12.): one calm top bar. The mark and the title with the whole deadline under it on the left,
    the editing tools in the middle (they fold into "Više" by the middle's width), Fokus and "Predaja rada" on the right.
-   Where the middle has no room for the formatting tools, they take a second row of the same bar. */
-.bar.one { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content; grid-template-areas: "lead center group"; grid-auto-rows: minmax(48px, auto); align-items: center; gap: 0 16px; }
+   Always one row at every width (Daniel 12. 12.): what the middle has no room for folds into "Više", the editing group last. */
+/* The middle has a floor (the style select, Više and their gap: what cannot fold); the title gives way first, down to the mark. */
+.bar.one { --center-floor: 168px; grid-template-columns: minmax(32px, max-content) minmax(var(--center-floor), 1fr) max-content; grid-template-areas: "lead center group"; grid-template-rows: minmax(48px, auto); align-items: center; gap: 0 16px; }
 .one > .lead { grid-area: lead; min-width: 0; }
 .one > .group { grid-area: group; }
 .center { grid-area: center; min-width: 0; display: flex; align-items: center; }
 .named { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.3; }
 .titleRow { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/* In the one bar the save dot sits in the title's row, not hung past its edge (that hung 17 px past the window at 1280 and 1440). */
-.titleRow > .saved { position: static; margin-left: 0; }
 /* ED-TRAKA-GORE: while writing, the one bar has no view switch ("Kako vidi nastavnik" is in Prikaz); its link stays in the page
    for Prikaz to follow, and the shortcut list's host beside it stays mounted. In the teacher's view the switch leads back. */
 .one [data-shell-mode="write"] > :is([role="group"], [id="shell-teacher-note"]) { display: none; }
@@ -130,31 +129,27 @@
 .dueLine[data-due="passed"], .dueLine[data-due="passed"] .due { color: var(--error); }
 .focusBtn { flex: none; }
 .acts { display: flex; align-items: center; gap: inherit; min-width: 0; }
+/* The one bar keeps its one row where the old bar's narrow rules (flex, no course line) would apply: the title and the
+   deadline narrow and end in "…" (both whole in the element's title), the tools fold into "Više". */
 @media (max-width: 1050px) {
-  .bar.one { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "lead group" "center center"; }
+  .bar.one { display: grid; column-gap: 12px; }
   .one .meta { display: block; }
   .one .opt { display: inline-flex; }
-  .one .title { max-width: none; }
+  .one .title { max-width: 20ch; }
 }
-/* ED-TRAKA-GORE: wider than 1050 px the editing group may not fit beside the title and the actions (a long title, a long
-   deadline); the bar then takes the second row of 1050 px instead of folding a tool of the group (ToolbarBehaviour). */
-@media (min-width: 1051px) {
-  .bar.one[data-two-rows] { grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "lead group" "center center"; }
-  .one[data-two-rows] .title { max-width: none; }
-}
-/* 400 px: the mark, the title and the buttons on the first row, the whole deadline on the second, the tools on the third. */
+/* 640 px and below: Fokus goes into "Više" (the row's own Fokus tool, ToolbarBehaviour) so the title and deadline keep room. */
 @media (max-width: 640px) {
-  .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "mark title acts" "due due slot" "center center center"; grid-auto-rows: auto; column-gap: 8px; }
-  .one > .lead, .one .named { display: contents; }
-  .one .mark { grid-area: mark; }
-  .one .titleRow { grid-area: title; }
-  .one .dueLine { grid-area: due; padding-block-end: 4px; white-space: normal; }
-  .one > .group { display: contents; }
-  .one .acts { grid-area: acts; justify-self: end; min-height: 48px; gap: 4px; }
-  .one .group > .slot { grid-area: slot; justify-self: end; }
-  /* While writing the switch is in Prikaz: the deadline has the whole second row (its empty slot sits in the same cell). */
-  .bar.one:has([data-shell-mode="write"]) { grid-template-areas: "mark title acts" "due due due" "center center center"; }
-  .bar.one:has([data-shell-mode="write"]) .group > .slot { grid-area: due; }
+  .bar.one { --center-floor: 138px; column-gap: 6px; }
+  .one .title { max-width: none; }
+  .one .acts { gap: 4px; }
+  .one .focusBtn { display: none; }
+  /* No rule before "Predaja rada" here: the tools beside it need the room. */
+  .one :is(.group, .acts) > .submit::before { display: none; }
+}
+/* The narrowest phones: the select narrows (ToolbarBehaviour), the gaps tighten. */
+@media (max-width: 380px) {
+  .bar.one { --center-floor: 122px; column-gap: 4px; }
+  .one .acts, .one .submit { gap: 4px; }
 }
 /* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
 .panelSubmit { display: flex; align-items: center; padding: 8px 0; }

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CounterId } from "./counters";
-import { FIT_WEIGHT, nextToFold, rowToolKey, spansRows, wrapsInsteadOfFolding, wrapsToSecondRow } from "./toolbar-fit";
+import { FIT_WEIGHT, nextToFold, rowToolKey, spansRows, wrapsToSecondRow } from "./toolbar-fit";
 
 describe("nextToFold", () => {
   const bar = ["undo", "redo", "bold", "italic", "bulletList", "quote"];
@@ -57,18 +57,19 @@ describe("the row's tools (ED-CIJELI, prototype TL weights)", () => {
   });
 });
 
-describe("wrapsInsteadOfFolding (ED-TRAKA-GORE)", () => {
-  it("takes a second row rather than fold the one bar's editing group above 640 px", () => {
-    for (const id of ["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "row:insert", "row:cite", "row:comment"]) {
-      expect(wrapsInsteadOfFolding(id, true, 1440)).toBe(true);
-      expect(wrapsInsteadOfFolding(id, true, 1051)).toBe(true);
-    }
+describe("the one top bar's fold order (ED-TRAKA-GORE, always one row)", () => {
+  const group = ["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "row:insert", "row:cite", "row:comment"];
+  const rest = ["quote", "row:send", "row:find", "row:view", "row:export", "row:commands", "row:focus", "newTool"];
+  it("folds every other tool before any tool of the editing group", () => {
+    const folded: string[] = [];
+    for (let i = 0; i < rest.length; i++) folded.push(nextToFold([...group, ...rest], folded, true)!);
+    expect([...folded].sort()).toEqual([...rest].sort());
   });
-  it("still folds the rest, the bar outside the top bar, and everything at 640 px and below", () => {
-    for (const id of ["quote", "row:send", "row:find", "row:view", "row:export", "row:commands", "row:focus", "newTool"]) expect(wrapsInsteadOfFolding(id, true, 1440)).toBe(false);
-    expect(wrapsInsteadOfFolding("marker", false, 1440)).toBe(false);
-    expect(wrapsInsteadOfFolding("marker", true, 640)).toBe(false);
-    expect(wrapsInsteadOfFolding("marker", true, 400)).toBe(false);
+  it("then folds the editing group too, Navod and Komentar last, until nothing is left", () => {
+    const folded = [...rest];
+    for (let i = 0; i < group.length; i++) folded.push(nextToFold([...group, ...rest], folded, true)!);
+    expect(folded.slice(-2)).toEqual(["row:comment", "row:cite"]);
+    expect(nextToFold([...group, ...rest], folded, true)).toBeNull();
   });
 });
 

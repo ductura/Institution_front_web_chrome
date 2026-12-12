@@ -812,8 +812,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
-      {!inBar && <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
-        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>}
+      {/* In the one top bar the bar's own Fokus stands beside Predaja rada; at 640 px and below it gives way to this one,
+          which folds into Više first (ED-TRAKA-GORE, one row at every width). */}
+      <Button tone="quiet" data-tool="focus" data-bar-narrow={inBar ? "" : undefined} title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
+        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}
     </>
   );

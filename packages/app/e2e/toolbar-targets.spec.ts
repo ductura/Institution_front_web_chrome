@@ -59,7 +59,9 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
   const row = page.locator("[data-student-tools]");
   const bar = await sizes(row.locator("button, select"));
-  expect(bar.length).toBeGreaterThan(2);
+  // ED-TRAKA-GORE (Daniel 12. 12.): in the one top bar, always one row, a phone keeps the select and Više beside the
+  // title and Predaja rada; every other tool, the editing group too, is an item of Više (checked below).
+  expect(bar.length).toBeGreaterThanOrEqual(2);
   expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka", "Više"]));
   await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
@@ -73,6 +75,8 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   await row.getByRole("button", { name: "Više", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Više", exact: true });
   await expect(menu).toBeVisible();
+  // A folded tool of the editing group is still there to use.
+  if (!bar.some((b) => b.name === "Poništi")) await expect(menu.getByRole("menuitem", { name: /^Poništi/u })).toBeVisible();
   // Izvezi is folded on a phone and opens its own menu from Više.
   await menu.getByRole("menuitem", { name: /^Izvezi\b/u }).click();
   await expect(page.getByRole("menu", { name: "Izvezi", exact: true })).toBeVisible();

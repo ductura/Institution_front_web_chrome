@@ -137,6 +137,15 @@ describe("the one top bar", () => {
     expect(html).not.toContain(t.workspace.sheetThemeLight);
   });
 
+  it("has no save dot beside the title (Daniel 12. 12.): the status line says how the work is saved", () => {
+    const html = renderToStaticMarkup(
+      createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") },
+        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", online: true, theme: "dark", onTheme: () => {}, saved: { text: "Spremljeno", dot: "ok" } })),
+    );
+    expect(html).toContain("data-one-bar");
+    expect(html).not.toContain("data-save-dot=");
+  });
+
   it("says the whole deadline, and says it once it is near or past", () => {
     expect(one(Date.parse("2027-01-01T10:00:00Z"))).toContain('data-due="later"');
     expect(one(Date.parse("2027-01-01T10:00:00Z"))).toContain("Rok <b");

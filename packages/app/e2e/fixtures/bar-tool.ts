@@ -1,5 +1,5 @@
-// ED-TRAKA-GORE (Daniel 12. 12.): the one top bar keeps the editing group in sight and folds the rest of the row
-// (Za provjeru, Oznake, Traži, Prikaz, Izvezi, Naredbe ...) into "Više" as the width runs out. A test that needs
+// ED-TRAKA-GORE (Daniel 12. 12.): the one top bar is always one row and folds the row's tools (Za provjeru, Oznake,
+// Traži, Prikaz, Izvezi, Naredbe ..., the editing group last) into "Više" as the width runs out. A test that needs
 // such a tool takes it from the bar where it is shown, otherwise from Više, as a student would.
 import type { Page } from "@playwright/test";
 

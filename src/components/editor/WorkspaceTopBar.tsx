@@ -136,8 +136,8 @@ export function WorkspaceTopBarView({
           </a>
           <span className={styles.named}>
             <span className={styles.titleRow}>
+              {/* No save dot beside the title (Daniel 12. 12.): the status line at the foot says how the work is saved. */}
               <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
-              {saved === null ? null : <span className={styles.saved} data-save-dot={saved.dot} title={saved.text} aria-hidden="true"><span className={styles.savedDot} /></span>}
             </span>
             {dueAt ? <DueLine iso={dueAt} now={now} /> : subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
           </span>
