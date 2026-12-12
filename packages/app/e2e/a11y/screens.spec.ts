@@ -15,6 +15,31 @@ import { otvori } from "../viz/otvori";
 import { axe, hiddenFocus, setTheme, settle } from "./check";
 import { SCREENS } from "./screens";
 
+/** The sheet the student writes in (useEditorOnboarding's EDITOR_SHEET). */
+const EDITOR_SHEET = '.ProseMirror[contenteditable="true"]';
+/** The student's workspace, the screen with the editor (not its predaja pages). */
+const WORKSPACE = /^\/student\/radni-prostor\/[^/]+$/;
+/** Nastavi pisati opens the one work in progress (the "puno" scenario has one), so it ends in the editor too. */
+const OPENS_EDITOR = (path: string) => WORKSPACE.test(path) || path === "/student/nastavi-pisati";
+
+/** Lists every shown heading that skips a level (WCAG 1.3.1). */
+async function skippedHeadings(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")]
+      .filter((h) => h.getClientRects().length > 0 && getComputedStyle(h).visibility !== "hidden");
+    const found: string[] = [];
+    // A region before the page's h1 (the editor's first-steps guide in its bar)
+    // may open at h2, as axe's heading-order allows; every later step is checked.
+    let last = 0;
+    for (const h of shown) {
+      const level = Number(h.tagName[1]);
+      if (level > Math.max(last, 1) + 1) found.push(`h${last} → ${h.tagName.toLowerCase()} „${h.textContent?.trim().slice(0, 40)}”`);
+      last = level;
+    }
+    return found;
+  });
+}
+
 /** Tabs from the top of the document to the skip link and lists the controls it covers while focused. */
 async function coveredBySkipLink(page: Page): Promise<string[]> {
   await page.evaluate(() => {
@@ -52,25 +77,29 @@ for (const screen of SCREENS) {
     await page.setViewportSize({ width: 1250, height: 900 });
     await otvori(page, screen, "puno");
 
+    // ED-05 (NF2-P20): on the first open of a work the editor's first-steps guide comes by itself, 700 ms
+    // after the sheet is ready, as a modal dialog that takes the focus. Wait for it, check it, and close it
+    // with Esc, so every check below sees the page itself whatever the timing (ZEL-A11Y-VODIC-FOKUS).
+    if (OPENS_EDITOR(screen.path)) {
+      await test.step("the first-steps guide opens by itself, axe and headings on it, Esc closes it", async () => {
+        await expect(page).toHaveURL(/\/aplikacija\/student\/radni-prostor\/[^/]+$/);
+        // The editor loads its own code after the page; first-steps.spec waits for the sheet as long.
+        await expect(page.locator(EDITOR_SHEET)).toBeVisible({ timeout: 20_000 });
+        const guide = page.locator('[data-editor-onboarding="guide"]');
+        await expect(guide).toBeVisible();
+        await expect(guide.getByRole("heading").first()).toBeFocused();
+        await axe(page, info, "dark-1250-guide");
+        expect(await skippedHeadings(page)).toEqual([]);
+        await page.keyboard.press("Escape");
+        await expect(guide).toHaveCount(0);
+      });
+    }
+
     await test.step("title of its own (WCAG 2.4.2)", async () => {
       await expect(page).toHaveTitle(/^.+, Ductura$/);
     });
     await test.step("headings never skip a level (WCAG 1.3.1)", async () => {
-      const skips = await page.evaluate(() => {
-        const shown = [...document.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")]
-          .filter((h) => h.getClientRects().length > 0 && getComputedStyle(h).visibility !== "hidden");
-        const found: string[] = [];
-        // A region before the page's h1 (the editor's first-steps guide in its bar)
-        // may open at h2, as axe's heading-order allows; every later step is checked.
-        let last = 0;
-        for (const h of shown) {
-          const level = Number(h.tagName[1]);
-          if (level > Math.max(last, 1) + 1) found.push(`h${last} → ${h.tagName.toLowerCase()} „${h.textContent?.trim().slice(0, 40)}”`);
-          last = level;
-        }
-        return found;
-      });
-      expect(skips).toEqual([]);
+      expect(await skippedHeadings(page)).toEqual([]);
     });
     await test.step("the first Tab stop skips to the content (WCAG 2.4.1)", async () => {
       // Start from the top of the document, as after a fresh load: a field the
