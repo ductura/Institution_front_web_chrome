@@ -20,3 +20,29 @@
   background: var(--raised); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
   box-shadow: var(--lift); color: var(--ink);
 }
+/* ED-ODABIR-KRATKI: "Više" widens the selection; its two choices hang under the bubble's right end. */
+.bubble:has([data-more-pop]) { overflow: visible; }
+.morePop {
+  position: absolute; right: 0; top: calc(100% + 6px); display: grid; min-width: 180px; padding: 4px;
+  background: var(--raised); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius);
+  box-shadow: var(--lift);
+}
+.morePop > button {
+  height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-sm); text-align: left;
+  background: transparent; color: var(--ink); font: inherit; white-space: nowrap; cursor: pointer;
+}
+.morePop > button:hover:not(:disabled) { background: var(--hover); }
+.morePop > button:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 1px; }
+.morePop > button:disabled { color: var(--ink-3, var(--ink-2)); cursor: default; }
+@media (max-width: 640px) { .morePop > button { height: 44px; } }
+
+/* The plus beside the caret: comments the whole sentence. 34 px, 44 px to touch on a phone. */
+.plus {
+  position: fixed; z-index: 37; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border: 1px solid var(--raised-rule, var(--rule)); border-radius: 50%; background: var(--raised); color: var(--ink);
+  box-shadow: var(--lift); cursor: pointer;
+}
+.plus:hover { background: var(--hover); }
+.plus:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
+.plus > svg { width: 22px; height: 22px; }
+@media (pointer: coarse) { .plus { width: 44px; height: 44px; } }
