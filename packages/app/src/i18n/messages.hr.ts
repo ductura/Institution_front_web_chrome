@@ -99,6 +99,7 @@ export const pageLabelsHr = {
   profileCoverage: "Pokrivenost profila Lekte",
   mentorWorkload: "Opterećenje mentora",
   lektaTools: "Lektini alati",
+  lektaSources: "Provjera s vlastitim izvorima",
   milestoneTemplate: "Predložak etapa",
   thesisOverview: "Završni i diplomski radovi",
   workTemplate: "Predložak rada",
