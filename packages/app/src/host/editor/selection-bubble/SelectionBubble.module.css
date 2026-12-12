@@ -38,11 +38,11 @@
 
 /* The plus beside the caret: comments the whole sentence. 34 px, 44 px to touch on a phone. */
 .plus {
-  position: fixed; z-index: 37; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+  position: fixed; z-index: 37; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
   border: 1px solid var(--raised-rule, var(--rule)); border-radius: 50%; background: var(--raised); color: var(--ink);
   box-shadow: var(--lift); cursor: pointer;
 }
 .plus:hover { background: var(--hover); }
 .plus:focus-visible { outline: 2px solid var(--focus, var(--ink)); outline-offset: 2px; }
-.plus > svg { width: 17px; height: 17px; }
+.plus > svg { width: 22px; height: 22px; }
 @media (pointer: coarse) { .plus { width: 44px; height: 44px; } }

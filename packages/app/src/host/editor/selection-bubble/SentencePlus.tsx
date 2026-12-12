@@ -20,7 +20,7 @@ type Props = { editor: Editor; workId: string; version: number | undefined };
 type Spot = { readonly left: number; readonly top: number };
 
 const HIGHLIGHT = "ductura-sentence-preview";
-const SIZE = 34;
+const SIZE = 40;
 const GAP = 10;
 
 type Highlights = { set(name: string, value: unknown): void; delete(name: string): void };
@@ -109,10 +109,10 @@ export function SentencePlus({ editor, workId, version }: Props) {
         setSpot(null);
         if (selectUnit(editor, "sentence")) run("comment");
       }}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />
-        <path d="M12 8v6" />
-        <path d="M9 11h6" />
+      {/* A rounded speech bubble with its tail low on the left, and a plus in its middle: "comment on this sentence". */}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M7.5 3.75h9a4.25 4.25 0 0 1 4.25 4.25v5a4.25 4.25 0 0 1-4.25 4.25h-5.2l-4.1 3.2a.5.5 0 0 1-.8-.4v-2.9A4.25 4.25 0 0 1 3.25 13V8A4.25 4.25 0 0 1 7.5 3.75z" />
+        <path d="M12 7.6v5.8M9.1 10.5h5.8" />
       </svg>
     </button>,
     document.body,
