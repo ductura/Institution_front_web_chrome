@@ -419,7 +419,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
-    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], rowSide: ["0px", "0px"], top: "1px", size: "12px", gap: "14px" });
+    // ED-STATUS-ISPOD: the status sits centred under the sheet, its parts 18 px apart.
+    expect(bar).toMatchObject({ min: "30px", side: ["14px", "14px"], rowSide: ["0px", "0px"], top: "1px", size: "12px", gap: "18px" });
     expect(bar.height).toBeGreaterThanOrEqual(30);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
