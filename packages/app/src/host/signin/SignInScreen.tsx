@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 
+import { ThemeSwitch } from "@ductura/ui";
+
 import { appHref } from "../../../../../src/components/shell/nav";
 import { messagesFor } from "../../../../../src/lib/i18n/locale";
 import { useLocale } from "../../i18n";
@@ -227,7 +229,9 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
     <div className={s.screen}>
       <header className={s.top}>
         {brand(32, false)}
-        <nav aria-label={messages.landing.header.nav}>
+        <nav aria-label={messages.landing.header.nav} className={s.topNav}>
+          {/* TEMA-1: the same moon and sun as the landing header. */}
+          <ThemeSwitch compact />
           <a className={s.back} href="/" data-edge>{p.back}</a>
         </nav>
       </header>

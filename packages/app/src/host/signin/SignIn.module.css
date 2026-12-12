@@ -60,6 +60,13 @@
   flex: none;
 }
 
+/* TEMA-1: the frame switch beside the way back. */
+.topNav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 .back {
   display: inline-flex;
   align-items: center;
