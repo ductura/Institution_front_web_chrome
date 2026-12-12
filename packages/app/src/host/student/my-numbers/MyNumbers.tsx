@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, PageState } from "@ductura/ui";
+import { useCallback, useEffect, useState } from "react";
+import { PageState } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -11,59 +11,53 @@ import { readMyNumbers } from "./read";
 import { myNumbersText as t } from "./messages.hr";
 import css from "../works-blocks.module.css";
 
-function daysLeftText(n: number): string {
-  return n < 0 ? t.duePassed : n === 0 ? t.dueToday : t.daysLeftValue(n);
-}
-
-function Figure({ label, value }: { label: string; value: string }) {
-  return <div><dt>{label}</dt><dd>{value}</dd></div>;
-}
-
-function Numbers({ n }: { n: WorkNumbers }) {
-  return (
-    <Card title={n.work.title}>
-      <p className={css.course}>{n.work.courseName}</p>
-      <dl className={css.figures}>
-        <Figure label={t.versions} value={n.versions === null ? t.notAvailable : n.versions.more ? t.versionsMore(n.versions.count) : String(n.versions.count)} />
-        <Figure label={t.days} value={n.days === null ? t.notAvailable : n.days.more ? t.daysMore(n.days.count) : String(n.days.count)} />
-        {n.work.state === "submitted"
-          ? <Figure label={t.submitted} value={t.stateSubmitted} />
-          : <Figure label={t.daysLeft} value={n.daysLeft === null ? t.notAvailable : daysLeftText(n.daysLeft)} />}
-        {n.milestones === null ? null : <Figure label={t.milestones} value={t.milestonesValue(n.milestones.done, n.milestones.total)} />}
-      </dl>
-    </Card>
-  );
-}
+export type MyNumbersRead = { readonly view: NumbersView | null; readonly retry: () => void };
 
 /**
- * "Moj rad u brojkama" (F4-PM2-R20; M7.13, A-10), mounted on "Moji radovi". `here` is the path of the page: after sign-in the student comes back there.
- * Own works only (student-work.works.get); the figures of a work come from its saved versions and milestones; no rhythm, no comparison.
+ * "Moj rad u brojkama" (F4-PM2-R20; M7.13, A-10), read once for "Moji radovi". `here` is the path of the page: after sign-in the
+ * student comes back there. Own works only (student-work.works.get); the figures of a work come from its saved versions.
  */
-export default function MyNumbers({ here }: { here: string }) {
+export function useMyNumbers(here: string): MyNumbersRead {
   const { base } = useHost();
   const [view, setView] = useState<NumbersView | null>(null);
   const [attempt, setAttempt] = useState(0);
-
   useEffect(() => {
     let active = true;
     setView(null);
     void readMyNumbers(createApi(), new Date()).then((next) => { if (active) setView(next); });
     return () => { active = false; };
   }, [attempt]);
-
   useEffect(() => {
     if (view?.kind === "signedOut") goToSignIn(appHref(base, here));
   }, [view, base, here]);
+  return { view, retry: useCallback(() => setAttempt((x) => x + 1), []) };
+}
 
+/** The figures of one work, inside its card (DIZ-POPIS-RADOVI): the card already says the deadline and the stages. */
+export function NumbersStrip({ n }: { n: WorkNumbers }) {
   return (
-    <section aria-labelledby="my-numbers-title" className={css.section}>
-      <h2 id="my-numbers-title">{t.title}</h2>
-      <p className={css.lede}>{t.lead}</p>
-      {view === null ? <PageState kind="loading" label={t.loading} lines={2} /> : null}
-      {view?.kind === "empty" ? <PageState kind="empty" text={t.empty} /> : null}
+    <dl className={css.figures} aria-label={t.title}>
+      {/* DIZ-POPIS-RADOVI (Daniel 12. 12., "šta to znači"): a number always comes with its unit, never alone or with an icon. */}
+      <div>
+        <dt className="visually-hidden">{t.versions}</dt>
+        <dd>{n.versions === null ? t.notAvailable : <><strong>{n.versions.more ? t.versionsMore(n.versions.count) : n.versions.count}</strong> {t.versionsUnit(n.versions.count, n.versions.more)}</>}</dd>
+      </div>
+      <div>
+        <dt className="visually-hidden">{t.days}</dt>
+        <dd>{n.days === null ? t.notAvailable : <><strong>{n.days.more ? t.daysMore(n.days.count) : n.days.count}</strong> {t.daysUnit(n.days.count, n.days.more)}</>}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** A read of the figures that did not answer, said once above the cards. The promise that only the student sees them is part of the page's lede (DIZ-POPIS-RADOVI). */
+export function NumbersStatus({ read }: { read: MyNumbersRead }) {
+  const { view } = read;
+  return (
+    <>
+      {view === null ? <p role="status" className={css.notice}>{t.loading}</p> : null}
       {view?.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
-      {view?.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => setAttempt((x) => x + 1)} /> : null}
-      {view?.kind === "ready" ? <ul className={css.list}>{view.items.map((n) => <li key={n.work.workId}><Numbers n={n} /></li>)}</ul> : null}
-    </section>
+      {view?.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={read.retry} /> : null}
+    </>
   );
 }
