@@ -6,6 +6,7 @@ import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { axe } from "./a11y/check";
 import { skipGuide } from "./fixtures/guide";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 async function student(page: Page) {
   const server = generatedServer("puno");
@@ -93,7 +94,7 @@ test("ED-TECNA-LJESTVICA: at 2560 x 1440 the Prečaci dialog stays inside the wi
   await student(page);
   await open(page, 2560, 1440);
   expect((await scaleOf(page)).scale).toBe("1.78");
-  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: /^Prečaci/ }).click();
   const dialog = page.getByRole("dialog", { name: "Prečaci" });
   await expect(dialog).toBeVisible();
