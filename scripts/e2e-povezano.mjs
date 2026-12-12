@@ -4,7 +4,7 @@
 //
 // How a changed file becomes a spec:
 //   1. The import graph of packages/app (TypeScript's own resolver, with the
-//      aliases of packages/app/tsconfig.json) is walked from every page.tsx,
+//      aliases of packages/app/tsconfig.json; a stylesheet by its @import) is walked from every page.tsx,
 //      layout and e2e spec.
 //   2. A changed spec, or an e2e helper a spec imports, selects that spec.
 //   3. A file a page.tsx imports selects the page's route; a nested layout
@@ -14,7 +14,8 @@
 //   4. A file only the root layouts or hubs reach, one most pages import, or
 //      the build setup touches every page.
 //   5. A route selects the specs whose source (and the helpers of at most
-//      HELPER_SPECS specs they import) holds a path of it, matched as Next.js
+//      HELPER_SPECS specs they import) holds a path of it (an old address taken
+//      to its new one, src/host/addresses.ts), matched as Next.js
 //      matches: static before dynamic before catch-all; and the tests of
 //      a11y/screens.spec.ts for the screens on it.
 // First tier: step 2, the specs of step 5 for pages the change is within NEAR
@@ -48,10 +49,12 @@ const APP = "packages/app/";
 const APP_DIR = `${APP}app/`;
 const SCREENS_SPEC = "e2e/a11y/screens.spec.ts";
 const SCREENS_LIST = `${APP}e2e/a11y/screens.ts`;
+const ADDRESSES = `${APP}src/host/addresses.ts`;
 // Changes that alter how every page is built, though no page imports them.
 const BUILD = /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.json|packages\/app\/(package\.json|tsconfig\.json|next\.config\.ts|playwright\.config\.ts|src\/rewrites\.ts))$/;
 const SPEC = /^packages\/app\/(e2e\/.*|tests\/mobile\/.*)\.spec\.ts$/;
 const CODE = /\.(m?[jt]sx?)$/;
+const STYLE = /\.css$/;
 const HELPER_SPECS = 10;
 const NEAR = 2;
 // The entries of a route segment folder that Next.js wraps around every page under it.
@@ -84,6 +87,47 @@ export function literalsOf(text) {
     out.add(p);
   }
   return [...out];
+}
+
+/**
+ * The moves of packages/app/src/host/addresses.ts: old address -> new addresses (a shared move has one per role).
+ * Read as text, as next.config.ts does not import it either: string constants of the file are filled in, an entry
+ * whose ends are not strings or those constants is left out.
+ */
+export function movesOf(source) {
+  const consts = new Map([...source.matchAll(/export const (\w+) = "([^"]*)";/g)].map((m) => [m[1], m[2]]));
+  const value = (raw) => {
+    raw = raw.trim();
+    if (/^"[^"]*"$/.test(raw)) return raw.slice(1, -1);
+    if (/^`[^`]*`$/.test(raw)) {
+      const out = raw.slice(1, -1).replace(/\$\{(\w+)\}/g, (m, n) => consts.get(n) ?? m);
+      return out.includes("${") ? null : out;
+    }
+    return consts.get(raw) ?? null;
+  };
+  const moves = [];
+  for (const m of source.matchAll(/\{\s*from:\s*("[^"]*"|`[^`]*`|\w+),\s*to:\s*("[^"]*"|`[^`]*`|\w+|\{[^}]*\})\s*\}/g)) {
+    const from = value(m[1]);
+    const to = m[2].startsWith("{") ? [...m[2].matchAll(/\w+:\s*("[^"]*"|`[^`]*`|\w+)/g)].map((t) => value(t[1])) : [value(m[2])];
+    if (from !== null && to.length > 0 && to.every((t) => t !== null)) moves.push({ from, to });
+  }
+  return moves;
+}
+
+/** The paths a path literal really opens: the new addresses when it is an old one (a segment in brackets is carried over), else itself. */
+export function movedLiterals(literal, moves) {
+  const have = literal.split("/");
+  for (const { from, to } of moves) {
+    const want = from.split("/");
+    if (want.length !== have.length) continue;
+    const bound = new Map();
+    const fits = want.every((w, i) => {
+      if (/^\[\w+\]$/.test(w)) { bound.set(w, have[i]); return have[i] !== ""; }
+      return w === have[i];
+    });
+    if (fits) return to.map((t) => t.split("/").map((x) => bound.get(x) ?? x).join("/"));
+  }
+  return [literal];
 }
 
 /** How well a route matches a path literal: null when it does not; lower is more specific. */
@@ -239,8 +283,10 @@ export function select({ changed, reach, pages, specs, screens, near = new Set()
   for (const s of screens) {
     if (routesOfLiteral(literalsOf(JSON.stringify(s.path))[0] ?? s.path, routeList).some((p) => routes.has(p))) screenNames.add(s.name);
   }
-  chosen.delete(`${APP}${SCREENS_SPEC}`);
-  const screensWhole = changed.includes(`${APP}${SCREENS_SPEC}`) || changed.includes(SCREENS_LIST);
+  // A changed e2e helper screens.spec imports (a11y/check.ts, viz/otvori.ts) reaches it like a changed spec: every
+  // screens test uses that helper, so the whole spec runs, not only the screens of touched routes (none, for a helper).
+  const screensReached = chosen.delete(`${APP}${SCREENS_SPEC}`);
+  const screensWhole = screensReached || changed.includes(SCREENS_LIST);
   return {
     every: [...new Set(every)].sort(),
     loose: loose.sort(),
@@ -292,6 +338,12 @@ function walkFiles(dir, keep, out = []) {
   return out;
 }
 
+/** The files a stylesheet @imports: @import "x" and @import url(x), as written. */
+export function cssImportsOf(text) {
+  const bare = text.replace(/\/\*[\s\S]*?\*\//g, "");
+  return [...bare.matchAll(/@import\s+(?:url\(\s*)?(["']?)([^"')\s;]+)\1\s*\)?/g)].map((m) => m[2]);
+}
+
 /** The import graph reachable from the entries: repo path -> repo paths it imports (inside the repository). */
 export function importGraph(entries) {
   const ts = createRequire(join(ROOT, "package.json"))("typescript");
@@ -302,9 +354,19 @@ export function importGraph(entries) {
   const stack = [...entries];
   while (stack.length > 0) {
     const f = stack.pop();
-    if (edges.has(f) || !CODE.test(f)) continue;
+    if (edges.has(f) || !(CODE.test(f) || STYLE.test(f))) continue;
     const abs = join(ROOT, f);
     const deps = [];
+    if (STYLE.test(f)) {
+      // A stylesheet's own @import (tokens.css pulls in globals.css, prototype.css...): relative files only.
+      for (const spec of cssImportsOf(readFileSync(abs, "utf8"))) {
+        const p = resolve(dirname(abs), spec);
+        if (spec.startsWith(".") && existsSync(p) && statSync(p).isFile()) deps.push(posix(relative(ROOT, p)));
+      }
+      edges.set(f, deps);
+      stack.push(...deps);
+      continue;
+    }
     for (const { fileName } of ts.preProcessFile(readFileSync(abs, "utf8"), true, true).importedFiles) {
       let r = ts.resolveModuleName(fileName, abs, options, ts.sys, cache).resolvedModule?.resolvedFileName;
       // Stylesheets and other non-code imports: a relative path that exists.
@@ -312,6 +374,8 @@ export function importGraph(entries) {
         const p = resolve(dirname(abs), fileName);
         if (existsSync(p) && statSync(p).isFile()) r = p;
       }
+      // A stylesheet of a workspace package (@ductura/ui/tokens.css): Node's resolver reads the package's exports.
+      if (!r && STYLE.test(fileName)) try { r = createRequire(abs).resolve(fileName); } catch { /* not resolvable */ }
       if (!r) continue;
       const rr = posix(relative(ROOT, ts.sys.realpath ? ts.sys.realpath(r) : r));
       if (rr.startsWith("..") || rr.includes("node_modules/")) continue;
@@ -406,6 +470,7 @@ async function main(argv) {
   // all of them, so only helpers of at most HELPER_SPECS specs count.
   const importers = new Map();
   for (const s of specFiles) for (const d of edges.get(s) ?? []) importers.set(d, (importers.get(d) ?? 0) + 1);
+  const moves = movesOf(readFileSync(join(ROOT, ADDRESSES), "utf8"));
   const specs = new Map();
   for (const s of specFiles) {
     const seen = new Set();
@@ -416,7 +481,8 @@ async function main(argv) {
       seen.add(f);
       for (const d of edges.get(f) ?? []) if (/^packages\/app\/(e2e|tests)\//.test(d) && !SPEC.test(d) && (importers.get(d) ?? 0) <= HELPER_SPECS) stack.push(d);
     }
-    specs.set(s, [...seen].flatMap((f) => literalsOf(readFileSync(join(ROOT, f), "utf8"))));
+    // An old address a spec opens (/rad/<id>) is redirected (next.config.ts) to the page that answers it.
+    specs.set(s, [...seen].flatMap((f) => literalsOf(readFileSync(join(ROOT, f), "utf8"))).flatMap((l) => movedLiterals(l, moves)));
   }
   const pages = new Map(pageFiles.map((p) => [p, routeOf(p)]));
   const screens = screensOf(readFileSync(join(ROOT, SCREENS_LIST), "utf8"));

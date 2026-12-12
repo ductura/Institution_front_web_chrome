@@ -5,10 +5,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   entriesReaching,
+  cssImportsOf,
   estimate,
   hubsOf,
   literalsOf,
   matchScore,
+  movedLiterals,
+  movesOf,
   nearPages,
   routeOf,
   routesOfLiteral,
@@ -171,4 +174,36 @@ test('screensOf reads name and path of screens.ts entries', () => {
 test('estimate uses the timing table, the median for unknown files and a share of the screens spec', () => {
   const t = { 'e2e/a.spec.ts': 10000, 'e2e/b.spec.ts': 30000, 'e2e/a11y/screens.spec.ts': 100000 };
   assert.equal(estimate(['e2e/a.spec.ts', 'e2e/novi.spec.ts'], 0.5, t), 10 + 30 + 50);
+});
+
+test('a changed e2e helper the screens spec imports runs the whole screens spec', () => {
+  const helper = 'packages/app/e2e/a11y/check.ts';
+  const sel = select({ changed: [helper], reach: new Map([[helper, [SCREENS, SPEC_A]]]), pages, specs, screens });
+  assert.equal(sel.screens, 'all');
+  assert.deepEqual(sel.specs, [SPEC_A]);
+});
+
+test('movesOf reads the address table with its constants; movedLiterals follows an old address to its new one', () => {
+  const source = [
+    'export const STUDENT_HOME = "/student/moji-zadaci";',
+    'export const ADDRESS_MOVES = [',
+    '  { from: "/zadaci", to: STUDENT_HOME },',
+    '  { from: "/rad/[assignmentId]", to: "/student/radni-prostor/[assignmentId]" },',
+    '  { from: "/fakultet/[institution]/zadaci", to: `/fakultet/[institution]${STUDENT_HOME}` },',
+    '];',
+    'export const SHARED_MOVES = [',
+    '  { from: "/zadatak/[id]", to: { student: "/student/zadatak/[id]", teacher: "/nastavnik/zadatak/[id]" } },',
+    '];',
+  ].join('\n');
+  const moves = movesOf(source);
+  assert.equal(moves.length, 4);
+  assert.deepEqual(movedLiterals('/rad/\u0000', moves), ['/student/radni-prostor/\u0000']);
+  assert.deepEqual(movedLiterals('/fakultet/ffzg/zadaci', moves), ['/fakultet/ffzg/student/moji-zadaci']);
+  assert.deepEqual(movedLiterals('/zadatak/z1', moves), ['/student/zadatak/z1', '/nastavnik/zadatak/z1']);
+  assert.deepEqual(movedLiterals('/rad/\u0000/nepoznato', moves), ['/rad/\u0000/nepoznato']);
+});
+
+test('cssImportsOf lists the @import of a stylesheet, quoted or url(), not in comments', () => {
+  const css = '/* @import "./stari.css"; */\n@import "./globals.css";\n@import url(\'../styles/raspored.css\');\n@import url(./treci.css);\n.a { color: red; }';
+  assert.deepEqual(cssImportsOf(css), ['./globals.css', '../styles/raspored.css', './treci.css']);
 });
