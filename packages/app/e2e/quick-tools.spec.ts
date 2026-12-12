@@ -2,6 +2,7 @@
 // gets "Brzi alati" above the keyboard with only the tools this editor has. Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d31";
@@ -58,7 +59,7 @@ test.describe("ED-31 on a wide screen", () => {
     const sheet = page.locator(".manuscript").first();
     const size = () => sheet.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(await size()).toBeCloseTo(16.5, 1);
-    await page.getByRole("button", { name: "Prikaz ▾" }).click();
+    await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Veći tekst (100 %)" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
     await expect(page.getByText("Tekst na zaslonu: 115 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
@@ -67,7 +68,7 @@ test.describe("ED-31 on a wide screen", () => {
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
-    await page.getByRole("button", { name: "Prikaz ▾" }).click();
+    await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Manji tekst" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-text-size", /.*/);
     expect(await size()).toBeCloseTo(16.5, 1);

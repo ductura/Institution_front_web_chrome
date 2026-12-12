@@ -2,6 +2,7 @@ import type { Browser } from "@playwright/test";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 // Each scenario opens and closes two independent browser contexts on one worker.
 test.describe.configure({ timeout: 60_000 });
@@ -76,7 +77,7 @@ async function open(page: Page, origin: string, state: ReturnType<typeof institu
   await page.goto(`${origin}/aplikacija/student/radni-prostor/${T1}`);
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-  await page.locator('button[data-tool="view"]').click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Nacrt rada", exact: true }).click();
   await expect(question(page)).toHaveValue("Početno pitanje");
 }

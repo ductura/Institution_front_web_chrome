@@ -10,6 +10,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -60,7 +61,7 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await expect(tables).toHaveCount(1);
 
   await editor.locator("p").first().click();
-  await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
+  await clickBarTool(page, "insert", /^Umetni ›/u);
   await page.getByRole("menuitem", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
   await dialog.getByLabel("Naslov (ide iznad prikaza)").fill("Izmišljena tablica mlinova");

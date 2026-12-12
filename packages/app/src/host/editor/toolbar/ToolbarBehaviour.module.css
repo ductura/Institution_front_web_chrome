@@ -124,6 +124,14 @@
   /* Umetni's word already ends in its own ▾. */
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"])) > :global(button[data-tool="insert"])::after { content: none; }
 }
+/* ED-TRAKA-GORE (Daniel 12. 12.): in the one top bar Navod and Komentar keep their word down to tablet widths; the fold
+   (BAR_FIT_WEIGHT) moves the less needed tools to Više first. Below 641 px they are icons, named by title and aria-label. */
+@media (min-width: 641px) {
+  :global(:root[data-editor-look] [data-editor-chrome][data-in-bar] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
+    > :global(:is(button[data-tool="cite"], button[data-tool="comment"])) {
+    font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
+  }
+}
 /* ED-DIZ (alatna traka, Daniel 9. 12.): from 1700 px the bar is wider (1640 px) and the counters say what they count, unless the
    look is "Ikone". The words are aria-hidden: the counter's aria-label already names it. */
 @media (min-width: 1700px) {

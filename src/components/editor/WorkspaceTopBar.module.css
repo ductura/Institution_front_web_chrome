@@ -60,7 +60,7 @@
 .word { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .opt.iconBtn:hover, .opt.iconBtn[aria-pressed="true"] { border-color: transparent; background: var(--hover); color: var(--ink); }
 /* A hairline between the view switch and "Predaja rada", the one action. */
-.group > .submit::before { content: ""; align-self: center; width: 1px; height: 20px; margin-right: 4px; background: var(--rule-2); }
+:is(.group, .acts) > .submit::before { content: ""; align-self: center; width: 1px; height: 20px; margin-right: 4px; background: var(--rule-2); }
 /* Prototype `.btn` (editor.css 150-155) and `.btn.sm`: 28 px, 9 px of padding, 12 px, weight 500. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 10px;
@@ -117,12 +117,19 @@
 .one > .group { grid-area: group; }
 .center { grid-area: center; min-width: 0; display: flex; align-items: center; }
 .named { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.3; }
+.titleRow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* In the one bar the save dot sits in the title's row, not hung past its edge (that hung 17 px past the window at 1280 and 1440). */
+.titleRow > .saved { position: static; margin-left: 0; }
+/* ED-TRAKA-GORE: while writing, the one bar has no view switch ("Kako vidi nastavnik" is in Prikaz); its link stays in the page
+   for Prikaz to follow, and the shortcut list's host beside it stays mounted. In the teacher's view the switch leads back. */
+.one [data-shell-mode="write"] > :is([role="group"], [id="shell-teacher-note"]) { display: none; }
 .one .title { max-width: 26ch; font-size: 15px; text-align: left; }
 .one .meta { font-family: var(--ff-ui); font-size: 12px; }
 /* The deadline near (under 24 hours) or past: said in words and in the colour of a warning; never only by colour. */
 .dueLine[data-due="soon"], .dueLine[data-due="soon"] .due { color: var(--warn); }
 .dueLine[data-due="passed"], .dueLine[data-due="passed"] .due { color: var(--error); }
 .focusBtn { flex: none; }
+.acts { display: flex; align-items: center; gap: inherit; min-width: 0; }
 @media (max-width: 1050px) {
   .bar.one { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "lead group" "center center"; }
   .one .meta { display: block; }
@@ -131,12 +138,14 @@
 }
 /* 400 px: the mark, the title and the buttons on the first row, the whole deadline on the second, the tools on the third. */
 @media (max-width: 640px) {
-  .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "mark title group" "due due due" "center center center"; grid-auto-rows: auto; column-gap: 8px; }
+  .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "mark title acts" "due due slot" "center center center"; grid-auto-rows: auto; column-gap: 8px; }
   .one > .lead, .one .named { display: contents; }
   .one .mark { grid-area: mark; }
-  .one .title { grid-area: title; display: block; }
+  .one .titleRow { grid-area: title; }
   .one .dueLine { grid-area: due; padding-block-end: 4px; white-space: normal; }
-  .one > .group { min-height: 48px; }
+  .one > .group { display: contents; }
+  .one .acts { grid-area: acts; justify-self: end; min-height: 48px; gap: 4px; }
+  .one .group > .slot { grid-area: slot; justify-self: end; }
 }
 /* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
 .panelSubmit { display: flex; align-items: center; padding: 8px 0; }

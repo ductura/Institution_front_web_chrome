@@ -11,6 +11,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -66,7 +67,7 @@ async function typeBody(page: Page, text: string) {
 
 /** Opens the find row from the toolbar and returns its parts. */
 async function openFind(page: Page) {
-  await page.locator("[data-editor-chrome]").getByRole("button", { name: "Traži", exact: true }).click();
+  await clickBarTool(page, "find", /^Traži/u);
   const row = page.locator("[data-find-replace]");
   await expect(row).toBeVisible();
   return {

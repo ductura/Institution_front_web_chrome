@@ -135,16 +135,23 @@ export function WorkspaceTopBarView({
             <DucturaMark className={styles.markIcon} />
           </a>
           <span className={styles.named}>
-            <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
+            <span className={styles.titleRow}>
+              <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
+              {saved === null ? null : <span className={styles.saved} data-save-dot={saved.dot} title={saved.text} aria-hidden="true"><span className={styles.savedDot} /></span>}
+            </span>
             {dueAt ? <DueLine iso={dueAt} now={now} /> : subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
           </span>
         </span>
         <div className={styles.center}>{center}</div>
         <div className={styles.group}>
-          <button type="button" className={`${styles.btn} ${styles.opt} ${styles.focusBtn}`} data-tool-bar="focus" title={t.workspace.focusTip}
-            aria-keyshortcuts="Control+Period Meta+Period" onClick={() => requestFocusMode()}>{t.workspace.focus}</button>
-          <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
-          {end}
+          {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
+          {slot === null ? null : <span className={styles.slot}>{slot}</span>}
+          <span className={styles.acts}>
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.focusBtn}`} data-tool-bar="focus" title={t.workspace.focusTip}
+              aria-keyshortcuts="Control+Period Meta+Period" onClick={() => requestFocusMode()}>{t.workspace.focus}</button>
+            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
+            {end}
+          </span>
         </div>
       </header>
     );
