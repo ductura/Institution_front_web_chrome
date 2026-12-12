@@ -17,11 +17,11 @@ export function demoMetrics(over: { hideAll?: boolean; zero?: boolean } = {}): U
       day: new Date(START + i * DAY).toISOString().slice(0, 10),
       byRole: ROLES.map((role) => ({
         role,
-        users: role === "student" ? visible(40 + (i % 4) * 5) : role === "teacher" ? visible(base.teacher as number) : over.hideAll === true ? null : base[role] ?? null,
+        users: over.zero === true ? 0 : role === "student" ? visible(40 + (i % 4) * 5) : role === "teacher" ? visible(base.teacher as number) : over.hideAll === true ? null : base[role] ?? null,
       })),
     })),
     flows: {
-      student: STUDENT_STEPS.map((step, i) => ({ step, reached: visible(100 - i * 20), stoppedAfter: i === 3 ? null : visible(20) })),
+      student: STUDENT_STEPS.map((step, i) => ({ step, reached: visible(100 - i * 20), stoppedAfter: over.zero === true ? 0 : i === 3 ? null : visible(20) })),
       teacher: TEACHER_STEPS.map((step, i) => ({ step, reached: visible(60 - i * 10), stoppedAfter: visible(i === 0 ? 10 : 5) })),
     },
   };

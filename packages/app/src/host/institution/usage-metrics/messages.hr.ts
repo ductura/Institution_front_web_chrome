@@ -42,7 +42,7 @@ export const usageMessages = {
   hiddenShort: "nije prikazano",
   roles,
   activeTitle: "Aktivne osobe po ulozi",
-  chartLabels: { series: "Uloga", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnji dan", none: "nije prikazano", empty: "Nema vidljivih brojeva" },
+  chartLabels: { series: "Uloga", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnja prikazana vrijednost", none: "nije prikazano", empty: "Nema vidljivih brojeva" },
   dailyTable: "Aktivne osobe po danu i ulozi",
   day: "Dan",
   showDaily: "Tablica po danima",

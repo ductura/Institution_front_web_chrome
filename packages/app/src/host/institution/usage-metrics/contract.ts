@@ -90,6 +90,5 @@ const everyCount = (metrics: UsageMetrics): Count[] => [
 /** Every count of the answer is hidden: nothing to draw. */
 export const allHidden = (metrics: UsageMetrics): boolean => everyCount(metrics).every((count) => count === null);
 
-/** Nothing was counted: every visible count is 0 (and at least one is visible). */
-export const nothingCounted = (metrics: UsageMetrics): boolean =>
-  !allHidden(metrics) && everyCount(metrics).every((count) => count === 0 || count === null);
+/** Nothing was counted: every count is explicitly 0. A hidden (null) count may hide people, so it is never "nothing". */
+export const nothingCounted = (metrics: UsageMetrics): boolean => everyCount(metrics).every((count) => count === 0);

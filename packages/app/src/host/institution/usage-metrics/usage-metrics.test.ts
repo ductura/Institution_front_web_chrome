@@ -46,6 +46,10 @@ describe("readUsageMetrics", () => {
     expect(nothingCounted(demoMetrics({ hideAll: true }))).toBe(false);
     expect(nothingCounted(demoMetrics({ zero: true }))).toBe(true);
     expect(allHidden(demoMetrics())).toBe(false);
+    // Zeros beside a hidden count may hide people: not "nothing counted".
+    const zero = demoMetrics({ zero: true });
+    const mixed = { ...zero, active: zero.active.map((day, i) => (i === 0 ? { ...day, byRole: day.byRole.map((e, j) => (j === 0 ? { ...e, users: null } : e)) } : day)) };
+    expect(nothingCounted(mixed)).toBe(false);
   });
 });
 
