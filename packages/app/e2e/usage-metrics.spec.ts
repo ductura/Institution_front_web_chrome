@@ -43,7 +43,7 @@ test("the administrator sees source, as-of, rounding, threshold and role, with a
   await expect(page.getByText("Nije ocjena nastavnika")).toBeVisible();
   expect(await page.getByRole("table").count()).toBeGreaterThanOrEqual(8);
   await page.getByText("Tablica po danima").click();
-  await expect(page.getByRole("cell", { name: "skriveno (manja skupina)" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: "nije prikazano (manja skupina)" }).first()).toBeVisible();
   expect(await serious(page)).toEqual([]);
 });
 

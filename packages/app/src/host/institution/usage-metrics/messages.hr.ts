@@ -1,5 +1,5 @@
 // Interface text of "Korištenje sustava" (PIL-KORISTENJE-WEB). Aggregates only: no names, no person, no judgment of
-// a teacher or a student. A hidden number says it is hidden, never 0.
+// a teacher or a student. A number not shown says so, never 0.
 import type { StudentStep, TeacherStep, UsageRefusal, UsageRole } from "./contract";
 
 const roles = {
@@ -37,12 +37,12 @@ export const usageMessages = {
   windowLabel: "Razdoblje",
   window: (first: string, last: string) => `28 punih dana, od ${first} do ${last}`,
   rounding: "Brojevi su zaokruženi na višekratnike broja 5. Točni brojevi se ne prikazuju.",
-  threshold: (minimum: number) => `Skupine manje od ${minimum} korisnika poslužitelj ne šalje: takvi su brojevi skriveni i označeni „skriveno”, a ne nulom. Iz skrivenih brojeva se ne računaju postotci.`,
-  hidden: "skriveno (manja skupina)",
-  hiddenShort: "skriveno",
+  threshold: (minimum: number) => `Skupine manje od ${minimum} korisnika poslužitelj ne šalje: takvi brojevi nisu prikazani i označeni su „nije prikazano”, a ne nulom. Iz neprikazanih brojeva se ne računaju postotci.`,
+  hidden: "nije prikazano (manja skupina)",
+  hiddenShort: "nije prikazano",
   roles,
   activeTitle: "Aktivni korisnici po ulozi",
-  chartLabels: { series: "Uloga", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnji dan", none: "skriveno", empty: "Nema vidljivih brojeva" },
+  chartLabels: { series: "Uloga", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnji dan", none: "nije prikazano", empty: "Nema vidljivih brojeva" },
   dailyTable: "Aktivni korisnici po danu i ulozi",
   day: "Dan",
   showDaily: "Tablica po danima",
@@ -56,10 +56,10 @@ export const usageMessages = {
   stoppedAfter: "Stalo nakon koraka",
   studentSteps,
   teacherSteps,
-  barLabels: { item: "Korak", value: "Došlo do koraka", none: "skriveno", empty: "Nema vidljivih brojeva", show: "Prikaži podatke" },
+  barLabels: { item: "Korak", value: "Došlo do koraka", none: "nije prikazano", empty: "Nema vidljivih brojeva", show: "Prikaži podatke" },
   empty: "U posljednjih 28 dana nije bilo zabilježenog korištenja.",
   emptyHint: "Čim netko u ustanovi počne koristiti Ducturu, ovdje će se pojaviti zbirni brojevi.",
-  allHidden: (minimum: number) => `Svi su brojevi trenutačno skriveni jer su skupine manje od ${minimum} korisnika.`,
+  allHidden: (minimum: number) => `Nijedan broj trenutačno nije prikazan jer su skupine manje od ${minimum} korisnika.`,
   retry: "Pokušaj ponovno",
   readErrors: {
     signedOut: "Prijava nije valjana. Prijavite se ponovno.",
