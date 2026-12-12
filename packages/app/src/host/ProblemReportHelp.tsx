@@ -67,7 +67,7 @@ export default function ProblemReportHelp({ triggerClass, art }: { triggerClass?
         <ProblemReportForm
           view={view}
           labels={{
-            intro: s.intro, categoryLegend: s.categoryLegend, description: s.description, attachedTitle: s.attachedTitle,
+            intro: s.intro, categoryLegend: s.categoryLegend, description: s.description, descriptionHint: s.descriptionHint, attachedTitle: s.attachedTitle,
             attached: [s.attachedPage, s.attachedBrowser, s.attachedVersion.replace("{version}", APP_VERSION)], noContent: s.noContent,
           }}
           description={state.description}
