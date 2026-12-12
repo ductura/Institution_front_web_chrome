@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Button, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
+  Button, Dialog, LinkArrow, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
   hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
 } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -78,7 +78,7 @@ export function TaskActions({ assignment }: { assignment: { readonly id: string;
   // Only a known holder: while the team view is unread (or failed), no entry that writes is offered.
   const writes = role === "holder";
   const link = (path: string, label: string) => (
-    <a className="btn secondary small" href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}</a>
+    <a className="btn secondary small" href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}<LinkArrow /></a>
   );
   const revisions = useOpenRevisions(assignment.id);
   return (
@@ -161,7 +161,7 @@ function TaskPicker({ course, pick, onClose }: { course: TeacherCourse; pick: Ta
     <Dialog open={pick !== null} title={pick === null ? "" : t.pickTitle[pick]} onClose={onClose}
       actions={<>
         {path === null ? <Button onClick={() => setTried(true)}>{t.pickGo}</Button>
-          : <a className="btn" href={appHref(base, path)}>{t.pickGo}</a>}
+          : <a className="btn" href={appHref(base, path)}>{t.pickGo}<LinkArrow /></a>}
         <Button tone="secondary" onClick={onClose}>{t.cancel}</Button>
       </>}>
       {pick === null ? null : <p className="note">{t.pickLead[pick]}</p>}
@@ -180,7 +180,7 @@ function TaskPicker({ course, pick, onClose }: { course: TeacherCourse; pick: Ta
 /** "Novi kolegij i zadatak": the head's action when there are courses, the card's when there are none. */
 export function NewCourseLink() {
   const { base } = useHost();
-  return <div className="acts"><a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}</a></div>;
+  return <div className="acts"><a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}<LinkArrow /></a></div>;
 }
 
 /**
@@ -344,9 +344,9 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
         </>
       ) : null}
       <div className="acts">
-        <a className={small} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}</a>
-        {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}</a> : null}
-        <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
+        <a className={small} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}<LinkArrow /></a>
+        {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}<LinkArrow /></a> : null}
+        <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}<LinkArrow /></a>
       </div>
       {tasks ?? <CardTasks course={course} />}
       {/* Daniel 9. 12.: the three daily entries stay in sight; the rest of the course opens on demand. */}
@@ -401,7 +401,7 @@ export function AssignmentCards({ courses, here, extra, tasks, head = true }: {
       <section className="card center">
         <h2>{t.empty}</h2>
         <p className="note">{t.emptyLead}</p>
-        <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}</a>
+        <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}<LinkArrow /></a>
       </section>
     );
   }

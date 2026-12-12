@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Card, ListRow, ListRows, Tag } from "@ductura/ui";
+import { Card, LinkArrow, ListRow, ListRows, Tag } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -46,7 +46,7 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
   );
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const view = read.view;
-  const received = <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`)} data-testid="received-link">{t.list.receivedLink}</a></p>;
+  const received = <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`)} data-testid="received-link">{t.list.receivedLink}<LinkArrow /></a></p>;
 
   return frame(
     <>
@@ -69,7 +69,7 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
                 )}
                 action={mayWrite(view, task) ? (
                   <a className="btn" href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/rad/${encodeURIComponent(task.taskId)}`)}
-                    aria-label={t.list.writeAria.replace("{n}", String(workNumber(i)))}>{t.list.write}</a>
+                    aria-label={t.list.writeAria.replace("{n}", String(workNumber(i)))}>{t.list.write}<LinkArrow /></a>
                 ) : undefined}
               />
             ))}

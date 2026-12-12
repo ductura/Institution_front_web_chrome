@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
+import { LinkArrow, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -55,7 +55,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
         <section className="card center" aria-labelledby="n17-prazno">
           <h2 id="n17-prazno">{text.emptyTitle}</h2>
           <p className="note">{text.emptyBody}</p>
-          <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}</a>
+          <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}<LinkArrow /></a>
         </section>
       ) : (
         <>
@@ -90,9 +90,9 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
               {cardDeadline(card, Date.now()) === null ? null : <p className="meta">{cardDeadline(card, Date.now())}</p>}
               <div className={`acts ${styles.taskActions}`} role="group" aria-label={`${text.taskActions}: ${card.title}`}>
-                <a className="btn secondary small" href={task(card.assignmentId, "predaje")}>{text.submissions}</a>
-                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}</a> : null}
-                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}</a> : null}
+                <a className="btn secondary small" href={task(card.assignmentId, "predaje")}>{text.submissions}<LinkArrow /></a>
+                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}<LinkArrow /></a> : null}
+                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}<LinkArrow /></a> : null}
               </div>
               <ExportActions scope="assignment" id={card.assignmentId} label={card.title} noteId={`n17-izvoz-${card.assignmentId}`} />
               {card.rows === null ? (

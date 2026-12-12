@@ -22,11 +22,12 @@ describe("ProcessTimeline (Daniel 9. 12.)", () => {
   it("keeps only the figures and the note on the live work, with a link to the whole summary", () => {
     const html = draw("/w/sazetak");
     expect(html).toContain(text.timeline);
-    expect(html).toContain(`<a href="/w/sazetak">${text.timelineMore}</a>`);
+    expect(html).toMatch(new RegExp(`<a href="/w/sazetak">${text.timelineMore}<svg[^>]*data-link-arrow="internal"`));
     expect(html).toContain(text.statSessions(2));
     expect(html).toContain(text.timelineNote);
     expect(html).not.toContain('id="odabrana-sesija"');
     expect(html).not.toContain(text.sReplay);
-    expect(html).not.toContain("<svg");
+    // No curve on the live work: the only SVG left is the link's arrow.
+    expect(html.match(/<svg/g)).toHaveLength(1);
   });
 });

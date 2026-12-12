@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Card, Dialog, PageFrame, RouteLoading } from "@ductura/ui";
+import { Button, Card, Dialog, LinkArrow, PageFrame, RouteLoading } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -124,7 +124,7 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
           <p>{plural(view.team.members.length, t.member.memberCount)}</p>
           <ul>{byName(view.team.members).map((m, i) => <li key={`${fullName(m)}-${i}`} data-testid="team-member">{fullName(m)}</li>)}</ul>
           <p>
-            <a className="btn" href={appHref(base, editorPath(assignmentId))}>{t.openWork}</a>{" "}
+            <a className="btn" href={appHref(base, editorPath(assignmentId))}>{t.openWork}<LinkArrow /></a>{" "}
             <Button tone="quiet" disabled={busy !== null} onClick={() => setConfirming(true)}>{t.member.leave}</Button>
           </p>
           <p>{t.member.leaveHint}</p>

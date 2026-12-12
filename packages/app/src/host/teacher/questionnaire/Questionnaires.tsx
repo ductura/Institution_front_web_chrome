@@ -262,7 +262,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       ? <Button type="button" tone="secondary" disabled={busy} aria-label={text.actionFor(to === "open" ? text.publish : text.close, row.title)}
         aria-describedby={metaId} onClick={() => setConfirm({ item: row, to })}>{to === "open" ? text.publish : text.close}</Button>
       : exportLink !== undefined
-        ? <TaskCardLink href={exportLink} tone="secondary" aria-label={text.actionFor(text.exportResponses, row.title)} aria-describedby={metaId}>{text.exportResponses}</TaskCardLink>
+        ? <TaskCardLink href={exportLink} tone="secondary" arrow={false} aria-label={text.actionFor(text.exportResponses, row.title)} aria-describedby={metaId}>{text.exportResponses}</TaskCardLink>
         : null;
     const more = [
       row.state === "draft" && <Button key="edit" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.edit, row.title)} onClick={() => void openForm(row)}>{text.edit}</Button>,

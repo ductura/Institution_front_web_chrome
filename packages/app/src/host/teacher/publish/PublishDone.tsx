@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Notice } from "@ductura/ui";
+import { ActionRow, LinkArrow, Notice } from "@ductura/ui";
 import { useContext } from "react";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -14,7 +14,7 @@ export function PublishDone() {
   return (
     <Notice>
       <p>{publishHr.published}</p>
-      {host && <ActionRow><a className="btn secondary" href={appHref(host.base, "/nastavnik/moji-kolegiji")}>{publishHr.toCourses}</a></ActionRow>}
+      {host && <ActionRow><a className="btn secondary" href={appHref(host.base, "/nastavnik/moji-kolegiji")}>{publishHr.toCourses}<LinkArrow /></a></ActionRow>}
     </Notice>
   );
 }
@@ -28,7 +28,7 @@ export function CheckListLink({ courseId, title }: { courseId?: string; title?: 
   return (
     <Notice tone="warn">
       <p><b>{publishHr.uncertainTitle}</b> {publishHr.uncertainBody}</p>
-      <ActionRow><a className="btn secondary" href={appHref(host.base, `/nastavnik/kolegiji-i-kodovi?${query.toString()}`)}>{publishHr.checkList}</a></ActionRow>
+      <ActionRow><a className="btn secondary" href={appHref(host.base, `/nastavnik/kolegiji-i-kodovi?${query.toString()}`)}>{publishHr.checkList}<LinkArrow /></a></ActionRow>
     </Notice>
   );
 }

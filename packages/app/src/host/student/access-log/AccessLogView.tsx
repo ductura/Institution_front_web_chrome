@@ -1,6 +1,6 @@
 // WEB-2113: the student host's own copy of src/components/student/AccessLogView.tsx, on the host catalogue.
 import { MONTHS_GENITIVE_HR } from "../../../../../../src/components/i18n/hr.ts";
-import { Card } from "@ductura/ui";
+import { Card, LinkArrow } from "@ductura/ui";
 import { LoadAlert } from "../../states/States";
 import type { AccessLogDay, AccessLogRow } from "./days";
 import styles from "./AccessLogView.module.css";
@@ -63,7 +63,7 @@ export function AccessLogDays({ days, olderHref, newestHref = null }: { days: Ac
       ))}
       {olderHref === null ? null : (
         // A plain link read on the server; it carries the cursor of the oldest row shown.
-        <p><a className="access-log__more" href={olderHref}>{a.older}</a></p>
+        <p><a className="access-log__more" href={olderHref}>{a.older}<LinkArrow /></a></p>
       )}
       {newest}
     </>

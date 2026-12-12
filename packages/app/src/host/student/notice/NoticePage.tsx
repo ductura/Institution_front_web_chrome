@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, PageFrame, RouteLoading } from "@ductura/ui";
+import { Button, Card, LinkArrow, PageFrame, RouteLoading } from "@ductura/ui";
 
 import { goToSignIn } from "@/client/api";
 import { readStudentNotice, type StudentNoticeRead } from "@/client/student-notice";
@@ -68,7 +68,7 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
               ) : (
                 <p className={styles.status} role="status">{t.student[notice.kind]}</p>
               )}
-              {notice.kind === "notFound" ? <a className="btn" href={appHref(base, "/student/upis-u-kolegij")}>{t.student.enroll.title}</a> : null}
+              {notice.kind === "notFound" ? <a className="btn" href={appHref(base, "/student/upis-u-kolegij")}>{t.student.enroll.title}<LinkArrow /></a> : null}
             </Card>
           )}
         </PageFrame>
@@ -87,9 +87,9 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
             <>
               <NoticeSummary view={notice.view} />
               {/* WEB-V19-GRUPA: the way into the student's team on this assignment. */}
-              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`)} data-testid="work-team-link">{workTeamText.title}</a></p>
+              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`)} data-testid="work-team-link">{workTeamText.title}<LinkArrow /></a></p>
               {/* WEB-V19-RECENZIJA-STUDENT: the way into the anonymous peer review of this assignment. */}
-              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`)} data-testid="peer-review-link">{peerReviewText.title}</a></p>
+              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`)} data-testid="peer-review-link">{peerReviewText.title}<LinkArrow /></a></p>
             </>
           )}
           <HostNotice

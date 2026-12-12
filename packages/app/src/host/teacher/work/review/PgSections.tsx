@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, LinkArrow, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import type { ListOutcome } from "../../../../../../../src/client/comments";
@@ -120,7 +120,7 @@ export function Notes({ documentId, extras }: { documentId: string; extras: Revi
 const PLACE_COLUMNS = (jumpHref: string): readonly DataTableColumn<Place>[] => [
   { id: "when", header: t.colWhen, cell: (row) => row.when },
   { id: "what", header: t.colWhat, cell: (row) => row.what },
-  { id: "jump", header: t.colJump, cell: () => <a href={jumpHref} data-jump>{t.placesJump}</a> },
+  { id: "jump", header: t.colJump, cell: () => <a href={jumpHref} data-jump>{t.placesJump}<LinkArrow /></a> },
 ];
 
 /** „Važna mjesta”: no automatic playback, no live region; the jump opens the replay (no session in the record yet, D-239). */

@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
+import { Card, LinkArrow, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
@@ -104,7 +104,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     { id: "tekst", label: t.tabText, content: <div className={stack.cards}>
       {view(t.tabText, <>
         <p className="note">{t.textNote}</p>
-        <p><a href={workHref}>{t.textOpen}</a></p>
+        <p><a href={workHref}>{t.textOpen}<LinkArrow /></a></p>
       </>)}
       <Given documentId={documentId} extras={extras} />
     </div> },
@@ -123,13 +123,13 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     { id: "reprodukcija", label: t.tabReplay, content: <div className={stack.cards}>
       {view(t.tabReplay, <>
         <p className="note">{t.replayNote}</p>
-        <p><a href={`${workHref}/reprodukcija`}>{t.replayOpen}</a></p>
+        <p><a href={`${workHref}/reprodukcija`}>{t.replayOpen}<LinkArrow /></a></p>
       </>)}
       <Places documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
     </div> },
     { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, submitted ? <>
       <p className="note">{t.compareNote}</p>
-      <p><a href={`${workHref}/usporedba`}>{t.compareOpen}</a></p>
+      <p><a href={`${workHref}/usporedba`}>{t.compareOpen}<LinkArrow /></a></p>
     </> : <p className="note">{t.compareNotSubmitted}</p>) },
     { id: "izjava", label: t.tabDeclaration, content: <AiDeclarationSection submissionId={documentId} port={declarationPort} /> },
   ];

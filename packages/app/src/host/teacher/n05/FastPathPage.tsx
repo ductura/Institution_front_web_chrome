@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, PanelTabs, Select } from "@ductura/ui";
+import { Button, LinkArrow, PanelTabs, Select } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -139,7 +139,7 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
         <div className="sb-acts">
           {step(sorted[index - 1], t.previous)}
           {step(sorted[index + 1], t.next)}
-          {work && <a className="btn" href={hrefOf(work)}>{fp.openWork}</a>}
+          {work && <a className="btn" href={hrefOf(work)}>{fp.openWork}<LinkArrow /></a>}
         </div>
       </section>
     </div>
@@ -161,7 +161,7 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
   const summary = (
     <div style={{ display: "grid", gap: 12 }}>
       <ProcessSummaryView summary={record.summary} />
-      {summaryHref && <a href={summaryHref}>{c.openSummary}</a>}
+      {summaryHref && <a href={summaryHref}>{c.openSummary}<LinkArrow /></a>}
     </div>
   );
   return (

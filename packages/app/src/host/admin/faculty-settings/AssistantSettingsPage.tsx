@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Button, Card, DataTable, Notice, SummaryList, type DataTableColumn } from "@ductura/ui";
+import { ActionRow, Button, Card, DataTable, LinkArrow, Notice, SummaryList, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useState } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -81,7 +81,7 @@ export default function AssistantSettingsPage() {
           <p>{t.assistant.changeRules}</p>
         </Card>
       )}
-      <p><a href={appHref(base, "/ustanova/pravila-fakulteta")}>{t.assistant.link}</a></p>
+      <p><a href={appHref(base, "/ustanova/pravila-fakulteta")}>{t.assistant.link}<LinkArrow /></a></p>
       <p><a href={appHref(base, "/ustanova/postavke-fakulteta")}>{t.assistant.back}</a></p>
     </>
   );

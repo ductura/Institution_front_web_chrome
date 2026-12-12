@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DatePicker, Dialog, TextArea } from "@ductura/ui";
+import { Button, DatePicker, Dialog, LinkArrow, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import type { RevisionRequest } from "@/client/revision-requests";
@@ -97,7 +97,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
           {read.due !== null && <p className="meta">{revisionDueText(read.due)}</p>}
           <p className="note">{t.studentSees} „{banner.instruction}”</p>
           <p className="meta">{t.statesNote}</p>
-          {compareHref !== undefined && <p><a href={compareHref}>{t.compare}</a></p>}
+          {compareHref !== undefined && <p><a href={compareHref}>{t.compare}<LinkArrow /></a></p>}
           {banner.canWithdraw && request && (
             <div className="acts">
               <Button tone="quiet" size="small" disabled={busy} onClick={() => setConfirming(true)}>{t.withdraw}</Button>

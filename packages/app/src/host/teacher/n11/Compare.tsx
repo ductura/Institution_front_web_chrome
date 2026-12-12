@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, DiffView, PageFrame, PageState } from "@ductura/ui";
+import { Card, DiffView, LinkArrow, PageFrame, PageState } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import {
@@ -57,7 +57,7 @@ function Picker({ port, documentId, submitted, replayHref, signInHref }: {
   const [from, setFrom] = useState(defaultFrom(submitted));
   const newest = submitted[0];
   if (newest === undefined || from === null) {
-    return <PageState kind="empty" text={text.empty} action={<a href={replayHref}>{text.emptyAction}</a>} />;
+    return <PageState kind="empty" text={text.empty} action={<a href={replayHref}>{text.emptyAction}<LinkArrow /></a>} />;
   }
   return (
     <>

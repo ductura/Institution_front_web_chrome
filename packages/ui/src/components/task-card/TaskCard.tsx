@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { LinkArrow } from "../link-arrow";
 import styles from "./TaskCard.module.css";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -119,11 +120,12 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
   );
 }
 
-/** The card's one link: gold for the first thing to do, quiet glass for the rest. */
-export function TaskCardLink({ href, tone = "primary", children, ...aria }: {
-  href: string; tone?: "primary" | "secondary"; children: ReactNode; "aria-label"?: string; "aria-describedby"?: string;
+/** The card's one link: gold for the first thing to do, quiet glass for the rest. It goes to another page, so it
+ * carries the → (DIZ-POVEZNICE-STRELICE); `arrow={false}` for a link that downloads a file instead. */
+export function TaskCardLink({ href, tone = "primary", arrow = true, children, ...aria }: {
+  href: string; tone?: "primary" | "secondary"; arrow?: boolean; children: ReactNode; "aria-label"?: string; "aria-describedby"?: string;
 }) {
-  return <a className={styles.open} data-tone={tone} href={href} {...aria}>{children}</a>;
+  return <a className={styles.open} data-tone={tone} href={href} {...aria}>{children}{arrow ? <LinkArrow /> : null}</a>;
 }
 
 /** The cards of one group, one under another. */

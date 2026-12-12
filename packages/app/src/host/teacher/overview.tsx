@@ -8,6 +8,7 @@
 // such, never shown as an empty list.
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
+import { LinkArrow } from "@ductura/ui";
 
 import { appHref, readTeacherCourses, type TeacherCoursesCall } from "../../../../../src/components/index.ts";
 import { createApi } from "../../../../../src/client/api.ts";
@@ -123,7 +124,7 @@ export function AssignmentOverviewPage() {
   return (
     <>
       <N17Overview port={port} />
-      <p><a href={appHref(base, BANK_PATH)} data-testid="poveznica-banka">{bankPageMessages.linkFromHome}</a></p>
+      <p><a href={appHref(base, BANK_PATH)} data-testid="poveznica-banka">{bankPageMessages.linkFromHome}<LinkArrow /></a></p>
     </>
   );
 }

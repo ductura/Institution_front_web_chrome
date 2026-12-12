@@ -4,7 +4,7 @@
 // work on N-16, from the latest record of the consultation log (work.consultation-records.get), and a link to
 // the log. A failed read says "unavailable", never "none".
 // F4-MEN-R03: under it the tasks agreed at that consultation, which the mentor adds and ticks (AgreedTasks).
-import { Button, Card } from "@ductura/ui";
+import { Button, Card, LinkArrow } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { readConsultations, type ConsultationRecord } from "../../../../../../src/client/consultation-records";
@@ -53,7 +53,7 @@ export function AgreedCard({ documentId, base, onSignedOut, read = readConsultat
           <AgreedTasks documentId={documentId} recordId={last.id} onSignedOut={onSignedOut} call={tasks} />
         </>
       )}
-      <p><a href={appHref(base, `/nastavnik/rad/${encodeURIComponent(documentId)}/konzultacije`)}>{t.openRecords}</a></p>
+      <p><a href={appHref(base, `/nastavnik/rad/${encodeURIComponent(documentId)}/konzultacije`)}>{t.openRecords}<LinkArrow /></a></p>
     </Card>
   );
 }

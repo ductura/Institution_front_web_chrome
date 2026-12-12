@@ -2,7 +2,7 @@
 
 // WEB-2145: the tasks of one N-01 course card with their facts, and the banner of an interrupted publish.
 // Layout only: the classes are those of the course card (assignment-card) and @ductura/ui components.
-import { Skeleton, TaskCardList } from "@ductura/ui";
+import { LinkArrow, Skeleton, TaskCardList } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
@@ -66,7 +66,7 @@ function Facts({ reads, assignmentId, assignmentTitle, onResult }: { reads: Assi
           {row.kind === "notOpened" ? <span className="meta">{text.notStarted}</span>
             : row.documentId !== null ? (
               <a className="btn secondary small" href={appHref(base, `/nastavnik/rad/${encodeURIComponent(row.documentId)}`)}
-                aria-label={`${text.openWork}: ${row.name}`}>{text.openWork}</a>
+                aria-label={`${text.openWork}: ${row.name}`}>{text.openWork}<LinkArrow /></a>
             ) : null}
           {offersLate(row, reads) ? <LateException assignmentId={assignmentId} studentId={row.studentId} name={row.name} onResult={onResult} /> : null}
         </div>
@@ -101,13 +101,13 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
           ) : read.reads.get(assignment.id) ? <Facts reads={read.reads.get(assignment.id) as AssignmentReads} assignmentId={assignment.id} assignmentTitle={assignment.title} onResult={(result) => { setLate(result); reload(); }} /> : null}
           {/* WEB-V19-GRUPA: the way into the teams of this task. */}
           <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/timovi`)} data-testid="work-teams-link"
-            aria-label={`${teacherTeamText.title}: ${assignment.title}`}>{teacherTeamText.title}</a></p>
+            aria-label={`${teacherTeamText.title}: ${assignment.title}`}>{teacherTeamText.title}<LinkArrow /></a></p>
           {/* WEB-V19-RECENZIJA-NASTAVNIK: the way into the peer-review round of this task. */}
           <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/recenzija`)} data-testid="peer-review-link"
-            aria-label={`${teacherPeerReviewText.link}: ${assignment.title}`}>{teacherPeerReviewText.link}</a></p>
+            aria-label={`${teacherPeerReviewText.link}: ${assignment.title}`}>{teacherPeerReviewText.link}<LinkArrow /></a></p>
           {/* WEB-DIZ-B-V21: the way into the code tests of this task. */}
           <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/testovi`)} data-testid="code-tests-link"
-            aria-label={`${codeTestsText.link}: ${assignment.title}`}>{codeTestsText.link}</a></p>
+            aria-label={`${codeTestsText.link}: ${assignment.title}`}>{codeTestsText.link}<LinkArrow /></a></p>
           <AssignmentRhythm courseId={course.id} assignmentId={assignment.id} title={assignment.title} />
         </AssignmentTaskCard>
       ))}
