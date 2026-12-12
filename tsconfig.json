@@ -5,6 +5,12 @@
   // so Next neither routes nor builds it. Each page PR brings its files back.
   "extends": "./packages/ui/tsconfig.json",
   "compilerOptions": {
+    // WEB-TEST-BRZINA: `pnpm typecheck` keeps what it learned in .tsbuildinfo
+    // (gitignored) and re-checks only changed files and their importers; tsc
+    // drops the file itself when its options or version change. CI names the
+    // same file with --tsBuildInfoFile (CI-WEB-TSBUILD).
+    "incremental": true,
+    "tsBuildInfoFile": "./.tsbuildinfo",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     // WEB-41 (Ductus#2028): stated here, not only inherited from packages/ui,
