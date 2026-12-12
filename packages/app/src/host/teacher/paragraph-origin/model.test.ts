@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { placeRanges, type OriginRange, type TextBlock } from "../provenance/marked-text";
+import { paragraphOriginMessages as t } from "./messages.hr";
 import { OPENING_POINTS, openingOf, paragraphOrigin, shareOf } from "./model";
 
 // Invented text; no real person or work.
@@ -17,7 +18,7 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
     ]);
     const got = paragraphOrigin(text);
     expect(got.revision).toBe(5);
-    expect(got.rows).toEqual([{ place: 2, opening: "Ovo je zalijepljeno i ovo tipkano.", characters: 34, pasted: { characters: 20, percent: 59 }, unknown: { characters: 0, percent: 0 }, gap: { characters: 0, percent: 0 } }]);
+    expect(got.rows).toEqual([{ place: 2, opening: "Ovo je zalijepljeno i ovo tipkano.", characters: 34, pasted: { characters: 20, percent: 59 }, unknown: { characters: 0, percent: 0 }, unrecorded: { characters: 0, percent: 0 } }]);
     expect(got.others).toBe(1);
     expect(got.skipped).toBe(0);
   });
@@ -33,8 +34,8 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
     const [row] = paragraphOrigin(text).rows;
     expect(row?.unknown).toEqual({ characters: 2, percent: 20 });
     expect(row?.pasted).toEqual({ characters: 0, percent: 0 });
-    expect(row?.gap).toEqual({ characters: 0, percent: 0 });
-    expect(Object.keys(row ?? {}).sort()).toEqual(["characters", "gap", "opening", "pasted", "place", "unknown"]);
+    expect(row?.unrecorded).toEqual({ characters: 0, percent: 0 });
+    expect(Object.keys(row ?? {}).sort()).toEqual(["characters", "opening", "pasted", "place", "unknown", "unrecorded"]);
   });
 
   it("keeps document order whatever the size, leaves out headings and empty paragraphs, and counts the rest", () => {
@@ -52,18 +53,18 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
   it("says ranges that do not fit the text apart and does not count them", () => {
     const text = placeRanges(3, [block("p1", "kratko")], [range("p1", 0, 99, "pasted_unknown"), range("drugi", 0, 1, "pasted_unknown")]);
     const got = paragraphOrigin(text);
-    expect(got.rows.map((row) => [row.place, row.pasted.characters, row.gap.percent])).toEqual([[1, 0, 100]]);
+    expect(got.rows.map((row) => [row.place, row.pasted.characters, row.unrecorded.percent])).toEqual([[1, 0, 100]]);
     expect(got.others).toBe(0);
     expect(got.skipped).toBe(2);
   });
 
-  it("shows text no range covers as a gap in the record, never as a paragraph without paste (PRODUCT §5 rule 3)", () => {
+  it("lists text no range covers as unrecorded, never as a paragraph without paste (PRODUCT §5 rule 3)", () => {
     const text = placeRanges(4, [block("p1", "Tipkano ovdje."), block("p2", "Bez ikakvog zapisa."), block("p3", "Pola zapisa")], [
       range("p1", 0, 14, "typed"),
       range("p3", 0, 4, "typed"),
     ]);
     const got = paragraphOrigin(text);
-    expect(got.rows.map((row) => [row.place, row.pasted.percent, row.unknown.percent, row.gap.percent])).toEqual([[2, 0, 0, 100], [3, 0, 0, 64]]);
+    expect(got.rows.map((row) => [row.place, row.pasted.percent, row.unknown.percent, row.unrecorded.percent])).toEqual([[2, 0, 0, 100], [3, 0, 0, 64]]);
     expect(got.others).toBe(1);
   });
 
@@ -72,6 +73,9 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
     expect(shareOf(1, 200)).toEqual({ characters: 1, percent: 1 });
     expect(shareOf(1, 1000)).toEqual({ characters: 1, percent: 0 });
     expect(shareOf(5, 4)).toEqual({ characters: 4, percent: 100 });
+    expect(shareOf(199, 200)).toEqual({ characters: 199, percent: 99 });
+    expect(shareOf(200, 200)).toEqual({ characters: 200, percent: 100 });
+    expect(shareOf(1, 200).percent + shareOf(199, 200).percent).toBe(100);
     expect(shareOf(0, 10)).toEqual({ characters: 0, percent: 0 });
     expect(shareOf(3, 0)).toEqual({ characters: 0, percent: 0 });
     expect(shareOf(Number.NaN, 10)).toEqual({ characters: 0, percent: 0 });
@@ -84,5 +88,13 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
     expect(cut.endsWith("riječ…")).toBe(true);
     expect(Array.from(cut).length).toBeLessThanOrEqual(OPENING_POINTS + 1);
     expect(openingOf("x".repeat(60))).toBe(`${"x".repeat(OPENING_POINTS)}…`);
+  });
+
+  it("names unrecorded text as the map does, never as a gap in the record, and agrees in number", () => {
+    expect(t.colUnrecorded).toBe("Bez zapisa o načinu unosa");
+    expect(Object.values(t).filter((v): v is string => typeof v === "string").join(" ").toLowerCase()).not.toContain("praznin");
+    expect(t.skipped(1)).toBe("1 zabilježeni odsječak nije moguće smjestiti u tekst; nije uračunat.");
+    expect(t.skipped(3)).toBe("3 zabilježena odsječka nije moguće smjestiti u tekst; nisu uračunata.");
+    expect(t.skipped(5)).toBe("5 zabilježenih odsječaka nije moguće smjestiti u tekst; nisu uračunati.");
   });
 });

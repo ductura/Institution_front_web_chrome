@@ -56,13 +56,14 @@ describe("student's Podrijetlo teksta with Nastanak po odlomcima", () => {
     expect(rowsOf(teacher)).toEqual(studentRows);
   });
 
-  it("is not drawn, and not read, while the composition is not read", async () => {
+  it("is drawn and read whatever the composition read gave, as on the teacher's page (PRODUCT §5 rule 5)", async () => {
     for (const read of [null, { kind: "unavailable" }, { kind: "notFound" }, { kind: "signedOut" }] as const satisfies readonly (OriginRead | null)[]) {
       const asked: string[] = [];
       const host = await render(h(OriginBody, { read, onRetry: () => {}, documentId: DOCUMENT, matchCall: fakeMatchCall({ kind: "none" }).call,
         textCall: async (documentId: string) => { asked.push(documentId); return TEXT; } }));
-      expect(host.textContent).not.toContain(t.title);
-      expect(asked).toEqual([]);
+      expect(host.textContent).toContain(t.title);
+      expect(asked).toEqual([DOCUMENT]);
+      expect(rowsOf(host)).toEqual([["1. odlomak: Zalijepljeno pa tipkano.", "50 %", "0 %", "0 %"]]);
       act(() => root?.unmount()); document.body.innerHTML = "";
     }
   });

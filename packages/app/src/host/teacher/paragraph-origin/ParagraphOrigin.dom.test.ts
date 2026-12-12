@@ -73,14 +73,14 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
       ["3. odlomak: Zalijepljeni dio. Tipkani dio teksta.", "46 %", "0 %", "0 %"],
       ["4. odlomak: Uneseno bez tipkanja.", "0 %", "100 %", "0 %"],
     ]);
-    expect(host.querySelector("[data-paragraph-origin-gap]")).toBeNull();
+    expect(host.querySelector("[data-paragraph-origin-unrecorded]")).toBeNull();
     expect(host.textContent).toContain(t.revision(6));
     expect(host.textContent).toContain(t.others(1));
     expect(host.querySelectorAll("th button")).toHaveLength(0);
     expect(host.textContent).toContain("Nije dokaz autorstva.");
   });
 
-  it("lists a paragraph without recorded ranges as a gap in the record, not under 'no paste' (PRODUCT §5 rule 3)", async () => {
+  it("lists a paragraph without recorded ranges as unrecorded, not under 'no paste' (PRODUCT §5 rule 3)", async () => {
     const transport = transportOf({
       [SEGMENTS_PATH]: () => Response.json({ revision: 6, segments: [seg(P1, 0, 33, "typed")] }),
       [VERSION_PATH]: () => Response.json({ revision: 6, document: JSON.stringify(DOC) }),
@@ -92,7 +92,9 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
       ["4. odlomak: Uneseno bez tipkanja.", "0 %", "0 %", "100 %"],
     ]);
     expect(host.querySelector("[data-paragraph-origin-none]")).toBeNull();
-    expect(host.querySelector("[data-paragraph-origin-gap]")?.textContent).toBe(t.gapNote);
+    expect(host.querySelector("[data-paragraph-origin-unrecorded]")?.textContent).toBe(t.unrecordedNote);
+    expect([...host.querySelectorAll("thead th")].map((th) => th.textContent)).toContain("Bez zapisa o načinu unosa");
+    expect(host.textContent).not.toContain("Praznina u zapisu");
     expect(host.textContent).toContain(t.others(1));
   });
 
