@@ -97,8 +97,8 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
     if (problem !== null) { setState({ phase: "problem", problem }); return; }
     const mine = ++run.current;
     setState({ phase: "running" });
-    const outcome = await runCheck({ file: workFile, text }, sources, door);
-    if (run.current === mine) setState({ phase: "outcome", outcome });
+    const outcome = await runCheck({ file: workFile, text }, sources, door, () => run.current === mine);
+    if (outcome !== null && run.current === mine) setState({ phase: "outcome", outcome });
   };
   const stop = () => { run.current += 1; door.cancel(); setState({ phase: "stopped" }); };
 

@@ -94,10 +94,13 @@ export const LEKTA: Door = {
 /**
  * Reads the work and compares it with the sources through Lekta. A type Lekta does not read and Lekta's own time limit
  * (60 s, source-cross-check-client.ts) have their own outcome; any other failure (a damaged file) is "failed".
+ * `current` says whether the page still wants this run: a run stopped while the work was being read returns null before
+ * Lekta opens the sources, so it neither reads them nor stops the worker of a newer run (Lekta keeps one worker).
  */
-export async function runCheck(work: WorkChoice, sources: readonly File[], door: Door = LEKTA): Promise<Outcome> {
+export async function runCheck(work: WorkChoice, sources: readonly File[], door: Door = LEKTA, current: () => boolean = () => true): Promise<Outcome | null> {
   try {
     const paragraphs = work.file === null ? paragraphsFromText(work.text) : await door.paragraphsOf(work.file);
+    if (!current()) return null;
     if (paragraphs.length === 0) return { status: "empty" };
     return { status: "done", view: toView(await door.analyze(paragraphs, [...sources])) };
   } catch (error) {

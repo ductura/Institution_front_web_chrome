@@ -70,8 +70,17 @@ describe("runCheck", () => {
       paragraphsOf: async () => { throw new Error("not read"); },
       analyze: async (paragraphs) => { given = paragraphs; return RESULT; },
     }));
-    expect(outcome.status).toBe("done");
+    expect(outcome?.status).toBe("done");
     expect(given).toEqual([{ index: 1, text: "Uvod." }, { index: 2, text: SHARED }]);
+  });
+  it("does not start Lekta on the sources when the run was stopped while the work was being read", async () => {
+    let analyzed = 0;
+    let live = true;
+    const outcome = await runCheck({ file: file("rad.txt"), text: "" }, [file("a.txt")], door({
+      paragraphsOf: async () => { live = false; return [{ index: 1, text: SHARED }]; },
+      analyze: async () => { analyzed += 1; return RESULT; },
+    }), () => live);
+    expect([outcome, analyzed]).toEqual([null, 0]);
   });
   it("says the work is empty, a type is unreadable, Lekta's time ran out or the files could not be read", async () => {
     expect(await runCheck({ file: file("rad.txt"), text: "" }, [file("a.txt")], door({}))).toEqual({ status: "empty" });
