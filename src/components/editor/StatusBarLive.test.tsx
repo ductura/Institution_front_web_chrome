@@ -101,6 +101,19 @@ describe("StatusBarLive in the prototype's order", () => {
     expect(at("Poruka sebi")).toBeGreaterThan(at("ništa za provjeru"));
   });
 
+  // ED-STATUS-ISPOD: calm line, no dot separators between the facts.
+  it("separates its facts without a middle dot", () => {
+    const html = renderToStaticMarkup(
+      <StatusBarLive evidence online onRecorded={() => undefined} trailing={<button>Poruka sebi</button>}
+        length={{ words: 52, range: { min: 50, max: 80 } }}>
+        <span>Stranica 1 od 2</span><span>Veličina teksta 100 %</span>
+      </StatusBarLive>,
+    );
+    expect(html).not.toContain("·");
+    expect(html).toContain("52 / 50 do 80 riječi");
+    expect(html.indexOf("Veličina teksta 100 %")).toBeLessThan(html.indexOf("Poruka sebi"));
+  });
+
   it("has no recorded button unless the page can open its dialog", () => {
     expect(renderToStaticMarkup(<StatusBarLive evidence online />)).not.toContain("Što se bilježi");
   });

@@ -11,6 +11,7 @@ import { useSelectedWords } from "../../../../../../src/components/editor/Status
 import { beforeSubmission, useDeclarationGate } from "../../../../../../src/components/editor/submission-rehearsal/declaration-gate.ts";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readProofRequests, selectedLabel, supplementsFrom, uncitedSources, type ProofsRead, type Supplements } from "./status-model.ts";
+import { PageStatus, ZoomStatus } from "./PageZoomStatus.tsx";
 import { statusHostHr as t } from "./messages.hr.ts";
 import { trailingDebounce } from "../trailing-debounce.ts";
 
@@ -69,6 +70,8 @@ export function StatusExtras() {
   return <>
     {places === 0 ? <span>{t.noHoles}</span> : <ReviewPlaces editor={editor} />}
     {selected && <span>{selected}</span>}
+    <PageStatus />
+    <ZoomStatus />
   </>;
 }
 

@@ -19,6 +19,7 @@ import {
   type ParagraphNodeV4,
 } from "./schema";
 import { marksV4Key } from "./validate-marks-v4";
+import { countTextWords } from "./word-count";
 
 /** Marks of one type once, in canonical order (contract §3); the first wins. */
 export function canonicalMarksV4(marks: readonly MarkV4[]): MarkV4[] {
@@ -146,7 +147,7 @@ export function documentWordCountV4(doc: CanonicalDocumentV4): number {
   let total = 0;
   const count = (children: readonly InlineNodeV4[]): void => {
     const text = children.map((child) => (child.type === "text" ? child.text : " ")).join("");
-    for (const word of text.split(/\s+/u)) if (word.length > 0) total += 1;
+    total += countTextWords(text);
   };
   const visit = (node: DocumentNodeV4): void => {
     if (node.type === "box") node.children.forEach(visit);

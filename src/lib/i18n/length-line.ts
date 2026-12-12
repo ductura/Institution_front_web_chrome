@@ -1,3 +1,4 @@
+import { countTextWords as countWordsOfText } from "../../../packages/editor-core/src/document/document/word-count";
 import { pluralHr } from "./hr";
 import { DEFAULT_INTERFACE_LOCALE, messagesFor, type InterfaceLocale } from "./locale";
 
@@ -68,10 +69,8 @@ export function pagesOf(words: number): number {
   return words > 0 ? Math.max(1, Math.round(words / WORDS_PER_PAGE)) : 0;
 }
 
-/** Words in a plain-text selection, split the way the journal counts them. */
-export function countTextWords(text: string): number {
-  return text.split(/\s+/u).filter((word) => word.length > 0).length;
-}
+/** Words in a plain text: the one count of the work (editor-core word-count), the way the journal counts them. */
+export const countTextWords: (text: string) => number = countWordsOfText;
 
 export type LengthLine = {
   /** "označeno 12 riječi", or null without a selection of words. */

@@ -1,8 +1,8 @@
 /* Prototype `.status` (editor.css 76-79, mobile 319; nf2.js X.render.status). The ground, the top rule and the 14 px inset are Layout's `.status`; this is its content: gap 14, 12 px ink-2. */
 .bar {
-  flex: 1; min-width: 0; min-height: 29px; /* the status row is 30px with its 1px top border, as in the prototype */ display: flex; align-items: center; gap: 14px;
+  flex: 1; min-width: 0; min-height: 29px; /* the status row is 30px with its 1px top border, as in the prototype */ display: flex; align-items: center; justify-content: center; flex-wrap: wrap; column-gap: 18px; row-gap: 0;
   font-family: var(--ff-ui); font-size: 12px; color: var(--ink-2); white-space: nowrap;
-  overflow-x: auto; scrollbar-width: none;
+  scrollbar-width: none;
   /* The prototype's 30 px row includes its 1 px top rule, so its content centres 0.5 px lower than Layout's rule-less slot. */
   box-sizing: border-box; padding-top: 1px;
 }
@@ -24,8 +24,8 @@
 .bar button[data-err]:not(dialog button) { color: var(--error); }
 /* The self-note dialog renders inline inside the bar (no portal): it wraps its text and keeps its own buttons. */
 .bar dialog { white-space: normal; }
-/* Prototype `.grow`: "Poruka sebi" alone at the right edge. */
-.trailing { margin-left: auto; }
+/* ED-STATUS-ISPOD: "Poruka sebi" stands with the rest, centred under the sheet (it was at the right edge). */
+.trailing { margin-left: 0; }
 /* Kept for the static frames (frame.tsx, ScopeParts): the parts 12 px apart. */
 .scope { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
 .scopeParts { display: inline-flex; flex-wrap: wrap; column-gap: 12px; }
@@ -33,6 +33,8 @@
 /* Prototype @media (max-width:640px) .status { min-height:34px }: one scrolling row, no wrapping. */
 /* ED-DIZ: on a phone the row wraps instead of scrolling out of sight, so the word count and "Poruka sebi" stay visible. */
 @media (max-width: 640px) {
-  .bar { min-height: 33px; flex-wrap: wrap; column-gap: 12px; row-gap: 0; white-space: normal; overflow-x: visible; padding-block: 3px 2px; }
+  .bar { min-height: 33px; column-gap: 14px; row-gap: 0; white-space: normal; padding-block: 3px 2px; }
   .bar > * { min-width: 0; }
+  /* A phone: what can be pressed is 44 px tall. */
+  .bar button:not(dialog button) { min-block-size: 44px; min-inline-size: 44px; }
 }

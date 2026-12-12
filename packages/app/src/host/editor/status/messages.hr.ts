@@ -4,6 +4,9 @@ import { pluralHr } from "../../../../../../src/lib/i18n/hr.ts";
 export const statusHostHr = {
   selected: (words: number) => `označeno: ${words} ${pluralHr(words, "riječ", "riječi", "riječi")}`,
   noHoles: "ništa za provjeru",
+  // ED-STATUS-ISPOD: where the caret is in the paged sheet, and the reading size the toolbar set.
+  page: (page: number, total: number) => `Stranica ${page} od ${total}`,
+  zoom: (percent: number) => `Veličina teksta ${percent} %`,
   // S1 (prototype features.js noteSelf): "Poruka sebi" at the right edge of the status bar; the same note ResumeCard shows.
   selfNote: {
     open: "Poruka sebi",

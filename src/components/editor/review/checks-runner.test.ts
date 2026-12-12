@@ -135,10 +135,12 @@ describe("answerChecksRequest", () => {
   });
 });
 
+// The one word count of the work is a pure function whose only import is a type (ED-STATUS-ISPOD), so it may ride along.
+const WORD_COUNT = "../../../../packages/editor-core/src/document/document/word-count";
 it("the checks import nothing of the editor at run time, so the worker stays small", () => {
   for (const file of ["checks.ts", "checks-runner.ts", "words.ts"]) {
     const text = readFileSync(join(__dirname, file), "utf8");
     const runtime = [...text.matchAll(/^import (?!type )[^;]*from "([^"]+)"/gm)].map((m) => m[1]);
-    expect(runtime.filter((from) => from !== "./checks" && from !== "./words"), file).toEqual([]);
+    expect(runtime.filter((from) => from !== "./checks" && from !== "./words" && from !== WORD_COUNT), file).toEqual([]);
   }
 });

@@ -50,10 +50,13 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}
     <div className={styles.body}>
       {rail}
-      <main id="sadrzaj" tabIndex={-1} className={styles.stage}>{children}</main>
+      {/* ED-STATUS-ISPOD: the status bar stands under the sheet's own column, so it is centred under the page, not under the window. */}
+      <div className={styles.stageColumn}>
+        <main id="sadrzaj" tabIndex={-1} className={styles.stage}>{children}</main>
+        <div className={styles.status}>{status}</div>
+      </div>
       {panel}
     </div>
-    <div className={styles.status}>{status}</div>
     {controls}
   </div>;
 }
