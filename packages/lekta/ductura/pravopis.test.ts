@@ -108,6 +108,9 @@ describe("prijedlozi", () => {
     const sp = hrDict();
     expect(sp.suggest("rjecnk")[0]).toBe("rječnik");
     expect(sp.suggest("znnost")[0]).toBe("znanost");
+    // Two letters swapped across a gap (one slip, not two substitutions).
+    expect(sp.suggest("lorom").slice(0, 5)).toContain("rolom");
+    expect(sp.suggest("godama").slice(0, 5)).toContain("dogama");
     expect(sp.suggest("zagreb")[0]).toBe("Zagreb");
     expect(sp.suggest("kućA")[0]).toBe("kuća");
     expect(sp.suggest("KUĆAA")).toContain("KUĆA");
