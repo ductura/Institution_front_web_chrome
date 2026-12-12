@@ -80,6 +80,14 @@ describe("TimeChart", () => {
     expect(view.querySelector("svg path")!.getAttribute("d")!.match(/M/g)).toHaveLength(2);
   });
 
+  it("keeps a hidden final reading hidden in the last cell when asked to", () => {
+    const series = [{ id: "a", label: "A", values: [10, null] }];
+    const props = { title: "Skrivena", times: [1, 2], series, format: percent, formatTime: clock, labels: timeLabels };
+    const lastCell = (view: HTMLElement) => view.querySelector("tbody tr td:last-child")!.textContent;
+    expect(lastCell(mount(<TimeChart {...props} />))).toBe(percent(10));
+    expect(lastCell(mount(<TimeChart {...props} lastIsFinalReading />))).toBe("nema podatka");
+  });
+
   it("says in the plot that there is nothing to show", () => {
     const view = mount(<TimeChart title="Prazno" times={[]} series={[{ id: "a", label: "A", values: [] }]} format={percent} formatTime={clock} labels={timeLabels} />);
     expect(view.querySelector("svg")!.textContent).toContain("Nema podataka");

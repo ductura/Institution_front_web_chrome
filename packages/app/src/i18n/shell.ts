@@ -80,6 +80,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ustanova/postavke-fakulteta": (c) => c.app.pages.facultySettings,
   "/ustanova/postavke-fakulteta/asistent": (c) => c.app.pages.facultyAssistant,
   "/ustanova/otvoreni-kolegiji": (c) => c.app.pages.courseOpenings,
+  "/ustanova/koristenje-sustava": (c) => c.app.pages.usageMetrics,
   "/ustanova/pokrivenost-profila": (c) => c.app.pages.profileCoverage,
   "/ustanova/opterecenje-mentora": (c) => c.app.pages.mentorWorkload,
   "/student/lektini-alati": (c) => c.app.pages.lektaTools,
