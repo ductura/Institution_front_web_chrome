@@ -76,11 +76,47 @@ export function scopeOf(wrapper) {
 // A placeholder for ${...} inside a template literal: it may stand for any text of one segment.
 const ANY = "\u0000";
 
+/**
+ * Source text with every ${...} of a template literal written as ANY, braces counted, so an interpolation with
+ * quotes, spaces or braces of its own (`${encodeURIComponent("Grupa A")}`) keeps its literal one piece. Strings
+ * and comments of the code are copied whole, so a quote or backtick in them opens nothing.
+ */
+export function withPlaceholders(text) {
+  let out = "";
+  const stack = [{ depth: 0 }]; // "tpl": inside a template literal; { depth }: code, with its open braces
+  let code = 1; // code frames open: more than one is the inside of a ${...}, which ANY stands for
+  const emit = (t) => { if (code === 1) out += t; };
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const top = stack.at(-1);
+    if (top === "tpl") {
+      if (c === "\\") { emit(text.slice(i, i + 2)); i++; }
+      else if (c === "`") { emit(c); stack.pop(); }
+      else if (c === "$" && text[i + 1] === "{") { emit(ANY); stack.push({ depth: 0 }); code++; i++; }
+      else emit(c);
+    } else if (c === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      const end = text[i + 1] === "/" ? text.indexOf("\n", i) : text.indexOf("*/", i + 2) + 2;
+      const j = end <= 1 || end < i ? text.length : end;
+      emit(text.slice(i, j));
+      i = j - 1;
+    } else if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
+      emit(text.slice(i, j + 1));
+      i = j;
+    } else if (c === "`") { emit(c); stack.push("tpl"); }
+    else if (c === "{") { top.depth++; emit(c); }
+    else if (c === "}" && top.depth === 0 && stack.length > 1) { stack.pop(); code--; }
+    else { if (c === "}") top.depth = Math.max(0, top.depth - 1); emit(c); }
+  }
+  return out;
+}
+
 /** Paths in source text: string and template literals that start with "/", without base, query and hash. */
 export function literalsOf(text) {
   const out = new Set();
-  for (const m of text.matchAll(/(["'`])(\/[^"'`\s]*)\1/g)) {
-    let p = m[1] === "`" ? m[2].replace(/\$\{[^}]*\}/g, ANY) : m[2];
+  for (const m of withPlaceholders(text).matchAll(/(["'`])(\/[^"'`\s]*)\1/g)) {
+    let p = m[1] === "`" ? m[2].replace(/\$\{[^}]*\}/g, ANY) : m[2]; // ${...} left in a comment
     p = p.replace(/[?#].*$/, "").replace(/^\/aplikacija(?=\/|$)/, "");
     if (p === "") p = "/";
     if (p.length > 1) p = p.replace(/\/$/, "");

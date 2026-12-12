@@ -225,3 +225,14 @@ test('screenPathsOf names the routes of the screens a spec takes from screens.ts
   const route = ['student', 'radni-prostor', '[assignmentId]'];
   assert.ok(paths.some((l) => matchScore(route, l) !== null), 'the screen path reaches the route');
 });
+
+test('literalsOf keeps a template literal whose ${...} holds quotes, spaces or braces', () => {
+  const src = [
+    'await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);',
+    'const u = `/x/${f({ a: 1 }, `/n/${b}`)}/y`; // it\'s a comment with a ` in it',
+    'const q = "/s";',
+  ].join('\n');
+  assert.deepEqual(literalsOf(src), ['/nastavnik/moji-kolegiji/\u0000/grupe/\u0000', '/x/\u0000/y', '/s']);
+  const route = ['nastavnik', 'moji-kolegiji', '[courseId]', 'grupe', '[grupa]'];
+  assert.notEqual(matchScore(route, literalsOf(src)[0]), null);
+});
