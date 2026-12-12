@@ -1,12 +1,13 @@
 /** WEB-LEKTA-ALATI: the text of Lekta's reading tools (citation generator, bibliography, title page, statement, counter). */
 export const alatiMessages = {
   title: "Lektini alati",
-  lead: "Alati za pisanje rada: citati, literatura, naslovnica, izjava o izvornosti i brojač kartica. Sve se računa u pregledniku; ništa od unesenog se ne sprema ni šalje, osim identifikatora (DOI ili ISBN) koji tražite.",
+  lead: "Alati za pisanje rada: citati, literatura, naslovnica, izjava o izvornosti rada i brojač kartica. Sve se računa u pregledniku; ništa od unesenog se ne sprema ni šalje, osim identifikatora (DOI ili ISBN) koji tražite.",
   tabsLabel: "Alati",
   tabs: { citation: "Citat", bibliography: "Literatura", titlePage: "Naslovnica", statement: "Izjava", counter: "Kartice" },
-  copy: "Kopiraj",
-  copied: "Kopirano.",
-  copyFailed: "Kopiranje nije uspjelo. Označite tekst i kopirajte ga ručno.",
+  copy: "Kopiraj navod",
+  copied: "Kopirano u međuspremnik.",
+  copyFailed: "Navod nije stigao u međuspremnik. Označite ga i prenesite ručno.",
+  selectHint: "Označite tekst i prenesite ga u svoj dokument.",
   missingHint: "Preporučeno dodati: {fields}.",
   fieldsHint: "Provjerite oblik prema uputama svojeg fakulteta.",
   citation: {
@@ -66,9 +67,9 @@ export const alatiMessages = {
     empty: "Upišite barem naslov rada.",
   },
   statement: {
-    heading: "Izjava o izvornosti",
+    heading: "Izjava o izvornosti rada",
     kind: "Naslov izjave",
-    kinds: { "Izjava o izvornosti": "Izjava o izvornosti", "Izjava o akademskoj čestitosti": "Izjava o akademskoj čestitosti" },
+    kinds: { "Izjava o izvornosti": "Izjava o izvornosti rada", "Izjava o akademskoj čestitosti": "Izjava o akademskoj čestitosti" },
     fields: { author: "Ime i prezime", workType: "Vrsta rada", title: "Naslov rada", place: "Mjesto", date: "Datum", jmbag: "JMBAG" },
     note: "Fakultet može propisati vlastitu formulaciju. Ovaj tekst je opći; usporedite ga s obrascem svojeg fakulteta.",
     preview: "Pregled izjave",

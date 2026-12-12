@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTitlePage, ensureTemplatesHeavy, countText, formatCitation, organizeBibliography, selectTemplate, SOURCE_TYPE_FIELDS, templateUnitIds, unitNames } from './alati';
+import { buildTitlePage, ensureTemplatesHeavy, countText, formatCitation, organizeBibliography, selectTemplate, SOURCE_TYPE_FIELDS, templateUnitIds, unitNames } from './alati.mjs';
 
 // WEB-LEKTA-ALATI: the host's door into the tool logic; alati.d.ts describes exactly these.
 describe('alati', () => {

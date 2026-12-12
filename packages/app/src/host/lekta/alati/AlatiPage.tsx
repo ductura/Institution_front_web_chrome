@@ -163,7 +163,7 @@ function TitlePageTool() {
           </p>
           {result.model.lines.map((l, i) => <p key={`${i}-${l.role}`} data-role={l.role}>{l.text}</p>)}
           {result.model.missing.length > 0 && <Notice>{fill(t.missingHint, { fields: result.model.missing.join(", ") })}</Notice>}
-          <CopyButton text={result.text} />
+          <p role="note">{t.selectHint}</p>
         </Card>
       )}
     </Card>
@@ -192,7 +192,7 @@ function StatementTool() {
           {result.model.placeDate !== "" && <p>{result.model.placeDate}</p>}
           <p>{result.model.signatureName}</p>
           {result.model.missing.length > 0 && <Notice>{fill(t.missingHint, { fields: result.model.missing.join(", ") })}</Notice>}
-          <CopyButton text={result.text} />
+          <p role="note">{t.selectHint}</p>
         </Card>
       )}
     </Card>

@@ -1,4 +1,4 @@
-// Types of ./alati.ts for the host (see the comment there). Keep in step with src/tools/*.ts; alati.test.ts runs the real functions.
+// Types of ./alati.mjs for the host (see the comment there). Keep in step with src/tools/*.ts; alati.test.ts runs the real functions.
 export type SourceType = 'knjiga' | 'poglavlje' | 'clanak' | 'mrezni' | 'zavrsni' | 'propis';
 export type CitationStyle = 'autor-godina' | 'apa' | 'harvard' | 'chicago-author-date' | 'fusnota' | 'ieee' | 'vancouver';
 export interface CitationInput {

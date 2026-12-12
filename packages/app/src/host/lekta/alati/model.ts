@@ -3,7 +3,7 @@ import {
   statementText, templateUnitIds, titlePageText, unitNames,
   type BibResult, type BibSortMode, type CitationInput, type CitationResult, type CitationStyle, type SourceType, type StatementHeading,
   type StatementInput, type StatementModel, type TextMetrics, type TitlePageInput, type TitlePageModel,
-} from "@ductura/lekta/alati";
+} from "../../../../../lekta/ductura/alati.mjs";
 
 export type { BibResult, BibSortMode, StatementHeading, CitationInput, CitationResult, StatementModel, TextMetrics, TitlePageModel };
 export { bibliographyText, countText, statementText, titlePageText };
