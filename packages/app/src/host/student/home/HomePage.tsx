@@ -95,8 +95,9 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 /**
  * E-2 "Početna" (WEB-2102, S-02): the flat "Moji zadaci" with the work to continue on top, and
  * under it the code card, over student.assignments.get and student.assignment-work.get. A state
- * the work-state read did not give is not guessed: those rows are "zadatak" or
- * "obavijest". The error state asks again with a real re-read.
+ * the work-state read did not give is not guessed: those rows say the state is not known
+ * (DIZ-ZADACI-STATUS), are never late, and a notice above the list reads again. The error
+ * state asks again with a real re-read.
  */
 export function HomePage() {
   const { base } = useHost();
@@ -152,7 +153,8 @@ export function HomePage() {
   else {
     const rows = flatRows(read.courses, read.states, extras);
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
-      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} />
+      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}
+        onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
     );
   }
   return (

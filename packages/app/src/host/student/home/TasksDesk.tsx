@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
+import { LoadAlert } from "../../states/States";
 import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
@@ -108,7 +109,9 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const nearText = near === null ? null : t.deadlineBadge.replace("{when}", near).replace("{date}", shortDateTime(row.dueAt));
   const lateText = deadline?.kind === "late" ? t.deadlinePassedShort.replace("{date}", shortDate(row.dueAt)) : null;
   const extension = extensionLine(row, dueText);
-  const state = row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
+  // DIZ-ZADACI-STATUS: an unknown state is said as such, and its passed deadline is stated without the late tone.
+  const state = row.unknown === true ? t.stateUnknown : row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
+  const lateTone = deadline?.kind === "late" && row.unknown !== true ? "late" : undefined;
   // E-2h: the row's link names the task and is described by the line with the deadline and its tags.
   const whenId = lead ? `po-rok-n-${row.id}` : `po-rok-${row.id}`;
   // The work to continue stands above the list as its own region named by the task; the list does not repeat it.
@@ -118,7 +121,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const panelId = `po-upute-${row.id}`;
   return (
     <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
-      <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={deadline?.kind === "late" ? "late" : urgency(row, now) === "near" ? "near" : undefined} /></span>
+      <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={lateTone ?? (urgency(row, now) === "near" ? "near" : undefined)} /></span>
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
@@ -127,7 +130,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null ? null : <span>{state}</span>}
           {row.kind === "predano" ? <span>{submittedText(row, dueText)}</span>
-            : deadline?.kind === "late" ? <span data-tone="late"><span aria-hidden="true">{lateText}</span><span className={styles.sr}>{deadline.text}</span></span>
+            : deadline?.kind === "late" ? <span data-tone={lateTone}><span aria-hidden="true">{lateText}</span><span className={styles.sr}>{deadline.text}</span></span>
             : dueText(row.dueAt) === "" ? null
             : <span className={styles.due} data-tone={urgency(row, now) === "near" ? "near" : undefined}>
                 {/* Daniel 6. 12.: the leaf shows the day, so the line says the deadline for assistive technology only. */}
@@ -178,9 +181,9 @@ function EmptyArt() {
  * Daniel 4. 12. (1): one sentence above the cards on what the week holds: how many deadlines and the
  * nearest, else the next one; passed deadlines said apart. Nothing when nothing is open.
  */
-export function weekSummary(rows: readonly Pick<TaskRow, "kind" | "dueAt">[], now: number): string | null {
+export function weekSummary(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unknown">[], now: number): string | null {
   const open = rows.filter((row) => row.kind !== "predano" && !Number.isNaN(Date.parse(row.dueAt)));
-  const late = open.filter((row) => Date.parse(row.dueAt) < now).length;
+  const late = open.filter((row) => isLate(row, now)).length;
   const ahead = open.filter((row) => Date.parse(row.dueAt) >= now).sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
   const week = ahead.filter((row) => inWeek(row, now)).length;
   const next = ahead[0];
@@ -220,12 +223,14 @@ type Group = { readonly key: string; readonly heading: string; readonly slot: nu
  * the work to continue leading once, then the other rows; by course each course says what is submitted.
  * The deadlines export lives in the rail's "Ostalo" (Daniel 4. 12.).
  */
-export function TasksDesk({ rows, now, base, order, onOrder }: {
+export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   rows: readonly TaskRow[];
   now: number;
   base: Base;
   order: Order;
   onOrder: (order: Order) => void;
+  /** DIZ-ZADACI-STATUS: given while the work states are not known; the notice above the list reads them again. */
+  onRetryStates?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
@@ -255,6 +260,7 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
           <p>{t.desk.allDone}</p>
         </div>
       ) : summary === null ? null : <p className={styles.summary}>{summary}</p>}
+      {onRetryStates === undefined ? null : <LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} />}
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
       <div className={styles.bar}>
