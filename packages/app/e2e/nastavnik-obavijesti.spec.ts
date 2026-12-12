@@ -42,7 +42,7 @@ test("shows the teacher's three lines with their links, passes axe and writes no
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 3" }).click();
   await expect(page.getByRole("link", { name: /Student je predao rad/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${ASSIGNMENT}/predaje`);
   await expect(page.getByRole("link", { name: /Stigla je dorada/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Novi zahtjev za mentorstvo/ })).toHaveAttribute("href", "/aplikacija/nastavnik/mentorstva");
+  await expect(page.getByRole("link", { name: /Novi zahtjev za mentorstvo/ })).toHaveAttribute("href", "/aplikacija/nastavnik/radovi-uz-mentora");
   await expect(page.getByText(STUDENT)).toHaveCount(0);
 
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();

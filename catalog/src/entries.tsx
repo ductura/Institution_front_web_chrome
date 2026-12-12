@@ -95,8 +95,8 @@ function SearchFieldExample({ size, panel = false, start = "", disabled = false 
   </div>;
 }
 const SIDE_ITEMS = {
-  student: [["/zadaci", "Moji zadaci"], ["/zadaci/kolegiji", "Moji kolegiji"], ["/zadaci/radovi", "Moji radovi"], ["/rad", "Radni prostor"], ["/upis", "Upis u kolegij"]],
-  teacher: [["/nastavnik", "Moji kolegiji"], ["/nastavnik/brz-put", "Brz put"], ["/nastavnik/mentorstva", "Radovi uz mentora"], ["/nastavnik/zbirni", "Zbirni"]],
+  student: [["/student/moji-zadaci", "Moji zadaci"], ["/student/moji-kolegiji", "Moji kolegiji"], ["/student/moji-radovi", "Moji radovi"], ["/student/nastavi-pisati", "Radni prostor"], ["/student/upis-u-kolegij", "Upis u kolegij"]],
+  teacher: [["/nastavnik/moji-kolegiji", "Moji kolegiji"], ["/nastavnik/brz-put", "Brz put"], ["/nastavnik/radovi-uz-mentora", "Radovi uz mentora"], ["/nastavnik/zbirni-pregled", "Zbirni"]],
 } as const;
 const sideShell = (role: "student" | "teacher" | null, navId: string, body: React.ReactNode) => (
   <SideShell role={role} name="Ductura" homeHref="#" homeLabel={role === "teacher" ? "Ductura, nastavnička početna" : "Ductura, studentska početna"}
@@ -1042,8 +1042,8 @@ const signedReceipt: SubmissionReceipt = {
   signature: { algorithm: "Ed25519", keyId: "kljuc-izmisljeni", keyVersion: "1", signatureEncoding: "raw", signatureBase64Url: "A".repeat(86) },
 };
 const receiptPanel = (read: ReceiptRead) => (
-  <ReceiptPanel read={read} retryHref="/rad/izmisljeni/predaja/potvrda" summaryHref="/rad/izmisljeni/predaja/pregled"
-    submitHref="/rad/izmisljeni/predaja" />
+  <ReceiptPanel read={read} retryHref="/student/radni-prostor/izmisljeni/predaja/potvrda" summaryHref="/student/radni-prostor/izmisljeni/predaja/pregled"
+    submitHref="/student/radni-prostor/izmisljeni/predaja" />
 );
 const verificationCode = { receiptId: signedReceipt.payload.submissionId, fingerprint: signedReceipt.payload.artifactSha256 };
 
@@ -1093,9 +1093,9 @@ export const SCREEN_ENTRIES = {
   ...coverCardEntries,
   AppShell: {
     prazno: () => <AppShell navId="bocna-navigacija-1" role={null} scope={null} crumbs={[]} ownMain>{page}</AppShell>,
-    učitavanje: () => <AppShell navId="bocna-navigacija-2" role="student" scope={SCOPE} current="/zadaci" crumbs={work} ownMain><p role="status">{t.student.loading}</p></AppShell>,
-    greška: () => <AppShell navId="bocna-navigacija-3" role="student" scope={SCOPE} current="/zadaci" crumbs={work} ownMain><p role="alert">{t.errorPage.errorBody}</p></AppShell>,
-    puno: () => <AppShell navId="bocna-navigacija-4" role="student" scope={SCOPE} current="/zadaci" crumbs={work} ownMain>{page}</AppShell>,
+    učitavanje: () => <AppShell navId="bocna-navigacija-2" role="student" scope={SCOPE} current="/student/moji-zadaci" crumbs={work} ownMain><p role="status">{t.student.loading}</p></AppShell>,
+    greška: () => <AppShell navId="bocna-navigacija-3" role="student" scope={SCOPE} current="/student/moji-zadaci" crumbs={work} ownMain><p role="alert">{t.errorPage.errorBody}</p></AppShell>,
+    puno: () => <AppShell navId="bocna-navigacija-4" role="student" scope={SCOPE} current="/student/moji-zadaci" crumbs={work} ownMain>{page}</AppShell>,
     onemogućeno: () => <AppShell navId="bocna-navigacija-5" role={null} scope={SCOPE} crumbs={[]} ownMain>{page}</AppShell>,
   },
   StudentHome: {
@@ -1144,7 +1144,7 @@ export const SCREEN_ENTRIES = {
   AssignmentOverview: {
     prazno: () => <AssignmentOverview assignmentTitle="Izmišljeni seminar" rows={[]} />,
     učitavanje: () => <AssignmentOverview assignmentTitle="Izmišljeni seminar" rows={null} loading />,
-    greška: () => <AssignmentOverview assignmentTitle="Izmišljeni seminar" rows={null} retryHref="/nastavnik/zbirni" />,
+    greška: () => <AssignmentOverview assignmentTitle="Izmišljeni seminar" rows={null} retryHref="/nastavnik/zbirni-pregled" />,
     puno: () => <AssignmentOverview assignmentTitle="Izmišljeni seminar" rows={overviewRows} />,
     // Names the server does not have: shown as missing, never as a stand-in.
     onemogućeno: () => <AssignmentOverview assignmentTitle="Izmišljeni esej" rows={[overviewRow(5, { name: null, group: null })]} />,
@@ -1161,7 +1161,7 @@ export const SCREEN_ENTRIES = {
   LoadAlert: {
     prazno: () => <LoadAlert>{t.errorPage.errorBody}</LoadAlert>,
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
-    greška: () => <LoadAlert retry={{ label: "Pokušaj ponovno", href: "/nastavnik/zbirni" }}>{t.errorPage.errorBody}</LoadAlert>,
+    greška: () => <LoadAlert retry={{ label: "Pokušaj ponovno", href: "/nastavnik/zbirni-pregled" }}>{t.errorPage.errorBody}</LoadAlert>,
     puno: () => <LoadAlert retry={{ label: "Pokušaj ponovno", onRetry: () => {} }}>{t.errorPage.errorBody}</LoadAlert>,
     // A button under the frame already reads again, so the alert carries no link of its own.
     onemogućeno: () => <LoadAlert className="catalog-load-alert">{t.errorPage.errorBody}</LoadAlert>,
@@ -1216,19 +1216,19 @@ export const SCREEN_ENTRIES = {
   CourseStudents: {
     prazno: () => roster({ kind: "ready", students: [], courseName: "Izmišljeni kolegij" }),
     učitavanje: () => roster({ kind: "loading" }),
-    greška: () => roster({ kind: "unavailable", retryHref: "/nastavnik/kolegiji" }),
+    greška: () => roster({ kind: "unavailable", retryHref: "/nastavnik/kolegiji-i-kodovi" }),
     puno: () => roster({ kind: "ready", students: rosterStudents, courseName: "Izmišljeni kolegij" }),
     onemogućeno: () => roster({ kind: "ready", students: rosterStudents.slice(1) }),
   },
   // WEB-32 (N-16): "onemogućeno" is a decision on its way (nothing answers): the other request waits.
   MentorshipRequests: {
-    prazno: () => <MentorshipRequests read={{ kind: "ready", requests: [] }} here="/nastavnik/mentorstva" />,
+    prazno: () => <MentorshipRequests read={{ kind: "ready", requests: [] }} here="/nastavnik/radovi-uz-mentora" />,
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
-    greška: () => <MentorshipRequests read={{ kind: "unavailable" }} here="/nastavnik/mentorstva" />,
-    puno: () => <MentorshipRequests read={{ kind: "ready", requests }} here="/nastavnik/mentorstva" />,
+    greška: () => <MentorshipRequests read={{ kind: "unavailable" }} here="/nastavnik/radovi-uz-mentora" />,
+    puno: () => <MentorshipRequests read={{ kind: "ready", requests }} here="/nastavnik/radovi-uz-mentora" />,
     onemogućeno: () => (
       <div ref={pressFirst}>
-        <MentorshipRequestsView read={{ kind: "ready", requests }} here="/nastavnik/mentorstva" call={() => new Promise(() => undefined)} />
+        <MentorshipRequestsView read={{ kind: "ready", requests }} here="/nastavnik/radovi-uz-mentora" call={() => new Promise(() => undefined)} />
       </div>
     ),
   },

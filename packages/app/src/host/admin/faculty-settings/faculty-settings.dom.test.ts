@@ -70,7 +70,7 @@ describe("Postavke fakulteta (OA-2)", () => {
       // NF-A-PRIJEDLOZI-ROKOVA-WEB: the proposals card reads its list (GET) too.
       "/institution/faculty-exam-term-proposals": () => Response.json({ proposals: [] }),
     });
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     expect(host!.querySelector("h1")?.textContent).toBe(t.title);
     expect(text()).toContain(t.rules.count(1, 7));
     expect(text()).toContain(t.thresholds.count(1, 6));
@@ -80,7 +80,7 @@ describe("Postavke fakulteta (OA-2)", () => {
     expect(text()).toContain(t.forms.workTypes.doctoral_thesis);
     expect(text()).toContain(t.thesisSettings.consentOn);
     const links = [...host!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(links).toEqual(expect.arrayContaining(["/aplikacija/ustanova/pravila", "/aplikacija/ustanova/pragovi", "/aplikacija/ustanova/cuvanje"]));
+    expect(links).toEqual(expect.arrayContaining(["/aplikacija/ustanova/pravila-fakulteta", "/aplikacija/ustanova/pragovi-podrijetla", "/aplikacija/ustanova/cuvanje-podataka"]));
     expect(urls.length).toBe(7);
     expect(text()).toContain("Prijedlozi ispitnih rokova");
   });
@@ -92,7 +92,7 @@ describe("Postavke fakulteta (OA-2)", () => {
       "/institution/thesis-forms": () => Response.json(thesisForms),
       "/institution/thesis-settings": () => Response.json(thesisSettings),
     });
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     expect(text().split(t.retention.title)).toHaveLength(2);
     expect(host!.querySelectorAll("dt")).toHaveLength(0);
   });
@@ -104,7 +104,7 @@ describe("Postavke fakulteta (OA-2)", () => {
       "/institution/thesis-forms": () => Response.json({ forms: [{ code: "x", title: 1 }] }),
       "/institution/thesis-settings": () => Response.json({ mentorConsentRequired: false, changedAt: null }),
     });
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     expect(text()).not.toContain(t.forms.none);
     expect(text()).toContain(t.unavailable);
     expect(text()).toContain(t.thesisSettings.consentOff);
@@ -118,7 +118,7 @@ describe("Postavke fakulteta (OA-2)", () => {
       "/institution/thesis-forms": () => Response.json({ forms: [] }),
       "/institution/thesis-settings": () => Response.json({ error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 }, { status: 403 }),
     });
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     expect(text()).toContain(t.forms.none);
     expect(text()).toContain(t.denied);
     expect(text()).not.toContain(t.thesisSettings.consentOff);
@@ -131,7 +131,7 @@ describe("Postavke fakulteta (OA-2)", () => {
       "/institution/thesis-forms": () => Response.json({ forms: [] }),
       "/institution/thesis-settings": () => Response.json(thesisSettings),
     });
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     expect(text()).toContain(t.rules.count(1, 7));
     expect(text()).toContain(t.unavailable);
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
@@ -163,7 +163,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
 
   it("ništa se ne šalje dok se ne potvrdi; odustajanje ne mijenja postavku", async () => {
     const writes = stubWrites(() => Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" }));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
     expect(text()).toContain(t.thesisSettings.dialogOff);
@@ -173,7 +173,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
   });
   it("potvrda šalje suprotnu vrijednost i kaže ishod; prikaz prati odgovor poslužitelja", async () => {
     const writes = stubWrites(() => Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" }));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     await click(t.thesisSettings.confirmOff);
     expect(writes).toHaveLength(1);
@@ -184,7 +184,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
   });
   it("neuspjeh se kaže izričito i ne mijenja prikazanu postavku; 403 se razlikuje od greške", async () => {
     stubWrites(() => Response.json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 }, { status: 503 }));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     await click(t.thesisSettings.confirmOff);
     expect(text()).toContain(t.thesisSettings.failed);
@@ -193,7 +193,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
     act(() => root?.unmount()); host?.remove(); root = null; host = null;
     vi.unstubAllGlobals();
     stubWrites(() => Response.json({ error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 }, { status: 403 }));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     await click(t.thesisSettings.confirmOff);
     expect(text()).toContain(t.denied);
@@ -202,7 +202,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
   it("izgubljen odgovor: stanje se ponovno čita; primijenjena promjena se kaže kao spremljena, a nepotvrdivo kao nepotvrđeno", async () => {
     let reads = 0;
     stubWrites(() => Response.json({}, { status: 503 }), () => (reads++ === 0 ? Response.json(thesisSettings) : Response.json({ mentorConsentRequired: false, changedAt: "2026-11-30T10:00:00.000Z" })));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     await click(t.thesisSettings.confirmOff);
     expect(text()).toContain(t.thesisSettings.savedOff);
@@ -211,7 +211,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
     vi.unstubAllGlobals();
     let n = 0;
     stubWrites(() => Response.json({}, { status: 503 }), () => (n++ === 0 ? Response.json(thesisSettings) : Response.json({}, { status: 503 })));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     await click(t.thesisSettings.confirmOff);
     expect(text()).toContain(t.thesisSettings.unconfirmed);
@@ -221,7 +221,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
     let release!: (r: Response) => void;
     let reads = 0;
     const writes = stubWrites(() => Response.json({}, { status: 503 }), () => (reads++ === 0 ? Response.json(thesisSettings) : new Promise<Response>((done) => { release = done; }) as unknown as Response));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     await click(t.thesisSettings.confirmOff);
     expect(writes).toHaveLength(1);
@@ -238,7 +238,7 @@ describe("Postavka završnih radova: spremanje (OA-2)", () => {
   });
   it("odgovor krivog oblika na spremanje nije „spremljeno”", async () => {
     stubWrites(() => Response.json({ mentorConsentRequired: "da" }));
-    await mount("/ustanova/postavke", "settings");
+    await mount("/ustanova/postavke-fakulteta", "settings");
     await click(t.thesisSettings.change);
     await click(t.thesisSettings.confirmOff);
     expect(text()).toContain(t.thesisSettings.failed);
@@ -251,7 +251,7 @@ const setting = (assistant: boolean) => ({ assistant, transcription: false, tool
 describe("Asistent na fakultetu (OA-9, OPE-09)", () => {
   it("čita prekidač s poslužitelja: uključen se prikazuje kao uključen, bez imenovanja pružatelja", async () => {
     const urls = stub({ "/institution/faculty-rules": () => Response.json(rules), "/institution/assistant-setting": () => Response.json(setting(true)) });
-    await mount("/ustanova/postavke/asistent", "assistant");
+    await mount("/ustanova/postavke-fakulteta/asistent", "assistant");
     expect(urls.some((u) => u.includes("/institution/assistant-setting"))).toBe(true);
     expect(text()).toContain(t.assistant.on);
     expect(text()).not.toContain(t.assistant.off);
@@ -263,13 +263,13 @@ describe("Asistent na fakultetu (OA-9, OPE-09)", () => {
   });
   it("isključen prekidač se prikazuje kao isključen", async () => {
     stub({ "/institution/faculty-rules": () => Response.json(rules), "/institution/assistant-setting": () => Response.json(setting(false)) });
-    await mount("/ustanova/postavke/asistent", "assistant");
+    await mount("/ustanova/postavke-fakulteta/asistent", "assistant");
     expect(text()).toContain(t.assistant.off);
     expect(text()).not.toContain(t.assistant.on);
   });
   it("kad prekidač nije čitljiv, ne tvrdi da je isključen i nudi ponovni pokušaj; pravila se i dalje vide", async () => {
     stub({ "/institution/faculty-rules": () => Response.json(rules), "/institution/assistant-setting": () => Response.json({}, { status: 503 }) });
-    await mount("/ustanova/postavke/asistent", "assistant");
+    await mount("/ustanova/postavke-fakulteta/asistent", "assistant");
     expect(text()).not.toContain(t.assistant.off);
     expect(text()).not.toContain(t.assistant.on);
     expect(text()).toContain(t.assistant.unread);
@@ -278,18 +278,18 @@ describe("Asistent na fakultetu (OA-9, OPE-09)", () => {
   });
   it("odgovor izvan ugovora (kriv oblik) nije čitljiv, a 403 se kaže kao uskraćen pristup", async () => {
     stub({ "/institution/faculty-rules": () => Response.json(rules), "/institution/assistant-setting": () => Response.json({ assistant: "da" }) });
-    await mount("/ustanova/postavke/asistent", "assistant");
+    await mount("/ustanova/postavke-fakulteta/asistent", "assistant");
     expect(text()).not.toContain(t.assistant.off);
     expect(text()).toContain(t.assistant.unread);
     act(() => root?.unmount()); host?.remove(); root = null; host = null;
     stub({ "/institution/faculty-rules": () => Response.json(rules), "/institution/assistant-setting": () => Response.json({ error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 }, { status: 403 }) });
-    await mount("/ustanova/postavke/asistent", "assistant");
+    await mount("/ustanova/postavke-fakulteta/asistent", "assistant");
     expect(text()).toContain(t.denied);
     expect(text()).not.toContain(t.assistant.off);
   });
   it("kad pravila nisu dostupna, prekidač se i dalje čita i nudi se ponovni pokušaj", async () => {
     stub({ "/institution/faculty-rules": () => Response.json({}, { status: 503 }), "/institution/assistant-setting": () => Response.json(setting(false)) });
-    await mount("/ustanova/postavke/asistent", "assistant");
+    await mount("/ustanova/postavke-fakulteta/asistent", "assistant");
     expect(text()).toContain(t.assistant.off);
     expect(text()).toContain(t.unavailable);
   });

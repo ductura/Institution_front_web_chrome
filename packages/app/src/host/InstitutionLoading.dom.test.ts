@@ -13,7 +13,7 @@ import { institutionLoadingContext } from "./institution-loading";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const HOME = "/fakultet/demo/zadaci";
+const HOME = "/fakultet/demo/student/moji-zadaci";
 const HASH = "1913547d874960333601292df4fd16f70b82fa6067764e6cacaa823c4beb3817";
 const student: Session = { role: "student", roles: ["student"], displayName: "Izmišljeni student", institution: "Izmišljeni fakultet", institutionSlug: "demo" };
 const context = institutionLoadingContext(student, HOME, HOME)!;

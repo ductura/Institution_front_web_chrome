@@ -42,7 +42,7 @@ function server(answer: Answer) {
 
 const base: SummaryPanelProps = {
   summary: { kind: "ready", summary: SUMMARY }, notes: { kind: "ready", notes: [] }, submitted: false, confirmed: true,
-  online: true, workHref: "/rad/a-1", onRetry: () => undefined, onAddNote: async () => ({ kind: "unavailable" }) as never, onNoteAdded: () => undefined,
+  online: true, workHref: "/student/radni-prostor/a-1", onRetry: () => undefined, onAddNote: async () => ({ kind: "unavailable" }) as never, onNoteAdded: () => undefined,
 };
 
 describe("process summary with event disputes (WEB-1305 in E-8)", () => {

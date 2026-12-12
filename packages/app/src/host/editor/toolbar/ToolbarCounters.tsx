@@ -100,7 +100,7 @@ export function ToolbarCounters({ editor, assignmentId }: { editor: Editor | nul
           ))}</ul>
         ) : <p>{hr.sendNothing}</p>}
         {rows.length > 0 && <p>{hr.sendNotBlocking}</p>}
-        {editor?.isEditable && assignmentId && <a href={`/aplikacija/rad/${encodeURIComponent(assignmentId)}/predaja`}>{hr.tbSend}</a>}
+        {editor?.isEditable && assignmentId && <a href={`/aplikacija/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`}>{hr.tbSend}</a>}
         <Button tone="quiet" onClick={() => setOpen(false)}>{hr.sendClose}</Button>
       </Popover>
     </span>

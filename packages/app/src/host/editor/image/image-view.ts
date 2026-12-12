@@ -8,6 +8,7 @@ import type { AttachmentRead } from "../../../../../../src/client/work-attachmen
 import { fitsToDraw, headerSize } from "./image-size.ts";
 import { imageHostHr as t } from "./messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
+import { cssZoomOf } from "@ductura/ui";
 
 export type ImageAvailability = { enabled: true } | { enabled: false; reason: string };
 export type LoadAttachment = (attachmentId: string) => Promise<AttachmentRead>;
@@ -83,11 +84,14 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     if (!view.editable || pos === undefined || event.button > 0) return;
     event.preventDefault();
     handle.setPointerCapture?.(event.pointerId);
+    // ED-TECNA-LJESTVICA: the box and the pointer are in screen px, clientWidth in CSS px; divided by the zoom
+    // all three are CSS px, so a zoomed editor stores the same percentage it shows.
+    const z = cssZoomOf(dom);
     const x0 = event.clientX;
-    const w0 = box.getBoundingClientRect().width;
+    const w0 = box.getBoundingClientRect().width / z;
     const full = dom.clientWidth;
     let width = widthFromDrag(w0, 0, align(), full);
-    const move = (e: PointerEvent) => { width = widthFromDrag(w0, e.clientX - x0, align(), full); box.style.width = `${width}%`; };
+    const move = (e: PointerEvent) => { width = widthFromDrag(w0, (e.clientX - x0) / z, align(), full); box.style.width = `${width}%`; };
     const end = () => {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);

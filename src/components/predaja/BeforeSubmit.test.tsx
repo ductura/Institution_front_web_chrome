@@ -210,11 +210,11 @@ describe("notes (PD-4)", () => {
 
 describe("the flow's addresses and the declaration hand-off (flow.ts)", () => {
   it("each button of step 3 leads to its step's page", () => {
-    expect(stepHref(ASSIGNMENT, "slanje")).toBe(`/rad/${ASSIGNMENT}/predaja/slanje`);
-    expect(stepHref(ASSIGNMENT, "izjava")).toBe(`/rad/${ASSIGNMENT}/predaja/izjava`);
-    expect(stepHref(ASSIGNMENT, "potvrda")).toBe(`/rad/${ASSIGNMENT}/predaja/potvrda`);
-    expect(stepHref(ASSIGNMENT, "tekst")).toBe(`/rad/${ASSIGNMENT}`);
-    expect(stepHref(ASSIGNMENT, "pregled", "sim tag/1")).toBe(`/rad/${ASSIGNMENT}/predaja/pregled?izjava=sim%20tag%2F1`);
+    expect(stepHref(ASSIGNMENT, "slanje")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/slanje`);
+    expect(stepHref(ASSIGNMENT, "izjava")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/izjava`);
+    expect(stepHref(ASSIGNMENT, "potvrda")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/potvrda`);
+    expect(stepHref(ASSIGNMENT, "tekst")).toBe(`/student/radni-prostor/${ASSIGNMENT}`);
+    expect(stepHref(ASSIGNMENT, "pregled", "sim tag/1")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled?izjava=sim%20tag%2F1`);
   });
 
   it("refused storage does not lose the confirmation: the hand-off of this sign-in counts", () => {

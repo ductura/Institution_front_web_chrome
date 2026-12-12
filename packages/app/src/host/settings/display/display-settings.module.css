@@ -1,0 +1,28 @@
+/* STU-POSTAVKE-PRIKAZA: one row per setting, the label above its switch. */
+.rows {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.row {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.label {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hint {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+/* A long choice wraps on a phone instead of running out of the card. */
+.seg {
+  max-width: 100%;
+  flex-wrap: wrap;
+}

@@ -164,7 +164,7 @@ describe("PR-8 a refused submission is a panel of its own", () => {
     expect(host.textContent).toContain("Rok je bio 12. 11. 2026. u 23:59.");
     expect(pageSubmit(host)).toBeUndefined();
     await act(async () => { byText(host, t.back)?.click(); });
-    expect(push).toHaveBeenCalledWith(expect.stringContaining(`/rad/${ASSIGNMENT}/predaja/pregled`));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled`));
   });
 
   // Review #590, 1: before the deadline the server's not_open names no deadline and no rule on late submission.

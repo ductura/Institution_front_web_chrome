@@ -138,7 +138,7 @@ export default function MilestoneTemplatePage() {
     return () => { active = false; };
   }, [attempt]);
   useEffect(() => {
-    if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/etape"));
+    if (read.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/predlozak-etapa"));
   }, [read, base]);
 
   if (read.kind === "loading") return <Card title={t.currentHeading} level={2}><p role="status">{t.loading}</p></Card>;

@@ -11,7 +11,7 @@ import type { Call } from "./port";
 import RubricLive from "./RubricLive";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const levels = (p: string) => [1, 2, 3].map((n) => ({ label: `${p} ${n}`, descriptor: "" }));
 const crit = (id: string, title: string) => ({ id, title, levels: levels(title) });

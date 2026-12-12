@@ -23,7 +23,7 @@ describe("workTitle", () => {
 describe("headingFor", () => {
   it("leaves the public home page with the app's name alone, and every other page with its label", () => {
     expect(headingFor("/naslovnica", "Ductura, početna")).toBeNull();
-    expect(headingFor("/zadaci", "Moji zadaci")).toBe("Moji zadaci");
+    expect(headingFor("/student/moji-zadaci", "Moji zadaci")).toBe("Moji zadaci");
     expect(headingFor(null, null)).toBeNull();
   });
 });

@@ -91,7 +91,7 @@ test("switching to English saves it and changes the shell at once, without a new
 test("the language saved on the server is used on another device", async ({ page }) => {
   const fake: Fake = { saved: "en", posts: [], me: 0, login: 0 };
   await fakeServer(page, fake);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "My assignments" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await openAccountMenu(page);
@@ -152,7 +152,7 @@ test("on a narrow screen the settings link closes the navigation drawer", async 
   await page.setViewportSize({ width: 400, height: 800 });
   const fake: Fake = { saved: null, posts: [], me: 0, login: 0 };
   await fakeServer(page, fake);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await page.getByRole("button", { name: "Izbornik" }).click();
   await openAccountMenu(page);
   await page.getByRole("link", { name: "Postavke profila" }).click();

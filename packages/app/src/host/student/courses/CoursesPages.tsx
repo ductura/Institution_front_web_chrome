@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { Button, PageFrame, PageState, PlaceArt, PracticeBadge, Tag, TaskCard, TaskCardLink, timeLeftOf } from "@ductura/ui";
+import { Button, PageFrame, PageState, PlaceArt, PracticeBadge, Tag, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -75,9 +75,9 @@ export function useExtensions(read: CoursesRead | null): ReadonlyMap<string, Ext
  * Wave 2 (Daniel 4. 12.): the shared student page frame, the title centred like the home's. `meta` (the sync line)
  * and `actions` (the "Više" menu) sit on one line under the title; both optional.
  */
-export function Frame({ title, lede, actions, meta, children }: { title: string; lede: string | null; actions?: ReactNode; meta?: ReactNode; children: ReactNode }) {
+export function Frame({ title, lede, actions, meta, align, children }: { title: string; lede: string | null; actions?: ReactNode; meta?: ReactNode; align?: "center" | "start"; children: ReactNode }) {
   return (
-    <PageFrame title={title} lede={lede ?? undefined}>
+    <PageFrame title={title} lede={lede ?? undefined} align={align}>
       {actions === undefined && meta === undefined ? null : <div className={own.tools}>{meta ?? <span />}{actions}</div>}
       {children}
     </PageFrame>
@@ -112,18 +112,20 @@ export function State({ read, retry, here, base, signedOut = t.signedOut }: { re
  * reader hears the state and the deadline with the button (E-2h). NF-1 P-6/P-7: the submission time where the
  * server gave one, and the history of an extended deadline where the history read answered.
  */
-export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, showWork }: {
+export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, showWork, foot }: {
   a: Assignment; course: ReactNode | null; slot?: number; kind: RowKind; now: Date; line?: ReactNode;
   extension?: ExtensionNote | null; submitted?: Submitted | null;
   /** STU-R14: E-3 only, the work kind and the mentor from the server's answer. */
   showWork?: boolean;
+  /** DIZ-POPIS-RADOVI: what stays open under the card (the work's figures and stages on "Moji radovi"). */
+  foot?: ReactNode;
 }) {
   const { base } = useHost();
   const due = effectiveDue(a.dueAt, a.extendedDueAt);
   const near = kind === "submitted" ? null : nearTag(due, now);
   const deadline = deadlineTagOf({ submitted: kind === "submitted", dueAt: due, extended: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "", originalDueAt: a.dueAt }, now.getTime());
   const action = ROW_ACTION[kind];
-  const route = kind === "submitted" ? `/rad/${encodeURIComponent(a.id)}/predaja/potvrda` : kind === "notice" ? `/zadatak/${encodeURIComponent(a.id)}` : `/rad/${encodeURIComponent(a.id)}`;
+  const route = kind === "submitted" ? `/student/radni-prostor/${encodeURIComponent(a.id)}/predaja/potvrda` : kind === "notice" ? `/student/zadatak/${encodeURIComponent(a.id)}` : `/student/radni-prostor/${encodeURIComponent(a.id)}`;
   const extended = typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" && kind !== "submitted";
   const work = showWork === true ? workMeta(a) : null;
   const whenId = `kad-${a.id}`;
@@ -144,12 +146,13 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
         <PracticeBadge practice={practiceOf(a)} />
         {extended && extension ? <span>{extensionText(extension, whenHr)}</span> : null}
       </>}
-      tools={kind === "notice" ? null : <PinButton href={`/rad/${encodeURIComponent(a.id)}`} label={a.title} />}
+      tools={kind === "notice" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(a.id)}`} label={a.title} />}
       action={
         <TaskCardLink href={appHref(base, route)} tone={action.primary ? "primary" : "secondary"}
           aria-label={t.openNamed.replace("{action}", action.label).replace("{title}", a.title)} aria-describedby={whenId}>{action.label}</TaskCardLink>
       }
       time={kind === "submitted" ? null : timeLeftOf(due, now.getTime(), timeLabels)}
+      foot={foot}
     />
   );
 }
@@ -157,7 +160,7 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
 /** VIZ-UPIS-KODOM: enrolling by code is a fallback, so even in an empty state it is the quiet (ghost) button, never the gold one. */
 export function EnrollLink({ base }: { base: Base }) {
   const router = useRouter();
-  return <Button tone="ghost" onClick={() => router.push(nextPath(base, "/upis"))}>{t.enroll}</Button>;
+  return <Button tone="ghost" onClick={() => router.push(nextPath(base, "/student/upis-u-kolegij"))}>{t.enroll}</Button>;
 }
 
 /**
@@ -176,7 +179,7 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
   const next = nextDeadline(c, states, now);
   const days = next === null ? null : daysUntil(next.dueAt, now);
   return (
-    <section aria-labelledby={id}>
+    <li><section aria-labelledby={id}>
       <TaskCard
         slot={courseSlot(c.name)}
         leaf={next === null ? null : leafOf(next.dueAt, days !== null && isNearDays(days) ? "near" : undefined)}
@@ -190,12 +193,12 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
           {c.assignments.length === 0 ? <span>{messagesHr.student.assignments.noAssignments}</span> : null}
         </>}
         action={
-          <TaskCardLink href={appHref(base, `/zadaci/kolegiji/${encodeURIComponent(c.id)}`)} tone="secondary"
+          <TaskCardLink href={appHref(base, `/student/moji-kolegiji/${encodeURIComponent(c.id)}`)} tone="secondary"
             aria-label={t.openNamed.replace("{action}", t.openCourse).replace("{title}", c.name)}>{t.openCourse}</TaskCardLink>
         }
         time={next === null ? null : timeLeftOf(next.dueAt, now.getTime(), timeLabels)}
       />
-    </section>
+    </section></li>
   );
 }
 
@@ -206,15 +209,17 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const shown = read !== null && read.kind === "ready";
   const groups = shown ? bySemester(read.courses) : null;
   return (
-    <Frame title={home.courses} lede={home.coursesLede}>
-      <State read={read} retry={retry} here="/zadaci/kolegiji" base={base} />
+    <Frame title={home.courses} lede={home.coursesLede} align="start">
+      <State read={read} retry={retry} here="/student/moji-kolegiji" base={base} />
       {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (
         <PageState kind="empty" text={t.coursesEmpty} action={<EnrollLink base={base} />} />
 
       ) : null}
-      {shown && groups === null ? read.courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />) : null}
+      {shown && groups === null && read.courses.length > 0 ? (
+        <TaskCardList label={home.courses}>{read.courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />)}</TaskCardList>
+      ) : null}
       {shown && groups !== null ? groups.map((g) => {
         const id = `semestar-${g.semester ?? "ostali"}`;
         return (
@@ -223,7 +228,9 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
               <h2 id={id}>{g.semester === null ? t.semesterOther : coursePageText.semester[g.semester]}</h2>
               <span className={own.semesterMeta}>{groupSummary(g.courses)}</span>
             </div>
-            {g.courses.map((c) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={3} />)}
+            <TaskCardList label={g.semester === null ? t.semesterOther : coursePageText.semester[g.semester]}>
+              {g.courses.map((c) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={3} />)}
+            </TaskCardList>
           </section>
         );
       }) : null}

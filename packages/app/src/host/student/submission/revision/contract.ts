@@ -1,7 +1,7 @@
 // NF-3 PR-16 (E-7b, PO-40): the teacher's request for revision of this work, from
 // notifications.returned-for-revision.list.get of the contract excerpt, checked against the
 // contract's answer schema. The notification's `targetId` is the assignment, as the shell's
-// notifications read it (`/rad/{targetId}`). Only the first page is read (up to 50, newest first);
+// notifications read it (`/student/radni-prostor/{targetId}`). Only the first page is read (up to 50, newest first);
 // a rejected call reads as "unknown", and the steps then show no revision block at all.
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";

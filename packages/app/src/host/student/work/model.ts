@@ -1,6 +1,6 @@
 import { assignmentIdOf } from "../../../../../../src/components/editor/EditorPage.read.ts";
 
-// WEB-2105: what "/rad" (the nav item "Radni prostor", E-7) does with the two
+// WEB-2105: what "/student/nastavi-pisati" (the nav item "Radni prostor", E-7) does with the two
 // reads of the server. Pure: the page passes the answers in.
 type Answer<Body> = { readonly ok: true; readonly status: number; readonly body: Body } | { readonly ok: false; readonly status: number };
 type AssignmentsBody = {

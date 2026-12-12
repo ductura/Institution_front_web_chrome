@@ -42,25 +42,25 @@ describe("PinButton", () => {
     el = document.createElement("div");
     document.body.append(el);
     root = createRoot(el);
-    act(() => root!.render(createElement(PinButton, { href: "/rad/1", label: "Moj esej" })));
+    act(() => root!.render(createElement(PinButton, { href: "/student/radni-prostor/1", label: "Moj esej" })));
     expect(el.querySelector("button")).toBeNull();
   });
 
   it("pins and unpins the place and says which", () => {
-    show(KEY, createElement(PinButton, { href: "/rad/1", label: "Moj esej" }));
+    show(KEY, createElement(PinButton, { href: "/student/radni-prostor/1", label: "Moj esej" }));
     expect(button().getAttribute("aria-pressed")).toBe("false");
     expect(button().getAttribute("aria-label")).toBe("Prikvači: Moj esej");
     act(() => button().click());
     expect(button().getAttribute("aria-pressed")).toBe("true");
     expect(button().getAttribute("aria-label")).toBe("Otkvači: Moj esej");
-    expect(readPins(KEY)).toEqual([{ href: "/rad/1", label: "Moj esej" }]);
+    expect(readPins(KEY)).toEqual([{ href: "/student/radni-prostor/1", label: "Moj esej" }]);
     act(() => button().click());
     expect(readPins(KEY)).toEqual([]);
   });
 
   it("does not pin a sixth place and says why", () => {
-    localStorage.setItem(KEY, JSON.stringify([1, 2, 3, 4, 5].map((n) => ({ href: `/rad/${n}`, label: `Rad ${n}` }))));
-    show(KEY, createElement(PinButton, { href: "/rad/6", label: "Rad 6" }));
+    localStorage.setItem(KEY, JSON.stringify([1, 2, 3, 4, 5].map((n) => ({ href: `/student/radni-prostor/${n}`, label: `Rad ${n}` }))));
+    show(KEY, createElement(PinButton, { href: "/student/radni-prostor/6", label: "Rad 6" }));
     expect(button().getAttribute("aria-disabled")).toBe("true");
     const note = document.getElementById(button().getAttribute("aria-describedby")!);
     expect(note?.textContent).toBe(`Prikvačeno je najviše ${MAX_PINS} mjesta. Otkvači jedno pa prikvači ovo.`);
@@ -71,22 +71,22 @@ describe("PinButton", () => {
 
 describe("PinsProvider", () => {
   it("reads the pins kept under its key, moves and removes them, and keeps the change", () => {
-    localStorage.setItem(KEY, JSON.stringify([{ href: "/rad/1", label: "A" }, { href: "/rad/2", label: "B" }]));
+    localStorage.setItem(KEY, JSON.stringify([{ href: "/student/radni-prostor/1", label: "A" }, { href: "/student/radni-prostor/2", label: "B" }]));
     show(KEY);
-    expect(seen?.pins.map((p) => p.href)).toEqual(["/rad/1", "/rad/2"]);
+    expect(seen?.pins.map((p) => p.href)).toEqual(["/student/radni-prostor/1", "/student/radni-prostor/2"]);
     act(() => seen!.move(1, 0));
-    expect(readPins(KEY).map((p) => p.href)).toEqual(["/rad/2", "/rad/1"]);
+    expect(readPins(KEY).map((p) => p.href)).toEqual(["/student/radni-prostor/2", "/student/radni-prostor/1"]);
     act(() => seen!.remove(0));
-    expect(readPins(KEY).map((p) => p.href)).toEqual(["/rad/1"]);
-    expect(seen?.isPinned("/rad/1")).toBe(true);
+    expect(readPins(KEY).map((p) => p.href)).toEqual(["/student/radni-prostor/1"]);
+    expect(seen?.isPinned("/student/radni-prostor/1")).toBe(true);
     expect(seen?.full).toBe(false);
   });
 
   it("keeps no pins without a session", () => {
-    localStorage.setItem(KEY, JSON.stringify([{ href: "/rad/1", label: "A" }]));
+    localStorage.setItem(KEY, JSON.stringify([{ href: "/student/radni-prostor/1", label: "A" }]));
     show(null);
     expect(seen?.pins).toEqual([]);
-    act(() => seen!.toggle({ href: "/rad/2", label: "B" }));
-    expect(readPins(KEY).map((p) => p.href)).toEqual(["/rad/1"]);
+    act(() => seen!.toggle({ href: "/student/radni-prostor/2", label: "B" }));
+    expect(readPins(KEY).map((p) => p.href)).toEqual(["/student/radni-prostor/1"]);
   });
 });

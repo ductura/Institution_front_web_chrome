@@ -35,9 +35,9 @@ test('status page of the app opens without console errors', async ({ page }) => 
 });
 
 const roles: { account: DemoAccount; role: Role; pages: string[] }[] = [
-  { account: 'demo-student', role: 'student', pages: [`${appBase}/fakultet/${demoInstitutionSlug}/zadaci`] },
-  { account: 'demo-teacher', role: 'teacher', pages: [`${appBase}/fakultet/${demoInstitutionSlug}/nastavnik`, `${appBase}/nastavnik`] },
-  { account: 'demo-operater', role: 'institution_admin', pages: [`${appBase}/ustanova`, `${appBase}/ustanova/kolegiji`] },
+  { account: 'demo-student', role: 'student', pages: [`${appBase}/fakultet/${demoInstitutionSlug}/student/moji-zadaci`] },
+  { account: 'demo-teacher', role: 'teacher', pages: [`${appBase}/fakultet/${demoInstitutionSlug}/nastavnik/moji-kolegiji`, `${appBase}/nastavnik/moji-kolegiji`] },
+  { account: 'demo-operater', role: 'institution_admin', pages: [`${appBase}/ustanova/pregled`, `${appBase}/ustanova/kolegiji`] },
 ];
 
 test.describe('signed in', () => {

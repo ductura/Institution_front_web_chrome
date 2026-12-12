@@ -9,8 +9,8 @@ const page = (path: string) => PAGES.find((p) => p.path === path)!;
 
 describe("page labels in the interface language", () => {
   it("take the navigation's label in English", () => {
-    expect(navLabel(page("/zadaci/kolegiji"), "student", cataloguesFor("en"))).toBe(cataloguesFor("en").t.shell.nav.courses);
-    expect(navLabel(page("/zadaci/kolegiji"), "student", cataloguesFor("hr"))).toBe(page("/zadaci/kolegiji").label);
+    expect(navLabel(page("/student/moji-kolegiji"), "student", cataloguesFor("en"))).toBe(cataloguesFor("en").t.shell.nav.courses);
+    expect(navLabel(page("/student/moji-kolegiji"), "student", cataloguesFor("hr"))).toBe(page("/student/moji-kolegiji").label);
   });
 
   it("give every page its Croatian label from routes.ts in Croatian", () => {

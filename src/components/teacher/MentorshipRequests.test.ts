@@ -18,7 +18,7 @@ const request = (n: number, studentName: string | null): MentorshipRequest => ({
   requestId: `2d8b3e4a-6c7f-4a01-9c3d-4e5f6a7b8c${String(n).padStart(2, "0")}`,
   studentName, workType: "bachelor_thesis", requestedAt: "2026-11-10T08:00:00Z",
 });
-const HERE = "/nastavnik/mentorstva";
+const HERE = "/nastavnik/radovi-uz-mentora";
 
 describe("decisionNote (B-6)", () => {
   it("says approved or declined only after the server recorded it, and drops the request", () => {

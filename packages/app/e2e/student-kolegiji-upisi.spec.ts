@@ -39,7 +39,7 @@ const withTask = { id: COURSE_A, name: "Izmišljeni kolegij sa zadatkom", assign
 
 test("Moji kolegiji: an enrolled course without a task is listed once with the no-task message", async ({ page }) => {
   await session(page, [withTask], [enrolment(COURSE_A, withTask.name), enrolment(COURSE_B, "Izmišljeni kolegij bez zadatka")]);
-  await page.goto("/aplikacija/zadaci/kolegiji");
+  await page.goto("/aplikacija/student/moji-kolegiji");
   const added = page.locator(`section[aria-labelledby="kolegij-${COURSE_B}"]`);
   await expect(added.getByRole("heading", { name: "Izmišljeni kolegij bez zadatka" })).toBeVisible();
   await expect(added.getByText(NO_TASK)).toBeVisible();
@@ -48,13 +48,13 @@ test("Moji kolegiji: an enrolled course without a task is listed once with the n
   await expect(page.locator(`section[aria-labelledby="kolegij-${COURSE_A}"]`).getByRole("heading", { name: withTask.name })).toBeVisible();
   // Daniel 6. 12.: the page lists only the courses; no task row and no link that opens a work.
   await expect(page.locator("li[data-row-kind]")).toHaveCount(0);
-  await expect(page.locator('a[href*="/rad/"]')).toHaveCount(0);
+  await expect(page.locator('a[href*="/student/radni-prostor/"]')).toHaveCount(0);
   await axe(page);
 });
 
 test("Moji kolegiji: a student with only an enrolled course (no task at all) sees it, not the empty state", async ({ page }) => {
   await session(page, [], [enrolment(COURSE_B, "Izmišljeni kolegij bez zadatka")]);
-  await page.goto("/aplikacija/zadaci/kolegiji");
+  await page.goto("/aplikacija/student/moji-kolegiji");
   await expect(page.locator(`section[aria-labelledby="kolegij-${COURSE_B}"]`).getByRole("heading", { name: "Izmišljeni kolegij bez zadatka" })).toBeVisible();
   await expect(page.getByText(NO_TASK)).toBeVisible();
   await axe(page);
@@ -62,7 +62,7 @@ test("Moji kolegiji: a student with only an enrolled course (no task at all) see
 
 test("Moji kolegiji: a failing enrolments read leaves the page as before, from the tasks alone", async ({ page }) => {
   await session(page, [withTask], "fail");
-  await page.goto("/aplikacija/zadaci/kolegiji");
+  await page.goto("/aplikacija/student/moji-kolegiji");
   const course = page.locator(`section[aria-labelledby="kolegij-${COURSE_A}"]`);
   await expect(course).toHaveCount(1);
   await expect(course.getByRole("heading", { name: withTask.name })).toBeVisible();
@@ -75,7 +75,7 @@ test("Moji kolegiji: a failing enrolments read leaves the page as before, from t
 
 test("Početna: an enrolled course without a task shows instead of the empty welcome", async ({ page }) => {
   await session(page, [], [enrolment(COURSE_B, "Izmišljeni kolegij bez zadatka")]);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("heading", { name: "Izmišljeni kolegij bez zadatka" })).toBeVisible();
   await expect(page.getByText(NO_TASK)).toBeVisible();
   await axe(page);

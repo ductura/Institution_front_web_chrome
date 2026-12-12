@@ -119,7 +119,7 @@ describe("slides submission, step 4", () => {
 
   it("another person's or an unknown work is the notice page, not a panel", async () => {
     await mount({ kind: "notFound" });
-    expect(push).toHaveBeenCalledWith("/zadatak/" + ASSIGNMENT);
+    expect(push).toHaveBeenCalledWith("/student/zadatak/" + ASSIGNMENT);
     expect(submitWork).not.toHaveBeenCalled();
   });
 

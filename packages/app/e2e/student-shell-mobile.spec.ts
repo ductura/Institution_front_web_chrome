@@ -18,7 +18,7 @@ async function open(page: Page, width: number) {
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: "not_started" }] },
   }));
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
 }
 
 test("at 700 px the rail has the bell and Odjava under the avatar, with no drawer", async ({ page }) => {

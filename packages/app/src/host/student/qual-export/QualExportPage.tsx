@@ -25,7 +25,7 @@ const ALL = "";
  */
 export default function QualExportPage({ call = defaultCall }: { call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, "/zadaci/kodiranje-izvoz");
+  const here = appHref(base, "/student/izvoz-kodiranja");
   const [scope, setScope] = useState(ALL);
   const [choices, setChoices] = useState<readonly MaterialChoice[]>([]);
   const [read, setRead] = useState<ExportRead | null>(null);
@@ -66,7 +66,7 @@ export default function QualExportPage({ call = defaultCall }: { call?: () => Ap
   }, [scope, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const backLink = { href: appHref(base, "/zadaci"), label: t.back };
+  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
   if (read === null || read.kind === "signedOut") return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
   if (read.kind === "unavailable" || read.kind === "notFound") {

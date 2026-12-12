@@ -130,6 +130,18 @@ describe("no identifier from the address or the user agent leaves the page", () 
     expect(problemReportRoute(path)).toBe(template);
   });
 
+  // NAZ-ULOGE-ADRESE: a page at its new address is reported by the server's unchanged template.
+  it.each([
+    ["/student/moji-zadaci", "/zadaci"], ["/student/moji-kolegiji?x=1", "/zadaci/kolegiji"], ["/student/moji-radovi/", "/zadaci/radovi"],
+    ["/student/nastavi-pisati", "/rad"], [`/student/zadatak/${ID}`, "/zadatak/[id]"], ["/nastavnik/zadatak/abc", "/zadatak/[id]"],
+    ["/nastavnik/zadatak/novi", "/nastavnik/zadatak/novi"], ["/student/radni-prostor/abc/predaja", "/rad/[assignmentId]/predaja"],
+    ["/student/upis-u-kolegij/k1", "/upis/kolegij/[courseId]"], ["/nastavnik/moji-kolegiji", "/nastavnik"],
+    ["/nastavnik/kolegiji-i-kodovi", "/nastavnik/kolegiji"], ["/ustanova/pregled", "/ustanova"], ["/student/radni-prostor//predaja", null],
+    ["/student/hasOwnProperty", null],
+  ])("new address %j gives %s", (path, template) => {
+    expect(problemReportRoute(path)).toBe(template);
+  });
+
   it("every template maps to itself and fits the route schema", () => {
     expect(PROBLEM_REPORT_ROUTES).toHaveLength(27);
     for (const route of PROBLEM_REPORT_ROUTES) {

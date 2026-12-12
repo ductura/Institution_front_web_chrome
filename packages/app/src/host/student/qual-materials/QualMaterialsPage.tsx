@@ -31,7 +31,7 @@ const EMPTY_DRAFT: Draft = { title: "", kind: "interview", text: "" };
  */
 export default function QualMaterialsPage({ call = defaultCall }: { call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, "/zadaci/gradivo-kodiranja");
+  const here = appHref(base, "/student/gradivo-za-kodiranje");
   const [list, setList] = useState<ListRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -61,7 +61,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
     if (result.kind === "signedOut") { goToSignIn(here); return; }
     setList(result);
   }
-  const backLink = { href: appHref(base, "/zadaci"), label: t.back };
+  const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
   if (list === null || list.kind === "signedOut") return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
   if (list.kind === "unavailable") {
@@ -140,7 +140,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
                 {openId === m.id ? <span>{t.opened}</span> : (
                   <Button tone="quiet" aria-label={t.openAria.replace("{title}", m.title)} onClick={() => setOpenId(m.id)}>{t.open}</Button>
                 )}{" "}
-                <a href={appHref(base, `/zadaci/kodiranje?gradivo=${m.id}`)} aria-label={t.codeAria.replace("{title}", m.title)}>{t.code}</a>{" "}
+                <a href={appHref(base, `/student/kodiranje?gradivo=${m.id}`)} aria-label={t.codeAria.replace("{title}", m.title)}>{t.code}</a>{" "}
                 <Button tone="quiet" disabled={busy} aria-label={t.removeAria.replace("{title}", m.title)} onClick={() => setAsking(m)}>{t.remove}</Button>
               </li>
             ))}

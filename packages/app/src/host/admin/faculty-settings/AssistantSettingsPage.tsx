@@ -40,7 +40,7 @@ export default function AssistantSettingsPage() {
   }, []);
   useEffect(load, [load]);
   useEffect(() => {
-    if (part?.kind === "signedOut" || setting?.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/postavke/asistent"));
+    if (part?.kind === "signedOut" || setting?.kind === "signedOut") goToSignIn(appHref(base, "/ustanova/postavke-fakulteta/asistent"));
   }, [part, setting, base]);
 
   return (
@@ -81,8 +81,8 @@ export default function AssistantSettingsPage() {
           <p>{t.assistant.changeRules}</p>
         </Card>
       )}
-      <p><a href={appHref(base, "/ustanova/pravila")}>{t.assistant.link}</a></p>
-      <p><a href={appHref(base, "/ustanova/postavke")}>{t.assistant.back}</a></p>
+      <p><a href={appHref(base, "/ustanova/pravila-fakulteta")}>{t.assistant.link}</a></p>
+      <p><a href={appHref(base, "/ustanova/postavke-fakulteta")}>{t.assistant.back}</a></p>
     </>
   );
 }

@@ -10,6 +10,7 @@ import {
   startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
 import { pageScale } from "./page-scale";
+import { applyDisplay, browserStorage, onDisplayChange, readDisplay, reducedMotion, textScale, type DisplayPrefs } from "../../theme/display";
 import { RailArt, railTone } from "./rail-art";
 import { DucturaMark, RailIcon, railIconFor, type RailIconName } from "./rail-icons";
 import styles from "./SideShell.module.css";
@@ -283,6 +284,16 @@ export function SideShell({
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
+  }, []);
+  // STU-POSTAVKE-PRIKAZA: the person's text size multiplies that scale; the other display settings go on <html>.
+  const [text, setText] = useState(1);
+  useEffect(() => {
+    const follow = (prefs: DisplayPrefs) => {
+      applyDisplay(document.documentElement, prefs);
+      setText(textScale(prefs));
+    };
+    follow(readDisplay(browserStorage));
+    return onDisplayChange(follow);
   }, []);
 
   const hideFlyout = useCallback(() => {
@@ -578,13 +589,8 @@ export function SideShell({
     if (before === null || dragging || typeof page.animate !== "function") return;
     const dx = flipOffset(before, left) / scaleRef.current;
     if (dx === 0 || Math.abs(dx) > 400) return;
-    let reduce = false;
-    try {
-      reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch {
-      // Without matchMedia the page still glides.
-    }
-    if (reduce) return;
+    // Without matchMedia the page still glides (reducedMotion never throws).
+    if (reducedMotion()) return;
     page.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.4,0,.2,1)" });
   }, [sideNow, dragging]);
 
@@ -667,8 +673,9 @@ export function SideShell({
     delete nav.dataset.pad;
     delete nav.dataset.padMoving;
   };
-  // Below the reference the scale is 1, so the narrow rail and the phone never meet the zoom.
-  const shellScale = rail && !fixedScale ? scale : 1;
+  // Below the reference the window scale is 1; the narrow rail and the phone meet the zoom only by the text size.
+  // A page that keeps the window scale (the editor) also keeps its own text size.
+  const shellScale = fixedScale ? 1 : Math.round((rail ? scale : 1) * text * 100) / 100;
   scaleRef.current = shellScale;
   // What lives on the body (the bell's toast, page portals) reads the same scale from the root.
   useEffect(() => {

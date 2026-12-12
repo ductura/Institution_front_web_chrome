@@ -85,7 +85,7 @@ describe("QualCodingPage in the browser", () => {
 
   it("goes to sign-in when the session is gone", async () => {
     await render(apiOf({ ...BASE, "student.qual-codes.get": () => fail(401, "unauthorized") }).call);
-    expect(signIn).toHaveBeenCalledWith(`/aplikacija/zadaci/kodiranje?gradivo=${M}`);
+    expect(signIn).toHaveBeenCalledWith(`/aplikacija/student/kodiranje?gradivo=${M}`);
   });
 
   it("refuses a bad or repeated code without calling the server, and says success only after the answer", async () => {

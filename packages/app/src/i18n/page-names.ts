@@ -15,9 +15,9 @@ type Name = (c: Catalogues) => string;
 
 /** Role-specific names by route; every route not listed is named by its shared label for every role. */
 export const ROLE_NAMES: Readonly<Record<string, Partial<Record<PageActor, Name>>>> = {
-  "/zadaci/kolegiji/[courseId]": { student: (c) => c.app.pages.myCourse },
-  "/upis/kolegij/[courseId]": { student: (c) => c.app.pages.enrolChosenCourse },
-  "/rad/[assignmentId]/predaja/slanje": { student: (c) => c.app.pages.sendingWork },
+  "/student/moji-kolegiji/[courseId]": { student: (c) => c.app.pages.myCourse },
+  "/student/upis-u-kolegij/[courseId]": { student: (c) => c.app.pages.enrolChosenCourse },
+  "/student/radni-prostor/[assignmentId]/predaja/slanje": { student: (c) => c.app.pages.sendingWork },
 };
 
 /** The name a route has for a role, or null when it has no name of its own for that role. */

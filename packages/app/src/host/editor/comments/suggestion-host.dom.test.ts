@@ -42,7 +42,7 @@ describe("a suggestion on a comment in the student's card", () => {
       seen.push(action);
       return action === "list" ? json(200, { suggestions: proposals }) : decide(action);
     });
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
     const host = document.createElement("div");
     document.body.append(host);
@@ -112,7 +112,7 @@ describe("a suggestion whose place is lost, in the real host", () => {
       if (answer.status < 300) carried.state = "rejected"; // the server now holds the decision
       return answer;
     });
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
     const view = lostEditor();
     const host = document.createElement("div");
@@ -169,7 +169,7 @@ describe("decideSuggestion without a place", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   const stub = () => {
     const seen: string[] = [];
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", (async (url: string | URL | Request) => { seen.push(String(url).split("/").at(-1)!); return json(204); }) as typeof fetch);
     return seen;
   };

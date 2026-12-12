@@ -60,10 +60,13 @@ export const coursesText = {
   cardDaysIn: "{n} {unit}",
   cardLaterIn: "za {n} {unit}",
   cardLaterToday: "danas",
+  // DIZ-ROK-PROSAO: the folded group of work whose deadline has passed says how many it holds.
+  workForms: ["rad", "rada", "radova"] as readonly [string, string, string],
   filterState: "Stanje",
   filterStates: {
     sve: "Sve",
     zapredati: "Za predati",
+    prosao: "Rok prošao",
     predano: "Predano",
     obavijest: "Čeka potvrdu uputa",
   },

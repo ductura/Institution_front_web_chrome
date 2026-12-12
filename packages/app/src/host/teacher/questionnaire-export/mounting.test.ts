@@ -10,7 +10,7 @@ const PATH = "/nastavnik/upitnici/11111111-1111-4111-8111-111111111111/izvoz";
 
 describe("the questionnaire export page is mounted", () => {
   it("the route table opens it for a teacher only", () => {
-    expect(resolve(PATH, "teacher")).toMatchObject({ kind: "page", page: { label: "Izvoz odgovora upitnika", current: "/nastavnik" } });
+    expect(resolve(PATH, "teacher")).toMatchObject({ kind: "page", page: { label: "Izvoz odgovora upitnika", current: "/nastavnik/moji-kolegiji" } });
     expect(resolve(PATH, "student")).not.toMatchObject({ kind: "page" });
   });
   it("the Next page renders QuestionnaireExportPage for a valid id only", () => {

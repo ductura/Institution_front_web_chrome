@@ -49,7 +49,7 @@ describe("WEB-11 the course after the enrollment", () => {
   });
 
   it("encodes the paths it builds", () => {
-    expect(courseHref("a/b")).toBe("/upis/kolegij/a%2Fb");
-    expect(noticeHref("a?b")).toBe("/zadatak/a%3Fb");
+    expect(courseHref("a/b")).toBe("/student/upis-u-kolegij/a%2Fb");
+    expect(noticeHref("a?b")).toBe("/student/zadatak/a%3Fb");
   });
 });

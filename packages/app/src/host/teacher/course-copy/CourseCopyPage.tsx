@@ -61,7 +61,7 @@ export default function CourseCopyPage({ courseId, port = courseCopyPort }: { co
           : session !== null && <CopyForm key={pendingCopyKey(session, source.id)} source={source}
             targets={targetsOf(courses, source.id)} session={session} port={port} href={href}
             showSignedOut={() => setRead({ kind: "signedOut" })} />}
-        <p className={styles.back}><a href={href("/nastavnik")}>{t.back}</a></p>
+        <p className={styles.back}><a href={href("/nastavnik/moji-kolegiji")}>{t.back}</a></p>
       </section>;
     }} />;
 }

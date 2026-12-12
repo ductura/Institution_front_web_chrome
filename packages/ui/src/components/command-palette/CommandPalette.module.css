@@ -1,7 +1,7 @@
 /* Command palette (prototype #cmdk): the shared Dialog widened, search field on top, listbox below. */
 .dialog { width: min(560px, calc(100vw - 32px)); }
 .field {
-  height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--rule-2);
+  box-sizing: border-box; width: 100%; height: 48px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--rule-2);
   background: transparent; color: var(--ink); font: inherit; font-size: 15px;
 }
 .field:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
@@ -12,7 +12,9 @@
   min-height: 36px; padding: 8px 10px; border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
 }
-.item small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.item > span { flex: 1 1 auto; min-width: 0; }
+/* The hint yields to the label: it wraps on its own side instead of squeezing the label. */
+.item small { flex: 0 1 45%; color: var(--ink-3); font-size: 12px; text-align: right; }
 .item:hover { background: var(--hover); }
 .item[aria-selected="true"] { background: var(--selected); }
 .item[aria-disabled="true"] { color: var(--ink-muted); cursor: default; }

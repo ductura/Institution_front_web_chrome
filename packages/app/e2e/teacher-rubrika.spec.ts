@@ -72,7 +72,7 @@ test("create: criteria taken over from another assignment are shown, can be edit
 
   await page.getByRole("button", { name: "Pregled i objava" }).click();
   await page.getByRole("button", { name: "Objavi zadatak", exact: true }).click();
-  await expect(page).toHaveURL("/aplikacija/nastavnik");
+  await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
   expect(puts).toHaveLength(1);
   expect(puts[0]!.id).toBe(NEW_ID);
   expect(puts[0]!.body.expectedVersion).toBe(0);
@@ -140,7 +140,7 @@ test("the student reads the criteria of the assignment without points, sum or gr
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: EDITED, workState: "in_progress" }] } }));
   await page.route(`**/api/v1/student/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto(`/aplikacija/rad/${EDITED}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${EDITED}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   // The criteria are the "Upute" view of the Pregled group (prototype right.js `pre [nacrt, upute]`).

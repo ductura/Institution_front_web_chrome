@@ -69,7 +69,7 @@ test("teacher selects a course and sees publication only after the API confirms 
     confirm();
   }
   // Back on /nastavnik, the toast says it (F4-NAS-R13).
-  await expect(page).toHaveURL("/aplikacija/nastavnik");
+  await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
   await expect(page.getByRole("status").filter({ hasText: wizard.publishedNotice })).toBeVisible();
 });
 
@@ -119,7 +119,7 @@ test("teacher publishes the next version and the return link stays in the Chrome
   }
   await expect(published).toBeVisible();
   const links = page.locator("form").getByRole("link", { name: messagesHr.teacher.backCourses });
-  await expect(links).toHaveAttribute("href", "/aplikacija/nastavnik");
+  await expect(links).toHaveAttribute("href", "/aplikacija/nastavnik/moji-kolegiji");
 });
 
 test("version conflict reloads the current version before another write", async ({ page }) => {

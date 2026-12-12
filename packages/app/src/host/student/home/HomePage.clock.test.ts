@@ -76,7 +76,8 @@ describe("the student home clock", () => {
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
     expect(nearMidnight()).toContain("Rok je prošao (21. 11.)");
-    expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
+    // STU-TJEDAN-ISTI: a passed deadline leaves „Ovaj tjedan”, and the next one is still beyond the week.
+    expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "0");
   });
 
   it.each(["visibilitychange", "focus", "pageshow"])("refreshes the selected week on %s without waiting for a tick", async (event) => {
@@ -97,8 +98,9 @@ describe("the student home clock", () => {
       act(() => window.dispatchEvent(new Event(event)));
     }
 
+    // STU-TJEDAN-ISTI: the deadline that came into the week is listed, the one that passed has left it.
     expect(host.querySelector("#po-rok-week")).not.toBeNull();
-    expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "2");
-    expect(nearMidnight()).toContain("Rok je prošao");
+    expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
+    expect(host.querySelector("#po-rok-midnight")).toBeNull();
   });
 });

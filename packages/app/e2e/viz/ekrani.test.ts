@@ -21,10 +21,10 @@ import { citajEkrane, rucnaImenaEkrana, zahvaceniEkrani, type Zaslon } from "./e
 const Z = (name: string, path: string, role: string | null): Zaslon => ({ name, path, role });
 const SVE = [
   Z("prijava", "/prijava", null), Z("o aplikaciji", "/o-aplikaciji", null),
-  Z("student: moji kolegiji", "/zadaci/kolegiji", "student"), Z("student: upis kodom", "/upis", "student"),
-  Z("student: moji radovi", "/zadaci/radovi", "student"), Z("student: moji zadaci", "/zadaci", "student"),
-  Z("nastavnik: Merlin", "/nastavnik/zadatak/${A}/merlin", "teacher"), Z("nastavnik: kolegiji", "/nastavnik", "teacher"),
-  Z("administrator: ustanova", "/ustanova", "institution_admin"),
+  Z("student: moji kolegiji", "/student/moji-kolegiji", "student"), Z("student: upis kodom", "/student/upis-u-kolegij", "student"),
+  Z("student: moji radovi", "/student/moji-radovi", "student"), Z("student: moji zadaci", "/student/moji-zadaci", "student"),
+  Z("nastavnik: Merlin", "/nastavnik/zadatak/${A}/merlin", "teacher"), Z("nastavnik: kolegiji", "/nastavnik/moji-kolegiji", "teacher"),
+  Z("administrator: ustanova", "/ustanova/pregled", "institution_admin"),
 ];
 const imena = (o: { ekrani: readonly { name: string }[] }) => o.ekrani.map((e) => e.name);
 const SVIM = new Set(SVE.map((e) => e.name));
@@ -71,8 +71,8 @@ test("PR-snimke: a JSON override preserves full screen names containing commas",
 });
 
 test("PR-snimke: screens are read from the text of screens.ts", () => {
-  const izvor = 'export const SCREENS = [\n  { name: "prijava", path: "/prijava", role: null },\n  { name: "student: zadatak", path: `/zadatak/${A}`, role: "student" },\n];';
-  assert.deepEqual(citajEkrane(izvor), [Z("prijava", "/prijava", null), Z("student: zadatak", "/zadatak/${A}", "student")]);
+  const izvor = 'export const SCREENS = [\n  { name: "prijava", path: "/prijava", role: null },\n  { name: "student: zadatak", path: `/student/zadatak/${A}`, role: "student" },\n];';
+  assert.deepEqual(citajEkrane(izvor), [Z("prijava", "/prijava", null), Z("student: zadatak", "/student/zadatak/${A}", "student")]);
 });
 
 import { stranicaHtml } from "./prijeposlije.ts";

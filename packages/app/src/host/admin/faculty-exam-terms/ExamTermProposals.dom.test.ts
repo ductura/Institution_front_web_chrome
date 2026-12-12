@@ -35,7 +35,7 @@ function fake(script: Record<string, Reply[]>) {
   return { call, calls };
 }
 async function mount(call: TermsCall) {
-  const page = PAGES.find((p) => p.path === "/ustanova/postavke") as Page;
+  const page = PAGES.find((p) => p.path === "/ustanova/postavke-fakulteta") as Page;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

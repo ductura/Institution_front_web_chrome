@@ -27,7 +27,7 @@ export const LOCAL_DEMO_SCOPE_LABEL = "ductus-local-demo-journal-v1";
 export const LOCAL_DEMO_SCOPE_HASH =
   "7b240ae113072b46d91df37b08b29482f6761431bd88caed744fc82151689d1d";
 
-/** The one document `/rad` edits while there is no document list. */
+/** The one document `/student/nastavi-pisati` edits while there is no document list. */
 export const LOCAL_DEMO_DOCUMENT_ID = "local-demo-document";
 
 export type LocalScopeConfig = {

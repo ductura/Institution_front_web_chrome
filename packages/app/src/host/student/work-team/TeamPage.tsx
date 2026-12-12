@@ -34,7 +34,7 @@ const DONE: Readonly<Record<TeamAction["action"], string>> = { create: t.outcome
  */
 export default function TeamPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/tim`);
+  const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`);
   const [team, setTeam] = useState<TeamRead | null>(null);
   const [contribution, setContribution] = useState<ContributionRead | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -77,7 +77,7 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
   // The shared student frame; card titles differ from the page title so the headings stay distinct.
   const frame = (children: ReactNode) => (
     <section className="page" data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PageFrame>
+      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PageFrame>
     </section>
   );
 

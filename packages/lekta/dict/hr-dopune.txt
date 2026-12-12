@@ -1,0 +1,4 @@
+# Vlastite dopune hrvatskom rječniku (hr-dict). Rječnik hr_HR.aff/hr_HR.dic se NE mijenja.
+# Jedna riječ po retku, točno kako se piše (razlika velikih i malih slova vrijedi).
+# Retci koji počinju s # i prazni retci se preskaču. Dopune se dodaju u Hunspell
+# tek nakon učitavanja rječnika (pogon.ts), samo u memoriji.

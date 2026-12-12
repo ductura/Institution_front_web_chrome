@@ -90,6 +90,6 @@ test("an empty period and a failed read are different pages; the failed read ask
 test("the calendar is an item of the teacher's navigation", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await teacher(page, { status: 200, body: { items: [] } });
-  await page.goto("/aplikacija/nastavnik");
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji");
   await expect(page.getByRole("link", { name: "Kalendar", exact: true }).first()).toHaveAttribute("href", "/aplikacija/nastavnik/kalendar");
 });

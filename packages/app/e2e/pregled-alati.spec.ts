@@ -24,7 +24,7 @@ test("ED-74: Pregled lists numbers without a source and mixed notation, and a ro
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();

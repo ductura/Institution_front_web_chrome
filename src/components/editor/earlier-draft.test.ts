@@ -102,7 +102,7 @@ describe("EarlierDraftView", () => {
     expect(html).not.toContain("<textarea");
     expect(html).not.toContain("<input");
     expect(html.match(/<button/g)).toHaveLength(1);
-    expect(html).toContain(`href="/rad">${t.earlierDraftOpen}</a>`);
+    expect(html).toContain(`href="/student/nastavi-pisati">${t.earlierDraftOpen}</a>`);
     expect(html).toContain('role="status" class="earlier-draft__status"></p>');
   });
 

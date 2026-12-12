@@ -1,6 +1,6 @@
 "use client";
 
-import { PageFrame, PageState, SegmentedControl } from "@ductura/ui";
+import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -212,7 +212,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     const list = lanesRef.current;
     if (list === null) return;
     const g = glide.current;
-    const eased = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && typeof requestAnimationFrame === "function";
+    const eased = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && !reducedMotion() && typeof requestAnimationFrame === "function";
     const step = () => {
       for (const [line, aim] of g.aims) {
         // A row taken off the page (another session is shown now) never reaches its aim: it is let go of.
@@ -319,7 +319,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     // While it plays the next change comes before a smooth scroll gets anywhere and would restart it each time, so the
     // sheet then moves at once and only by a line or two; a jump made by hand glides, unless motion is to be reduced.
     if (playing && at >= box.height * 0.65) { stage.scrollTop += at - box.height * 0.58; return; }
-    const calm = playing || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const calm = playing || reducedMotion();
     stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: calm ? "auto" : "smooth" });
   }, [popOpen, n, playing]);
 

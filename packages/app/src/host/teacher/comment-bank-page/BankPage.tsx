@@ -118,7 +118,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
 
   const teacherRead: TeacherRead<readonly BankEntry[]> | null = read === null ? null
     : read.kind === "ready" ? { kind: "ready", value: read.entries } : { kind: "unavailable" };
-  const back = <a className="btn secondary" href={appHref(base, "/nastavnik")}>{text.backToCourses}</a>;
+  const back = <a className="btn secondary" href={appHref(base, "/nastavnik/moji-kolegiji")}>{text.backToCourses}</a>;
 
   return (
     <>

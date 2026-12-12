@@ -9,7 +9,7 @@ import GroupOverview from "./GroupOverview";
 import { groupOverviewMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 const w = (assignmentId: string, status: "submitted" | "writing" | "not_submitted") => ({ assignmentId, title: "Izmišljeni zadatak", workType: "essay", status });
 const ready: RosterRead = { kind: "ready", data: { courseName: "Izmišljeni kolegij", students: [
   { studentId: "1", name: "Ana Šarić", group: "A", works: [w("a", "submitted")] },
@@ -74,7 +74,7 @@ describe("GroupOverview", () => {
     const port: CourseStudentsPort = { read: async () => ({ kind: "signedOut" }) };
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(GroupOverview, { courseId: "c1", group: "Grupa A 1", port, leave: (href: string) => { left.push(href); } }))); });
     expect(left).toHaveLength(1);
-    expect(decodeURIComponent(left[0] ?? "")).toContain("/nastavnik/kolegiji/c1/grupe/Grupa%20A%201");
+    expect(decodeURIComponent(left[0] ?? "")).toContain("/nastavnik/moji-kolegiji/c1/grupe/Grupa%20A%201");
   });
   it("says unavailable with a button when the read fails, never an empty list", async () => {
     const host = await render(async () => { throw new Error("x"); }, "A");

@@ -11,7 +11,10 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
+import { coverageMessages } from "../lekta/coverage/messages.hr";
+import { usageMessages } from "./usage-metrics/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
+import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
@@ -85,11 +88,14 @@ const number = new Intl.NumberFormat("hr-HR");
  */
 export function SettingsLinks({ base }: { base: string }) {
   const links = [
-    { path: "/ustanova/postavke", label: facultySettingsMessages.title },
-    { path: "/ustanova/etape", label: milestoneTemplateMessages.title },
+    { path: "/ustanova/postavke-fakulteta", label: facultySettingsMessages.title },
+    { path: "/ustanova/predlozak-etapa", label: milestoneTemplateMessages.title },
     { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title },
     { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title },
-    { path: "/ustanova/otvaranja-kolegija", label: courseOpeningsMessages.title },
+    { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
+    { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
+    { path: "/ustanova/koristenje-sustava", label: usageMessages.title },
+    { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>

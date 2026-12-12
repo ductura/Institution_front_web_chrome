@@ -41,6 +41,10 @@ export { Timeline, type TimelineProps } from "./components/timeline/Timeline";
 export { ToastRegion, useToasts, type ToastRegionProps } from "./components/Toast";
 export { MAX_TOASTS, TOAST_TIMEOUT_MS, type ToastItem, type ToastTone } from "./components/toast-queue";
 export { readTheme, saveTheme, THEME_KEY, themeOf, toggleTheme, type ShellTheme } from "./theme/theme";
+export {
+  applyDisplay, browserStorage, CONTRASTS, DEFAULT_DISPLAY, DISPLAY_KEY, MOTIONS, onDisplayChange, parseDisplay, readDisplay,
+  reducedMotion, saveDisplay, SPACINGS, TEXT_SIZES, textScale, type DisplayPrefs,
+} from "./theme/display";
 export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons/icons";
 export { ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, type EntryData, type OptionChoice, type OptionGroupProps, type SummaryRowData } from "./components/form-parts";
 export { Fingerprint, type FingerprintProps } from "./fingerprint";

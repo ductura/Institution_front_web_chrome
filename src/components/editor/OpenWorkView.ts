@@ -1,5 +1,5 @@
 /**
- * The read-only sheet of the plan `notStarted` on `/rad?zadatak=` (#711 F1,
+ * The read-only sheet of the plan `notStarted` on `/student/nastavi-pisati?zadatak=` (#711 F1,
  * contract 6391402093 §2 and §6). Pure: everything comes from the phase, so
  * each one renders with `renderToStaticMarkup` in the unit tests; written with
  * `createElement` for the same reason as `SubmissionView`. No phase is an
@@ -50,10 +50,10 @@ function action(
     case "error":
       return h("button", { type: "button", className: "btn", onClick: onRetry }, t.openRetry);
     case "notAccepting":
-      return h("a", { className: "btn", href: `/zadatak/${encodeURIComponent(assignmentId)}` }, t.openNoticeLink);
+      return h("a", { className: "btn", href: `/student/zadatak/${encodeURIComponent(assignmentId)}` }, t.openNoticeLink);
     case "unavailable": {
       if (!phase.signIn) return null;
-      const back = `/rad?zadatak=${encodeURIComponent(assignmentId)}`;
+      const back = `/student/nastavi-pisati?zadatak=${encodeURIComponent(assignmentId)}`;
       return h("a", { className: "btn", href: `/api/auth/login?returnTo=${encodeURIComponent(back)}` }, messagesHr.auth.signIn);
     }
     case "reload":

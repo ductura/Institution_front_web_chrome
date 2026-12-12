@@ -43,7 +43,7 @@ function stub(handlers: { list: () => Response; post?: (courseId: string, body: 
   return calls;
 }
 async function mount() {
-  const page = PAGES.find((p) => p.path === "/ustanova/otvaranja-kolegija") as Page;
+  const page = PAGES.find((p) => p.path === "/ustanova/otvoreni-kolegiji") as Page;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

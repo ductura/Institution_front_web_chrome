@@ -78,7 +78,7 @@ test("two workers started from one kept build file each see their own fragment",
       body: "postMessage(self.location.hash);",
     });
   });
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await shellReady(page);
 

@@ -6,7 +6,7 @@ import { otvori } from "../viz/otvori";
 import { ASSIGNMENT_ID } from "./fake-server";
 import type { Screen } from "./screens";
 
-const WORK: Screen = { name: "student: rad", path: `/rad/${ASSIGNMENT_ID}`, role: "student" };
+const WORK: Screen = { name: "student: rad", path: `/student/radni-prostor/${ASSIGNMENT_ID}`, role: "student" };
 
 test("puno: the work opens in the editor, ready for writing", async ({ page }) => {
   await otvori(page, WORK, "puno");

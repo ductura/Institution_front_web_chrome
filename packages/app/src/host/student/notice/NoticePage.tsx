@@ -21,7 +21,7 @@ import { peerReviewText } from "../peer-review/messages.hr";
 
 export default function NoticePage({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
-  const here = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}`);
+  const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`);
   const [attempt, setAttempt] = useState(0);
   const router = useRouter();
   const [notice, setNotice] = useState<StudentNoticeRead | null>(null);
@@ -50,7 +50,7 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
     if (viewId) router.push(nextPath(base, editorPath(viewId)));
   }, [router, base, viewId]);
 
-  const backLink = { href: appHref(base, "/zadaci/kolegiji"), label: t.student.backToAssignments };
+  const backLink = { href: appHref(base, "/student/moji-kolegiji"), label: t.student.backToAssignments };
   // Loading and refusals use the shared student frame; the notice itself keeps its own hero (HostNotice).
   // G4: a 401 goes straight to AAI@EduHr and back (returnTo), as on /rad; until then it shows loading, no sign-in card.
   if (notice === null || notice.kind !== "available") {
@@ -68,7 +68,7 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
               ) : (
                 <p className={styles.status} role="status">{t.student[notice.kind]}</p>
               )}
-              {notice.kind === "notFound" ? <a className="btn" href={appHref(base, "/upis")}>{t.student.enroll.title}</a> : null}
+              {notice.kind === "notFound" ? <a className="btn" href={appHref(base, "/student/upis-u-kolegij")}>{t.student.enroll.title}</a> : null}
             </Card>
           )}
         </PageFrame>
@@ -79,7 +79,7 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
     <div className={`page ${styles.screen}`}>
       <p className={styles.back}>
         {/* E-6 BACK: "Moji kolegiji i zadaci" leads to E-3 (R-22). */}
-        <a href={appHref(base, "/zadaci/kolegiji")}><span aria-hidden="true">← </span>{t.student.backToAssignments}</a>
+        <a href={appHref(base, "/student/moji-kolegiji")}><span aria-hidden="true">← </span>{t.student.backToAssignments}</a>
       </p>
       <>
           {/* E-6 `nijeotvoren`: only the card, no summary and no ways into the work. */}
@@ -87,16 +87,16 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
             <>
               <NoticeSummary view={notice.view} />
               {/* WEB-V19-GRUPA: the way into the student's team on this assignment. */}
-              <p><a href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/tim`)} data-testid="work-team-link">{workTeamText.title}</a></p>
+              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`)} data-testid="work-team-link">{workTeamText.title}</a></p>
               {/* WEB-V19-RECENZIJA-STUDENT: the way into the anonymous peer review of this assignment. */}
-              <p><a href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`)} data-testid="peer-review-link">{peerReviewText.title}</a></p>
+              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`)} data-testid="peer-review-link">{peerReviewText.title}</a></p>
             </>
           )}
           <HostNotice
             view={notice.view}
             timing={timing ?? "open"}
             editorHref={appHref(base, editorPath(notice.view.assignmentId))}
-            backHref={appHref(base, "/zadaci/kolegiji")}
+            backHref={appHref(base, "/student/moji-kolegiji")}
             onReload={retry}
             onOpenWork={openWork}
           />

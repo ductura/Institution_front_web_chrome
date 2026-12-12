@@ -24,7 +24,7 @@ type Note = { tone: "status" | "alert"; text: string };
  */
 export default function QuestionnairePage({ call = defaultCall }: { call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, "/zadaci/upitnici");
+  const here = appHref(base, "/student/upitnici");
   const [list, setList] = useState<ListRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -53,7 +53,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
   }
   // Wave 3 (Daniel 4. 12.): the shared student page frame; the anonymity notice stays on the page in every state.
   const frame = (children: ReactNode) => (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
       <p role="note" className={styles.note}>{t.anonymityNotice}</p>
       {children}
     </PageFrame>

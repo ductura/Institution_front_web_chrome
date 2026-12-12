@@ -17,10 +17,10 @@ import styles from "./Guide.module.css";
  * else a button by its label. The steps follow t.desk.introSteps one for one.
  */
 const ANCHORS: readonly { path?: string; label?: string }[] = [
-  { path: "/zadaci" },
-  { path: "/zadaci/kolegiji" },
-  { path: "/zadaci/radovi" },
-  { path: "/rad" },
+  { path: "/student/moji-zadaci" },
+  { path: "/student/moji-kolegiji" },
+  { path: "/student/moji-radovi" },
+  { path: "/student/nastavi-pisati" },
   { label: bellLabels.button },
   { label: uiMessagesHr.sideShell.rail.more },
 ];

@@ -42,5 +42,5 @@ export function codeFromQuery(search: string): string | null {
 
 /** Where "Otvori editor" goes: the editor of this assignment, not the pending /rad page. */
 export function editorPath(assignmentId: string): string {
-  return `/rad/${encodeURIComponent(assignmentId)}`;
+  return `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
 }

@@ -24,7 +24,7 @@ describe("CommentsPanel: Uz tekst (D38)", () => {
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
   const mount = async (anchorView?: () => AnchorView | null) => {
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", fakeRoute().fetchImpl);
     const port = commentsPort({ current: () => true, locate: () => ({ from: 3, to: 8 }), anchorFor: () => null });
     const host = document.createElement("div");

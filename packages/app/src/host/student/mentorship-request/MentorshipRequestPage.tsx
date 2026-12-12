@@ -39,7 +39,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   { call?: () => StudentMentorshipCall; keyDates?: () => KeyDatesCall; openedBy?: () => OpenedCall }) {
   const { base } = useHost();
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
-  const here = appHref(base, "/zadaci/mentorstvo");
+  const here = appHref(base, "/student/zahtjev-za-mentorstvo");
   const [read, setRead] = useState<MentorshipRead | null>(null);
   const [opened, setOpened] = useState<OpenedRead | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -187,7 +187,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
               </li>
             ))}
           </ul>
-          <p>{t.mine.start} <a href={appHref(base, "/zadaci")}>{t.mine.toTasks}</a></p>
+          <p>{t.mine.start} <a href={appHref(base, "/student/moji-zadaci")}>{t.mine.toTasks}</a></p>
         </>
       )}
     </Card>
@@ -195,7 +195,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
 
   return (
     <section className="page" data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
+      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
       {mine}
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.formTitle}>

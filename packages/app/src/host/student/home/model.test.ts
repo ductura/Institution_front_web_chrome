@@ -63,10 +63,10 @@ describe("deadline tag", () => {
 
 describe("routes and code", () => {
   it("opens a row as the prototype's R-9", () => {
-    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/rad/a%2F1");
-    expect(rowRoute({ id: "a1", kind: "obavijest" })).toBe("/zadatak/a1");
-    expect(rowRoute({ id: "a1", kind: "rad" })).toBe("/rad/a1");
-    expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/rad/a1");
+    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/student/radni-prostor/a%2F1/predaja/potvrda");
+    expect(rowRoute({ id: "a1", kind: "obavijest" })).toBe("/student/zadatak/a1");
+    expect(rowRoute({ id: "a1", kind: "rad" })).toBe("/student/radni-prostor/a1");
+    expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/student/radni-prostor/a1");
   });
   it("labels the buttons as btn()", () => {
     expect(rowAction("predano")).toEqual({ label: "Otvori rad", primary: false });
@@ -76,8 +76,8 @@ describe("routes and code", () => {
   });
   it("carries the code to E-5 trimmed and in capitals (R-10)", () => {
     expect(normalizeCode("  ab-12 ")).toBe("AB12");
-    expect(enrollRoute(" abc12345 ")).toBe("/upis?kod=ABC12345");
-    expect(enrollRoute("   ")).toBe("/upis");
+    expect(enrollRoute(" abc12345 ")).toBe("/student/upis-u-kolegij?kod=ABC12345");
+    expect(enrollRoute("   ")).toBe("/student/upis-u-kolegij");
   });
 });
 
@@ -125,8 +125,8 @@ describe("P-11 one code rule (E-5b)", () => {
     }
   });
   it("carries a clean code from the home card to E-5", () => {
-    expect(enrollRoute("kol-d-2026")).toBe("/upis?kod=KOLD2026");
-    expect(enrollRoute(" - ")).toBe("/upis");
+    expect(enrollRoute("kol-d-2026")).toBe("/student/upis-u-kolegij?kod=KOLD2026");
+    expect(enrollRoute(" - ")).toBe("/student/upis-u-kolegij");
     expect(CODE_MAX).toBe(32);
   });
 });
@@ -151,11 +151,16 @@ describe("P-4 urgency and order", () => {
       ["uskoro", ["a1"]], ["kasnije", ["a2", "a3"]], ["predano", ["a4"]],
     ]);
   });
-  it("puts a passed deadline into Uskoro, first, and leaves empty sections out", () => {
+  it("puts a passed deadline into its own first section, Rok prošao (DIZ-ROK-PROSAO), and leaves empty sections out", () => {
     const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
     const groups = sections(flatRows([{ id: "c", name: "K", assignments: [A, late] }], null), NOW);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.rows.map((r) => r.id)).toEqual(["x", "a1"]);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["prosao", ["x"]], ["uskoro", ["a1"]]]);
+  });
+  it("a submitted row with a passed deadline stays in Predano and a broken date stays in Kasnije", () => {
+    const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
+    const broken = { id: "y", title: "Bez roka", dueAt: "?", noticeFirst: false };
+    const groups = sections(flatRows([{ id: "c", name: "K", assignments: [late, broken] }], new Map([["x", "submitted" as const]])), NOW);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["kasnije", ["y"]], ["predano", ["x"]]]);
   });
   it("order kolegij is the read's own order and nothing is lost or doubled", () => {
     const rows = flatRows(COURSES, new Map([["a1", "submitted" as const]]));

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// DIZ-KARTICE-RADOVI: "/rad" with several works in progress lists each as the "Moji zadaci" task card (TaskCard):
+// DIZ-KARTICE-RADOVI: "/student/nastavi-pisati" with several works in progress lists each as the "Moji zadaci" task card (TaskCard):
 // one named link per work to its editor, the course and the deadline in the meta, no axe violations. Invented data only.
 import axe from "axe-core";
 import { act, createElement as h } from "react";
@@ -26,7 +26,7 @@ import { workText as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const HOST = { base: "/aplikacija", page: { path: "/rad" }, role: "student" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/student/nastavi-pisati" }, role: "student" } as unknown as HostValue;
 
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
@@ -41,7 +41,7 @@ async function mount() {
   return host;
 }
 
-describe("/rad with several works in progress", () => {
+describe("/student/nastavi-pisati with several works in progress", () => {
   it("lists each work as a task card with one named link to its editor", async () => {
     const host = await mount();
     const list = host.querySelector<HTMLElement>(`ul[aria-label="${t.inProgress}"]`)!;
@@ -52,7 +52,7 @@ describe("/rad with several works in progress", () => {
     expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
       t.openFor.replace("{title}", "Izmišljeni esej"), t.openFor.replace("{title}", "Izmišljeni seminar"),
     ]);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/rad/${A1}`, `/aplikacija/rad/${A2}`]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/student/radni-prostor/${A1}`, `/aplikacija/student/radni-prostor/${A2}`]);
     // The link is described by the card's meta line: the course and the deadline.
     const meta = document.getElementById(links[0]!.getAttribute("aria-describedby")!)!;
     expect(meta.textContent).toContain("Izmišljeni kolegij");

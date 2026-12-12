@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
-import { counts, courseSlot, courseStats, groupByCourse, inWeek, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
+import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { leafDate, protoDateTime, relativeDateTime, shortDate, shortDateTime } from "./format";
@@ -16,7 +16,7 @@ import { continueRow, deadlineTag, extensionLine, nearTag, ORDERS, rowAction, ro
 import { useStoredChoice } from "./stored";
 import styles from "./TasksDesk.module.css";
 
-const FILTERS = ["all", "week", "submitted"] as const satisfies readonly DeskFilter[];
+const FILTERS = ["all", "week", "late", "submitted"] as const satisfies readonly DeskFilter[];
 
 const dueText = protoDateTime;
 
@@ -98,7 +98,7 @@ function DetailsPanel({ id, assignmentId, dueAt }: { id: string; assignmentId: s
 /**
  * One primary button per row (STU-R07, P-13, PAR2-A4): "Započni rad" is not drawn here; it stays on the
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
- * an open notice first, else the work (a submitted one opens read-only at /rad/<id>).
+ * an open notice first, a submitted work its receipt (G-7), else the work.
  */
 export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
   const { label, primary } = rowAction(row.kind);
@@ -148,7 +148,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         )}
-        {row.kind === "obavijest" ? null : <PinButton href={`/rad/${encodeURIComponent(row.id)}`} label={row.title} />}
+        {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
       </span>
       {/* The one link with the time left under it, centred (Daniel 4. 12.). */}
       <span className={styles.actions}>
@@ -235,6 +235,8 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
   const stats = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course, stat])), [rows]);
   const searched = useMemo(() => rows.filter((row) => matchesQuery(row, query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
+  // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
+  const anyLate = useMemo(() => rows.some((row) => isLate(row, now)), [rows, now]);
   const shown = useMemo(() => searched.filter((row) => matchesFilter(row, filter, now)), [searched, filter, now]);
   const current = continueRow(shown);
   // The work to continue leads the list once; the groups below hold the rest.
@@ -258,12 +260,15 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
       <div className={styles.bar}>
         <SegmentedControl
           slide
+          className={styles.filters}
           label={t.desk.filterLabel}
           value={filter}
           onChange={(value) => setFilter(value as DeskFilter)}
           options={[
             { value: "all", label: <>{t.desk.filterAll}<Num n={count.all} /></> },
             { value: "week", label: <>{t.desk.filterWeek}<Num n={count.week} /></> },
+            // DIZ-ROK-PROSAO: the open work whose deadline has passed, offered only when there is some.
+            ...(anyLate || filter === "late" ? [{ value: "late", label: <>{t.desk.filterLate}<Num n={count.late} /></> }] : []),
             { value: "submitted", label: <>{t.desk.filterSubmitted}<Num n={count.submitted} /></>, disabled: rows.every((row) => row.kind !== "predano") },
           ]}
         />
@@ -292,9 +297,9 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
           {current === null ? null : (
             <Row key={current.id} row={current} now={now} base={base} lead />
           )}
-          {groups.map((group) => (
-            <div className={styles.group} key={group.key} data-slot={group.slot ?? undefined}>
-              <div className={styles.gtop}>
+          {groups.map((group) => {
+            const head = (
+              <>
                 <h3 className={styles.ghead}>
                   {group.slot === null ? null : <span className={styles.dot} aria-hidden="true" />}
                   {group.heading}
@@ -304,12 +309,28 @@ export function TasksDesk({ rows, now, base, order, onOrder }: {
                 </h3>
                 {group.progress === null ? null : <Ring submitted={group.progress.submitted} total={group.progress.total} />}
                 {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
-              </div>
+              </>
+            );
+            const list = (
               <ul className={styles.list}>
                 {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
               </ul>
-            </div>
-          ))}
+            );
+            // DIZ-ROK-PROSAO: the passed deadlines are a group that folds, closed at first; the filter shows them open.
+            // (current is the lead row above the groups.)
+            // Opens by default: a late task can still be handed in. It folds only when something else is shown.
+            return group.key === "prosao" && filter !== "late" && (current !== null || groups.length > 1) ? (
+              <details className={`${styles.group} ${styles.fold}`} key={group.key} open>
+                <summary className={styles.gtop}>{head}</summary>
+                {list}
+              </details>
+            ) : (
+              <div className={styles.group} key={group.key} data-slot={group.slot ?? undefined}>
+                <div className={styles.gtop}>{head}</div>
+                {list}
+              </div>
+            );
+          })}
         </>
       )}
     </section>

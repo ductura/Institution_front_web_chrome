@@ -1,6 +1,6 @@
 /**
  * F-8 3d-2c2 (DAN-37, contract #476 c.6391714810): the saving of a document
- * with evidence in `/rad?zadatak=`, with the surface `LocalDocument` already
+ * with evidence in `/student/nastavi-pisati?zadatak=`, with the surface `LocalDocument` already
  * uses from `LocalDocumentSaver` (`load`, `edit`, `propose`, `settled`,
  * `snapshot`, `subscribe`) and `record`, `pause`, `resume`, `close`.
  *

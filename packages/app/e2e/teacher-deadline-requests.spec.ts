@@ -129,7 +129,7 @@ test("a refused approval keeps the request open and says why; approving needs a 
 
 test("the task card of 'Moji kolegiji' says the open count of the task, and no figure per student", async ({ page }) => {
   await server(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni seminar zahtjeva" }).click();
   const count = page.getByTestId("open-requests");
   await expect(count).toContainText("Otvorenih zahtjeva za produljenje: 2");

@@ -38,7 +38,7 @@ export function LateException({ assignmentId, studentId, name, onResult, record 
     setError(null);
     const outcome = await record(createApi(), assignmentId, checked.draft);
     setBusy(false);
-    if (outcome.kind === "session-expired") return goToSignIn(appHref(base, "/nastavnik"));
+    if (outcome.kind === "session-expired") return goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"));
     if (outcome.kind === "zabiljezeno") {
       setOpen(false);
       setReasonId("");

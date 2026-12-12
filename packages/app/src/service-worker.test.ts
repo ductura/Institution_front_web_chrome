@@ -155,7 +155,7 @@ describe("the shell service worker", () => {
     const { worker } = load();
     const route = (request: Request) => worker.route(request, ORIGIN);
     expect(route(navigate("/aplikacija"))).toBe("page");
-    expect(route(navigate("/aplikacija/rad/izmisljeni-1"))).toBe("page");
+    expect(route(navigate("/aplikacija/student/radni-prostor/izmisljeni-1"))).toBe("page");
     expect(route(new Request(at("/aplikacija/dictionaries/hr/hr.dic")))).toBe("shell");
     expect(route(new Request(at("/aplikacija/_next/static/chunks/a1b2.js")))).toBe("build");
     expect(route(new Request(at("/aplikacija/_next/static/media/font.woff2?dpl=dpl_abc123")))).toBe("build");
@@ -166,7 +166,7 @@ describe("the shell service worker", () => {
       navigate("/api/v1/auth/login"),
       navigate("/"),
       navigate("/aplikacijaX"),
-      new Request(at("/aplikacija/rad/izmisljeni-1")),
+      new Request(at("/aplikacija/student/radni-prostor/izmisljeni-1")),
       new Request(at("/aplikacija/offline.html?ime=demo")),
       new Request(at("/aplikacija/_next/static/chunks/a1b2.js?token=izmisljeni")),
       new Request(at("/aplikacija/_next/image?url=%2Fx.png&w=64")),
@@ -193,7 +193,7 @@ describe("the shell service worker", () => {
   it("passes a page on from the network and never keeps it", async () => {
     const { listeners, storage, worker } = load(async (request) => basic(`<html>${request.url} Demo Studentica</html>`, { headers: { "content-type": "text/html" } }));
     await lifecycle(listeners, "install");
-    const response = await dispatch(listeners, navigate("/aplikacija/rad/izmisljeni-1"));
+    const response = await dispatch(listeners, navigate("/aplikacija/student/radni-prostor/izmisljeni-1"));
     expect(await response!.text()).toContain("Demo Studentica");
     expect(storage.urls().map((url) => new URL(url).pathname).sort()).toEqual([...worker.PRECACHE].sort());
   });
@@ -206,7 +206,7 @@ describe("the shell service worker", () => {
     });
     await lifecycle(listeners, "install");
     online = false;
-    const response = await dispatch(listeners, navigate("/aplikacija/zadaci"));
+    const response = await dispatch(listeners, navigate("/aplikacija/student/moji-zadaci"));
     expect(await response!.text()).toBe("<h1>Nema veze s mrežom</h1>");
     const dictionary = await dispatch(listeners, new Request(at("/aplikacija/dictionaries/hr/hr.dic")));
     expect(await dictionary!.text()).toBe("static");

@@ -71,7 +71,7 @@ const props = (over: Partial<SummaryPanelProps> = {}): SummaryPanelProps => ({
   submitted: false,
   confirmed: false,
   online: true,
-  workHref: "/aplikacija/rad/a-1",
+  workHref: "/aplikacija/student/radni-prostor/a-1",
   onRetry: () => {},
   onAddNote: async () => ({ kind: "nepoznato" }),
   onNoteAdded: () => {},
@@ -87,7 +87,7 @@ describe("SummaryPanel", () => {
     expect(html).toContain(t.observed);
     expect(html).toContain(t.pastes.origin);
     expect(html).toContain(t.gaps.why);
-    expect(html).toContain(`href="/aplikacija/rad/a-1"`);
+    expect(html).toContain(`href="/aplikacija/student/radni-prostor/a-1"`);
     expect(html).toContain(t.provenance.link);
     expect(html).toContain(t.versions.unavailable);
     expect(html).toContain(t.assistant.unavailable);

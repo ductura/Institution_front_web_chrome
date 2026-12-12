@@ -33,10 +33,10 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
       // Daniel 9. 12.: "Moji kolegiji" lists compact cards; the course's own page holds its role, code and tasks.
-      await page.goto("/aplikacija/nastavnik");
+      await page.goto("/aplikacija/nastavnik/moji-kolegiji");
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
-      await expect(page).toHaveURL(/\/nastavnik\/kolegiji\/[^/]+$/);
+      await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji\/[^/]+$/);
       await expect(main(page).getByText("nositelj (Vi)").first()).toBeVisible();
       await expect(main(page).getByText("Vrijedi do 31. 12. 2026. u 23:59.").first()).toBeVisible();
       // Daniel 8. 12.: each assignment is a task card; its facts and entries open in place behind the chevron, by keyboard.
@@ -76,7 +76,7 @@ for (const width of [390, 1280]) {
     test(`MK-16: the mentorship lists its own key dates and opens T1's work, the document the student writes (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
-      await page.goto("/aplikacija/nastavnik/mentorstva");
+      await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
       await setTheme(page, theme);
       await expect(main(page).getByText("Rok predaje: 8. 11. 2026. u 23:59")).toBeVisible();
       await expect(main(page).getByText("Za ovo mentorstvo još nema rokova ni termina.")).toBeVisible();
@@ -93,7 +93,7 @@ for (const width of [390, 1280]) {
 test("NZ-18: the aggregate links each submitted work, and the extension lists the students by name", async ({ page }, info) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await teacher(page);
-  await page.goto("/aplikacija/nastavnik/zbirni");
+  await page.goto("/aplikacija/nastavnik/zbirni-pregled");
   await expect(main(page).getByRole("link", { name: "Demo Kompost" }).first()).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
   await expect(main(page).getByRole("link", { name: "Produljenje" }).first()).toBeVisible();
   await axe(page, info, "zbirni");

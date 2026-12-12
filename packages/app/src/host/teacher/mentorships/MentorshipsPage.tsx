@@ -35,7 +35,7 @@ import { mentorJournalText } from "../practice-journal/messages.hr";
 import type { PlanCall } from "./plan-actions";
 import type { RecordsRead } from "./AgreedCard";
 
-const HREF = "/nastavnik/mentorstva";
+const HREF = "/nastavnik/radovi-uz-mentora";
 const requestsCall = () => createApi() as unknown as MentorshipCall;
 const worksCall = () => createApi() as unknown as MentoredWorksCall;
 const keyDatesCall = () => createApi() as unknown as KeyDatesCall;
@@ -95,7 +95,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
           ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
           {/* WEB-V19-DNEVNIK-MENTOR: the way into the practice journals of the mentored students. */}
           <Card level={2} title={mentorJournalText.title}>
-            <p><a href={appHref(base, "/nastavnik/mentorstva/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}</a></p>
+            <p><a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}</a></p>
           </Card>
           {/* WEB-NF6-RUNDA (MK-8): "Pregled runde" of each started work. */}
           {roundWorks(value.works).map((w) => (

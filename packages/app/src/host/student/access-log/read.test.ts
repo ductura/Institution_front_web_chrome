@@ -86,7 +86,7 @@ describe("address helpers", () => {
   });
 
   it("writes the cursor back into the address", () => {
-    const here = `/rad/${ASSIGNMENT}/dnevnik-pristupa`;
+    const here = `/student/radni-prostor/${ASSIGNMENT}/dnevnik-pristupa`;
     expect(pageHref(here, null)).toBe(here);
     expect(pageHref(here, { beforeAt: "2026-11-10T13:10:00.000Z", beforeId: ENTRY.id })).toBe(
       `${here}?prije=2026-11-10T13%3A10%3A00.000Z&zapis=${ENTRY.id}`,

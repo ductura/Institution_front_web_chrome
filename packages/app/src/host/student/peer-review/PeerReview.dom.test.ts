@@ -63,11 +63,11 @@ describe("peer review in the browser", () => {
       const rows = marks.map((m) => m.closest("li")!);
       expect(marks.map((r) => r.getAttribute("data-state"))).toEqual(["pending", "submitted"]);
       expect(rows[0]!.textContent).toContain("Rad 1");
-      expect(rows[0]!.querySelector("a")!.getAttribute("href")).toContain(`/zadatak/${A}/recenzija/rad/${T1}`);
+      expect(rows[0]!.querySelector("a")!.getAttribute("href")).toContain(`/student/zadatak/${A}/recenzija-radova/rad/${T1}`);
       expect(rows[1]!.querySelector("a")).toBeNull();
       expect(host.querySelector("[data-testid=peer-review-marks]")!.textContent).toContain(t.anonymousWork);
       expect(host.querySelector("[data-testid=peer-review-marks]")!.textContent).toContain(t.notGraded);
-      expect(host.querySelector<HTMLAnchorElement>("[data-testid=received-link]")!.getAttribute("href")).toContain(`/zadatak/${A}/recenzija/primljene`);
+      expect(host.querySelector<HTMLAnchorElement>("[data-testid=received-link]")!.getAttribute("href")).toContain(`/student/zadatak/${A}/recenzija-radova/primljene`);
     });
     it("a closed round offers no link to write", async () => {
       await render(h(TasksPage, { assignmentId: A, call: tasks("closed", [{ taskId: T1, state: "pending", dueAt: DUE }]).call }));

@@ -105,7 +105,7 @@ export default function CourseStudents({ result }: { result: RosterResult }) {
       {result.kind === "ready" && (result.students.length === 0 ? (
         <div>
           <p role="status">{t.empty}</p>
-          <a href="/nastavnik/kolegiji">{t.backToCourses}</a>
+          <a href="/nastavnik/kolegiji-i-kodovi">{t.backToCourses}</a>
         </div>
       ) : <StudentRows students={result.students} />)}
     </div>

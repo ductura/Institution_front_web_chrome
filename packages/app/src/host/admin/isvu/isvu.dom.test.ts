@@ -221,7 +221,7 @@ describe("Povezivanje s ISVU-om", () => {
     expect(host!.querySelector("h1")?.textContent).toBe("Nemate pristup ovom prikazu");
     const back = host!.querySelector("a") as HTMLAnchorElement;
     expect(back.textContent).toBe("Natrag na moj prostor");
-    expect(back.getAttribute("href")).toBe("/aplikacija/ustanova");
+    expect(back.getAttribute("href")).toBe("/aplikacija/ustanova/pregled");
     expect(text()).not.toContain("administrator");
     expect(host!.querySelector("select")).toBeNull();
   });

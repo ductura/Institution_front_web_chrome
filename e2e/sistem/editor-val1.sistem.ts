@@ -48,7 +48,7 @@ const tool = (page: Page, name: string) => toolbarOf(page).getByRole('button', {
 
 /** Opens the work by its address in the shipped app and waits until it can be written. */
 async function openWork(page: Page, id: string) {
-  await page.goto(app(`/rad/${id}`));
+  await page.goto(app(`/student/radni-prostor/${id}`));
   await expect(editorOf(page)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
   await dismissGuide(page);
 }
@@ -170,7 +170,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
   test('WEB-14: druga kartica je blokirana', async ({ page, context }) => {
     await openWork(page, assignmentId);
     const second = await context.newPage();
-    await second.goto(app(`/rad/${assignmentId}`));
+    await second.goto(app(`/student/radni-prostor/${assignmentId}`));
     // The first tab holds the document's lock; the second shows the block (A-12).
     await expect(saveChipOf(second)).toHaveText(BLOCKED, { timeout: 20_000 });
     await expect(editorOf(second)).toHaveAttribute('aria-readonly', 'true');

@@ -5,6 +5,7 @@
 // and the pointer that stops at the end of a session. The geometry comes from the record (curve-model.ts); a click or
 // Enter chooses the session the panel below opens.
 import { useEffect, useRef } from "react";
+import { reducedMotion } from "@ductura/ui";
 import rough from "roughjs";
 
 import { annotate } from "../../public/landing/annotate";
@@ -39,7 +40,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
     const svg = canvas.querySelector("svg")!;
     const caption = canvas.querySelector<HTMLElement>(`.${CSS.escape(h.caption!)}`)!;
     const pins = [...canvas.querySelectorAll<HTMLElement>(`.${CSS.escape(h.pin!)}`)];
-    const sm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sm = reducedMotion();
     const frames = new Set<number>();
     const notes: ReturnType<typeof annotate>[] = [];
     figure.classList.add(h.js!);

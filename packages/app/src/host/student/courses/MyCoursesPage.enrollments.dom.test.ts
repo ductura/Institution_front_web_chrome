@@ -22,7 +22,7 @@ import { HostContext, type HostValue } from "../../context";
 import { MyCoursesPage } from "./CoursesPages";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/zadaci/kolegiji" }, role: "student" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/student/moji-kolegiji" }, role: "student" } as unknown as HostValue;
 const A = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const B = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d62";
 const NO_TASK = "U ovom kolegiju zasad nema zadatka.";
@@ -55,10 +55,10 @@ describe("Moji kolegiji with enrolments", () => {
     expect(host.textContent?.split(NO_TASK).length).toBe(2);
     // Daniel 6. 12.: the page lists only courses; no task row and no link that opens a work.
     expect(host.querySelector("li[data-row-kind]")).toBeNull();
-    expect(host.querySelector('a[href*="/rad/"]')).toBeNull();
+    expect(host.querySelector('a[href*="/student/radni-prostor/"]')).toBeNull();
     // DIZ-KARTICE-KOLEGIJI: one link per card, "Otvori kolegij" as on a "Moji zadaci" card, named with the course.
     expect(Array.from(added.querySelectorAll("a")).map((a) => [a.getAttribute("href"), a.textContent, a.getAttribute("aria-label")]))
-      .toEqual([[`/aplikacija/zadaci/kolegiji/${B}`, "Otvori kolegij", "Otvori kolegij: Kolegij bez zadatka"]]);
+      .toEqual([[`/aplikacija/student/moji-kolegiji/${B}`, "Otvori kolegij", "Otvori kolegij: Kolegij bez zadatka"]]);
     const violations = (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
     expect(violations).toEqual([]);
   });

@@ -59,7 +59,7 @@ for (const width of [390, 1280]) {
     test(`PR-20: the student answers the teacher's question by keyboard and it is saved on the server (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       const { puts } = await student(page);
-      await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
       await setTheme(page, theme);
       const block = main(page).locator('[data-nf3="PR-20"]');
       await expect(block.getByRole("heading", { name: "Pitanje nastavnika" })).toBeVisible();
@@ -84,7 +84,7 @@ for (const width of [390, 1280]) {
 
 test("PR-20: without a question the step has no question block", async ({ page }) => {
   await student(page, { ...DRAFT_STATE, teacherQuestion: null as unknown as typeof QUESTION });
-  await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
   await expect(main(page).getByRole("heading", { name: "Izjava o korištenju generativne umjetne inteligencije" })).toBeVisible();
   await expect(main(page).locator('[data-nf3="PR-20"]')).toHaveCount(0);
 });

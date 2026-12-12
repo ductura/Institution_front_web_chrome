@@ -169,7 +169,7 @@ function Panel({ courseId, busy, setBusy }: { courseId: string; busy: boolean; s
   }, [port, attempt]);
 
   useEffect(() => {
-    if (read?.kind === "signedOut") goToSignIn(appHref(base, "/nastavnik"));
+    if (read?.kind === "signedOut") goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"));
   }, [base, read]);
 
   async function save(action: Action, success: string) {
@@ -202,7 +202,7 @@ function Panel({ courseId, busy, setBusy }: { courseId: string; busy: boolean; s
       {busy && <p role="status">{text.saving}</p>}
       {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.label}</p>}
       {read === null ? <p role="status">{text.loading}</p>
-        : read.kind === "ready" ? <><TeamRoles role={read.view.role} mentorHref={appHref(base, "/nastavnik/mentorstva")} /><TeachingTeamContent key={revision} view={read.view} port={port} save={save}
+        : read.kind === "ready" ? <><TeamRoles role={read.view.role} mentorHref={appHref(base, "/nastavnik/radovi-uz-mentora")} /><TeachingTeamContent key={revision} view={read.view} port={port} save={save}
           busy={busy} groupId={groupId} setGroupId={setGroupId} /></>
         : <>
           <p role="alert">{text.error[read.kind]}</p>

@@ -115,7 +115,7 @@ describe("course rules form", () => {
     const down = await open({ kind: "unavailable" });
     expect(down.host.textContent).toContain(t.unavailable);
     const out = await open({ kind: "signedOut" });
-    expect(out.host.querySelector("a")?.getAttribute("href")).toContain("returnTo=%2Faplikacija%2Fnastavnik%2Fkolegiji%2F" + COURSE + "%2Fkako-se-polaze");
+    expect(out.host.querySelector("a")?.getAttribute("href")).toContain("returnTo=%2Faplikacija%2Fnastavnik%2Fmoji-kolegiji%2F" + COURSE + "%2Fkako-se-polaze");
   });
 
   it("says so when saving empty rules removed them", async () => {

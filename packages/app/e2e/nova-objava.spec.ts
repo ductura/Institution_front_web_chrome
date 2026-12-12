@@ -53,7 +53,7 @@ async function teacher(page: Page): Promise<Server> {
 
 test("teacher: new announcement for a group, preview, send; the list shows it only after the server's answer", async ({ page }) => {
   const server = await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`);
   await expect(page.getByRole("heading", { level: 3, name: "Raniji naslov" })).toBeVisible();
   expect(await axe(page)).toEqual([]);
 
@@ -81,7 +81,7 @@ test("teacher: new announcement for a group, preview, send; the list shows it on
 test("teacher: a refused post is said and not shown as sent; the text stays for another try", async ({ page }) => {
   const server = await teacher(page);
   server.postStatus = 403;
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`);
   await page.getByRole("button", { name: "Nova objava" }).click();
   await page.getByLabel("Naslov", { exact: true }).fill("Naslov");
   await page.getByLabel("Tekst objave", { exact: true }).fill("Tekst");
@@ -95,7 +95,7 @@ test("teacher: a refused post is said and not shown as sent; the text stays for 
 
 test("teacher: on the group's page the announcement is for that group only", async ({ page }) => {
   const server = await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);
   await page.getByRole("button", { name: "Nova objava" }).click();
   await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa Grupa A");
   await expect(page.getByRole("combobox", { name: "Kome se šalje" })).toHaveCount(0);
@@ -112,7 +112,7 @@ for (const [width, height] of [[390, 800], [1280, 900]] as const) {
   test(`teacher: the form and the preview have no axe findings at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await teacher(page);
-    await page.goto(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`);
+    await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`);
     await page.getByRole("button", { name: "Nova objava" }).click();
     expect(await axe(page)).toEqual([]);
     await page.getByLabel("Naslov", { exact: true }).fill("Naslov");
@@ -149,7 +149,7 @@ async function student(page: Page, announcements: unknown[] | number) {
 
 test("student: the course page lists the announcements, the bell has the line and leads to the course", async ({ page }) => {
   await student(page, [announcement(A1, "Promjena termina"), announcement(A2, "Samo za grupu", G1)]);
-  await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await page.goto(`/aplikacija/student/moji-kolegiji/${COURSE}`);
   await expect(page.getByRole("heading", { level: 2, name: "Obavijesti kolegija" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 3, name: "Promjena termina" })).toBeVisible();
   await expect(page.getByTestId("objava")).toHaveCount(2);
@@ -157,13 +157,13 @@ test("student: the course page lists the announcements, the bell has the line an
   expect(await axe(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" }).click();
-  await expect(page.getByRole("link", { name: /Nova obavijest kolegija/ })).toHaveAttribute("href", `/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await expect(page.getByRole("link", { name: /Nova obavijest kolegija/ })).toHaveAttribute("href", `/aplikacija/student/moji-kolegiji/${COURSE}`);
   expect(await axe(page)).toEqual([]);
 });
 
 test("student: a failed read says unavailable, never that there are none", async ({ page }) => {
   await student(page, 503);
-  await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await page.goto(`/aplikacija/student/moji-kolegiji/${COURSE}`);
   await expect(page.getByText("Obavijesti kolegija trenutačno nisu dostupne. To ne znači da ih nema.")).toBeVisible();
   await expect(page.getByText("još nije objavio obavijest")).toHaveCount(0);
   await expect(page.getByTestId("objave-popis").getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();

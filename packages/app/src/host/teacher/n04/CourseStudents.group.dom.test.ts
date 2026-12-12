@@ -10,7 +10,7 @@ import { courseStudentsMessages as t } from "./messages.hr";
 import type { CourseStudentsPort, RosterStudent } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 const STUDENTS: RosterStudent[] = [
   { studentId: "1", name: "Ana Šarić", group: "Grupa A/1", works: [] },
   { studentId: "2", name: "Ivan Babić", group: "Grupa B", works: [] },
@@ -31,7 +31,7 @@ describe("CourseStudents group link", () => {
     const select = document.getElementById(field.getAttribute("for")!) as HTMLSelectElement;
     await act(async () => { select.value = "Grupa A/1"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(host.querySelector('[data-testid="n04-group-overview"]')?.getAttribute("href"))
-      .toBe("/aplikacija/nastavnik/kolegiji/c%201/grupe/Grupa%20A%2F1");
+      .toBe("/aplikacija/nastavnik/moji-kolegiji/c%201/grupe/Grupa%20A%2F1");
   });
 
   it("draws the announcements slot (NF-N-OBJAVA-WEB) with a roster, and with an empty one", async () => {

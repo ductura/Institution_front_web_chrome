@@ -19,7 +19,7 @@ const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
 
 /**
- * "/rad" (nav "Radni prostor", E-7; WEB-2105) instead of the pending page:
+ * "/student/nastavi-pisati" (nav "Radni prostor", E-7; WEB-2105) instead of the pending page:
  * it opens the editor of the one work in progress (or the work the notice's
  * link names), lists several, or says there is none. Reads only through src/client.
  */
@@ -40,8 +40,8 @@ export function WorkIndex() {
       ]);
       if (!live) return;
       const next = indexRead(assignments as never, work as never, zadatak);
-      if (next.kind === "signedOut") return goToSignIn(appHref(base, "/rad"));
-      if (next.kind === "go") return router.replace(nextPath(base, `/rad/${next.assignmentId}`));
+      if (next.kind === "signedOut") return goToSignIn(appHref(base, "/student/nastavi-pisati"));
+      if (next.kind === "go") return router.replace(nextPath(base, `/student/radni-prostor/${next.assignmentId}`));
       setRead(next);
     })();
     return () => { live = false; };
@@ -67,7 +67,7 @@ export function WorkIndex() {
     return frame(
       <Card level={2} title={t.inProgress}>
         <p>{t.none}</p>
-        <p><a href={appHref(base, "/zadaci")}>{t.toTasks}</a></p>
+        <p><a href={appHref(base, "/student/moji-zadaci")}>{t.toTasks}</a></p>
       </Card>,
     );
   }
@@ -79,7 +79,7 @@ export function WorkIndex() {
       {read.items.map((item) => (
         <TaskCard key={item.id} as="li" slot={courseSlot(item.course)} leaf={leafOf(item.dueAt)} title={item.title}
           metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}</>}
-          action={<TaskCardLink href={appHref(base, `/rad/${item.id}`)} aria-label={t.openFor.replace("{title}", item.title)}
+          action={<TaskCardLink href={appHref(base, `/student/radni-prostor/${item.id}`)} aria-label={t.openFor.replace("{title}", item.title)}
             aria-describedby={`rad-${item.id}`}>{t.open}</TaskCardLink>}
           time={timeLeftOf(item.dueAt, now, timeLabels)} />
       ))}

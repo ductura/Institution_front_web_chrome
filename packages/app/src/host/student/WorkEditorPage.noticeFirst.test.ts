@@ -34,14 +34,14 @@ let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = host = null; replaced.length = 0; noticeFirst = true; });
 
 describe("the notice comes before the first writing", { timeout: 120000 }, () => {
-  it("/rad with an unacknowledged notice goes to the notice and mounts no editor", async () => {
+  it("/student/nastavi-pisati with an unacknowledged notice goes to the notice and mounts no editor", async () => {
     const { WorkEditorPage } = await import("./WorkEditorPage.tsx");
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
     await act(async () => root!.render(createElement(WorkEditorPage, { assignmentId: ID })));
     for (let n = 0; n < 100 && replaced.length === 0; n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-    expect(replaced).toEqual([`/zadatak/${ID}`]);
+    expect(replaced).toEqual([`/student/zadatak/${ID}`]);
     expect(host.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"]').length).toBe(0);
   });
 

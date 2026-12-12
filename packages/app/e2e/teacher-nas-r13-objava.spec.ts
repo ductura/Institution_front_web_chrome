@@ -54,7 +54,7 @@ test("confirmed publish: loading text, then back to /nastavnik with a toast that
     confirm();
   }
 
-  await expect(page).toHaveURL("/aplikacija/nastavnik");
+  await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
   await expect(toast).toBeVisible();
   await axe(page, info, "nas-r13-toast");
   // TEACHER_TOAST_MS: the neutral toast leaves by itself.
@@ -77,7 +77,7 @@ test("refused publish stays on the review with the alert and leaves no toast for
   await expect(page).toHaveURL(formPath);
   await axe(page, info, "nas-r13-odbijeno");
 
-  await page.goto("/aplikacija/nastavnik");
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(publishHr.published)).toHaveCount(0);
 });

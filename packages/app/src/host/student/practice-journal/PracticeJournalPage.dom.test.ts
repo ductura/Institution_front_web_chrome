@@ -188,6 +188,6 @@ describe("PracticeJournalPage in the browser", () => {
   it("goes to sign-in when the session is gone", async () => {
     const { call } = apiOf({ "practice.placements.get": () => ({ ok: false, status: 401, code: "unauthorized" }) });
     await render(call);
-    expect(signIn).toHaveBeenCalledWith("/aplikacija/zadaci/dnevnik-prakse");
+    expect(signIn).toHaveBeenCalledWith("/aplikacija/student/dnevnik-prakse");
   });
 });

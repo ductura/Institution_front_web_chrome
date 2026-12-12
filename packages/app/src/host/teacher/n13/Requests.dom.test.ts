@@ -13,7 +13,7 @@ import { FAKE_DATA, FAKE_EXTENSIONS, fakeN13Port } from "./fake-port";
 import { n13Messages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 const q = t.requests;
 
 const REQ = (id: string, studentId: string, over: Partial<DeadlineRequest> = {}): DeadlineRequest => ({

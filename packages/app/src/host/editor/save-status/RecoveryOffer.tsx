@@ -50,7 +50,7 @@ export function RecoveryOffer({ base }: { base: Base }) {
             {offer.copies.map(({ key, copy: { assignmentId, at, text } }) => (
               <li key={key}>
                 <time dateTime={new Date(at).toISOString()}>{new Date(at).toLocaleString("hr-HR")}</time>{" "}
-                <a href={`${base}/rad/${encodeURIComponent(assignmentId)}`}>{t.resume}</a>
+                <a href={`${base}/student/radni-prostor/${encodeURIComponent(assignmentId)}`}>{t.resume}</a>
                 {text !== null && <Button tone="quiet" onClick={() => {
                   if (!hasEnded(browserMarkStore(), offer.session)) exportText(text, "kopija-teksta.txt");
                 }}>{t.download}</Button>}

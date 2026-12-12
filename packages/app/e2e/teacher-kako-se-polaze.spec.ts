@@ -30,12 +30,12 @@ test("nastavnik s kartice kolegija otvara „Kako se polaže”, ispravlja unos 
   });
 
   // Daniel 9. 12.: the entry is on the course page, behind "Više za kolegij".
-  await page.goto("/aplikacija/nastavnik/kolegiji/" + courseId);
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji/" + courseId);
   await page.getByText("Više za kolegij", { exact: true }).click();
   const link = page.getByRole("link", { name: /^Kako se polaže, Izvorni kolegij/ });
   await link.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp("/nastavnik/kolegiji/" + courseId + "/kako-se-polaze$"));
+  await expect(page).toHaveURL(new RegExp("/nastavnik/moji-kolegiji/" + courseId + "/kako-se-polaze$"));
   await expect(page.getByRole("heading", { name: "Kako se polaže", level: 1 })).toBeVisible();
   await expect(page.getByText("Za ovaj kolegij još nisu upisana pravila polaganja.")).toBeVisible();
 
@@ -77,7 +77,7 @@ test("nenositelj kolegija ne dobiva obrazac (403), a poslužiteljev 422 se prika
     }
     return route.fulfill({ status: 422, json: error("invalid_input", 422) });
   });
-  await page.goto("/aplikacija/nastavnik/kolegiji/" + courseId + "/kako-se-polaze");
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji/" + courseId + "/kako-se-polaze");
   await expect(page.getByRole("alert").filter({ hasText: "Pravila polaganja može mijenjati samo" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Spremi pravila" })).toHaveCount(0);
 

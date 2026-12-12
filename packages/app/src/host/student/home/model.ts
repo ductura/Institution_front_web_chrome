@@ -87,15 +87,15 @@ export const ORDERS: readonly Order[] = ["rok", "kolegij"];
 /** P-4: a deadline within this many days (or already passed) is "Uskoro". */
 export const SOON_DAYS = 14;
 
-export type SectionKey = "uskoro" | "kasnije" | "predano";
+export type SectionKey = "prosao" | "uskoro" | "kasnije" | "predano";
 export type Section = { readonly key: SectionKey; readonly rows: readonly TaskRow[] };
 
 /**
- * P-4 (E-2d, E-2e): the list by deadline, nearest first, in "Uskoro" (up to
- * SOON_DAYS ahead, or already passed), "Kasnije" and "Predano" (submitted rows at
- * the bottom). Empty sections are left out; a stable sort keeps the read's order
- * for equal deadlines. Order "kolegij" is one section of the rows as read, so
- * the list is only reordered when the student does not ask for the old order.
+ * P-4 (E-2d, E-2e): the list by deadline, nearest first, in "Rok prošao" (DIZ-ROK-PROSAO: open work whose
+ * deadline has passed, a group of its own the desk folds), "Uskoro" (up to SOON_DAYS ahead), "Kasnije" and
+ * "Predano" (submitted rows at the bottom). Empty sections are left out; a stable sort keeps the read's order
+ * for equal deadlines. Order "kolegij" is one section of the rows as read, so the list is only reordered
+ * when the student does not ask for the old order.
  */
 export function sections(rows: readonly TaskRow[], now: number, order: Order = "rok"): Section[] {
   if (order === "kolegij") return rows.length === 0 ? [] : [{ key: "uskoro", rows }];
@@ -103,7 +103,8 @@ export function sections(rows: readonly TaskRow[], now: number, order: Order = "
   const open = rows.filter((row) => row.kind !== "predano").sort(byDue);
   const horizon = now + SOON_DAYS * 86_400_000;
   const groups: Section[] = [
-    { key: "uskoro", rows: open.filter((row) => dueTime(row) <= horizon) },
+    { key: "prosao", rows: open.filter((row) => dueTime(row) < now) },
+    { key: "uskoro", rows: open.filter((row) => dueTime(row) >= now && dueTime(row) <= horizon) },
     { key: "kasnije", rows: open.filter((row) => dueTime(row) > horizon) },
     { key: "predano", rows: rows.filter((row) => row.kind === "predano").sort(byDue) },
   ];
@@ -131,17 +132,21 @@ export function deadlineTag(row: Pick<TaskRow, "kind" | "dueAt" | "extended" | "
 /** P-11: the one code rule (enrol/code.ts), the same as on E-5 and before sending. */
 export const normalizeCode = cleanCode;
 
-/** Where a row opens (R-9): an open notice the notice, else the work (a submitted one opens read-only, "Otvori rad"). */
+/**
+ * Where a row opens (R-9): an open notice the notice, a submitted work its receipt (G-7, as on Moji kolegiji;
+ * the receipt leads on to the read-only work), else the work.
+ */
 export function rowRoute(row: Pick<TaskRow, "id" | "kind">): string {
   const id = encodeURIComponent(row.id);
-  if (row.kind === "obavijest") return `/zadatak/${id}`;
-  return `/rad/${id}`;
+  if (row.kind === "obavijest") return `/student/zadatak/${id}`;
+  if (row.kind === "predano") return `/student/radni-prostor/${id}/predaja/potvrda`;
+  return `/student/radni-prostor/${id}`;
 }
 
 /** The enrolment page with the code carried over (R-10), or without one. */
 export function enrollRoute(code: string): string {
   const normal = normalizeCode(code);
-  return normal === "" ? "/upis" : `/upis?kod=${encodeURIComponent(normal)}`;
+  return normal === "" ? "/student/upis-u-kolegij" : `/student/upis-u-kolegij?kod=${encodeURIComponent(normal)}`;
 }
 
 /** The button label of a row (btn()): "Otvori rad", "Pročitaj upute" or "Otvori zadatak". */

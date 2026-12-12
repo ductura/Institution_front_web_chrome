@@ -13,7 +13,7 @@ import { bankPageMessages as t } from "./messages.hr";
 // jsdom has no modal <dialog>: the stub opens it the way the browser would.
 HTMLDialogElement.prototype.showModal ||= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ||= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 
 describe("BankPage", () => {
   let root: Root | undefined;

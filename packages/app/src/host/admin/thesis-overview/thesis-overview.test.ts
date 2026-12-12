@@ -52,8 +52,8 @@ describe("ruta /ustanova/zavrsni-radovi", () => {
   it("vidi je samo administrator; ostali odlaze na svoj početak", () => {
     expect(PAGES.some((p) => p.path === "/ustanova/zavrsni-radovi")).toBe(true);
     expect(resolve("/ustanova/zavrsni-radovi", "admin").kind).toBe("page");
-    expect(resolve("/ustanova/zavrsni-radovi", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
-    expect(resolve("/ustanova/zavrsni-radovi", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
+    expect(resolve("/ustanova/zavrsni-radovi", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
+    expect(resolve("/ustanova/zavrsni-radovi", "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
     expect(resolve("/ustanova/zavrsni-radovi", null)).toEqual({ kind: "redirect", to: "/" });
   });
   it("stranica je montirana u app/(host)", () => {

@@ -121,5 +121,5 @@ export async function loadAggregate(port: CourseAggregatePort, courseId: string,
 
 /** This screen's own path: where sign-in returns after a 401. */
 export function aggregatePath(courseId: string): string {
-  return `/nastavnik/kolegiji/${encodeURIComponent(courseId)}/zbirno`;
+  return `/nastavnik/moji-kolegiji/${encodeURIComponent(courseId)}/zbirni-pregled`;
 }

@@ -59,8 +59,8 @@ export function PublicPendingPage() {
  * Ductus /prijava (E-1, paritet 2101): the sign-in screen with the states of
  * the prototype. Sign-in is AAI@EduHr only (D-09): the button, and "Pokušaj
  * ponovno" in the error states, show "preusmjeravanje" and leave for the login
- * of the institution server. A returnTo of the app ("/zadaci" or
- * "/aplikacija/zadaci") comes back under this base; any other goes to its home.
+ * of the institution server. A returnTo of the app ("/student/moji-zadaci" or
+ * "/aplikacija/student/moji-zadaci") comes back under this base; any other goes to its home.
  * `?stanje=` and the login route's `?greska=` ask for a state.
  */
 export function SignInPage() {
@@ -139,7 +139,7 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
   const here = appHref(base, coursePagePath(courseId));
   // The student's course page frame (PageFrame): the back link, the course as h1, its year and a line.
   return <PageFrame title={course?.name ?? card.title} lede={course ? `${course.academicYear}. ${card.courseLead}` : undefined}
-    back={{ href: appHref(base, "/nastavnik"), label: card.backToCourses }}>
+    back={{ href: appHref(base, "/nastavnik/moji-kolegiji"), label: card.backToCourses }}>
     <InterruptedPublish onChecked={retry} />
     {read === null || read.kind === "signedOut" ? <PageState kind="loading" label={card.loading} />
       : read.kind === "notTeacher" ? <section className="card"><p className="note" role="status">{t.teacher.signedOut}</p></section>

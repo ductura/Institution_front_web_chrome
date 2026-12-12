@@ -28,11 +28,11 @@ function mount(ui: React.ReactElement) {
 
 describe("PageFrame (wave 1)", () => {
   it("has one h1, the lede, the way back before the title and the content after", () => {
-    mount(<PageFrame title="Upitnici" lede="Izmišljeni opis." back={{ href: "/aplikacija/zadaci", label: "Natrag na zadatke" }}><p>Sadržaj</p></PageFrame>);
+    mount(<PageFrame title="Upitnici" lede="Izmišljeni opis." back={{ href: "/aplikacija/student/moji-zadaci", label: "Natrag na zadatke" }}><p>Sadržaj</p></PageFrame>);
     expect(document.querySelectorAll("h1")).toHaveLength(1);
     expect(document.querySelector("h1")!.textContent).toBe("Upitnici");
     const back = document.querySelector("a")!;
-    expect(back.getAttribute("href")).toBe("/aplikacija/zadaci");
+    expect(back.getAttribute("href")).toBe("/aplikacija/student/moji-zadaci");
     // The arrow is decoration; the link's name is the text alone.
     expect(back.querySelector('[aria-hidden="true"]')!.textContent).toBe("← ");
     expect(back.compareDocumentPosition(document.querySelector("h1")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

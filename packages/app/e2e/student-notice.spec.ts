@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./fixtures/test";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
-const PATH = `/zadatak/${ID}`;
+const PATH = `/student/zadatak/${ID}`;
 const API = `**/api/v1/student/assignments/${ID}/notice`;
 const TITLE = "Izmišljeni seminar o kompostiranju";
 const TIME = "2026-11-03T09:20:00.000Z";
@@ -53,7 +53,7 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   await page.goto(`/aplikacija${PATH}`);
   await expect(page.getByRole("heading", { name: TITLE })).toBeVisible();
   // E-6 BACK (R-22): the back link now leads to the courses screen (E-3), not the assignments list.
-  await expect(page.getByRole("link", { name: "Moji kolegiji i zadaci" })).toHaveAttribute("href", "/aplikacija/zadaci/kolegiji");
+  await expect(page.getByRole("link", { name: "Moji kolegiji i zadaci" })).toHaveAttribute("href", "/aplikacija/student/moji-kolegiji");
   // P-8 + ASIST-S1: six lines (the Assistant line is new), with the line that a confirmation is not a consent.
   const summary = page.getByRole("region", { name: "Ukratko" });
   await expect(summary.getByRole("listitem")).toHaveCount(6);
@@ -77,7 +77,7 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   await expect(page.getByRole("link", { name: "Otvori rad" })).toHaveCount(0);
   ackResponse.release();
   // R-19: a fresh confirmation goes straight to the work.
-  await expect.poll(() => new URL(page.url()).pathname).toBe(`/aplikacija/rad/${ID}`);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(`/aplikacija/student/radni-prostor/${ID}`);
   expect(writes).toBe(1);
   expect(opens).toBe(0);
 
@@ -86,14 +86,14 @@ test("renders the notice, writes nothing on opening, waits for the acknowledgmen
   await expect(page.getByRole("heading", { name: "Pročitana obavijest", level: 1 })).toBeVisible();
   await expect(page.getByRole("region", { name: TITLE })).toContainText("Potvrđeno");
   const open = page.getByRole("link", { name: "Otvori rad" });
-  await expect(open).toHaveJSProperty("pathname", `/aplikacija/rad/${ID}`);
+  await expect(open).toHaveJSProperty("pathname", `/aplikacija/student/radni-prostor/${ID}`);
   await expect(open).toHaveJSProperty("search", "");
   const details = page.locator("details", { hasText: "Prikaži obavijest" });
   await expect(details).not.toHaveAttribute("open", "");
   await details.getByText("Prikaži obavijest").click();
   await expect(details.getByRole("heading", { name: "Što se bilježi" })).toBeVisible();
   await open.click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe(`/aplikacija/rad/${ID}`);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(`/aplikacija/student/radni-prostor/${ID}`);
   expect(writes).toBe(1);
 });
 
@@ -121,7 +121,7 @@ test("a 409 on the acknowledgment names the version and reloads the notice", asy
 test("a 403 on the acknowledgment links back to the courses and stays on the notice", async ({ page }) => {
   await ackWith(page, 403, "forbidden");
   await expect(page.locator("p[role=alert]")).toHaveText("Ovaj račun ne može potvrditi obavijest za ovaj zadatak.");
-  await expect(page.getByRole("link", { name: "Natrag na moje kolegije i zadatke" }).last()).toHaveAttribute("href", "/aplikacija/zadaci/kolegiji");
+  await expect(page.getByRole("link", { name: "Natrag na moje kolegije i zadatke" }).last()).toHaveAttribute("href", "/aplikacija/student/moji-kolegiji");
   expect(new URL(page.url()).pathname).toBe(`/aplikacija${PATH}`);
 });
 

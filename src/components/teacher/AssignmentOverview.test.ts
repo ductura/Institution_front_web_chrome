@@ -66,10 +66,10 @@ describe("AssignmentOverview (N-17)", () => {
   });
 
   it("says a failed read is unavailable, with a retry, and never draws an empty table", () => {
-    const html = render(null, { retryHref: "/nastavnik/zbirni?zadatak=x" });
+    const html = render(null, { retryHref: "/nastavnik/zbirni-pregled?zadatak=x" });
     expect(html).toContain('role="alert"');
     expect(text(html)).toContain(t.unavailable);
-    expect(html).toContain('href="/nastavnik/zbirni?zadatak=x"');
+    expect(html).toContain('href="/nastavnik/zbirni-pregled?zadatak=x"');
     expect(html).not.toContain("<table");
     expect(text(html)).not.toContain(t.noStudents);
   });

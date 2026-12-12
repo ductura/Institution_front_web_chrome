@@ -14,8 +14,8 @@ describe("WEB-2104 upis i obavijest", () => {
   });
 
   it("opens the editor of the assignment, not the pending /rad page", () => {
-    expect(editorPath("a1")).toBe("/rad/a1");
-    expect(editorPath("a/b")).toBe("/rad/a%2Fb");
+    expect(editorPath("a1")).toBe("/student/radni-prostor/a1");
+    expect(editorPath("a/b")).toBe("/student/radni-prostor/a%2Fb");
   });
 
   it("keeps the prototype wording", () => {

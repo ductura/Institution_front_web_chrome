@@ -15,7 +15,7 @@ import OriginThresholdsPage from "./OriginThresholdsPage";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Answer = Awaited<ReturnType<ThresholdCall>> | "throw" | undefined;
-const page = PAGES.find((p) => p.path === "/ustanova/pragovi") as Page;
+const page = PAGES.find((p) => p.path === "/ustanova/pragovi-podrijetla") as Page;
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 

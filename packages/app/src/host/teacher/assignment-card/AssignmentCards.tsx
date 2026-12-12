@@ -22,7 +22,7 @@ import { followUp, openRevisions } from "../assignment-facts/read";
 import { canRevoke, chosenInstant, codeStateOf, codeStateText, firstValidUntil, revocationOf, type CodeState } from "./code-state";
 import { assignmentCardMessages as t } from "./messages.hr";
 import {
-  courseOverviewPath, coursePagePath, dueText, enrolledText, nextDeadline, pickedPath, roleOf, taskOptions, taskPaths,
+  byNextDeadline, courseOverviewPath, coursePagePath, dueText, enrolledText, nextDeadline, pickedPath, roleOf, taskOptions, taskPaths,
   type CardRole, type TaskPick,
 } from "./model";
 import { usePractice } from "./practice";
@@ -344,7 +344,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
         </>
       ) : null}
       <div className="acts">
-        <a className={small} href={link(`/nastavnik/kolegiji/${encodeURIComponent(course.id)}/studenti`)}>{t.studentList}</a>
+        <a className={small} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}</a>
         {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}</a> : null}
         <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
       </div>
@@ -426,10 +426,10 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
       router.replace(appHref(base, `${coursePagePath(askCode)}?kod=${encodeURIComponent(askCode)}`));
     }
   }, [askCode, base, courses, router]);
-  if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik")} />;
+  if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik/moji-kolegiji")} />;
   return (
     <TaskCardList label={t.title}>
-      {courses.map((course) => <CourseListCard key={course.id} course={course} />)}
+      {byNextDeadline(courses, Date.now()).map((course) => <CourseListCard key={course.id} course={course} />)}
     </TaskCardList>
   );
 }

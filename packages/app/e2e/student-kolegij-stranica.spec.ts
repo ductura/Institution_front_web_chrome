@@ -60,14 +60,14 @@ async function session(page: Page) {
 
 test("Stranica kolegija: the list opens the course page with its header, tasks, rules and links", async ({ page }) => {
   await session(page);
-  await page.goto("/aplikacija/zadaci/kolegiji");
+  await page.goto("/aplikacija/student/moji-kolegiji");
   await page.getByRole("link", { name: NAME }).click();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/zadaci/kolegiji/${COURSE}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/moji-kolegiji/${COURSE}$`));
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
   for (const s of ["Zimski semestar", "5,5", "Obvezni", "Izmišljena Nastavnica", "Predano 1 od 2", "50 % za prolaz", "Predan esej."]) {
     await expect(page.getByText(s, { exact: false }).first()).toBeVisible();
   }
-  await expect(page.locator(`a[href="/aplikacija/rad/${T1}"]`)).toBeVisible();
+  await expect(page.locator(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).toBeVisible();
   await expect(page.getByRole("link", { name: "Merlin" })).toHaveAttribute("href", "https://merlin.example.invalid/kolegij");
   await axe(page);
 });
@@ -76,7 +76,7 @@ test("Stranica kolegija: the list opens the course page with its header, tasks, 
 test("Stranica kolegija: on a phone the elements are cards within the page and the page passes axe", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await session(page);
-  await page.goto(`/aplikacija/zadaci/kolegiji/${COURSE}`);
+  await page.goto(`/aplikacija/student/moji-kolegiji/${COURSE}`);
   const elements = page.getByRole("list", { name: "Elementi provjere" });
   await expect(elements).toBeVisible();
   await expect(elements.getByRole("listitem")).toHaveCount(2);
@@ -86,8 +86,8 @@ test("Stranica kolegija: on a phone the elements are cards within the page and t
 
 test("Stranica kolegija: a course that is not the caller's has one answer and the way back", async ({ page }) => {
   await session(page);
-  await page.goto(`/aplikacija/zadaci/kolegiji/${OTHER}`);
+  await page.goto(`/aplikacija/student/moji-kolegiji/${OTHER}`);
   await expect(page.getByText("Ovaj kolegij nije na Vašem popisu.")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Moji kolegiji/ }).first()).toHaveAttribute("href", "/aplikacija/zadaci/kolegiji");
+  await expect(page.getByRole("link", { name: /Moji kolegiji/ }).first()).toHaveAttribute("href", "/aplikacija/student/moji-kolegiji");
   await axe(page);
 });

@@ -1,19 +1,29 @@
 // CI-BRZ-WEB-SHARD: the shards of the CI job `app` split the spec files by
 // measured time (scripts/ci/pw-shard-plan.mjs, pw-shard-timings.json), and
-// every spec file still runs, on exactly one shard.
+// every spec file still runs, on exactly one shard. CI-BRZ-WEB-SHARD-12: a
+// file heavier than one shard's share is split into its tests, and every test
+// of it runs, on exactly one shard.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseDocument } from 'yaml';
 import {
   FILE_OVERHEAD_MS,
+  SEP,
   TIMINGS,
   filesOfReport,
-  listFiles,
+  listReport,
   parseShard,
   plan,
+  readRun,
+  splittable,
+  testsOfReport,
   timingsOfLog,
+  timingsOfRuns,
 } from '../../scripts/ci/pw-shard-plan.mjs';
+import { stripStamps, tableOf } from '../../scripts/ci/pw-shard-refresh.mjs';
 
 const files = Array.from({ length: 60 }, (_, i) => `e2e/a${String(i).padStart(2, '0')}.spec.ts`);
 const timings = Object.fromEntries(files.map((f, i) => [f, ((i * 7919) % 50_000) + 100]));
@@ -87,6 +97,87 @@ test('timings from the list reporter: ms, s and m; failed counts, skipped is 0',
   });
 });
 
+const screens = 'e2e/a11y/screens.spec.ts';
+const screenTests = Array.from({ length: 40 }, (_, i) => [`screen ${String(i).padStart(2, '0')}: axe`]);
+// Every test a shard runs, as file plus title path: a whole file is all its tests.
+const testsOf = (shards, tests) =>
+  shards.flat().flatMap((u) => {
+    const [f, ...path] = u.split(SEP);
+    return path.length ? [u] : (tests[f] ?? [['(whole file)']]).map((t) => [f, ...t].join(SEP));
+  });
+
+test('a file heavier than one shard is split into its tests, each on exactly one shard', () => {
+  const heavy = { ...timings, [screens]: 2_000_000 };
+  const tests = { [screens]: screenTests };
+  for (const count of [6, 12]) {
+    const shards = plan([...files, screens], heavy, count, tests);
+    const units = shards.flat();
+    assert.equal(units.includes(screens), false, 'not also listed whole');
+    const split = units.filter((u) => u.startsWith(screens + SEP)).sort();
+    assert.deepEqual(split, screenTests.map((t) => [screens, ...t].join(SEP)).sort());
+    assert.deepEqual(testsOf(shards, tests).sort(), [...files.map((f) => [f, '(whole file)'].join(SEP)), ...split].sort());
+    assert.ok(shards.every((s) => s.some((u) => u.startsWith(screens + SEP))), 'its tests spread over every shard');
+  }
+  assert.deepEqual(plan([...files, screens], heavy, 1, tests)[0], [...files, screens].sort(), '1/1 never splits (ci:local)');
+  const light = plan([...files, screens], timings, 6, tests);
+  assert.ok(light.flat().includes(screens), 'a file lighter than one shard stays whole');
+  assert.deepEqual(plan([...files, screens], heavy, 6), plan([...files, screens], heavy, 6, {}), 'no titles: stays whole');
+});
+
+test('a split needs titles a test list names one test each by, otherwise the file stays whole', () => {
+  assert.deepEqual(splittable([['b'], ['a', 'x'], ['a', 'y']]), ['a › x', 'a › y', 'b']);
+  for (const bad of [
+    undefined,
+    [['only one']],
+    [['a'], ['a']],
+    [['a'], ['a', 'b']],
+    [['a › b'], ['c']],
+    [['a > b'], ['c']],
+    [[' a'], ['b']],
+    [[''], ['b']],
+    [[], ['b']],
+    [['a'], [7]],
+  ]) {
+    assert.equal(splittable(bad), null, JSON.stringify(bad));
+    const heavy = { ...timings, [screens]: 2_000_000 };
+    assert.ok(plan([...files, screens], heavy, 6, { [screens]: bad }).flat().includes(screens));
+  }
+});
+
+test('title paths of a --list report: describe titles, then the test title, per file', () => {
+  const report = {
+    suites: [
+      {
+        title: 'e2e\\a.spec.ts',
+        file: 'e2e\\a.spec.ts',
+        specs: [{ title: 'top', file: 'e2e/a.spec.ts' }],
+        suites: [{ title: 'D', file: 'e2e/a.spec.ts', specs: [{ title: 'inner', file: 'e2e/a.spec.ts' }], suites: [] }],
+      },
+    ],
+  };
+  assert.deepEqual(testsOfReport(report), { 'e2e/a.spec.ts': [['top'], ['D', 'inner']] });
+  assert.throws(() => testsOfReport({ ...report, errors: [{ message: 'SyntaxError' }] }), /SyntaxError/);
+});
+
+test('timings of several runs are the mean per file, not the sum', () => {
+  const line = (f, s) => `  ✓    1 [chromium] › ${f}:1:1 › t (${s}s)`;
+  const runs = [[line('e2e/a.spec.ts', 10), line('e2e/b.spec.ts', 4)].join('\n'), line('e2e/a.spec.ts', 20)];
+  assert.deepEqual(timingsOfRuns(runs), { 'e2e/a.spec.ts': 15_000, 'e2e/b.spec.ts': 4000 });
+  const dir = mkdtempSync(join(tmpdir(), 'pw-shard-'));
+  try {
+    writeFileSync(join(dir, '2.log'), line('e2e/b.spec.ts', 1));
+    writeFileSync(join(dir, '1.log'), line('e2e/a.spec.ts', 2));
+    assert.deepEqual(timingsOfLog(readRun(dir)), { 'e2e/a.spec.ts': 2000, 'e2e/b.spec.ts': 1000 }, 'a run is every log of its directory');
+    assert.deepEqual(timingsOfLog(readRun(join(dir, '1.log'))), { 'e2e/a.spec.ts': 2000 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const stamped = '2026-12-12T04:01:02.1234567Z   ✓    1 [chromium] › e2e/a.spec.ts:1:1 › t (3s)';
+  assert.equal(stripStamps(stamped), '  ✓    1 [chromium] › e2e/a.spec.ts:1:1 › t (3s)');
+  assert.equal(stripStamps('\x1b[32m  ✓\x1b[39m    1 [chromium] › e2e/a.spec.ts:1:1 › t (3s)'), '  ✓    1 [chromium] › e2e/a.spec.ts:1:1 › t (3s)', 'without colours');
+  assert.deepEqual(tableOf([stamped, line('e2e/gone.spec.ts', 1)], ['e2e/a.spec.ts']), { 'e2e/a.spec.ts': 3000 }, 'only files listed now');
+});
+
 test('files of a --list report: nested suites, load errors fail', () => {
   const report = {
     suites: [
@@ -126,13 +217,21 @@ test('the CI step runs the shard plan of its matrix shard with --test-list, not 
   assert.doesNotMatch(step.run, /--shard|--grep|--project|--last-failed|--only-changed/);
 });
 
-test('the real table spreads the six shards evenly, every listed spec on exactly one', () => {
+test('the real table spreads the sixteen shards evenly, every listed test on exactly one', () => {
   const count = app.strategy.matrix.shard.length;
+  assert.equal(count, 16);
   assert.deepEqual(app.strategy.matrix.shard, Array.from({ length: count }, (_, i) => `${i + 1}/${count}`));
-  const listed = listFiles();
-  const shards = plan(listed, table, count);
-  assert.deepEqual(shards.flat().sort(), listed);
-  const loads = shards.map((s) => load(s, table));
+  const report = listReport();
+  const listed = filesOfReport(report);
+  const tests = testsOfReport(report);
+  const shards = plan(listed, table, count, tests);
+  const all = Object.entries(tests).flatMap(([f, ts]) => ts.map((t) => [f, ...t].join(SEP)));
+  assert.deepEqual(testsOf(shards, tests).sort(), all.sort(), 'every listed test once, none twice');
+  const cost = (u) => {
+    const f = u.split(SEP)[0];
+    return ((table[f] ?? 0) + FILE_OVERHEAD_MS) / (u === f ? 1 : tests[f].length);
+  };
+  const loads = shards.map((s) => s.reduce((sum, u) => sum + cost(u), 0));
   const mean = loads.reduce((a, b) => a + b, 0) / count;
   assert.ok(Math.max(...loads) - Math.min(...loads) < mean * 0.1, `shard loads ${loads.join(', ')}`);
   const unknown = listed.filter((f) => table[f] === undefined);

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode,
 import { createPortal } from "react-dom";
 
 import { SegmentedControl } from "../segmented/SegmentedControl";
+import { reducedMotion } from "../../theme/display";
 import { RailArt } from "../side-shell/rail-art";
 import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
 import { announcement, badgeText, bundleEntries, daysUntil, groupEntries, type Bundle, type NotificationGroup } from "./notification-logic";
@@ -172,7 +173,7 @@ const ARRIVE_MS = 600;
 /** How long "Poništi" stays after a line goes to the archive. */
 const UNDO_MS = 6000;
 
-const calm = () => typeof window !== "undefined" && window.matchMedia(CALM).matches;
+const calm = () => typeof window !== "undefined" && (reducedMotion() || window.matchMedia(CALM).matches);
 
 type Snoozed = ReadonlyMap<string, number>;
 

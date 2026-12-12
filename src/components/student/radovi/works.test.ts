@@ -115,12 +115,12 @@ describe("readMyWorks (WEB-10)", () => {
   });
 });
 
-const HERE = "/zadaci/radovi";
+const HERE = "/student/moji-radovi";
 function render(read: WorksRead, filter = { q: "", year: "" }): string {
   const props: MyWorksProps = {
     read, filter, here: HERE,
     signIn: (returnTo) => `/prijava?returnTo=${encodeURIComponent(returnTo)}`,
-    workHref: (id) => `/rad/${id}`,
+    workHref: (id) => `/student/radni-prostor/${id}`,
   };
   return renderToStaticMarkup(createElement(MyWorks, props));
 }
@@ -137,7 +137,7 @@ describe("MyWorks (WEB-10)", () => {
     expect(html).toContain(t.state.inProgress);
     expect(html).toContain(t.state.submittedNoTime);
     expect(html).toContain("Produljeni rok:");
-    expect(html).toContain(`href="/rad/${A2}"`);
+    expect(html).toContain(`href="/student/radni-prostor/${A2}"`);
     expect(html).toContain('method="get"');
     expect(html).toContain('name="godina"');
     expect(html).toContain('<option value="2025/2026">2025./2026.</option>');

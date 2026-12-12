@@ -22,7 +22,7 @@ import {
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
 const worksCall = (): MentoredWorksCall => createApi();
-const HREF = "/nastavnik/mentorstva/dnevnik-prakse";
+const HREF = "/nastavnik/radovi-uz-mentora/dnevnik-prakse";
 
 const SIGN_TEXT: Readonly<Record<Exclude<SignOutcome["kind"], "signed" | "signedOut">, string>> = {
   notFound: t.signNotFound, nothingToSign: t.nothingToSign, invalid: t.signInvalid, unknown: t.signUnknown,
@@ -43,9 +43,9 @@ export default function MentorJournalPage({ works = worksCall, call = defaultCal
     return result.kind === "ready" ? { kind: "ready", value: result.works } : result;
   });
   if (read?.kind === "notTeacher") {
-    return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/nastavnik")} />;
+    return <DeniedState title={t.deniedTitle} backLabel={t.backToOwn} backHref={appHref(base, "/nastavnik/moji-kolegiji")} />;
   }
-  const backLink = { href: appHref(base, "/nastavnik/mentorstva"), label: t.backToMentorships };
+  const backLink = { href: appHref(base, "/nastavnik/radovi-uz-mentora"), label: t.backToMentorships };
   const frame = (children: ReactNode) => <PageFrame title={t.title} lede={t.lead} back={backLink}>{children}</PageFrame>;
   if (read === null || read.kind === "signedOut") return frame(<PageState kind="loading" label={t.loading} />);
   if (read.kind === "unavailable") {

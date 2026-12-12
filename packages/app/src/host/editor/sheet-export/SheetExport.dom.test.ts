@@ -25,7 +25,7 @@ const mount = async (transport: typeof fetch, online = () => true) => {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(SheetExport, { documentId: "d1", title: "Proračun", here: "/rad/a1", transport, online })); });
+  await act(async () => { root?.render(h(SheetExport, { documentId: "d1", title: "Proračun", here: "/student/radni-prostor/a1", transport, online })); });
 };
 const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!;
 const click = async (text: string) => {

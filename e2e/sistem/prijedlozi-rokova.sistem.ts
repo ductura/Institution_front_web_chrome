@@ -14,7 +14,7 @@ import { describePageOnFailure, expectDemoSession, signInThroughPreloader } from
 
 describePageOnFailure();
 
-const settings = app('/ustanova/postavke');
+const settings = app('/ustanova/postavke-fakulteta');
 const api = '**/api/v1/institution/faculty-exam-term-proposals**';
 const sha = (c: string) => c.repeat(64);
 const row = (n: number, name: string, c: string) => ({
@@ -38,7 +38,7 @@ test('NF-A-PRIJEDLOZI-ROKOVA-WEB: administrator potvrđuje jedan prijedlog roka,
   });
 
   await signInThroughPreloader(page, 'sim:nastavnik:demo-admin@demo.ductus.test');
-  await expect(page).toHaveURL(`${webOrigin}${app('/ustanova')}`);
+  await expect(page).toHaveURL(`${webOrigin}${app('/ustanova/pregled')}`);
   await expectDemoSession(page, 'institution_admin');
   await page.goto(settings);
 

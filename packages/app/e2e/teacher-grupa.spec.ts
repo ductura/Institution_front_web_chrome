@@ -53,7 +53,7 @@ async function axe(page: Page) {
 
 test("the roster links to the chosen group's overview, with exact numbers and names", async ({ page }) => {
   await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   await expect(page.getByTestId("n04-group-overview")).toHaveCount(0);
   await page.getByRole("combobox", { name: "Prikaz" }).selectOption("Grupa 2");
   const link = page.getByTestId("n04-group-overview");
@@ -79,14 +79,14 @@ test("the roster links to the chosen group's overview, with exact numbers and na
 
 test("a group of one student shows its exact numbers: no suppression threshold", async ({ page }) => {
   await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 3/B")}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 3/B")}`);
   await expect(page.getByTestId("grupa-zadatak").nth(0)).toContainText("Predano: 0. Nepredano: 1.");
   await expect(page.getByTestId("grupa-nepredano").nth(0)).toContainText("Mate Zorić");
 });
 
 test("a group name with a percent sign opens its own overview", async ({ page }) => {
   await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   await page.getByRole("combobox", { name: "Prikaz" }).selectOption("Grupa 50%");
   await page.getByTestId("n04-group-overview").click();
   await expect(page.getByRole("heading", { level: 1, name: "Grupa Grupa 50%" })).toBeVisible();
@@ -95,14 +95,14 @@ test("a group name with a percent sign opens its own overview", async ({ page })
 
 test("an unknown group is said as not found, not as an empty list", async ({ page }) => {
   await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/grupe/Nepostojeca`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/grupe/Nepostojeca`);
   await expect(page.getByRole("heading", { name: "Grupa nije pronađena" })).toBeVisible();
   await expect(page.getByTestId("grupa-student")).toHaveCount(0);
 });
 
 test("a failed read says unavailable with a retry button", async ({ page }) => {
   await teacher(page, { roster: "fail" });
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 2")}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 2")}`);
   await expect(page.getByText("Pregled grupe trenutačno nije dostupan")).toBeVisible();
   await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
   await expect(page.getByTestId("grupa-nema")).toHaveCount(0);
@@ -113,7 +113,7 @@ for (const width of [390, 1280]) {
     test(`axe: group overview, ${width} px, ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
-      await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 2")}`);
+      await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 2")}`);
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       await expect(page.getByTestId("grupa-student")).toHaveCount(3);
       expect(await axe(page)).toEqual([]);

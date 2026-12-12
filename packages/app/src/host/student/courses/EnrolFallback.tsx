@@ -15,7 +15,7 @@ import own from "./courses.module.css";
 /** The one way into the enrol flow, the same from every place. */
 export function useEnrolRoute(base: Base): () => void {
   const router = useRouter();
-  return () => router.push(nextPath(base, "/upis"));
+  return () => router.push(nextPath(base, "/student/upis-u-kolegij"));
 }
 
 const ENTRIES: readonly MenuEntry[] = [{ kind: "item", id: "enroll", label: t.enroll }];

@@ -22,7 +22,7 @@ const defaultCall = (): Api => createApi();
  */
 export default function TasksPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`);
+  const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`);
   const [read, setRead] = useState<Read<TasksView> | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -42,11 +42,11 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
   if (read?.kind === "denied") return <Denied />;
   const pending = notAnswer(read, t.list.title, retry);
   const frame = (children: ReactNode) => (
-    <PeerFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PeerFrame>
+    <PeerFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PeerFrame>
   );
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const view = read.view;
-  const received = <p><a href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/primljene`)} data-testid="received-link">{t.list.receivedLink}</a></p>;
+  const received = <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`)} data-testid="received-link">{t.list.receivedLink}</a></p>;
 
   return frame(
     <>
@@ -68,7 +68,7 @@ export default function TasksPage({ assignmentId, call = defaultCall }: { assign
                   </span>
                 )}
                 action={mayWrite(view, task) ? (
-                  <a className="btn" href={appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/rad/${encodeURIComponent(task.taskId)}`)}
+                  <a className="btn" href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/rad/${encodeURIComponent(task.taskId)}`)}
                     aria-label={t.list.writeAria.replace("{n}", String(workNumber(i)))}>{t.list.write}</a>
                 ) : undefined}
               />

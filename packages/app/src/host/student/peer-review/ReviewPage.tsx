@@ -28,8 +28,8 @@ const FAILURE: Readonly<Record<Exclude<SendOutcome["kind"], "done" | "signedOut"
  */
 export default function ReviewPage({ assignmentId, taskId, call = defaultCall }: { assignmentId: string; taskId: string; call?: () => Api }) {
   const { base } = useHost();
-  const here = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/rad/${encodeURIComponent(taskId)}`);
-  const list = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`);
+  const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/rad/${encodeURIComponent(taskId)}`);
+  const list = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`);
   const [read, setRead] = useState<Read<WorkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);

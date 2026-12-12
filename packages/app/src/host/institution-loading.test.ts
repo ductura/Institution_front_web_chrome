@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { brandFromBranding, readInstitutionBranding, type InstitutionBranding } from "./institution-branding";
 import { InstitutionLoading } from "./InstitutionLoading";
 
-const HOME = "/fakultet/demo/zadaci";
+const HOME = "/fakultet/demo/student/moji-zadaci";
 const baseUrl = "https://ductura.example.invalid";
 const HASH = "1913547d874960333601292df4fd16f70b82fa6067764e6cacaa823c4beb3817";
 const demoBranding: InstitutionBranding = {
@@ -31,7 +31,7 @@ describe("institution loading", () => {
     expect(institutionLoadingContext({ ...student, institutionSlug: null }, HOME, HOME)).toBeNull();
     expect(institutionLoadingContext({ ...student, institution: " " }, HOME, HOME)).toBeNull();
     expect(institutionLoadingContext({ ...student, role: "institution_admin" }, HOME, HOME)).toBeNull();
-    expect(institutionLoadingContext(student, "/fakultet/other/zadaci", HOME)).toBeNull();
+    expect(institutionLoadingContext(student, "/fakultet/other/student/moji-zadaci", HOME)).toBeNull();
     expect(institutionLoadingContext(student, null, HOME)).toBeNull();
   });
 

@@ -11,7 +11,7 @@ describePageOnFailure();
 
 const yearLabel = (year: string) => year.split('/').map((part) => `${part}.`).join('/');
 const adminCourses = app('/ustanova/kolegiji');
-const teacherCourses = app('/nastavnik');
+const teacherCourses = app('/nastavnik/moji-kolegiji');
 const createCourseApi = '/api/v1/institution/admin/courses';
 const settingsApi = '/api/v1/settings/values';
 const profileKey = 'lekta.profile';
@@ -26,7 +26,7 @@ async function signIn(
   role: 'institution_admin' | 'teacher',
 ) {
   await signInThroughPreloader(page, account);
-  const home = role === 'institution_admin' ? app('/ustanova') : demoTeacherHome;
+  const home = role === 'institution_admin' ? app('/ustanova/pregled') : demoTeacherHome;
   await expect(page).toHaveURL(`${webOrigin}${home}`);
   await expectDemoSession(page, role);
   await page.goto(path);

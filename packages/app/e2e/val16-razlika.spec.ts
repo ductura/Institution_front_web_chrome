@@ -195,7 +195,7 @@ async function skipGuide(page: Page) {
 async function studentPanel(page: Page, w: World, width = 1250) {
   w.role = "student";
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   const tab = page.getByRole("tab", { name: "Mentor" });
   await tab.focus();
@@ -215,7 +215,7 @@ async function adminPage(page: Page, w: World, width = 1250) {
 async function mentorPanel(page: Page, w: World, width = 1250) {
   w.role = "teacher";
   await page.setViewportSize({ width, height: 900 });
-  await page.goto("/aplikacija/nastavnik/mentorstva");
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
   // Both mentored works read at once; the second one answers 404 and drops out, so wait until one card is left.
   await expect(page.getByRole("region", { name: tf.title })).toHaveCount(1);
   await expect(page.getByRole("region", { name: tf.title })).toBeVisible();

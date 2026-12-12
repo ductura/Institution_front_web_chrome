@@ -177,7 +177,7 @@ for (const navigation of ["update query", "change recovery ID", "leave the page"
       await route.fulfill({ json: { courses: [{ ...course, assignments: [assignment] }, otherCourse] } });
     });
 
-    const listPath = "/aplikacija/nastavnik";
+    const listPath = "/aplikacija/nastavnik/moji-kolegiji";
     const recoveryQuery = new URLSearchParams({
       objava: "prekinuta", kolegij: course.id, pokusaj: recoveryId, zadatak: title, prikaz: "stari",
     });
@@ -359,7 +359,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
     await expect(settings).toHaveCount(0);
 
     const query = new URLSearchParams({ objava: "prekinuta", kolegij: course.id, pokusaj: attemptId, zadatak: title });
-    await page.goto("/aplikacija/nastavnik?" + query);
+    await page.goto("/aplikacija/nastavnik/moji-kolegiji?" + query);
     await page.getByRole("button", { name: facts.check, exact: true }).click();
     await expect(page.getByText(facts.checkedUnknown, { exact: true })).toBeVisible();
     await expect(page.getByText(facts.interruptedTitle(title), { exact: true })).toHaveCount(0);
@@ -413,7 +413,7 @@ test("publish waits for a verified session before sending POST", async ({ page }
 
   profile = "verified";
   await button.click();
-  await expect(page).toHaveURL("/aplikacija/nastavnik");
+  await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
   expect(writes).toEqual([post]);
   console.log("NAS session fail-safe: 503 and unverified session sent zero POSTs; verified retry sent one");
 });

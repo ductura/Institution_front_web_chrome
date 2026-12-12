@@ -17,7 +17,7 @@ vi.mock("../assignment-facts/publish-recovery", async (importOriginal) => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => sessionStorage.clear());
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 const course = { id: "c1", name: "Izmišljeni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
 const groups = { kind: "ready", groups: [{ id: "g1", name: "Grupa A" }, { id: "g2", name: "Grupa B" }] } as const;
 
@@ -146,7 +146,7 @@ describe("AssignmentForm publish outcome (F4-NAS-R13, NAS-19)", () => {
     let answer: (v: { kind: "available"; id: string }) => void = () => {};
     const publish = () => new Promise<{ kind: "available"; id: string }>((r) => { answer = r; });
     const navigate = vi.fn();
-    await toReview({ publish, navigate, doneHref: "/aplikacija/nastavnik" });
+    await toReview({ publish, navigate, doneHref: "/aplikacija/nastavnik/moji-kolegiji" });
     await click(button(f.publish));
     const busy = document.querySelector('[aria-busy="true"] [role="status"]');
     expect(busy?.textContent).toBe(publishHr.pending);
@@ -156,9 +156,9 @@ describe("AssignmentForm publish outcome (F4-NAS-R13, NAS-19)", () => {
 
   it("goes back to /nastavnik with the mark for the toast only after the server confirmed", async () => {
     const navigate = vi.fn();
-    await toReview({ publish: async () => ({ kind: "available" as const, id: "a-new" }), navigate, doneHref: "/aplikacija/nastavnik" });
+    await toReview({ publish: async () => ({ kind: "available" as const, id: "a-new" }), navigate, doneHref: "/aplikacija/nastavnik/moji-kolegiji" });
     await click(button(f.publish));
-    expect(navigate).toHaveBeenCalledWith("/aplikacija/nastavnik");
+    expect(navigate).toHaveBeenCalledWith("/aplikacija/nastavnik/moji-kolegiji");
     expect(takePublished()).toBe(true);
   });
 

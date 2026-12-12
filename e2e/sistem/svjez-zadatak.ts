@@ -60,21 +60,21 @@ export async function createFreshAssignment(teacher: Page, input: FreshAssignmen
 
 /**
  * The signed-in student enrols with `code` on "Upis", acknowledges the assignment's notice and starts
- * the work; returns its path (/aplikacija/rad/<id>) once the editor can be written in.
+ * the work; returns its path (/aplikacija/student/radni-prostor/<id>) once the editor can be written in.
  */
 export async function enrolAndStartWork(student: Page, code: string, assignmentId: string) {
-  await student.goto(app('/upis'));
+  await student.goto(app('/student/upis-u-kolegij'));
   await student.getByLabel('Kod kolegija').fill(code);
   await student.getByRole('button', { name: 'Upiši', exact: true }).click();
   // The enrolment leads to the assignment's notice (/zadatak/<id>); the editor opens only after
   // the student acknowledges what is recorded.
-  await expect(student).toHaveURL(`${webOrigin}${app(`/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
+  await expect(student).toHaveURL(`${webOrigin}${app(`/student/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
   await student.getByRole('checkbox', { name: /Pročitao\/la sam obavijest/ }).check();
   await student.getByRole('button', { name: 'Potvrdi i otvori editor', exact: true }).click();
   // After the acknowledgment the app goes on to the editor by itself; the "Otvori editor" link
   // is only there when it stays on the notice, so it is used only if it is shown.
   await student.getByRole('link', { name: 'Otvori editor', exact: true }).click({ timeout: 3_000 }).catch(() => undefined);
-  const workPath = app(`/rad/${assignmentId}`);
+  const workPath = app(`/student/radni-prostor/${assignmentId}`);
   await expect(student).toHaveURL(`${webOrigin}${workPath}`, { timeout: 30_000 });
   // A new assignment has no work yet: "Započni rad" on its page makes it (one work per student
   // and assignment) and only the server's answer opens the editor.

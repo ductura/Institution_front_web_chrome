@@ -45,19 +45,19 @@ describe("StudentHome, Archivum S01 on /zadaci (DAN-344)", () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain(home.heading);
     expect(html).toContain(home.lede);
-    expect(html).toContain('href="/upis"');
+    expect(html).toContain('href="/student/upis-u-kolegij"');
     expect(html).toContain(home.courses);
     expect(html).toContain(`aria-labelledby="kolegij-${COURSE_A}"`);
     expect(html).toContain(`aria-labelledby="kolegij-${COURSE_B}"`);
-    expect(html).toContain('href="/rad?zadatak=10000000-0000-4000-8000-000000000001"');
-    expect(html).toContain('href="/rad?zadatak=10000000-0000-4000-8000-000000000002"');
+    expect(html).toContain('href="/student/nastavi-pisati?zadatak=10000000-0000-4000-8000-000000000001"');
+    expect(html).toContain('href="/student/nastavi-pisati?zadatak=10000000-0000-4000-8000-000000000002"');
     expect(html).toContain("Rok: 30. studenoga 2026. u 23:59");
     expect(html).toContain(t.noAssignments);
   });
 
   it("labels an unacknowledged notice “Pročitaj upute” and the rest “Otvori zadatak”", () => {
     const html = render({ kind: "ready", courses });
-    const links = html.match(/<a [^>]*href="\/rad\?zadatak=[^"]+"[^>]*>.*?<\/a>/g) ?? [];
+    const links = html.match(/<a [^>]*href="\/student\/nastavi-pisati\?zadatak=[^"]+"[^>]*>.*?<\/a>/g) ?? [];
     expect(links).toHaveLength(2);
     expect(links[0]).toContain(home.open);
     expect(links[0]).not.toContain(home.readNotice);
@@ -95,13 +95,13 @@ describe("StudentHome, Archivum S01 on /zadaci (DAN-344)", () => {
     expect(html).toContain("Produljeni rok: 7. prosinca 2026. u 23:59");
     expect(html).not.toContain("Rok: 30. studenoga 2026.");
     expect(html).toContain("Rok: 5. prosinca 2026. u 23:59");
-    expect(html).toContain('href="/rad?zadatak=10000000-0000-4000-8000-000000000003"');
+    expect(html).toContain('href="/student/nastavi-pisati?zadatak=10000000-0000-4000-8000-000000000003"');
     // The Next page (WEB-09) routes a work as /rad/<id>; the Vite host keeps the default above.
     const next = renderToStaticMarkup(createElement(StudentHome, {
-      read: { kind: "ready", courses }, enroll: ENROLL, signIn: SIGN_IN, assignmentHref: (id: string) => `/rad/${id}`,
+      read: { kind: "ready", courses }, enroll: ENROLL, signIn: SIGN_IN, assignmentHref: (id: string) => `/student/radni-prostor/${id}`,
     }));
-    expect(next).toContain('href="/rad/10000000-0000-4000-8000-000000000001"');
-    expect(next).not.toContain("/rad?zadatak=");
+    expect(next).toContain('href="/student/radni-prostor/10000000-0000-4000-8000-000000000001"');
+    expect(next).not.toContain("/student/nastavi-pisati?zadatak=");
     // A course the read gives no teachers or year for shows neither.
     const bare = render({ kind: "ready", courses });
     expect(bare).not.toContain(`${added.teachers}:`);
@@ -114,14 +114,14 @@ describe("StudentHome, Archivum S01 on /zadaci (DAN-344)", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain(home.unavailableHeading);
     expect(html).toContain(home.unavailableBody);
-    expect(html).toContain(`href="/zadaci"`);
+    expect(html).toContain(`href="/student/moji-zadaci"`);
     expect(html).toContain(messagesHr.auth.retry);
     expect(html).not.toContain(empty.heading);
     expect(html).not.toContain("data-upis");
     expect(html).not.toContain(home.courses);
     expect(html).not.toContain(home.lede);
-    expect(html).not.toContain("/rad?zadatak=");
-    expect(html).not.toContain('href="/upis"');
+    expect(html).not.toContain("/student/nastavi-pisati?zadatak=");
+    expect(html).not.toContain('href="/student/upis-u-kolegij"');
   });
 
   it("the empty list is S01_prazna with the enrolment form inline, not the unavailable state", () => {
@@ -138,19 +138,19 @@ describe("StudentHome, Archivum S01 on /zadaci (DAN-344)", () => {
     expect(html.match(/<li/g)).toHaveLength(3);
     // The PNG's two links have no target in the product and are left out.
     expect(html).not.toMatch(/nije prikazan|nastavnik vidi/);
-    expect(html).not.toContain('href="/upis"');
+    expect(html).not.toContain('href="/student/upis-u-kolegij"');
     expect(html).not.toContain(home.courses);
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain(home.unavailableHeading);
-    expect(html).not.toContain("/rad?zadatak=");
+    expect(html).not.toContain("/student/nastavi-pisati?zadatak=");
   });
 
   it("signed out keeps the AAI@EduHr sign-in and reads nothing", () => {
     const html = render({ kind: "signedOut" });
     expect(html).toContain(t.signedOut);
-    expect(html).toContain('href="/prijava?returnTo=%2Fzadaci"');
+    expect(html).toContain('href="/prijava?returnTo=%2Fstudent%2Fmoji-zadaci"');
     expect(html).not.toContain(home.lede);
-    expect(html).not.toContain("/rad?zadatak=");
+    expect(html).not.toContain("/student/nastavi-pisati?zadatak=");
   });
 
   it("S02 shows the same cards under its own heading, without the enrol action", () => {
@@ -159,21 +159,21 @@ describe("StudentHome, Archivum S01 on /zadaci (DAN-344)", () => {
     expect(html).toMatch(new RegExp(`<h1[^>]*>${home.courses}</h1>`));
     expect(html).toContain(home.coursesLede);
     expect(html).not.toContain(home.heading);
-    expect(html).not.toContain('href="/upis"');
+    expect(html).not.toContain('href="/student/upis-u-kolegij"');
     expect(html).toContain(`aria-labelledby="kolegij-${COURSE_A}"`);
     // axe heading-order: no level is skipped under the page h1.
     expect(html).toMatch(new RegExp(`<h2 id="kolegij-${COURSE_A}"`));
     expect(html).not.toContain("<h3");
-    expect(html).toContain('href="/rad?zadatak=10000000-0000-4000-8000-000000000002"');
+    expect(html).toContain('href="/student/nastavi-pisati?zadatak=10000000-0000-4000-8000-000000000002"');
     expect(html).toContain(home.readNotice);
   });
 
   it("S02 keeps its own address for sign-in and retry, and its states apart", () => {
     const view = "courses" as const;
     const out = (read: MyAssignmentsRead) => renderToStaticMarkup(createElement(StudentHome, { read, enroll: ENROLL, signIn: SIGN_IN, view }));
-    expect(out({ kind: "signedOut" })).toContain('href="/prijava?returnTo=%2Fzadaci%2Fkolegiji"');
+    expect(out({ kind: "signedOut" })).toContain('href="/prijava?returnTo=%2Fstudent%2Fmoji-kolegiji"');
     const unavailable = out({ kind: "unavailable" });
-    expect(unavailable).toContain('href="/zadaci/kolegiji"');
+    expect(unavailable).toContain('href="/student/moji-kolegiji"');
     expect(unavailable).not.toContain(empty.heading);
     expect(unavailable).not.toContain(home.coursesLede);
     const first = out({ kind: "ready", courses: [] });

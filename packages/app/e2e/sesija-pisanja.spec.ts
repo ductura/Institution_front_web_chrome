@@ -24,7 +24,7 @@ test("ED-77: a writing session counts the words written and sums them up", async
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -60,7 +60,7 @@ test("ED-77: the panel's foot row stands below the scrolling area, never over it
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
 

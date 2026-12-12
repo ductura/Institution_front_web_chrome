@@ -73,7 +73,7 @@ async function open(page: Page, origin: string, state: ReturnType<typeof institu
     const result = fake.answer("student", request.method(), path);
     return result === "hang" ? undefined : route.fulfill(result);
   });
-  await page.goto(`${origin}/aplikacija/rad/${T1}`);
+  await page.goto(`${origin}/aplikacija/student/radni-prostor/${T1}`);
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
   await page.locator('button[data-tool="view"]').click();

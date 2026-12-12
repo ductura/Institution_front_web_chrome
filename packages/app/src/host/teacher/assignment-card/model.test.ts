@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { enrolledText, nextDeadline, practiceOf, readPractice, roleOf, type AssignmentRead } from "./model";
+import { byNextDeadline, enrolledText, nextDeadline, practiceOf, readPractice, roleOf, type AssignmentRead } from "./model";
 
 const a = (id: string, dueAt: string) => ({ id, title: id, workType: "x", opensAt: dueAt, dueAt, currentVersion: 1, enrolledStudents: 1 });
 
@@ -9,6 +9,18 @@ describe("N-01 card model", () => {
     const course = { assignments: [a("old", "2026-10-15T21:59:00Z"), a("far", "2026-12-01T22:59:00Z"), a("near", "2026-11-08T22:59:00Z")] };
     expect(nextDeadline(course, Date.parse("2026-11-01T00:00:00Z"))?.id).toBe("near");
     expect(nextDeadline(course, Date.parse("2027-01-01T00:00:00Z"))).toBeNull();
+  });
+  it("orders courses by the nearest future deadline, courses without one last (NAS-POREDAK-ROK)", () => {
+    const now = Date.parse("2026-12-11T12:00:00Z");
+    const courses = [
+      { id: "lipanj", assignments: [a("x", "2027-06-15T21:59:00Z")] },
+      { id: "bez", assignments: [a("x", "2026-11-27T22:59:00Z")] },
+      { id: "sijecanj", assignments: [a("x", "2027-01-31T22:59:00Z"), a("y", "2026-12-01T22:59:00Z")] },
+      { id: "prazan", assignments: [] },
+      { id: "prosinac", assignments: [a("x", "2026-12-18T22:59:00Z")] },
+    ];
+    expect(byNextDeadline(courses, now).map((c) => c.id)).toEqual(["prosinac", "sijecanj", "lipanj", "bez", "prazan"]);
+    expect(courses[0]!.id).toBe("lipanj");
   });
   it("says role unknown without a view and maps an assistant to collaborator", () => {
     expect(roleOf(null)).toBe("unknown");

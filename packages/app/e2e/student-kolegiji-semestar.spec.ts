@@ -46,7 +46,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile"
   test(`Moji kolegiji by semester (${name}): the semester headings with the count and ECTS, the courses under them`, async ({ page }) => {
     await page.setViewportSize(size);
     await session(page, grouped);
-    await page.goto("/aplikacija/zadaci/kolegiji");
+    await page.goto("/aplikacija/student/moji-kolegiji");
     const winter = page.getByRole("region", { name: "Zimski semestar" });
     await expect(winter.getByText("3 kolegija, 15 ECTS")).toBeVisible();
     await expect(winter.getByRole("heading", { level: 3, name: "Izmišljena retorika" })).toBeVisible();
@@ -60,7 +60,7 @@ for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile"
 
 test("Moji kolegiji without a semester (an older server) stays the flat list", async ({ page }) => {
   await session(page, [enrolment(WINTER, "Uvod u izmišljenu povijest medija"), enrolment(YEAR, "Izmišljeni jezik i stil")]);
-  await page.goto("/aplikacija/zadaci/kolegiji");
+  await page.goto("/aplikacija/student/moji-kolegiji");
   await expect(page.getByRole("heading", { level: 2, name: "Izmišljeni jezik i stil" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Zimski semestar" })).toHaveCount(0);
 });

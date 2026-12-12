@@ -40,7 +40,7 @@ describe("codeOfBody", () => {
 
 describe("no-access route", () => {
   it("names the kind and keeps only a local returnTo", () => {
-    expect(noAccessRoute("expired", "/zadaci")).toBe("/nema-ovlasti?kind=expired&returnTo=%2Fzadaci");
+    expect(noAccessRoute("expired", "/student/moji-zadaci")).toBe("/nema-ovlasti?kind=expired&returnTo=%2Fstudent%2Fmoji-zadaci");
     expect(noAccessRoute("denied", "//elsewhere.example")).toBe("/nema-ovlasti?kind=denied");
     expect(noAccessRoute("signedOut")).toBe("/nema-ovlasti?kind=signedOut");
   });
@@ -54,11 +54,11 @@ describe("no-access route", () => {
 describe("routeWithTail", () => {
   it("keeps the query and fragment of the asked address", () => {
     expect(routeWithTail("/nastavnik/zadatak/novi?kolegij=k1", "/nastavnik/zadatak/novi")).toBe("/nastavnik/zadatak/novi?kolegij=k1");
-    expect(routeWithTail("/zadaci#dno", "/zadaci")).toBe("/zadaci#dno");
-    expect(routeWithTail("/zadaci", "/zadaci")).toBe("/zadaci");
+    expect(routeWithTail("/student/moji-zadaci#dno", "/student/moji-zadaci")).toBe("/student/moji-zadaci#dno");
+    expect(routeWithTail("/student/moji-zadaci", "/student/moji-zadaci")).toBe("/student/moji-zadaci");
   });
   it("leaves a route that already has them", () => {
-    expect(routeWithTail("/aplikacija/zadaci?a=1", "/zadaci?a=1")).toBe("/zadaci?a=1");
+    expect(routeWithTail("/aplikacija/student/moji-zadaci?a=1", "/student/moji-zadaci?a=1")).toBe("/student/moji-zadaci?a=1");
   });
 });
 

@@ -491,7 +491,7 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
             setRefusal(!ok);
             return ok;
           }} />
-        <SheetExport documentId={session.documentId} title={title} here={`/rad/${assignmentId}`} />
+        <SheetExport documentId={session.documentId} title={title} here={`/student/radni-prostor/${assignmentId}`} />
       </>
     );
   }

@@ -6,18 +6,18 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { course, literature, weekly, announcements } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn() }));
+const { course, literature, weekly, announcements, syllabus } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
 import { CoursePage } from "./CoursePage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/zadaci/kolegiji/x" }, role: "student" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/student/moji-kolegiji/x" }, role: "student" } as unknown as HostValue;
 const ID = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const T1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
 const T2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
@@ -43,7 +43,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -65,6 +65,13 @@ describe("Stranica kolegija", () => {
     expect(host.querySelector('[data-testid="tjedni-plan"][data-role="student"]')).not.toBeNull();
     expect(host.textContent).toContain("1. tjedan: Uvod");
     expect(host.querySelector("button[aria-label^='Uredi']")).toBeNull();
+  });
+
+  it("draws the syllabus of the course, read for this course only (NF-KOL-SILABUS-WEB)", async () => {
+    syllabus.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, syllabus: { summary: "Izmišljeni sažetak silabusa.", outcomes: [], units: [], gradingNote: null, source: "teacher", enteredByRole: "holder", enteredAt: "2026-12-01T10:00:00.000Z" } } });
+    const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    expect(syllabus).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
+    expect(host.querySelector('[data-testid="silabus"]')?.textContent).toContain("Izmišljeni sažetak silabusa.");
   });
 
   it("opens the extension request under a task still open, never under a submitted one (NF-S-PRODULJ-WEB)", async () => {
@@ -93,10 +100,10 @@ describe("Stranica kolegija", () => {
     expect(first?.querySelector(".visually-hidden")?.textContent).toBe("7. tjedan, 13. 11.");
     expect(first?.querySelector('[aria-hidden="true"]:not(.visually-hidden) + .visually-hidden')?.previousElementSibling?.textContent).toBe("7. tjedan");
     expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
-    expect(host.querySelector(`a[href="/aplikacija/rad/${T1}"]`)).not.toBeNull();
-    expect(host.querySelector(`a[href="/aplikacija/rad/${T2}/predaja/potvrda"]`)).not.toBeNull();
+    expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).not.toBeNull();
+    expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T2}/predaja/potvrda"]`)).not.toBeNull();
     expect(host.querySelector('a[href="https://merlin.example.invalid/kolegij"]')?.textContent).toBe("Merlin");
-    expect(host.querySelector('a[href="/aplikacija/zadaci/kolegiji"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/aplikacija/student/moji-kolegiji"]')).not.toBeNull();
     // DIZ-KARTICE-KOLEGIJI: no style attribute; the only one jsdom shows is the task card's bar, set through the CSSOM.
     expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style")).filter((s) => !/^--left: [\d.]+;$/u.test(s ?? ""))).toEqual([]);
     expect(await violations(host)).toEqual([]);
@@ -139,7 +146,7 @@ describe("Stranica kolegija", () => {
   it("says a course that is not the caller's in one way, with the way back", async () => {
     const host = await page({ ok: false, status: 404 });
     expect(host.textContent).toContain("Ovaj kolegij nije na Vašem popisu.");
-    expect(host.querySelector('a[href="/aplikacija/zadaci/kolegiji"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/aplikacija/student/moji-kolegiji"]')).not.toBeNull();
     expect(await violations(host)).toEqual([]);
   });
 

@@ -4,7 +4,7 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 820px;
-  min-height: 60vh;
+  min-height: calc(60vh / var(--editor-scale, 1));
   margin: 0 auto;
   padding: 56px 50px 48px;
   border-radius: var(--radius);

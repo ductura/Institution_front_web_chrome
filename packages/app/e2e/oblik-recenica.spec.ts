@@ -23,7 +23,7 @@ test("ED-73: Oblik rečenica shows a bar for each sentence of the paragraph at t
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();

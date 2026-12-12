@@ -37,14 +37,13 @@ async function mount(props: Record<string, unknown> = {}) {
   root = createRoot(host);
   await act(async () => {
     root?.render(h(BeforeSubmitStep, {
-      assignmentId: ASSIGNMENT, stage: { kind: "open" }, hrefOf: (path: string) => path, workHref: "/rad/x",
+      assignmentId: ASSIGNMENT, stage: { kind: "open" }, hrefOf: (path: string) => path, workHref: "/student/radni-prostor/x",
       onSignIn: () => undefined, declarationGate: gateServer(() => CONFIRMED).read, ...props,
     }));
   });
   await act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); });
   return host;
 }
-const section = (host: HTMLElement, label: string) => [...host.querySelectorAll("*")].find((e) => e.firstChild?.textContent === label)?.parentElement;
 
 describe("step 3 lists (PR-3)", () => {
   it("lists the places in the server's text and the pastes, each a way into the work", async () => {
@@ -52,8 +51,8 @@ describe("step 3 lists (PR-3)", () => {
     summary.mockResolvedValue({ kind: "ok", summary: SUMMARY });
     const host = await mount();
     const links = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(links).toContainEqual(["Odlomak 1 ([izvor])", "/rad/x"]);
-    expect(links).toContainEqual(["2. Analiza, odlomak 1 ([?])", "/rad/x"]);
+    expect(links).toContainEqual(["Odlomak 1 ([izvor])", "/student/radni-prostor/x"]);
+    expect(links).toContainEqual(["2. Analiza, odlomak 1 ([?])", "/student/radni-prostor/x"]);
     expect(host.textContent).toContain("Manja lijepljenja (do 200 znakova): 2.");
     // WEB-V17-FORMAT-CHECK: the form check is now a real section (its own tests are in editor/format-check).
     expect(host.textContent).toContain(c.form);
@@ -86,7 +85,8 @@ describe("step 3 deadline (PR-17)", () => {
     host = await mount({ timing: { kind: "exception", dueAt: "2026-11-12T22:59:00.000Z", until: "2026-11-25T22:59:00.000Z" } });
     expect(host.querySelector("#sb-late")?.textContent).toContain("iznimno odobrio kasnu predaju do 25. 11. 2026. u 23:59");
     expect(host.textContent).toContain("Iznimka do 25. 11. 2026.");
-    expect(section(host, c.placeholders)).toBeDefined();
+    // WEB-PREDAJA-SAZETO: the places are now a check of their own (a card or a tile), still on the page when late.
+    expect(host.querySelector('[data-check="places"]')).not.toBeNull();
   });
 });
 

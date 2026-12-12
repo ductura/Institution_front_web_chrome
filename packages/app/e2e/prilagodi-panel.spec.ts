@@ -22,7 +22,7 @@ async function skipGuide(page: Page) {
 test("ED-39: Prilagodi panel chooses the width and the density, and keeps them", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 
   const rail = page.getByRole("complementary", { name: "Struktura rada" });

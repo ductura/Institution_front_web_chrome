@@ -26,7 +26,7 @@ const available = (notStarted: number, inProgress: number, submitted: number): A
   status: 200, body: { status: "available", started: inProgress + submitted, submitted, stages: { notStarted, inProgress, submitted } },
 });
 const notPractice = async (): Promise<AssignmentRead> => ({ kind: "ready", value: { isPractice: false } } as unknown as AssignmentRead);
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik/kolegiji/[courseId]/zbirno" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji/[courseId]/zbirni-pregled" }, role: "teacher" } as unknown as HostValue;
 
 describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
   let root: Root | undefined;

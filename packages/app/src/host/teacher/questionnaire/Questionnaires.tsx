@@ -354,7 +354,7 @@ export function CourseQuestionnaires({ courseId, courseName }: { courseId: strin
         onClick={() => setOpen(!open)}>{text.title}</Button>
       <div id={panelId} hidden={!open}>
         {open && <QuestionnairePanel courseId={courseId} courseName={courseName} port={port}
-          onSignedOut={() => goToSignIn(appHref(base, "/nastavnik"))} exportHref={(id) => appHref(base, exportPath(id))} />}
+          onSignedOut={() => goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"))} exportHref={(id) => appHref(base, exportPath(id))} />}
       </div>
     </div>
   );

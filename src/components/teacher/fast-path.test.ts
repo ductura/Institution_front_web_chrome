@@ -105,7 +105,7 @@ describe("FastPath states", () => {
     const unavailable = render({ state: "unavailable" });
     expect(unavailable).toMatch(/<p role="alert"[^>]*>[^<]*<\/p><p[^>]*><a[^>]*href="\/nastavnik\/brz-put"/);
     expect(unavailable).toContain(fastPathControlsHr.retry);
-    expect(render({ state: "pickAssignment" })).toContain('href="/nastavnik"');
+    expect(render({ state: "pickAssignment" })).toContain('href="/nastavnik/moji-kolegiji"');
   });
 
   it("says how fresh the state is, and when a refresh failed keeps the last one", () => {

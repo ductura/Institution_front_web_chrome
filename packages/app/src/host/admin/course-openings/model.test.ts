@@ -42,16 +42,16 @@ describe("model otvorenih kolegija", () => {
 });
 
 describe("ruta /ustanova/otvaranja-kolegija", () => {
-  const path = "/ustanova/otvaranja-kolegija";
+  const path = "/ustanova/otvoreni-kolegiji";
   it("vidi je samo administrator; ostali odlaze na svoj početak", () => {
     expect(PAGES.some((p) => p.path === path)).toBe(true);
     expect(resolve(path, "admin").kind).toBe("page");
-    expect(resolve(path, "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
-    expect(resolve(path, "student")).toEqual({ kind: "redirect", to: "/zadaci" });
+    expect(resolve(path, "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
+    expect(resolve(path, "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
     expect(resolve(path, null)).toEqual({ kind: "redirect", to: "/" });
   });
   it("stranica je montirana u app/(host)", () => {
-    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/otvaranja-kolegija/page.tsx"), "utf8");
+    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/otvoreni-kolegiji/page.tsx"), "utf8");
     expect(page).toContain("admin/course-openings/routes");
   });
 });

@@ -236,7 +236,7 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
 });
 
 test("OA-3, OA-7: a teacher and a student are led home from the administrator's pages and read nothing", async ({ page }) => {
-  for (const [roles, home] of [[["teacher"], /\/aplikacija(\/fakultet\/izm)?\/nastavnik$/], [["student"], /\/aplikacija(\/fakultet\/izm)?\/zadaci$/]] as const) {
+  for (const [roles, home] of [[["teacher"], /\/aplikacija(\/fakultet\/izm)?\/nastavnik\/moji-kolegiji$/], [["student"], /\/aplikacija(\/fakultet\/izm)?\/student\/moji-zadaci$/]] as const) {
     await page.unrouteAll();
     const seen = await fakeServer(page, [...roles]);
     for (const { now } of MOVED) {

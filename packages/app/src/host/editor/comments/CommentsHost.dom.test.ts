@@ -25,7 +25,7 @@ describe("CommentsHost (student)", () => {
   const mount = async (submitted: boolean) => {
     const route = fakeRoute();
     // The card calls the client with the page's own origin and transport.
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
     const host = document.createElement("div");
     document.body.append(host);

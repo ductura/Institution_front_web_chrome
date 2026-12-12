@@ -74,7 +74,7 @@ export function InterruptedPublish({ onChecked, attempt }: {
       const saved = session && courseId ? readPublishAttempt(session, courseId) : null;
       const read = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall);
       if (!currentParams()) return;
-      if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik"));
+      if (read.kind === "signedOut") return goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"));
       if (read.kind !== "ready") return setFailed(true);
       onChecked?.();
       if (!session || !courseId || !recoveryId || saved?.id !== recoveryId) return void show(text.checkedUnknown);

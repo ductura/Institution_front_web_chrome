@@ -43,7 +43,7 @@ export default function DeadlinesCalendarPage() {
     body = (
       <div>
         <p role="status">{homeText.signedOut}</p>
-        <p><a className="btn" href={signInHref(appHref(base, "/zadaci/rokovi-kalendar"))}>{homeText.signIn}</a></p>
+        <p><a className="btn" href={signInHref(appHref(base, "/student/rokovi-u-kalendar"))}>{homeText.signIn}</a></p>
       </div>
     );
   } else if (read.kind === "denied") body = <StudentDenied base={base} />;
@@ -52,7 +52,7 @@ export default function DeadlinesCalendarPage() {
   } else body = <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />;
 
   return (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
       {body}
     </PageFrame>
   );

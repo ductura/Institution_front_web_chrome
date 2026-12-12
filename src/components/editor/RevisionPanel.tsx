@@ -161,7 +161,7 @@ function SessionRevisionPanel({ documentId, assignmentId, session }: {
   return (
     <>
     {!stopped && <MentorWorkState key={documentId} documentId={documentId} role="student" submitted={submitted}
-      receiptHref={`/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`} />}
+      receiptHref={`/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`} />}
     <RevisionList
       t={t} formatDate={formatDateHr} status={status} requests={requests} submitted={submitted} unconfirmed={unconfirmed}
       drafts={drafts} numbers={numbers} sending={sending} errors={errors} live={live}

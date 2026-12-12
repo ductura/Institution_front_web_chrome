@@ -14,7 +14,7 @@ export function courseSlot(name: string): number {
   return hash % COURSE_SLOTS;
 }
 
-export type DeskFilter = "all" | "week" | "submitted";
+export type DeskFilter = "all" | "week" | "late" | "submitted";
 
 const WEEK_MS = 7 * 86_400_000;
 
@@ -27,15 +27,27 @@ export function matchesQuery(row: Pick<TaskRow, "title" | "course" | "typeLabel"
   return plain(`${row.title} ${row.course} ${row.typeLabel}`).includes(needle);
 }
 
-/** "Ovaj tjedan": not submitted, deadline within seven days or already passed. A deadline that does not parse is not this week. */
+/**
+ * "Ovaj tjedan": not submitted, deadline from now to seven days ahead. A passed deadline is not this week
+ * (STU-TJEDAN-ISTI: the filter and the summary above it count the same week). A deadline that does not
+ * parse is not this week.
+ */
 export function inWeek(row: Pick<TaskRow, "kind" | "dueAt">, now: number): boolean {
   if (row.kind === "predano") return false;
   const due = Date.parse(row.dueAt);
-  return !Number.isNaN(due) && due <= now + WEEK_MS;
+  return !Number.isNaN(due) && due >= now && due <= now + WEEK_MS;
+}
+
+/** DIZ-ROK-PROSAO: "Rok prošao": not submitted and the deadline has passed. A deadline that does not parse has not. */
+export function isLate(row: Pick<TaskRow, "kind" | "dueAt">, now: number): boolean {
+  if (row.kind === "predano") return false;
+  const due = Date.parse(row.dueAt);
+  return !Number.isNaN(due) && due < now;
 }
 
 export function matchesFilter(row: Pick<TaskRow, "kind" | "dueAt">, filter: DeskFilter, now: number): boolean {
   if (filter === "week") return inWeek(row, now);
+  if (filter === "late") return isLate(row, now);
   if (filter === "submitted") return row.kind === "predano";
   return true;
 }
@@ -44,6 +56,7 @@ export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt">[], now: nu
   return {
     all: rows.length,
     week: rows.filter((row) => inWeek(row, now)).length,
+    late: rows.filter((row) => isLate(row, now)).length,
     submitted: rows.filter((row) => row.kind === "predano").length,
   };
 }

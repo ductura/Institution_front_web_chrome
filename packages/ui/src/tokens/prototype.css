@@ -162,6 +162,51 @@
   }
 }
 
+/*
+ * STU-POSTAVKE-PRIKAZA, higher contrast (theme/display.ts): every quieter ink is the full ink, rules
+ * and field edges are the strong ones of their theme, and glass is opaque with nothing behind it.
+ * The sign-in and public home screens keep their own look, as with the theme.
+ */
+:root[data-display-contrast="more"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --ink-2: var(--ink);
+  --ink-3: var(--ink);
+  --ink-muted: var(--ink);
+  --field-placeholder: var(--ink-2);
+  --rule: #b3aea3;
+  --rule-2: #8c887f;
+  --field-rule: #c9c5bb;
+  --raised-rule: #c9c5bb;
+  --link-rule: currentColor;
+  --glass-fill: linear-gradient(transparent, transparent);
+  --glass-blur: none;
+  --glass-scrim-blur: none;
+  --glass-bar: var(--chrome);
+  --glass-panel: var(--chrome);
+  --glass-raised: var(--raised);
+  --glass-card: var(--card);
+  --ambient: linear-gradient(transparent, transparent);
+}
+
+:root[data-theme="light"][data-display-contrast="more"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --rule: #85827a;
+  --rule-2: #a19d94;
+  --field-rule: #55534d;
+  --raised-rule: #55534d;
+}
+
+/* STU-POSTAVKE-PRIKAZA, wider spacing: lines and letters of the shell's pages; the editor keeps its own. */
+:root[data-display-spacing="wide"] [data-shell-role] {
+  --lh-ui: 1.8;
+  line-height: 1.8;
+  letter-spacing: 0.03em;
+  word-spacing: 0.1em;
+}
+
+:root[data-display-spacing="wide"] [data-shell-role] .editor-surface {
+  letter-spacing: normal;
+  word-spacing: normal;
+}
+
 /* VIZ-POLIR-1: one page frame for every role (880); the teacher keeps the error mark and the dialog width. */
 [data-shell-role="teacher"] {
   --dialog-w: 520px;
@@ -312,6 +357,15 @@ input[type="radio"] {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* STU-POSTAVKE-PRIKAZA: the same stillness when the person asks for it in the profile. */
+:root[data-display-motion="reduce"] *,
+:root[data-display-motion="reduce"] *::before,
+:root[data-display-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 /* Daniel 9. 12.: a <details> unfolds downward in 240 ms instead of snapping open, and folds back in 160.
