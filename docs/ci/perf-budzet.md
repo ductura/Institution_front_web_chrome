@@ -39,7 +39,7 @@ Ponovni izračun (npr. kad namjerna promjena trajno promijeni brzinu):
 for id in <run1> <run2> <run3> <run4> <run5>; do
   gh run download "$id" -n sistem -D "perf/$id"
 done
-node scripts/ci/perf-budzet.mjs pragovi e2e/sistem/perf-budzet.json perf/*/Institution_front_web_chrome/test-results/sistem/perf-budzet.json > novi.json
+node scripts/ci/perf-budzet.mjs pragovi e2e/sistem/perf-budzet.json $(find perf -path '*test-results/sistem/perf-budzet.json') > novi.json
 ```
 
 Skripta traži barem 5 mjerenja i odbija mjerenje s namjernim usporenjem. Novi pragovi ulaze samo PR-om koji u opisu navodi brojke prije i poslije. CI ih nikad ne mijenja sam. Prag se ne podiže zato da bi crveni run prošao: sporiji rezultat popravlja se u editoru.
