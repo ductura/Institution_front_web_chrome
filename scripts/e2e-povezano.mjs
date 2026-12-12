@@ -55,6 +55,8 @@ const ADDRESSES = `${APP}src/host/addresses.ts`;
 // tsconfig count too: the app takes stylesheets through the UI package's exports and extends its tsconfig.
 const BUILD = /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig[\w.-]*\.json|packages\/[^/]+\/(package\.json|tsconfig[\w.-]*\.json)|packages\/app\/(next\.config\.ts|playwright\.config\.ts|src\/rewrites\.ts))$/;
 const SPEC = /^packages\/app\/(e2e\/.*|tests\/mobile\/.*)\.spec\.ts$/;
+// playwright.config.ts: testIgnore "**/reference-report/**" (a command of its own, not a test of the run).
+const IGNORED_SPEC = /\/reference-report\//;
 const CODE = /\.(m?[jt]sx?)$/;
 const STYLE = /\.css$/;
 const HELPER_SPECS = 10;
@@ -136,10 +138,24 @@ export function pathConstsOf(text) {
   return consts;
 }
 
+/**
+ * A path built by concatenation ("/a/" + id + "/b", "/a/" + id) as one template literal (`/a/${id}/b`), so it is
+ * read like the template it stands for.
+ */
+export function joinedOf(text) {
+  const part = String.raw`[A-Za-z_$][\w$.]*(?:\([^()\n]*\))?`;
+  const joined = new RegExp(String.raw`(["'])(\/[^"'\n]*)\1((?:\s*\+\s*(?:${part}|(["'])[^"'\n]*\4))+)`, "g");
+  return text.replace(joined, (all, q, head, rest) => {
+    let out = head;
+    for (const m of rest.matchAll(new RegExp(String.raw`\s*\+\s*(?:(["'])([^"'\n]*)\1|(${part}))`, "g"))) out += m[3] === undefined ? m[2] : "${" + m[3] + "}";
+    return `\`${out}\``;
+  });
+}
+
 /** Paths in source text: string and template literals that start with "/", without base, query and hash. */
 export function literalsOf(text) {
   const out = new Set();
-  for (const m of withPlaceholders(text, pathConstsOf(text)).matchAll(/(["'`])(\/[^"'`\s]*)\1/g)) {
+  for (const m of withPlaceholders(joinedOf(text), pathConstsOf(text)).matchAll(/(["'`])(\/[^"'`\s]*)\1/g)) {
     let p = m[1] === "`" ? m[2].replace(/\$\{[^}]*\}/g, ANY) : m[2]; // ${...} left in a comment
     p = p.replace(/[?#].*$/, "").replace(/^\/aplikacija(?=\/|$)/, "");
     if (p === "") p = "/";
@@ -338,7 +354,8 @@ export function select({ changed, reach, pages, specs, screens, near = new Set()
       for (const [spec] of hits) chosen.add(spec);
       continue;
     }
-    if (SPEC.test(f)) chosen.add(f);
+    // A changed spec runs only when it still exists and the config runs it (specs holds exactly those).
+    if (SPEC.test(f) && specs.has(f)) chosen.add(f);
     const entries = reach.get(f) ?? [];
     if (entries.length === 0 && !SPEC.test(f)) { loose.push(f); continue; }
     // The root layouts reach the shell, the route table and the texts of every
@@ -492,13 +509,13 @@ export function addDeleted(deleted, pages, reach) {
 /** Files the branch deleted against base, plus uncommitted deletions (only when head is HEAD). */
 function deletedFiles(base, head) {
   const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 }).split("\n").filter(Boolean);
-  return [...new Set([...git("diff", "--name-only", "--diff-filter=D", `${base}...${head}`), ...(head !== "HEAD" ? [] : git("diff", "--name-only", "--diff-filter=D", "HEAD"))])].map(posix);
+  return [...new Set([...git("diff", "--no-renames", "--name-only", "--diff-filter=D", `${base}...${head}`), ...(head !== "HEAD" ? [] : git("diff", "--no-renames", "--name-only", "--diff-filter=D", "HEAD"))])].map(posix);
 }
 
 /** Changed files of the branch against base, plus uncommitted ones (only when head is HEAD). */
 function changedFiles(base, head) {
   const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 }).split("\n").filter(Boolean);
-  return [...new Set([...git("diff", "--name-only", `${base}...${head}`), ...(head !== "HEAD" ? [] : [...git("diff", "--name-only", "HEAD"), ...git("ls-files", "--others", "--exclude-standard")])])].map(posix).sort();
+  return [...new Set([...git("diff", "--no-renames", "--name-only", `${base}...${head}`), ...(head !== "HEAD" ? [] : [...git("diff", "--no-renames", "--name-only", "HEAD"), ...git("ls-files", "--others", "--exclude-standard")])])].map(posix).sort();
 }
 
 /** All test titles of screens.spec.ts, from playwright --list. */
@@ -566,7 +583,7 @@ async function main(argv) {
   const appFiles = walkFiles(`${APP}app`, (p) => CODE.test(p));
   const pageFiles = appFiles.filter((p) => p.endsWith("/page.tsx"));
   const wrappers = appFiles.filter((p) => WRAPPERS.has(p.slice(p.lastIndexOf("/") + 1)));
-  const specFiles = [...walkFiles(`${APP}e2e`, (p) => SPEC.test(p)), ...(existsSync(join(ROOT, APP, "tests/mobile")) ? walkFiles(`${APP}tests/mobile`, (p) => SPEC.test(p)) : [])];
+  const specFiles = [...walkFiles(`${APP}e2e`, (p) => SPEC.test(p) && !IGNORED_SPEC.test(p)), ...(existsSync(join(ROOT, APP, "tests/mobile")) ? walkFiles(`${APP}tests/mobile`, (p) => SPEC.test(p)) : [])];
   const edges = importGraph([...pageFiles, ...wrappers, ...specFiles]);
   const entries = new Set([...pageFiles, ...wrappers, ...specFiles]);
   const hubs = hubsOf(pageFiles, edges);

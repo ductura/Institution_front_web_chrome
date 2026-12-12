@@ -9,6 +9,7 @@ import {
   cssImportsOf,
   estimate,
   hubsOf,
+  joinedOf,
   literalsOf,
   pathConstsOf,
   publicFilesOf,
@@ -295,4 +296,20 @@ test('a template that starts with an origin keeps the path after it', () => {
   const text = 'await page.goto(`${origin}/aplikacija/student/radni-prostor/${T1}`);\n'
     + 'await page.goto(`${baseURL}/kontakt?x=1`);\nawait page.goto(baseURL + "/nastavnik");\nconst u = `${other}/ne`;';
   assert.deepEqual(literalsOf(text).sort(), ['/kontakt', '/nastavnik', '/student/radni-prostor/\u0000'].sort());
+});
+
+test('a changed spec the config does not run (deleted, or a reference-report command) is not selected', () => {
+  const gone = 'packages/app/e2e/obrisano.spec.ts';
+  const report = 'packages/app/e2e/reference-report/capture.spec.ts';
+  const sel = select({ changed: [gone, report], reach: new Map(), pages, specs, screens });
+  assert.deepEqual(sel.specs, []);
+});
+
+test('a path built by concatenation is read as the template it stands for', () => {
+  assert.equal(joinedOf('goto("/a/" + courseId + "/b")'), 'goto(`/a/${courseId}/b`)');
+  assert.deepEqual(literalsOf('page.goto("/aplikacija/nastavnik/moji-kolegiji/" + courseId + "/kako-se-polaze")'),
+    ['/nastavnik/moji-kolegiji/\u0000/kako-se-polaze']);
+  assert.deepEqual(literalsOf("go('/rad/' + ids.first())"), ['/rad/\u0000']);
+  // Arithmetic on non-path strings is left alone.
+  assert.deepEqual(literalsOf('const n = "a" + b;'), []);
 });
