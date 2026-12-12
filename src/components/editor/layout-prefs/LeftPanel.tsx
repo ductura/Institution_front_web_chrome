@@ -17,7 +17,6 @@ import { ChapterLength } from "../../../../packages/app/src/host/editor/chapter-
 import { chapterWords } from "../../../../packages/app/src/host/editor/left/word-counts";
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
 import { progressRatio } from "../../../../packages/app/src/host/editor/left/left-model";
-import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
 import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
 import { useLocalEditor } from "../LocalDocument";
 import { useEditorRead } from "../use-editor-read";
@@ -63,7 +62,7 @@ export function foldable<H extends { level: number }>(headings: readonly H[]): S
 }
 
 // ED-CIJELI: the prototype's row defaults (rail.js `DEF`): the word count is off, the bar, state dot and notes are on.
-const ALL_ROW: Record<RowPart, boolean> = { words: false, bar: true, status: true, flags: true };
+const ALL_ROW: Record<RowPart, boolean> = { words: false, bar: false, status: true, flags: true };
 
 /**
  * ED-CIJELI (prototype rail.js `pct`): how far a chapter's bar is filled, 0 to 100: its words against the goal when
@@ -185,16 +184,7 @@ function ChapterCards({ outline, go, label, more, meta, empty, sheet, onOpenChan
   </div>;
 }
 
-/** ED-CIJELI: `.rbar` under a chapter row; read out as a progress bar with the words (and the goal) as its title. */
-function RowBar({ heading, words, goal, longest, inCard = false }: { heading: NumberedHeading; words: number; goal: { min: number | null; max: number | null } | undefined; longest: number; inCard?: boolean }) {
-  const percent = barPercent(words, goal, longest);
-  const title = prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null);
-  // In a card the bar is decoration: the card's text already says the words and the goal.
-  if (inCard) return <span className={`${leftStyles.rbar} ${styles.cardBar}`} aria-hidden="true" data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
-  // ED-PIKSEL: as the prototype's `.rbar`, a line of its own under the chapter's row (not laid over it).
-  return <span className={leftStyles.rbarRow} role="progressbar" aria-label={headingLabel(heading)} aria-valuetext={title} aria-valuemin={0} aria-valuemax={100}
-    aria-valuenow={percent} title={title} data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
-}
+// ED-STO-SADA (Daniel 12. 12.): the progress dash under a chapter row and card is gone; the words against the goal are said in text.
 
 export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_ROW, parts = {} }: {
   layout: PanelLayout;
@@ -209,7 +199,6 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const editor = useLocalEditor();
   const data = useEditorRead(editor, outlineOf, NO_OUTLINE);
   const targets = useChapterTargets(editor !== null);
-  const longest = Math.max(1, ...data.headings.flatMap((heading, index) => (heading.level === 2 ? [data.words?.[index] ?? 0] : [])));
   const wordsByPosition = new Map(data.headings.map((heading, index) => [heading.pos, data.words?.[index]]));
   const label = (heading: NumberedHeading) => {
     const words = wordsByPosition.get(heading.pos);
@@ -302,7 +291,6 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     const goal = heading.id ? targets.get(heading.id) : undefined;
     return <span className={styles.cardMeta}>
       <small>{prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null)}</small>
-      {row.bar && <RowBar heading={heading} words={words} goal={goal} longest={longest} inCard />}
     </span>;
   };
   // ED-PROTO-JEDNAKO (L6): the prototype's order (rail.js `railA`): the head, "Traži naslov", the thesis, the work's title
@@ -386,8 +374,6 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           </Button>
           {heading.id && row.status && <span className="rst">{sections.chapterMarks?.(heading.id, words ?? 0, { status: true, flags: false })}</span>}
           {more(heading)}
-          {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
-            goal={heading.id ? targets.get(heading.id) : undefined} longest={longest} />}
         </li>
           {heading === detailsRow && <li className={styles.rowDetails} data-row-details="">{sections.chapter}</li>}
         </Fragment>;

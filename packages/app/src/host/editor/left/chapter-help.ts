@@ -68,3 +68,26 @@ export function helpDocumentOf(doc: Json | null | undefined): HelpDocument {
   }
   return { chapters: chaptersOf(blocks, HELP_CHAPTER_LEVEL), sourceLabels };
 }
+
+type TopNode = { readonly type: { readonly name: string }; readonly attrs: Record<string, unknown> };
+type TopDocument = { forEach(each: (node: TopNode, offset: number, index: number) => void): void };
+
+/**
+ * The open comments of the text: how many, and the chapter key (as `helpDocumentOf` keys it) of the first one in text order.
+ * `places` are the document positions of the comment anchors. Pure: the document is only read.
+ */
+export function openCommentsOf(doc: TopDocument, places: readonly { readonly from: number }[]): { count: number; chapterId: string | null } {
+  if (places.length === 0) return { count: 0, chapterId: null };
+  const first = Math.min(...places.map((p) => p.from));
+  let headingIndex = -1;
+  let chapterId: string | null = null;
+  doc.forEach((node, offset) => {
+    if (node.type.name !== "heading") return;
+    headingIndex += 1;
+    if (offset > first) return;
+    const own = node.attrs[NODE_ID_ATTRIBUTE];
+    const key = typeof own === "string" && own !== "" ? own : `heading-${headingIndex}`;
+    chapterId = Number(node.attrs.level) >= HELP_CHAPTER_LEVEL ? key : null;
+  });
+  return { count: places.length, chapterId };
+}

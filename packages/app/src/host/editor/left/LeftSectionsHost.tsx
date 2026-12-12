@@ -25,7 +25,8 @@ import {
   StartWizard, ThreadPanel, withLast, withSelfNote, withTargets, workStatus, type AssistChapter, type JumpKind, type JumpPlace, type NextStepInput,
   type StepTarget, type WorkNotes, type WorkRange,
 } from "../assist";
-import { EMPTY_HELP, helpDocumentOf } from "./chapter-help";
+import { commentHighlightKey } from "../../../../../editor-core/src/editor/comment-anchor.ts";
+import { EMPTY_HELP, helpDocumentOf, openCommentsOf } from "./chapter-help";
 import { ChapterLength } from "../chapter-length/ChapterLength";
 import { Milestones } from "../chapter-length/Milestones";
 import { WorkPlanner } from "../chapter-length/WorkPlanner";
@@ -603,7 +604,12 @@ function NextStepTop({ workId, range = null }: Props & { range?: WorkRange | nul
   const [thread] = useDeviceValue("thread", workId, parseThread, EMPTY_THREAD);
   const { chapters } = help;
   const todos = chapters.flatMap((c) => (notes.todos[c.id] ?? []).filter((x) => !x.done).slice(0, 1).map((x) => ({ chapterId: c.id, text: x.text })));
-  const input: NextStepInput = { chapters, thesis: thread.question, roles: notes.roles, submitted: false, teacherView: false, range: range ?? { min: null, max: null }, todos };
+  // ED-STO-SADA: the comments still open in the text come first; the editor's own highlight set is what the toolbar counts too.
+  const openComments = useEditorRead(editor, (i) => {
+    const set = commentHighlightKey.getState(i.state);
+    return openCommentsOf(i.state.doc, set ? set.find().map((d) => ({ from: d.from })) : []);
+  }, { count: 0, chapterId: null as string | null });
+  const input: NextStepInput = { chapters, thesis: thread.question, roles: notes.roles, submitted: false, teacherView: false, range: range ?? { min: null, max: null }, todos, openComments };
   const onGo = (target: StepTarget) => {
     if (target.kind === "chapter") { if (editor && !editor.isDestroyed) goToHeading(editor, target.id); }
     else if (target.kind === "wizard") window.dispatchEvent(new Event(wizardEvent));

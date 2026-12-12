@@ -26,6 +26,8 @@ export type NextStepInput = AdviceInput & {
   readonly requirements?: readonly { readonly text: string; readonly detail: string }[];
   /** First open task of each chapter, in document order. */
   readonly todos?: readonly { readonly chapterId: string; readonly text: string }[];
+  /** Comments still open in the text and the chapter of the first one (ED-STO-SADA); they come before everything else. */
+  readonly openComments?: { readonly count: number; readonly chapterId: string | null };
 };
 
 export function holesOf(chapters: readonly AssistChapter[]): { count: number; first: AssistChapter | null } {
@@ -47,6 +49,12 @@ export function nextSteps(input: NextStepInput): Step[] {
   const steps: Step[] = [];
   if (input.submitted) return [{ text: t.next.submitted, target: { kind: "tab", tab: "work" } }];
   if (input.teacherView) return [];
+  // ED-STO-SADA: an open comment to answer is the first step; then what waits before submission, an empty chapter, the rest.
+  const open = input.openComments;
+  if (open && open.count > 0 && input.review?.status !== "revise") {
+    const chapter = chapters.find((c) => c.id === open.chapterId);
+    steps.push({ text: t.next.comment(open.count, chapter ? label(chapter) : null), target: chapter ? { kind: "chapter", id: chapter.id } : { kind: "tab", tab: "comments" } });
+  }
   if (input.review?.status === "revise") {
     const first = chapters.find((c) => c.id === input.review?.firstCommentChapterId);
     steps.push({ text: t.next.revise(input.review.due, input.review.openComments, first ? label(first) : null), target: { kind: "tab", tab: "comments" } });

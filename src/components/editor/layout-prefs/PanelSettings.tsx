@@ -95,7 +95,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
           {side === "left" && <fieldset className={styles.choiceSet}>
             <legend>{t.row}</legend>
             <div className={styles.rowParts}>
-              {ROW_PARTS.map((part) => <Checkbox key={part} label={words.rowParts[part]} checked={rowShows(value)[part]}
+              {ROW_PARTS.filter((part) => part !== "bar").map((part) => <Checkbox key={part} label={words.rowParts[part]} checked={rowShows(value)[part]}
                 onChange={(event) => onChange(withRowPart(value, part, event.currentTarget.checked))} />)}
             </div>
           </fieldset>}

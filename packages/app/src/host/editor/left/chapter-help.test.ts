@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { helpDocumentOf } from "./chapter-help";
+import { helpDocumentOf, openCommentsOf } from "./chapter-help";
 
 const SRC_A = "11111111-1111-4111-8111-111111111111";
 const SRC_B = "22222222-2222-4222-8222-222222222222";
@@ -55,5 +55,26 @@ describe("helpDocumentOf (ED-36)", () => {
   it("has no chapters for an empty or missing document", () => {
     expect(helpDocumentOf(null).chapters).toEqual([]);
     expect(helpDocumentOf({ type: "doc", content: [] }).sourceLabels).toEqual({});
+  });
+});
+
+describe("openCommentsOf (ED-STO-SADA)", () => {
+  const node = (name: string, attrs: Record<string, unknown> = {}) => ({ type: { name }, attrs });
+  const doc = (nodes: { offset: number; node: ReturnType<typeof node> }[]) => ({ forEach: (each: (n: ReturnType<typeof node>, o: number, i: number) => void) => nodes.forEach((n, i) => each(n.node, n.offset, i)) });
+  const work = doc([
+    { offset: 0, node: node("heading", { level: 1, nodeId: "t" }) },
+    { offset: 10, node: node("heading", { level: 2, nodeId: "a" }) },
+    { offset: 20, node: node("paragraph") },
+    { offset: 40, node: node("heading", { level: 2 }) },
+    { offset: 50, node: node("paragraph") },
+  ]);
+  it("counts the comments and names the chapter of the first one in text order", () => {
+    expect(openCommentsOf(work, [])).toEqual({ count: 0, chapterId: null });
+    expect(openCommentsOf(work, [{ from: 55 }, { from: 22 }])).toEqual({ count: 2, chapterId: "a" });
+    // A heading without an id is keyed by its index among the headings, as the help keys it.
+    expect(openCommentsOf(work, [{ from: 55 }])).toEqual({ count: 1, chapterId: "heading-2" });
+  });
+  it("a comment above every chapter or under the title belongs to no chapter", () => {
+    expect(openCommentsOf(work, [{ from: 5 }])).toEqual({ count: 1, chapterId: null });
   });
 });

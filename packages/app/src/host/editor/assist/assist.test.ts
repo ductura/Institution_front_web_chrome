@@ -144,6 +144,19 @@ describe("next step", () => {
     expect(nextSteps({ ...base, review: { status: "revise", due: null, openComments: 5, firstCommentChapterId: null } })[0]!.text).toBe("Mentor čeka doradu: 5 otvorenih komentara.");
     expect(nextSteps({ ...base, review: { status: "revise", due: null, openComments: 0, firstCommentChapterId: null } })[0]!.text).toBe("Mentor čeka doradu. Komentari su riješeni; pošaljite doradu na pregled.");
   });
+  it("an open comment is the first step, before holes and empty chapters (ED-STO-SADA)", () => {
+    const withHole = chaptersOf([h("a", 1, "Uvod"), p("a1", "tekst [?]"), h("b", 1, "Zaključak")]);
+    const one = nextSteps({ ...base, chapters: withHole, openComments: { count: 1, chapterId: "a" } });
+    expect(one[0]).toEqual({ text: "Komentar uz poglavlje 1 Uvod", target: { kind: "chapter", id: "a" } });
+    expect(one[1]!.text).toBe(t.next.holes(1, "1 Uvod"));
+    expect(nextSteps({ ...base, chapters: withHole, openComments: { count: 3, chapterId: "b" } })[0]!.text).toBe("3 otvorena komentara, prvi uz poglavlje 2 Zaključak");
+    // A comment on no chapter opens the comments panel.
+    expect(nextSteps({ ...base, openComments: { count: 1, chapterId: null } })[0]).toEqual({ text: "Otvoreni komentar", target: { kind: "tab", tab: "comments" } });
+    // None open: the order is the old one; submitted work and the mentor view are not touched.
+    expect(nextSteps({ ...base, chapters: withHole, openComments: { count: 0, chapterId: null } })[0]!.text).toBe(t.next.holes(1, "1 Uvod"));
+    expect(nextSteps({ ...base, submitted: true, openComments: { count: 2, chapterId: "a" } })[0]!.text).toBe(t.next.submitted);
+    expect(nextSteps({ ...base, teacherView: true, openComments: { count: 2, chapterId: "a" } })).toEqual([]);
+  });
   it("holes block the submission and name the first chapter", () => {
     const withHole = chaptersOf([h("a", 1, "Uvod"), p("a1", "tekst [?] i [izvor]")]);
     expect(holesOf(withHole).count).toBe(2);

@@ -142,9 +142,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
-    // "Sljedeći korak" is the first thing in the column, a card with the accent frame (prototype `.nx`), not inside Napredak.
+    // "Što sada" is the first thing in the column, a card with a neutral thin frame (no accent border), not inside Napredak.
     const card = rail.locator("[data-next-step]");
     await expect(card).toHaveCount(1);
+    // The progress dash under the chapter rows is gone.
+    await expect(rail.locator("[data-row-bar], [role=progressbar]")).toHaveCount(0);
     const cardBox = (await card.boundingBox())!;
     const outlineBox = (await rail.locator("nav .outline").boundingBox())!;
     expect(cardBox.y).toBeLessThan(outlineBox.y);

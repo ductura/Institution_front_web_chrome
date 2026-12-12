@@ -77,14 +77,13 @@ it("layout b: the chapter's details are one row right under the active chapter's
 });
 
 // ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a card says its words against the goal and draws a bar.
-it("layout c: a chapter card has its words line and a decorative bar", () => {
+it("layout c: a chapter card has its words line and no progress bar", () => {
   const host = twoChapters();
   act(() => root!.render(<LeftPanel layout="c" settings={null} onJump={() => undefined} />));
   const card = [...host.querySelectorAll<HTMLButtonElement>("button[data-chapter]")].find((b) => b.textContent?.includes("Prvo izmišljeno poglavlje"))!;
   expect(card.querySelector("small")?.textContent).toMatch(/riječi/u);
-  const bar = card.querySelector("[data-row-bar]");
-  expect(bar?.getAttribute("aria-hidden")).toBe("true");
-  expect(bar?.hasAttribute("role")).toBe(false);
+  expect(card.querySelector("[data-row-bar]")).toBeNull();
+  expect(host.querySelector("[data-row-bar], [role=progressbar]")).toBeNull();
 });
 
 it("layout c: the open chapter and each subchapter have their \"…\", which opens the chapter's actions beside it", () => {
