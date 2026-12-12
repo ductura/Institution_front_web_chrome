@@ -48,6 +48,9 @@ export default defineConfig({
     env: { INSTITUTION_SERVER_URL: institutionServer, OIDC_ISSUER: ISSUER },
     url: `http://127.0.0.1:${port}/aplikacija/`,
     reuseExistingServer: !ci,
+    // Locally the command builds the app first, which takes longer than the
+    // default 60 s; in CI it only starts the built app, so CI keeps 60 s.
+    timeout: ci ? 60_000 : 600_000,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
