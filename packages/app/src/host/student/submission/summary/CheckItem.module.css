@@ -55,6 +55,11 @@
 .body { display: grid; gap: 8px; padding: 0 14px 12px; min-width: 0; }
 .card .body { padding-left: 60px; }
 .body:empty { display: none; }
-.full { margin: 0; font: 400 13px/1.45 var(--ff-ui); color: var(--ink-2); text-align: left; }
+.full { margin: 0; font: 400 13px/1.45 var(--ff-ui); color: var(--ink-2); text-align: left; justify-self: stretch; overflow-wrap: anywhere; }
+.full.error { color: var(--color-error); }
+.tile:not([open]) .full {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
 @media (max-width: 420px) { .card .body { padding-left: 14px; } }
 @media print { .card, .tile { break-inside: avoid; } }

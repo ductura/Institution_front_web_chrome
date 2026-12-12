@@ -110,6 +110,8 @@ for (const width of [390, 1280]) {
       await student(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
+      // WEB-PREDAJA-SAZETO: the places are one card; its list opens under it.
+      await openWorkFolds(page, ["Mjesta za izvor"]);
       await expect(page.getByRole("link", { name: "Odlomak 1 ([izvor])" })).toBeVisible();
       await expect(page.getByRole("link", { name: "2. Izmišljena analiza, odlomak 1 ([?])" })).toBeVisible();
       // WEB-V17-FORMAT-CHECK: the form check is real now; the invented text is below the invented 100-word minimum.

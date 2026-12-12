@@ -34,13 +34,13 @@ export default function CheckItem({ check, variant, sentence, sentenceId, open, 
           <span aria-hidden={badge.words === undefined ? undefined : true}>{badge.mark}</span>
           {badge.words !== undefined && <span className="visually-hidden">{badge.words}</span>}
         </span>
-        {/* A tile says its sentence to a screen reader on the line, and to the eye once opened. */}
+        {/* A tile says its sentence to a screen reader on the line, and to the eye once opened: one element,
+            hidden to the eye while the tile is closed, so the sentence is never written twice. */}
         {/* S-08 R8: what could not be read is written in the error colour. */}
-        <span className={[variant === "card" ? styles.sentence : "visually-hidden", unread ? styles.error : ""].join(" ").trim()}
+        <span className={[variant === "card" ? styles.sentence : styles.full, unread ? styles.error : ""].join(" ").trim()}
           id={sentenceId}>{sentence}</span>
       </summary>
       <div className={styles.body}>
-        {variant === "tile" && <p className={styles.full} aria-hidden="true">{sentence}</p>}
         {children}
       </div>
     </details>

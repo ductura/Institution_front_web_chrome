@@ -266,11 +266,11 @@ export default function BeforeSubmitStep({
           </div>
         </div>
         {look.length > 0 && <section className={styles.group} aria-labelledby={`${hint}-look`}>
-          <h3 className={styles.groupTitle} id={`${hint}-look`}>{c.lookTitle}</h3>
+          <h2 className={styles.groupTitle} id={`${hint}-look`}>{c.lookTitle}</h2>
           <div className={styles.cards}>{look.map((check) => item(check, "card"))}</div>
         </section>}
         {fine.length > 0 && <section className={styles.group} aria-labelledby={`${hint}-ok`}>
-          <h3 className={styles.groupTitle} id={`${hint}-ok`}>{c.okTitle}</h3>
+          <h2 className={styles.groupTitle} id={`${hint}-ok`}>{c.okTitle}</h2>
           <div className={styles.tiles}>{fine.map((check) => item(check, "tile"))}</div>
         </section>}
         {choosing && (
