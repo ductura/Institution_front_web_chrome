@@ -154,6 +154,14 @@ export function suggestFor(sp: Speller, word: string): string[] {
   if (w !== input) offer(w, 0);
   for (const c of [capitalize(w), w.toUpperCase()]) offer(c, 0.1);
   for (const c of replacements(w, sp.aff.rep)) offer(c, Math.min(cost(c), 0.5));
+  // Two letters swapped across a gap (lorom -> rolom) count as one slip, not two substitutions.
+  for (let i = 0; i < w.length; i++) {
+    for (let j = i + 2; j < w.length; j++) {
+      if (w[i] === w[j]) continue;
+      const c = w.slice(0, i) + w[j] + w.slice(i + 1, j) + w[i] + w.slice(j + 1);
+      if (sp.accepts(c, ok)) offer(c, Math.min(cost(c), 0.9));
+    }
+  }
   const seen = new Set<string>();
   for (const c of edits(w, sp)) {
     if (seen.has(c)) continue;
