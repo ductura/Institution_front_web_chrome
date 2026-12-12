@@ -1,0 +1,174 @@
+// CI-BRZ-LOKALNO-E2E: scripts/e2e-povezano.mjs picks the app e2e specs of the
+// pages a branch touched. The selection is pure: changed files and the reach
+// of each (pages, layouts, specs) in, specs and screens tests out.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  entriesReaching,
+  estimate,
+  hubsOf,
+  literalsOf,
+  matchScore,
+  nearPages,
+  routeOf,
+  routesOfLiteral,
+  screenLines,
+  screensOf,
+  select,
+} from '../../scripts/e2e-povezano.mjs';
+
+const P = (r) => `packages/app/app/(host)/${r}page.tsx`;
+const pages = new Map(
+  [P(''), P('kontakt/'), P('nastavnik/rad/[id]/'), P('nastavnik/rad/novi/'), P('[...path]/')].map((p) => [p, routeOf(p)]),
+);
+const ROOT_LAYOUT = 'packages/app/app/layout.tsx';
+const SPEC_A = 'packages/app/e2e/kontakt.spec.ts';
+const SPEC_B = 'packages/app/e2e/rad.spec.ts';
+const SCREENS = 'packages/app/e2e/a11y/screens.spec.ts';
+const specs = new Map([
+  [SPEC_A, ['/kontakt']],
+  [SPEC_B, ['/nastavnik/rad/\u0000']],
+  [SCREENS, []],
+]);
+const screens = [
+  { name: 'Kontakt', path: '/aplikacija/kontakt' },
+  { name: 'Rad', path: '/aplikacija/nastavnik/rad/r-1' },
+];
+
+test('routeOf drops route groups and the file name', () => {
+  assert.deepEqual(routeOf(P('nastavnik/rad/[id]/')), ['nastavnik', 'rad', '[id]']);
+  assert.deepEqual(routeOf(P('')), []);
+});
+
+test('literalsOf keeps paths without base, query and hash; ${} is a placeholder', () => {
+  const l = literalsOf('goto("/aplikacija/kontakt?x=1"); goto(`/aplikacija/nastavnik/rad/${id}#a`); x("/"); y("nije")');
+  assert.deepEqual(l.sort(), ['/', '/kontakt', '/nastavnik/rad/\u0000'].sort());
+});
+
+test('a static route wins over a dynamic one, a dynamic one over a catch-all', () => {
+  assert.deepEqual(routesOfLiteral('/nastavnik/rad/novi', [...pages]), [P('nastavnik/rad/novi/')]);
+  assert.deepEqual(routesOfLiteral('/nastavnik/rad/r-7', [...pages]), [P('nastavnik/rad/[id]/')]);
+  assert.deepEqual(routesOfLiteral('/nema/takve', [...pages]), [P('[...path]/')]);
+  assert.equal(matchScore(['kontakt'], '/kontakt/visak'), null);
+});
+
+test('entriesReaching walks imports backwards to the entries', () => {
+  const edges = new Map([
+    [P('kontakt/'), ['a.ts']],
+    ['a.ts', ['b.ts']],
+    [SPEC_A, ['fixture.ts']],
+  ]);
+  const hit = entriesReaching(['b.ts', 'fixture.ts', 'samo.ts'], edges, (f) => f.endsWith('page.tsx') || f.endsWith('.spec.ts'));
+  assert.deepEqual(hit.get('b.ts'), [P('kontakt/')]);
+  assert.deepEqual(hit.get('fixture.ts'), [SPEC_A]);
+  assert.equal(hit.has('samo.ts'), false);
+});
+
+test('hubsOf finds the files more than half of the pages import', () => {
+  const pg = [P('a/'), P('b/'), P('c/')];
+  const edges = new Map([
+    [P('a/'), ['routes.ts', 'a.tsx']],
+    [P('b/'), ['routes.ts']],
+    [P('c/'), ['x.ts']],
+    ['routes.ts', ['texts.ts']],
+    ['x.ts', ['texts.ts']],
+  ]);
+  assert.deepEqual([...hubsOf(pg, edges)].sort(), ['routes.ts', 'texts.ts']);
+});
+
+test('entriesReaching stops at a hub; a change behind it alone stands for the root layout', () => {
+  const edges = new Map([
+    [P('kontakt/'), ['routes.ts', 'kontakt.tsx']],
+    [P('nastavnik/rad/[id]/'), ['routes.ts']],
+    ['routes.ts', ['texts.ts']],
+    ['kontakt.tsx', ['texts.ts']],
+  ]);
+  const isEntry = (f) => f.endsWith('page.tsx');
+  const hit = entriesReaching(['texts.ts', 'routes.ts'], edges, isEntry, (f) => f === 'routes.ts', ROOT_LAYOUT);
+  // texts.ts: its own page by kontakt.tsx, and the root layout for the way through the hub.
+  assert.deepEqual(hit.get('texts.ts').sort(), [P('kontakt/'), ROOT_LAYOUT].sort());
+  // The changed hub itself is walked through.
+  assert.deepEqual(hit.get('routes.ts').sort(), [P('kontakt/'), P('nastavnik/rad/[id]/')].sort());
+});
+
+test('a file of one page selects the specs and screens tests of that route only', () => {
+  const sel = select({ changed: ['kontakt.tsx'], reach: new Map([['kontakt.tsx', [P('kontakt/')]]]), pages, specs, screens });
+  assert.deepEqual(sel.specs, []);
+  assert.deepEqual(sel.byRoute, [SPEC_A]);
+  assert.deepEqual(sel.screens, ['Kontakt']);
+  assert.deepEqual(sel.every, []);
+});
+
+test('the specs of a page close to the change are in the first tier', () => {
+  const edges = new Map([
+    [P('kontakt/'), ['KontaktHost.tsx']],
+    ['KontaktHost.tsx', ['Form.tsx']],
+    ['Form.tsx', ['field.ts']],
+    ['field.ts', ['deep.ts']],
+  ]);
+  assert.deepEqual([...nearPages(['Form.tsx'], edges, [P('kontakt/')])], [P('kontakt/')]);
+  assert.deepEqual([...nearPages(['deep.ts'], edges, [P('kontakt/')])], []);
+  assert.deepEqual([...nearPages(['Form.tsx'], edges, [P('kontakt/')], new Set(['KontaktHost.tsx']))], []);
+  const reach = new Map([['Form.tsx', [P('kontakt/')]]]);
+  const sel = select({ changed: ['Form.tsx'], reach, pages, specs, screens, near: new Set([P('kontakt/')]) });
+  assert.deepEqual(sel.specs, [SPEC_A]);
+  assert.deepEqual(sel.byRoute, []);
+});
+
+test('a template literal path selects the dynamic route it opens', () => {
+  const sel = select({ changed: ['rad.tsx'], reach: new Map([['rad.tsx', [P('nastavnik/rad/[id]/')]]]), pages, specs, screens });
+  assert.deepEqual(sel.byRoute, [SPEC_B]);
+  assert.deepEqual(sel.screens, ['Rad']);
+});
+
+test('a file also in the root layout stays with its pages, and is reported as shared', () => {
+  const sel = select({ changed: ['t.ts'], reach: new Map([['t.ts', [ROOT_LAYOUT, P('kontakt/')]]]), pages, specs, screens });
+  assert.deepEqual(sel.every, []);
+  assert.deepEqual(sel.shared, ['t.ts']);
+  assert.deepEqual(sel.byRoute, [SPEC_A]);
+});
+
+test('the shell (root layout only), most pages or the build setup touch every page', () => {
+  const reach = new Map([
+    ['shell.ts', [ROOT_LAYOUT]],
+    ['ui.ts', [P(''), P('kontakt/'), P('nastavnik/rad/[id]/')]],
+  ]);
+  const sel = select({ changed: ['shell.ts', 'ui.ts', 'pnpm-lock.yaml'], reach, pages, specs, screens });
+  assert.deepEqual(sel.every, ['pnpm-lock.yaml', 'shell.ts', 'ui.ts']);
+});
+
+test('a changed spec is in the first tier, not again in the second; a file nothing reaches is listed, not run', () => {
+  const sel = select({ changed: [SPEC_B, 'docs/x.md', 'rad.tsx'], reach: new Map([['rad.tsx', [P('nastavnik/rad/[id]/')]]]), pages, specs, screens });
+  assert.deepEqual(sel.specs, [SPEC_B]);
+  assert.deepEqual(sel.byRoute, []);
+  assert.deepEqual(sel.loose, ['docs/x.md']);
+});
+
+test('a changed screens list runs every screens test', () => {
+  const sel = select({ changed: ['packages/app/e2e/a11y/screens.ts'], reach: new Map(), pages, specs, screens });
+  assert.equal(sel.screens, 'all');
+});
+
+test('screenLines lists the tests of the chosen screens and refuses a title Playwright would split', () => {
+  const titles = ['Kontakt: axe A/AA', 'Rad: axe A/AA'];
+  assert.deepEqual(screenLines(titles, ['Rad']), ['e2e/a11y/screens.spec.ts › Rad: axe A/AA']);
+  assert.throws(() => screenLines(['Rad: a > b'], ['Rad']), /cannot be listed/);
+  // Screen names hold ": " themselves: the whole name is the prefix, not the text up to the first ": ".
+  const named = ['nastavnik: Merlin: axe A/AA', 'nastavnik: Merlin dnevnik: axe A/AA', 'nastavnik: axe A/AA'];
+  assert.deepEqual(screenLines(named, ['nastavnik: Merlin']), ['e2e/a11y/screens.spec.ts › nastavnik: Merlin: axe A/AA']);
+  // A screen with no test is an error, not an empty run.
+  assert.throws(() => screenLines(named, ['student: nema']), /no screens test/);
+});
+
+test('screensOf reads name and path of screens.ts entries', () => {
+  const src = '{ name: "Kontakt", path: "/aplikacija/kontakt", role: "student" },\n{ name: "Rad", path: `/aplikacija/nastavnik/rad/${ID}` }';
+  assert.deepEqual(screensOf(src), [
+    { name: 'Kontakt', path: '/aplikacija/kontakt' },
+    { name: 'Rad', path: '/aplikacija/nastavnik/rad/${ID}' },
+  ]);
+});
+
+test('estimate uses the timing table, the median for unknown files and a share of the screens spec', () => {
+  const t = { 'e2e/a.spec.ts': 10000, 'e2e/b.spec.ts': 30000, 'e2e/a11y/screens.spec.ts': 100000 };
+  assert.equal(estimate(['e2e/a.spec.ts', 'e2e/novi.spec.ts'], 0.5, t), 10 + 30 + 50);
+});
