@@ -34,6 +34,8 @@ const MARK: Partial<Record<StudentMilestone["state"], RailIconName>> = { submitt
  */
 function Stage({ item, index, current, busy, onSubmit }: { item: StudentMilestone; index: number; current: boolean; busy: boolean; onSubmit: (id: string) => void }) {
   const [open, setOpen] = useState(false);
+  // Once opened, the files stay mounted while the panel is hidden: an upload under way keeps its answer and preview.
+  const [opened, setOpened] = useState(false);
   const when = (iso: string | null) => (iso === null || dueText(iso) === null ? null : protoDateTime(iso));
   const due = when(item.dueAt);
   const revisionDue = when(item.revisionDueAt);
@@ -58,7 +60,7 @@ function Stage({ item, index, current, busy, onSubmit }: { item: StudentMileston
         {item.state === "approved" && approved !== null ? <p className="visually-hidden">{`${t.approvedAt} ${approved}`}</p> : null}
       </div>
       <div className={css.actions}>
-        <button type="button" className={css.filesButton} aria-expanded={open} aria-controls={panel} title={t.files} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className={css.filesButton} aria-expanded={open} aria-controls={panel} title={t.files} onClick={() => { setOpened(true); setOpen((o) => !o); }}>
           <span className="visually-hidden">{`${t.files}: ${item.title}`}</span>
           <RailIcon name="files" />
         </button>
@@ -78,7 +80,7 @@ function Stage({ item, index, current, busy, onSubmit }: { item: StudentMileston
         </div>
       ) : null}
       <div id={panel} className={css.files} hidden={!open}>
-        {open ? <StageVersions milestoneId={item.id} stage={item.title} level={4} /> : null}
+        {opened ? <StageVersions milestoneId={item.id} stage={item.title} level={4} /> : null}
       </div>
     </li>
   );

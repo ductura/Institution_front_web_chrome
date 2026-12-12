@@ -123,7 +123,15 @@ describe("course stages under the work's card", () => {
     const first = rows[0]!.querySelector<HTMLButtonElement>("button[aria-controls]")!;
     act(() => first.click());
     expect(first.getAttribute("aria-expanded")).toBe("true");
-    expect(document.getElementById(first.getAttribute("aria-controls")!)!.hidden).toBe(false);
+    const panel = document.getElementById(first.getAttribute("aria-controls")!)!;
+    expect(panel.hidden).toBe(false);
+    const filled = panel.childElementCount;
+    expect(filled).toBeGreaterThan(0);
+    // Closed again, the files stay mounted (hidden), so an upload under way keeps its answer.
+    act(() => first.click());
+    expect(first.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.hidden).toBe(true);
+    expect(panel.childElementCount).toBe(filled);
   });
 
   it("axe (WCAG A and AA) finds nothing", async () => {
