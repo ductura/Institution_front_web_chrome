@@ -48,6 +48,26 @@ const forksOnly = [
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/work/review/export.dom.test.ts",
+  // These pass in a VM context on Node 26 but not on Node 22 (CI): they load
+  // the spell checker, whose hunspell-asm requires nanoid through the CommonJS
+  // shim packages/id-compat, and nanoid 6 is ES-only. In a VM context on
+  // Node 22 that fails with "SyntaxError: Cannot use import statement outside
+  // a module" at id-compat/index.js. A new test that imports the student
+  // editor page, its toolbar or spelling and fails like that belongs here.
+  "src/host/editor/footnote/sheet-schema.test.ts",
+  "src/host/editor/page-format/page-format-mount.test.ts",
+  "src/host/editor/reading-settings/reading-settings-mount.test.ts",
+  "src/host/editor/spelling/active-spelling.test.ts",
+  "src/host/editor/spelling/spelling-dictionary.test.ts",
+  "src/host/editor/spelling/spelling-host.test.ts",
+  "src/host/editor/toolbar/student-toolbar-ed31.test.ts",
+  "src/host/editor/toolbar/student-toolbar.test.ts",
+  "src/host/student/WorkEditorPage.bibliography.test.ts",
+  "src/host/student/WorkEditorPage.mount.test.ts",
+  "src/host/student/WorkEditorPage.noticeFirst.test.ts",
+  "src/host/student/WorkEditorPage.offline.test.ts",
+  "src/host/student/WorkEditorPage.practice.test.ts",
+  "src/host/student/WorkEditorPage.submitted.test.ts",
 ];
 
 // Unit tests of the host's pure parts; the pages run in e2e/ on next start.
