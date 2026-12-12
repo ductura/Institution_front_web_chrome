@@ -25,7 +25,11 @@ import type { ReplaySession } from "@/client/replay";
 import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
+  PARAGRAPH_SELECTOR,
 } from "./model";
+import { Help } from "./Help";
+import { Search } from "./SearchDialog";
+import { buildSearchIndex } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { originsAt } from "./sheet";
 import { Stage, Text } from "./Stage";
@@ -69,9 +73,10 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
+export function N09Player({ player, sessions = [], intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
   player: Player; sessions?: readonly ReplaySession[]; intro?: string; pasteAbove?: number | null;
-}) {
+  /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
+  onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
   const [n, setN] = useState(player.total);
   const [scoped, setScoped] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -87,6 +92,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const fromRef = useRef<HTMLElement | null>(null);
   // What a move made on the page with the window closed is said as; the open window says its own moves.
   const [said, setSaid] = useState("");
+  // REP-4: the search and the help are dialogs of their own over the window; one at a time.
+  const [dialog, setDialog] = useState<"search" | "help" | null>(null);
   useEffect(() => {
     if (!popOpen) return;
     setSaid("");
@@ -122,6 +129,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
   const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
+  const markList = useMemo(() => marks.map((mark) => mark.index), [marks]);
   const markAt = useMemo(() => new Set(marks.map((mark) => mark.index)), [marks]);
   const laneWords = useMemo(() => new Map(spans.map((s) => [s.number, sessionPieces(histories, gaps, s.first, s.last)] as const)), [spans, histories, gaps]);
   // Daniel 10. 12.: a large paste is set apart in the sessions' words; only its size, no word on it. "Large" is the
@@ -310,6 +318,13 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     if (to !== n) setSaid(m.sliderValue(to, player.total));
   };
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
+  // REP-4: the search reads the record up to its last step, the submission cut, and finds what was taken out as well.
+  const searchIndex = useMemo(() => buildSearchIndex(histories, player.total), [histories, player.total]);
+  // The control the search was opened from; the window opens from it when a result is chosen (the window's own opener is `fromRef`).
+  const searchFrom = useRef<HTMLElement | null>(null);
+  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => { setPlaying(false); searchFrom.current = from; setDialog("search"); };
+  const openHelp = () => { setPlaying(false); setDialog("help"); };
+  const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
   const seek = (to: number | null) => {
     setPlaying(false);
     setStoppedAt(null);
@@ -384,9 +399,25 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     if (line !== null && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { glide.current.aims.delete(line); return; }
     const act = keyAction(e.key, e.target as Element, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, shift: e.shiftKey });
     if (act === null) return;
+    // The keys that open a dialog or ask the page for something do not move the replay, so they do not open its window.
+    if (act === "search") { e.preventDefault(); openSearch(e.target as HTMLElement); return; }
+    if (act === "help") { e.preventDefault(); openHelp(); return; }
+    if (act === "bookmark" || act === "textOnly") {
+      const ask = act === "bookmark" ? onBookmark : onTextOnly;
+      if (ask !== undefined) { e.preventDefault(); ask(); }
+      return;
+    }
+    if (act === "paragraph") {
+      const id = (e.target as Element).closest<HTMLElement>(PARAGRAPH_SELECTOR)?.dataset.nodeId;
+      if (onParagraph !== undefined && id !== undefined) { e.preventDefault(); onParagraph(id); }
+      return;
+    }
     e.preventDefault();
     showPop(e.target as HTMLElement);
     if (act === "toggle") toggle();
+    else if (act === "restart") restart();
+    else if (act === "previousMark") seek(precedingStep(markList.filter((s) => steps.includes(s)), n));
+    else if (act === "nextMark") seek(followingStep(markList.filter((s) => steps.includes(s)), n));
     else if (act === "previous") seek(prev);
     else if (act === "next") seek(next);
     else if (act === "first") seek(steps[0] ?? null);
@@ -539,6 +570,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   );
   return (
     <div className={`${replayStyles.player} ${styles.video}`} onKeyDown={onKeyDown}>
+      {dialog === "search" && <Search index={searchIndex} ordinalOf={(id) => ordinalIn(finalNodes, id)} onJump={jumpFromSearch} onClose={() => setDialog(null)} />}
+      {dialog === "help" && <Help onClose={() => setDialog(null)} />}
       <div className={styles.head}>
         {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
       </div>
