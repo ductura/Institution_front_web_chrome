@@ -10,6 +10,7 @@
 // "cannot be read" state. Invented data only.
 import { type Page, expect, test } from "@playwright/test";
 
+import { openAllFolds } from "../fixtures/folds";
 import { otvori } from "../viz/otvori";
 import { axe, hiddenFocus, setTheme, settle } from "./check";
 import { SCREENS } from "./screens";
@@ -97,6 +98,13 @@ for (const screen of SCREENS) {
       await setTheme(page, "light");
       await axe(page, info, "light-1250");
     });
+    if (screen.path.includes("/predaja/")) {
+      // WEB-PREDAJA-SAZETO: the submission folds its checks and summary into lines; scan once more with all of them open.
+      await test.step("axe, light theme, 1250 px, every fold open", async () => {
+        await openAllFolds(page);
+        await axe(page, info, "light-1250-otvoreno");
+      });
+    }
     await test.step("from the tablet width up the focused skip link covers no control of the side bar (DIZ-PRESKOCI-DESK)", async () => {
       // Only screens in the shell, whose side bar holds the top left; the editor lays out its own workspace.
       const shell = page.locator("[data-mode]");
