@@ -1,7 +1,7 @@
 "use client";
 
 // The sheet of the replay: the writing as it stood at the change shown, in the editor's own page (moved out of ReplayPage, REP-1).
-import type { ReactNode, Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
@@ -19,13 +19,15 @@ import stageStyles from "./Stage.module.css";
 const t = messagesHr.replay;
 
 /** The scrolling region the sheet stands in; the page follows the writing inside it. */
-export function Stage({ stageRef, folio, children }: {
+export function Stage({ stageRef, folio, children, style }: {
   stageRef: Ref<HTMLDivElement>;
+  /** The text size (`--tz`) goes here, on the sheet's region only, so the panel's own text is not scaled (REP-5). */
+  style?: CSSProperties;
   /** The folio line above the sheet, "kind ── title"; shown only when the work's data is there. */
   folio?: { kind: string; title: string } | null; children: ReactNode;
 }) {
   return (
-    <div className={`${styles.stage} ${stageStyles.stage}`} ref={stageRef}>
+    <div className={`${styles.stage} ${stageStyles.stage}`} ref={stageRef} style={style}>
       <div className={styles.sheetCol}>
         {folio != null && (
           <p className={stageStyles.folio}>
@@ -40,7 +42,9 @@ export function Stage({ stageRef, folio, children }: {
     </div>
   );
 }
-export function Text({ nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false }: {
+export function Text({ nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false, onOpenParagraph, openHint }: {
+  /** A click or Enter on a paragraph opens its changes (REP-5); `openHint` says what that does, with the paragraph's number. */
+  onOpenParagraph?: (id: string) => void; openHint?: (id: string) => string;
   nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>;
   origins: ReadonlyMap<string, readonly Origin[] | null>; pasteNow: boolean; sources: readonly unknown[];
   /** Footnotes as on the editor's sheet: a raised number in the text and the note's words at the foot of the sheet. */
@@ -62,7 +66,9 @@ export function Text({ nodes, touched, edits, origins, pasteNow, sources, notesA
   // As in the replay prototype, no paragraph steps back; the touched one is marked for assistive technology only.
   const block = (node: DocumentNodeV3) => (
     <SheetBlock key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
-      focus={touched.has(node.id) ? "on" : "off"} {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />
+      focus={touched.has(node.id) ? "on" : "off"}
+      {...(onOpenParagraph === undefined ? {} : { onOpen: onOpenParagraph, ...(openHint === undefined ? {} : { openHint: openHint(node.id) }) })}
+      {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />
   );
   return (
     // The theme switch stands above the replay, not on the sheet (Daniel 10. 12.).

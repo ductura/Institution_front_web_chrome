@@ -191,6 +191,26 @@
   }
 }
 
+/* A narrow phone (390px): touch targets reach 44px and the deck keeps to one tidy block. */
+@media (max-width: 420px) {
+  .step,
+  .switch {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .chip {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .transport {
+    gap: 4px;
+  }
+}
+
 /* A phone held sideways: the deck is one row again, so the sheet keeps most of the short screen. */
 @media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
   .controls {

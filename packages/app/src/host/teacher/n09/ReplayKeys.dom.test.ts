@@ -43,7 +43,8 @@ describe("N09Player shortcuts", () => {
     const host = await mount();
     const total = Number(/od (\d+)/.exec(shown(host)!)![1]);
     expect(total).toBeGreaterThan(1);
-    const region = host.querySelector("[role=group]")!;
+    // A group that stays mounted while the sheet is redrawn (the footnotes group of the sheet comes and goes with the change shown).
+    const region = host.querySelector(`[role=group][aria-label="${m.transportLabel}"]`)!;
     press(region, "Home");
     expect(shown(host)).toBe(m.sliderValue(1, total));
     press(region, "ArrowRight");

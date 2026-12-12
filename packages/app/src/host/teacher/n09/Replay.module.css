@@ -824,14 +824,6 @@
   font-family: var(--rp-ui);
 }
 
-/* The first row is the player itself: play, the rail, where it is, how fast. */
-.barIn {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 14px 22px 4px;
-}
-
 .play {
   display: grid;
   flex: none;
@@ -869,143 +861,11 @@
   outline-offset: 2px;
 }
 
-/* The native slider stays the control; it is drawn as the prototype's rail, fill and knob, and the marks sit on the rail. */
-.track {
-  position: relative;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 44px;
-}
-
-.track input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 44px;
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  appearance: none;
-}
-
-/* The rail is the quiet line of the glass; what has been played is in the text's colour. */
-.track input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(to right, var(--ink-2) var(--pct), rgb(250 249 245 / 16%) var(--pct));
-}
-
-.track input::-moz-range-track {
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(to right, var(--ink-2) var(--pct), rgb(250 249 245 / 16%) var(--pct));
-}
-
-.track input::-webkit-slider-thumb {
-  width: 18px;
-  height: 18px;
-  margin-top: -6px;
-  border: 3px solid var(--rp-ground);
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow: 0 1px 4px rgb(0 0 0 / 50%);
-  appearance: none;
-}
-
-.track input::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: 3px solid var(--rp-ground);
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.track input:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* The overlay is inset by half the knob, so a mark at 0 % and 100 % sits where the knob does. */
 .overlay {
   position: absolute;
   inset: 0 9px;
   pointer-events: none;
-}
-
-/* The start of a session: a thin upright line across the rail. */
-.tick {
-  position: absolute;
-  top: 13px;
-  width: 2px;
-  height: 18px;
-  border-radius: 1px;
-  background: rgb(250 249 245 / 45%);
-  transform: translateX(-50%);
-}
-
-.markList {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Each mark is centred on the rail; every mark has the same size. */
-.markList li {
-  position: absolute;
-  top: 22px;
-  transform: translate(-50%, -50%);
-}
-
-.markPaste,
-.markDelete {
-  display: grid;
-  place-items: center;
-  width: max(24px, calc(var(--mk, 14px) + 6px));
-  height: max(24px, calc(var(--mk, 14px) + 6px));
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.markPaste::before,
-.markDelete::before {
-  content: "";
-  width: var(--mk, 14px);
-  height: var(--mk, 14px);
-  border: 2px solid var(--rp-ground);
-  border-radius: 50%;
-  background: var(--rp-paste-line);
-  box-sizing: border-box;
-}
-
-.markDelete::before {
-  border-radius: 3px;
-  background: var(--rp-del-mark);
-}
-
-.markPaste[aria-current]::before,
-.markDelete[aria-current]::before {
-  transform: scale(1.25);
-  border-color: var(--ink);
-}
-
-.markPaste:focus-visible,
-.markDelete:focus-visible {
-  outline: var(--focus-width) solid var(--accent);
-  outline-offset: 0;
-  border-radius: 4px;
-}
-
-.time {
-  min-width: 112px;
-  color: var(--ink-2);
-  font-size: calc(14px * var(--tz, 1));
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 /* The speed as the capsule's surface (DIZAJN-PRAVILA §0). */
@@ -1121,11 +981,6 @@
     font-size: 16px;
   }
 
-  .barIn {
-    gap: 10px;
-    padding: 10px 12px;
-  }
-
   .play {
     width: 46px;
     height: 46px;
@@ -1159,10 +1014,6 @@
   .keySample {
     font-size: 13.5px;
   }
-
-  .time {
-    min-width: 0;
-  }
 }
 
 /* ED-REPRODUKCIJA-VIDEO B: the sheet of the replay prototype (Daniel 10. 12.: exactly as the prototype). Each colour pair
@@ -1179,7 +1030,8 @@
    and 1.7 times the "Veći tekst" factor (--tz, text-size.css), paragraphs 0.9em apart, the chapter h2 and the subchapter h3
    of prototype-look.css, lists and quotes as there. */
 :global(.manuscript).sheet {
-  font-family: "Ductura Editor Serif", Georgia, serif;
+  /* REP-5: the replay's sheet is set in Literata, its titles in Newsreader (the editor's own typography is left as it is). */
+  font-family: var(--rp-book, "Ductura Literata", "Ductura Editor Serif", Georgia, serif);
   font-size: calc(16.5px * var(--tz, 1));
   line-height: 1.7;
 }
@@ -1192,6 +1044,7 @@
 
 :global(.manuscript).sheet h2 {
   margin: 1.7em 0 0.6em;
+  font-family: var(--rp-serif, "Ductura Display", Georgia, serif);
   font-size: calc(21px * var(--tz, 1));
   font-weight: 600;
   line-height: 1.25;
@@ -1200,6 +1053,7 @@
 :global(.manuscript).sheet h3,
 :global(.manuscript).sheet h4 {
   margin: 1.3em 0 0.5em;
+  font-family: var(--rp-serif, "Ductura Display", Georgia, serif);
   font-size: calc(17.5px * var(--tz, 1));
   font-weight: 600;
   font-style: italic;
@@ -1369,6 +1223,7 @@
 /* The window is the prototype's page: top bar, the stage with the sheet and "Tijek pisanja", the deck. The default frame is the
    dark "Grafit"; its colours are custom properties of the window only, so a light frame is a second set of values. */
 .pop {
+  color-scheme: dark;
   --rp-bg: #222321;
   --rp-bar: #252624;
   --rp-surface: #2b2c29;
@@ -1430,12 +1285,6 @@
   backdrop-filter: none;
   box-shadow: none;
   color: var(--rp-ink);
-}
-
-.pop .barIn {
-  width: min(100% - 2 * var(--rp-gutter), var(--rp-stage));
-  margin: 0 auto;
-  padding: 10px 0 0;
 }
 
 /* The strip under the rail: totals and the key. */
@@ -1608,7 +1457,6 @@
   color: var(--rp-mid);
   font-family: var(--rp-mono);
   font-size: 0.84rem;
-  color-scheme: dark;
 }
 
 .pop .speed:hover {
@@ -1629,13 +1477,13 @@
 }
 
 .pop .speed option {
-  background: rgb(36 36 34);
-  color: rgb(250 249 245);
+  background: var(--rp-surface);
+  color: var(--rp-ink);
 }
 
 .pop .speed option:checked {
-  background: var(--accent);
-  color: rgb(20 20 19);
+  background: var(--rp-accent);
+  color: var(--rp-playInk);
 }
 
 .legendCard {

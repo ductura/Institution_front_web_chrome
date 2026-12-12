@@ -10,6 +10,12 @@ import { fetchProcessSummary } from "@/client/process-summary";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
+import { displayMessages as dm } from "./display.messages.hr";
+import { changeKindOf, useReplayDisplay } from "./display";
+import { LookDialog } from "./Look";
+import { MobileRow } from "./MobileRow";
+import { ParagraphDialog } from "./ParagraphDialog";
+import display from "./Display.module.css";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
@@ -282,10 +288,33 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
   const closeRef = useRef<HTMLButtonElement>(null);
   const legendRef = useRef<HTMLButtonElement>(null);
   const [popEl, setPopEl] = useState<HTMLDivElement | null>(null);
+  // How the window is shown (REP-5): frame and text size are kept in this browser; the sheet's paper is the shared sheet theme.
+  const { frame, zoom, setFrame, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
+  const [lookOpen, setLookOpen] = useState(false);
+  const [paragraphId, setParagraphId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const lookFrom = useRef<HTMLElement | null>(null);
+  const paragraphFrom = useRef<HTMLElement | null>(null);
+  // The sheet follows the change shown until the reader scrolls it away by hand while it plays; "Prati promjenu" brings it back.
+  const [follow, setFollow] = useState(true);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  useEffect(() => { if (!playing) setFollow(true); }, [playing]);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage === null) return;
+    const manualScroll = () => { if (playingRef.current) setFollow(false); };
+    stage.addEventListener("wheel", manualScroll, { passive: true });
+    stage.addEventListener("touchmove", manualScroll, { passive: true });
+    return () => { stage.removeEventListener("wheel", manualScroll); stage.removeEventListener("touchmove", manualScroll); };
+  }, [nodes === null]);
+  // "Samo tekst" has no panel to open a drawer from.
+  useEffect(() => { if (textOnly) setDrawerOpen(false); }, [textOnly]);
   useEffect(() => {
     if (!popOpen) return;
     const stage = stageRef.current;
     if (stage === null) return;
+    if (!follow) return;
     const target = stage.querySelector<HTMLElement>(`.${styles.caret}`) ?? stage.querySelector<HTMLElement>('[data-focus="on"]');
     if (target === null) { if (n === 0) stage.scrollTop = 0; return; }
     const box = stage.getBoundingClientRect();
@@ -296,7 +325,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
     if (playing && at >= box.height * 0.65) { stage.scrollTop += at - box.height * 0.58; return; }
     const calm = playing || reducedMotion();
     stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: calm ? "auto" : "smooth" });
-  }, [popOpen, n, playing]);
+  }, [popOpen, n, playing, follow]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
@@ -429,14 +458,16 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
     // The keys that open a dialog or ask the page for something do not move the replay, so they do not open its window.
     if (act === "search") { e.preventDefault(); openSearch(e.target as HTMLElement); return; }
     if (act === "help") { e.preventDefault(); openHelp(); return; }
-    if (act === "bookmark" || act === "textOnly") {
-      const ask = act === "bookmark" ? onBookmark : onTextOnly;
-      if (ask !== undefined) { e.preventDefault(); ask(); }
+    // B marks the change on screen, F is "Samo tekst"; a caller may take either over.
+    if (act === "bookmark") {
+      if (onBookmark !== undefined) { e.preventDefault(); onBookmark(); }
+      else if (n > 0 && !held) { e.preventDefault(); bookmarks.toggle(n); }
       return;
     }
+    if (act === "textOnly") { e.preventDefault(); (onTextOnly ?? toggleTextOnly)(); return; }
     if (act === "paragraph") {
       const id = (e.target as Element).closest<HTMLElement>(PARAGRAPH_SELECTOR)?.dataset.nodeId;
-      if (onParagraph !== undefined && id !== undefined) { e.preventDefault(); onParagraph(id); }
+      if (id !== undefined) { e.preventDefault(); (onParagraph ?? openParagraph)(id); }
       return;
     }
     e.preventDefault();
@@ -456,19 +487,27 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
   const theme = useSheetTheme();
-  // "Samo tekst": a stub for now (hides the side panel); the other tools of the top bar are wired by later steps.
-  const [textOnly, setTextOnly] = useState(false);
-  const themeSwitch = (
-    <SegmentedControl slide label={sw.sheetTheme} value={theme}
-      options={[{ value: "dark", label: sw.sheetThemeDark }, { value: "light", label: sw.sheetThemeLight }]}
-      onChange={(v) => setSheetTheme(v === "light" ? "light" : "dark")} />
-  );
+  const dialogOpen = legendOpen || lookOpen || paragraphId !== null;
+  // A dialog gives the focus back to what opened it: "Aa" to its button, a paragraph to the paragraph.
+  const closeLook = () => { setLookOpen(false); lookFrom.current?.focus(); };
+  const closeParagraph = () => { setParagraphId(null); paragraphFrom.current?.focus(); };
+  // A click or Enter on a paragraph of the sheet: its changes (a plain function, so a key map can call it as well).
+  const openParagraph = (id: string) => {
+    paragraphFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setParagraphId(id);
+  };
+  const paragraphChanges = (id: string) => player.paragraphHistory(id).flatMap((e) =>
+    e.entry === "change" ? [{ index: e.index, removed: e.removed, inserted: e.inserted, pasted: pasted(e.source) }] : []);
+  // The phone's change row: what the shown change did, to which paragraph, with a short piece of the text before it.
+  const rowKind = change === null || held || parts[0] === undefined ? null : changeKindOf(parts[0].removed, parts[0].inserted, pasted(change.source));
+  const rowBefore = parts[0] === undefined ? "" : parts[0].removed !== "" ? parts[0].removed : parts[0].inserted;
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
   const keepFocusIn = (e: KeyboardEvent<HTMLElement>) => {
     const within = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, [tabindex]:not([tabindex='-1'])")]
       .filter((el) => !el.hasAttribute("disabled") && el.closest("[hidden]") === null);
-    // While the key is open, only the key's own controls take focus.
-    const scope = legendOpen ? within.filter((el) => el.closest("#rp-legend") !== null) : within;
+    // While a dialog is open (the key, "Aa", "Prati promjene"), only its own controls take focus.
+    const dialog = e.currentTarget.querySelector("[data-rp-dialog]");
+    const scope = dialog !== null ? within.filter((el) => dialog.contains(el)) : within;
     const first = scope[0];
     const last = scope[scope.length - 1];
     if (first === undefined || last === undefined) return;
@@ -628,30 +667,56 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
           {m.popOpen}
         </button>
       </section>
-      <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-text-only={textOnly ? "on" : undefined}
+      <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window=""
+        data-text-only={textOnly ? "on" : undefined} data-frame={frame}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
-          // While the key is open its keys are its own: Home, End and the arrows scroll it and never move the replay behind it.
-          if (legendOpen && e.key !== "Escape") { e.stopPropagation(); return; }
+          // While a dialog is open its keys are its own: Home, End and the arrows scroll it and never move the replay behind it.
+          if (dialogOpen && e.key !== "Escape") { e.stopPropagation(); return; }
+          const typing = (e.target as Element).closest("input, select, textarea") !== null;
+          // F, as the "Samo tekst" button: the sheet alone, and back. It is a plain function, so a key map can call it too.
+          if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.altKey && !e.metaKey && !typing) { e.preventDefault(); e.stopPropagation(); (onTextOnly ?? toggleTextOnly)(); return; }
           if (e.key !== "Escape") return;
-          // Escape closes the key first, and only then the window.
-          if (legendOpen) { setLegendOpen(false); legendRef.current?.focus(); } else closePop();
+          // Escape closes the dialog first, then the drawer, then "Samo tekst", and only then the window.
+          if (legendOpen) { setLegendOpen(false); legendRef.current?.focus(); }
+          else if (lookOpen) closeLook();
+          else if (paragraphId !== null) closeParagraph();
+          else if (drawerOpen) setDrawerOpen(false);
+          else if (textOnly) setTextOnly(false);
+          else closePop();
         }}>
-        <TopBar theme={themeSwitch} closeRef={closeRef} onClose={closePop} textOnly={textOnly}
-          onTextOnly={() => setTextOnly((v) => !v)} />
-      <div className={panelStyles.main}>
-      <Stage stageRef={stageRef}>
+        <TopBar closeRef={closeRef} onClose={closePop} textOnly={textOnly} onTextOnly={toggleTextOnly}
+          onSearch={() => openSearch()} onHelp={openHelp}
+          onLook={() => { lookFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setLookOpen(true); }} />
+      <div className={`${panelStyles.main} ${display.main}`}>
+      <div className={display.stageWrap}>
+      <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
           <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
             notesAtFoot
+            onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
             edits={n > 0 && !held && !peek ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
       </Stage>
-      <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
-        onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
-        current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
-        session={hereSession?.number ?? null}onlySession={only} playing={playing} ordinalAt={ordinalAt}
-        peek={peek} onPeek={(on) => setPeekAt(on ? n : null)} onJump={seek} onRepeat={repeatChange}
-        onJumpSession={jumpTo} onPlaySession={playSession} bookmarks={bookmarks} />
+      {popOpen && playing && !follow && (
+        <button type="button" className={display.follow} onClick={() => setFollow(true)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+          </svg>
+          {dm.follow}
+        </button>
+      )}
+      </div>
+      <MobileRow kind={rowKind} ordinal={shownOrdinal} before={rowBefore} onOpen={() => setDrawerOpen(true)} />
+      <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
+        <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+          onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
+          current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
+          session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
+          peek={peek} onPeek={(on) => setPeekAt(on ? n : null)} onJump={seek} onRepeat={repeatChange}
+          onJumpSession={jumpTo} onPlaySession={playSession} bookmarks={bookmarks} />
+        {drawerOpen && <button type="button" className={display.drawerClose} onClick={() => setDrawerOpen(false)}>{dm.drawerClose}</button>}
+      </div>
+      {drawerOpen && <div className={display.drawerVeil} onClick={() => setDrawerOpen(false)} />}
       </div>
       <Deck scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
@@ -678,7 +743,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
         </div>
         )} />        {legendOpen && popEl !== null && createPortal(
           <div className={styles.legendVeil} onClick={(e) => { if (e.target === e.currentTarget) { setLegendOpen(false); legendRef.current?.focus(); } }}>
-          <section id="rp-legend" role="dialog" aria-modal="true" className={styles.legendCard} aria-labelledby="rp-legend-title">
+          <section id="rp-legend" data-rp-dialog="" role="dialog" aria-modal="true" className={styles.legendCard} aria-labelledby="rp-legend-title">
             <div className={styles.legendHead}>
               <h2 id="rp-legend-title" className={styles.sideTitle}>{m.popLegend}</h2>
               {/* The key takes the focus when it opens, so the keyboard is not left behind the veil. */}
@@ -695,6 +760,16 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
             </dl>
           </section>
           </div>,
+          popEl,
+        )}
+        {lookOpen && popEl !== null && createPortal(
+          <LookDialog frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
+          popEl,
+        )}
+        {paragraphId !== null && popEl !== null && createPortal(
+          <ParagraphDialog ordinal={ordinal(paragraphId)} changes={paragraphChanges(paragraphId)} isScoped={scoped === paragraphId} narrowed={scoped !== null}
+            onOnly={() => { choose(paragraphId); closeParagraph(); }} onWhole={() => { choose(null); closeParagraph(); }}
+            onJump={(index) => { setScoped(paragraphId); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
           popEl,
         )}
       <p aria-live="polite" role="status" className={styles.status}>
