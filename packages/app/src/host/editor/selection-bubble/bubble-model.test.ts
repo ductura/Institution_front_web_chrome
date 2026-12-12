@@ -10,9 +10,14 @@ describe("bubbleActions", () => {
   it("offers the prototype's buttons in its order", () => {
     expect(bubbleActions(base)).toEqual(["comment", "cite", "toQuote", "toFootnote", "stash"]);
   });
-  it("stays hidden for a read-only work or under three characters", () => {
+  it("stays hidden for a read-only work or a selection of spaces alone", () => {
     expect(bubbleActions({ ...base, editable: false })).toBeNull();
-    expect(bubbleActions({ ...base, text: " ab  " })).toBeNull();
+    expect(bubbleActions({ ...base, text: "   " })).toBeNull();
+    expect(bubbleActions({ ...base, text: "" })).toBeNull();
+  });
+  it("shows for one or two letters (ED-ODABIR-KRATKI)", () => {
+    expect(bubbleActions({ ...base, text: "i" })).not.toBeNull();
+    expect(bubbleActions({ ...base, text: " na " })).not.toBeNull();
   });
   it("leaves out what would do nothing there", () => {
     expect(bubbleActions({ ...base, inQuote: true, footnote: false })).toEqual(["comment", "cite", "stash"]);
