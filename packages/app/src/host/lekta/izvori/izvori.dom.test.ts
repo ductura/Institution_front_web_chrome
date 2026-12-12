@@ -131,6 +131,26 @@ describe("Provjera s vlastitim izvorima", () => {
     root = null;
     expect(cancelled).toBe(2);
   });
+  it("stops a running comparison when the student chooses other files, and shows no old result", async () => {
+    let cancelled = 0;
+    let finish: (() => void) | null = null;
+    const door: Door = {
+      ...LEKTA,
+      analyze: (p, s) => new Promise((resolve) => { finish = () => { void LEKTA.analyze(p, s).then(resolve); }; }),
+      cancel: () => { cancelled += 1; return true; },
+    };
+    await mount(door);
+    await typeWork(`${SHARED} u svim četvrtima grada.`);
+    await choose("sources", [new File([SOURCE], "izvjestaj.md")]);
+    expect(cancelled).toBe(0);
+    await act(async () => { button("Usporedi s građom")!.click(); });
+    await vi.waitFor(() => expect(button("Prekini usporedbu")).toBeDefined());
+    await choose("sources", [new File([SOURCE], "drugi.md")]);
+    expect(cancelled).toBe(1);
+    await act(async () => { finish!(); await new Promise((r) => setTimeout(r, 50)); });
+    expect(host!.textContent).not.toContain("Rezultat usporedbe");
+    expect(button("Prekini usporedbu")).toBeUndefined();
+  });
 });
 
 describe("the page reaches no server and no storage", () => {

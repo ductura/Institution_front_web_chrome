@@ -86,7 +86,12 @@ export default function IzvoriPage({ title = t.title, toolsHref, door = LEKTA }:
   // A check still running when the page closes is stopped, so nothing keeps reading the files.
   useEffect(() => () => { run.current += 1; door.cancel(); }, [door]);
 
-  const changed = () => { run.current += 1; setState({ phase: "idle" }); };
+  // A new choice drops the shown result; a check still running on the old files is stopped, not left reading them.
+  const changed = () => {
+    run.current += 1;
+    if (state.phase === "running") door.cancel();
+    setState({ phase: "idle" });
+  };
   const start = async () => {
     const problem = problemOf({ file: workFile, text }, sources);
     if (problem !== null) { setState({ phase: "problem", problem }); return; }
