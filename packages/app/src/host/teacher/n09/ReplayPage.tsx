@@ -32,6 +32,8 @@ import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
 import { Rail } from "./Rail";
 import { Panel } from "./Panel";
+import { useBookmarks } from "./bookmarks";
+import type { ChangeGroup } from "./panel-model";
 import { PAUSE_PATH, PLAY_PATH } from "./icons";
 import panelStyles from "./Panel.module.css";
 import { markFacts } from "./summary";
@@ -95,6 +97,11 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     return () => { document.body.style.overflow = before; };
   }, [popOpen]);
 
+  // REP-3: the panel's own state: bookmarks, the "before" view of one change, and where a replayed change stops.
+  const bookmarks = useBookmarks();
+  const [peekAt, setPeekAt] = useState<number | null>(null);
+  const [repeatEnd, setRepeatEnd] = useState<number | null>(null);
+  const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
   const finalNodes = useMemo(() => replayBlocks(player.documentAt(player.total)) ?? [], [player]);
   const nodes = useMemo(() => replayBlocks(player.documentAt(n)), [player, n]);
   const priorNodes = useMemo(() => (n > 0 ? replayBlocks(player.documentAt(n - 1)) : null), [player, n]);
@@ -244,10 +251,11 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     const timer = setTimeout(() => {
       const to = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
       setN(to);
+      if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
       if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, playNext, speed, playSteps, n, pauseAtMarks, markAt]);
+  }, [playing, playNext, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
@@ -288,6 +296,23 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
 
   const ordinal = (id: string) => ordinalIn(nodes, id) ?? ordinalIn(priorNodes, id);
+  // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
+  const ordinalAt = (index: number, id: string) => ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentAt(index - 1)), id);
+  const peek = peekAt === n;
+  // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
+  const repeatChange = (g: ChangeGroup) => {
+    seek(g.first);
+    if (g.kind === "paste" || g.kind === "delete" || g.kind === "replace") {
+      setPeekAt(g.first);
+      setTimeout(() => setPeekAt((at) => (at === g.first ? null : at)), 1450);
+      return;
+    }
+    setOnly(null);
+    setScoped(null);
+    setN(precedingStep(wholeSteps, g.first) ?? 0);
+    setRepeatEnd(g.last);
+    setPlaying(true);
+  };
   const parts: ChangePart[] = touchedHistories.flatMap(({ id, history }) => {
     const entry = history.find((e) => e.entry === "change" && e.index === n);
     return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
@@ -312,6 +337,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
   const seek = (to: number | null) => {
     setPlaying(false);
+    setRepeatEnd(null);
     setStoppedAt(null);
     if (to === null) return;
     if (onlySpan !== null && (to < onlySpan.first || to > onlySpan.last)) setOnly(null);
@@ -582,13 +608,17 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
         </div>
       <div className={panelStyles.main}>
       <Stage stageRef={stageRef}>
-          <Text nodes={nodes} touched={new Set(n > 0 && !held ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
+          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
             notesAtFoot
-            pasteNow={n > 0 && !held && change !== null && pasted(change.source)}
-            edits={n > 0 && !held ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
+            pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
+            edits={n > 0 && !held && !peek ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
       </Stage>
       <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
-        onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }} />
+        onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
+        current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
+        session={hereSession?.number ?? null}onlySession={only} playing={playing} ordinalAt={ordinalAt}
+        peek={peek} onPeek={(on) => setPeekAt(on ? n : null)} onJump={seek} onRepeat={repeatChange}
+        onJumpSession={jumpTo} onPlaySession={playSession} bookmarks={bookmarks} />
       </div>
       <Deck scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
