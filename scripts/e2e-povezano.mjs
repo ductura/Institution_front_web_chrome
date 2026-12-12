@@ -32,8 +32,9 @@
 //   node scripts/e2e-povezano.mjs --do <ref>     # changes up to <ref> instead of HEAD and the working tree (with --popis: an old PR)
 //   node scripts/e2e-povezano.mjs --sve          # run the second tier too, whatever its time
 //   node scripts/e2e-povezano.mjs --granica 30   # time limit in minutes (default 20)
-// Local Playwright runs one worker and builds the app first (playwright.config.ts).
-import { execFileSync, spawnSync } from "node:child_process";
+// The tool builds the app and starts it as playwright.config.ts does locally;
+// Playwright reuses that server and runs one worker.
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -338,7 +339,41 @@ function screenTitles() {
   return titles;
 }
 
-function main(argv) {
+/**
+ * Builds the app and starts `next start` as packages/app/playwright.config.ts
+ * does locally (same port, same build env), so Playwright reuses the server
+ * (reuseExistingServer) instead of building inside its 60 s webServer timeout.
+ * Returns a stop function, or null when the build or the start failed.
+ */
+async function startApp() {
+  const cwd = join(ROOT, APP);
+  const config = readFileSync(join(cwd, "playwright.config.ts"), "utf8");
+  const issuer = /ISSUER = "([^"]+)"/.exec(readFileSync(join(cwd, "e2e/fixtures/issuer.ts"), "utf8"))?.[1];
+  const port = /const port = (\d+);/.exec(config)?.[1];
+  const server = /const institutionServer = "([^"]+)";/.exec(config)?.[1];
+  if (!issuer || !port || !server) { console.error("e2e-povezano: playwright.config.ts changed; cannot start the app as it does."); return null; }
+  const env = { ...process.env, INSTITUTION_SERVER_URL: server, OIDC_ISSUER: issuer };
+  const win = process.platform === "win32";
+  console.log("  building the app (pnpm run build)...");
+  if (spawnSync("pnpm", ["run", "build"], { cwd, env, stdio: "inherit", shell: win }).status !== 0) return null;
+  const child = spawn("pnpm", ["exec", "next", "start", "--hostname", "127.0.0.1", "-p", port], { cwd, env, stdio: "ignore", shell: win });
+  const stop = () => {
+    if (child.exitCode !== null) return;
+    if (win) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    else child.kill();
+  };
+  const url = `http://127.0.0.1:${port}/aplikacija/`;
+  for (let i = 0; i < 120; i++) {
+    try { if ((await fetch(url)).status < 500) return stop; } catch { /* not up yet */ }
+    if (child.exitCode !== null) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  console.error(`e2e-povezano: next start did not answer on ${url}.`);
+  stop();
+  return null;
+}
+
+async function main(argv) {
   const flag = (n) => argv.includes(n);
   const value = (n, d) => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] ? argv[i + 1] : d; };
   const base = value("--baza", "origin/main");
@@ -418,6 +453,8 @@ function main(argv) {
   const lines = [...run];
   if (allScreens) lines.push(SCREENS_SPEC);
   else if (sel.screens.length > 0) lines.push(...screenLines(screenTitles(), sel.screens));
+  const stop = await startApp();
+  if (!stop) return 1;
   const dir = mkdtempSync(join(tmpdir(), "e2e-povezano-"));
   try {
     const list = join(dir, "list.txt");
@@ -425,8 +462,9 @@ function main(argv) {
     const r = spawnSync("pnpm", ["exec", "playwright", "test", `--test-list=${list}`], { cwd: join(ROOT, APP), stdio: "inherit", shell: process.platform === "win32" });
     return r.status ?? 1;
   } finally {
+    stop();
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2)).then((code) => process.exit(code));
