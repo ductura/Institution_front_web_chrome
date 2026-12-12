@@ -86,7 +86,7 @@ function Numbers({ metrics }: { metrics: UsageMetrics }) {
         <SummaryList rows={[
           { id: "source", label: t.sourceLabel, value: t.source },
           { id: "asOf", label: t.asOfLabel, value: stampFormat.format(new Date(metrics.asOf)) },
-          { id: "window", label: t.windowLabel, value: t.window(dateFormat.format(dayTime(first)), dateFormat.format(dayTime(last))) },
+          { id: "period", label: t.periodLabel, value: t.period(dateFormat.format(dayTime(first)), dateFormat.format(dayTime(last))) },
           { id: "role", label: t.roleLabel, value: t.roleValue },
         ]} />
         <p>{t.rounding}</p>
