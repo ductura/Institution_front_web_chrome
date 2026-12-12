@@ -51,6 +51,7 @@ export const summaryText = {
     origin: "Izvor nije opažen.",
     place: "Prikaži mjesto u radu",
     none: "Nema lijepljenja iznad praga.",
+    count: "Iznad praga: {n}",
     meta: "Popisano je svako lijepljenje dulje od {n} znakova (prag P-02, postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja i bez udjela u radu.",
   },
   assistant: {
@@ -67,6 +68,7 @@ export const summaryText = {
     item: "Od verzije {from} do verzije {to}.",
     why: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
     none: "Zapis nema praznina.",
+    count: "Praznina: {n}",
     noteHint: "Uz prazninu možete dodati napomenu. Nastavnik je vidi uz sažetak.",
   },
   declaration: {
@@ -162,6 +164,9 @@ export const checksText = {
   placeholdersUnknown: "Popis mjesta trenutačno nije moguće učitati. Mjesta za izvor ne zaustavlja predaju.",
   placeIn: "{heading}, odlomak {n}",
   placeAlone: "Odlomak {n}",
+  // WEB-PREDAJA-SAZETO: the folded line's state when the list has items.
+  placesCount: "Otvorenih mjesta: {n}",
+  pastedCount: "Iznad praga: {n}",
   placeMeta: "Poveznica otvara radni prostor; mjesto potražite po oznaci u zagradi.",
   pasted: "Zalijepljeno (izvor nije opažen)",
   pastedNone: "Nema lijepljenja iznad praga.",

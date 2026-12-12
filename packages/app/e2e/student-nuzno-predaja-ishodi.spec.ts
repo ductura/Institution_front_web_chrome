@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 
 import { axe, setTheme } from "./a11y/check";
+import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -114,7 +115,11 @@ for (const width of [390, 1280]) {
       // WEB-V17-FORMAT-CHECK: the form check is real now; the invented text is below the invented 100-word minimum.
       await expect(page.getByText(/Broj riječi: odstupa\. \d+ riječi, najmanje 100\./)).toBeVisible();
       await expect(page.getByText("Savjetodavno: provjera oblika ne zaustavlja predaju.")).toBeVisible();
+      // WEB-PREDAJA-SAZETO: the pastes are one line with their count; the list and its note open under it.
+      await expect(page.locator("summary").filter({ hasText: "Zalijepljeno (izvor nije opažen)" })).toContainText(/Iznad praga: \d+|Nema lijepljenja iznad praga\./);
+      await openWorkFolds(page, ["Zalijepljeno (izvor nije opažen)"]);
       await expect(page.getByText(/Možete dodati oznaku podrijetla\. Nije obavezno\./)).toBeVisible();
+      await openAllFolds(page);
       await axe(page, info, `pregled-popisi-${width}-${theme}`);
       const next = page.getByRole("button", { name: "Dalje", exact: true });
       await expect(next).not.toHaveAttribute("aria-disabled", "true");

@@ -1,0 +1,27 @@
+/* WEB-PREDAJA-SAZETO: one line per section, the state on the right, the details folded under it. */
+.fold { border-top: 1px solid var(--rule-2); min-width: 0; }
+.line {
+  display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap;
+  min-height: 44px; padding: 6px 0; min-width: 0;
+}
+/* The chevron never drops to a line of its own: the title and the state wrap inside the row instead. */
+summary.line { cursor: pointer; list-style: none; padding: 6px 0; flex-wrap: nowrap; }
+summary.line::-webkit-details-marker { display: none; }
+/* The fold's sign: a small chevron after the state, turned down when open. */
+summary.line::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 2px;
+  border-right: 1.5px solid var(--ink-3); border-bottom: 1.5px solid var(--ink-3);
+  transform: rotate(-45deg); transition: transform 120ms ease;
+}
+details[open] > summary.line::after { transform: rotate(45deg); }
+summary.line:focus-visible { outline: var(--focus-width, 2px) solid var(--focus-ring, currentColor); outline-offset: var(--focus-offset, 2px); border-radius: 4px; }
+.title { font: 600 13.5px/1.4 var(--ff-ui); letter-spacing: 0; margin: 0; flex: 1 1 12ch; min-width: 0; overflow-wrap: anywhere; }
+.state { flex: 0 1 auto; margin-left: auto; text-align: right; color: var(--ink-2); font: 400 13.5px/1.4 var(--ff-ui); min-width: 0; overflow-wrap: anywhere; }
+.body { display: grid; gap: 6px; padding: 0 0 10px; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { summary.line::after { transition: none; } }
+/* A printed page shows every section whole. */
+@media print {
+  .fold details > :not(summary) { display: block; }
+  .fold details::details-content { content-visibility: visible; display: contents; }
+  summary.line::after { display: none; }
+}

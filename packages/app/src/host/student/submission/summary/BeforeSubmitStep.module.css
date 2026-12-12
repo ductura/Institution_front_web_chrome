@@ -2,3 +2,7 @@
 .error {
   color: var(--color-error);
 }
+/* WEB-PREDAJA-SAZETO: on the state of a folded line the error colour wins over the line's grey. */
+span.error {
+  color: var(--color-error);
+}

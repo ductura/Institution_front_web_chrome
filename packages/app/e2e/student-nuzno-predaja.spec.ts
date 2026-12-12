@@ -4,6 +4,7 @@
 // contract's vectors, with the declaration, the withdrawal and the mentor's proof requests answered
 // per test. Every person, course, text and identifier is invented.
 import { axe, setTheme } from "./a11y/check";
+import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -150,7 +151,10 @@ for (const [name, declaration, words, missing] of [
     await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
     await expect(page.getByText(words, { exact: true })).toBeVisible();
     await expect(page.getByText(missing, { exact: true })).toBeVisible();
+    // WEB-PREDAJA-SAZETO: the note is folded under the line that says what is missing (open while something is).
+    await openWorkFolds(page, [missing]);
     await expect(page.getByText("Mjesta za izvor, lijepljenja i pravila oblika ne zaustavljaju predaju.")).toBeVisible();
+    await openAllFolds(page);
     await axe(page, info, `pregled-${name}`);
 
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);

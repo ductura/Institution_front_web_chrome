@@ -25,6 +25,7 @@ import StepLink from "../steps/StepLink";
 import { stepsText } from "../steps/messages.hr";
 import { checksText as c } from "./messages.hr";
 import styles from "./BeforeSubmitStep.module.css";
+import Fold from "./Fold";
 import SummaryPanel from "./SummaryPanel";
 import { opensSending, serverGate, useDeclarationGate, type GateRead } from "./declaration-gate";
 import { conversationsLine, serverAttachedCount, type AttachedCount, type AttachedCountRead } from "../declaration/attached-count";
@@ -180,15 +181,18 @@ export default function BeforeSubmitStep({
         {/* S-08 R8: the frame in the error colour, with no link under it. */}
         {stage.kind === "unavailable" && <LoadAlert body={c.unavailable} />}
         {!online && <p className="note" role="status" id="sb-off">{c.offline}</p>}
-        <StepSection label={c.missingTitle}>
-          <span>{gate.kind === "loading" ? c.declarationChecking : missing.count === 0 ? c.missingNothing : missing.items.map((item) => item.text).join(" ")}</span>
+        {/* WEB-PREDAJA-SAZETO: one line per check, the details folded; what asks for action stays open. */}
+        <Fold title={c.missingTitle} open={gate.kind !== "loading" && missing.count > 0}
+          state={gate.kind === "loading" ? c.declarationChecking : missing.count === 0 ? c.missingNothing : missing.items.map((item) => item.text).join(" ")}>
           <span className="meta">{c.missingMeta}</span>
-        </StepSection>
-        <StepSection label={c.declaration}>
-          <span id={declarationId}>{declarationText}</span>
-          {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
-          {gate.kind === "unavailable" && <Button tone="secondary" onClick={readGate}>{c.declarationRetry}</Button>}
-        </StepSection>
+        </Fold>
+        <Fold title={c.declaration} state={declarationText} stateId={declarationId}
+          open={declareLabel !== null || gate.kind === "unavailable"}>
+          {(declareLabel !== null || gate.kind === "unavailable") && <>
+            {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
+            {gate.kind === "unavailable" && <Button tone="secondary" onClick={readGate}>{c.declarationRetry}</Button>}
+          </>}
+        </Fold>
         {choosing && (
           <StepSection label={submitText.newer.title}>
             <span>{submitText.newer.text}</span>
@@ -201,25 +205,27 @@ export default function BeforeSubmitStep({
             <span className="meta">{c.newerMeta}</span>
           </StepSection>
         )}
-        <StepSection label={c.conversations}><span>{conversationsLine(attached)}</span></StepSection>
-        <StepSection label={c.placeholders}>
-          {places === "loading" ? <span>{c.placesLoading}</span>
-            : places === null ? <span>{c.placeholdersUnknown}</span>
-            : places.length === 0 ? <span>{c.placeholdersNone}</span>
-            : <>
-              <StepPlaces>{places.map((place, i) => <li key={`${place.where}-${i}`}><a href={workHref}>{`${place.where} (${place.mark})`}</a></li>)}</StepPlaces>
-              <span className="meta">{c.placeMeta}</span>
-            </>}
-        </StepSection>
-        <StepSection label={c.pasted}>
-          {summary.kind === "loading" ? <span>{c.pastedLoading}</span>
-            : pastes === null ? <span className={styles.error}>{c.pastedUnknown}</span>
-            : <>
-              {pastes.listed.length === 0 ? <span>{c.pastedNone}</span>
-                : <StepPlaces>{pastes.listed.map((paste, i) => <li key={`${paste.at.from}-${i}`}><a href={workHref}>{pasteWhen(paste.at)}</a></li>)}</StepPlaces>}
-              <span className="meta">{c.pastedMeta.replace("{n}", String(pastes.threshold)).replace("{smaller}", String(pastes.smaller))}</span>
-            </>}
-        </StepSection>
+        <Fold title={c.conversations} state={conversationsLine(attached)} />
+        <Fold title={c.placeholders} open={places !== "loading" && places !== null && places.length > 0}
+          state={places === "loading" ? c.placesLoading
+            : places === null ? c.placeholdersUnknown
+            : places.length === 0 ? c.placeholdersNone
+            : c.placesCount.replace("{n}", String(places.length))}>
+          {places !== "loading" && places !== null && places.length > 0 && <>
+            <StepPlaces>{places.map((place, i) => <li key={`${place.where}-${i}`}><a href={workHref}>{`${place.where} (${place.mark})`}</a></li>)}</StepPlaces>
+            <span className="meta">{c.placeMeta}</span>
+          </>}
+        </Fold>
+        <Fold title={c.pasted} stateClass={summary.kind !== "loading" && pastes === null ? styles.error : undefined}
+          state={summary.kind === "loading" ? c.pastedLoading
+            : pastes === null ? c.pastedUnknown
+            : pastes.listed.length === 0 ? c.pastedNone
+            : c.pastedCount.replace("{n}", String(pastes.listed.length))}>
+          {summary.kind !== "loading" && pastes !== null && <>
+            {pastes.listed.length > 0 && <StepPlaces>{pastes.listed.map((paste, i) => <li key={`${paste.at.from}-${i}`}><a href={workHref}>{pasteWhen(paste.at)}</a></li>)}</StepPlaces>}
+            <span className="meta">{c.pastedMeta.replace("{n}", String(pastes.threshold)).replace("{smaller}", String(pastes.smaller))}</span>
+          </>}
+        </Fold>
         <FormatCheck assignmentId={assignmentId} readWork={PORTS.readWork} />
         {/* WEB-V14-SHEET-SUBMIT: a spreadsheet work shows its kind and counts; any other work shows nothing here. */}
         <SheetSummary assignmentId={assignmentId} onSignIn={() => signIn.current()} />
