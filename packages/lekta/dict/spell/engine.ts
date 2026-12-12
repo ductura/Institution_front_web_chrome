@@ -68,12 +68,18 @@ export class Speller implements SpellEngine {
   constructor(affText: string, dicText: string) {
     this.aff = parseAff(affText);
     parseDic(dicText, this.aff, this.roots);
-    for (const [word, list] of this.roots) this.indexFolded(word, list);
+    for (const [word, list] of this.roots) this.indexFolded(word, list, true);
   }
 
-  private indexFolded(word: string, list: readonly Flags[]): void {
+  private indexFolded(word: string, list: readonly Flags[], first: boolean): void {
     const lower = word.toLowerCase();
     if (lower === word) return;
+    // Observed oracle behaviour: for a root written in capitals only its first entry counts
+    // when the input is folded (UNICEF/397 gives UNICEF-A, UNICEF/402 does not give UNICEF-OVA).
+    if (capType(word) === "all") {
+      if (!first) return;
+      list = list.slice(0, 1);
+    }
     const have = this.folded.get(lower);
     if (have) have.push(...list);
     else this.folded.set(lower, [...list]);
@@ -86,7 +92,7 @@ export class Speller implements SpellEngine {
     const list = this.roots.get(w);
     if (list) list.push(flags);
     else this.roots.set(w, [flags]);
-    this.indexFolded(w, [flags]);
+    this.indexFolded(w, [flags], !list);
   }
 
   /** True when some root accepted by `ok` produces `word` (as is, or through affixes). */

@@ -9,6 +9,8 @@ import { type Speller, MAX_WORD_LENGTH, capType, capitalize } from "./engine.ts"
 
 export const MAX_SUGGESTIONS = 15;
 const ROOT_SHORTLIST = 250;
+/** How many far-off forms are kept for words that have no closer candidate. */
+const SPARE = 5;
 
 /** Letters that writers commonly confuse in Croatian (diacritics typed without marks). */
 const CLOSE: Record<string, string> = { c: "čć", č: "cć", ć: "cč", s: "š", š: "s", z: "ž", ž: "z", d: "đ", đ: "d" };
@@ -189,22 +191,34 @@ export function suggestFor(sp: Speller, word: string): string[] {
   scored.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
   scored.length = Math.min(scored.length, ROOT_SHORTLIST);
   const limit = Math.max(2, lw / 3);
+  // Nearest forms beyond the limit, offered only when nothing closer was found.
+  const spare: [number, string][] = [];
   for (const [, id] of scored) {
     const root = index.roots[id];
     for (const flags of sp.roots.get(root) ?? []) {
       if (!ok(flags)) continue;
       for (const form of sp.expand(root, flags)) {
         const d = distance(w, form.toLowerCase(), keys);
-        if (d <= limit && !found.has(form)) offer(form, d + 0.05);
+        if (d <= limit) {
+          if (!found.has(form)) offer(form, d + 0.05);
+        } else if (spare.length < SPARE || d < spare[spare.length - 1][0]) {
+          spare.push([d, form]);
+          spare.sort((x, y) => x[0] - y[0]);
+          spare.length = Math.min(spare.length, SPARE);
+        }
       }
     }
   }
 
+  if (found.size === 0) for (const [d, form] of spare) offer(form, d + 0.05);
   const ranked = [...found].sort((a, b) => a[1] - b[1]).map(([c]) => c);
   const out: string[] = [];
   for (const c of ranked) {
     const shaped = fixed.has(c) ? c : t === "all" ? c.toUpperCase() : t === "init" || t === "mixedInit" ? capitalize(c) : c;
-    if (shaped !== input && !out.includes(shaped)) out.push(shaped);
+    if (shaped === input || out.includes(shaped)) continue;
+    // Re-casing can leave a word the checker rejects (KEEPCASE, capitals-only roots): drop it.
+    if (shaped !== c && !shaped.split(" ").every((part) => sp.check(part, ok))) continue;
+    out.push(shaped);
     if (out.length >= MAX_SUGGESTIONS) break;
   }
   return out;
