@@ -28,7 +28,10 @@ export function fieldsFor(type: SourceType): readonly (keyof CitationInput)[] {
 }
 
 /** A citation is composed once there is a title, and an author unless the source has none by nature (a regulation, a web page). */
-export function composeCitation(input: CitationInput, style: OfferedStyle): CitationResult | null {
+export function composeCitation(given: CitationInput, style: OfferedStyle): CitationResult | null {
+  // Only the fields of the chosen source type count: a value typed for another type (hidden since the type changed) must not leak into the citation.
+  const shown = new Set<string>(fieldsFor(given.type));
+  const input = Object.fromEntries(Object.entries(given).filter(([key]) => key === "type" || shown.has(key))) as CitationInput;
   const filled = (v: string | undefined) => (v ?? "").trim() !== "";
   const authorless = input.type === "propis" || input.type === "mrezni";
   if (!filled(input.title) || (!authorless && !filled(input.authors))) return null;

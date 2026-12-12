@@ -110,4 +110,10 @@ describe("counter", () => {
     expect(countText("a".repeat(1800)).kartice).toBe(1);
     expect(countText("")).toMatchObject({ words: 0, kartice: 0 });
   });
+
+  it("ignores a value typed for another source type once the type is changed", () => {
+    const result = composeCitation({ type: "propis", title: "Izmišljeni zakon", authors: "Izmišljeni, Ivo", container: "Izmišljeni list", year: "2020" }, "autor-godina")!;
+    expect(result.citation).not.toContain("Ivo");
+    expect(result.inText).not.toContain("Ivo");
+  });
 });

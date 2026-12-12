@@ -4,7 +4,6 @@
 import { HOW_IT_WORKS_HREF, homeHref, navFor, type NavBar, type ShellRole } from "../../../src/components/shell/nav.ts";
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
-import { alatiMessages } from "./host/lekta/alati/messages.hr.ts";
 import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
 import { interviewMessages } from "./host/teacher/interview/messages.hr.ts";
@@ -277,8 +276,6 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-USTANOVA: which institutions and studies Lekta has a profile for; reached from the overview's settings links.
   { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
-  // WEB-LEKTA-ALATI: Lekta's tools of the reading (citation, bibliography, title page, statement, counter), for the student.
-  { path: "/student/lektini-alati", label: alatiMessages.title, kind: "pending", roles: ["student"] },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },
