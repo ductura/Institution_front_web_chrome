@@ -325,7 +325,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} course={course} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
-    <EditorPanelLayout title={title} aboveTitle={hostSections?.sheetTop?.(ctx)} headerNote={headerNote} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
+    <EditorPanelLayout title={title} aboveTitle={hostSections?.sheetTop?.(ctx)} headerNote={headerNote} focusInTools={Boolean(toolbar)} toolsInHeader={Boolean(toolbar && topBar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
       header={<>
         <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
           if (!editor || editor.isDestroyed || !editor.isEditable) return;

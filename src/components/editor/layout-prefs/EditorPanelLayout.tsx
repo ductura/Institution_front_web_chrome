@@ -8,6 +8,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
+import { TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings,
 } from "../layout/layout-settings";
@@ -35,6 +36,8 @@ export type EditorPanelLayoutProps = {
   headerNote?: ReactNode;
   tools: ReactNode;
   focusInTools?: boolean;
+  /** ED-TRAKA-GORE: the header is the workspace's top bar, which puts the tools in its middle (no row of their own). */
+  toolsInHeader?: boolean;
   status: ReactNode;
   title: string;
   /** ED-CIJELI (prototype `#toc` before the document's level-1 title): what stands on the sheet above the work's title. */
@@ -45,7 +48,7 @@ export type EditorPanelLayoutProps = {
   renderWork?: (closeDrawer: () => void) => ReactNode;
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
   const theme = useSheetTheme();
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
@@ -227,8 +230,15 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
+  const toolRow = <>
+    {tools}
+    {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
+      onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
+  </>;
+  // ED-TRAKA-GORE: the student's tools live in the top bar's middle; the bar (WorkspaceTopBar) puts them there.
+  const merged = toolsInHeader && tools != null;
   return <EditorShellFrame className={styles.workspace} focus={focus} style={vars}
-    header={<>
+    header={<TopBarCenterSlot.Provider value={merged ? <div className={shell.tools} data-editor-chrome="" data-in-bar="">{toolRow}</div> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
       <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
@@ -243,11 +253,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
         <SideIcon side="right" open={rightOpen} />
       </Button>
-    </>} headerNote={headerNote} tools={<>
-      {tools}
-      {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
-        onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
-    </>} status={status}
+    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? undefined : toolRow} status={status}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}

@@ -17,6 +17,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
@@ -386,6 +387,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   openHelp?: (view: EditorHelpView) => void;
   openCommands?: () => void;
 }) {
+  // ED-TRAKA-GORE: inside the one top bar, Fokus stands beside "Predaja rada", not among the tools.
+  const inBar = useContext(TopBarCenterSlot) !== null;
   const editor = useLocalEditor();
   const state = useEditorSnapshot(editor);
   const theme = useSheetTheme();
@@ -801,8 +804,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
-      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
-        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
+      {!inBar && <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
+        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>}
       {trailingTools}
     </>
   );

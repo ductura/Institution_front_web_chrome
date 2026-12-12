@@ -25,6 +25,12 @@
 }
 /* The glass sheen stays under the shadow. */
 @keyframes barLift { from { box-shadow: var(--glass-sheen); } to { box-shadow: var(--glass-sheen), 0 6px 14px -10px rgb(0 0 0 / .45); } }
+/* ED-TRAKA-GORE: one top bar. With the tools in it, .top grows when the bar takes a second row, and the tools have no
+   glass, border or row of their own; the side toggles stay on the first row. */
+.top:has([data-one-bar]) { height: auto; min-height: 48px; }
+.top:has([data-one-bar]) > header { flex: 1; min-width: 0; align-self: stretch; }
+.top .tools[data-in-bar] { flex: 1; min-height: 44px; padding: 0; background: none; border: 0; box-shadow: none; animation: none; z-index: auto; isolation: auto; }
+.top.top:has([data-one-bar]) > button[data-side-toggle] { inset-block-start: 24px; }
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;

@@ -109,6 +109,35 @@
   .count { display: none; } .countN { display: inline-block; }
 }
 @media (max-width: 480px) { .bar { gap: 4px; } .slot.slot.slot [role="group"] > :is(button, a) { padding: 0 7px; } .mark { font-size: 15px; } .btn { padding: 0 9px; } .count, .countN { margin-left: 4px; } }
+/* ED-TRAKA-GORE (Daniel 12. 12.): one calm top bar. The mark and the title with the whole deadline under it on the left,
+   the editing tools in the middle (they fold into "Više" by the middle's width), Fokus and "Predaja rada" on the right.
+   Where the middle has no room for the formatting tools, they take a second row of the same bar. */
+.bar.one { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content; grid-template-areas: "lead center group"; grid-auto-rows: minmax(48px, auto); align-items: center; gap: 0 16px; }
+.one > .lead { grid-area: lead; min-width: 0; }
+.one > .group { grid-area: group; }
+.center { grid-area: center; min-width: 0; display: flex; align-items: center; }
+.named { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.3; }
+.one .title { max-width: 26ch; font-size: 15px; text-align: left; }
+.one .meta { font-family: var(--ff-ui); font-size: 12px; }
+/* The deadline near (under 24 hours) or past: said in words and in the colour of a warning; never only by colour. */
+.dueLine[data-due="soon"], .dueLine[data-due="soon"] .due { color: var(--warn); }
+.dueLine[data-due="passed"], .dueLine[data-due="passed"] .due { color: var(--error); }
+.focusBtn { flex: none; }
+@media (max-width: 1050px) {
+  .bar.one { display: grid; grid-template-columns: minmax(0, 1fr) max-content; grid-template-areas: "lead group" "center center"; }
+  .one .meta { display: block; }
+  .one .opt { display: inline-flex; }
+  .one .title { max-width: none; }
+}
+/* 400 px: the mark, the title and the buttons on the first row, the whole deadline on the second, the tools on the third. */
+@media (max-width: 640px) {
+  .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "mark title group" "due due due" "center center center"; grid-auto-rows: auto; column-gap: 8px; }
+  .one > .lead, .one .named { display: contents; }
+  .one .mark { grid-area: mark; }
+  .one .title { grid-area: title; display: block; }
+  .one .dueLine { grid-area: due; padding-block-end: 4px; white-space: normal; }
+  .one > .group { min-height: 48px; }
+}
 /* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
 .panelSubmit { display: flex; align-items: center; padding: 8px 0; }
 .panelSubmit .wide { display: inline; }

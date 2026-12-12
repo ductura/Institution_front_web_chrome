@@ -17,6 +17,16 @@ export function workKindLabel(workType: string | undefined): string | undefined 
  * does not give, or does not name, is left out, and so is a deadline that cannot be read:
  * the raw value is never shown. The extended deadline, when there is one, is the one shown.
  */
+/** ED-TRAKA-GORE: the course and the kind only ("Uvod u znanstveno pisanje, Esej"); the deadline stands on its own line. */
+export function workspaceContext(read: Extract<EditorWorkRead, { kind: "ready" }>): string {
+  return [read.course, workKindLabel(read.workType)].filter((part): part is string => part !== undefined && part !== "").join(", ");
+}
+
+/** ED-TRAKA-GORE: the deadline the bar shows (the extended one when there is one), as the read gives it. */
+export function workspaceDueAt(read: Extract<EditorWorkRead, { kind: "ready" }>): string {
+  return read.extendedDueAt ?? read.dueAt;
+}
+
 export function workspaceSubtitle(read: Extract<EditorWorkRead, { kind: "ready" }>): string {
   const kind = workKindLabel(read.workType);
   const iso = read.extendedDueAt ?? read.dueAt;

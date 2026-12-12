@@ -288,7 +288,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     if (!spansRows(tops)) return;
     // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
     const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey) : [];
-    const next = nextToFold([...onBar, ...rowIds], folded);
+    const next = nextToFold([...onBar, ...rowIds], folded, row?.closest("[data-in-bar]") != null);
     if (next !== null) setFolded([...folded, next]);
   });
   useEffect(() => {

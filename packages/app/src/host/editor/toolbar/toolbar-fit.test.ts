@@ -18,6 +18,15 @@ describe("nextToFold", () => {
     expect(nextToFold(bar, ["redo", "quote", "bulletList", "italic", "bold"])).toBe("undo");
   });
 
+  it("in the one top bar, folds the row's other tools before the editing group (ED-TRAKA-GORE)", () => {
+    const row = ["undo", "redo", "bold", "italic", "marker", "bulletList", "row:cite", "row:comment", "row:insert", "row:find", "row:view", "row:export", "row:help"];
+    const order: string[] = [];
+    for (let next = nextToFold(row, [], true); next !== null; next = nextToFold(row, order, true)) order.push(next);
+    expect(order.slice(0, 4)).toEqual(["row:help", "row:export", "row:view", "row:find"]);
+    expect(order.slice(-3)).toEqual(["bold", "row:comment", "row:cite"]);
+    expect(order.indexOf("redo")).toBeGreaterThan(order.indexOf("marker"));
+  });
+
   it("has nothing left once every tool is folded", () => {
     expect(nextToFold(bar, bar)).toBeNull();
     expect(nextToFold([], [])).toBeNull();

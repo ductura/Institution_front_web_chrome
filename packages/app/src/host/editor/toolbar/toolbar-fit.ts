@@ -11,6 +11,19 @@ export const FIT_WEIGHT: Readonly<Record<string, number>> = {
   "row:commands": 40, "row:marks": 35, "row:view": 30, "row:export": 28, "row:focus": 15,
 };
 
+/**
+ * ED-TRAKA-GORE (Daniel 12. 12.): in the one top bar the editing group stays (Poništi, Ponovi, Odlomak, B, I, marker,
+ * lists, Umetni, Navod, Komentar) and everything else goes to "Više" first; a tool not named here folds before all of them.
+ */
+export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
+  "row:cite": 90, "row:comment": 85, bold: 80, italic: 79, undo: 78, redo: 77, "row:insert": 70,
+  marker: 66, bulletList: 65, numberedList: 64, quote: 40,
+  "row:send": 30, "row:convert": 29, "row:hole": 28, "row:find": 27, "row:marks": 26,
+  "row:counter:cntHole": 25, "row:counter:cntCmt": 24, "row:counter:cntSrc": 23,
+  "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 15,
+};
+const BAR_DEFAULT_WEIGHT = 10;
+
 /** The row's own tools that can fold: the buttons and menus after the formatting tools, and the counters. */
 export const ROW_TOOLS = ":scope > [data-tool], :scope > [data-counters] > [data-counter], :scope > [data-counters] > [data-tool]";
 
@@ -32,10 +45,10 @@ export function anchorBox(tool: Element): DOMRect {
 const DEFAULT_WEIGHT = 50;
 
 /** The next tool to fold, among those on the bar and not yet folded; null when none is left. */
-export function nextToFold(onBar: readonly string[], folded: readonly string[]): string | null {
+export function nextToFold(onBar: readonly string[], folded: readonly string[], inBar = false): string | null {
   const left = onBar.filter((id) => !folded.includes(id));
   if (left.length === 0) return null;
-  const weight = (id: string) => FIT_WEIGHT[id] ?? DEFAULT_WEIGHT;
+  const weight = inBar ? (id: string) => BAR_FIT_WEIGHT[id] ?? BAR_DEFAULT_WEIGHT : (id: string) => FIT_WEIGHT[id] ?? DEFAULT_WEIGHT;
   return left.reduce((least, id) => (weight(id) < weight(least) ? id : least));
 }
 

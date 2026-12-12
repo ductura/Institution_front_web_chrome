@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import EditorPage from "./EditorPage";
-import { WorkSubmitEntryView, WorkspaceTopBarView } from "./WorkspaceTopBar";
+import { dueState, TopBarCenterSlot, WorkSubmitEntryView, WorkspaceTopBarView } from "./WorkspaceTopBar";
 
 // WEB-23 (S: E-7): the top bar of the workspace. Invented assignment.
 const ID = "00000000-0000-4000-8000-000000000023";
@@ -116,5 +116,39 @@ describe("EditorPage with a top bar", () => {
     expect(html).toContain("gornja traka");
     expect(html).not.toContain("Izmišljeni seminar / Izmišljeni rad");
     expect(html).toMatch(/<article class="sheet [^"]*" data-sheet-theme="light"/);
+  });
+});
+
+// ED-TRAKA-GORE (Daniel 12. 12.): one calm top bar with the tools in its middle and the whole deadline in one place.
+describe("the one top bar", () => {
+  const DUE = "2027-01-31T22:59:00.000Z";
+  const one = (now: number) =>
+    renderToStaticMarkup(
+      createElement(TopBarCenterSlot.Provider, { value: createElement("div", { "data-tools": "" }, "alati") },
+        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", context: "Izmišljeni kolegij, Esej", dueAt: DUE, now, online: true, theme: "dark", onTheme: () => {} })),
+    );
+
+  it("puts the tools in the middle, Fokus beside Predaja rada, and leaves the view tools to the menus", () => {
+    const html = one(Date.parse("2027-01-01T10:00:00Z"));
+    expect(html).toContain("data-one-bar");
+    expect(html).toContain('<div data-tools="">alati</div>');
+    expect(html).toContain(`>${t.workspace.focus}</button>`);
+    expect(html.indexOf(t.workspace.focus)).toBeLessThan(html.indexOf(t.workspace.submitWork));
+    expect(html).not.toContain(t.workspace.sheetThemeLight);
+  });
+
+  it("says the whole deadline, and says it once it is near or past", () => {
+    expect(one(Date.parse("2027-01-01T10:00:00Z"))).toContain('data-due="later"');
+    expect(one(Date.parse("2027-01-01T10:00:00Z"))).toContain("Rok <b");
+    expect(one(Date.parse("2027-01-01T10:00:00Z"))).toContain("31. siječnja 2027. u 23:59");
+    expect(one(Date.parse("2027-01-31T10:00:00Z"))).toContain(t.workspace.dueSoon.split("{time}")[0]);
+    expect(one(Date.parse("2027-02-01T10:00:00Z"))).toContain(t.workspace.duePassed.split("{time}")[0]);
+  });
+
+  it("measures the deadline against now", () => {
+    expect(dueState(DUE, Date.parse(DUE) - 25 * 3600_000)).toBe("later");
+    expect(dueState(DUE, Date.parse(DUE) - 3600_000)).toBe("soon");
+    expect(dueState(DUE, Date.parse(DUE))).toBe("passed");
+    expect(dueState("nije datum", 0)).toBeNull();
   });
 });
