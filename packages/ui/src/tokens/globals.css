@@ -107,12 +107,10 @@
  * Light theme. The choice is on `<html data-theme="light">` (theme.ts,
  * Z-13a), so it reaches the shell and every page outside it: 404, error,
  * loading. Paper and graphite of D-188; every text token is 4.5:1 or more on
- * --ground and --chrome (tokens.test.ts). Since TEMA-1 the sign-in screen
- * (#prijava-kartica) and the public home page (#pocetna-naslov) follow it
- * too, as both carry the frame switch: the first selector takes them in, the
- * second (kept as the line the contrast tests read) covers every other page.
+ * --ground and --chrome (tokens.test.ts). The sign-in screen (its card
+ * heading #prijava-kartica, until #1024) and the public home page (its
+ * heading #pocetna-naslov, J-01) keep their dark look for now.
  */
-:root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov),
 :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
   --ground: #f3f2ee;
   --chrome: #faf9f6;
