@@ -18,6 +18,15 @@ describe('izvori', () => {
     expect(found['42 kW']).toBe(true);
     expect(found['310 mm']).toBe(false);
   });
+  it('splits a work with Windows (CRLF) or old Mac (CR) line endings into the same paragraphs and findings as with LF', async () => {
+    const lf = await workParagraphsFromFile(new File([WORK], 'rad.txt'));
+    for (const eol of ['\r\n', '\r']) {
+      const work = await workParagraphsFromFile(new File([WORK.replace(/\n/g, eol)], 'rad.md'));
+      expect(work).toEqual(lf);
+      const result = await analyzeSourceCrossCheckOffThread(work, [new File([SOURCE], 'izvjestaj.md')]);
+      expect(result.overlap.findings.map((f) => [f.paragraphIndex, f.flagged])).toEqual([[2, true]]);
+    }
+  });
   it('refuses a type Lekta does not read, by name, and has nothing to stop when nothing runs', async () => {
     expect(READABLE_EXTENSIONS).toEqual(['.docx', '.txt', '.md']);
     await expect(workParagraphsFromFile(new File(['x'], 'rad.pdf'))).rejects.toMatchObject({ name: 'UnsupportedSourceMaterialError' });
