@@ -16,6 +16,7 @@ import {
   routeOf,
   routesOfLiteral,
   screenLines,
+  screenPathsOf,
   screensOf,
   select,
 } from '../../scripts/e2e-povezano.mjs';
@@ -206,4 +207,21 @@ test('movesOf reads the address table with its constants; movedLiterals follows 
 test('cssImportsOf lists the @import of a stylesheet, quoted or url(), not in comments', () => {
   const css = '/* @import "./stari.css"; */\n@import "./globals.css";\n@import url(\'../styles/raspored.css\');\n@import url(./treci.css);\n.a { color: red; }';
   assert.deepEqual(cssImportsOf(css), ['./globals.css', '../styles/raspored.css', './treci.css']);
+});
+
+test('screenPathsOf names the routes of the screens a spec takes from screens.ts by name', () => {
+  const screens = [
+    { name: 'student: rad', path: '/student/radni-prostor/${A}' },
+    { name: 'nastavnik: rad studenta', path: '/nastavnik/rad/${A}' },
+  ];
+  const spec = [
+    'const work = SCREENS.find(({ name }) => name === "student: rad")!;',
+    'const V4 = `/aplikacija${SCREENS.find(({ name }) => name === "nastavnik: rad studenta")!.path}`;',
+    'await page.goto(`/aplikacija${work.path}`);',
+    'SCREENS.find((s) => s.name === "nema takvog");',
+  ].join('\n');
+  const paths = screenPathsOf(spec, screens);
+  assert.deepEqual(paths, ['/student/radni-prostor/\u0000', '/nastavnik/rad/\u0000']);
+  const route = ['student', 'radni-prostor', '[assignmentId]'];
+  assert.ok(paths.some((l) => matchScore(route, l) !== null), 'the screen path reaches the route');
 });

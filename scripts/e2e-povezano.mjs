@@ -130,6 +130,21 @@ export function movedLiterals(literal, moves) {
   return [literal];
 }
 
+/**
+ * The paths of the screens of screens.ts a source takes by name (`SCREENS.find(({ name }) => name === "student: rad")`):
+ * it opens them through the screen object (`${work.path}`, `otvori(page, work)`), which no literal of its own names.
+ * Returned as path literals, ${...} of the screen path as a placeholder.
+ */
+export function screenPathsOf(text, screens) {
+  const pathOf = new Map(screens.map((x) => [x.name, x.path]));
+  const out = new Set();
+  for (const [, name] of text.matchAll(/SCREENS\.find\([^;`]*?===\s*"([^"]+)"\s*\)/g)) {
+    const path = pathOf.get(name);
+    if (path !== undefined) for (const l of literalsOf(`\`${path}\``)) out.add(l);
+  }
+  return [...out];
+}
+
 /** How well a route matches a path literal: null when it does not; lower is more specific. */
 export function matchScore(route, literal) {
   const segs = literal === "/" ? [] : literal.slice(1).split("/");
@@ -471,6 +486,7 @@ async function main(argv) {
   const importers = new Map();
   for (const s of specFiles) for (const d of edges.get(s) ?? []) importers.set(d, (importers.get(d) ?? 0) + 1);
   const moves = movesOf(readFileSync(join(ROOT, ADDRESSES), "utf8"));
+  const screens = screensOf(readFileSync(join(ROOT, SCREENS_LIST), "utf8"));
   const specs = new Map();
   for (const s of specFiles) {
     const seen = new Set();
@@ -482,10 +498,12 @@ async function main(argv) {
       for (const d of edges.get(f) ?? []) if (/^packages\/app\/(e2e|tests)\//.test(d) && !SPEC.test(d) && (importers.get(d) ?? 0) <= HELPER_SPECS) stack.push(d);
     }
     // An old address a spec opens (/rad/<id>) is redirected (next.config.ts) to the page that answers it.
-    specs.set(s, [...seen].flatMap((f) => literalsOf(readFileSync(join(ROOT, f), "utf8"))).flatMap((l) => movedLiterals(l, moves)));
+    // A screen the spec takes from screens.ts by name opens that screen's path (screens.ts itself is imported by too
+    // many specs to count as their helper).
+    const sources = [...seen].map((f) => readFileSync(join(ROOT, f), "utf8"));
+    specs.set(s, sources.flatMap((t) => [...literalsOf(t), ...screenPathsOf(t, screens)]).flatMap((l) => movedLiterals(l, moves)));
   }
   const pages = new Map(pageFiles.map((p) => [p, routeOf(p)]));
-  const screens = screensOf(readFileSync(join(ROOT, SCREENS_LIST), "utf8"));
   const sel = select({ changed, reach, pages, specs, screens, near: nearPages(changed, edges, pageFiles, hubs) });
 
   const timings = JSON.parse(readFileSync(join(ROOT, "scripts/ci/pw-shard-timings.json"), "utf8"));
