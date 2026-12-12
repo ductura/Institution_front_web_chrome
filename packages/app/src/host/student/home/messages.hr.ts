@@ -15,7 +15,7 @@ export const homeText = {
   tasksHeading: "Moji zadaci",
   orderLabel: "Poredak",
   orders: { rok: "Po roku", kolegij: "Po kolegiju" },
-  sections: { uskoro: "Uskoro", kasnije: "Kasnije", predano: "Predano" },
+  sections: { prosao: "Rok prošao", uskoro: "Uskoro", kasnije: "Kasnije", predano: "Predano" },
   // VIZ-MOJI-ZADACI: the glass list (search, filter, grouping), over what student.assignments.get gives.
   desk: {
     search: "Traži zadatke",
@@ -24,6 +24,7 @@ export const homeText = {
     filterLabel: "Prikaz zadataka",
     filterAll: "Sve",
     filterWeek: "Ovaj tjedan",
+    filterLate: "Rok prošao",
     filterSubmitted: "Predano",
     empty: "Nema zadataka za ovaj prikaz.",
     showAll: "Prikaži sve",

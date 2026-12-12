@@ -66,7 +66,7 @@
   top: 100%;
   right: 10px;
   z-index: 20;
-  width: min(420px, calc(100vw - 20px));
+  width: min(420px, calc(calc(100vw / var(--editor-scale, 1)) - 20px));
 }
 
 /* A guide that came by itself to a student already writing hangs beside the sheet, without the scrim (no overlay over the

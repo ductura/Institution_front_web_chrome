@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysBadge, daysLater, daysUntil, deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, isNearDays, matchCourses, matchesState, mentorLabel, nearTag, openDeadlines, practiceOf, progressOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
+import { daysBadge, daysLater, daysUntil, deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, isNearDays, isPastDue, matchCourses, matchesState, mentorLabel, nearTag, openDeadlines, practiceOf, progressOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
 import { coursesText } from "./messages.hr";
 import { homeText } from "../home/messages.hr";
 import { nearTag as homeNearTag } from "../home/model";
@@ -105,6 +105,19 @@ describe("NF-1 P-5: the state filter", () => {
     expect(kinds.filter((k) => matchesState(k, "zapredati"))).toEqual(["work", "task"]);
     expect(kinds.filter((k) => matchesState(k, "predano"))).toEqual(["submitted"]);
     expect(kinds.filter((k) => matchesState(k, "obavijest"))).toEqual(["notice"]);
+  });
+  it("Rok prošao is the open rows whose deadline has passed, the extended one when there is one (DIZ-ROK-PROSAO)", () => {
+    const now = Date.parse("2026-12-04T10:00:00Z");
+    expect(stateFilterOf("prosao")).toBe("prosao");
+    expect(isPastDue("task", "2026-12-01T10:00:00Z", now)).toBe(true);
+    expect(isPastDue("notice", "2026-12-01T10:00:00Z", now)).toBe(true);
+    expect(isPastDue("submitted", "2026-12-01T10:00:00Z", now)).toBe(false);
+    expect(isPastDue("work", effectiveDue("2026-12-01T10:00:00Z", "2026-12-08T10:00:00Z"), now)).toBe(false);
+    expect(isPastDue("work", "nije datum", now)).toBe(false);
+    expect(isPastDue("work", null, now)).toBe(false);
+    expect(matchesState("work", "prosao", true)).toBe(true);
+    expect(matchesState("work", "prosao", false)).toBe(false);
+    expect(matchesState("work", "prosao")).toBe(false);
   });
 });
 

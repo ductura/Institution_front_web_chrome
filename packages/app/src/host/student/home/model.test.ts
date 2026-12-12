@@ -151,11 +151,16 @@ describe("P-4 urgency and order", () => {
       ["uskoro", ["a1"]], ["kasnije", ["a2", "a3"]], ["predano", ["a4"]],
     ]);
   });
-  it("puts a passed deadline into Uskoro, first, and leaves empty sections out", () => {
+  it("puts a passed deadline into its own first section, Rok prošao (DIZ-ROK-PROSAO), and leaves empty sections out", () => {
     const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
     const groups = sections(flatRows([{ id: "c", name: "K", assignments: [A, late] }], null), NOW);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.rows.map((r) => r.id)).toEqual(["x", "a1"]);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["prosao", ["x"]], ["uskoro", ["a1"]]]);
+  });
+  it("a submitted row with a passed deadline stays in Predano and a broken date stays in Kasnije", () => {
+    const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
+    const broken = { id: "y", title: "Bez roka", dueAt: "?", noticeFirst: false };
+    const groups = sections(flatRows([{ id: "c", name: "K", assignments: [late, broken] }], new Map([["x", "submitted" as const]])), NOW);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["kasnije", ["y"]], ["predano", ["x"]]]);
   });
   it("order kolegij is the read's own order and nothing is lost or doubled", () => {
     const rows = flatRows(COURSES, new Map([["a1", "submitted" as const]]));

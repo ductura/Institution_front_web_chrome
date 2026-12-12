@@ -85,6 +85,8 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
     { href: "/student/dnevnik-prakse", label: t.shell.nav.practiceJournal, group: "more" },
     // Daniel 4. 12.: the deadlines export of the home, also as a place of its own.
     { href: "/student/rokovi-u-kalendar", label: t.shell.nav.deadlinesCalendar, group: "more" },
+    // WEB-LEKTA-ALATI: Lekta's tools of the reading (citation, bibliography, title page, statement, counter).
+    { href: "/student/lektini-alati", label: t.shell.nav.lektaTools, group: "more" },
     // Daniel 5. 12.: the first-visit guide once more, until "Postavke profila" can hold it.
     { href: `/student/moji-zadaci?${GUIDE_AGAIN}=1`, label: t.shell.nav.guideAgain, group: "more" },
     // Daniel 3. 12.: enrolment mostly comes from ISVU, so the code form waits in "Ostalo".
