@@ -63,20 +63,25 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     await openWork(page, assignmentId);
     let attempts = 0;
     let flaky = true;
+    let release = false;
     await page.route(COMMIT_URL, async (route) => {
       if (!flaky) return route.continue();
       attempts += 1;
+      const mine = attempts;
       await new Promise((done) => setTimeout(done, 1_500));
-      if (attempts % 2 === 1) return route.abort('connectionreset');
+      if (mine % 2 === 1) return route.abort('connectionreset');
+      // The first answer is held until the test has checked that nothing has been answered yet.
+      await expect.poll(() => release, { timeout: LONG_MS }).toBe(true);
       return route.continue();
     });
     const lines = [unique('Izmišljeni odlomak A'), unique('Izmišljeni odlomak B'), unique('Izmišljeni odlomak C')];
     for (const text of lines) await appendParagraph(page, text);
     await expect.poll(() => attempts, { timeout: LONG_MS }).toBeGreaterThan(1);
     // While the answers fail or are late the chip is never the claim of the server.
-    const before = await seen();
+    expect(await seen(), 'SYNCED samo uz primljen odgovor').not.toContain(SYNCED);
+    await expect(chipOf(page)).not.toHaveText(SYNCED);
+    release = true;
     flaky = false;
-    expect(before.filter((s) => s === SYNCED).length, 'SYNCED samo uz potvrđen odgovor').toBeLessThanOrEqual(attempts / 2);
     await expect(chipOf(page)).toHaveText(SYNCED, { timeout: LONG_MS });
     for (const text of lines) expect(await occurrencesOnServer(browser, assignmentId, text)).toBe(1);
   });
