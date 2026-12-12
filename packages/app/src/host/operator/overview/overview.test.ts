@@ -36,7 +36,7 @@ describe("nadzorna početna ploča operatera", () => {
     const result = await readOverview({ baseUrl, fetchImpl: async (input) => { urls.push(String(input)); return server(good)(input); } });
     expect(urls.filter((url) => /problem-reports/.test(url))).toEqual([]);
     expect(result).toEqual({
-      health: { kind: "ready", data: { notReady: null, problems: 1 } },
+      health: { kind: "ready", data: { notReady: null, problems: 1, unchecked: 2 } },
       sessions: { kind: "ready", data: { total: 3, institutions: 2 } },
       events: { kind: "ready", data: { count: 2, more: false, last: "2026-12-09T09:02:00.000Z" } },
       load: { kind: "ready", data: { cpuPercent: metrics.host.cpuBusyPercent, memoryPercent: shareOf(metrics.host.memoryUsedBytes, memoryCeiling(metrics.host)) } },
@@ -59,9 +59,10 @@ describe("nadzorna početna ploča operatera", () => {
   });
 
   it("poslužiteljevo stanje i neispravni dijelovi vode redak stanja", () => {
-    expect(healthLine({ notReady: "draining", problems: 0 })).toEqual({ text: "Poslužitelj se gasi.", bad: true });
-    expect(healthLine({ notReady: null, problems: 2 })).toEqual({ text: "Usluge koje nisu u redu: 2.", bad: true });
-    expect(healthLine({ notReady: null, problems: 0 })).toEqual({ text: "Sve usluge su u redu.", bad: false });
+    expect(healthLine({ notReady: "draining", problems: 0, unchecked: 0 })).toEqual({ text: "Poslužitelj se gasi.", bad: true });
+    expect(healthLine({ notReady: null, problems: 2, unchecked: 0 })).toEqual({ text: "Usluge koje nisu u redu: 2.", bad: true });
+    expect(healthLine({ notReady: null, problems: 0, unchecked: 0 })).toEqual({ text: "Sve usluge su u redu.", bad: false });
+    expect(healthLine({ notReady: null, problems: 0, unchecked: 2 })).toEqual({ text: "Nije provjereno: 2.", bad: false });
   });
 
   it("odrezan popis se ne prikazuje kao točan broj", () => {
@@ -83,9 +84,10 @@ describe("nadzorna početna ploča operatera", () => {
   });
 
   it("pločice nose broj, a boju stanja samo uz riječ", () => {
-    expect(healthTile({ notReady: null, problems: 0 })).toEqual({ value: "0", detail: "Usluge koje nisu u redu", tone: "ok", state: "U redu" });
-    expect(healthTile({ notReady: null, problems: 2 })).toMatchObject({ value: "2", tone: "high", state: "Poremećaj" });
-    expect(healthTile({ notReady: "draining", problems: 0 })).toMatchObject({ tone: "critical", state: "Poslužitelj se gasi" });
+    expect(healthTile({ notReady: null, problems: 0, unchecked: 0 })).toEqual({ value: "0", detail: "Usluge koje nisu u redu", tone: "ok", state: "U redu" });
+    expect(healthTile({ notReady: null, problems: 0, unchecked: 2 })).toEqual({ value: "0", detail: "Nije provjereno: 2", tone: "medium", state: "Nije provjereno" });
+    expect(healthTile({ notReady: null, problems: 2, unchecked: 2 })).toMatchObject({ value: "2", tone: "high", state: "Poremećaj" });
+    expect(healthTile({ notReady: "draining", problems: 0, unchecked: 0 })).toMatchObject({ tone: "critical", state: "Poslužitelj se gasi" });
     expect(sessionsTile({ total: 3, institutions: 2 }, "all")).toEqual({ value: "3", detail: "Ustanova s aktivnom sesijom: 2" });
     expect(sessionsTile({ total: 3, institutions: 1 }, "institution")).toEqual({ value: "3", detail: undefined });
     expect(eventsTile({ count: 999, more: true, last: "2026-12-09T09:02:00.000Z" })).toEqual({ value: "999+", detail: "Zadnji u 10:02" });
