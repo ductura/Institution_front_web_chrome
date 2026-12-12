@@ -21,7 +21,7 @@ import styles from "@/components/teacher/LiveWorkView.module.css";
 
 import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { useNarrow } from "../work/review/CardTable";
-import { ALONG_WIDE, alongText, bandIn, useScreenTick, viewOf } from "./along-text";
+import { ALONG_WIDE, alongText, bandsOf, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
 import { entryWho, revisionLabel, threadTitle } from "./model";
 
@@ -146,6 +146,8 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
   const [proposal, setProposal] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ outcome: Exclude<SuggestionCommentOutcome, "ok">; withProposal: boolean } | null>(null);
+  // A new passage keeps the written text; only an error that belonged to the old passage goes.
+  useEffect(() => { setError(null); }, [anchor.nodeId, anchor.startHint, anchor.endHint, anchor.quote]);
   const [bankKind, setBankKind] = useState<BankKind>("sugg");
   const [bankNote, setBankNote] = useState<{ text: string; saved: boolean } | null>(null);
   const [bankBusy, setBankBusy] = useState(false);
@@ -302,7 +304,7 @@ export default function TeacherCommentsPanel({
   // Read again whenever the text moves on screen; the tick only asks for a new render.
   useScreenTick(alongOn);
   const root = alongOn ? shownText : null;
-  const listed = root ? alongText(placed, (id) => bandIn(root, id), viewOf(root)) : placed;
+  const listed = root ? alongText(placed, bandsOf(root), viewOf(root)) : placed;
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), COMMENT_TOAST_MS);
@@ -331,7 +333,7 @@ export default function TeacherCommentsPanel({
       <h2 id={titleId}>{t.title}</h2>
       <p className={styles.muted}>{t.note}</p>
       {!readOnly && outcome?.kind === "ok" && (draft ? (
-        <NewComment key={`${documentId}:${draft.nodeId}:${draft.startHint}:${draft.endHint}:${draft.quote}`}
+        <NewComment key={documentId}
           documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
           onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
       ) : <p className={styles.muted}>{t.hint}</p>)}

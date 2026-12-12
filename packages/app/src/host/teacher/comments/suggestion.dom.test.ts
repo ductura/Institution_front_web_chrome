@@ -65,6 +65,20 @@ beforeEach(() => { calls.suggestion.mockReset(); calls.revision.mockReset(); });
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
+  it("keeps the unfinished text when another passage is selected", async () => {
+    await render();
+    await type(t.newLabel, "Moja napomena");
+    await type(t.suggestion.label, "novi tekst");
+    const other = { ...ANCHOR, nodeId: "n2" as never, quote: "drugi navod", startHint: 5, endHint: 16 };
+    await render({ draft: other });
+    expect(form().textContent).toContain("drugi navod");
+    expect(field(t.newLabel).value).toBe("Moja napomena");
+    expect(field(t.suggestion.label).value).toBe("novi tekst");
+    await render({ draft: null });
+    await render({ draft: other });
+    expect(field(t.newLabel).value).toBe("");
+  });
+
   it("sends a comment without a proposal as before", async () => {
     calls.revision.mockResolvedValue("ok");
     const done = vi.fn();

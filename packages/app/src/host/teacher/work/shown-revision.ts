@@ -25,16 +25,17 @@ export type VersionsRead = (documentId: string) => Promise<VersionsResult>;
 
 /**
  * Reads the shown revision again whenever the text on screen changes (`hash`).
- * Until the new answer comes the last one stands, which is never newer than the
- * text on screen; a change of work or from the live to the submitted text drops
- * it. Null while unknown, so no comment is sent with a guessed revision.
+ * An answer belongs to the text it was read for: a change of text, of work or from
+ * the live to the submitted text drops it, and a failed read gives none. Null
+ * while unknown, so no comment is sent with a guessed revision.
  */
 export function useShownRevision(
   documentId: string, hash: string | null, submitted: boolean, current: () => boolean, enabled: boolean,
   read: VersionsRead = readTimeMachineVersions,
 ): number | null {
   const [shown, setShown] = useState<{ key: string; revision: number | null } | null>(null);
-  const key = `${submitted ? "submitted" : "live"}:${documentId}`;
+  // The hash is part of the key: an answer is only ever valid for the text it was asked for.
+  const key = `${submitted ? "submitted" : "live"}:${documentId}:${hash ?? ""}`;
   // Asked at the time of the request and of the answer, never a reason to read again.
   const calls = useRef({ current, read });
   calls.current = { current, read };
@@ -44,7 +45,7 @@ export function useShownRevision(
     let live = true;
     void versions(documentId).then((result) => {
       if (!live || !calls.current.current()) return;
-      // A failed read keeps the last revision of the same text kind; a new kind starts unknown.
+      // A failed read keeps nothing of another text; the same text keeps its answer.
       setShown((last) => result.kind === "ready" ? { key, revision: shownRevision(result.versions, submitted) }
         : last?.key === key ? last : { key, revision: null });
     });

@@ -9,8 +9,11 @@ import type { PlacedThread } from "@/components/teacher/TeacherComments";
 /** A vertical stretch of the screen, in viewport pixels. */
 export type Band = { readonly top: number; readonly bottom: number };
 
-/** Prototype `wide()`: the text and the panel side by side (innerWidth > 1050). */
-export const ALONG_WIDE = "(min-width: 1051px)";
+/**
+ * The text and the panel side by side. Must equal the two-column breakpoint of n06/frame.module.css
+ * and n07/work-page.module.css (`min-width: 1050px`), so at exactly 1050 px layout and switch agree.
+ */
+export const ALONG_WIDE = "(min-width: 1050px)";
 /** Prototype margin: a paragraph counts as seen once more than 4 px of it is on screen. */
 const EDGE = 4;
 
@@ -30,12 +33,30 @@ export function alongText(placed: readonly PlacedThread[], bandOf: (nodeId: stri
   return seen.map((x) => x.p);
 }
 
+/** Paragraph id to element for one read of the text root (first element wins, as with a search). */
+export function nodeMap(root: HTMLElement): Map<string, Element> {
+  const map = new Map<string, Element>();
+  for (const node of root.querySelectorAll("[data-node-id]")) {
+    const id = node.getAttribute("data-node-id");
+    if (id !== null && !map.has(id)) map.set(id, node);
+  }
+  return map;
+}
+
+/** A reader of paragraph bands over one map, built once per tick. */
+export function bandsOf(root: HTMLElement): (nodeId: string) => Band | null {
+  const map = nodeMap(root);
+  return (nodeId) => {
+    const el = map.get(nodeId);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom };
+  };
+}
+
 /** The paragraph's band on screen, read from the text root; null when it is not drawn. */
 export function bandIn(root: HTMLElement, nodeId: string): Band | null {
-  const el = [...root.querySelectorAll("[data-node-id]")].find((node) => node.getAttribute("data-node-id") === nodeId);
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  return { top: r.top, bottom: r.bottom };
+  return bandsOf(root)(nodeId);
 }
 
 /** What of the text root can be seen: the root's band cut to the window. */

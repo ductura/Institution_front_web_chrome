@@ -66,15 +66,30 @@ describe("useShownRevision", () => {
     expect(seen.at(-1)).toBe(2);
     await rerender({ hash: "b", submitted: false, alive: true });
     expect(seen.at(-1)).toBe(3);
-    // A failed read keeps the last revision of the live text.
+    // A failed read for new text gives none: the revision of the old text is never shown for it.
     await rerender({ hash: "c", submitted: false, alive: true });
-    expect(seen.at(-1)).toBe(3);
+    expect(seen.at(-1)).toBeNull();
     // The submitted text starts unknown, never with the live revision.
     const before = seen.length;
     await rerender({ hash: "c", submitted: true, alive: true });
     expect(seen[before]).toBeNull();
     expect(seen.at(-1)).toBe(3);
     expect(asked).toEqual(["d1", "d1", "d1", "d1"]);
+  });
+
+  it("gives none for new text until its own answer arrives", async () => {
+    let release: (result: VersionsResult) => void = () => undefined;
+    const answers: (VersionsResult | Promise<VersionsResult>)[] = [
+      { kind: "ready", versions: [checkpoint(2)] },
+      new Promise<VersionsResult>((resolve) => { release = resolve; }),
+    ];
+    const rerender = await mount(async () => answers.shift()!, { hash: "a", submitted: false, alive: true });
+    expect(seen.at(-1)).toBe(2);
+    const before = seen.length;
+    await rerender({ hash: "b", submitted: false, alive: true });
+    expect(seen.slice(before).every((revision) => revision === null)).toBe(true);
+    await act(async () => release({ kind: "ready", versions: [checkpoint(3)] }));
+    expect(seen.at(-1)).toBe(3);
   });
 
   it("asks nothing once the session has ended or while switched off", async () => {
