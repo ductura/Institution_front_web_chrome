@@ -4,13 +4,14 @@ import { STATUS_WORDS } from "../level-words.hr";
 import { topologyNodes, type NodeId, type NodeState } from "../topology/view";
 import { healthMessages as t } from "./messages.hr";
 import type { SystemHealth } from "./read";
+import { allWorking, countGroups, countParts, type CountKey, type PartCounts } from "./summary";
 import { versionWarnings, WEB_VERSION } from "./versions";
 
 /** One part of the system as a card: its sign, its state in a word and what it needs (OP-EKRAN-STANJE). */
 export type PartCard = { readonly id: NodeId; readonly label: string; readonly status: Status; readonly word: string; readonly needs: string };
 
 /** A tile at the top of the page: a headline, a muted line and the state that picks its colour (with its word). */
-export type BoardTile = { readonly value: string; readonly detail?: string; readonly tone?: Tone };
+export type BoardTile = { readonly value: string; readonly detail?: string; readonly tone?: Tone; readonly state?: string };
 
 const STATE: Record<NodeState, { status: Status; word: string }> = {
   ok: { status: "ok", word: STATUS_WORDS.ok },
@@ -39,21 +40,23 @@ export function overallTile(data: SystemHealth): BoardTile {
   const parts = topologyNodes(data);
   const down = parts.filter((p) => p.state === "nedostupno").length;
   const degraded = parts.filter((p) => p.state === "degraded").length;
-  if (down > 0) return { value: t.board.disturbed, detail: t.board.downCount.replace("{count}", count(down + degraded)), tone: "critical" };
-  if (degraded > 0) return { value: t.board.degraded, detail: t.board.downCount.replace("{count}", count(degraded)), tone: "high" };
+  const counts = countParts(partCards(data).map((c) => c.status));
+  const value = countsText(counts);
+  if (down > 0) return { value, detail: t.board.downCount.replace("{count}", count(down + degraded)), tone: "critical", state: t.board.disturbed };
+  if (degraded > 0) return { value, detail: t.board.downCount.replace("{count}", count(degraded)), tone: "high", state: t.board.degraded };
+  // Parts never checked keep the summary from saying "all in order": it names the counts and wears no "ok" colour.
+  if (!allWorking(counts)) return { value, tone: "medium", state: t.board.stateUnchecked };
   return { value: STATUS_WORDS.ok, detail: t.board.allWork, tone: "ok" };
 }
 
-/** How many parts work out of all of them; the ones not checked are named in the muted line, not counted as working. */
-export function partsTile(data: SystemHealth): BoardTile {
-  const cards = partCards(data);
-  const working = cards.filter((c) => c.status === "ok").length;
-  const down = cards.filter((c) => c.status === "down").length;
-  const unknown = cards.length - working - down;
-  const value = t.board.ofTotal.replace("{count}", count(working)).replace("{total}", count(cards.length));
-  const detail = unknown > 0 ? t.board.notChecked.replace("{count}", count(unknown)) : undefined;
-  const tone: Tone = down === 0 ? "ok" : cards.some((c) => c.word === STATUS_WORDS.nedostupno) ? "critical" : "high";
-  return detail === undefined ? { value, tone } : { value, detail, tone };
+/** "5 radi, 2 nije provjereno": the non-empty groups in words, the same text the split bar's legend shows. */
+export function countsText(counts: PartCounts): string {
+  return countGroups(counts).map((g) => t.board.counts[g.key].replace("{count}", count(g.count))).join(", ");
+}
+
+/** The split bar: one segment per non-empty group (working, not checked, failing), each with its word and count. */
+export function partsBar(data: SystemHealth): { key: CountKey; count: number; text: string }[] {
+  return countGroups(countParts(partCards(data).map((c) => c.status))).map((g) => ({ ...g, text: t.board.counts[g.key].replace("{count}", count(g.count)) }));
 }
 
 /** The server's version; a pair this application does not expect is "high", one that cannot be compared has no colour. */

@@ -105,8 +105,25 @@ describe("Stanje sustava, sastavnice", () => {
     expect(part(t.parts.queue).textContent).toContain("Nije postavljeno");
     expect(part(t.parts.aai).textContent).toContain("Nije provjereno");
     expect(part(t.parts.srv).textContent).toContain(`Ovisi o: ${t.parts.database}`);
-    expect(host!.textContent).toMatch(/\d od 7/);
+    expect(host!.textContent).toContain("1 ne radi");
+    expect(host!.textContent).toContain("nije provjereno");
     await audit();
+  });
+
+  it("neprovjerene sastavnice: ukupno stanje nikad ne kaže „U redu”, nego brojke", async () => {
+    stub(() => Response.json(health));
+    await mount();
+    expect(host!.textContent).toContain("6 radi");
+    expect(host!.textContent).toContain("1 nije provjereno");
+    expect(host!.textContent).toContain(t.board.stateUnchecked);
+    expect(host!.textContent).not.toContain(`${t.board.overall}U redu`);
+    await audit();
+  });
+
+  it("neočekivani par: upozorenje ima svoj redak s gumbom Osvježi", async () => {
+    stub(() => Response.json({ ...health, minClientVersion: "9.0.0" }));
+    await mount();
+    expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.board.refresh)).toBe(true);
   });
 
   it("503 na /ready: upozorenje (role=alert), ukupno „Nije spreman” i baza ne „radi”", async () => {
