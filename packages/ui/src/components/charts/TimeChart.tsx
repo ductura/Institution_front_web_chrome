@@ -36,6 +36,8 @@ export type TimeChartProps = {
   /** The state in words ("U redu"), shown under the title, so colour is never the only sign. */
   state?: string;
   level?: 2 | 3;
+  /** The "last" cell is the final reading itself; a hidden (null) final reading stays hidden instead of showing an older value. */
+  lastIsFinalReading?: boolean;
 };
 
 const W = 400;
@@ -51,7 +53,7 @@ const SERIES = [styles.s0, styles.s1];
  * table under it carries every series with its lowest, highest, average and last value, and it is
  * always on the page, so the chart never says something the text does not. One axis only.
  */
-export function TimeChart({ title, times, series, format, formatTime, labels, area = false, ceiling, reference, tone, state, level = 3 }: TimeChartProps) {
+export function TimeChart({ title, times, series, format, formatTime, labels, area = false, ceiling, reference, tone, state, level = 3, lastIsFinalReading = false }: TimeChartProps) {
   const id = useId();
   const [at, setAt] = useState<number | null>(null);
   const Title = level === 2 ? "h2" : "h3";
@@ -155,7 +157,7 @@ export function TimeChart({ title, times, series, format, formatTime, labels, ar
                 <td>{cell(summary?.min)}</td>
                 <td>{cell(summary?.max)}</td>
                 <td>{cell(summary?.average)}</td>
-                <td>{cell(summary?.last)}</td>
+                <td>{cell(lastIsFinalReading ? (one.values[one.values.length - 1] ?? undefined) : summary?.last)}</td>
               </tr>
             );
           })}

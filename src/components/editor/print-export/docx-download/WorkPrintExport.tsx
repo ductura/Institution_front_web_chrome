@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@ductura/ui";
 
 import { readTimeMachineVersions } from "../../../../client/time-machine";
+import { BelowBar } from "../../layout-prefs/below-bar";
 import { PrintExportDialog } from "../PrintExportDialog";
 import { printExportMessages as t } from "../messages.hr";
 import type { ReactNode } from "react";
@@ -98,7 +99,7 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
     };
   }, [documentId, title]);
   const overlays = <>
-    <span role="status" className={notice ? undefined : "sr-only"} data-word-export-status="">{notice}</span>
+    <BelowBar><span role="status" className={notice ? undefined : "sr-only"} data-word-export-status="">{notice}</span></BelowBar>
     {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} course={course} onClose={() => setOpen(false)} renderPdf={renderPdf} />}
   </>;
   return <>

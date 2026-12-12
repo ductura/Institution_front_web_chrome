@@ -163,7 +163,7 @@ for (const width of [390, 1280]) {
       await student(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
-      await main(page).getByRole("link", { name: "Dodaj napomenu (nije obavezna)" }).click();
+      await main(page).getByRole("link", { name: "Napomena (nije obavezna)" }).click();
       const field = page.getByLabel("Napomena uz rad (nije obavezna)");
       await expect(field).toBeFocused();
       await expect(page.getByText("Vidi je nastavnik uz sažetak.", { exact: true })).toBeVisible();
@@ -180,7 +180,7 @@ test("PR-6: an answer that does not add the note is an alert, and nothing is sho
   await page.setViewportSize({ width: 390, height: 900 });
   await student(page, { addNote: 503 });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
-  await main(page).getByRole("link", { name: "Dodaj napomenu (nije obavezna)" }).click();
+  await main(page).getByRole("link", { name: "Napomena (nije obavezna)" }).click();
   await page.keyboard.type("Izmišljena napomena uz rad.");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
