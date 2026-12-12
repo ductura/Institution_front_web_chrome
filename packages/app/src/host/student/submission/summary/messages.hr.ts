@@ -51,6 +51,7 @@ export const summaryText = {
     origin: "Izvor nije opažen.",
     place: "Prikaži mjesto u radu",
     none: "Nema lijepljenja iznad praga.",
+    count: "Iznad praga: {n}",
     meta: "Popisano je svako lijepljenje dulje od {n} znakova (prag P-02, postavka fakulteta). Vrijeme je zaokruženo na odsječak zapisa. Bez zbroja i bez udjela u radu.",
   },
   assistant: {
@@ -67,6 +68,7 @@ export const summaryText = {
     item: "Od verzije {from} do verzije {to}.",
     why: "Poslužitelj je primio obje verzije, ali ne i odsječke između njih, pa promjene u tom rasponu nisu zabilježene pojedinačno.",
     none: "Zapis nema praznina.",
+    count: "Praznina: {n}",
     noteHint: "Uz prazninu možete dodati napomenu. Nastavnik je vidi uz sažetak.",
   },
   declaration: {
@@ -133,6 +135,19 @@ export const summaryText = {
   },
 } as const;
 
+/** WEB-PREDAJA-SAZETO (Daniel 12. 12.): "Kako je rad nastao", the track of the sessions on the summary. */
+export const trackText = {
+  title: "Kako je rad nastao",
+  label: "Sesije na vremenskoj crti",
+  session: "Sesija {n}: {span}, {duration}",
+  hint: "Odaberite sesiju za vrijeme i trajanje.",
+  legendSession: "Sesija",
+  legendPaste: "Lijepljenje iznad praga",
+  legendGap: "Praznina u zapisu",
+  folded: "Razmak između sesija je sažet; duljina trake prati trajanje sesija.",
+  replay: "Otvori reprodukciju i sve detalje",
+} as const;
+
 /** E-8, the checks panel on the left (prototype `pregled`; the texts the host already had, with the prototype's labels). */
 export const checksText = {
   title: "Prije predaje",
@@ -162,6 +177,9 @@ export const checksText = {
   placeholdersUnknown: "Popis mjesta trenutačno nije moguće učitati. Mjesta za izvor ne zaustavlja predaju.",
   placeIn: "{heading}, odlomak {n}",
   placeAlone: "Odlomak {n}",
+  // WEB-PREDAJA-SAZETO: the folded line's state when the list has items.
+  placesCount: "Otvorenih mjesta: {n}",
+  pastedCount: "Iznad praga: {n}",
   placeMeta: "Poveznica otvara radni prostor; mjesto potražite po oznaci u zagradi.",
   pasted: "Zalijepljeno (izvor nije opažen)",
   pastedNone: "Nema lijepljenja iznad praga.",
@@ -175,6 +193,22 @@ export const checksText = {
   newerWhy: "Odaberite koju verziju predajete.",
   newerMeta: "Izbor vrijedi za predaju na sljedećem koraku. Predaje se uvijek samo verzija koju je poslužitelj potvrdio.",
   addNote: "Dodaj napomenu (nije obavezna)",
+  // WEB-PREDAJA-SAZETO (Daniel 12. 12.): the ring, the two groups and the short names of the five checks.
+  note: "Napomena",
+  noteOptional: " (nije obavezna)",
+  ring: "{ok} od {total} provjera u redu",
+  headline: {
+    ready: "Spremno za predaju",
+    declaration: "Potvrdite izjavu",
+    choose: "Odaberite verziju",
+    checking: "Provjeravam…",
+    unknown: "Dio provjera nije dostupan",
+    offline: "Bez veze s poslužiteljem",
+  },
+  lookTitle: "Treba pogledati",
+  okTitle: "U redu",
+  names: { places: "Mjesta za izvor", format: "Pravila oblika", declaration: "Izjava", conversations: "Razgovori", pastes: "Lijepljenje" },
+  badge: { ok: "u redu", unknown: "nije provjereno", act: "traži radnju" },
   next: "Dalje",
   toDeclaration: "Natrag na izjavu",
   back: "Natrag",
