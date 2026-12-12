@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import AlatiPage from "./AlatiPage";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+async function mount() {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(AlatiPage)); });
+}
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
+
+/** Types into a React-controlled field the way a person does. */
+async function type(label: string, value: string) {
+  const visible = host!.querySelector('[role="tabpanel"]:not([hidden])') ?? host!;
+  const field = [...visible.querySelectorAll("label")].find((l) => l.textContent?.startsWith(label));
+  const input = (field?.control ?? visible.querySelector(`[name="${label}"]`)) as HTMLInputElement | HTMLTextAreaElement;
+  const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+async function openTab(name: string) {
+  const tab = [...host!.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.startsWith(name)) as HTMLElement;
+  await act(async () => { tab.click(); });
+}
+
+describe("Lektini alati", () => {
+  it("asks for an author and a title, then shows the citation, and sends nothing", async () => {
+    let fetched = 0;
+    globalThis.fetch = (async () => { fetched += 1; return new Response("{}"); }) as typeof fetch;
+    await mount();
+    expect(host!.textContent).toContain("Upišite naslov");
+    await type("Autori", "Izmišljeni, Ivan");
+    await type("Naslov", "Primjer knjige");
+    await type("Godina", "2020");
+    expect(host!.textContent).toContain("Izmišljeni");
+    expect(host!.textContent).toContain("(Izmišljeni, 2020)");
+    expect(host!.textContent).not.toContain("Upišite naslov");
+    expect(fetched).toBe(0);
+  });
+  it("refuses a DOI that is not one without asking the server", async () => {
+    let fetched = 0;
+    globalThis.fetch = (async () => { fetched += 1; return new Response("{}"); }) as typeof fetch;
+    await mount();
+    await type("DOI", "nije doi");
+    const lookup = [...host!.querySelectorAll("button")].find((b) => b.textContent === "Dohvati podatke") as HTMLButtonElement;
+    await act(async () => { lookup.click(); });
+    expect(host!.textContent).toContain("Ovo nije valjan DOI");
+    expect(fetched).toBe(0);
+  });
+  it("counts cards in the counter tab", async () => {
+    await mount();
+    await openTab("Kartice");
+    await type("Tekst", "a".repeat(1800));
+    const row = [...host!.querySelectorAll("tr")].find((r) => r.querySelector("th")?.textContent === "Kartice")!;
+    expect(row.querySelector("td")!.textContent).toBe("1");
+  });
+  it("tidies a bibliography and names the removed duplicate", async () => {
+    await mount();
+    await openTab("Literatura");
+    await type("Popis literature", "Alfa, A. (2020). Prvo.\nAlfa, A. (2020). Prvo.");
+    expect(host!.textContent).toContain("Uklonjeno duplikata: 1");
+    expect(host!.textContent).toContain("Uklonjeni duplikati");
+  });
+  it("composes a title page and a statement only when asked for the minimum", async () => {
+    await mount();
+    await openTab("Naslovnica");
+    expect(host!.textContent).toContain("Upišite barem naslov rada");
+    await type("Naslov rada", "Izmišljeni naslov");
+    expect(host!.textContent).toContain("Pregled naslovnice");
+    await openTab("Izjava");
+    expect(host!.textContent).not.toContain("Pregled izjave");
+    await type("Ime i prezime", "Ivan Izmišljeni");
+    expect(host!.textContent).toContain("Pregled izjave");
+    await type("JMBAG", "0000000000");
+    expect(host!.textContent).toContain("JMBAG: 0000000000");
+  });
+});

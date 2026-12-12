@@ -92,6 +92,12 @@ describe("navFor", () => {
     for (const href of ["/student/upitnici", "/student/gradivo-za-kodiranje", "/student/izvoz-kodiranja", "/student/dnevnik-prakse"]) expect(student).toContain(href);
   });
 
+  // WEB-LEKTA-ALATI: the reading tools are reachable from the student's navigation (review thread), and only there.
+  it("gives a student Lekta's tools in Ostalo and nobody else", () => {
+    expect(navFor("student")).toContainEqual({ href: "/student/lektini-alati", label: "Lektini alati", group: "more" });
+    expect(navFor("teacher").concat(navFor("admin")).some((item) => item.href === "/student/lektini-alati")).toBe(false);
+  });
+
   // Daniel 4. 12.: the deadlines export of the home is also a place of its own in "Ostalo".
   it("gives a student the deadlines export in Ostalo and nobody else", () => {
     expect(navFor("student")).toContainEqual({ href: "/student/rokovi-u-kalendar", label: "Rokovi u kalendar", group: "more" });

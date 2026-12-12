@@ -21,6 +21,7 @@ import { adviceRanges } from "../hints/HintsHost";
 import { allPlaces, gutterDots, hasNext, holeRemoval, nextPlace, placesAt, showGutter, type MarkKind, type Place } from "./marks-model";
 import { marksHr as t } from "./messages.hr";
 import styles from "./Marks.module.css";
+import { cssZoomOf } from "@ductura/ui";
 import { reportAlert } from "../../../../../../src/components/editor/layout-prefs/context-alerts.ts";
 import { GHOST_KEY, ghostPlugin } from "./ghost";
 import { readGutter, watchGutter } from "./gutter-pref";
@@ -423,7 +424,8 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   const base = host?.getBoundingClientRect();
   // Not "top": the no-direct-api guard reads a bare `top` as the window alias.
   const topOf = (pos: number) => {
-    try { return editor.view.coordsAtPos(pos).top - base!.top; } catch { return null; }
+    // Screen px to the gutter's CSS px (ED-TECNA-LJESTVICA).
+    try { return (editor.view.coordsAtPos(pos).top - base!.top) / cssZoomOf(host!); } catch { return null; }
   };
   const dots = !host || !base || !gutterOn || !showGutter(width) ? [] : gutterDots(places, topOf);
   const pageMarks = !pagesOn || !host || !base || !gutterOn || !showGutter(width) ? []

@@ -45,7 +45,7 @@
 }
 .menu > button { text-align: left; padding: 8px; border-radius: var(--radius-sm); border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
 .menu > button:hover { background: var(--hover); }
-.print { border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 12px 14px; max-height: 54vh; overflow: auto; background: var(--card); }
+.print { border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 12px 14px; max-height: calc(54vh / var(--editor-scale, 1)); overflow: auto; background: var(--card); }
 .printItem { padding: 8px 0; border-bottom: 1px solid var(--rule-2); }
 .printItem:last-child { border-bottom: 0; }
 .printItem blockquote { margin: 6px 0; padding: 4px 10px; font-family: var(--ff-display); background: var(--well); border-radius: var(--radius-sm); }
@@ -61,7 +61,7 @@
 .grow { flex: 1; }
 @media (max-width: 640px) { .kind button { height: 38px; } .actions button { min-height: 34px; } }
 /* ED-98: the comment card on a phone (prototype #t2card), fixed at the bottom, above the text. */
-.card2 { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 37; max-height: 46vh; display: flex; flex-direction: column; background: var(--raised); color: var(--ink); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius-lg); box-shadow: var(--lift); font-size: 13.5px; }
+.card2 { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 37; max-height: calc(46vh / var(--editor-scale, 1)); display: flex; flex-direction: column; background: var(--raised); color: var(--ink); border: 1px solid var(--raised-rule, var(--rule)); border-radius: var(--radius-lg); box-shadow: var(--lift); font-size: 13.5px; }
 .card2Head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 12px; }
 .card2Head .muted { margin: 0; }
 .card2Body { overflow: auto; padding: 0 12px; overflow-wrap: anywhere; }

@@ -64,6 +64,7 @@ const en = {
       codingSection: "Coding",
       practiceJournal: "Practice journal",
       deadlinesCalendar: "Deadlines to calendar",
+      lektaTools: "Lekta tools",
       guideAgain: "Replay the Ductura guide",
       mentorshipRequest: "Mentorship request",
       isvu: "Connection to ISVU (trial source)",

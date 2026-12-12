@@ -20,6 +20,7 @@ import "./prototype-look.css";
 import {
   DEFAULT_VIEW, markEditorLook, readWidths, shellCss, watchWidths, type ShellMode, type ShellView as View,
 } from "./shell-model";
+import { followEditorScale } from "./editor-scale";
 
 export type ShellViewProps = {
   /** The topBar the page already has; the view bar goes beside it. */
@@ -42,10 +43,12 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
   useEffect(() => {
     const clearEditorLook = markEditorLook(document.documentElement);
+    const stopScale = followEditorScale();
     const shellClass = prototype.proto;
     if (shellClass) document.body.classList.add(shellClass);
     return () => {
       if (shellClass) document.body.classList.remove(shellClass);
+      stopScale();
       clearEditorLook();
     };
   }, []);

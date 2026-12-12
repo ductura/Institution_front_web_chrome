@@ -80,7 +80,9 @@ let sizeCount = 0;
 function rememberSize(node: PmNode, dom: HTMLElement): void {
   if (!dom.isConnected) return;
   const style = window.getComputedStyle(dom);
-  const size = { height: dom.getBoundingClientRect().height, marginTop: parseFloat(style.marginTop) || 0, marginBottom: parseFloat(style.marginBottom) || 0 };
+  // The rect is in screen px; a zoomed page (the editor's scale above 1440 px) is divided back to CSS px for the placeholder.
+  const zoom = (dom as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
+  const size = { height: dom.getBoundingClientRect().height / (zoom > 0 ? zoom : 1), marginTop: parseFloat(style.marginTop) || 0, marginBottom: parseFloat(style.marginBottom) || 0 };
   if (!(size.height > 0)) return;
   sizes.set(node, size);
   sizeSum += size.height;
