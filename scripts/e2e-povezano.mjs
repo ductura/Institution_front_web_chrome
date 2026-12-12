@@ -29,7 +29,8 @@
 //   node scripts/e2e-povezano.mjs --popis        # only print the selection
 //   node scripts/e2e-povezano.mjs --rute         # also print the touched routes
 //   node scripts/e2e-povezano.mjs --baza <ref>   # compare with <ref> (default origin/main)
-//   node scripts/e2e-povezano.mjs --do <ref>     # changes up to <ref> instead of HEAD and the working tree (with --popis: an old PR)
+//   node scripts/e2e-povezano.mjs --do <ref>     # list the changes up to <ref> (an old PR); runs nothing
+//   Without --do: committed changes against the base, plus uncommitted and untracked files.
 //   node scripts/e2e-povezano.mjs --sve          # run the second tier too, whatever its time
 //   node scripts/e2e-povezano.mjs --granica 30   # time limit in minutes (default 20)
 // The tool builds the app and starts it as playwright.config.ts does locally;
@@ -345,6 +346,10 @@ function screenTitles() {
  * (reuseExistingServer) instead of building inside its 60 s webServer timeout.
  * Returns a stop function, or null when the build or the start failed.
  */
+async function answers(url) {
+  try { return (await fetch(url)).status < 500; } catch { return false; }
+}
+
 async function startApp() {
   const cwd = join(ROOT, APP);
   const config = readFileSync(join(cwd, "playwright.config.ts"), "utf8");
@@ -354,18 +359,24 @@ async function startApp() {
   if (!issuer || !port || !server) { console.error("e2e-povezano: playwright.config.ts changed; cannot start the app as it does."); return null; }
   const env = { ...process.env, INSTITUTION_SERVER_URL: server, OIDC_ISSUER: issuer };
   const win = process.platform === "win32";
+  const url = `http://127.0.0.1:${port}/aplikacija/`;
+  // A server already on the port would be tested instead of this build.
+  if (await answers(url)) { console.error(`e2e-povezano: something already answers on ${url}; stop it first.`); return null; }
   console.log("  building the app (pnpm run build)...");
   if (spawnSync("pnpm", ["run", "build"], { cwd, env, stdio: "inherit", shell: win }).status !== 0) return null;
-  const child = spawn("pnpm", ["exec", "next", "start", "--hostname", "127.0.0.1", "-p", port], { cwd, env, stdio: "ignore", shell: win });
+  // Detached off Windows, so the whole process group (pnpm and next under it) is stopped.
+  const child = spawn("pnpm", ["exec", "next", "start", "--hostname", "127.0.0.1", "-p", port], { cwd, env, stdio: "ignore", shell: win, detached: !win });
   const stop = () => {
     if (child.exitCode !== null) return;
     if (win) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-    else child.kill();
+    else try { process.kill(-child.pid, "SIGTERM"); } catch { /* gone */ }
   };
-  const url = `http://127.0.0.1:${port}/aplikacija/`;
+  const onSignal = () => { stop(); process.exit(130); };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
   for (let i = 0; i < 120; i++) {
-    try { if ((await fetch(url)).status < 500) return stop; } catch { /* not up yet */ }
     if (child.exitCode !== null) break;
+    if ((await answers(url)) && child.exitCode === null) return stop;
     await new Promise((r) => setTimeout(r, 500));
   }
   console.error(`e2e-povezano: next start did not answer on ${url}.`);
@@ -448,6 +459,7 @@ async function main(argv) {
   const run = [...first, ...(takeSecond ? second : [])];
   if (run.length === 0 && !allScreens && sel.screens.length === 0) { console.log("  no e2e spec to run."); return 0; }
   if (flag("--popis")) return 0;
+  if (value("--do", "HEAD") !== "HEAD") { console.log("  --do <ref>: listed only; the build would be the working tree, not <ref>. Check out <ref> to run it."); return 0; }
   if (!takeFirst) { console.log(`  the first tier alone is over --granica ${limit} min: nothing run. Add --sve, or --granica <min>, or rely on CI.`); return 0; }
 
   const lines = [...run];
