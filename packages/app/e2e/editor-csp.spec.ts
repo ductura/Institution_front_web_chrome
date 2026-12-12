@@ -48,7 +48,7 @@ async function openEditor(page: Page) {
 }
 
 // The spell checker (packages/lekta, hunspell-asm) loads its WebAssembly from a data: URL and compiles it, which the
-// policy refuses (connect-src, script-src without 'wasm-unsafe-eval'). That is not a style and is fixed apart, without
+// policy refuses (connect-src, script-src without 'wasm-unsafe-eval'). That is not a style and is fixed in LEKTA-CSP-WASM, without
 // weakening the policy; when it is, this list becomes empty.
 const KNOWN_NON_STYLE = ["connect-src data", "script-src wasm-eval"];
 
