@@ -109,18 +109,22 @@ const GENERIC_HEADINGS: ReadonlySet<string> = new Set([
 ]);
 
 export function linkVerdict(previous: DocumentFingerprint, next: DocumentFingerprint): LinkVerdict {
-  if (fingerprintMatch(previous, next)) return 'same';
+  // Jamstva identiteta PRIJE labavog podudaranja otisaka: isti naslov je dokaz; inace izricito razlicit naslov ili
+  // autor (oba poznati) ili samo genericka poglavlja ne smiju dati 'same' (najvise 'weak', tj. trazi potvrdu).
+  const known = (a: string, b: string) => a.length > 0 && b.length > 0;
+  const sameTitle = known(previous.titleNorm, next.titleNorm) && previous.titleNorm === next.titleNorm;
+  const contradictory = (known(previous.titleNorm, next.titleNorm) && previous.titleNorm !== next.titleNorm)
+    || (known(previous.authorNorm, next.authorNorm) && previous.authorNorm !== next.authorNorm);
+  const distinctivePrev = previous.headings.filter((h) => !GENERIC_HEADINGS.has(h));
+  const distinctiveNext = next.headings.filter((h) => !GENERIC_HEADINGS.has(h));
+  const distinctiveSim = distinctivePrev.length > 0 && distinctiveNext.length > 0 ? sequenceSimilarity(distinctivePrev, distinctiveNext) : 0;
+  if (fingerprintMatch(previous, next) && (sameTitle || (!contradictory && distinctiveSim >= 0.6))) return 'same';
   const sim = sequenceSimilarity(previous.headings, next.headings);
   // Bez naslova i autora (LibreOffice i Google Docs izvoz cesto nemaju docProps), GOTOVO IDENTICAN skup od barem tri
   // poglavlja je dovoljan dokaz istog rada: verzija nakon popravka oblikovanja ima ista poglavlja. Prag je namjerno
   // visok (0,9), jer "Uvod, Rasprava, Zakljucak" dijele svi radovi, pa tri genericka naslova nisu dovoljna.
   // Genericki naslovi (uvod, zakljucak, ...) nisu dokaz i ne ulaze u ovaj pogodak, a izricito razlicit naslov ili
   // autor (oba poznata) ne smije se pregaziti sličnošću poglavlja: tada najviše može biti 'weak' (traži potvrdu).
-  const known = (a: string, b: string) => a.length > 0 && b.length > 0;
-  const contradictory = (known(previous.titleNorm, next.titleNorm) && previous.titleNorm !== next.titleNorm)
-    || (known(previous.authorNorm, next.authorNorm) && previous.authorNorm !== next.authorNorm);
-  const distinctivePrev = previous.headings.filter((h) => !GENERIC_HEADINGS.has(h));
-  const distinctiveNext = next.headings.filter((h) => !GENERIC_HEADINGS.has(h));
   if (!contradictory && Math.min(distinctivePrev.length, distinctiveNext.length) >= 3
     && sequenceSimilarity(distinctivePrev, distinctiveNext) >= 0.9) return 'same';
   const sameAuthor = previous.authorNorm.length > 0 && previous.authorNorm === next.authorNorm;
