@@ -25,8 +25,8 @@ function costTable(keys: readonly string[]): Map<number, number> {
   const pair = (x: string, y: string) => (x.codePointAt(0)! << 16) | y.codePointAt(0)!;
   for (const row of keys) {
     for (let i = 0; i + 1 < row.length; i++) {
-      table.set(pair(row[i], row[i + 1]), 0.8);
-      table.set(pair(row[i + 1], row[i]), 0.8);
+      table.set(pair(row[i]!, row[i + 1]!), 0.8);
+      table.set(pair(row[i + 1]!, row[i]!), 0.8);
     }
   }
   for (const [x, ys] of Object.entries(CLOSE)) for (const y of ys) table.set(pair(x, y), 0.4);
@@ -46,17 +46,17 @@ export function distance(a: string, b: string, keys: readonly string[] = []): nu
   let cur = new Float64Array(m + 1);
   for (let i = 1; i <= n; i++) {
     cur[0] = i;
-    const x = ac[i - 1];
+    const x = ac[i - 1]!;
     for (let j = 1; j <= m; j++) {
-      const y = bc[j - 1];
+      const y = bc[j - 1]!;
       const sub = x === y ? 0 : (table.get((x << 16) | y) ?? 1);
-      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + sub);
-      if (i > 1 && j > 1 && x === bc[j - 2] && ac[i - 2] === y) v = Math.min(v, prev2[j - 2] + 0.6);
+      let v = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + sub);
+      if (i > 1 && j > 1 && x === bc[j - 2] && ac[i - 2] === y) v = Math.min(v, prev2[j - 2]! + 0.6);
       cur[j] = v;
     }
     [prev2, prev, cur] = [prev, cur, prev2];
   }
-  return prev[m];
+  return prev[m]!;
 }
 
 function pairs(w: string, end = true): Set<string> {
@@ -96,7 +96,7 @@ function edits(w: string, sp: Speller): string[] {
   const { tryChars, key } = sp.aff;
   const out: string[] = [];
   for (let i = 0; i < w.length; i++) {
-    const c = w[i];
+    const c = w.charAt(i);
     for (const d of CLOSE[c] ?? "") out.push(w.slice(0, i) + d + w.slice(i + 1));
     for (const row of key) {
       const j = row.indexOf(c);
@@ -187,14 +187,14 @@ export function suggestFor(sp: Speller, word: string): string[] {
   const touched: number[] = [];
   for (const p of pairs(w, false)) {
     for (const id of index.byPair.get(p) ?? []) {
-      if (common[id]++ === 0) touched.push(id);
+      if (common[id]!++ === 0) touched.push(id);
     }
   }
   const scored: [number, number][] = [];
   for (const id of touched) {
     // Suffixes make forms longer than roots: a shorter root is cheaper than a longer one.
-    const gap = index.roots[id].length - lw;
-    if (gap <= 3 && gap >= -6) scored.push([common[id] - (gap > 0 ? gap : -gap / 3) * 0.5, id]);
+    const gap = index.roots[id]!.length - lw;
+    if (gap <= 3 && gap >= -6) scored.push([common[id]! - (gap > 0 ? gap : -gap / 3) * 0.5, id]);
   }
   scored.sort((x, y) => y[0] - x[0] || x[1] - y[1]);
   scored.length = Math.min(scored.length, ROOT_SHORTLIST);
@@ -202,14 +202,14 @@ export function suggestFor(sp: Speller, word: string): string[] {
   // Nearest forms beyond the limit, offered only when nothing closer was found.
   const spare: [number, string][] = [];
   for (const [, id] of scored) {
-    const root = index.roots[id];
+    const root = index.roots[id]!;
     for (const flags of sp.roots.get(root) ?? []) {
       if (!ok(flags)) continue;
       for (const form of sp.expand(root, flags)) {
         const d = distance(w, form.toLowerCase(), keys);
         if (d <= limit) {
           if (!found.has(form)) offer(form, d + 0.05);
-        } else if (spare.length < SPARE || d < spare[spare.length - 1][0]) {
+        } else if (spare.length < SPARE || d < spare[spare.length - 1]![0]) {
           spare.push([d, form]);
           spare.sort((x, y) => x[0] - y[0]);
           spare.length = Math.min(spare.length, SPARE);
