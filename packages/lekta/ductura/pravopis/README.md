@@ -21,3 +21,7 @@ Presude je jednom, izvan repoa, dao Hunspell (paket `hunspell-asm`) nad istim rj
 ## Oblik
 
 Prva dva retka počinju s `# ` i opisuju datoteku. Svaki sljedeći redak je `token<TAB>presuda`. Token može sadržavati razmak, pa se redak dijeli na **zadnjem** tabulatoru.
+
+## Prijedlozi
+
+`hunspell-suggestions.tsv` ima 200 tokena s jednom strojnom izmjenom oblika iz hr-dicta (brisanje, umetanje, zamjena ili zamjena susjednih slova; sjeme 4242) i prvi prijedlog koji je za njih dao Hunspell. Test traži da je taj prijedlog među naših prvih 5 za barem 198 od 200 tokena (99 %). Dobiven je jednom, izvan repoa, na isti način kao presude (Hunspell kao crna kutija). Redak je `token<TAB>prvi prijedlog`; prva dva retka počinju s `# `.

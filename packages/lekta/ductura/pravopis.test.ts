@@ -118,17 +118,34 @@ describe("prijedlozi", () => {
     expect(sp.suggest("PEČENJARIuMA")[0]).toBe("Pečenjari Uma");
     expect(sp.suggest("kućaa")).toContain("kuća a");
     expect(sp.suggest("kuća")).not.toContain("kuća");
+    // KEEPCASE roots come back as written when re-casing would give the input or a rejected word.
+    expect(sp.suggest("KG")).toContain("kg");
+    expect(sp.suggest("Kg")).toContain("kg");
+    expect(sp.suggest("DB")).toContain("dB");
+    // ICONV folds é to e, so the root café-bar can never pass spell() and is not offered.
+    expect(sp.suggest("cafe-bar")).not.toContain("café-bar");
     expect(sp.suggest("").length).toBe(0);
   });
 
   it("svaki prijedlog je tocna rijec ili par tocnih rijeci, najvise 15", () => {
     const sp = hrDict();
-    for (const w of ["kućaa", "UNICEF-OVA", "kRASTURITI", "TeUPE", "rjecnk", "aids", "Aids", "HGS-ja", "ijestu", "lorom"]) {
+    for (const w of ["kućaa", "UNICEF-OVA", "kRASTURITI", "TeUPE", "rjecnk", "aids", "Aids", "HGS-ja", "ijestu", "lorom", "cafe-bar", "KG", "Kg", "DB"]) {
       const out = sp.suggest(w);
       expect(out.length).toBeLessThanOrEqual(MAX_SUGGESTIONS);
       for (const s of out) expect(s.split(" ").every((p) => sp.spell(p)), `${w} -> ${s}`).toBe(true);
     }
   });
+
+  it("prvi prijedlog Hunspella je medju nasih prvih 5 za barem 99 % zamrznutih tokena s jednom izmjenom", () => {
+    const sp = hrDict();
+    const rows = readFileSync(join(import.meta.dirname, "pravopis", "hunspell-suggestions.tsv"), "utf8")
+      .split("\n")
+      .filter((l) => l && !l.startsWith("# "))
+      .map((l) => l.split("\t") as [string, string]);
+    expect(rows.length).toBe(200);
+    const miss = rows.filter(([token, first]) => !sp.suggest(token).slice(0, 5).includes(first));
+    expect(miss.length, miss.map(([token, first]) => `${token} -> ${first}`).join(", ")).toBeLessThanOrEqual(2);
+  }, 120_000);
 
   it("rijec s NOSUGGEST nikad nije predlozena", () => {
     const sp = hrDict();

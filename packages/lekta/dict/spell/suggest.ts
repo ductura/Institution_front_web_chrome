@@ -223,10 +223,12 @@ export function suggestFor(sp: Speller, word: string): string[] {
   const out: string[] = [];
   for (const c of ranked) {
     const shaped = fixed.has(c) ? c : t === "all" ? c.toUpperCase() : t === "init" || t === "mixedInit" ? capitalize(c) : c;
-    if (shaped === input || out.includes(shaped)) continue;
-    // Re-casing can leave a word the checker rejects (KEEPCASE, capitals-only roots): drop it.
-    if (shaped !== c && !shaped.split(" ").every((part) => sp.check(part, ok))) continue;
-    out.push(shaped);
+    // Every suggestion must pass the same check as spell() (ICONV can make a root unreachable).
+    // Re-casing can leave the input itself or a rejected word (KEEPCASE: KG -> kg, DB -> dB):
+    // then the form as written in the dictionary is offered instead.
+    const pick = [shaped, c].find((s) => s !== input && s.split(" ").every((part) => sp.check(part, ok)));
+    if (pick === undefined || out.includes(pick)) continue;
+    out.push(pick);
     if (out.length >= MAX_SUGGESTIONS) break;
   }
   return out;
