@@ -23,6 +23,11 @@ export type CheckInput = {
   readonly choosing: boolean;
 };
 
+/** The newer version still waits for the student's choice: a newer text is there and no version is picked yet. */
+export function choiceOpen(choosing: boolean, version: unknown): boolean {
+  return choosing && version === null;
+}
+
 export type Check = { readonly key: CheckKey; readonly state: CheckState; readonly count?: number };
 
 export type ChecksView = {

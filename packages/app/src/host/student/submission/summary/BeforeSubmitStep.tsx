@@ -22,7 +22,7 @@ import { FormatCheckView, readFormatCheck, type FormatRead } from "../../../edit
 import { formatCheckText as formatWords } from "../../../editor/format-check/messages.hr";
 import { linesOf, summaryOf } from "../../../editor/format-check/panel-model";
 import CheckItem from "./CheckItem";
-import { checksView, type Check } from "./checks-model";
+import { checksView, choiceOpen, type Check } from "./checks-model";
 import { LoadAlert } from "../../../states/States";
 import SheetSummary from "../sheet/SheetSummary";
 import StepLink from "../steps/StepLink";
@@ -163,7 +163,7 @@ export default function BeforeSubmitStep({
   const missing = beforeSubmission(gate, null);
   // G-8, PR-3: "Dalje" is always there; closed, it names its one reason (offline, or the declaration).
   const choosing = newer && confirmedWork !== null;
-  const nextHint = !confirmed ? (gate.kind === "missing" ? c.nextWhy : declarationText) : choosing && version === null ? c.newerWhy : undefined;
+  const nextHint = !confirmed ? (gate.kind === "missing" ? c.nextWhy : declarationText) : choiceOpen(choosing, version) ? c.newerWhy : undefined;
   const declarationId = `${hint}-izjava`;
   const nextClosed = !online || nextHint !== undefined;
   const describedBy = !online ? "sb-off" : nextHint === undefined ? undefined : hint;
@@ -192,7 +192,8 @@ export default function BeforeSubmitStep({
     places: places === "loading" ? "loading" : places === null ? null : places.length,
     pastes: summary.kind === "loading" ? "loading" : pastes === null ? null : pastes.listed.length,
     format: format.kind === "loading" ? "loading" : format.kind === "unavailable" ? null : format.kind === "noText" ? "noText" : format.result.deviations,
-    online, choosing,
+    // The headline and the ring agree with "Dalje": once a version is picked, the choice is done.
+    online, choosing: choiceOpen(choosing, version),
   });
   const look = view.checks.filter((check) => check.state !== "ok");
   const fine = view.checks.filter((check) => check.state === "ok");

@@ -35,10 +35,11 @@ export default function Track({ input, replayHref }: { readonly input: TrackInpu
             </li>
           ))}
         </ol>
-        {track.pastes.map((p, i) => (
-          <span key={`p${i}`} className={styles.paste} style={{ left: `${p.left}%` }} title={pasteWhen(p.at)} aria-hidden="true" />
-        ))}
-        {track.gaps.map((g, i) => <span key={`g${i}`} className={styles.gap} style={{ left: `${g.left}%` }} aria-hidden="true" />)}
+        {/* The marks share the sessions' frame (the lane's inset), so a percent means the same place on both. */}
+        <div className={styles.marks} aria-hidden="true">
+          {track.pastes.map((p, i) => <span key={`p${i}`} className={styles.paste} style={{ left: `${p.left}%` }} title={pasteWhen(p.at)} />)}
+          {track.gaps.map((g, i) => <span key={`g${i}`} className={styles.gap} style={{ left: `${g.left}%` }} />)}
+        </div>
       </div>
       <p className={styles.caption} aria-hidden="true">{shown === null ? t.hint : words(shown)}</p>
       <ul className={styles.legend}>

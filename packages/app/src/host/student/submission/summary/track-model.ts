@@ -24,6 +24,8 @@ export type Track = {
 /** The gutter between two sessions and the smallest share of one session, in percent of the track. */
 export const GUTTER = 2;
 export const MIN_SHARE = 0.06;
+/** All gutters together never take more than this share of the track, so many sessions never squeeze it to nothing. */
+export const MAX_GUTTERS = 20;
 
 const ms = (iso: string) => Date.parse(iso);
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -36,12 +38,13 @@ export function trackLayout(input: TrackInput): Track {
   const all = lengths.reduce((sum, n) => sum + n, 0);
   const weights = lengths.map((n) => all === 0 ? 1 : Math.max(n / all, MIN_SHARE));
   const weightSum = weights.reduce((sum, n) => sum + n, 0);
-  const room = 100 - GUTTER * (spans.length - 1);
+  const gutter = spans.length > 1 ? Math.min(GUTTER, MAX_GUTTERS / (spans.length - 1)) : 0;
+  const room = 100 - gutter * (spans.length - 1);
   let cursor = 0;
   const sessions = spans.map((s, i) => {
     const width = room * weights[i]! / weightSum;
     const placed = { number: i + 1, left: cursor, width, from: s.from, to: s.to, minutes: Math.round(lengths[i]! / 60000) };
-    cursor += width + GUTTER;
+    cursor += width + gutter;
     return placed;
   });
   // A moment's place: inside a session in proportion to its time, between two sessions inside their gutter.
@@ -56,7 +59,7 @@ export function trackLayout(input: TrackInput): Track {
         const before = sessions[i - 1]!;
         const end = ms(before.to);
         const share = from === end ? 0.5 : (t - end) / (from - end);
-        return before.left + before.width + GUTTER * Math.min(1, Math.max(0, share));
+        return before.left + before.width + gutter * Math.min(1, Math.max(0, share));
       }
       if (t <= to) return s.left + (to === from ? s.width / 2 : s.width * (t - from) / (to - from));
     }

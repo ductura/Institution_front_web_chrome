@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checksView, type CheckInput } from "./checks-model";
+import { checksView, choiceOpen, type CheckInput } from "./checks-model";
 
 const fine: CheckInput = { declaration: "confirmed", conversations: 2, places: 0, pastes: 0, format: 0, online: true, choosing: false };
 const stateOf = (input: CheckInput, key: string) => checksView(input).checks.find((check) => check.key === key)?.state;
@@ -57,5 +57,12 @@ describe("checksView", () => {
 
   it("keeps the count of conversations, none included, as fine", () => {
     expect(checksView({ ...fine, conversations: 0 }).checks.find((check) => check.key === "conversations")).toEqual({ key: "conversations", state: "ok", count: 0 });
+  });
+
+  it("keeps the choice open only until a version is picked, so the headline follows \"Dalje\"", () => {
+    expect(choiceOpen(true, null)).toBe(true);
+    expect(choiceOpen(true, "device")).toBe(false);
+    expect(choiceOpen(false, null)).toBe(false);
+    expect(checksView({ ...fine, choosing: choiceOpen(true, "server") }).headline).toBe("ready");
   });
 });

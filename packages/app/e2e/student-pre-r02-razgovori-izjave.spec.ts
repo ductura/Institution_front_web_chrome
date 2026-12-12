@@ -117,6 +117,6 @@ test("PRE-R02: step 4 shows no conversations row while the count is unknown", as
   await student(page, { v2Fails: true });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
   await expect(main(page).getByRole("button", { name: "Predaj rad", exact: true })).toBeVisible();
-  await expect(main(page).getByText("Razgovori", { exact: true })).toHaveCount(0);
+  await expect(main(page).getByText("Razgovori uz izjavu", { exact: true })).toHaveCount(0);
   await expect(main(page).getByText("0 priloženo", { exact: true })).toHaveCount(0);
 });

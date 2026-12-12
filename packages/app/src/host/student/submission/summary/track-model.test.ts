@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GUTTER, trackLayout } from "./track-model";
+import { GUTTER, MAX_GUTTERS, trackLayout } from "./track-model";
 
 const at = (day: number, hour: number, minute = 0) => new Date(Date.UTC(2026, 11, day, hour, minute)).toISOString();
 
@@ -51,5 +51,18 @@ describe("trackLayout", () => {
     expect(trackLayout({ sessions, pastes: [], gaps: [] }).kinds).toEqual(["session"]);
     expect(trackLayout({ sessions, pastes: [{ at: { from: at(1, 10, 30), to: at(1, 10, 30) }, characters: 300 }], gaps: [] }).kinds)
       .toEqual(["session", "paste"]);
+  });
+
+  it("keeps every session on the track with a real width when there are more than fifty", () => {
+    const sessions = Array.from({ length: 60 }, (_, i) => ({ from: at(1 + Math.floor(i / 10), 8 + (i % 10)), to: at(1 + Math.floor(i / 10), 8 + (i % 10), 30) }));
+    const track = trackLayout({ sessions, pastes: [{ at: { from: sessions[59]!.from, to: sessions[59]!.from }, characters: 300 }], gaps: [] });
+    expect(track.sessions).toHaveLength(60);
+    for (const s of track.sessions) expect(s.width).toBeGreaterThan(0);
+    const last = track.sessions[59]!;
+    expect(last.left + last.width).toBeCloseTo(100, 1);
+    const gutters = track.sessions.slice(1).reduce((sum, s, i) => sum + s.left - track.sessions[i]!.left - track.sessions[i]!.width, 0);
+    expect(gutters).toBeLessThanOrEqual(MAX_GUTTERS + 0.5);
+    expect(track.pastes[0]!.left).toBeGreaterThanOrEqual(last.left);
+    expect(track.pastes[0]!.left).toBeLessThanOrEqual(100);
   });
 });
