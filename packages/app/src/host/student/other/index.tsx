@@ -19,7 +19,7 @@ import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf, editorWorkRead } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 import { readSubmittedWork } from "../../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
-import ReplayView from "../../../../../../src/components/replay/ReplayView.tsx";
+import StudentReplay from "../../teacher/n09/StudentReplay";
 import { pageHref, readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "../access-log/read.ts";
 import { AccessLogDays, AccessLogUnavailable } from "../access-log/AccessLogView.tsx";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -190,7 +190,7 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
-    body = <ReplayView documentId={work.documentId} session={session ?? null} student />;
+    body = <StudentReplay documentId={work.documentId} session={session ?? null} />;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;
 }

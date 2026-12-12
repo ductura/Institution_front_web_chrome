@@ -1,0 +1,5 @@
+/* The paragraph the change falls in is told from the others by a light tint of its background, never by a bar at its edge. */
+.stage :global(.sheet) [data-focus="on"] {
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}

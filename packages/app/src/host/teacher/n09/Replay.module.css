@@ -70,20 +70,10 @@
   box-shadow: var(--lift, 0 1px 1px #0007, 0 12px 34px -10px #000a);
 }
 
-/* The mark's card is a row in the bar, over the controls, so it never covers the sheet (Daniel 10. 12.). */
-.side {
-  padding: 16px 22px 2px;
-}
-
-.side:empty {
-  display: none;
-}
-
-/* The record's gap at this place, as a row of the bar over the controls. */
+/* The record's gap at this place, in the right panel. */
 .barGaps {
   display: grid;
   gap: 8px;
-  padding: 16px 22px 0;
   font-family: var(--rp-ui);
   font-size: 14px;
 }
@@ -1038,7 +1028,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 22px;
-  padding: 0 22px 14px calc(22px + 48px + 18px);
+  padding: 0 22px 14px;
   color: var(--ink-2);
   font-size: calc(12.5px * var(--tz, 1));
 }
@@ -1093,21 +1083,6 @@
   background: rgb(250 249 245 / 45%);
 }
 
-.pause {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 24px;
-  margin-left: auto;
-  color: var(--ink-2);
-  font-size: calc(13px * var(--tz, 1));
-  cursor: pointer;
-}
-
-.pause input {
-  accent-color: var(--accent);
-}
-
 /* Where the key no longer fits beside the totals, the totals and the pause setting share the first row and the key
    takes the row under them, so the bar stays two rows high. */
 @media (max-width: 1340px) {
@@ -1128,13 +1103,6 @@
   .bar {
     display: flex;
     flex-direction: column;
-  }
-
-  .side {
-    position: static;
-    order: 1;
-    width: auto;
-    padding: 0 12px 12px;
   }
 
   .sheetCol :global(.sheet) {
@@ -1190,10 +1158,6 @@
 
   .keySample {
     font-size: 13.5px;
-  }
-
-  .pause {
-    font-size: calc(12px * var(--tz, 1));
   }
 
   .time {
@@ -1435,7 +1399,7 @@
 }
 
 .pop .barIn {
-  padding: 20px 22px 8px;
+  padding: 6px 22px 4px;
 }
 
 .pop .legend {

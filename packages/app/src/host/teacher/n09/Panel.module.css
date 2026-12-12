@@ -1,0 +1,59 @@
+/* The right panel beside the sheet, "Tijek pisanja". It scrolls by itself; under 900 px it goes under the sheet. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 18px 20px;
+  overflow-y: auto;
+  border-radius: 18px;
+  background: rgb(30 30 28 / 90%);
+  color: var(--ink);
+  font-family: var(--rp-ui);
+  scrollbar-width: thin;
+}
+
+.title {
+  margin: 0;
+  font-size: calc(16px * var(--tz, 1));
+  font-weight: 600;
+}
+
+/* The mark's card, one under the other in the narrow panel (the bar used to lay it across). */
+.panel :global([aria-labelledby="rp-event"]) {
+  display: block;
+}
+
+.panel :global([aria-labelledby="rp-event"]) :global(.btn) {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.panel > div {
+  padding: 0;
+}
+
+/* The sheet and the panel side by side inside the window; the sheet's region is what scrolls. */
+.main {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+  min-height: min(12rem, 40dvh);
+}
+
+.main > :first-child {
+  min-height: 0;
+}
+
+@media (max-width: 900px) {
+  .main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(12rem, 1fr) auto;
+  }
+
+  .panel {
+    max-height: 32dvh;
+  }
+}

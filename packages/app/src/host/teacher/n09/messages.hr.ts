@@ -53,6 +53,17 @@ export const n09Messages = {
   legendDelete: "veće brisanje",
   legendSession: "početak sesije",
   pauseAtMarks: "Zastani na oznakama",
+  // The deck of the replay (REP-1): the transport, the count of changes and the one restart.
+  panelTitle: "Tijek pisanja",
+  transportLabel: "Kretanje kroz reprodukciju",
+  first: "Prva promjena",
+  last: "Zadnja promjena",
+  stepBack: "Jedna promjena unatrag",
+  stepForward: "Jedna promjena naprijed",
+  restart: "Reproduciraj od početka",
+  changeOf: (n: number, total: number): string => `Promjena ${n} / ${total}`,
+  scopeChipWhole: "Cijeli rad",
+  scopeChip: (ordinal: number | null): string => (ordinal === null ? "Obrisani odlomak" : `Odlomak ${ordinal}`),
   /** ED-REPRODUKCIJA-VIDEO C: the layout of the replay prototype; the card of a mark and the totals, facts only. */
   position: (session: number | null, percent: number): string => (session === null ? `${percent} %` : `Sesija ${session}, ${percent} %`),
   sideLabel: "Činjenice o radu",
