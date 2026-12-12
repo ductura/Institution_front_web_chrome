@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
+import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -153,7 +153,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
       {/* The one link with the time left under it, centred (Daniel 4. 12.). */}
       <span className={styles.actions}>
         <a className={styles.open} data-tone={lead && primary ? "primary" : "secondary"} aria-label={t.openFor.replace("{action}", label).replace("{title}", row.title)}
-          aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}</a>
+          aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}<LinkArrow /></a>
         {row.kind === "predano" ? null : <TimeLeft dueAt={row.dueAt} now={now} />}
       </span>
       {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} /> : null}
