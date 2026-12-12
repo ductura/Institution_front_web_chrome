@@ -49,6 +49,7 @@ const APP = "packages/app/";
 const APP_DIR = `${APP}app/`;
 const SCREENS_SPEC = "e2e/a11y/screens.spec.ts";
 const SCREENS_LIST = `${APP}e2e/a11y/screens.ts`;
+const PUBLIC = `${APP}public/`;
 const ADDRESSES = `${APP}src/host/addresses.ts`;
 // Changes that alter how every page is built, though no page imports them.
 const BUILD = /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|tsconfig\.json|packages\/app\/(package\.json|tsconfig\.json|next\.config\.ts|playwright\.config\.ts|src\/rewrites\.ts))$/;
@@ -79,9 +80,10 @@ const ANY = "\u0000";
 /**
  * Source text with every ${...} of a template literal written as ANY, braces counted, so an interpolation with
  * quotes, spaces or braces of its own (`${encodeURIComponent("Grupa A")}`) keeps its literal one piece. Strings
- * and comments of the code are copied whole, so a quote or backtick in them opens nothing.
+ * and comments of the code are copied whole, so a quote or backtick in them opens nothing. consts: name -> value of
+ * the path constants of the file (pathConstsOf), written in place of ${NAME}.
  */
-export function withPlaceholders(text) {
+export function withPlaceholders(text, consts = new Map()) {
   let out = "";
   const stack = [{ depth: 0 }]; // "tpl": inside a template literal; { depth }: code, with its open braces
   let code = 1; // code frames open: more than one is the inside of a ${...}, which ANY stands for
@@ -92,7 +94,12 @@ export function withPlaceholders(text) {
     if (top === "tpl") {
       if (c === "\\") { emit(text.slice(i, i + 2)); i++; }
       else if (c === "`") { emit(c); stack.pop(); }
-      else if (c === "$" && text[i + 1] === "{") { emit(ANY); stack.push({ depth: 0 }); code++; i++; }
+      else if (c === "$" && text[i + 1] === "{") {
+        // ${NAME} of a path constant of the file stands for its value, any other interpolation for ANY.
+        const name = /^\$\{\s*([A-Za-z_$][\w$]*)\s*\}/.exec(text.slice(i, i + 80))?.[1];
+        emit(name !== undefined && consts.has(name) ? consts.get(name) : ANY);
+        stack.push({ depth: 0 }); code++; i++;
+      }
       else emit(c);
     } else if (c === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
       const end = text[i + 1] === "/" ? text.indexOf("\n", i) : text.indexOf("*/", i + 2) + 2;
@@ -112,10 +119,23 @@ export function withPlaceholders(text) {
   return out;
 }
 
+/**
+ * The path constants of source text (const PATH = `/aplikacija/student/${ID}`): name -> value, ${...} of the value
+ * written as an earlier constant or ANY, so a template that starts with ${PATH} keeps the path it builds on.
+ */
+export function pathConstsOf(text) {
+  const consts = new Map();
+  for (const m of text.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(["'`])(\/[^"'`\n]*)\2/g)) {
+    const value = m[2] === "`" ? m[3].replace(/\$\{\s*([^}]*?)\s*\}/g, (_, n) => consts.get(n) ?? ANY) : m[3];
+    consts.set(m[1], value);
+  }
+  return consts;
+}
+
 /** Paths in source text: string and template literals that start with "/", without base, query and hash. */
 export function literalsOf(text) {
   const out = new Set();
-  for (const m of withPlaceholders(text).matchAll(/(["'`])(\/[^"'`\s]*)\1/g)) {
+  for (const m of withPlaceholders(text, pathConstsOf(text)).matchAll(/(["'`])(\/[^"'`\s]*)\1/g)) {
     let p = m[1] === "`" ? m[2].replace(/\$\{[^}]*\}/g, ANY) : m[2]; // ${...} left in a comment
     p = p.replace(/[?#].*$/, "").replace(/^\/aplikacija(?=\/|$)/, "");
     if (p === "") p = "/";
@@ -123,6 +143,11 @@ export function literalsOf(text) {
     out.add(p);
   }
   return [...out];
+}
+
+/** Runtime assets source text names as files of the public folder ("public/sw.js"), as the addresses they are served at. */
+export function publicFilesOf(text) {
+  return [...new Set([...text.matchAll(/(?<![\w-])public\/([\w.\/-]*\w\.\w+)/g)].map((m) => `/${m[1]}`))];
 }
 
 /**
@@ -301,6 +326,14 @@ export function select({ changed, reach, pages, specs, screens, near = new Set()
   const routeList = [...pages];
   for (const f of changed) {
     if (BUILD.test(f)) { every.push(f); continue; }
+    if (f.startsWith(PUBLIC)) {
+      // A runtime asset (public/sw.js) is in no import graph: the specs that fetch its address or name the file run.
+      const served = `/${f.slice(PUBLIC.length)}`;
+      const hits = [...specs].filter(([, lits]) => lits.some((l) => l === served || l.startsWith(`${served}/`) || (l.length > 1 && served.startsWith(`${l}/`))));
+      if (hits.length === 0) loose.push(f);
+      for (const [spec] of hits) chosen.add(spec);
+      continue;
+    }
     if (SPEC.test(f)) chosen.add(f);
     const entries = reach.get(f) ?? [];
     if (entries.length === 0 && !SPEC.test(f)) { loose.push(f); continue; }
@@ -537,7 +570,8 @@ async function main(argv) {
     // A screen the spec takes from screens.ts by name opens that screen's path (screens.ts itself is imported by too
     // many specs to count as their helper).
     const sources = [...seen].map((f) => readFileSync(join(ROOT, f), "utf8"));
-    specs.set(s, sources.flatMap((t) => [...literalsOf(t), ...screenPathsOf(t, screens)]).flatMap((l) => movedLiterals(l, moves)));
+    // A runtime asset the spec names as a file (public/sw.js) counts as its address (/sw.js).
+    specs.set(s, sources.flatMap((t) => [...literalsOf(t), ...screenPathsOf(t, screens), ...publicFilesOf(t)]).flatMap((l) => movedLiterals(l, moves)));
   }
   const pages = new Map(pageFiles.map((p) => [p, routeOf(p)]));
   const sel = select({ changed, reach, pages, specs, screens, near: nearPages(changed, edges, pageFiles, hubs) });

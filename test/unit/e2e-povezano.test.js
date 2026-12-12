@@ -9,6 +9,8 @@ import {
   estimate,
   hubsOf,
   literalsOf,
+  pathConstsOf,
+  publicFilesOf,
   matchScore,
   movedLiterals,
   movesOf,
@@ -235,4 +237,27 @@ test('literalsOf keeps a template literal whose ${...} holds quotes, spaces or b
   assert.deepEqual(literalsOf(src), ['/nastavnik/moji-kolegiji/\u0000/grupe/\u0000', '/x/\u0000/y', '/s']);
   const route = ['nastavnik', 'moji-kolegiji', '[courseId]', 'grupe', '[grupa]'];
   assert.notEqual(matchScore(route, literalsOf(src)[0]), null);
+});
+
+test('a template that starts with a path constant of the file keeps that path', () => {
+  const src = 'const ID = "x";\nconst PATH = `/aplikacija/student/radni-prostor/${ID}`;\nawait page.goto(`${PATH}/kako-vidi-nastavnik`);';
+  assert.equal(pathConstsOf(src).get('PATH'), '/aplikacija/student/radni-prostor/\u0000');
+  assert.ok(literalsOf(src).includes('/student/radni-prostor/\u0000/kako-vidi-nastavnik'));
+  // An interpolation that is no path constant is still one placeholder.
+  assert.deepEqual(literalsOf('page.goto(`${base}/kontakt`); page.goto(`/rad/${id}`)'), ['/rad/\u0000']);
+});
+
+test('a changed runtime asset selects the specs that fetch it or name its file', () => {
+  assert.deepEqual(publicFilesOf('// the shell worker (public/sw.js) and public/offline.html; not mypublic/x.js'), ['/sw.js', '/offline.html']);
+  const assets = new Map([
+    ['packages/app/e2e/offline.spec.ts', ['/sw.js', '/offline.html']],
+    ['packages/app/e2e/rjecnik.spec.ts', ['/dictionaries']],
+    ['packages/app/e2e/ostalo.spec.ts', ['/kontakt']],
+  ]);
+  const run = (f) => select({ changed: [f], reach: new Map(), pages, specs: assets, screens });
+  assert.deepEqual(run('packages/app/public/sw.js').specs, ['packages/app/e2e/offline.spec.ts']);
+  assert.deepEqual(run('packages/app/public/dictionaries/hr.dic').specs, ['packages/app/e2e/rjecnik.spec.ts']);
+  const none = run('packages/app/public/favicon.svg');
+  assert.deepEqual(none.specs, []);
+  assert.deepEqual(none.loose, ['packages/app/public/favicon.svg']);
 });
