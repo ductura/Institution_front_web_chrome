@@ -66,10 +66,17 @@ for (const width of [1440, 400]) {
     const report = JSON.stringify(violations, null, 1);
     // No style is refused: not a <style> element, not a style attribute.
     expect(violations.filter((v) => v.directive.startsWith("style-src")), report).toEqual([]);
-    // Anything else is a known case, listed exactly, so a new violation still fails here.
+    // Anything else is a known case, so a new violation still fails here. A subset: whether the spell checker has
+    // tried its WebAssembly yet by now depends on timing, and its absence is no failure.
     const rest = violations.filter((v) => !v.directive.startsWith("style-src")).map((v) => `${v.directive} ${v.blocked}`);
-    expect([...new Set(rest)].sort(), report).toEqual([...KNOWN_NON_STYLE].sort());
+    expect([...new Set(rest)].filter((r) => !KNOWN_NON_STYLE.includes(r)), report).toEqual([]);
     // The console says the same: no refused style among its policy messages.
     expect(logged.filter((text) => /style-src/.test(text))).toEqual([]);
+    // And the shell's own rules (panel widths, "only headings") are in force, adopted as a constructed sheet:
+    // no violation above could also mean no rules at all.
+    const adopted = await page.evaluate(() =>
+      document.adoptedStyleSheets.map((s) => [...s.cssRules].map((r) => r.cssText).join("\n")).join("\n"));
+    expect(adopted).toContain("--rail-w");
+    expect(adopted).toContain("--panel-w");
   });
 }
