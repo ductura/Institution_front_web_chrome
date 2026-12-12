@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import { DucturaMark } from "@ductura/ui";
 
@@ -272,8 +272,31 @@ export function dueState(iso: string, now: number): "passed" | "soon" | "later" 
   return at - now < DAY_MS ? "soon" : "later";
 }
 
+// setTimeout holds at most 2^31 - 1 ms (about 24 days); a later boundary is waited for in steps.
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+/** Renders again when the deadline enters its last 24 hours and when it passes, so an open editor keeps it true. */
+function useDueBoundary(iso: string, fixed: boolean) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (fixed) return;
+    const at = Date.parse(iso);
+    if (Number.isNaN(at)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      const now = Date.now();
+      const next = [at - DAY_MS, at].find((boundary) => boundary > now);
+      if (next === undefined) return;
+      timer = setTimeout(() => { setTick((tick) => tick + 1); arm(); }, Math.min(next - now + 50, MAX_TIMEOUT_MS));
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [iso, fixed]);
+}
+
 /** ED-TRAKA-GORE: the whole deadline in one place ("Rok 31. siječnja 2027. u 23:59"), marked once it is near or past. */
 function DueLine({ iso, now }: { iso: string; now?: number }) {
+  useDueBoundary(iso, now !== undefined);
   const state = dueState(iso, now ?? Date.now());
   const time = formatDateTimeHr(iso);
   if (state === null || time === iso) return null;

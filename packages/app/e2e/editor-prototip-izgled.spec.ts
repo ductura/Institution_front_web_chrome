@@ -57,7 +57,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   // mark, the tools, Fokus, Predaja rada, the side toggles) sits on one line; every row tool that is not on the bar is an
   // item of Više; nothing overflows. At 1440 the editing group is whole and in its order.
   // Replaces the prototype's one-row and edge checks and the earlier "second row" check.
-  for (const width of [400, 640, 1050, 1051, 1250, 1280, 1440]) {
+  for (const width of [320, 400, 640, 1050, 1051, 1250, 1280, 1440]) {
     test(`${width}: the top bar is one row, the rest is in Više`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await open(page);
@@ -77,6 +77,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       });
       const centers = shown.map((b) => b.center);
       expect(shown.length).toBeGreaterThan(3);
+      // Predaja rada carries its count (one thing is left before the submission) and still fits beside the side toggle.
+      await expect(page.locator("header[data-one-bar] a[href$='/predaja'] b[aria-hidden='true']:visible")).toHaveCount(1);
       expect(Math.max(...centers) - Math.min(...centers), `one row at ${width}`).toBeLessThan(12);
       expect(height, `bar height at ${width}`).toBeLessThanOrEqual(56);
       // Side by side, none over another (a wrapped tool can share a centre line with the row and still overlap it).

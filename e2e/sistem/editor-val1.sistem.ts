@@ -199,6 +199,20 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
+    // ED-TRAKA-GORE: at 1250 px the one top bar folds Popis and Blok-citat into Više; from there they still change the text.
+    const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
+    for (const [name, element] of [['Popis', 'li'], ['Blok-citat', 'blockquote']] as const) {
+      const block = editor.locator(element, { hasText: text });
+      for (const count of [1, 0]) {
+        await selectParagraph(page, text);
+        await more.click();
+        await page.getByRole('menu', { name: 'Više', exact: true }).getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+        await expect(block).toHaveCount(count);
+      }
+    }
+
+    // On a wide window they are on the bar, where each shows whether it is on.
+    await page.setViewportSize({ width: 1920, height: 1000 });
     for (const name of ['Popis', 'Blok-citat']) {
       await selectParagraph(page, text);
       const before = await editor.innerHTML();

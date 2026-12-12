@@ -8,6 +8,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
+import { BelowBarTarget } from "./below-bar";
 import { TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings,
@@ -72,6 +73,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const [selection, setSelection] = useState<PanelGroup | null>("sources");
   const [contextView, setContextView] = useState<PanelGroup | null>(null);
   const [focus, setFocus] = useState(false);
+  const [belowBar, setBelowBar] = useState<HTMLDivElement | null>(null);
   const enter = useRef<HTMLButtonElement>(null);
   const exit = useRef<HTMLButtonElement>(null);
   const toolFocusReturn = useRef<HTMLElement | null>(null);
@@ -237,7 +239,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   </>;
   // ED-TRAKA-GORE: the student's tools live in the top bar's middle; the bar (WorkspaceTopBar) puts them there.
   const merged = toolsInHeader && tools != null;
-  return <EditorShellFrame className={styles.workspace} focus={focus} style={vars}
+  // What opens under the merged tools goes to the row under the header (below-bar.tsx), which the bar cannot clip.
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={styles.workspace} focus={focus} style={vars}
     header={<TopBarCenterSlot.Provider value={merged ? <div className={shell.tools} data-editor-chrome="" data-in-bar="">{toolRow}</div> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
@@ -253,7 +256,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
         <SideIcon side="right" open={rightOpen} />
       </Button>
-    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? undefined : toolRow} status={status}
+    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <div ref={setBelowBar} data-below-bar="" /> : toolRow} status={status}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
@@ -273,7 +276,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <h1 className={sheet.title}>{title}</h1>
       {children}
     </article>
-  </EditorShellFrame>;
+  </EditorShellFrame></BelowBarTarget.Provider>;
 }
 
 /**

@@ -47,6 +47,7 @@ import CommentPanel from "./CommentPanel";
 import RevisionPanel from "./RevisionPanel";
 import { EditorPanelLayout } from "./SidePanels";
 import { SubmissionRehearsal, type SubmissionRehearsalProps } from "./submission-rehearsal/SubmissionRehearsal";
+import { BelowBar } from "./layout-prefs/below-bar";
 import type { LeftSections } from "./layout-prefs/LeftPanel";
 import { WorkPrintExport, type RenderPdf } from "./print-export/docx-download/WorkPrintExport";
 import { PRINT_PREVIEW_EVENT } from "./print-export/print-event";
@@ -337,7 +338,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <div className={helpStyles.toolbar} data-student-tools="">
         {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
-        <div ref={setGuideTarget} style={{ display: "contents" }} />
+        <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
       </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
         {trailingTools}

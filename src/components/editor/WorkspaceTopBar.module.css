@@ -151,6 +151,14 @@
   .bar.one { --center-floor: 122px; column-gap: 4px; }
   .one .acts, .one .submit { gap: 4px; }
 }
+/* 320 px: the mark, the select with Više and Predaja rada with its count fit between the two side buttons (Layout's
+   narrowest rule moves them to the edge); the mark keeps its icon, every button its 44 px. */
+@media (max-width: 359px) {
+  .bar.one { --center-floor: 102px; grid-template-columns: minmax(28px, max-content) minmax(var(--center-floor), 1fr) max-content; column-gap: 2px; }
+  .one .mark { min-width: 28px; }
+  .one .submit .btn { padding: 0 6px; }
+  .one .count, .one .countN { margin-left: 3px; }
+}
 /* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
 .panelSubmit { display: flex; align-items: center; padding: 8px 0; }
 .panelSubmit .wide { display: inline; }

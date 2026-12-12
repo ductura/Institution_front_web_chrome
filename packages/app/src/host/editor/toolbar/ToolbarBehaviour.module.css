@@ -117,6 +117,10 @@
 @media (max-width: 380px) {
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 72px; padding-inline: 6px; }
 }
+/* 320 px: the select narrows once more so Više and Predaja rada keep their room in the one bar. */
+@media (max-width: 359px) {
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 48px; padding-inline: 4px; }
+}
 /* ED-DIZ (alatna traka, Daniel 9. 12.): the bar is one square glass strip, edge to edge (Layout.module.css .tools);
    the tools sit centred in it, the document tools at the right end. A max width, not a fitted one: the fold
    measures the row's width, and a row that shrank with each fold would unfold and fold again. */
