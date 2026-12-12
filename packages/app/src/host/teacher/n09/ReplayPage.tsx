@@ -594,7 +594,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
         onRestart={restart} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
-        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} marks={marks} percent={percent}
+        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} percent={percent}
           session={hereSession?.number ?? null} onSeek={seek} />}
         foot={(
         <div className={styles.legend}>
