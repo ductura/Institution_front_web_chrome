@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { LinkArrow } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
