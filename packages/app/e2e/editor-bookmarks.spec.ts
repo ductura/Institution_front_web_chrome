@@ -21,7 +21,8 @@ for (const width of [1440, 400]) {
       const paragraph = sheet.locator("p").filter({ hasText: text });
       await expect(paragraph).toBeVisible();
       const tool = page.locator('button[data-tool="marks"]');
-      if (width === 1440) await expect(tool).toBeVisible();
+      // ED-TRAKA-GORE: in the one top bar Oznake folds into Više before the editing group; openMenu reaches it either way.
+      await expect(tool).toBeAttached();
       const menu = page.getByRole("dialog", { name: "Oznake", exact: true });
       const openMenu = async () => {
         if (await tool.isVisible()) return tool.click();

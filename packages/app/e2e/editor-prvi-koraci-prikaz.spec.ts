@@ -1,5 +1,6 @@
 // ED-CIJELI: "Prvi koraci" is in the Prikaz menu (last row, hint "kratak uvod") and opens the guide from there, also
 // after the first-visit notice was skipped; focus lands on its heading, Esc closes it. Invented assignment, invented server.
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -33,7 +34,7 @@ test("Prikaz offers 'Prvi koraci' with its hint and opens the guide on its headi
   await skipGuide(page);
   await expect(guide(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   const item = page.getByRole("menuitem", { name: /^Prvi koraci/ });
   await expect(item).toBeVisible();
   await expect(item).toContainText("kratak uvod");
@@ -48,7 +49,7 @@ test("Prikaz offers 'Prvi koraci' with its hint and opens the guide on its headi
   await guide(page).getByRole("heading", { name: "Naredbe s /" }).press("Escape");
   await expect(guide(page)).toHaveCount(0);
   // Seen once, it stays away by itself, but the menu still opens it.
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: /^Prvi koraci/ }).click();
   await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
 });

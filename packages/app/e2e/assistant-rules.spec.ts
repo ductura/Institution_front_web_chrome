@@ -3,6 +3,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c59";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d49";
@@ -97,7 +98,7 @@ test.describe("ED-09 Pravila za ovaj zadatak", () => {
     await page.goto(PATH);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Prva rečenica" }).click();
     await expect(page.getByRole("dialog")).toContainText(INSTRUCTIONS);
   });

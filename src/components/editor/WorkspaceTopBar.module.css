@@ -60,7 +60,7 @@
 .word { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .opt.iconBtn:hover, .opt.iconBtn[aria-pressed="true"] { border-color: transparent; background: var(--hover); color: var(--ink); }
 /* A hairline between the view switch and "Predaja rada", the one action. */
-.group > .submit::before { content: ""; align-self: center; width: 1px; height: 20px; margin-right: 4px; background: var(--rule-2); }
+:is(.group, .acts) > .submit::before { content: ""; align-self: center; width: 1px; height: 20px; margin-right: 4px; background: var(--rule-2); }
 /* Prototype `.btn` (editor.css 150-155) and `.btn.sm`: 28 px, 9 px of padding, 12 px, weight 500. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 32px; padding: 0 10px;
@@ -109,6 +109,56 @@
   .count { display: none; } .countN { display: inline-block; }
 }
 @media (max-width: 480px) { .bar { gap: 4px; } .slot.slot.slot [role="group"] > :is(button, a) { padding: 0 7px; } .mark { font-size: 15px; } .btn { padding: 0 9px; } .count, .countN { margin-left: 4px; } }
+/* ED-TRAKA-GORE (Daniel 12. 12.): one calm top bar. The mark and the title with the whole deadline under it on the left,
+   the editing tools in the middle (they fold into "Više" by the middle's width), Fokus and "Predaja rada" on the right.
+   Always one row at every width (Daniel 12. 12.): what the middle has no room for folds into "Više", the editing group last. */
+/* The middle has a floor (the style select, Više and their gap: what cannot fold); the title gives way first, down to the mark. */
+.bar.one { --center-floor: 168px; grid-template-columns: minmax(32px, max-content) minmax(var(--center-floor), 1fr) max-content; grid-template-areas: "lead center group"; grid-template-rows: minmax(48px, auto); align-items: center; gap: 0 16px; }
+.one > .lead { grid-area: lead; min-width: 0; }
+.one > .group { grid-area: group; }
+.center { grid-area: center; min-width: 0; display: flex; align-items: center; }
+.named { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.3; }
+.titleRow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* ED-TRAKA-GORE: while writing, the one bar has no view switch ("Kako vidi nastavnik" is in Prikaz); its link stays in the page
+   for Prikaz to follow, and the shortcut list's host beside it stays mounted. In the teacher's view the switch leads back. */
+.one [data-shell-mode="write"] > :is([role="group"], [id="shell-teacher-note"]) { display: none; }
+.one .title { max-width: 26ch; font-size: 15px; text-align: left; }
+.one .meta { font-family: var(--ff-ui); font-size: 12px; }
+/* The deadline near (under 24 hours) or past: said in words and in the colour of a warning; never only by colour. */
+.dueLine[data-due="soon"], .dueLine[data-due="soon"] .due { color: var(--warn); }
+.dueLine[data-due="passed"], .dueLine[data-due="passed"] .due { color: var(--error); }
+.focusBtn { flex: none; }
+.acts { display: flex; align-items: center; gap: inherit; min-width: 0; }
+/* The one bar keeps its one row where the old bar's narrow rules (flex, no course line) would apply: the title and the
+   deadline narrow and end in "…" (both whole in the element's title), the tools fold into "Više". */
+@media (max-width: 1050px) {
+  .bar.one { display: grid; column-gap: 12px; }
+  .one .meta { display: block; }
+  .one .opt { display: inline-flex; }
+  .one .title { max-width: 20ch; }
+}
+/* 640 px and below: Fokus goes into "Više" (the row's own Fokus tool, ToolbarBehaviour) so the title and deadline keep room. */
+@media (max-width: 640px) {
+  .bar.one { --center-floor: 138px; column-gap: 6px; }
+  .one .title { max-width: none; }
+  .one .acts { gap: 4px; }
+  .one .focusBtn { display: none; }
+  /* No rule before "Predaja rada" here: the tools beside it need the room. */
+  .one :is(.group, .acts) > .submit::before { display: none; }
+}
+/* The narrowest phones: the select narrows (ToolbarBehaviour), the gaps tighten. */
+@media (max-width: 380px) {
+  .bar.one { --center-floor: 122px; column-gap: 4px; }
+  .one .acts, .one .submit { gap: 4px; }
+}
+/* 320 px: the mark, the select with Više and Predaja rada with its count fit between the two side buttons (Layout's
+   narrowest rule moves them to the edge); the mark keeps its icon, every button its 44 px. */
+@media (max-width: 359px) {
+  .bar.one { --center-floor: 102px; grid-template-columns: minmax(28px, max-content) minmax(var(--center-floor), 1fr) max-content; column-gap: 2px; }
+  .one .mark { min-width: 28px; }
+  .one .submit .btn { padding: 0 6px; }
+  .one .count, .one .countN { margin-left: 3px; }
+}
 /* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
 .panelSubmit { display: flex; align-items: center; padding: 8px 0; }
 .panelSubmit .wide { display: inline; }

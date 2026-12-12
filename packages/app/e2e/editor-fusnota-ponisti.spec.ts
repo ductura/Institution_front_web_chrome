@@ -13,6 +13,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -66,7 +67,7 @@ const tableRows = (page: Page) => page.locator('[data-atom="table"]').first().lo
 /** Umetni, Fusnota in the empty last paragraph of the work. */
 async function insertNote(page: Page, text: string) {
   await lastParagraph(page).click();
-  await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
+  await clickBarTool(page, "insert", /^Umetni ›/u);
   await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
   await dialog.getByLabel("Tekst fusnote").fill(text);
