@@ -51,17 +51,22 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # actions: read lets the step green list the markers of other runs, read
+    # those runs and their jobs (WEB-CI-BRZINA); nothing here writes.
     permissions:
       contents: read
+      actions: read
+    # The path rules (step paths), with every job a trusted run already passed
+    # on this very tree turned off (step green, scripts/ci/vec-zeleno.mjs).
     outputs:
-      test: ${{ steps.paths.outputs.test }}
-      client: ${{ steps.paths.outputs.client }}
-      ui: ${{ steps.paths.outputs.ui }}
-      app: ${{ steps.paths.outputs.app }}
-      app-build: ${{ steps.paths.outputs.app-build }}
-      baselines: ${{ steps.paths.outputs.baselines }}
-      sistem: ${{ steps.paths.outputs.sistem }}
-      build: ${{ steps.paths.outputs.build }}
+      test: ${{ steps.green.outputs.test }}
+      client: ${{ steps.green.outputs.client }}
+      ui: ${{ steps.green.outputs.ui }}
+      app: ${{ steps.green.outputs.app }}
+      app-build: ${{ steps.green.outputs.app-build }}
+      baselines: ${{ steps.green.outputs.baselines }}
+      sistem: ${{ steps.green.outputs.sistem }}
+      build: ${{ steps.green.outputs.build }}
     steps:
       # Depth 2 is enough: on a pull request HEAD is the merge commit and the
       # base sha is its first parent. If the base moved after the merge commit
@@ -114,6 +119,40 @@ jobs:
           # changes:end
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
+      # WEB-CI-BRZINA (3): a pull request does not run again a job that another
+      # run of this workflow already passed on exactly this tree; the merge
+      # train (vlak/*) mostly has the tree its pull request's last run had, and
+      # ran every job a second time (web#1959 and train web#1995, ~11 min each,
+      # one tree). The marker artifact is only an index: a run is trusted when
+      # GitHub's own record of it (the merge commit it loaded sistem.yml from,
+      # refs/pull/<n>/merge) has this tree, the run's head as second parent
+      # and a commit of main as first; nothing inside the marker is believed
+      # (the job sistem below must stay a local call). A group counts only when
+      # all its jobs succeeded there. Only off, never on; the system pass is
+      # never off on a train (WEB-CI-BRZINA (2)); a push, a schedule and a run
+      # by hand keep the paths. Every error keeps the paths too (the safe
+      # side). Then this run leaves its own marker.
+      - name: Already green on this tree
+        id: green
+        shell: bash
+        env:
+          PATHS: ${{ toJSON(steps.paths.outputs) }}
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          MARKER: ${{ runner.temp }}/stablo/stablo.json
+        run: |
+          mkdir -p "$(dirname "$MARKER")"
+          node scripts/ci/vec-zeleno.mjs | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          name: stablo-${{ steps.green.outputs.tree }}
+          path: ${{ runner.temp }}/stablo/stablo.json
+          if-no-files-found: warn
+          retention-days: 14
       # No CRLF in the index (DAN-952), on every event (ZEL-W20a): a CRLF file
       # can come in any path, also docs/, packages/, catalog/ or a .md file
       # that the step above sends to no job. Node's own test runner and git
@@ -150,6 +189,20 @@ jobs:
       - name: Install src/client
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      # WEB-CI-BRZINA (1): the Turbopack cache of `next build` (.next/cache,
+      # ~200 MB). Locally it took the compile from 17 s to 0.4 s (build 69 s
+      # to 48 s; the type check, ~50 s, is not cached). Restored on every run,
+      # saved only on a push (main, the base), so pull requests do not crowd
+      # the repository's caches; a pull request reads the newest one of its
+      # base. Turbopack keys its entries by content, so a stale entry only
+      # costs time, and the build artifact leaves .next/cache out as before.
+      - name: Restore the Next compile cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Build
         env:
           INSTITUTION_SERVER_URL: http://127.0.0.1:9
@@ -157,6 +210,12 @@ jobs:
       # SIG-CSP-WEB: the page middleware is in the build and reaches every page, the bare base too.
       - name: Middleware is in the build
         run: node scripts/ci/middleware-manifest.mjs
+      - name: Save the Next compile cache
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build

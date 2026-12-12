@@ -102,9 +102,48 @@ jobs:
       - name: Install Preloader
         working-directory: Preloader
         run: pnpm install --frozen-lockfile
-      - name: Browser
+      # WEB-CI-BRZINA (1): the browser from the cache of ci.yml's app and ui
+      # parts (the same key: Playwright version and chromium), and the system
+      # packages from the .deb cache, through the retrying script as there.
+      # The step Browser took 24 to 30 s on every run; apt alone sometimes
+      # takes 4 to 5 minutes (ZEL-CI-RED). The installed browser and packages
+      # are the same; only where they come from changes.
+      - name: Playwright version
+        id: pw
         working-directory: Institution_front_web_chrome
-        run: pnpm exec playwright install --with-deps chromium
+        run: |
+          echo "version=$(grep -m1 -oP "^  '@playwright/test@\K[0-9.]+(?=':)" pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
+          echo "os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+      - name: Browser cache
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium
+      - name: System package cache
+        id: apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.os }}-
+      - name: System packages from the cache
+        run: |
+          set -euo pipefail
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
+          mkdir -p ~/.cache/apt-debs
+          n=$(find ~/.cache/apt-debs -maxdepth 1 -name '*.deb' | wc -l)
+          if [ "$n" -gt 0 ]; then sudo cp ~/.cache/apt-debs/*.deb /var/cache/apt/archives/; fi
+          echo "apt cache: $n package file(s)"
+      - name: Browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        working-directory: Institution_front_web_chrome
+        run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium
+      - name: Browser system dependencies (browser cached)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        working-directory: Institution_front_web_chrome
+        run: bash scripts/ci/pw-install-deps.sh -
       - name: SHAs
         run: |
           echo "SHA_WEB=$(git -C Institution_front_web_chrome rev-parse HEAD)" >> "$GITHUB_ENV"
