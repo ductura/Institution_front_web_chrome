@@ -20,7 +20,7 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
-import { workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
+import { workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
@@ -198,6 +198,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const subtitle = read.kind === "ready" ? workspaceSubtitle(read) : null;
       // WEB-NUZ-PREDAJA-1 (P-17): only the full editor has the text the count reads, so only it counts.
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
+        context={read.kind === "ready" ? workspaceContext(read) : null} dueAt={read.kind === "ready" ? workspaceDueAt(read) : null}
         readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"}
         // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
         useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
