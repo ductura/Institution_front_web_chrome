@@ -5,6 +5,8 @@ import { HOW_IT_WORKS_HREF, homeHref, navFor, type NavBar, type ShellRole } from
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
+import { mentorWorkloadMessages } from "./host/admin/mentor-workload/messages.hr.ts";
+import { izvoriMessages } from "./host/lekta/izvori/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
 import { interviewMessages } from "./host/teacher/interview/messages.hr.ts";
 import { n10Messages } from "./host/teacher/n10/messages.hr.ts";
@@ -274,8 +276,12 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/postavke-fakulteta/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
   // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // WEB-MENTOR-OPTEREC: how many mentees and reviews waiting each mentor has; reached from the overview's settings links.
+  { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-USTANOVA: which institutions and studies Lekta has a profile for; reached from the overview's settings links.
   { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // WEB-LEKTA-IZVORI: the work against the student's own sources, in the browser only; reached from Lekta's tools.
+  { path: "/student/lektini-alati/izvori", label: izvoriMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },

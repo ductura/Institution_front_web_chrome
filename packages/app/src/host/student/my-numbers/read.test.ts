@@ -6,7 +6,7 @@ type Answer = { ok: true; status: number; body: unknown } | { ok: false; status:
 const ok = (body: unknown): Answer => ({ ok: true, status: 200, body });
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
 const NOW = new Date("2026-12-07T12:00:00.000Z");
-const WORK = (id: string, state = "in_progress") => ({ workId: id, assignmentTitle: `Zadatak ${id}`, courseName: "Izmišljeni kolegij", dueAt: "2026-12-10T10:00:00.000Z", state });
+const WORK = (id: string, state = "in_progress") => ({ workId: id, assignmentId: `as-${id}`, assignmentTitle: `Zadatak ${id}`, courseName: "Izmišljeni kolegij", dueAt: "2026-12-10T10:00:00.000Z", state });
 const VERSIONS = { versions: [{ kind: "checkpoint", revision: 2, savedMinute: "2026-11-02T09:00:00.000Z" }, { kind: "checkpoint", revision: 1, savedMinute: "2026-11-01T09:00:00.000Z" }], nextBeforeRevision: null };
 
 /** The test double stands where createApi() stands; it answers by operation. */
@@ -41,6 +41,7 @@ describe("readMyNumbers", () => {
     expect(r.kind).toBe("ready");
     if (r.kind !== "ready") return;
     expect(r.items.map((i) => i.work.workId)).toEqual(["b", "c"]);
+    expect(r.items.map((i) => i.work.assignmentId)).toEqual(["as-b", "as-c"]);
     expect(r.items[0]!.versions).toBeNull();
     expect(r.items[1]!.versions?.count).toBe(2);
   });

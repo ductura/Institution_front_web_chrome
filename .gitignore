@@ -10,3 +10,5 @@ dist/
 .next/
 next-env.d.ts
 viz-out/
+# tsc --incremental (WEB-TEST-BRZINA, CI-WEB-TSBUILD)
+.tsbuildinfo
