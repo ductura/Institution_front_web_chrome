@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkArrow } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import { appHref } from "../../../../../src/components/shell/nav";
@@ -111,7 +112,7 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
         <h3>{p.helpAaiTitle}</h3>
         <p>
           {p.helpAaiBody}{" "}
-          <a href={AAI_HELP_URL} rel="noopener noreferrer">{p.helpAaiLink}</a>
+          <a href={AAI_HELP_URL} target="_blank" rel="noopener noreferrer">{p.helpAaiLink}<LinkArrow external /></a>
         </p>
         <h3>{p.helpAccessTitle}</h3>
         <p>{extra.helpAccessBody}</p>

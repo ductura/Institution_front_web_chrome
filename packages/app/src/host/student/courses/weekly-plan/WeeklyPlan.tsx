@@ -5,7 +5,7 @@
 // ...materials.delete). Everything goes through the port (src/client); a success is said only after the server's answer.
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { Button, FileInput, TextArea, TextField } from "@ductura/ui";
+import { Button, FileInput, LinkArrow, TextArea, TextField } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { protoDateTime } from "../../home/format";
@@ -38,7 +38,9 @@ function MaterialRow({ courseId, m, onRemove, busy }: { courseId: string; m: Mat
     <li data-testid="tjedan-materijal">
       <b>{m.title}</b>{" "}
       <span className={page.muted}>{[t.kind[m.kind], m.fileName, size].filter((x) => x !== null && x !== "").join(", ")}</span>{" "}
-      {href === null ? null : <a href={href} rel="noopener noreferrer" aria-label={t.openNamed.replace("{title}", m.title)}>{t.open}</a>}
+      {href === null ? null : /^https?:/i.test(href)
+        ? <a href={href} target="_blank" rel="noopener noreferrer" aria-label={t.openNamedNewTab.replace("{title}", m.title)}>{t.open}<LinkArrow external /></a>
+        : <a href={href} rel="noopener noreferrer" aria-label={t.openNamed.replace("{title}", m.title)}>{t.open}</a>}
       {onRemove === undefined ? null : <> <Button tone="secondary" busy={busy} onClick={onRemove} aria-label={t.removeNamed.replace("{title}", m.title)}>{busy ? t.removing : t.remove}</Button></>}
     </li>
   );

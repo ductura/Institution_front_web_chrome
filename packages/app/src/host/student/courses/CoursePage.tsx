@@ -6,7 +6,7 @@
 // is not drawn. States: skeleton, expired session, denied, not the caller's course (one answer), unavailable.
 import { useCallback, useEffect, useState } from "react";
 
-import { Button, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
+import { Button, LinkArrow, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -214,7 +214,7 @@ function Links({ shown, links }: { shown: LinkKey[]; links: CourseHeader["links"
     <section className={own.course} aria-labelledby="kolegij-vise">
       <h2 id="kolegij-vise">{t.more}</h2>
       <ul className={page.links}>
-        {shown.map((k) => <li key={k}><a href={links[k] ?? undefined} rel="noopener noreferrer">{t.links[k]}</a><span className={page.muted}>{t.linkNotes[k]}</span></li>)}
+        {shown.map((k) => <li key={k}><a href={links[k] ?? undefined} target="_blank" rel="noopener noreferrer">{t.links[k]}<LinkArrow external /></a><span className={page.muted}>{t.linkNotes[k]}</span></li>)}
       </ul>
     </section>
   );
