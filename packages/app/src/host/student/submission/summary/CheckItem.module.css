@@ -1,0 +1,60 @@
+/* WEB-PREDAJA-SAZETO (Daniel 12. 12.): neutral cards and tiles; only the badge carries the state's colour
+   (Daniel 11. 12.: no coloured cards, no coloured left edge, gold only for actions). Icons are the editor's
+   own drawings, painted in currentColor through a mask, as the editor's toolbar does. */
+.card, .tile {
+  --tone: var(--ink-2);
+  min-width: 0; border: 1px solid var(--rule-2); border-radius: 12px; background: var(--paper, transparent);
+}
+.card[data-state="look"], .tile[data-state="look"] { --tone: #e08a3c; }
+.card[data-state="act"], .tile[data-state="act"] { --tone: #e8604f; }
+.card[data-state="ok"], .tile[data-state="ok"] { --tone: #4fae7b; }
+:global(:root[data-theme="light"]) .card[data-state="look"], :global(:root[data-theme="light"]) .tile[data-state="look"] { --tone: #b35f14; }
+:global(:root[data-theme="light"]) .card[data-state="act"], :global(:root[data-theme="light"]) .tile[data-state="act"] { --tone: #c23a2b; }
+:global(:root[data-theme="light"]) .card[data-state="ok"], :global(:root[data-theme="light"]) .tile[data-state="ok"] { --tone: #2e7d55; }
+
+.line { list-style: none; cursor: pointer; border-radius: 12px; }
+.line::-webkit-details-marker { display: none; }
+.line:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+
+.card .line {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "icon name badge" "icon sentence sentence";
+  column-gap: 12px; row-gap: 2px; align-items: center; padding: 12px 14px;
+}
+.card .icon { grid-area: icon; align-self: start; }
+.card .name { grid-area: name; font: 600 14.5px/1.35 var(--ff-ui); color: var(--ink); }
+.card .badge { grid-area: badge; }
+.sentence { grid-area: sentence; font: 400 13px/1.45 var(--ff-ui); color: var(--ink-2); overflow-wrap: anywhere; }
+/* S-08 R8: what could not be read is written in the error colour (token). */
+.sentence.error { color: var(--color-error); }
+
+.tile .line { display: grid; justify-items: center; gap: 6px; padding: 12px 10px 10px; position: relative; text-align: center; }
+.tile .name { font: 500 13px/1.3 var(--ff-ui); color: var(--ink); }
+.tile .badge { position: absolute; top: 8px; right: 8px; }
+.tile[open] { flex-basis: 100%; }
+
+.icon {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink);
+}
+.icon::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat;
+}
+[data-check="places"] .icon { --glyph: url("../../../editor/shell/tool-icons/cite.svg"); }
+[data-check="format"] .icon { --glyph: url("../../../editor/shell/tool-icons/layout.svg"); }
+[data-check="declaration"] .icon { --glyph: url("../../../editor/shell/tool-icons/convert.svg"); }
+[data-check="conversations"] .icon { --glyph: url("../../../editor/shell/tool-icons/comment.svg"); }
+[data-check="pastes"] .icon { --glyph: url("./paste.svg"); }
+
+.badge {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+  font: 700 12px/1 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+}
+
+.body { display: grid; gap: 8px; padding: 0 14px 12px; min-width: 0; }
+.card .body { padding-left: 60px; }
+.body:empty { display: none; }
+.full { margin: 0; font: 400 13px/1.45 var(--ff-ui); color: var(--ink-2); text-align: left; }
+@media (max-width: 420px) { .card .body { padding-left: 14px; } }
+@media print { .card, .tile { break-inside: avoid; } }

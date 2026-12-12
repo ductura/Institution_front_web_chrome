@@ -116,8 +116,8 @@ for (const width of [390, 1280]) {
       await expect(page.getByText(/Broj riječi: odstupa\. \d+ riječi, najmanje 100\./)).toBeVisible();
       await expect(page.getByText("Savjetodavno: provjera oblika ne zaustavlja predaju.")).toBeVisible();
       // WEB-PREDAJA-SAZETO: the pastes are one line with their count; the list and its note open under it.
-      await expect(page.locator("summary").filter({ hasText: "Zalijepljeno (izvor nije opažen)" })).toContainText(/Iznad praga: \d+|Nema lijepljenja iznad praga\./);
-      await openWorkFolds(page, ["Zalijepljeno (izvor nije opažen)"]);
+      await expect(page.locator("summary").filter({ hasText: "Lijepljenje" })).toContainText(/Iznad praga: \d+|Nema lijepljenja iznad praga\./);
+      await openWorkFolds(page, ["Lijepljenje"]);
       await expect(page.getByText(/Možete dodati oznaku podrijetla\. Nije obavezno\./)).toBeVisible();
       await openAllFolds(page);
       await axe(page, info, `pregled-popisi-${width}-${theme}`);

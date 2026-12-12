@@ -135,6 +135,19 @@ export const summaryText = {
   },
 } as const;
 
+/** WEB-PREDAJA-SAZETO (Daniel 12. 12.): "Kako je rad nastao", the track of the sessions on the summary. */
+export const trackText = {
+  title: "Kako je rad nastao",
+  label: "Sesije na vremenskoj crti",
+  session: "Sesija {n}: {span}, {duration}",
+  hint: "Odaberite sesiju za vrijeme i trajanje.",
+  legendSession: "Sesija",
+  legendPaste: "Lijepljenje iznad praga",
+  legendGap: "Praznina u zapisu",
+  folded: "Razmak između sesija je sažet; duljina trake prati trajanje sesija.",
+  replay: "Otvori reprodukciju i sve detalje",
+} as const;
+
 /** E-8, the checks panel on the left (prototype `pregled`; the texts the host already had, with the prototype's labels). */
 export const checksText = {
   title: "Prije predaje",
@@ -180,6 +193,22 @@ export const checksText = {
   newerWhy: "Odaberite koju verziju predajete.",
   newerMeta: "Izbor vrijedi za predaju na sljedećem koraku. Predaje se uvijek samo verzija koju je poslužitelj potvrdio.",
   addNote: "Dodaj napomenu (nije obavezna)",
+  // WEB-PREDAJA-SAZETO (Daniel 12. 12.): the ring, the two groups and the short names of the five checks.
+  note: "Napomena",
+  noteOptional: " (nije obavezna)",
+  ring: "{ok} od {total} provjera u redu",
+  headline: {
+    ready: "Spremno za predaju",
+    declaration: "Potvrdite izjavu",
+    choose: "Odaberite verziju",
+    checking: "Provjeravam…",
+    unknown: "Dio provjera nije dostupan",
+    offline: "Bez veze s poslužiteljem",
+  },
+  lookTitle: "Treba pogledati",
+  okTitle: "U redu",
+  names: { places: "Mjesta za izvor", format: "Pravila oblika", declaration: "Izjava", conversations: "Razgovori", pastes: "Lijepljenje" },
+  badge: { ok: "u redu", unknown: "nije provjereno", act: "traži radnju" },
   next: "Dalje",
   toDeclaration: "Natrag na izjavu",
   back: "Natrag",

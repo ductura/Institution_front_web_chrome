@@ -20,6 +20,7 @@ import { LOADING_EXTRAS, readDeclarationBlocks, readExtras, type Read, type Summ
 import Fold from "./Fold";
 import styles from "./SummaryPanel.module.css";
 import NoteForm from "./NoteForm";
+import Track from "./Track";
 import { at, panelSections } from "./panel-model";
 
 export type SummaryPanelProps = {
@@ -46,6 +47,8 @@ export type SummaryPanelProps = {
   /** Changes when the declaration was read again (the dialog closed); the declaration's blocks are then read again too. */
   readonly declarationKey?: unknown;
   readonly disputes?: { readonly port: EventDisputesPort; readonly documentId: string };
+  /** The replay of the work; the track under the figures links there (WEB-PREDAJA-SAZETO). */
+  readonly replayHref?: string;
 };
 
 /** The sections the summary route does not carry, read once per assignment and work (F4-PRE-R04). */
@@ -177,6 +180,8 @@ export default function SummaryPanel(props: SummaryPanelProps) {
         { label: t.sessions.title, value: s.sessions.value },
         { label: t.versions.title, value: extraState(extras?.versions, (v) => `${v.lines.length}${v.more ? "+" : ""}`) ?? "–" },
       ]} />
+      <Track input={{ sessions: raw.sessions.items, pastes: raw.pastes.listed, gaps: raw.gaps.items }}
+        replayHref={props.replayHref} />
       <Part title={t.period.title} tag={observed}
         state={s.period.kind === "none" ? s.period.text : s.period.rows.length === 1 ? s.period.rows[0]?.value
           : t.period.range.replace("{from}", s.period.rows[0]?.value ?? "").replace("{to}", s.period.rows[1]?.value ?? "")}>
