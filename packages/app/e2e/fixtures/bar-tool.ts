@@ -5,7 +5,15 @@ import type { Page } from "@playwright/test";
 
 export async function clickBarTool(page: Page, tool: string, name: RegExp): Promise<void> {
   const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`).first();
-  if (await button.isVisible()) return button.click();
+  // The bar can refit between the check and the click (a block style change moves tools), so a shown tool
+  // that folds away meanwhile is taken from Više instead.
+  if (await button.isVisible()) {
+    try {
+      return await button.click({ timeout: 3000 });
+    } catch {
+      if (await button.isVisible()) throw new Error(`bar tool "${tool}" is shown but cannot be clicked`);
+    }
+  }
   await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name }).click();
 }

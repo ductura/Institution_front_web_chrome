@@ -112,7 +112,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       setFocus(!focus);
     };
     const onRequest = () => {
-      const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"]');
+      const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]');
       if (active) {
         toolFocusReturn.current = active;
         moveFocus.current = true;

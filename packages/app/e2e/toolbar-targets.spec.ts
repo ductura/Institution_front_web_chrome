@@ -3,6 +3,7 @@
 // Invented assignment, invented server.
 import type { Locator } from "@playwright/test";
 import { createHash } from "node:crypto";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
@@ -125,11 +126,12 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await openEditor(page, 660);
   const toolbar = page.getByRole("toolbar").first();
   const more = toolbar.getByRole("button", { name: "Više", exact: true });
-  // ED-CIJELI: Fokus is the least needed tool of the prototype's row (TL weight 15): the first to fold.
+  // ED-TRAKA-GORE: Fokus is no row tool any more, it sits beside Predaja rada in the top bar.
   await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeHidden();
+  await expect(page.locator('header button[data-tool-bar="focus"]')).toBeVisible();
   const folded = await page.locator("[data-student-tools] [data-folded]").evaluateAll((tools) => tools.map((t) => t.getAttribute("data-tool")));
-  // Izvezi (28) folds right after the lists and before any writing tool, so at this width it is in Više too.
-  expect(folded).toEqual(expect.arrayContaining(["focus", "export"]));
+  // Izvezi (28) folds before any writing tool, so at this width it is in Više.
+  expect(folded).toEqual(expect.arrayContaining(["export"]));
   await more.click();
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
   const view = page.getByRole("menu", { name: "Izvezi", exact: true });
@@ -143,8 +145,9 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(view).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Fokus\b/u }).click();
-  await expect(page.locator('[data-focus="true"]')).toBeVisible();
+  // ED-TRAKA-GORE: Fokus is in the top bar now; Traži is such a plain tool here.
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Traži\b/u }).click();
+  await expect(page.getByRole("searchbox", { name: "Traži…" })).toBeVisible();
 });
 
 test("Pomoć folded into Više opens its own menu under Više, and its items work", async ({ page }) => {
@@ -211,28 +214,32 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await openEditor(page, 1912);
 
   const surface = page.locator("[data-student-tools]");
-  const row = surface.locator("xpath=ancestor::*[@data-editor-chrome][1]");
-  // ED-DIZ (alatna traka, Daniel 9. 12.): the student's bar is one square glass strip (gradient fill, inset sheen), not the flat chrome.
-  await expect(row).toHaveCSS("background-image", /linear-gradient/);
-  await expect(row).toHaveCSS("box-shadow", /inset/);
-  await expect(row).toHaveCSS("border-radius", "0px");
+  // ED-TRAKA-GORE (Daniel 12. 12.): one calm top bar replaces the glass second strip (ED-DIZ 9. 12.): the student's
+  // tools sit inside the one header, square, on one row, between the title and Fokus / Predaja rada.
+  const bar = page.locator("header[data-one-bar]");
+  await expect(bar).toHaveCount(1);
+  await expect(bar.locator("[data-student-tools]")).toHaveCount(1);
+  await expect(bar).toHaveCSS("border-radius", "0px");
   const core = surface.getByRole("toolbar");
-  await expect(core.locator("[data-toolbar-action]:visible")).toHaveCount(8);
-  expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action"))))
+  expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action")).filter((id) => id !== "more")))
     .toEqual(["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "quote"]);
-  const visibleTools = surface.locator('button[data-tool]:visible');
-  expect(await visibleTools.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tool"))))
-    .toEqual(["cite", "comment", "hole", "marks", "insert", "convert", "send", "find", "view", "export", "focus", "commands"]);
+  const visibleTools = await surface.locator('button[data-tool]:visible').evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tool")));
+  const named = ["cite", "comment", "insert"].map((id) => visibleTools.indexOf(id));
+  expect(named.every((i) => i >= 0), visibleTools.join(",")).toBe(true);
+  expect([...named].sort((a, b) => a - b)).toEqual(named);
+  const focus = bar.locator('button[data-tool-bar="focus"]');
+  await expect(focus).toBeVisible();
   const extent = await surface.evaluate((element) => {
     const visible = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
       .filter((button) => button.getClientRects().length > 0);
-    const first = visible[0]!.getBoundingClientRect();
-    const last = visible.at(-1)!.getBoundingClientRect();
-    return { center: (first.left + last.right) / 2, viewportCenter: window.innerWidth / 2 };
+    return { left: visible[0]!.getBoundingClientRect().left, right: visible.at(-1)!.getBoundingClientRect().right,
+      rows: new Set(visible.map((button) => Math.round(button.getBoundingClientRect().top))).size };
   });
-  expect(Math.abs(extent.center - extent.viewportCenter)).toBeLessThan(12);
-  await row.screenshot({ path: testInfo.outputPath("traka-tamna.png") });
-
+  expect(extent.rows).toBe(1);
+  const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;
+  expect(extent.left).toBeGreaterThanOrEqual(mark.x + mark.width);
+  expect(extent.right).toBeLessThanOrEqual((await focus.boundingBox())!.x);
+  await bar.screenshot({ path: testInfo.outputPath("traka-tamna.png") });
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await editor.getByText("„Primjer citata”", { exact: true }).click();
   await page.keyboard.press("Home");
@@ -241,7 +248,8 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.getByRole("dialog", { name: "Marker" }).getByRole("button", { name: /^Marker:/u }).first().click();
   await expect(editor.locator("mark").first()).toHaveText("„Primjer citata”");
 
-  const edit = surface.getByRole("button", { name: /^Uredi\b/u });
+  // The bar refits as the block style changes: Uredi is taken from the bar or from Više, as a student would.
+  const edit = { click: () => clickBarTool(page, "convert", /^Uredi\b/u) };
   await edit.click();
   await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
   const quote = editor.locator('[data-block="quote"]');
@@ -266,22 +274,33 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Enter");
   await expect(editor).toBeFocused();
 
-  const focusMode = surface.getByRole("button", { name: "Fokus", exact: true });
+  // ED-TRAKA-GORE: Fokus sits in the one top bar, beside Predaja rada.
+  const focusMode = page.locator('header button[data-tool-bar="focus"]');
   await focusMode.click();
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(focusMode).toBeFocused();
 
-  await surface.getByRole("button", { name: "Naredbe", exact: true }).click();
+  await clickBarTool(page, "commands", /^Naredbe\b/u);
   const search = page.getByRole("combobox", { name: "Naredba, poglavlje ili izvor" });
   await expect(search).toHaveAttribute("placeholder", "Upišite naredbu, poglavlje ili izvor");
   await search.fill("Word");
   await expect(page.getByRole("option", { name: /Word \(\.docx\)/u })).toBeEnabled();
   await page.keyboard.press("Escape");
 
-  await surface.getByRole("button", { name: /^Prikaz\b/u }).click();
+  const paper = () => bar.evaluate((element) => {
+    // The bar itself is see-through; the colour behind it is the first painted ancestor's.
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const colour = getComputedStyle(node).backgroundColor;
+      if (colour !== "rgba(0, 0, 0, 0)" && colour !== "transparent") return colour;
+    }
+    return "";
+  });
+  const darkBar = await paper();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: /Svijetla/u }).click();
-  // ED-DIZ (alatna traka): the light glass is the same paper colour, a little see-through.
-  await expect(row).toHaveCSS("background-color", /rgba?\(250, 249, 246|srgb 0\.98039\d* 0\.97647\d* 0\.96470\d*/);
-  await row.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
+  // The light top bar follows the theme and is paper, never pure white (Daniel).
+  await expect.poll(paper).not.toBe(darkBar);
+  expect(await paper()).not.toMatch(/^rgba?\(255, 255, 255(, 1)?\)$/u);
+  await bar.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
 });

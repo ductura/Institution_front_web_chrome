@@ -68,7 +68,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         chrome.locator('[data-toolbar-action="bulletList"]'), chrome.locator('button[data-tool="cite"]'),
         chrome.locator('button[data-tool="comment"]'), chrome.locator('button[data-tool="insert"]'),
       ];
-      const boxes = [];
+      const boxes: { x: number; y: number; width: number; height: number }[] = [];
       for (const tool of group) {
         await expect(tool.first()).toBeVisible();
         boxes.push((await tool.first().boundingBox())!);
