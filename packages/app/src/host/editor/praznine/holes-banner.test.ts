@@ -25,10 +25,16 @@ afterEach(() => { act(() => root?.unmount()); mount?.remove(); current?.destroy(
 async function render(text: string, editable = true) {
   const element = document.createElement("div");
   document.body.append(element);
+  // Tiptap emits "create" from a real setTimeout(0). Wait for it here, before any fake clock, so it can never land
+  // between a later edit and the banner's first count (that made "1 mjesto" read "3 mjesta" under CI load).
+  let created!: () => void;
+  const createdEvent = new Promise<void>((done) => { created = done; });
   current = new Editor({
     element, editable, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
     content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] },
+    onCreate: () => created(),
   });
+  await createdEvent;
   mount = document.createElement("div");
   document.body.append(mount);
   root = createRoot(mount);
@@ -49,6 +55,8 @@ describe("HolesBanner", () => {
 
   it("settles to the right count after a burst of edits (PERF-4, PERF-9: never inside the edit, then once per pause)", async () => {
     await render("Samo [?] ovdje.");
+    // Deterministic guard: tiptap's own deferred "create" has already run, so no real timer is left to fire later.
+    expect(current!.isInitialized).toBe(true);
     expect(mount!.textContent).toContain("1 mjesto");
     vi.useFakeTimers();
     try {

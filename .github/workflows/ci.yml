@@ -334,8 +334,10 @@ jobs:
           # filters are each other's complement, so every package still runs
           # in exactly one leg.
           - { part: checks }
-          - { part: unit, leg: 1, of: 2 }
-          - { part: unit, leg: 2, of: 2 }
+          # CI-BRZ-WEB-5MIN: three unit legs (the step below).
+          - { part: unit, leg: 1, of: 3 }
+          - { part: unit, leg: 2, of: 3 }
+          - { part: unit, leg: 3, of: 3 }
           - { part: behaviour, leg: 1, of: 3, browser: true }
           - { part: behaviour, leg: 2, of: 3, browser: true }
           - { part: behaviour, leg: 3, of: 3, browser: true }
@@ -415,16 +417,38 @@ jobs:
       # (CI-WEB-UNIT-NOGE, 4. 12.; from 29. 11. they were two steps of one
       # job). Same commands, same filters: each other's complement, so every
       # package runs in exactly one leg, and each leg fails on its own.
-      - name: Unit tests, leg 1 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit' && matrix.leg == 1
+      #
+      # CI-BRZ-WEB-5MIN: three legs. Leg 2 ran the ten other packages in about
+      # 190 s, the longest unit job (packages/editor-core 141 s, packages/lekta
+      # 115 s, src/client 86 s, packages/ui 69 s, all four at once on four
+      # cores). Leg 1 is still packages/app, leg 2 the packages of UNIT_2,
+      # leg 3 every package that is in neither: its filters are the negation
+      # of legs 1 and 2, so a new package runs in leg 3 and every package
+      # still runs in exactly one leg. A path of UNIT_1 or UNIT_2 that is not
+      # a workspace package fails the leg instead of silently running nothing.
+      - name: Unit tests, leg ${{ matrix.leg }} of ${{ matrix.of }} (tokens, provenance, save state, catalogue coverage)
+        if: matrix.part == 'unit'
+        shell: bash
         env:
-          PACKAGES: "./packages/app"
-        run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
-      - name: Unit tests, leg 2 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit' && matrix.leg == 2
-        env:
-          PACKAGES: "!./packages/app"
-        run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
+          LEG: ${{ matrix.leg }}
+          UNIT_1: "./packages/app"
+          UNIT_2: "./packages/editor-core ./packages/lekta"
+        run: |
+          # unit-legs:begin
+          set -euo pipefail
+          for p in $UNIT_1 $UNIT_2; do
+            [ -f "$p/package.json" ] || { echo "::error::$p is not a workspace package"; exit 1; }
+          done
+          case "$LEG" in
+            1) set -- $UNIT_1 ;;
+            2) set -- $UNIT_2 ;;
+            3) set -- $(for p in $UNIT_1 $UNIT_2; do printf '!%s ' "$p"; done) ;;
+            *) echo "::error::unknown unit leg $LEG"; exit 1 ;;
+          esac
+          filters=()
+          for p in "$@"; do filters+=(--filter "$p"); done
+          pnpm -r "${filters[@]}" --filter "!{.}" run test
+          # unit-legs:end
       # Every blocking catalogue test must run in exactly one part: a new axe
       # test outside both shell filters would otherwise run nowhere.
       - name: Every catalogue test runs in one part
@@ -627,8 +651,11 @@ jobs:
   # built and served by dev-server.mjs under /aplikacija/, over a
   # fake institution server (page.route), with axe.
   #
-  # The browser tests run as twelve shards of one job (ZEL-W23; six since
-  # CI-BRZINA, 25. 11., twelve since CI-BRZ-WEB-SHARD-12). With four, the shards took 1.9 to 4.4 minutes of
+  # The browser tests run as sixteen shards of one job (ZEL-W23; six since
+  # CI-BRZINA, 25. 11., twelve since CI-BRZ-WEB-SHARD-12, sixteen since
+  # CI-BRZ-WEB-5MIN: with twelve each shard held ~580 s of test time on three
+  # workers and the shard jobs took 3:12 to 4:49 on main, with sixteen ~435 s).
+  # With four, the shards took 1.9 to 4.4 minutes of
   # tests: the slow tests (a11y and the assistant) come first alphabetically
   # and Playwright splits by test count, so shard 1 was the critical path of
   # the whole workflow. Since CI-BRZ-WEB-SHARD the shards split the spec files
@@ -643,7 +670,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12", "12/12"]
+        shard: ["1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16", "16/16"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

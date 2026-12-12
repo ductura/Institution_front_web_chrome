@@ -97,6 +97,7 @@ export const pageLabelsHr = {
   facultyAssistant: "Asistent na fakultetu",
   courseOpenings: "Otvoreni kolegiji",
   profileCoverage: "Pokrivenost profila Lekte",
+  mentorWorkload: "Opterećenje mentora",
   lektaTools: "Lektini alati",
   lektaSources: "Provjera s vlastitim izvorima",
   milestoneTemplate: "Predložak etapa",
