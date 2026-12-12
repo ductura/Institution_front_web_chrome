@@ -38,13 +38,13 @@ describe("Lektini alati", () => {
     let fetched = 0;
     globalThis.fetch = (async () => { fetched += 1; return new Response("{}"); }) as typeof fetch;
     await mount();
-    expect(host!.textContent).toContain("Upišite barem autora i naslov");
+    expect(host!.textContent).toContain("Upišite naslov");
     await type("Autori", "Izmišljeni, Ivan");
     await type("Naslov", "Primjer knjige");
     await type("Godina", "2020");
     expect(host!.textContent).toContain("Izmišljeni");
     expect(host!.textContent).toContain("(Izmišljeni, 2020)");
-    expect(host!.textContent).not.toContain("Upišite barem autora i naslov");
+    expect(host!.textContent).not.toContain("Upišite naslov");
     expect(fetched).toBe(0);
   });
   it("refuses a DOI that is not one without asking the server", async () => {
@@ -81,5 +81,7 @@ describe("Lektini alati", () => {
     expect(host!.textContent).not.toContain("Pregled izjave");
     await type("Ime i prezime", "Ivan Izmišljeni");
     expect(host!.textContent).toContain("Pregled izjave");
+    await type("JMBAG", "0000000000");
+    expect(host!.textContent).toContain("JMBAG: 0000000000");
   });
 });

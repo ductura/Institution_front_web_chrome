@@ -19,6 +19,12 @@ describe("citation generator", () => {
   it("asks for an author and a title instead of composing half a line", () => {
     expect(composeCitation({ type: "knjiga", authors: "  ", title: "Naslov" }, "ieee")).toBeNull();
     expect(composeCitation({ type: "knjiga", authors: "A, B" }, "ieee")).toBeNull();
+    expect(composeCitation({ type: "knjiga", title: "Naslov" }, "ieee")).toBeNull();
+  });
+  it("composes a regulation or a web page without an author, but not without a title", () => {
+    expect(composeCitation({ type: "propis", title: "Izmišljeni zakon", container: "Izmišljeni list", year: "2020" }, "autor-godina")!.citation).toContain("Izmišljeni zakon");
+    expect(composeCitation({ type: "mrezni", title: "Izmišljena stranica", url: "https://example.org" }, "ieee")).not.toBeNull();
+    expect(composeCitation({ type: "propis" }, "ieee")).toBeNull();
   });
   it("names what a source lacks", () => {
     expect(composeCitation({ type: "clanak", authors: "A, B", title: "T" }, "vancouver")!.missing.length).toBeGreaterThan(0);
@@ -94,6 +100,7 @@ describe("title page and statement", () => {
     const made = composeStatement({ heading: "Izjava o akademskoj čestitosti", author: "Ivan Izmišljeni", workType: "Završni rad", title: "Naslov", place: "Zagreb", date: "1. 1. 2026." })!;
     expect(made.model.heading).toBe("Izjava o akademskoj čestitosti");
     expect(made.text).toContain("Ivan Izmišljeni");
+    expect(composeStatement({ author: "Ivan Izmišljeni", jmbag: "0000000000" })!.model.identifiers).toContain("0000000000");
     expect(composeStatement({ author: "  " })).toBeNull();
   });
 });

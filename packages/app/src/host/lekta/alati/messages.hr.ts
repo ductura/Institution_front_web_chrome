@@ -33,7 +33,7 @@ export const alatiMessages = {
     lookupDone: "Podaci su upisani u obrazac. Provjerite ih prije uporabe.",
     result: "Popis literature",
     inText: "U tekstu",
-    empty: "Upišite barem autora i naslov da se citat složi.",
+    empty: "Upišite naslov (i autora, osim za propis i mrežni izvor) da se citat složi.",
   },
   bibliography: {
     heading: "Sređivanje literature",

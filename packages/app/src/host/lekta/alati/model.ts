@@ -27,10 +27,11 @@ export function fieldsFor(type: SourceType): readonly (keyof CitationInput)[] {
   return SOURCE_TYPE_FIELDS[type].map((f) => f.key);
 }
 
-/** A citation is composed once there is an author and a title; until then the tool asks for them instead of a half line. */
+/** A citation is composed once there is a title, and an author unless the source has none by nature (a regulation, a web page). */
 export function composeCitation(input: CitationInput, style: OfferedStyle): CitationResult | null {
   const filled = (v: string | undefined) => (v ?? "").trim() !== "";
-  if (!filled(input.authors) || !filled(input.title)) return null;
+  const authorless = input.type === "propis" || input.type === "mrezni";
+  if (!filled(input.title) || (!authorless && !filled(input.authors))) return null;
   return formatCitation(input, style);
 }
 

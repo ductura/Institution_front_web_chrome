@@ -191,6 +191,7 @@ function StatementTool() {
           <p>{result.model.body}</p>
           {result.model.placeDate !== "" && <p>{result.model.placeDate}</p>}
           <p>{result.model.signatureName}</p>
+          {result.model.identifiers !== "" && <p>{result.model.identifiers}</p>}
           {result.model.missing.length > 0 && <Notice>{fill(t.missingHint, { fields: result.model.missing.join(", ") })}</Notice>}
           <p role="note">{t.selectHint}</p>
         </Card>
