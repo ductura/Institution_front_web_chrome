@@ -15,9 +15,9 @@ import { useLocale } from "../i18n";
 const APP_VERSION = "0.1.0";
 
 /**
- * The transport of "Prijavi problem". TODO(ugovor): support.problem-report.post
- * is not in the published contract, so the generated client refuses it before
- * any request (status 0) and the form says so with its kept-description text.
+ * The transport of "Prijavi problem": support.problem-report.post, which is in the published
+ * contract (src/client/problem-report-wire.test.ts), so the generated client sends it. A failed
+ * or lost send ends in the form's own texts, with the description kept.
  * The transport is the client's own; no-direct-api keeps every call in src/client.
  */
 const call: ProblemReportCall = async (id, input) => {
