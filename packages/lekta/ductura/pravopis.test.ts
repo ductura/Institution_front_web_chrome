@@ -122,6 +122,9 @@ describe("prijedlozi", () => {
     expect(sp.suggest("KG")).toContain("kg");
     expect(sp.suggest("Kg")).toContain("kg");
     expect(sp.suggest("DB")).toContain("dB");
+    // A correct word in capitals is never offered in lower case.
+    expect(sp.suggest("KUĆA")).not.toContain("kuća");
+    expect(sp.suggest("Kuća")).not.toContain("kuća");
     // ICONV folds é to e, so the root café-bar can never pass spell() and is not offered.
     expect(sp.suggest("cafe-bar")).not.toContain("café-bar");
     expect(sp.suggest("").length).toBe(0);
