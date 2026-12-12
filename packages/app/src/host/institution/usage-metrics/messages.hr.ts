@@ -1,0 +1,69 @@
+// Interface text of "Korištenje sustava" (PIL-KORISTENJE-WEB). Aggregates only: no names, no person, no judgment of
+// a teacher or a student. A hidden number says it is hidden, never 0.
+import type { StudentStep, TeacherStep, UsageRefusal, UsageRole } from "./contract";
+
+const roles = {
+  institution_admin: "Administrator ustanove",
+  network_engineer: "Mrežni inženjer",
+  mentor: "Mentor",
+  teacher: "Nastavnik",
+  student: "Student",
+  none: "Bez uloge",
+} satisfies Record<UsageRole, string>;
+
+const studentSteps = {
+  signed_in: "Prijava",
+  opened_assignment: "Otvoren zadatak",
+  writing: "Pisanje",
+  submitted: "Predaja",
+} satisfies Record<StudentStep, string>;
+
+const teacherSteps = {
+  submitted: "Predani radovi",
+  reviewed: "Pregledani radovi",
+  feedback: "Radovi s povratnom informacijom",
+  graded: "Ocijenjeni radovi",
+} satisfies Record<TeacherStep, string>;
+
+export const usageMessages = {
+  title: "Korištenje sustava",
+  lead: "Zbirni prikaz korištenja Ducture u vašoj ustanovi za posljednjih 28 punih dana: koliko je korisnika bilo aktivno po ulozi i koliko ih je došlo do pojedinog koraka u dva glavna toka.",
+  denied: "Korištenje sustava vidi samo administrator ustanove.",
+  sourceLabel: "Izvor",
+  source: "zbirni podaci poslužitelja za vašu ustanovu (institution.usage-metrics)",
+  asOfLabel: "Stanje na dan",
+  roleLabel: "Vaša uloga u ovom prikazu",
+  roleValue: "Administrator ustanove",
+  windowLabel: "Razdoblje",
+  window: (first: string, last: string) => `28 punih dana, od ${first} do ${last}`,
+  rounding: "Brojevi su zaokruženi na višekratnike broja 5. Točni brojevi se ne prikazuju.",
+  threshold: (minimum: number) => `Skupine manje od ${minimum} korisnika poslužitelj ne šalje: takvi su brojevi skriveni i označeni „skriveno”, a ne nulom. Iz skrivenih brojeva se ne računaju postotci.`,
+  hidden: "skriveno (manja skupina)",
+  hiddenShort: "skriveno",
+  roles,
+  activeTitle: "Aktivni korisnici po ulozi",
+  chartLabels: { series: "Uloga", min: "Najmanje", max: "Najviše", average: "Prosjek", last: "Zadnji dan", none: "skriveno", empty: "Nema vidljivih brojeva" },
+  dailyTable: "Aktivni korisnici po danu i ulozi",
+  day: "Dan",
+  showDaily: "Tablica po danima",
+  flowsTitle: "Glavni tokovi",
+  flowsLead: "Za svaki korak: koliko je korisnika do njega došlo i koliko ih je nakon njega stalo. Stajanje je mjesto zastoja u toku, a ne ocjena osobe.",
+  studentFlow: "Tok studenta: od prijave do predaje",
+  teacherFlow: "Tok obrade predanih radova",
+  teacherFlowNote: "Ovo opisuje kretanje predanih radova kroz obradu. Nije ocjena nastavnika ni mjera njihova rada.",
+  step: "Korak",
+  reached: "Došlo do koraka",
+  stoppedAfter: "Stalo nakon koraka",
+  studentSteps,
+  teacherSteps,
+  barLabels: { item: "Korak", value: "Došlo do koraka", none: "skriveno", empty: "Nema vidljivih brojeva", show: "Prikaži podatke" },
+  empty: "U posljednjih 28 dana nije bilo zabilježenog korištenja.",
+  emptyHint: "Čim netko u ustanovi počne koristiti Ducturu, ovdje će se pojaviti zbirni brojevi.",
+  allHidden: (minimum: number) => `Svi su brojevi trenutačno skriveni jer su skupine manje od ${minimum} korisnika.`,
+  retry: "Pokušaj ponovno",
+  readErrors: {
+    signedOut: "Prijava nije valjana. Prijavite se ponovno.",
+    denied: "Korištenje sustava vidi samo administrator ustanove.",
+    unavailable: "Korištenje sustava trenutačno nije moguće učitati. Pokušajte ponovno.",
+  } satisfies Record<UsageRefusal, string>,
+} as const;
