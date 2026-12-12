@@ -59,8 +59,8 @@ for (const width of [390, 1280]) {
       await page.emulateMedia({ colorScheme });
       const asked = await student(page, STATES, { status: 200, json: HISTORY });
       await page.goto("/aplikacija/student/moji-radovi");
-      // A work past its deadline sits in its own open group, „Rok prošao”, under the main list.
-      const rows = page.getByRole("list", { name: /^(Popis radova|Rok prošao)$/ }).getByRole("listitem");
+      // DIZ-POPIS-RADOVI: the works sit in groups by state; one past its deadline in its own open group, „Rok prošao”.
+      const rows = page.getByRole("list", { name: /^(Za predati|Čeka potvrdu uputa|Predano|Rok prošao)$/ }).getByRole("listitem");
       await expect(rows).toHaveCount(4);
 
       // P-7: only the extended assignment is asked for; the row tells the previous deadline, reason and scope.
@@ -108,8 +108,8 @@ test("P-5: no match under the state filter says so, and the reset link clears it
   await page.goto("/aplikacija/student/moji-radovi?stanje=predano");
   await expect(page.getByText("Nijedan rad ne odgovara odabiru.")).toBeVisible();
   await page.getByRole("link", { name: "Poništi odabir" }).click();
-  // A work past its deadline sits in its own open group, „Rok prošao”, under the main list.
-  await expect(page.getByRole("list", { name: /^(Popis radova|Rok prošao)$/ }).getByRole("listitem")).toHaveCount(4);
+  // DIZ-POPIS-RADOVI: the works sit in groups by state; one past its deadline in its own open group, „Rok prošao”.
+  await expect(page.getByRole("list", { name: /^(Za predati|Čeka potvrdu uputa|Predano|Rok prošao)$/ }).getByRole("listitem")).toHaveCount(4);
 });
 
 test("P-7: a history that cannot be read leaves the row with 'Produljeni rok' alone", async ({ page }) => {
@@ -124,12 +124,12 @@ test("P-6: a submission after the deadline says so, and an unreadable answer lea
   await page.setViewportSize({ width: 390, height: 900 });
   await student(page, STATES, undefined, [{ assignmentId: A_SENT, submittedAt: "2026-11-02T09:15:00.000000Z", afterDeadline: true }]);
   await page.goto("/aplikacija/student/moji-radovi");
-  const sent = page.getByRole("list", { name: "Popis radova" }).getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
+  const sent = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
   await expect(sent.getByText("Predano 2. studenoga 2026. u 10:15, nakon roka")).toBeVisible();
   await axe(page);
 
   await student(page, STATES, undefined, null);
   await page.goto("/aplikacija/student/moji-radovi");
-  const alone = page.getByRole("list", { name: "Popis radova" }).getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
+  const alone = page.getByRole("list", { name: "Predano" }).getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
   await expect(alone.getByText("Predano", { exact: true })).toBeVisible();
 });

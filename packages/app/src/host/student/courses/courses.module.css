@@ -82,3 +82,7 @@
 .whole .courseLink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .whole:hover .courseLink { text-decoration: underline; text-underline-offset: 4px; }
 /* The link keeps its own focus ring (a11y screens.spec measures the focused element, not ::after). */
+
+/* Moji radovi: the list is grouped by state, each group under its own h2. */
+/* Every h2 on the page is the same: the group of cards and "Tko je gledao moj rad" (works-blocks .section > h2). */
+.groupTitle { margin: var(--space-5) 0 var(--space-3); font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }

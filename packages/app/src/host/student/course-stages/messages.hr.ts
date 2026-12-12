@@ -20,6 +20,7 @@ export const courseStagesText = {
   resubmit: "Predaj etapu ponovno",
   submitting: "Slanje etape…",
   workLabel: (title: string) => `Etape rada: ${title}`,
+  files: "Datoteke",
   notices: {
     saved: "Etapa je predana. Nastavnik je može odobriti ili vratiti na doradu.",
     changed: "Etapa se u međuvremenu promijenila. Prikaz je osvježen, pogledajte stanje i pokušajte ponovno.",
