@@ -67,6 +67,7 @@ export const hr = {
       codingSection: "Kodiranje",
       practiceJournal: "Dnevnik prakse",
       deadlinesCalendar: "Rokovi u kalendar",
+      lektaTools: "Lektini alati",
       guideAgain: "Ponovi vodič kroz Ducturu",
       // WEB-1404: the student's request for a mentor, until 3. 12. reached only by its path.
       mentorshipRequest: "Zahtjev za mentorstvo",
