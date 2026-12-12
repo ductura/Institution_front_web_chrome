@@ -18,6 +18,15 @@ describe("nextToFold", () => {
     expect(nextToFold(bar, ["redo", "quote", "bulletList", "italic", "bold"])).toBe("undo");
   });
 
+  it("in the one top bar, folds the row's other tools before the editing group (ED-TRAKA-GORE)", () => {
+    const row = ["undo", "redo", "bold", "italic", "marker", "bulletList", "row:cite", "row:comment", "row:insert", "row:find", "row:view", "row:export", "row:help"];
+    const order: string[] = [];
+    for (let next = nextToFold(row, [], true); next !== null; next = nextToFold(row, order, true)) order.push(next);
+    expect(order.slice(0, 4)).toEqual(["row:help", "row:export", "row:view", "row:find"]);
+    expect(order.slice(-3)).toEqual(["bold", "row:comment", "row:cite"]);
+    expect(order.indexOf("redo")).toBeGreaterThan(order.indexOf("marker"));
+  });
+
   it("has nothing left once every tool is folded", () => {
     expect(nextToFold(bar, bar)).toBeNull();
     expect(nextToFold([], [])).toBeNull();
@@ -45,6 +54,22 @@ describe("the row's tools (ED-CIJELI, prototype TL weights)", () => {
     expect(nextToFold(row, left)).toBe("row:insert");
     expect(nextToFold(row, [...left, "row:insert"])).toBe("row:comment");
     expect(nextToFold(row, [...left, "row:insert", "row:comment"])).toBe("row:cite");
+  });
+});
+
+describe("the one top bar's fold order (ED-TRAKA-GORE, always one row)", () => {
+  const group = ["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "row:insert", "row:cite", "row:comment"];
+  const rest = ["quote", "row:send", "row:find", "row:view", "row:export", "row:commands", "row:focus", "newTool"];
+  it("folds every other tool before any tool of the editing group", () => {
+    const folded: string[] = [];
+    for (let i = 0; i < rest.length; i++) folded.push(nextToFold([...group, ...rest], folded, true)!);
+    expect([...folded].sort()).toEqual([...rest].sort());
+  });
+  it("then folds the editing group too, Navod and Komentar last, until nothing is left", () => {
+    const folded = [...rest];
+    for (let i = 0; i < group.length; i++) folded.push(nextToFold([...group, ...rest], folded, true)!);
+    expect(folded.slice(-2)).toEqual(["row:comment", "row:cite"]);
+    expect(nextToFold([...group, ...rest], folded, true)).toBeNull();
   });
 });
 

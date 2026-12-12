@@ -59,6 +59,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/pages/PageFormatDialog.tsx",
   "editor/layout-prefs/EditorPanelLayout.tsx",
   "editor/layout-prefs/LeftPanel.tsx",
+  "editor/layout-prefs/below-bar.tsx", // ED-TRAKA-GORE: a portal under the one top bar; renders only rows of other components, nothing of its own.
   "editor/layout-prefs/PanelSettings.tsx",
   "editor/layout-prefs/RightPanel.tsx",
   "editor/layout/EditorShell.tsx",
