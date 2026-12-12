@@ -112,7 +112,7 @@ export function deadlineTagOf(
 
 // ---- NF-1 P-5: the state filter of "Moji radovi" -------------------------------------------------
 
-export const STATE_FILTERS = ["sve", "zapredati", "predano", "obavijest"] as const;
+export const STATE_FILTERS = ["sve", "zapredati", "prosao", "predano", "obavijest"] as const;
 export type StateFilter = (typeof STATE_FILTERS)[number];
 
 /** `?stanje=`: a value outside the closed set is "sve", never a guess. */
@@ -120,9 +120,23 @@ export function stateFilterOf(raw: string | null | undefined): StateFilter {
   return (STATE_FILTERS as readonly string[]).includes(raw ?? "") ? (raw as StateFilter) : "sve";
 }
 
-/** Narrows the row kinds only: "Za predati" is work and tasks not yet submitted, "Čeka potvrdu uputa" the notice rows. */
-export function matchesState(kind: RowKind, filter: StateFilter): boolean {
+/**
+ * DIZ-ROK-PROSAO: a row not yet submitted whose deadline (the extended one when there is one) has passed.
+ * A deadline that does not parse has not passed.
+ */
+export function isPastDue(kind: RowKind, due: string | null, now: number): boolean {
+  if (kind === "submitted" || due === null) return false;
+  const at = Date.parse(due);
+  return !Number.isNaN(at) && at < now;
+}
+
+/**
+ * Narrows the row kinds: "Za predati" is work and tasks not yet submitted, "Rok prošao" the open rows whose
+ * deadline has passed (DIZ-ROK-PROSAO), "Čeka potvrdu uputa" the notice rows.
+ */
+export function matchesState(kind: RowKind, filter: StateFilter, pastDue = false): boolean {
   if (filter === "sve") return true;
+  if (filter === "prosao") return pastDue;
   if (filter === "predano") return kind === "submitted";
   if (filter === "obavijest") return kind === "notice";
   return kind === "work" || kind === "task";

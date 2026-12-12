@@ -37,6 +37,8 @@
 /* DIZ-KARTICE-RADOVI: a task is the task card of @ductura/ui (TaskCard), which brings its own glass and layout. */
 .filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .noMatch { margin: 0; color: var(--ink-2); }
+/* DIZ-ROK-PROSAO: the folded group of work whose deadline has passed, below the open list. */
+.lateGroup { margin-block-start: 16px; }
 /* Ink, not accent (Daniel, VIZ-STAKLO 5/5): accent is 4.45 : 1 on dark glass-card over the light fields; the link keeps its underline. */
 .reset { color: var(--ink); }
 @media (max-width: 640px) {
