@@ -57,3 +57,18 @@
     max-height: 32dvh;
   }
 }
+
+/* A phone held sideways: too short to stack, wide enough for the sheet and the panel side by side. */
+@media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
+  .main {
+    grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    min-height: 0;
+  }
+
+  .panel {
+    max-height: none;
+    padding: 12px 14px;
+  }
+}

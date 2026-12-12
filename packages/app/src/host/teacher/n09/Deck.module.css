@@ -163,6 +163,34 @@
   }
 }
 
+/* A phone held sideways: the deck is one row again, so the sheet keeps most of the short screen. */
+@media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
+  .controls {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 8px 12px;
+    padding: 8px 12px 0;
+  }
+
+  .left {
+    justify-content: flex-start;
+  }
+
+  .right {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .count {
+    display: none;
+  }
+
+  .step {
+    width: 40px;
+    height: 40px;
+  }
+}
+
 @media (forced-colors: active) {
   .track {
     border: 1px solid CanvasText;

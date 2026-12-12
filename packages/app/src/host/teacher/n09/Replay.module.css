@@ -1406,6 +1406,27 @@
   padding-bottom: 18px;
 }
 
+/* A phone held sideways: the window does not scroll; the sheet and the panel share what is left above the bar. */
+@media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
+  .pop {
+    overflow-y: hidden;
+    padding-bottom: 6px;
+  }
+
+  .pop .stage {
+    min-height: 0;
+    padding-bottom: 12px;
+  }
+
+  .pop .bar {
+    margin-top: 6px;
+  }
+
+  .pop .legend {
+    padding-bottom: 6px;
+  }
+}
+
 /* In the window the line under the bar is kept for screen readers only: the bar already says where the replay is
    (Daniel 11. 12.). */
 .pop .status {
