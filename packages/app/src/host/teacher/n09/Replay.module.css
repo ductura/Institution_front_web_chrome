@@ -1179,7 +1179,8 @@
    and 1.7 times the "Veći tekst" factor (--tz, text-size.css), paragraphs 0.9em apart, the chapter h2 and the subchapter h3
    of prototype-look.css, lists and quotes as there. */
 :global(.manuscript).sheet {
-  font-family: "Ductura Editor Serif", Georgia, serif;
+  /* REP-5: the replay's sheet is set in Literata, its titles in Newsreader (the editor's own typography is left as it is). */
+  font-family: var(--rp-book, "Ductura Literata", "Ductura Editor Serif", Georgia, serif);
   font-size: calc(16.5px * var(--tz, 1));
   line-height: 1.7;
 }
@@ -1192,6 +1193,7 @@
 
 :global(.manuscript).sheet h2 {
   margin: 1.7em 0 0.6em;
+  font-family: var(--rp-serif, "Ductura Display", Georgia, serif);
   font-size: calc(21px * var(--tz, 1));
   font-weight: 600;
   line-height: 1.25;
@@ -1200,6 +1202,7 @@
 :global(.manuscript).sheet h3,
 :global(.manuscript).sheet h4 {
   margin: 1.3em 0 0.5em;
+  font-family: var(--rp-serif, "Ductura Display", Georgia, serif);
   font-size: calc(17.5px * var(--tz, 1));
   font-weight: 600;
   font-style: italic;
@@ -1369,6 +1372,7 @@
 /* The window is the prototype's page: top bar, the stage with the sheet and "Tijek pisanja", the deck. The default frame is the
    dark "Grafit"; its colours are custom properties of the window only, so a light frame is a second set of values. */
 .pop {
+  color-scheme: dark;
   --rp-bg: #222321;
   --rp-bar: #252624;
   --rp-surface: #2b2c29;
@@ -1608,7 +1612,6 @@
   color: var(--rp-mid);
   font-family: var(--rp-mono);
   font-size: 0.84rem;
-  color-scheme: dark;
 }
 
 .pop .speed:hover {
@@ -1629,13 +1632,13 @@
 }
 
 .pop .speed option {
-  background: rgb(36 36 34);
-  color: rgb(250 249 245);
+  background: var(--rp-surface);
+  color: var(--rp-ink);
 }
 
 .pop .speed option:checked {
-  background: var(--accent);
-  color: rgb(20 20 19);
+  background: var(--rp-accent);
+  color: var(--rp-playInk);
 }
 
 .legendCard {

@@ -4,6 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { displayMessages as dm } from "./display.messages.hr";
 import { n09Messages as m } from "./messages.hr";
 import { TopBar } from "./TopBar";
 
@@ -34,9 +35,11 @@ describe("replay top bar", () => {
     const onTextOnly = vi.fn();
     const host = mount({ onSearch, onTextOnly, textOnly: true });
     const click = (name: string) => act(() => { host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click(); });
-    click(m.barSearch); click(m.barTextOnly); click(m.barHelp);
+    // While "Samo tekst" is on, the button offers the way back.
+    click(m.barSearch); click(dm.textOnlyOff); click(m.barHelp);
     expect(onSearch).toHaveBeenCalledTimes(1);
     expect(onTextOnly).toHaveBeenCalledTimes(1);
-    expect(host.querySelector(`button[aria-label="${m.barTextOnly}"]`)!.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector(`button[aria-label="${dm.textOnlyOff}"]`)!.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector(`button[aria-label="${m.barTextOnly}"]`)).toBeNull();
   });
 });
