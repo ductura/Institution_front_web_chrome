@@ -199,16 +199,20 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // ED-TRAKA-GORE: at 1250 px the one top bar folds Popis and Blok-citat into Više; from there they still change the text.
+    // ED-TRAKA-GORE: at 1250 px the one top bar folds Popis and Blok-citat into Više; from there they still change the
+    // text, and a tool that is on comes back to the bar, where it shows it and turns off.
     const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
     for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
       const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });
-      for (const count of [1, 0]) {
-        await selectParagraph(page, text);
-        await more.click();
-        await page.getByRole('menu', { name: 'Više', exact: true }).getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
-        await expect(block).toHaveCount(count);
-      }
+      await selectParagraph(page, text);
+      await expect(tool(page, name)).toBeHidden();
+      await more.click();
+      await page.getByRole('menu', { name: 'Više', exact: true }).getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+      await expect(block).toHaveCount(1);
+      await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'true');
+      await selectParagraph(page, text);
+      await tool(page, name).click();
+      await expect(block).toHaveCount(0);
     }
 
     // On a wide window they are on the bar, where each shows whether it is on.

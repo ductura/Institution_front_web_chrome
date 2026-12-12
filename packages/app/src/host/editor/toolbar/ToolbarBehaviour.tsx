@@ -253,7 +253,7 @@ function hideLoneSeparators(row: HTMLElement, wrap: HTMLElement): void {
   }
 }
 
-function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean): string[] {
+function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean, context = "", keep: readonly string[] = []): string[] {
   const [folded, setFolded] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const [refits, setRefits] = useState(0);
@@ -261,7 +261,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
   // height only looks again (not in the key): starting over would change the height again and never settle.
   const [, setHeight] = useState(0);
   const onBar = customisableIds(groups).filter((id) => !prefs.off.includes(id));
-  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${refits}|${foldRow}`;
+  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${refits}|${foldRow}|${context}|${keep.join(",")}`;
   const last = useRef(key);
   useLayoutEffect(() => {
     if (!on) return;
@@ -289,7 +289,10 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
     const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey) : [];
     // ED-TRAKA-GORE (Daniel 12. 12.): the one bar is always one row; what does not fit folds into Više, the editing group last.
-    const next = nextToFold([...onBar, ...rowIds], folded, row?.closest("[data-in-bar]") != null);
+    // A tool that is on where the cursor is (B, I, a list, the quote) stays on the bar while there is anything else to fold.
+    const candidates = [...onBar, ...rowIds];
+    const loose = candidates.filter((id) => !keep.includes(id));
+    const next = nextToFold(loose.some((id) => !folded.includes(id)) ? loose : candidates, folded, row?.closest("[data-in-bar]") != null);
     if (next !== null) setFolded([...folded, next]);
   });
   useEffect(() => {
@@ -327,7 +330,12 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
   const [moreAt, setMoreAt] = useState<MenuPoint | null>(null);
-  const folded = useFold(wrap, fit, groups, prefs, true);
+  // The context button ("Popis ▾" in a list) takes room in the row while it is shown: when it comes or goes the bar
+  // folds again from none, so a tool it pushed into Više comes back once it is gone.
+  const contextModel = contextButton(place, editable);
+  const contextKey = contextModel?.items.some((i) => !(hideContext ?? []).includes(i.id as ContextAction)) ? contextModel.label : "";
+  const pressed = groups.flatMap((g) => g.actions).filter((a) => a.pressed === true).map((a) => a.id);
+  const folded = useFold(wrap, fit, groups, prefs, true, contextKey, pressed);
   const arranged = arrangeToolbar(groups, prefs, fit ? folded.filter((id) => !id.startsWith("row:")) : collapsed);
   const rowFolded = fit ? folded.filter((id) => id.startsWith("row:")) : [];
   const moreGroup: EditorToolbarGroup = { id: "more", label: t.more, actions: [{
