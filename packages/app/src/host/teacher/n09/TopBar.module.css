@@ -80,7 +80,13 @@
   .brand { font-size: 1.55rem; }
   .mark { width: 30px; height: 29px; }
   .title { display: none; }
-  .tools { gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+  .tools { gap: 3px; }
+  /* On a phone the sheet colour is chosen under "Aa", so the bar keeps one row. */
+  .theme { display: none; }
+}
+@media (max-width: 380px) {
+  .row { gap: 6px; }
+  .brand > span { display: none; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .row { min-height: 44px; }
