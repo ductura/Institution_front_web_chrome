@@ -155,4 +155,21 @@ describe("useImageHost", () => {
     act(() => { editor!.setEditable(true, false); });
     expect(handle().hidden).toBe(false);
   });
+
+  it("stores the width it shows when the editor is zoomed (ED-TECNA-LJESTVICA)", async () => {
+    const content = { type: "doc", content: [{ type: "image", attrs: { attachmentId: "", attachmentSha256: "", widthPercent: 30, align: "center", landscape: false, title: "" } }, { type: "paragraph" }] } as JSONContent;
+    const view = await render(4, fakeApi({}).api, ASSIGNMENT, content);
+    const figure = view.element.querySelector<HTMLElement>("figure[data-image]")!;
+    const handle = view.element.querySelector<HTMLElement>("[data-image-resize]")!;
+    // At zoom 2 the box is 600 screen px wide, 300 CSS px of a 1000 CSS px figure; the pointer moves 100 screen px.
+    Object.defineProperty(figure, "currentCSSZoom", { configurable: true, value: 2 });
+    Object.defineProperty(figure, "clientWidth", { configurable: true, value: 1000 });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 600 } as DOMRect);
+    const fire = (type: string, clientX: number) => act(() => { handle.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, button: 0 })); });
+    fire("pointerdown", 500);
+    fire("pointermove", 600);
+    fire("pointerup", 600);
+    // A centred picture grows on both sides: (300 + 2 * 50) / 1000 = 40 %, not the 80 % the unzoomed sums would give.
+    expect(editor!.getJSON().content![0]!.attrs!.widthPercent).toBe(40);
+  });
 });
