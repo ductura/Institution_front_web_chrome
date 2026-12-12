@@ -2,7 +2,7 @@
 /* Glass, VIZ-STAKLO 4/5 and 5/5: the frame paints the ground with the light fields (prototype.css); the bars
    are glass-bar, the rail and the panel glass-panel over it; the sheet stays opaque. The layout is unchanged. */
 /* ED-CIJELI: the prototype's ground is flat (editor.css body: background var(--ground)), with no light fields. */
-.app { display: flex; flex-direction: column; height: 100dvh; background: var(--ground); color: var(--ink); }
+.app { display: flex; flex-direction: column; height: calc(100dvh / var(--editor-scale, 1)); background: var(--ground); color: var(--ink); }
 /* Piksel po piksel kao prototip (editor.css .top): 48 px od ruba do ruba, ground --chrome, rub --rule-2. Uvlaku od 14 px i razmake
    nosi sama traka (WorkspaceTopBar), a gumbi ≡ i ▥ imaju vlastite margine, pa traka ide do ruba. Rub je ::after da traka ostane
    visoka punih 48 px, kao prototipski header.top. */
@@ -29,7 +29,7 @@
   position: absolute;
   inset-block-start: 100%;
   inset-inline-end: 12px;
-  max-inline-size: min(320px, calc(100vw - 24px));
+  max-inline-size: min(320px, calc(calc(100vw / var(--editor-scale, 1)) - 24px));
   margin-block-start: 6px;
   padding: 8px 12px;
   color: var(--ink);
