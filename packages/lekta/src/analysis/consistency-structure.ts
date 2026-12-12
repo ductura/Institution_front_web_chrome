@@ -173,27 +173,36 @@ function collectBodyCandidates(input: ConsistencyAnalysisInput): { candidates: C
       if (node.kind !== 'text' || isRiskyText(node.text ?? '')) continue;
       const text = node.text ?? '';
       const occurrenceBase = { part: 'word/document.xml', paragraphIndex: paragraph.index, anchorFingerprint: paragraphFingerprint(paragraph.xml) };
+      // Isto mjesto (raspon i tekst) pogode vise uzoraka (kratica, fraza, mala slova): jedno pojavljivanje se broji i
+      // zamjenjuje jednom, inace bi broj varijante bio napuhan, a zamjena bi pisala dvaput na isti raspon.
+      const seen = new Set<string>();
+      const addOnce: typeof addCandidate = (list, value, zone, confidence, evidence, occurrence, key) => {
+        const id = `${occurrence.start}:${occurrence.end}:${value}`;
+        if (seen.has(id)) return;
+        seen.add(id);
+        addCandidate(list, value, zone, confidence, evidence, occurrence, key);
+      };
       for (const match of text.matchAll(/(?<![\p{L}\p{N}])(?:[A-ZČĆĐŠŽ]{2,}(?:[.][A-ZČĆĐŠŽ]+)*\.?|[A-ZČĆĐŠŽ](?:\.[A-ZČĆĐŠŽ])+\.?|(?:COVID|Covid|covid)[\s-]?\d+)(?=$|[^\p{L}\p{N}])/gu)) {
         const value = match[0];
         const zone = candidateZone(value) ?? { zone: 'terminology' as const, evidence: ['prepoznata standardizirana oznaka'] };
-        addCandidate(candidates, value, zone.zone, 'high', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `token:${compact(value)}`);
+        addOnce(candidates, value, zone.zone, 'high', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `token:${compact(value)}`);
       }
       for (const match of text.matchAll(/\b(?:[A-ZČĆĐŠŽ][\p{L}]+(?:\s+[a-zčćđšž][\p{L}]+){0,2}\s+)?[A-ZČĆĐŠŽ][\p{L}]+(?:\s+[A-ZČĆĐŠŽ][\p{L}]+){0,4}\b/gu)) {
         const value = match[0].trim();
         const zone = candidateZone(value);
         if (!zone) continue;
         const confidence: ConsistencyConfidence = zone.zone === 'person' || zone.zone === 'institution' ? 'medium' : 'high';
-        addCandidate(candidates, value, zone.zone, confidence, zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
+        addOnce(candidates, value, zone.zone, confidence, zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
       }
       for (const match of text.matchAll(/\b[A-ZČĆĐŠŽ][\p{L}]+(?:\s+[a-zčćđšž][\p{L}]+){1,3}\b/gu)) {
         const value = match[0].replace(/\s+(?:i|u|za|od)$/i, '').trim();
         const zone = candidateZone(value);
         if (!zone || words(value).length < 2) continue;
-        addCandidate(candidates, value, zone.zone, 'medium', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
+        addOnce(candidates, value, zone.zone, 'medium', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
       }
       for (const match of text.matchAll(/\b(?:Tablica|Tabela|Slika|Figure|Grafikon|Chart)\b/gu)) {
         const value = match[0];
-        addCandidate(candidates, value, 'element-label', 'high', ['poznata varijanta oznake elementa'], { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `label:${KNOWN_ALIAS_KEYS[value.toLocaleLowerCase('hr')] ?? value.toLocaleLowerCase('hr')}`);
+        addOnce(candidates, value, 'element-label', 'high', ['poznata varijanta oznake elementa'], { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `label:${KNOWN_ALIAS_KEYS[value.toLocaleLowerCase('hr')] ?? value.toLocaleLowerCase('hr')}`);
       }
     }
   }

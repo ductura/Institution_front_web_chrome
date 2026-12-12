@@ -46,6 +46,117 @@ index 354fb46..d90cdd6 100644
    }
    return imgs;
  }
+diff --git a/a/src/analysis/consistency-structure.ts b/b/src/analysis/consistency-structure.ts
+index 8f214c6..c1110d2 100644
+--- a/a/src/analysis/consistency-structure.ts
++++ b/b/src/analysis/consistency-structure.ts
+@@ -173,27 +173,36 @@ function collectBodyCandidates(input: ConsistencyAnalysisInput): { candidates: C
+       if (node.kind !== 'text' || isRiskyText(node.text ?? '')) continue;
+       const text = node.text ?? '';
+       const occurrenceBase = { part: 'word/document.xml', paragraphIndex: paragraph.index, anchorFingerprint: paragraphFingerprint(paragraph.xml) };
++      // Isto mjesto (raspon i tekst) pogode vise uzoraka (kratica, fraza, mala slova): jedno pojavljivanje se broji i
++      // zamjenjuje jednom, inace bi broj varijante bio napuhan, a zamjena bi pisala dvaput na isti raspon.
++      const seen = new Set<string>();
++      const addOnce: typeof addCandidate = (list, value, zone, confidence, evidence, occurrence, key) => {
++        const id = `${occurrence.start}:${occurrence.end}:${value}`;
++        if (seen.has(id)) return;
++        seen.add(id);
++        addCandidate(list, value, zone, confidence, evidence, occurrence, key);
++      };
+       for (const match of text.matchAll(/(?<![\p{L}\p{N}])(?:[A-ZČĆĐŠŽ]{2,}(?:[.][A-ZČĆĐŠŽ]+)*\.?|[A-ZČĆĐŠŽ](?:\.[A-ZČĆĐŠŽ])+\.?|(?:COVID|Covid|covid)[\s-]?\d+)(?=$|[^\p{L}\p{N}])/gu)) {
+         const value = match[0];
+         const zone = candidateZone(value) ?? { zone: 'terminology' as const, evidence: ['prepoznata standardizirana oznaka'] };
+-        addCandidate(candidates, value, zone.zone, 'high', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `token:${compact(value)}`);
++        addOnce(candidates, value, zone.zone, 'high', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `token:${compact(value)}`);
+       }
+       for (const match of text.matchAll(/\b(?:[A-ZČĆĐŠŽ][\p{L}]+(?:\s+[a-zčćđšž][\p{L}]+){0,2}\s+)?[A-ZČĆĐŠŽ][\p{L}]+(?:\s+[A-ZČĆĐŠŽ][\p{L}]+){0,4}\b/gu)) {
+         const value = match[0].trim();
+         const zone = candidateZone(value);
+         if (!zone) continue;
+         const confidence: ConsistencyConfidence = zone.zone === 'person' || zone.zone === 'institution' ? 'medium' : 'high';
+-        addCandidate(candidates, value, zone.zone, confidence, zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
++        addOnce(candidates, value, zone.zone, confidence, zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
+       }
+       for (const match of text.matchAll(/\b[A-ZČĆĐŠŽ][\p{L}]+(?:\s+[a-zčćđšž][\p{L}]+){1,3}\b/gu)) {
+         const value = match[0].replace(/\s+(?:i|u|za|od)$/i, '').trim();
+         const zone = candidateZone(value);
+         if (!zone || words(value).length < 2) continue;
+-        addCandidate(candidates, value, zone.zone, 'medium', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
++        addOnce(candidates, value, zone.zone, 'medium', zone.evidence, { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `phrase:${compact(value)}`);
+       }
+       for (const match of text.matchAll(/\b(?:Tablica|Tabela|Slika|Figure|Grafikon|Chart)\b/gu)) {
+         const value = match[0];
+-        addCandidate(candidates, value, 'element-label', 'high', ['poznata varijanta oznake elementa'], { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `label:${KNOWN_ALIAS_KEYS[value.toLocaleLowerCase('hr')] ?? value.toLocaleLowerCase('hr')}`);
++        addOnce(candidates, value, 'element-label', 'high', ['poznata varijanta oznake elementa'], { ...occurrenceBase, start: match.index ?? 0, end: (match.index ?? 0) + value.length }, `label:${KNOWN_ALIAS_KEYS[value.toLocaleLowerCase('hr')] ?? value.toLocaleLowerCase('hr')}`);
+       }
+     }
+   }
+diff --git a/a/src/analysis/cross-file-submission-consistency.ts b/b/src/analysis/cross-file-submission-consistency.ts
+index 8a3b270..46040e5 100644
+--- a/a/src/analysis/cross-file-submission-consistency.ts
++++ b/b/src/analysis/cross-file-submission-consistency.ts
+@@ -124,7 +124,7 @@ function clean(value: string): string {
+ export function normalizeSubmissionValue(field: SubmissionField, value: string): string {
+   let result = clean(value).toLocaleLowerCase('hr-HR');
+   if (field === 'title') {
+-    result = result.replace(/[„“”«»"'\\x60]/g, '').replace(/[‐‑‒–—−-]/g, ' ').replace(/[.,;:!?]+$/g, '');
++    result = result.replace(/[„“”«»"'\x60]/g, '').replace(/[‐‑‒–—−-]/g, ' ').replace(/[.,;:!?]+$/g, '');
+   } else if (field === 'author' || field === 'mentor') {
+     result = result.replace(/\b(?:prof\.?|doc\.?|izv\.?|dr\.?|mr\.?|sc\.?|univ\.?)\b/g, '').replace(/[(),.]/g, ' ');
+   } else if (field === 'academicYear') {
+diff --git a/a/src/analysis/source-cross-check-client.ts b/b/src/analysis/source-cross-check-client.ts
+index 4e11b50..5a8ed09 100644
+--- a/a/src/analysis/source-cross-check-client.ts
++++ b/b/src/analysis/source-cross-check-client.ts
+@@ -13,6 +13,7 @@ const SOURCE_CROSS_CHECK_TIMEOUT_MS = 60_000;
+ 
+ let workerBroken = false; // nakon prvog infra pada ova sesija trajno radi inline
+ let activeWorker: Worker | null = null;
++let cancelActiveRun: (() => void) | null = null; // namiruje obecanje tekuce provjere pri prekidu
+ 
+ function canUseWorker(): boolean {
+   return !workerBroken && typeof Worker !== 'undefined';
+@@ -21,7 +22,10 @@ function canUseWorker(): boolean {
+ /** Prekid tekuce provjere s izvorima (gasi worker); vraca true ako je nesto stvarno prekinuto. */
+ export function cancelActiveSourceCrossCheck(): boolean {
+   if (activeWorker) {
+-    try { activeWorker.terminate(); } catch { /* vec ugasen */ }
++    const settle = cancelActiveRun;
++    cancelActiveRun = null;
++    if (settle) settle(); // odbija obecanje (i gasi worker), pa pozivatelj ne ostaje vjecno u cekanju
++    else { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
+     activeWorker = null;
+     return true;
+   }
+@@ -41,7 +45,12 @@ function runInWorker(
+       reject(new SourceCrossCheckWorkerInfraError(String(e)));
+       return;
+     }
+-    if (activeWorker) { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
++    if (activeWorker) {
++      const previous = cancelActiveRun;
++      cancelActiveRun = null;
++      if (previous) previous();
++      else { try { activeWorker.terminate(); } catch { /* vec ugasen */ } }
++    }
+     activeWorker = w;
+     let settled = false;
+     let started = false;
+@@ -51,12 +60,13 @@ function runInWorker(
+       settled = true;
+       if (timeoutTimer !== null) { clearTimeout(timeoutTimer); timeoutTimer = null; }
+       try { w.terminate(); } catch { /* vec ugasen */ }
+-      if (activeWorker === w) activeWorker = null;
++      if (activeWorker === w) { activeWorker = null; cancelActiveRun = null; }
+       finish();
+     };
+     timeoutTimer = setTimeout(() => done(() => reject(new Error(
+       'Provjera s izvorima je trajala predugo i prekinuta je. Pokušaj s manje ili manjim izvornim datotekama.',
+     ))), SOURCE_CROSS_CHECK_TIMEOUT_MS);
++    cancelActiveRun = () => done(() => reject(new Error('Provjera s izvorima je prekinuta.')));
+     w.onerror = (ev: any) => {
+       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+       done(() => reject(started
 diff --git a/a/src/audits/spellcheck-runner.ts b/b/src/audits/spellcheck-runner.ts
 index e0c8ec0..7778402 100644
 --- a/a/src/audits/spellcheck-runner.ts
@@ -149,8 +260,26 @@ index 1b1fac8..a3b4f82 100644
    if (!fetchImpl) return [];
    const out: BibliographyEnrichmentCandidate[] = [];
    for (const input of inputs.slice(0, 60)) {
+diff --git a/a/src/citations/import-references.ts b/b/src/citations/import-references.ts
+index c6018d6..bb70187 100644
+--- a/a/src/citations/import-references.ts
++++ b/b/src/citations/import-references.ts
+@@ -192,7 +192,12 @@ function mapCsl(item: any): ImportedRef {
+   const y = (Array.isArray(yParts) && yParts[0]) || item?.issued?.year || '';
+   if (y) fields.year = year4(String(y));
+   const accessed = item?.accessed?.['date-parts']?.[0];
+-  if (Array.isArray(accessed) && accessed.length) fields.accessed = accessed.join('. ') + '.';
++  // CSL `date-parts` su poredani godina, mjesec, dan; hrvatski prikaz je dan. mjesec. godina. (i djelomican datum).
++  if (Array.isArray(accessed) && accessed.length) {
++    const parts = accessed.slice(0, 3).map((part) => String(part ?? '').trim()).filter(Boolean)
++      .map((part) => (/^\d+$/.test(part) ? String(Number(part)) : part));
++    if (parts.length) fields.accessed = parts.reverse().join('. ') + '.';
++  }
+   return { fields, type, source: 'csl' };
+ }
+ 
 diff --git a/a/src/citations/verify-existence.ts b/b/src/citations/verify-existence.ts
-index 02f5717..9d1147e 100644
+index 02f5717..2972633 100644
 --- a/a/src/citations/verify-existence.ts
 +++ b/b/src/citations/verify-existence.ts
 @@ -14,6 +14,7 @@
@@ -170,11 +299,64 @@ index 02f5717..9d1147e 100644
    if (!fetchImpl) return { verdict: 'unchecked' };
    const headers = { Accept: 'application/json' };
  
+@@ -306,22 +307,38 @@ export async function verifyReferences(list: Array<Partial<CitationInput>>, opts
+   const start = Date.now();
+   const out: ExistenceResult[] = [];
+   let networkCalls = 0;
+-  for (let i = 0; i < list.length; i++) {
+-    const inp = list[i];
+-    const key = cacheKey(inp);
+-    const cached = sessionCache.get(key);
+-    if (cached) { out.push(cached); opts.onProgress?.(i + 1, list.length); continue; }
+-    if (Date.now() - start > deadline || opts.signal?.aborted) {
+-      out.push({ verdict: 'unchecked' });
++  // Rok vrijedi i za poziv koji je VEC u tijeku: poseban signal prekida mrezni poziv kad rok istekne ili korisnik
++  // prekine, a utrka s rokom vraca 'unchecked' i kad prijenos ne postuje signal (inace jedna spora referenca drzi cijelu seriju).
++  const controller = new AbortController();
++  const onAbort = () => controller.abort();
++  if (opts.signal?.aborted) controller.abort(); else opts.signal?.addEventListener('abort', onAbort, { once: true });
++  let timer: ReturnType<typeof setTimeout> | undefined;
++  const expired = new Promise<ExistenceResult>((resolve) => {
++    timer = setTimeout(() => { controller.abort(); resolve({ verdict: 'unchecked' }); }, Math.max(0, deadline));
++  });
++  try {
++    for (let i = 0; i < list.length; i++) {
++      const inp = list[i];
++      const key = cacheKey(inp);
++      const cached = sessionCache.get(key);
++      if (cached) { out.push(cached); opts.onProgress?.(i + 1, list.length); continue; }
++      if (Date.now() - start > deadline || controller.signal.aborted) {
++        out.push({ verdict: 'unchecked' });
++        opts.onProgress?.(i + 1, list.length);
++        continue;
++      }
++      if (networkCalls > 0 && delay > 0) await sleep(delay);
++      const res = controller.signal.aborted
++        ? { verdict: 'unchecked' as const }
++        : await Promise.race([verifyReference(inp, { ...opts, signal: controller.signal }), expired]);
++      networkCalls++;
++      if (res.verdict !== 'unchecked') sessionCache.set(key, res);
++      out.push(res);
+       opts.onProgress?.(i + 1, list.length);
+-      continue;
+     }
+-    if (networkCalls > 0 && delay > 0) await sleep(delay);
+-    const res = await verifyReference(inp, opts);
+-    networkCalls++;
+-    if (res.verdict !== 'unchecked') sessionCache.set(key, res);
+-    out.push(res);
+-    opts.onProgress?.(i + 1, list.length);
++  } finally {
++    if (timer !== undefined) clearTimeout(timer);
++    opts.signal?.removeEventListener('abort', onAbort);
+   }
+   return out;
+ }
 diff --git a/a/src/history/revision-snapshot.ts b/b/src/history/revision-snapshot.ts
-index b20669e..876f6f2 100644
+index b20669e..e51e95e 100644
 --- a/a/src/history/revision-snapshot.ts
 +++ b/b/src/history/revision-snapshot.ts
-@@ -101,13 +101,28 @@ export function storedRevisionFromResult(result: ResultLike, documentGroupId: st
+@@ -101,13 +101,32 @@ export function storedRevisionFromResult(result: ResultLike, documentGroupId: st
   */
  export type LinkVerdict = 'same' | 'weak' | 'different';
  
@@ -186,7 +368,17 @@ index b20669e..876f6f2 100644
 +]);
 +
  export function linkVerdict(previous: DocumentFingerprint, next: DocumentFingerprint): LinkVerdict {
-   if (fingerprintMatch(previous, next)) return 'same';
+-  if (fingerprintMatch(previous, next)) return 'same';
++  // Jamstva identiteta PRIJE labavog podudaranja otisaka: isti naslov je dokaz; inace izricito razlicit naslov ili
++  // autor (oba poznati) ili samo genericka poglavlja ne smiju dati 'same' (najvise 'weak', tj. trazi potvrdu).
++  const known = (a: string, b: string) => a.length > 0 && b.length > 0;
++  const sameTitle = known(previous.titleNorm, next.titleNorm) && previous.titleNorm === next.titleNorm;
++  const contradictory = (known(previous.titleNorm, next.titleNorm) && previous.titleNorm !== next.titleNorm)
++    || (known(previous.authorNorm, next.authorNorm) && previous.authorNorm !== next.authorNorm);
++  const distinctivePrev = previous.headings.filter((h) => !GENERIC_HEADINGS.has(h));
++  const distinctiveNext = next.headings.filter((h) => !GENERIC_HEADINGS.has(h));
++  const distinctiveSim = distinctivePrev.length > 0 && distinctiveNext.length > 0 ? sequenceSimilarity(distinctivePrev, distinctiveNext) : 0;
++  if (fingerprintMatch(previous, next) && (sameTitle || (!contradictory && distinctiveSim >= 0.6))) return 'same';
    const sim = sequenceSimilarity(previous.headings, next.headings);
    // Bez naslova i autora (LibreOffice i Google Docs izvoz cesto nemaju docProps), GOTOVO IDENTICAN skup od barem tri
    // poglavlja je dovoljan dokaz istog rada: verzija nakon popravka oblikovanja ima ista poglavlja. Prag je namjerno
@@ -194,11 +386,6 @@ index b20669e..876f6f2 100644
 -  if (sim >= 0.9 && Math.min(previous.headings.length, next.headings.length) >= 3) return 'same';
 +  // Genericki naslovi (uvod, zakljucak, ...) nisu dokaz i ne ulaze u ovaj pogodak, a izricito razlicit naslov ili
 +  // autor (oba poznata) ne smije se pregaziti sličnošću poglavlja: tada najviše može biti 'weak' (traži potvrdu).
-+  const known = (a: string, b: string) => a.length > 0 && b.length > 0;
-+  const contradictory = (known(previous.titleNorm, next.titleNorm) && previous.titleNorm !== next.titleNorm)
-+    || (known(previous.authorNorm, next.authorNorm) && previous.authorNorm !== next.authorNorm);
-+  const distinctivePrev = previous.headings.filter((h) => !GENERIC_HEADINGS.has(h));
-+  const distinctiveNext = next.headings.filter((h) => !GENERIC_HEADINGS.has(h));
 +  if (!contradictory && Math.min(distinctivePrev.length, distinctiveNext.length) >= 3
 +    && sequenceSimilarity(distinctivePrev, distinctiveNext) >= 0.9) return 'same';
    const sameAuthor = previous.authorNorm.length > 0 && previous.authorNorm === next.authorNorm;
@@ -289,6 +476,68 @@ index 0000000..a5bc71a
 +export function captureKatedraHandoffCandidate(_result: any, _profile: any, _settings: any): boolean {
 +  return false;
 +}
+diff --git a/a/src/repair/link-doi-fixer.ts b/b/src/repair/link-doi-fixer.ts
+index b8b4083..a239d29 100644
+--- a/a/src/repair/link-doi-fixer.ts
++++ b/b/src/repair/link-doi-fixer.ts
+@@ -35,16 +35,21 @@ function textOf(xml: string): string { return [...xml.matchAll(/<w:t\b[^>]*>([\s
+ function relTargetValid(value: string): boolean { try { const url = new URL(value); return (url.protocol === 'http:' || url.protocol === 'https:') && value.length <= 4000; } catch { return false; } }
+ function nextRelId(rels: string): string { const ids = [...rels.matchAll(/Id=["']rId(\d+)["']/gi)].map((m) => Number(m[1])); return `rId${(ids.length ? Math.max(...ids) : 0) + 1}`; }
+ function addRelationship(rels: string, target: string): { rels: string; id: string } {
+-  const existing = [...rels.matchAll(/<Relationship\b([^>]*)>/gi)].find((m) => new RegExp(`\bType=["']${REL_TYPE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(m[1]) && new RegExp(`\bTarget=["']${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(m[1]));
++  const existing = [...rels.matchAll(/<Relationship\b([^>]*)>/gi)].find((m) => new RegExp(`\\bType=["']${REL_TYPE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(m[1]) && new RegExp(`\\bTarget=["']${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(m[1]));
+   if (existing) return { rels, id: existing[1].match(/\bId=["']([^"']+)["']/i)?.[1] ?? nextRelId(rels) };
+   const id = nextRelId(rels);
+   const entry = `<Relationship Id="${id}" Type="${REL_TYPE}" Target="${encode(target)}" TargetMode="External"/>`;
+-  return { rels: rels.includes('</Relationships>') ? rels.replace('</Relationships>', `${entry}</Relationships>`) : rels, id };
++  if (rels.includes('</Relationships>')) return { rels: rels.replace('</Relationships>', () => `${entry}</Relationships>`), id };
++  // Prva hiperveza u dokumentu bez relacija: dokument relacija se STVARA (prazan ili samozatvoreni korijen), inace
++  // bi `r:id` pokazivao na relaciju koje nema i Word bi paket proglasio oštećenim.
++  const selfClosing = rels.match(/<Relationships\b([^>]*?)\/>/i);
++  if (selfClosing) return { rels: rels.replace(selfClosing[0], () => `<Relationships${selfClosing[1]}>${entry}</Relationships>`), id };
++  return { rels: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entry}</Relationships>`, id };
+ }
+ function updateRelationshipTarget(rels: string, id: string, target: string): string {
+   return rels.replace(/<Relationship\b[^>]*>/gi, (tag) => {
+-    if (!new RegExp(`\bId=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(tag)) return tag;
+-    return /\bTarget=["'][^"']*["']/i.test(tag) ? tag.replace(/(\bTarget=["'])[^"']*(["'])/i, `$1${encode(target)}$2`) : tag.replace(/\/>$/, ` Target="${encode(target)}"/>`);
++    if (!new RegExp(`\\bId=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(tag)) return tag;
++    return /\bTarget=["'][^"']*["']/i.test(tag) ? tag.replace(/(\bTarget=["'])[^"']*(["'])/i, (_m, open: string, close: string) => `${open}${encode(target)}${close}`) : tag.replace(/\/>$/, () => ` Target="${encode(target)}"/>`);
+   });
+ }
+ /**
+@@ -121,7 +126,16 @@ function alreadyApplied(documentXml: string, rels: string, operation: LinkDoiFix
+     const relation = linkId ? rels.match(new RegExp(`<Relationship\\b[^>]*\\bId=["']${escapeRegex(linkId)}["'][^>]*>`, 'i'))?.[0] : undefined;
+     return !!operation.targetUrl && new RegExp(`<w:hyperlink\\b[^>]*>[^]*${escapeRegex(replacement)}[^]*</w:hyperlink>`, 'i').test(range.xml) && !!relation && new RegExp(`\\bTarget=["']${escapeRegex(operation.targetUrl)}["']`, 'i').test(relation);
+   }
+-  if (operation.action === 'remove-tracking') return operation.targetUrl ? text.includes(replacement) && !hasTracking(operation.targetUrl) : false;
++  if (operation.action === 'remove-tracking') {
++    if (!operation.targetUrl || hasTracking(operation.targetUrl)) return false;
++    // Vrijedi TRENUTNO stanje, ne ciljno: tekst jos nosi staru adresu ili relacija hiperveze jos pokazuje na adresu s
++    // pracenjem => nije primijenjeno (inace bi se uklanjanje preskocilo, a dokument ostao s parametrima pracenja).
++    if (operation.before !== replacement && text.includes(operation.before)) return false;
++    const hyperlinkId = range.xml.match(/<w:hyperlink\b[^>]*\br:id=["']([^"']+)["']/i)?.[1];
++    const current = hyperlinkId ? rels.match(new RegExp(`<Relationship\\b[^>]*\\bId=["']${escapeRegex(hyperlinkId)}["'][^>]*>`, 'i'))?.[0].match(/\bTarget=["']([^"']*)["']/i)?.[1] : undefined;
++    if (current && hasTracking(decode(current))) return false;
++    return text.includes(replacement);
++  }
+   if (operation.action === 'remove-link-styling') return text.includes(operation.before) && !/<w:(?:color|u)\b/i.test(range.xml);
+   return replacement === operation.before || text.includes(replacement);
+ }
+diff --git a/a/src/repair/submission-metadata-fixer.ts b/b/src/repair/submission-metadata-fixer.ts
+index 04b65af..81d334b 100644
+--- a/a/src/repair/submission-metadata-fixer.ts
++++ b/b/src/repair/submission-metadata-fixer.ts
+@@ -62,7 +62,8 @@ export function submissionMetadataFixer(parts: DocxXmlParts, params: SubmissionM
+       if (current === field.replacementText) continue;
+       return noOp(parts, 'stale-anchor');
+     }
+-    next = next.replace(pattern, '$1' + xmlEncode(field.replacementText) + '$3');
++    const encoded = xmlEncode(field.replacementText);
++    next = next.replace(pattern, (_all, open: string, _inner: string, close: string) => open + encoded + close);
+     changed = true;
+   }
+   if (!changed) return noOp(parts, 'already-ok');
 diff --git a/a/src/repair/workflow-controller.ts b/b/src/repair/workflow-controller.ts
 index 2c90ccb..61f4bcf 100644
 --- a/a/src/repair/workflow-controller.ts

@@ -11,6 +11,8 @@ export type PageFrameProps = {
   lede?: ReactNode;
   /** The way back, above the title on the left ("Natrag na zadatke"). */
   back?: { href: string; label: string };
+  /** Where the title sits: centred like the home (default), or at the start where a list reads better from the left (Daniel 11. 12.). */
+  align?: "center" | "start";
   children?: ReactNode;
 };
 
@@ -18,7 +20,7 @@ export type PageFrameProps = {
  * The student page frame (wave 1 of the unification): one 832 px column, the title in the home's
  * 30 px display face centred, an optional lede and back link, then the page's own content.
  */
-export function PageFrame({ title, eyebrow, lede, back, children }: PageFrameProps) {
+export function PageFrame({ title, eyebrow, lede, back, align = "center", children }: PageFrameProps) {
   return (
     <div className={styles.frame}>
       {back ? (
@@ -26,7 +28,7 @@ export function PageFrame({ title, eyebrow, lede, back, children }: PageFramePro
           <a href={back.href}><span aria-hidden="true">← </span>{back.label}</a>
         </p>
       ) : null}
-      <header className={styles.head}>
+      <header className={styles.head} data-align={align === "start" ? "start" : undefined}>
         {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
         <h1 className={styles.title}>{title}</h1>
         {lede ? <p className={styles.lede}>{lede}</p> : null}

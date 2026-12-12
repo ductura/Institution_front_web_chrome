@@ -124,7 +124,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: worker: starts its one module worker ./source-cross-check.worker.ts from this build (inline fallback without it).
     "packages/lekta/src/analysis/source-cross-check-client.ts": {
       rules: Object.freeze(["worker"]),
-      sha256: "bf88ca4cadedd09a426c58cd528c24881aaa3b57d6447a24090579f88f5ac13d",
+      sha256: "8d1b5a7d37ee3e5ecf8536b904adbd979bfe2c16e6c584ebccf1994873b2adef",
     },
     // Daniel 11. 12., PR #1941: eval: the word eval-om in a comment.
     "packages/lekta/src/citations/citation-web.ts": {
@@ -144,7 +144,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: fetch: the word fetch in comments; requests go through the injected transport (ductura-adapteri).
     "packages/lekta/src/citations/verify-existence.ts": {
       rules: Object.freeze(["fetch"]),
-      sha256: "bfebc7aae36690b5b1b652197abaa39cd1e0e41a0eaae75826f740e243e0d653",
+      sha256: "1a1db36ba3341ddd0d7175994aee9d907042c723b294aac0963d369f31a02c44",
     },
     // Daniel 11. 12., PR #1941: global alias: a local variable named parent.
     "packages/lekta/src/mentor/comment-tasks.ts": {
@@ -219,7 +219,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/link-doi-fixer.ts": {
       rules: Object.freeze(["form submit"]),
-      sha256: "95468beb567a1d819c78a7309339f8202c2297dc8a86ca92c69b980a6fd463a3",
+      sha256: "ab5cad443d577fc49e8fe52b8d41d7744fabaeba506b86a6e15f7695d369fac7",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment.
     "packages/lekta/src/repair/local-runner/feature-flag.ts": {
