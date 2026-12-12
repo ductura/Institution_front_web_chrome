@@ -50,19 +50,20 @@ export const TIMINGS = join(HERE, "pw-shard-timings.json");
 // Loading and compiling one spec file, which the test times do not show.
 export const FILE_OVERHEAD_MS = 500;
 
-// The separator of a --test-list line; a title that holds "›" cannot be listed.
+// The separator of a --test-list line. Playwright also splits a line on ">",
+// so a title that holds "›" or ">" cannot be listed.
 export const SEP = " › ";
 
 /**
  * The lines a test list can name one test each by, from the tests' title
  * paths (describe titles, then the test title): at least two, no title
- * empty, padded or holding "›", no two paths equal and none a prefix of
+ * empty, padded or holding "›" or ">", no two paths equal and none a prefix of
  * another (a line matches every test under its path, so a prefix would run a
  * test twice). Otherwise null, and the file stays whole.
  */
 export function splittable(paths) {
   if (!Array.isArray(paths) || paths.length < 2) return null;
-  const ok = (t) => typeof t === "string" && t.length > 0 && t === t.trim() && !t.includes("›");
+  const ok = (t) => typeof t === "string" && t.length > 0 && t === t.trim() && !t.includes("›") && !t.includes(">");
   if (!paths.every((p) => Array.isArray(p) && p.length > 0 && p.every(ok))) return null;
   for (const a of paths) {
     for (const b of paths) {

@@ -132,6 +132,7 @@ test('a split needs titles a test list names one test each by, otherwise the fil
     [['a'], ['a']],
     [['a'], ['a', 'b']],
     [['a › b'], ['c']],
+    [['a > b'], ['c']],
     [[' a'], ['b']],
     [[''], ['b']],
     [[], ['b']],
