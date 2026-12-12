@@ -507,7 +507,7 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   const units = uiStep(/# unit-legs:begin/);
   // CI-WEB-UNIT-NOGE, CI-BRZ-WEB-5MIN: the unit tests are three parallel legs
   // of the part `unit` in one step; leg 3 is the negation of legs 1 and 2, so
-  // every package still runs in exactly one leg (ci-build-reuse.test.js runs it).
+  // every package still runs in exactly one leg (ci-unit-legs.test.js runs it).
   assert.equal(units.length, 1, 'one step runs every unit leg');
   assert.match(units[0].run, /pnpm -r "\$\{filters\[@\]\}" --filter "!\{\.\}" run test$/m);
   assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
