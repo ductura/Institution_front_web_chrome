@@ -132,6 +132,21 @@ jobs:
   # system pass downloads it too (about 55 s) and patches the server URL baked
   # into the rewrites. `changes` says `build` when app or sistem is on; both
   # need this job, and a failed or cancelled build fails ci-ok, which needs it.
+  #
+  # The same tree is built once (CI-BRZ-WEB-5MIN, Daniel 12. 12. 2026): Design
+  # Studio opens a `dizajn/*` pull request and its train in the same minute,
+  # and a push to main after a squash merge carries the tree its pull request
+  # already built, so the full CI ran the same `next build` twice. A pull
+  # request's fresh build is also kept as `app-build-tree-<os>-<arch>-<tree>`,
+  # where <tree> is the git tree of the checkout (on a pull request the merge
+  # commit's tree, the very files built; the workflow file and the lockfile
+  # are part of it, so a different job definition or dependency is a
+  # different tree). A later run of the same tree downloads that build
+  # instead of building, and uploads it as its own `app-build`, so the app
+  # shards and the system pass read it exactly as before. The middleware check
+  # runs on a reused build too. Only a build of a run of this repository is
+  # taken, never one from a fork, and only an original build is kept under the
+  # tree name, never a copy. Nothing reused: the build runs as before.
   build:
     needs: changes
     if: ${{ needs.changes.outputs.build == 'true' }}
@@ -139,18 +154,58 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - name: Same tree compiled by an earlier run
+        id: reuse
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          # reuse:begin
+          set -uo pipefail
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no tree of HEAD"; exit 1; }
+          name="app-build-tree-${RUNNER_OS,,}-${RUNNER_ARCH,,}-$tree"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          # The newest unexpired artifact of that name made by a run of this
+          # repository on a branch of this repository. A failed lookup only
+          # means a fresh build.
+          q='[.artifacts[] | select(.expired == false and .workflow_run.repository_id == ($id | tonumber) and .workflow_run.head_repository_id == ($id | tonumber))] | max_by(.created_at) | .workflow_run.id // empty'
+          run_id="$(gh api "repos/$REPO/actions/artifacts?name=$name&per_page=100" | jq -r --arg id "$REPO_ID" "$q")" || run_id=""
+          [[ "$run_id" =~ ^[0-9]+$ ]] || run_id=""
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+          if [ -n "$run_id" ]; then echo "reuse: tree $tree, the build of run $run_id"; else echo "reuse: tree $tree, no earlier build, building"; fi
+          # reuse:end
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.reuse.outputs.run-id == ''
         with: { version: 10.33.0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.reuse.outputs.run-id == ''
         with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.reuse.outputs.run-id != ''
+        with: { node-version: 22 }
+      - name: The same tree, compiled by an earlier run
+        if: steps.reuse.outputs.run-id != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.reuse.outputs.name }}
+          path: packages/app/.next
+          run-id: ${{ steps.reuse.outputs.run-id }}
+          github-token: ${{ github.token }}
       - run: pnpm install --frozen-lockfile
+        if: steps.reuse.outputs.run-id == ''
       - name: Install src/client
+        if: steps.reuse.outputs.run-id == ''
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
       - name: Build
+        if: steps.reuse.outputs.run-id == ''
         env:
           INSTITUTION_SERVER_URL: http://127.0.0.1:9
         run: pnpm run build
@@ -160,6 +215,18 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build
+          path: |
+            packages/app/.next
+            !packages/app/.next/cache
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      # A pull request's fresh build only: a push to main or the base reuses
+      # its pull request's build and keeps nothing new.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.reuse.outputs.run-id == '' && github.event_name == 'pull_request'
+        with:
+          name: ${{ steps.reuse.outputs.name }}
           path: |
             packages/app/.next
             !packages/app/.next/cache
@@ -275,8 +342,10 @@ jobs:
           # filters are each other's complement, so every package still runs
           # in exactly one leg.
           - { part: checks }
-          - { part: unit, leg: 1, of: 2 }
-          - { part: unit, leg: 2, of: 2 }
+          # CI-BRZ-WEB-5MIN: three unit legs (the step below).
+          - { part: unit, leg: 1, of: 3 }
+          - { part: unit, leg: 2, of: 3 }
+          - { part: unit, leg: 3, of: 3 }
           - { part: behaviour, leg: 1, of: 3, browser: true }
           - { part: behaviour, leg: 2, of: 3, browser: true }
           - { part: behaviour, leg: 3, of: 3, browser: true }
@@ -356,16 +425,38 @@ jobs:
       # (CI-WEB-UNIT-NOGE, 4. 12.; from 29. 11. they were two steps of one
       # job). Same commands, same filters: each other's complement, so every
       # package runs in exactly one leg, and each leg fails on its own.
-      - name: Unit tests, leg 1 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit' && matrix.leg == 1
+      #
+      # CI-BRZ-WEB-5MIN: three legs. Leg 2 ran the ten other packages in about
+      # 190 s, the longest unit job (packages/editor-core 141 s, packages/lekta
+      # 115 s, src/client 86 s, packages/ui 69 s, all four at once on four
+      # cores). Leg 1 is still packages/app, leg 2 the packages of UNIT_2,
+      # leg 3 every package that is in neither: its filters are the negation
+      # of legs 1 and 2, so a new package runs in leg 3 and every package
+      # still runs in exactly one leg. A path of UNIT_1 or UNIT_2 that is not
+      # a workspace package fails the leg instead of silently running nothing.
+      - name: Unit tests, leg ${{ matrix.leg }} of ${{ matrix.of }} (tokens, provenance, save state, catalogue coverage)
+        if: matrix.part == 'unit'
+        shell: bash
         env:
-          PACKAGES: "./packages/app"
-        run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
-      - name: Unit tests, leg 2 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit' && matrix.leg == 2
-        env:
-          PACKAGES: "!./packages/app"
-        run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
+          LEG: ${{ matrix.leg }}
+          UNIT_1: "./packages/app"
+          UNIT_2: "./packages/editor-core ./packages/lekta"
+        run: |
+          # unit-legs:begin
+          set -euo pipefail
+          for p in $UNIT_1 $UNIT_2; do
+            [ -f "$p/package.json" ] || { echo "::error::$p is not a workspace package"; exit 1; }
+          done
+          case "$LEG" in
+            1) set -- $UNIT_1 ;;
+            2) set -- $UNIT_2 ;;
+            3) set -- $(for p in $UNIT_1 $UNIT_2; do printf '!%s ' "$p"; done) ;;
+            *) echo "::error::unknown unit leg $LEG"; exit 1 ;;
+          esac
+          filters=()
+          for p in "$@"; do filters+=(--filter "$p"); done
+          pnpm -r "${filters[@]}" --filter "!{.}" run test
+          # unit-legs:end
       # Every blocking catalogue test must run in exactly one part: a new axe
       # test outside both shell filters would otherwise run nowhere.
       - name: Every catalogue test runs in one part
@@ -568,8 +659,11 @@ jobs:
   # built and served by dev-server.mjs under /aplikacija/, over a
   # fake institution server (page.route), with axe.
   #
-  # The browser tests run as twelve shards of one job (ZEL-W23; six since
-  # CI-BRZINA, 25. 11., twelve since CI-BRZ-WEB-SHARD-12). With four, the shards took 1.9 to 4.4 minutes of
+  # The browser tests run as sixteen shards of one job (ZEL-W23; six since
+  # CI-BRZINA, 25. 11., twelve since CI-BRZ-WEB-SHARD-12, sixteen since
+  # CI-BRZ-WEB-5MIN: with twelve each shard held ~580 s of test time on three
+  # workers and the shard jobs took 3:12 to 4:49 on main, with sixteen ~435 s).
+  # With four, the shards took 1.9 to 4.4 minutes of
   # tests: the slow tests (a11y and the assistant) come first alphabetically
   # and Playwright splits by test count, so shard 1 was the critical path of
   # the whole workflow. Since CI-BRZ-WEB-SHARD the shards split the spec files
@@ -584,7 +678,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12", "12/12"]
+        shard: ["1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16", "16/16"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }

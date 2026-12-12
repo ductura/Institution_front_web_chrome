@@ -504,16 +504,16 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.ok(needsOf(ciOk).includes('ui'), 'ci-ok needs ui');
   assert.equal(ui.strategy['fail-fast'], false);
   const [typecheck] = uiStep(/^pnpm -r run typecheck --incremental --tsBuildInfoFile \.tsbuildinfo$/);
-  const units = uiStep(/^pnpm -r --filter "\$PACKAGES" --filter "!\{\.\}" run test$/);
-  // CI-WEB-UNIT-NOGE: the unit tests are two parallel legs of the part
-  // `unit`, packages/app and its complement, so every package still runs in
-  // exactly one leg.
-  assert.deepEqual(units.map((s) => s.env?.PACKAGES), ['./packages/app', '!./packages/app'], 'leg 1 runs packages/app, leg 2 its complement');
+  const units = uiStep(/# unit-legs:begin/);
+  // CI-WEB-UNIT-NOGE, CI-BRZ-WEB-5MIN: the unit tests are three parallel legs
+  // of the part `unit` in one step; leg 3 is the negation of legs 1 and 2, so
+  // every package still runs in exactly one leg (ci-build-reuse.test.js runs it).
+  assert.equal(units.length, 1, 'one step runs every unit leg');
+  assert.match(units[0].run, /pnpm -r "\$\{filters\[@\]\}" --filter "!\{\.\}" run test$/m);
   assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
-  assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 2], [2, 2]], 'two unit legs');
+  assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 3], [2, 3], [3, 3]], 'three unit legs');
   assert.equal(typecheck?.if, "matrix.part == 'checks'");
-  assert.equal(units[0].if, "matrix.part == 'unit' && matrix.leg == 1");
-  assert.equal(units[1].if, "matrix.part == 'unit' && matrix.leg == 2");
+  assert.equal(units[0].if, "matrix.part == 'unit'");
   // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part.startsWith('axe')).map((p) => p.part), ['axe']);

@@ -217,9 +217,9 @@ test('the CI step runs the shard plan of its matrix shard with --test-list, not 
   assert.doesNotMatch(step.run, /--shard|--grep|--project|--last-failed|--only-changed/);
 });
 
-test('the real table spreads the twelve shards evenly, every listed test on exactly one', () => {
+test('the real table spreads the sixteen shards evenly, every listed test on exactly one', () => {
   const count = app.strategy.matrix.shard.length;
-  assert.equal(count, 12);
+  assert.equal(count, 16);
   assert.deepEqual(app.strategy.matrix.shard, Array.from({ length: count }, (_, i) => `${i + 1}/${count}`));
   const report = listReport();
   const listed = filesOfReport(report);
