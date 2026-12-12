@@ -39,17 +39,17 @@ function addRelationship(rels: string, target: string): { rels: string; id: stri
   if (existing) return { rels, id: existing[1].match(/\bId=["']([^"']+)["']/i)?.[1] ?? nextRelId(rels) };
   const id = nextRelId(rels);
   const entry = `<Relationship Id="${id}" Type="${REL_TYPE}" Target="${encode(target)}" TargetMode="External"/>`;
-  if (rels.includes('</Relationships>')) return { rels: rels.replace('</Relationships>', `${entry}</Relationships>`), id };
+  if (rels.includes('</Relationships>')) return { rels: rels.replace('</Relationships>', () => `${entry}</Relationships>`), id };
   // Prva hiperveza u dokumentu bez relacija: dokument relacija se STVARA (prazan ili samozatvoreni korijen), inace
   // bi `r:id` pokazivao na relaciju koje nema i Word bi paket proglasio oštećenim.
   const selfClosing = rels.match(/<Relationships\b([^>]*?)\/>/i);
-  if (selfClosing) return { rels: rels.replace(selfClosing[0], `<Relationships${selfClosing[1]}>${entry}</Relationships>`), id };
+  if (selfClosing) return { rels: rels.replace(selfClosing[0], () => `<Relationships${selfClosing[1]}>${entry}</Relationships>`), id };
   return { rels: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entry}</Relationships>`, id };
 }
 function updateRelationshipTarget(rels: string, id: string, target: string): string {
   return rels.replace(/<Relationship\b[^>]*>/gi, (tag) => {
     if (!new RegExp(`\\bId=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(tag)) return tag;
-    return /\bTarget=["'][^"']*["']/i.test(tag) ? tag.replace(/(\bTarget=["'])[^"']*(["'])/i, `$1${encode(target)}$2`) : tag.replace(/\/>$/, ` Target="${encode(target)}"/>`);
+    return /\bTarget=["'][^"']*["']/i.test(tag) ? tag.replace(/(\bTarget=["'])[^"']*(["'])/i, (_m, open: string, close: string) => `${open}${encode(target)}${close}`) : tag.replace(/\/>$/, () => ` Target="${encode(target)}"/>`);
   });
 }
 /**

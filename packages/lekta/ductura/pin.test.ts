@@ -45,14 +45,16 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
       expect(PAKET, p).toContain(p);
       if (pin.izvor[p]) expect(sha256(p), p).not.toBe(pin.izvor[p]);
     }
-    // Prilagodbe su adapteri (mreza, analitika, pravopis), zamjene bez Katedre, cjenika i URL-a backenda, dvije uklonjene upotrebe (globalni zapis, data: URL) i ispravci Codex nalaza (bibliography-enrichment, revision-snapshot, workflow-controller, source-cross-check-client, submission-metadata-fixer, link-doi-fixer, consistency-structure, verify-existence; testovi u ductura/codex-nalazi.test.ts).
+    // Prilagodbe su adapteri (mreza, analitika, pravopis), zamjene bez Katedre, cjenika i URL-a backenda, dvije uklonjene upotrebe (globalni zapis, data: URL) i ispravci Codex nalaza (bibliography-enrichment, revision-snapshot, workflow-controller, source-cross-check-client, submission-metadata-fixer, link-doi-fixer, consistency-structure, verify-existence, cross-file-submission-consistency, import-references; testovi u ductura/codex-nalazi.test.ts).
     expect(pin.prilagodbe).toEqual([
       "src/analysis/analyze-docx-client.ts",
       "src/analysis/analyze-docx.ts",
       "src/analysis/consistency-structure.ts",
+      "src/analysis/cross-file-submission-consistency.ts",
       "src/analysis/source-cross-check-client.ts",
       "src/audits/spellcheck-runner.ts",
       "src/citations/bibliography-enrichment.ts",
+      "src/citations/import-references.ts",
       "src/citations/verify-existence.ts",
       "src/config/deployment.ts",
       "src/history/revision-snapshot.ts",

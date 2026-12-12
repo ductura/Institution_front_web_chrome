@@ -91,6 +91,19 @@ index 8f214c6..c1110d2 100644
        }
      }
    }
+diff --git a/a/src/analysis/cross-file-submission-consistency.ts b/b/src/analysis/cross-file-submission-consistency.ts
+index 8a3b270..46040e5 100644
+--- a/a/src/analysis/cross-file-submission-consistency.ts
++++ b/b/src/analysis/cross-file-submission-consistency.ts
+@@ -124,7 +124,7 @@ function clean(value: string): string {
+ export function normalizeSubmissionValue(field: SubmissionField, value: string): string {
+   let result = clean(value).toLocaleLowerCase('hr-HR');
+   if (field === 'title') {
+-    result = result.replace(/[„“”«»"'\\x60]/g, '').replace(/[‐‑‒–—−-]/g, ' ').replace(/[.,;:!?]+$/g, '');
++    result = result.replace(/[„“”«»"'\x60]/g, '').replace(/[‐‑‒–—−-]/g, ' ').replace(/[.,;:!?]+$/g, '');
+   } else if (field === 'author' || field === 'mentor') {
+     result = result.replace(/\b(?:prof\.?|doc\.?|izv\.?|dr\.?|mr\.?|sc\.?|univ\.?)\b/g, '').replace(/[(),.]/g, ' ');
+   } else if (field === 'academicYear') {
 diff --git a/a/src/analysis/source-cross-check-client.ts b/b/src/analysis/source-cross-check-client.ts
 index 4e11b50..5a8ed09 100644
 --- a/a/src/analysis/source-cross-check-client.ts
@@ -247,6 +260,24 @@ index 1b1fac8..a3b4f82 100644
    if (!fetchImpl) return [];
    const out: BibliographyEnrichmentCandidate[] = [];
    for (const input of inputs.slice(0, 60)) {
+diff --git a/a/src/citations/import-references.ts b/b/src/citations/import-references.ts
+index c6018d6..bb70187 100644
+--- a/a/src/citations/import-references.ts
++++ b/b/src/citations/import-references.ts
+@@ -192,7 +192,12 @@ function mapCsl(item: any): ImportedRef {
+   const y = (Array.isArray(yParts) && yParts[0]) || item?.issued?.year || '';
+   if (y) fields.year = year4(String(y));
+   const accessed = item?.accessed?.['date-parts']?.[0];
+-  if (Array.isArray(accessed) && accessed.length) fields.accessed = accessed.join('. ') + '.';
++  // CSL `date-parts` su poredani godina, mjesec, dan; hrvatski prikaz je dan. mjesec. godina. (i djelomican datum).
++  if (Array.isArray(accessed) && accessed.length) {
++    const parts = accessed.slice(0, 3).map((part) => String(part ?? '').trim()).filter(Boolean)
++      .map((part) => (/^\d+$/.test(part) ? String(Number(part)) : part));
++    if (parts.length) fields.accessed = parts.reverse().join('. ') + '.';
++  }
+   return { fields, type, source: 'csl' };
+ }
+ 
 diff --git a/a/src/citations/verify-existence.ts b/b/src/citations/verify-existence.ts
 index 02f5717..2972633 100644
 --- a/a/src/citations/verify-existence.ts
@@ -446,10 +477,10 @@ index 0000000..a5bc71a
 +  return false;
 +}
 diff --git a/a/src/repair/link-doi-fixer.ts b/b/src/repair/link-doi-fixer.ts
-index b8b4083..bd700b8 100644
+index b8b4083..a239d29 100644
 --- a/a/src/repair/link-doi-fixer.ts
 +++ b/b/src/repair/link-doi-fixer.ts
-@@ -35,15 +35,20 @@ function textOf(xml: string): string { return [...xml.matchAll(/<w:t\b[^>]*>([\s
+@@ -35,16 +35,21 @@ function textOf(xml: string): string { return [...xml.matchAll(/<w:t\b[^>]*>([\s
  function relTargetValid(value: string): boolean { try { const url = new URL(value); return (url.protocol === 'http:' || url.protocol === 'https:') && value.length <= 4000; } catch { return false; } }
  function nextRelId(rels: string): string { const ids = [...rels.matchAll(/Id=["']rId(\d+)["']/gi)].map((m) => Number(m[1])); return `rId${(ids.length ? Math.max(...ids) : 0) + 1}`; }
  function addRelationship(rels: string, target: string): { rels: string; id: string } {
@@ -459,20 +490,22 @@ index b8b4083..bd700b8 100644
    const id = nextRelId(rels);
    const entry = `<Relationship Id="${id}" Type="${REL_TYPE}" Target="${encode(target)}" TargetMode="External"/>`;
 -  return { rels: rels.includes('</Relationships>') ? rels.replace('</Relationships>', `${entry}</Relationships>`) : rels, id };
-+  if (rels.includes('</Relationships>')) return { rels: rels.replace('</Relationships>', `${entry}</Relationships>`), id };
++  if (rels.includes('</Relationships>')) return { rels: rels.replace('</Relationships>', () => `${entry}</Relationships>`), id };
 +  // Prva hiperveza u dokumentu bez relacija: dokument relacija se STVARA (prazan ili samozatvoreni korijen), inace
 +  // bi `r:id` pokazivao na relaciju koje nema i Word bi paket proglasio oštećenim.
 +  const selfClosing = rels.match(/<Relationships\b([^>]*?)\/>/i);
-+  if (selfClosing) return { rels: rels.replace(selfClosing[0], `<Relationships${selfClosing[1]}>${entry}</Relationships>`), id };
++  if (selfClosing) return { rels: rels.replace(selfClosing[0], () => `<Relationships${selfClosing[1]}>${entry}</Relationships>`), id };
 +  return { rels: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entry}</Relationships>`, id };
  }
  function updateRelationshipTarget(rels: string, id: string, target: string): string {
    return rels.replace(/<Relationship\b[^>]*>/gi, (tag) => {
 -    if (!new RegExp(`\bId=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(tag)) return tag;
+-    return /\bTarget=["'][^"']*["']/i.test(tag) ? tag.replace(/(\bTarget=["'])[^"']*(["'])/i, `$1${encode(target)}$2`) : tag.replace(/\/>$/, ` Target="${encode(target)}"/>`);
 +    if (!new RegExp(`\\bId=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(tag)) return tag;
-     return /\bTarget=["'][^"']*["']/i.test(tag) ? tag.replace(/(\bTarget=["'])[^"']*(["'])/i, `$1${encode(target)}$2`) : tag.replace(/\/>$/, ` Target="${encode(target)}"/>`);
++    return /\bTarget=["'][^"']*["']/i.test(tag) ? tag.replace(/(\bTarget=["'])[^"']*(["'])/i, (_m, open: string, close: string) => `${open}${encode(target)}${close}`) : tag.replace(/\/>$/, () => ` Target="${encode(target)}"/>`);
    });
  }
+ /**
 @@ -121,7 +126,16 @@ function alreadyApplied(documentXml: string, rels: string, operation: LinkDoiFix
      const relation = linkId ? rels.match(new RegExp(`<Relationship\\b[^>]*\\bId=["']${escapeRegex(linkId)}["'][^>]*>`, 'i'))?.[0] : undefined;
      return !!operation.targetUrl && new RegExp(`<w:hyperlink\\b[^>]*>[^]*${escapeRegex(replacement)}[^]*</w:hyperlink>`, 'i').test(range.xml) && !!relation && new RegExp(`\\bTarget=["']${escapeRegex(operation.targetUrl)}["']`, 'i').test(relation);

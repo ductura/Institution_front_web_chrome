@@ -177,3 +177,68 @@ describe('linkVerdict: isti autor s genericnim poglavljima ne daje "same"', () =
     expect(linkVerdict(a, b)).not.toBe('same');
   });
 });
+
+// Niti vlaka #1988: svaki test pada bez ispravka u zakrpi.
+describe('linkDoiFixer: adresa s "$&" zapisuje se doslovno', () => {
+  const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink';
+  it('uklanjanje pracenja ne tumaci "$&" u Target atributu', async () => {
+    const { linkDoiFixer } = await import('../src/repair/link-doi-fixer');
+    const { extractBodyParagraphs } = await import('../src/analysis/typography-structure');
+    const dirty = 'https://primjer.hr/$&/rad?utm_source=x';
+    const clean = 'https://primjer.hr/$&/rad';
+    const esc = (s: string) => s.replace(/&/g, '&amp;');
+    const documentXml = `<w:document ${W} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:hyperlink r:id="rId1"><w:r><w:t>${esc(dirty)}</w:t></w:r></w:hyperlink></w:p></w:body></w:document>`;
+    const rels = `<Relationships><Relationship Id="rId1" Type="${REL}" Target="${esc(dirty)}" TargetMode="External"/></Relationships>`;
+    const anchor = extractBodyParagraphs(documentXml)[0];
+    const operation = { id: 't', part: 'word/document.xml', paragraphIndex: 1, start: 0, end: dirty.length, anchorFingerprint: anchor.fingerprint, before: dirty, replacementText: clean, targetUrl: clean, action: 'remove-tracking' as const, confirmed: true as const };
+    const out = linkDoiFixer({ documentXml, stylesXml: '', documentRelsXml: rels } as never, { version: 1, operations: [operation] });
+    expect(out.applied).toBe(true);
+    const outRels = (out.parts as { documentRelsXml: string }).documentRelsXml;
+    expect(outRels).toContain(`Target="${esc(clean)}"`);
+    expect(outRels).not.toContain('Target="Target=');
+  });
+  it('nova relacija s "$&" u adresi ne umece pronadjeni tekst', async () => {
+    const { linkDoiFixer } = await import('../src/repair/link-doi-fixer');
+    const { extractBodyParagraphs } = await import('../src/analysis/typography-structure');
+    const before = 'doi:10.1234/a$&b';
+    const target = 'https://doi.org/10.1234/a$&b';
+    const documentXml = `<w:document ${W}><w:body><w:p><w:r><w:t>${before.replace(/&/g, '&amp;')}</w:t></w:r></w:p></w:body></w:document>`;
+    const anchor = extractBodyParagraphs(documentXml)[0];
+    const operation = { id: 'doi', part: 'word/document.xml', paragraphIndex: 1, start: 0, end: before.length, anchorFingerprint: anchor.fingerprint, before, replacementText: target, targetUrl: target, action: 'normalize-doi' as const, confirmed: true as const };
+    for (const documentRelsXml of ['<Relationships xmlns="x"></Relationships>', '<Relationships xmlns="x"/>']) {
+      const out = linkDoiFixer({ documentXml, stylesXml: '', documentRelsXml } as never, { version: 1, operations: [operation] });
+      expect(out.applied).toBe(true);
+      const rels = (out.parts as { documentRelsXml: string }).documentRelsXml;
+      expect(rels).toContain('Target="https://doi.org/10.1234/a$&amp;b"');
+      expect(rels.match(/<\/Relationships>/g)).toHaveLength(1);
+    }
+  });
+});
+
+describe('normalizeSubmissionValue: naslov cuva slova x, 6 i 0', () => {
+  it('"Model 2020" i "Model 22" nisu isti naslov', async () => {
+    const { normalizeSubmissionValue, analyzeCrossFileSubmission } = await import('../src/analysis/cross-file-submission-consistency');
+    expect(normalizeSubmissionValue('title', 'Model 2020')).toBe('model 2020');
+    expect(normalizeSubmissionValue('title', 'Analiza x60 `Lex`')).toBe('analiza x60 lex');
+    const result = analyzeCrossFileSubmission({
+      files: [
+        { name: 'rad.docx', type: 'docx', values: [{ field: 'title', value: 'Model 2020', source: 'docx' }] },
+        { name: 'obrazac', type: 'form', values: [{ field: 'title', value: 'Model 22', source: 'form' }] },
+      ],
+      rules: { requiredFields: ['title'], titleComparison: 'exact' },
+    });
+    const issue = result.issues.find((i) => i.field === 'title');
+    expect(issue?.status).not.toBe('consistent');
+  });
+});
+
+describe('parseReferenceFile (CSL): datum pristupa u hrvatskom redoslijedu', () => {
+  it('[[2026, 7, 3]] daje "3. 7. 2026.", djelomican datum ostaje ispravan', async () => {
+    const { parseReferenceFile } = await import('../src/citations/import-references');
+    const csl = (parts: unknown[]) => JSON.stringify([{ type: 'webpage', title: 'Izmisljena stranica', URL: 'https://primjer.hr/a', accessed: { 'date-parts': [parts] } }]);
+    expect(parseReferenceFile(csl([2026, 7, 3]), 'csl')[0].fields.accessed).toBe('3. 7. 2026.');
+    expect(parseReferenceFile(csl(['2026', '07', '03']), 'csl')[0].fields.accessed).toBe('3. 7. 2026.');
+    expect(parseReferenceFile(csl([2026, 7]), 'csl')[0].fields.accessed).toBe('7. 2026.');
+    expect(parseReferenceFile(csl([2026]), 'csl')[0].fields.accessed).toBe('2026.');
+  });
+});

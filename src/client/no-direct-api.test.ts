@@ -219,7 +219,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 11. 12., PR #1941: form submit: compares a fixer operation field .action.
     "packages/lekta/src/repair/link-doi-fixer.ts": {
       rules: Object.freeze(["form submit"]),
-      sha256: "60b92ce24f21a05d7dfad560a4136be4cee799aa2dd416ba2236d2fa7527f059",
+      sha256: "ab5cad443d577fc49e8fe52b8d41d7744fabaeba506b86a6e15f7695d369fac7",
     },
     // Daniel 11. 12., PR #1941: test file import: a test file named in a comment.
     "packages/lekta/src/repair/local-runner/feature-flag.ts": {
