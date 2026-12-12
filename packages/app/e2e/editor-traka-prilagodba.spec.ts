@@ -12,6 +12,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -59,7 +60,7 @@ const horizontalOverflow = (page: Page) =>
 
 /** "Prikaz" holds the customise dialog and the reading preferences at every width a computer has. */
 async function openMenuItem(page: Page, name: RegExp) {
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name }).click();
 }
 

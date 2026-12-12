@@ -25,6 +25,16 @@
 }
 /* The glass sheen stays under the shadow. */
 @keyframes barLift { from { box-shadow: var(--glass-sheen); } to { box-shadow: var(--glass-sheen), 0 6px 14px -10px rgb(0 0 0 / .45); } }
+/* ED-TRAKA-GORE: one top bar, always one row. With the tools in it, .top takes the bar's height, and the tools have no
+   glass, border or row of their own. */
+.top:has([data-one-bar]) { height: auto; min-height: 48px; }
+.top:has([data-one-bar]) > header { flex: 1; min-width: 0; align-self: stretch; }
+.top .tools[data-in-bar] { flex: 1; min-height: 44px; padding: 0; background: none; border: 0; box-shadow: none; animation: none; z-index: auto; isolation: auto; }
+.top.top:has([data-one-bar]) > button[data-side-toggle] { inset-block-start: 24px; }
+/* The row under the merged bar (below-bar.tsx): no height or glass of its own; what opens there (the find row, the
+   table's cell bar) brings its own, and the notices hang under it, as they hung under the tools row. */
+.tools:has(> [data-below-bar]) { display: block; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
+.tools > [data-below-bar] > :is([data-find-replace], [data-table-bar], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;
@@ -131,4 +141,12 @@
   .top > header { padding-inline: 6px; }
   .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 54px; }
   .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 54px; }
+}
+
+/* The narrowest phones (320 px): the side buttons stand at the edge so the one bar between them keeps its row. */
+@media (max-width: 359px) {
+  .top > :is(button[data-shell-icon="rail"], .onlyNarrow) { inset-inline-start: 2px; }
+  .top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 2px; }
+  .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 48px; }
+  .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 48px; }
 }

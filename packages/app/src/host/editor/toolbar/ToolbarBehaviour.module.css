@@ -9,6 +9,8 @@
 .counters { display: inline-flex; align-items: center; gap: 2px; }
 /* ED-CIJELI: a row tool folded into Više (useFold) stays in the page so Više can open it, out of sight and of the tab order. */
 :global([data-student-tools]) :global([data-folded]) { display: none !important; }
+/* ED-TRAKA-GORE: in the one top bar the row's Fokus is there only at 640 px and below, where the bar's own Fokus gives way. */
+@media (min-width: 641px) { :global([data-student-tools]) :global([data-tool="focus"][data-bar-narrow]) { display: none; } }
 /* A separator with no tool left between it and the one before (its tools folded) goes, as in the prototype's fit(). */
 :global([data-student-tools]) :global([data-tool-sep][data-orphan]) { display: none !important; }
 /* The prototype's counters and "Pošalji mentoru" are one `.tb.ic` (editor.css 659): 7 px each side, 4 px apart, no frame,
@@ -106,6 +108,18 @@
   :global([data-student-tools]) > .wrap [role="toolbar"] select { min-height: 44px; height: 44px; width: 110px; margin-inline-end: 4px; }
   :global([data-student-tools]) > :global([data-counters]) > button { min-width: 44px; min-height: 44px; height: 44px; }
   :global([data-student-tools]) > .wrap .ctx button { min-height: 44px; height: 44px; }
+  /* ED-TRAKA-GORE: in the one top bar the style select cannot fold, so it narrows to leave the title its room. */
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 88px; margin-inline-end: 0; }
+  /* The select and Više sit side by side: no spacer and no group inset between them in the bar. */
+  :global([data-in-bar]) :global([data-student-tools]) > :global([data-toolbar-spacer]) { display: none; }
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] [role="group"] { padding-inline: 0; margin-inline: 0; }
+}
+@media (max-width: 380px) {
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 72px; padding-inline: 6px; }
+}
+/* 320 px: the select narrows once more so Više and Predaja rada keep their room in the one bar. */
+@media (max-width: 359px) {
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 48px; padding-inline: 4px; }
 }
 /* ED-DIZ (alatna traka, Daniel 9. 12.): the bar is one square glass strip, edge to edge (Layout.module.css .tools);
    the tools sit centred in it, the document tools at the right end. A max width, not a fitted one: the fold
@@ -123,6 +137,14 @@
   }
   /* Umetni's word already ends in its own ▾. */
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"])) > :global(button[data-tool="insert"])::after { content: none; }
+}
+/* ED-TRAKA-GORE (Daniel 12. 12.): in the one top bar Navod and Komentar keep their word down to tablet widths; the fold
+   (BAR_FIT_WEIGHT) moves the less needed tools to Više first. Below 641 px they are icons, named by title and aria-label. */
+@media (min-width: 641px) {
+  :global(:root[data-editor-look] [data-editor-chrome][data-in-bar] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
+    > :global(:is(button[data-tool="cite"], button[data-tool="comment"])) {
+    font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
+  }
 }
 /* ED-DIZ (alatna traka, Daniel 9. 12.): from 1700 px the bar is wider (1640 px) and the counters say what they count, unless the
    look is "Ikone". The words are aria-hidden: the counter's aria-label already names it. */
