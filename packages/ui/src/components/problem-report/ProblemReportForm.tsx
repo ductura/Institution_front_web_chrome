@@ -22,6 +22,8 @@ export type ProblemReportFormLabels = {
   readonly intro: string;
   readonly categoryLegend: string;
   readonly description: string;
+  /** Short instruction under the field, e.g. "Ne upisujte imena ni osobne podatke." */
+  readonly descriptionHint?: string;
   readonly attachedTitle: string;
   readonly attached: readonly string[];
   /** "Sadržaj Vašeg rada se ne šalje." */
@@ -75,7 +77,7 @@ export function ProblemReportForm({ view, labels, description, onDescription, on
         </fieldset>
       ) : null}
       <TextArea label={labels.description} value={description} rows={5} onChange={(event) => onDescription(event.target.value)}
-        hint={view.counter ?? undefined} error={view.check ?? undefined} />
+        hint={[labels.descriptionHint, view.counter].filter(Boolean).join(" ") || undefined} error={view.check ?? undefined} />
       <div className={styles.attached}>
         <p className={styles.strong}>{labels.attachedTitle}</p>
         <ul>{labels.attached.map((line) => <li key={line}>{line}</li>)}</ul>
