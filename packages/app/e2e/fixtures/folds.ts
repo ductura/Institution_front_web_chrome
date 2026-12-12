@@ -12,3 +12,12 @@ export async function openWorkFolds(page: Page, groups: readonly string[] = [tex
     if (!open) await summary.click();
   }
 }
+
+/**
+ * WEB-PREDAJA-SAZETO: the steps of the submission fold each check and each part of the summary into one line.
+ * Before an axe scan every fold is opened, so the scan sees the whole page and not only its closed lines.
+ */
+export async function openAllFolds(page: Page): Promise<void> {
+  const closed = page.locator("main details:not([open]) > summary");
+  for (let n = await closed.count(); n > 0; n = await closed.count()) await closed.first().click();
+}

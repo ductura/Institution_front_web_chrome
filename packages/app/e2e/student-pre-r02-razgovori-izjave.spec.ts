@@ -79,7 +79,7 @@ for (const width of [390, 1280]) {
       await student(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
-      await expect(main(page).getByText("Razgovori uz izjavu", { exact: true }).first()).toBeVisible();
+      await expect(main(page).getByText("Razgovori", { exact: true }).first()).toBeVisible();
       await expect(main(page).getByText("Razgovora: 2, priloženo: 0. Nastavnik vidi samo priložene razgovore.", { exact: true })).toBeVisible();
       await axe(page, info, `pre-r02-pregled-${width}-${theme}`);
     });
@@ -117,6 +117,6 @@ test("PRE-R02: step 4 shows no conversations row while the count is unknown", as
   await student(page, { v2Fails: true });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
   await expect(main(page).getByRole("button", { name: "Predaj rad", exact: true })).toBeVisible();
-  await expect(main(page).getByText("Razgovori uz izjavu", { exact: true })).toHaveCount(0);
+  await expect(main(page).getByText("Razgovori", { exact: true })).toHaveCount(0);
   await expect(main(page).getByText("0 priloženo", { exact: true })).toHaveCount(0);
 });

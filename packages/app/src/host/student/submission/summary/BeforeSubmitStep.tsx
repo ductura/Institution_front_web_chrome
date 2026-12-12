@@ -5,7 +5,7 @@
 // unconfirmed declaration sends the student back to step 2 (C-3); pastes, gaps in the record and the form
 // check never hold the submission (PRODUCT §5 rule 11). Whether the declaration is confirmed is read from the
 // server (PIL-K-IZJAVA-VRATA), never from this browser; a failed read does not open the next step.
-import { Button, OptionGroup, StepActions, StepNav, StepPanel, StepPlaces, StepSection } from "@ductura/ui";
+import { Button, OptionGroup, StepNav, StepPanel, StepPlaces, StepSection } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -18,7 +18,11 @@ import { stepHref } from "../../../../../../../src/components/predaja/flow.ts";
 import type { Stage } from "../../../../../../../src/components/predaja/stage.ts";
 import { readWork } from "../../../../../../../src/components/student/Submission.tsx";
 
-import FormatCheck from "../../../editor/format-check/FormatCheck";
+import { FormatCheckView, readFormatCheck, type FormatRead } from "../../../editor/format-check/FormatCheck";
+import { formatCheckText as formatWords } from "../../../editor/format-check/messages.hr";
+import { linesOf, summaryOf } from "../../../editor/format-check/panel-model";
+import CheckItem from "./CheckItem";
+import { checksView, type Check } from "./checks-model";
 import { LoadAlert } from "../../../states/States";
 import SheetSummary from "../sheet/SheetSummary";
 import StepLink from "../steps/StepLink";
@@ -142,6 +146,16 @@ export default function BeforeSubmitStep({
     return () => { live = false; window.removeEventListener("online", look); };
   }, [confirmedWork, hasNewer]);
 
+  // The fifth check, "Pravila oblika", read here so its count joins the ring (WEB-PREDAJA-SAZETO).
+  const [format, setFormat] = useState<FormatRead>({ kind: "loading" });
+  const [formatAttempt, setFormatAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setFormat({ kind: "loading" });
+    void readFormatCheck(assignmentId, PORTS.readWork).then((found) => { if (live) setFormat(found); });
+    return () => { live = false; };
+  }, [assignmentId, formatAttempt]);
+
   const retry = () => setAttempt((n) => n + 1);
   const submitted = stage.kind === "submitted";
   // WEB-NUZ-PREDAJA-1 (PR-2): the same words and the same "Što još fali" as the rehearsal in the editor.
@@ -171,6 +185,57 @@ export default function BeforeSubmitStep({
     requestAnimationFrame(() => document.getElementById("sb-notes")?.scrollIntoView({ block: "center" }));
   };
 
+  // WEB-PREDAJA-SAZETO: the five checks at a glance; each opens to its full sentence and its details.
+  const view = checksView({
+    declaration: confirmed ? "confirmed" : gate.kind === "loading" || gate.kind === "signedOut" ? "loading" : gate.kind === "unavailable" ? "unavailable" : "missing",
+    conversations: attached === "loading" ? "loading" : attached === null ? null : attached.attached,
+    places: places === "loading" ? "loading" : places === null ? null : places.length,
+    pastes: summary.kind === "loading" ? "loading" : pastes === null ? null : pastes.listed.length,
+    format: format.kind === "loading" ? "loading" : format.kind === "unavailable" ? null : format.kind === "noText" ? "noText" : format.result.deviations,
+    online, choosing,
+  });
+  const look = view.checks.filter((check) => check.state !== "ok");
+  const fine = view.checks.filter((check) => check.state === "ok");
+  const formatSentence = format.kind === "loading" ? formatWords.loading : format.kind === "noText" ? formatWords.noText
+    : format.kind === "unavailable" ? formatWords.unavailable
+    : linesOf(format.result).length === 0 ? formatWords.noRules : summaryOf(format.result);
+  const item = (check: Check, variant: "card" | "tile") => {
+    switch (check.key) {
+      case "places": return (
+        <CheckItem key={check.key} check={check} variant={variant} unread={places === null}
+          sentence={places === "loading" ? c.placesLoading : places === null ? c.placeholdersUnknown
+            : places.length === 0 ? c.placeholdersNone : c.placesCount.replace("{n}", String(places.length))}>
+          {places !== "loading" && places !== null && places.length > 0 && <>
+            <StepPlaces>{places.map((place, i) => <li key={`${place.where}-${i}`}><a href={workHref}>{`${place.where} (${place.mark})`}</a></li>)}</StepPlaces>
+            <span className="meta">{c.placeMeta}</span>
+          </>}
+        </CheckItem>);
+      case "format": return (
+        <CheckItem key={check.key} check={check} variant={variant} sentence={formatSentence}>
+          {format.kind === "ready" || format.kind === "unavailable"
+            ? <FormatCheckView read={format} onRetry={() => setFormatAttempt((n) => n + 1)} /> : undefined}
+        </CheckItem>);
+      case "declaration": return (
+        <CheckItem key={check.key} check={check} variant={variant} sentence={declarationText} sentenceId={declarationId}
+          open={variant === "card" && (declareLabel !== null || gate.kind === "unavailable")}>
+          {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
+          {gate.kind === "unavailable" && <Button tone="secondary" onClick={readGate}>{c.declarationRetry}</Button>}
+        </CheckItem>);
+      case "conversations": return <CheckItem key={check.key} check={check} variant={variant} sentence={conversationsLine(attached)} />;
+      case "pastes": return (
+        <CheckItem key={check.key} check={check} variant={variant} unread={summary.kind !== "loading" && pastes === null}
+          sentence={summary.kind === "loading" ? c.pastedLoading
+            : pastes === null ? c.pastedUnknown
+            : pastes.listed.length === 0 ? c.pastedNone
+            : c.pastedCount.replace("{n}", String(pastes.listed.length))}>
+          {summary.kind !== "loading" && pastes !== null && <>
+            {pastes.listed.length > 0 && <StepPlaces>{pastes.listed.map((paste, i) => <li key={`${paste.at.from}-${i}`}><a href={workHref}>{pasteWhen(paste.at)}</a></li>)}</StepPlaces>}
+            <span className="meta">{c.pastedMeta.replace("{n}", String(pastes.threshold)).replace("{smaller}", String(pastes.smaller))}</span>
+          </>}
+        </CheckItem>);
+    }
+  };
+
   return (
     <>
       <StepPanel title={c.title} tag={online ? timingTag(timing) ?? kind : c.offlineTag} sticky>
@@ -180,15 +245,34 @@ export default function BeforeSubmitStep({
         {/* S-08 R8: the frame in the error colour, with no link under it. */}
         {stage.kind === "unavailable" && <LoadAlert body={c.unavailable} />}
         {!online && <p className="note" role="status" id="sb-off">{c.offline}</p>}
-        <StepSection label={c.missingTitle}>
-          <span>{gate.kind === "loading" ? c.declarationChecking : missing.count === 0 ? c.missingNothing : missing.items.map((item) => item.text).join(" ")}</span>
-          <span className="meta">{c.missingMeta}</span>
-        </StepSection>
-        <StepSection label={c.declaration}>
-          <span id={declarationId}>{declarationText}</span>
-          {declareLabel !== null && <Button tone="ghost" size="small" onClick={() => setDeclaring(true)}>{declareLabel}</Button>}
-          {gate.kind === "unavailable" && <Button tone="secondary" onClick={readGate}>{c.declarationRetry}</Button>}
-        </StepSection>
+        {/* WEB-PREDAJA-SAZETO (Daniel 12. 12.): the ring, then what is worth a look as cards and what is fine as tiles. */}
+        <div className={styles.head}>
+          <svg className={styles.ring} viewBox="0 0 44 44" aria-hidden="true" data-ready={view.headline === "ready" || undefined}>
+            <circle cx="22" cy="22" r="19" className={styles.track} />
+            <circle cx="22" cy="22" r="19" className={styles.arc} pathLength={view.total}
+              strokeDasharray={`${view.ok} ${view.total}`} transform="rotate(-90 22 22)" />
+            <text x="22" y="22" dominantBaseline="central" textAnchor="middle">{`${view.ok}/${view.total}`}</text>
+          </svg>
+          <div className={styles.headText}>
+            <p className={styles.headline}>
+              <span className="visually-hidden">{c.ring.replace("{ok}", String(view.ok)).replace("{total}", String(view.total))}. </span>
+              {c.headline[view.headline]}
+            </p>
+            {/* What holds the submission, the rehearsal's words (WEB-NUZ-PREDAJA-1); the note folded under it. */}
+            <details className={styles.missing}>
+              <summary>{gate.kind === "loading" ? c.declarationChecking : missing.count === 0 ? c.missingNothing : missing.items.map((item) => item.text).join(" ")}</summary>
+              <span className="meta">{c.missingMeta}</span>
+            </details>
+          </div>
+        </div>
+        {look.length > 0 && <section className={styles.group} aria-labelledby={`${hint}-look`}>
+          <h2 className={styles.groupTitle} id={`${hint}-look`}>{c.lookTitle}</h2>
+          <div className={styles.cards}>{look.map((check) => item(check, "card"))}</div>
+        </section>}
+        {fine.length > 0 && <section className={styles.group} aria-labelledby={`${hint}-ok`}>
+          <h2 className={styles.groupTitle} id={`${hint}-ok`}>{c.okTitle}</h2>
+          <div className={styles.tiles}>{fine.map((check) => item(check, "tile"))}</div>
+        </section>}
         {choosing && (
           <StepSection label={submitText.newer.title}>
             <span>{submitText.newer.text}</span>
@@ -201,40 +285,23 @@ export default function BeforeSubmitStep({
             <span className="meta">{c.newerMeta}</span>
           </StepSection>
         )}
-        <StepSection label={c.conversations}><span>{conversationsLine(attached)}</span></StepSection>
-        <StepSection label={c.placeholders}>
-          {places === "loading" ? <span>{c.placesLoading}</span>
-            : places === null ? <span>{c.placeholdersUnknown}</span>
-            : places.length === 0 ? <span>{c.placeholdersNone}</span>
-            : <>
-              <StepPlaces>{places.map((place, i) => <li key={`${place.where}-${i}`}><a href={workHref}>{`${place.where} (${place.mark})`}</a></li>)}</StepPlaces>
-              <span className="meta">{c.placeMeta}</span>
-            </>}
-        </StepSection>
-        <StepSection label={c.pasted}>
-          {summary.kind === "loading" ? <span>{c.pastedLoading}</span>
-            : pastes === null ? <span className={styles.error}>{c.pastedUnknown}</span>
-            : <>
-              {pastes.listed.length === 0 ? <span>{c.pastedNone}</span>
-                : <StepPlaces>{pastes.listed.map((paste, i) => <li key={`${paste.at.from}-${i}`}><a href={workHref}>{pasteWhen(paste.at)}</a></li>)}</StepPlaces>}
-              <span className="meta">{c.pastedMeta.replace("{n}", String(pastes.threshold)).replace("{smaller}", String(pastes.smaller))}</span>
-            </>}
-        </StepSection>
-        <FormatCheck assignmentId={assignmentId} readWork={PORTS.readWork} />
         {/* WEB-V14-SHEET-SUBMIT: a spreadsheet work shows its kind and counts; any other work shows nothing here. */}
         <SheetSummary assignmentId={assignmentId} onSignIn={() => signIn.current()} />
-        <StepLink href="#sb-notes" onClick={openNote}>{c.addNote}</StepLink>
         {online && nextHint !== undefined && <p className="meta" id={hint}>{nextHint}</p>}
-        <StepActions>
-          <Button ref={nextButton} aria-disabled={nextClosed || undefined} aria-describedby={describedBy}
+        {/* Daniel 12. 12.: "Natrag" on the left, "Dalje" on the right, the note exactly between them. */}
+        <div className={styles.actions}>
+          <Button tone="quiet" className={styles.back} onClick={() => go("izjava")}>{c.back}</Button>
+          <span className={styles.note}>
+            <StepLink href="#sb-notes" onClick={openNote}>{c.note}<span className="visually-hidden">{c.noteOptional}</span></StepLink>
+          </span>
+          <Button ref={nextButton} className={styles.next} aria-disabled={nextClosed || undefined} aria-describedby={describedBy}
             onClick={onward}>{c.next}</Button>
-          <Button tone="secondary" onClick={() => go("izjava")}>{c.back}</Button>
-        </StepActions>
+        </div>
       </StepPanel>
       <DeclarationDialog assignmentId={assignmentId} open={declaring} declarationGate={declarationGate} onSignIn={() => signIn.current()}
         onClose={() => { setDeclaring(false); readGate(); }} />
       <SummaryPanel summary={summary} notes={notes} submitted={submitted} confirmed={confirmed} kind={kind}
-        online={online} workHref={workHref} onRetry={retry}
+        online={online} workHref={workHref} onRetry={retry} replayHref={hrefOf(`/student/radni-prostor/${assignmentId}/reprodukcija`)}
         assignmentId={assignmentId} declarationKey={gate} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }} noteOpen={noteOpen} onNoteOpen={showNote}
         onAddNote={(text) => saveNote(NOTES, assignmentId, text)}
         onNoteAdded={(note) => setNotes((now) => now.kind === "ready" ? { kind: "ready", notes: [...now.notes, note] } : now)} />

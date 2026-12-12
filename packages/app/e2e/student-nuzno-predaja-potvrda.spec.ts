@@ -3,6 +3,7 @@
 // accessibility of the steps (axe on steps 2 to 5 and the dialog, aria-modal, the fingerprint read whole).
 // The server is the VIZ "puno" scenario over the contract's vectors; every person, text and identifier is invented.
 import { axe, setTheme } from "./a11y/check";
+import { openAllFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -113,6 +114,8 @@ for (const width of [390, 1280]) {
       await expect(heading).toBeInViewport();
       await expect(main(page).getByRole("status").filter({ hasText: "Sažetak procesa je otvoren ispod." })).toBeVisible();
       await expect(main(page).getByRole("link", { name: "Zatvori sažetak procesa" })).toHaveAttribute("aria-expanded", "true");
+      // WEB-PREDAJA-SAZETO: the summary folds each part into a line; the scan sees every part open.
+      await openAllFolds(page);
       await axe(page, info, `potvrda-sazetak-${width}-${theme}`);
     });
   }
