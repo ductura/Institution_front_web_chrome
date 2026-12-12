@@ -5,6 +5,10 @@
   "description": "Lektina čista logika (parser, analiza, provjere, alati, citati, naslovnice, povijest, popravak) pribijena s fiksnog Lektina commita; vidi LEKTA-PIN.json i README.md",
   "type": "module",
   "exports": {
+    "./alati": {
+      "types": "./ductura/alati.d.ts",
+      "default": "./ductura/alati.ts"
+    },
     "./docx/parser": "./src/docx/parser.ts",
     "./profiles/compose-profile": "./src/profiles/compose-profile.ts",
     "./mentor/comment-tasks": "./src/mentor/comment-tasks.ts",

@@ -17,6 +17,7 @@
     "reference:report": "playwright test -c e2e/reference-report/playwright.config.ts"
   },
   "dependencies": {
+    "@ductura/lekta": "workspace:*",
     "@ductura/ui": "workspace:*",
     "highlight.js": "11.12.0",
     "katex": "0.19.1",
