@@ -26,7 +26,7 @@ describe("SettingsLinks", () => {
     act(() => root!.render(createElement(SettingsLinks, { base: "/aplikacija" })));
     expect(host.querySelector("h2")?.textContent).toBe("Postavke i predlošci");
     const links = [...host.querySelectorAll("a")];
-    const paths = ["/ustanova/postavke-fakulteta", "/ustanova/predlozak-etapa", "/ustanova/predlozak-rada", "/ustanova/zavrsni-radovi", "/ustanova/otvoreni-kolegiji"];
+    const paths = ["/ustanova/postavke-fakulteta", "/ustanova/predlozak-etapa", "/ustanova/predlozak-rada", "/ustanova/zavrsni-radovi", "/ustanova/otvoreni-kolegiji", "/ustanova/pokrivenost-profila"];
     expect(links.map((a) => a.getAttribute("href"))).toEqual(paths.map((path) => `/aplikacija${path}`));
     for (const [index, path] of paths.entries()) {
       const page = PAGES.find((p) => p.path === path)!;
