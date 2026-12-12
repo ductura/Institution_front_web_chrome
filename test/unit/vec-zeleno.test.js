@@ -37,6 +37,15 @@ test('a group is green only when it ran and every job of it succeeded', () => {
   assert.equal(groupGreen([], 'test'), false);
 });
 
+test('after a partial re-run every job counts by its newest attempt, also the ones not re-run', () => {
+  const ui = (name, conclusion, run_attempt, id) => ({ name, conclusion, run_attempt, id });
+  const first = [ui('ui (checks)', 'failure', 1, 1), ui('ui (axe)', 'failure', 1, 2), ui('ui (unit 1/2)', 'success', 1, 3)];
+  // Only ui (axe) was re-run: attempt 2 lists it alone, ui (checks) is still red.
+  assert.equal(groupGreen([...first, ui('ui (axe)', 'success', 2, 4)], 'ui'), false);
+  assert.equal(groupGreen([...first, ui('ui (axe)', 'success', 2, 4), ui('ui (checks)', 'success', 3, 5)], 'ui'), true);
+  assert.equal(groupGreen([ui('ui (checks)', 'success', 1, 1), ui('ui (checks)', 'failure', 2, 2)], 'ui'), false, 'a newer red attempt wins');
+});
+
 test('a trusted run on the same tree turns every green group off, build too', () => {
   const { outputs, notes } = decide(ALL_ON, [{ run: goodRun, marker: goodMarker, jobs: ALL_JOBS }]);
   for (const k of ['test', 'ui', 'app', 'app-build', 'sistem', 'build']) assert.equal(outputs[k], 'false', k);

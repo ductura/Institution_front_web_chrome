@@ -17,7 +17,8 @@
 // So a workflow that lies in its marker must come from that head, and the
 // head is then part of this tree: the lie is in the code under review here.
 // A job group (test, ui, app, sistem) counts as green only when it ran in
-// that run and every one of its jobs (all shards, latest attempt) succeeded;
+// that run and the newest attempt of every one of its jobs (all shards)
+// succeeded (a partial re-run lists only what it re-ran, so all attempts are read);
 // ui with the src/client checks only when they ran there too. Such a group
 // gets "false" from `changes`, which ci-ok accepts as "not needed" exactly
 // like a path the change does not touch. A push, a schedule and a run by
@@ -47,9 +48,19 @@ export function jobsOfGroup(jobs, group) {
   return jobs.filter((j) => j.name === group || j.name.startsWith(`${group} (`) || j.name.startsWith(`${group} / `));
 }
 
-/** A group is green in a run when it ran there and every one of its jobs succeeded. */
+/** Each job of every attempt of a run, once: its newest attempt (a partial re-run lists only what it re-ran). */
+export function newestAttempts(jobs) {
+  const newest = new Map();
+  for (const j of jobs) {
+    const had = newest.get(j.name);
+    if (!had || (j.run_attempt ?? 1) > (had.run_attempt ?? 1) || ((j.run_attempt ?? 1) === (had.run_attempt ?? 1) && j.id > had.id)) newest.set(j.name, j);
+  }
+  return [...newest.values()];
+}
+
+/** A group is green in a run when it ran there and the newest attempt of every one of its jobs succeeded. */
 export function groupGreen(jobs, group) {
-  const mine = jobsOfGroup(jobs, group);
+  const mine = jobsOfGroup(newestAttempts(jobs), group);
   return mine.length > 0 && mine.every((j) => j.conclusion === "success");
 }
 
@@ -106,7 +117,16 @@ export function githubApi(repo) {
   return {
     markers: (tree) => api(`repos/${repo}/actions/artifacts?name=${markerName(tree)}&per_page=100`).artifacts ?? [],
     run: (id) => api(`repos/${repo}/actions/runs/${id}`),
-    jobs: (id) => api(`repos/${repo}/actions/runs/${id}/jobs?filter=latest&per_page=100`).jobs ?? [],
+    // Every attempt (filter=all), page by page: groupGreen keeps the newest attempt of each job.
+    jobs: (id) => {
+      const all = [];
+      for (let page = 1; page <= 10; page++) {
+        const r = api(`repos/${repo}/actions/runs/${id}/jobs?filter=all&per_page=100&page=${page}`);
+        all.push(...(r.jobs ?? []));
+        if (all.length >= (r.total_count ?? 0) || !(r.jobs ?? []).length) return all;
+      }
+      throw new Error("too many jobs");
+    },
     marker: (id, name) => {
       const dir = mkdtempSync(join(tmpdir(), "stablo-"));
       try {
