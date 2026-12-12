@@ -1131,6 +1131,9 @@ button.brand {
 /* TEMA-1: the "Okvir" row of the account menu, its name on the left and Grafit or Svijetli on the right. */
 .izbTheme {
   display: flex;
+  /* In the narrow drawer (400 px) the switch drops under its name instead of being cut off. */
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
   justify-content: space-between;
   box-sizing: border-box;
   width: 100%;
