@@ -1,10 +1,12 @@
-// NAST-POVIJEST-NASTANKA (small first step): per paragraph, which part of its characters came in by pasting and
-// which part the editor took in without a confirmed source. The pure part, over the marked text the provenance map
+// NAST-POVIJEST-NASTANKA (small first step): per paragraph, which part of its characters came in by pasting, which
+// part the editor took in without a confirmed source, and which part no recorded range covers (a gap in the record,
+// shown as a gap and never read as "no paste": PRODUCT §5 rule 3). The pure part, over the marked text the provenance map
 // already reads (work.origin-segments.get over work.version.get of the same revision). No network call here.
 //
 // Bounds: typed text is never counted and never given a share (D-127); assistant and file import stay on the map and
 // in the composition, not here. The rows keep document order: never sorted, ranked or coloured by size (D-317: a fact,
-// not a verdict). A paragraph without such text is not listed, only counted.
+// not a verdict). Only a paragraph that the record covers whole and that has neither is left out, and it is counted.
+// The student sees the same rows of their own work from this same function (PRODUCT §5 rule 5).
 import type { MarkedBlock, MarkedText } from "../provenance/marked-text";
 import type { MarkKind } from "../provenance/origin";
 
@@ -28,13 +30,15 @@ export type ParagraphRow = {
   readonly characters: number;
   readonly pasted: Share;
   readonly unknown: Share;
+  /** Characters that no recorded range covers: a gap in the record, not a way of input. */
+  readonly gap: Share;
 };
 
 export type ParagraphOrigin = {
   readonly revision: number;
-  /** Paragraphs with pasted or unknown input, in document order. */
+  /** Paragraphs with pasted or unknown input or with a gap in the record, in document order. */
   readonly rows: readonly ParagraphRow[];
-  /** Paragraphs with text and with neither: counted, not listed. */
+  /** Paragraphs the record covers whole, with neither pasted nor unknown input: counted, not listed. */
   readonly others: number;
   /** Ranges the map could not place in the text (said apart, never guessed). */
   readonly skipped: number;
@@ -62,17 +66,18 @@ export function openingOf(text: string): string {
 }
 
 function rowOf(block: MarkedBlock, place: number): ParagraphRow | null {
-  const tally: Record<CountedWay, number> = { pasted: 0, unknown: 0 };
+  const tally: Record<CountedWay | "gap", number> = { pasted: 0, unknown: 0, gap: 0 };
   let characters = 0;
   for (const run of block.runs) {
     const n = pointsOf(run.text);
     characters += n;
-    const way = run.kind === null ? undefined : WAY[run.kind];
+    const way = run.kind === null ? "gap" : WAY[run.kind];
     if (way !== undefined) tally[way] += n;
   }
   if (characters === 0) return null;
   const text = block.runs.map((run) => run.text).join("");
-  return { place, opening: openingOf(text), characters, pasted: shareOf(tally.pasted, characters), unknown: shareOf(tally.unknown, characters) };
+  return { place, opening: openingOf(text), characters, pasted: shareOf(tally.pasted, characters),
+    unknown: shareOf(tally.unknown, characters), gap: shareOf(tally.gap, characters) };
 }
 
 /** The rows of the paragraphs (headings left out) of one marked revision. */
@@ -83,7 +88,7 @@ export function paragraphOrigin(text: MarkedText): ParagraphOrigin {
     if (block.heading) return;
     const row = rowOf(block, index + 1);
     if (row === null) return;
-    if (row.pasted.characters > 0 || row.unknown.characters > 0) rows.push(row);
+    if (row.pasted.characters > 0 || row.unknown.characters > 0 || row.gap.characters > 0) rows.push(row);
     else others += 1;
   });
   return { revision: text.revision, rows, others, skipped: text.skipped };

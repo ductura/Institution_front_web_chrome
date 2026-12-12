@@ -70,13 +70,30 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
     expect(transport.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([SEGMENTS_PATH, VERSION_PATH]);
     const rows = [...host.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("th, td")].map((cell) => cell.textContent));
     expect(rows).toEqual([
-      ["3. odlomak: Zalijepljeni dio. Tipkani dio teksta.", "46 %", "0 %"],
-      ["4. odlomak: Uneseno bez tipkanja.", "0 %", "100 %"],
+      ["3. odlomak: Zalijepljeni dio. Tipkani dio teksta.", "46 %", "0 %", "0 %"],
+      ["4. odlomak: Uneseno bez tipkanja.", "0 %", "100 %", "0 %"],
     ]);
+    expect(host.querySelector("[data-paragraph-origin-gap]")).toBeNull();
     expect(host.textContent).toContain(t.revision(6));
     expect(host.textContent).toContain(t.others(1));
     expect(host.querySelectorAll("th button")).toHaveLength(0);
     expect(host.textContent).toContain("Nije dokaz autorstva.");
+  });
+
+  it("lists a paragraph without recorded ranges as a gap in the record, not under 'no paste' (PRODUCT §5 rule 3)", async () => {
+    const transport = transportOf({
+      [SEGMENTS_PATH]: () => Response.json({ revision: 6, segments: [seg(P1, 0, 33, "typed")] }),
+      [VERSION_PATH]: () => Response.json({ revision: 6, document: JSON.stringify(DOC) }),
+    });
+    const host = await mount(markedTextReader({ baseUrl: ORIGIN, fetchImpl: transport }));
+    const rows = [...host.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("th, td")].map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ["3. odlomak: Zalijepljeni dio. Tipkani dio teksta.", "0 %", "0 %", "100 %"],
+      ["4. odlomak: Uneseno bez tipkanja.", "0 %", "0 %", "100 %"],
+    ]);
+    expect(host.querySelector("[data-paragraph-origin-none]")).toBeNull();
+    expect(host.querySelector("[data-paragraph-origin-gap]")?.textContent).toBe(t.gapNote);
+    expect(host.textContent).toContain(t.others(1));
   });
 
   it("says a work of somebody else is not found (404) and never shows a table", async () => {

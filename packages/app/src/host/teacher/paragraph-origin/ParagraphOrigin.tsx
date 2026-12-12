@@ -13,11 +13,14 @@ const COLUMNS: readonly DataTableColumn<ParagraphRow>[] = [
   { id: "paragraph", header: t.colParagraph, rowHeader: true, cell: (row) => t.place(row.place, row.opening) },
   { id: "pasted", header: t.colPasted, numeric: true, cell: (row) => t.percent(row.pasted.percent, row.pasted.characters) },
   { id: "unknown", header: t.colUnknown, numeric: true, cell: (row) => t.percent(row.unknown.percent, row.unknown.characters) },
+  { id: "gap", header: t.colGap, numeric: true, cell: (row) => t.percent(row.gap.percent, row.gap.characters) },
 ];
 
 /**
- * "Nastanak po odlomcima" (NAST-POVIJEST-NASTANKA, B3 first step): for the teacher, per paragraph the share of pasted
- * text and of input without a confirmed source, read with the same reads as the provenance map (nothing is written).
+ * "Nastanak po odlomcima" (NAST-POVIJEST-NASTANKA, B3 first step): per paragraph the share of pasted text, of input
+ * without a confirmed source and of text no recorded range covers (a gap, shown as a gap), read with the same reads as
+ * the provenance map (nothing is written). The teacher's process summary and the student's "Podrijetlo teksta" mount
+ * this same component, so both see the same rows (PRODUCT §5 rule 5).
  * Document order only, no sorting, no colour per level; typed text has no share (D-127). A work of somebody else is
  * 404 on the server and "Rad nije pronađen." here.
  */
@@ -49,6 +52,7 @@ export default function ParagraphOrigin({ documentId, textCall = readMarkedText 
         ? <p className="note" data-paragraph-origin-none>{t.none}</p>
         : <DataTable caption={t.caption} columns={COLUMNS} rows={origin.rows} rowKey={(row) => String(row.place)} empty={t.none} />}
       {origin.rows.length > 0 && origin.others > 0 && <p className="meta">{t.others(origin.others)}</p>}
+      {origin.rows.some((row) => row.gap.characters > 0) && <p className="meta" data-paragraph-origin-gap>{t.gapNote}</p>}
       {origin.skipped > 0 && <p className="meta">{t.skipped(origin.skipped)}</p>}
     </>;
   }

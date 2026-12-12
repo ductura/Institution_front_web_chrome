@@ -17,7 +17,7 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
     ]);
     const got = paragraphOrigin(text);
     expect(got.revision).toBe(5);
-    expect(got.rows).toEqual([{ place: 2, opening: "Ovo je zalijepljeno i ovo tipkano.", characters: 34, pasted: { characters: 20, percent: 59 }, unknown: { characters: 0, percent: 0 } }]);
+    expect(got.rows).toEqual([{ place: 2, opening: "Ovo je zalijepljeno i ovo tipkano.", characters: 34, pasted: { characters: 20, percent: 59 }, unknown: { characters: 0, percent: 0 }, gap: { characters: 0, percent: 0 } }]);
     expect(got.others).toBe(1);
     expect(got.skipped).toBe(0);
   });
@@ -33,13 +33,17 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
     const [row] = paragraphOrigin(text).rows;
     expect(row?.unknown).toEqual({ characters: 2, percent: 20 });
     expect(row?.pasted).toEqual({ characters: 0, percent: 0 });
-    expect(Object.keys(row ?? {}).sort()).toEqual(["characters", "opening", "pasted", "place", "unknown"]);
+    expect(row?.gap).toEqual({ characters: 0, percent: 0 });
+    expect(Object.keys(row ?? {}).sort()).toEqual(["characters", "gap", "opening", "pasted", "place", "unknown"]);
   });
 
   it("keeps document order whatever the size, leaves out headings and empty paragraphs, and counts the rest", () => {
     const text = placeRanges(9, [
       block("p1", "malo zalijepljeno ovdje"), block("h", "Zalijepljen naslov", true), block("p2", ""), block("p3", "sve zalijepljeno"), block("p4", "ništa"),
-    ], [range("p1", 0, 4, "pasted_unknown"), range("h", 0, 5, "pasted_unknown"), range("p3", 0, 16, "pasted_unknown")]);
+    ], [
+      range("p1", 0, 4, "pasted_unknown"), range("p1", 4, 23, "typed"), range("h", 0, 5, "pasted_unknown"),
+      range("p3", 0, 16, "pasted_unknown"), range("p4", 0, 5, "typed"),
+    ]);
     const got = paragraphOrigin(text);
     expect(got.rows.map((row) => [row.place, row.pasted.percent])).toEqual([[1, 17], [4, 100]]);
     expect(got.others).toBe(1);
@@ -48,9 +52,19 @@ describe("NAST-POVIJEST-NASTANKA: paragraph shares", () => {
   it("says ranges that do not fit the text apart and does not count them", () => {
     const text = placeRanges(3, [block("p1", "kratko")], [range("p1", 0, 99, "pasted_unknown"), range("drugi", 0, 1, "pasted_unknown")]);
     const got = paragraphOrigin(text);
-    expect(got.rows).toEqual([]);
-    expect(got.others).toBe(1);
+    expect(got.rows.map((row) => [row.place, row.pasted.characters, row.gap.percent])).toEqual([[1, 0, 100]]);
+    expect(got.others).toBe(0);
     expect(got.skipped).toBe(2);
+  });
+
+  it("shows text no range covers as a gap in the record, never as a paragraph without paste (PRODUCT §5 rule 3)", () => {
+    const text = placeRanges(4, [block("p1", "Tipkano ovdje."), block("p2", "Bez ikakvog zapisa."), block("p3", "Pola zapisa")], [
+      range("p1", 0, 14, "typed"),
+      range("p3", 0, 4, "typed"),
+    ]);
+    const got = paragraphOrigin(text);
+    expect(got.rows.map((row) => [row.place, row.pasted.percent, row.unknown.percent, row.gap.percent])).toEqual([[2, 0, 0, 100], [3, 0, 0, 64]]);
+    expect(got.others).toBe(1);
   });
 
   it("rounds a share to a whole percent and keeps a tiny share above zero in characters", () => {
