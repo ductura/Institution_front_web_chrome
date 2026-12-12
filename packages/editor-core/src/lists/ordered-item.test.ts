@@ -7,7 +7,7 @@ import { DOCUMENT_SCHEMA_VERSION_V4, validateDocumentV4 } from "../document/docu
 import { canonicalToTiptapV4, tiptapToCanonicalV4 } from "../editor/interop-v4";
 import { V4_CORE_EXTENSIONS } from "../editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../editor/schema";
-import { ORDERED_MARKER, OrderedItem, markerToOrderedItem, orderedItemBackspace, orderedItemEnter, numberLabels } from "./ordered-item";
+import { ORDERED_MARKER, OrderedItem, installNumberStyle, markerToOrderedItem, orderedItemBackspace, orderedItemEnter, numberLabels } from "./ordered-item";
 
 /** Invented ids and text only (acceptance 1 to 3 of WEB-1608). */
 const ids = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333"];
@@ -139,5 +139,27 @@ describe("schema: orderedItem in document v4 (acceptance 3)", () => {
       expect(r.ok).toBe(false);
       if (!r.ok) expect(r.errors.map((e) => e.code)).toContain("NODE_TYPE_INVALID");
     }
+  });
+});
+
+describe("installNumberStyle (EDITOR-CORE-CSP-STIL)", () => {
+  class Sheet { css = ""; replaceSync(css: string) { this.css = css; } }
+  const fakeDocument = () => {
+    const doc = { adoptedStyleSheets: [] as Sheet[], defaultView: { CSSStyleSheet: Sheet } };
+    return doc as unknown as Document & { adoptedStyleSheets: Sheet[] };
+  };
+
+  it("adopts the number rules once per document, as a constructed sheet and not a <style>", () => {
+    const doc = fakeDocument();
+    installNumberStyle(doc);
+    installNumberStyle(doc);
+    expect(doc.adoptedStyleSheets).toHaveLength(1);
+    expect(doc.adoptedStyleSheets[0]!.css).toContain("p.ordered-item::before { content: attr(data-number)");
+  });
+
+  it("does nothing without a document or constructed sheets", () => {
+    expect(() => installNumberStyle(undefined)).not.toThrow();
+    const plain = { defaultView: {} } as unknown as Document;
+    expect(() => installNumberStyle(plain)).not.toThrow();
   });
 });
