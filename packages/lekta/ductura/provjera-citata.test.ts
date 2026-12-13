@@ -143,6 +143,11 @@ describe("provjeriCitate (FPZG)", () => {
     expect(vrste("Horvat (2020, 2021, str. 14) navodi isto.", H20, LIT)).toEqual([]);
     expect(vrste("Tvrdnja (Horvat, 2020, 2021, str. 14).", LIT)).toEqual(["navod-bez-zapisa"]);
   });
+  it("godine odvojene tockom-zarezom cuvaju lokator", () => {
+    expect(vrste("Tvrdnja (Horvat, 2020; 2021, str. 14).", H20, LIT)).toEqual([]);
+    expect(vrste("Tvrdnja (Horvat, 2020; 2021: 14).", H20, LIT)).toEqual([]);
+    expect(vrste("Tvrdnja (Horvat, 2020; 2021, str. 14).", H20)).toEqual(["navod-bez-zapisa"]);
+  });
   it("grupirane godine uz istog autora ostaju sve ocuvane", () => {
     expect(vrste("Tvrdnja (Horvat, 2020, 2021).", H20, LIT)).toEqual([]);
     expect(vrste("Tvrdnja (Horvat, 2020; 2021).", H20, LIT)).toEqual([]);

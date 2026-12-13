@@ -61,7 +61,7 @@ const LOKATOR_GRUPE = "(?:\\s*(?:,\\s*(?:str|p|pp|s)\\.?\\s*|:\\s*)\\d{1,4}(?:\\
 /** Grupirane godine uz istog autora ("(Horvat, 2020, 2021)", "(Horvat, 2020; 2021)", "Horvat (2020, 2021)") postaju zasebni navodi; motor cita samo prvu godinu. */
 function prosiriGrupe(tekst: string): string {
   const popis = new RegExp(`^(.*?[^\\d\\s,])\\s*,?\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)(${LOKATOR_GRUPE})?\\s*$`, "su");
-  const samoGodina = new RegExp(`^\\s*${GODINA}\\s*$`, "u");
+  const samoGodina = new RegExp(`^\\s*${GODINA}(?:${LOKATOR_GRUPE})?\\s*$`, "u");
   const uZagradi = tekst.replace(/\(([^()]*)\)/g, (cijela, unutra: string) => {
     let autor = "";
     let promijenjeno = false;
