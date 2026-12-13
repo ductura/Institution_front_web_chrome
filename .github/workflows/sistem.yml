@@ -38,6 +38,16 @@ on:
       preloader_ref:
         description: Grana Preloadera
         default: migracija/nextjs
+      # CI-PERF-BUDZET: a deliberate slowdown, only by hand, for the proof
+      # that the speed budget fails the job (docs/ci/perf-budzet.md). A
+      # pull request, a push and a train never set it (workflow_call has no
+      # such input), so it is 0 there.
+      perf_uspori_unos_ms:
+        description: "Proračun brzine: namjerno usporenje po tipki (ms), samo za dokaz"
+        default: "0"
+      perf_uspori_otvaranje_ms:
+        description: "Proračun brzine: namjerno zadržavanje otvaranja rada (ms), samo za dokaz"
+        default: "0"
 permissions:
   contents: read
 jobs:
@@ -240,7 +250,20 @@ jobs:
         working-directory: Institution_front_web_chrome
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/sistem-report.json
+          PERF_BUDZET_USPORI_UNOS_MS: ${{ inputs.perf_uspori_unos_ms || '0' }}
+          PERF_BUDZET_USPORI_OTVARANJE_MS: ${{ inputs.perf_uspori_otvaranje_ms || '0' }}
         run: pnpm test:sistem --reporter=list,json
+      # CI-PERF-BUDZET (Daniel 13. 12.): perf-budzet.sistem.ts measured the
+      # open of a work of about 15 000 words and the p95 of keydown -> paint,
+      # median of three repetitions; a figure above its budget in
+      # e2e/sistem/perf-budzet.json fails this job and with it ci-ok. Also
+      # after a failed test step, so a missing measurement is reported.
+      - name: Proračun brzine (CI-PERF-BUDZET)
+        if: ${{ !cancelled() }}
+        working-directory: Institution_front_web_chrome
+        run: |
+          set -euo pipefail
+          node scripts/ci/perf-budzet.mjs provjeri test-results/sistem/perf-budzet.json e2e/sistem/perf-budzet.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tablica i vs-run.json
         if: always()
         working-directory: Institution_front_web_chrome
