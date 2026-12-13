@@ -83,7 +83,7 @@ async function openChat(page: Page, notice: unknown = noticeBody(), replies: Rep
     await drawer.focus();
     await page.keyboard.press("Enter");
   }
-  const tab = page.getByRole("tab", { name: "Asistent" });
+  const tab = page.getByRole("tab", { name: /^Pomoćnik/ });
   await tab.focus();
   await page.keyboard.press("Enter");
   const chat = page.locator("[data-assistant-chat]");
@@ -234,7 +234,7 @@ test.describe("ED-10 Asistent", () => {
     const drawer = page.getByRole("button", { name: "Bočni panel" });
     await drawer.focus();
     await page.keyboard.press("Enter");
-    const tab = page.getByRole("tab", { name: "Asistent" });
+    const tab = page.getByRole("tab", { name: /^Pomoćnik/ });
     await tab.focus();
     await page.keyboard.press("Enter");
     const again = page.locator("[data-assistant-chat]");

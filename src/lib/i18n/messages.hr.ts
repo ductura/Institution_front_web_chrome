@@ -96,6 +96,9 @@ export const editorPanelLayoutsHr = {
   workFull: "Rad i predaja",
   /** STUD-4: the Mentor tab's plan row, filters and foot (student package `commentsPane`). */
   mentorTab: {
+    card: "Mentor rada",
+    cardHint: "Komentari i dorade vašeg mentora",
+    more: "Više o komentarima i mentoru",
     plan: "Plan dorade",
     planOpen: "Otvori plan dorade",
     filters: "Prikaz komentara",

@@ -76,7 +76,7 @@ async function studentSlots(page: Page, width: number) {
     await page.getByRole("button", { name: "Bočni panel" }).focus();
     await page.keyboard.press("Enter");
   }
-  const tab = page.getByRole("tab", { name: "Mentor" });
+  const tab = page.getByRole("tab", { name: /^Rad/ });
   await tab.focus();
   await page.keyboard.press("Enter");
   const slots = page.locator("section[aria-labelledby='konzultacije-termini']");

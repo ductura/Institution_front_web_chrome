@@ -197,7 +197,7 @@ async function studentPanel(page: Page, w: World, width = 1250) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
-  const tab = page.getByRole("tab", { name: "Mentor" });
+  const tab = page.getByRole("tab", { name: /^Rad/ });
   await tab.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: tf.title })).toBeVisible();

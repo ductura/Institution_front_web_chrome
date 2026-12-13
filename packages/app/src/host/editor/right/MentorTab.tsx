@@ -21,6 +21,7 @@ const m = editorPanelLayoutsHr.mentorTab;
 export function MentorTab({ children, onOpenPlan }: { children: ReactNode; onOpenPlan: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
+  const [more, setMore] = useState(false);
   const [counts, setCounts] = useState({ open: 0, solved: 0 });
 
   useEffect(() => {
@@ -39,7 +40,18 @@ export function MentorTab({ children, onOpenPlan }: { children: ReactNode; onOpe
 
   const total = counts.open + counts.solved;
   const filters: Array<[Show, string, number]> = [["open", m.open, counts.open], ["solved", m.solved, counts.solved], ["all", m.all, total]];
-  return <div className="mentor-tab" data-mentor-tab="" data-show={show} ref={root}>
+  return <div className="mentor-tab" data-mentor-tab="" data-show={show} data-more={more ? "" : undefined} ref={root}>
+    {/* The package's compact card (`.person`): avatar, name line, one icon. The icon opens what the card's own parts hold
+        (the state of the work, "Riješi redom", new comment, scope, the turn chips), which the package has no place for. */}
+    <div className="mentor-tab__person">
+      <span className="mentor-tab__avatar" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4" /></svg>
+      </span>
+      <span className="mentor-tab__who"><b>{m.card}</b><small>{m.cardHint}</small></span>
+      <button type="button" className="mentor-tab__dots" aria-expanded={more} aria-label={m.more} title={m.more} onClick={() => setMore((on) => !on)}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
+      </button>
+    </div>
     <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} aria-label={m.planOpen}>
       <span>{m.plan}</span><b>{counts.open}</b>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>

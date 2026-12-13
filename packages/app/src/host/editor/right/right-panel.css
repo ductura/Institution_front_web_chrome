@@ -28,7 +28,7 @@
    wrapper (they come from two hosts), so it dissolves and the pieces are ordered here. */
 .mentor-tab { display: flex; flex-direction: column; }
 .mentor-tab__threads { display: contents; }
-.mentor-tab__threads > :not([data-comments-root]) { order: -3; }
+.mentor-tab__threads > :not([data-comments-root]) { order: 8; margin-top: 12px; }
 .mentor-tab__plan { order: -2; }
 .mentor-tab__filters { order: -1; }
 .mentor-tab__foot { order: 9; }
@@ -106,3 +106,15 @@
   margin-inline-start: auto; block-size: 32px; min-block-size: 0; padding: 0 11px; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--well); color: var(--ink); font: 500 13.7px var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask:hover { color: var(--accent); }
+
+/* Round 2: the compact mentor card (package `.person`) and the parts CommentsPanel has that the package has no place for. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__person { order: -4; display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--line, rgba(255,255,255,.1)); border-radius: 13px; background: var(--card, rgba(255,255,255,.03)); }
+.mentor-tab__avatar { display: grid; place-items: center; flex: none; inline-size: 36px; block-size: 36px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.mentor-tab__who { display: grid; min-inline-size: 0; flex: 1; line-height: 1.3; }
+.mentor-tab__who b { font: 600 .95rem var(--ff-ui); }
+.mentor-tab__who small { color: var(--muted, inherit); opacity: .75; font-size: .78rem; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab] .mentor-tab__dots[aria-expanded="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* Closed "⋯": only the filters, the cards and the foot stay; everything the Comments card keeps for functions is one tap away. */
+.mentor-tab:not([data-more]) [data-comments-root] > :is([data-work-line], [data-alongside-row], [class*="bar"], [class*="scope"], [class*="tools"], button:not([class*="moreLink"])),
+.mentor-tab [data-comments-root] > [role="group"][class*="actions"] { display: none; }
