@@ -821,6 +821,11 @@
 :root[data-editor-look] [data-rail-group="notes"] { --row-icon: url("./tool-icons/rail-notes.svg"); }
 :root[data-editor-look] [data-rail-group="history"] { --row-icon: url("./tool-icons/rail-history.svg"); }
 :root[data-editor-look] [data-rail-sections] details[data-rail-group] > div { padding: 2px 0 6px 14px; }
+/* The package's rows carry no ▸; the open state is told by the parts showing under the row (and `open` for assistive tech). */
+:root[data-editor-look] [data-rail-sections] details[data-rail-group] > summary { justify-content: flex-start; }
+:root[data-editor-look] [data-rail-sections] details[data-rail-group] > summary::after { content: none; }
+/* In the left drawer the close button sits over the card's corner; the card's switch makes room for it. */
+:root[data-editor-look] dialog[data-drawer-side="left"] [data-rail-faculty] { padding-inline-end: 48px; }
 :root[data-editor-look] [data-rail-section="history"] { --row-icon: url("./tool-icons/rail-history.svg"); }
 :root[data-editor-look] [data-rail-section="next"] { --row-icon: url("./tool-icons/rail-next.svg"); }
 :root[data-editor-look] [data-rail-section="chapter"] { --row-icon: url("./tool-icons/rail-chapter.svg"); }

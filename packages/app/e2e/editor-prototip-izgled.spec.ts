@@ -574,7 +574,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(head).toHaveCSS("font-weight", "600");
     await expect(variant).toHaveCSS("min-height", "57px");
 
-    const first = rail.locator("[data-rail-sections] > details > summary").first();
+    // STUD-2: the package's three rows have no ▸ and open to their parts; each part keeps its ▸ / ▾.
+    const group = rail.locator("[data-rail-sections] > details[data-rail-group] > summary").first();
+    expect((await pseudo(group, "::after")).content).toBe("none");
+    await group.click();
+    const first = rail.locator("[data-rail-sections] details[data-rail-section] > summary").first();
     expect(await visible(first)).toBe(true);
     await expect(first).toHaveCSS("justify-content", "space-between");
     expect((await pseudo(first, "::after")).content).toBe('"▸"');
