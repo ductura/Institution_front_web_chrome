@@ -24,6 +24,12 @@ test('debela neutralna crta (citat) pada, razdjelnik od 1px ne', () => {
   assert.deepEqual(razlozi('.d { border-inline-start: 1px solid var(--glass-rim); }'), []);
 });
 
+test('izostavljena širina je medium (3px) pa pada, a bez stila obruba nema', () => {
+  assert.deepEqual(razlozi('.q { border-left: solid var(--rule); }'), ['border-left:debela']);
+  assert.deepEqual(razlozi('.q { border-inline-start: solid; }'), ['border-inline-start:debela']);
+  assert.deepEqual(razlozi('.q { border-left: var(--rule); }'), []);
+});
+
 test('nadjačavanje boje (-color) pada samo ako je obojeno', () => {
   assert.deepEqual(razlozi('.a { border-left-color: var(--ink); }'), ['border-left-color:obojena']);
   assert.deepEqual(razlozi('.a { border-left-color: var(--rule); }'), []);

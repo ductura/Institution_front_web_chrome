@@ -70,6 +70,7 @@ export function procijeni(imeLongHand, vrijednost) {
     if (s !== null && sirina === null) sirina = s; else if (x !== stil) ostalo.push(x);
   }
   if (sirina === 0) return null;
+  if (sirina === null && stil) sirina = 3; // izostavljena širina u zbijenom zapisu = medium
   const boja = ostalo.join(" ");
   if (boja && !jeNeutralna(boja)) return "obojena";
   if (sirina !== null && sirina >= MIN_DEBLJINA_PX) return "debela";
