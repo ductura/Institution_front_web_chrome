@@ -1,7 +1,12 @@
-import type { ThreadComment } from "@/client/comments";
+import type { CommentKind, CommentThread, ThreadComment } from "@/client/comments";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 
 import { teacherCommentsMessages as t } from "./messages.hr";
+
+/** Older lists can name a required change or supply a proposal without a category. */
+export function threadKind(thread: CommentThread): CommentKind | null {
+  return thread.kind ?? (thread.mandatory ? "must" : thread.suggestion ? "sugg" : null);
+}
 
 const QUOTE_MAX = 40;
 

@@ -165,7 +165,7 @@ export default function StudioDialog({ workHref, submitted, title, version, onCl
           </section>)}
         </div>
         {results.length === 0 && <p className={styles.empty} role="status">Nema rezultata. Pokušaj dio naziva alata.</p>}
-        <footer><button type="button" onClick={onClose}><Icon name="book" />Pregledaj rad</button></footer>
+        <footer><a href="/aplikacija/studio60/index.html" target="_blank" rel="noopener noreferrer">Ogledni rad, 60 radnji</a><button type="button" onClick={onClose}><Icon name="book" />Pregledaj rad</button></footer>
       </div>
     </div>
   </dialog>;

@@ -1,5 +1,29 @@
 # Nastavnički pregled i Ductura Studio 60
 
+## Što je dostupno
+
+U nastavničkom pregledu odaberi **Studio**. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.
+
+| Gdje | Što se može raditi | Pohrana |
+| --- | --- | --- |
+| Pregled predaje, izbornik **Alati aplikacije** | Dosadašnjih 17 odredišta za predani rad, od toga 15 i prije predaje. I dalje su dostupni komentari, zahtjev za doradu, usporedba, reprodukcija, konzultacije i ocjene. | Postojeći poslužiteljski postupci i ovlasti |
+| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Radionica čuva promjene u memoriji dok je otvoren isti pregled. Izlaskom iz rada ili osvježavanjem stranice gube se lokalni unosi. |
+| **Ogledni rad s obje uloge** → **Otvori mentorski pregled** | Izmišljeni diplomski rad, tri verzije, komentari i promjena uloge. Obrana može koristiti dvije kartice istog preglednika. | Lokalno u pregledniku. Učitani PDF dostupan je samo do zatvaranja stranice. |
+| **Otvori nacrt za pisanje** | Odvojena kopija za uređivanje, preslagivanje poglavlja, izmjene teksta, police, tablice i povrat izmjena. U oglednom Studiju može se otvoriti i iz studentskog prikaza. | Lokalne kopije po verziji, odvojene od zaključanih predaja |
+
+Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/index.html`, `/aplikacija/studio60/index.html?studio=home` ili `/aplikacija/studio60/draft.html`. U ogledni dio nemoj unositi podatke stvarnih studenata. Simulacija dviju uloga nema učinka na prijavu ni na studentski editor aplikacije. Radnje „predaj” ili „podijeli” unutar izdvojene radionice ne objavljuju podatke drugoj osobi. Za stvarno slanje i dalje služe alati aplikacije.
+
+## Vizualna provjera oglednog rada
+
+| Prikaz iz lokalnog produkcijskog izdanja | Računalo | Mobitel |
+| --- | --- | --- |
+| Mentorski pregled | [1440](design/teacher-studio/sample-1440-review.png) | [400](design/teacher-studio/sample-400-review.png) |
+| Studio | [1440](design/teacher-studio/sample-1440-home.png) | [400](design/teacher-studio/sample-400-home.png) |
+
+[Rezultati po prikazu i kontrolni zbrojevi snimki](design/teacher-studio/comparison.json) obuhvaćaju 102 para snimki. Uspoređeni su početni pregled, naslovnica Studija i početni prikaz svakog od 49 alata na 1440 × 900 i 400 × 900 px. U Chromiumu su za svaku usporedbu korišteni jednaki ogledni podaci iz ZIP-a, fiksno vrijeme i početne vrijednosti generatora, učitani fontovi i zaustavljene animacije. Izvorna stranica i verzija koju poslužuje Next.js dale su jednake PNG datoteke za svih 102 para. Svaki je zbroj zajednički za par. Rezultat se odnosi na ta početna stanja i dimenzije. Zasebne snimke pregleda s podacima iz testnog API-ja nalaze se na kraju dokumenta.
+
+## Analiza prije izmjena
+
 Usporedba izvora od 13. prosinca 2026. obuhvaća stanje aplikacije na [05253b5](https://github.com/ductura/Institution_front_web_chrome/commit/05253b5) prije izmjena nastavničkog pregleda. Popis u prilogu i datoteka `60-funkcija.md` iz ZIP-a jednaki su bajt po bajt. Opisuju 60 radnji u 49 prikaza za obje uloge.
 
 ## Podudarnost paketa
@@ -122,7 +146,7 @@ U ZIP-u zamjena uloge služi isprobavanju na istom uređaju. U aplikaciji [nasta
 | 59 | Proba predaje | Djelomično | Proba bez predaje s pregledom dijelova i provjera. Nije potvrđena ista procjena prijeloma. [SubmissionRehearsal](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/src/components/editor/submission-rehearsal/SubmissionRehearsal.tsx) |
 | 60 | Putovnica rada | Djelomično | Etape, verzije i prenosivi zapis. Nije potvrđen zajednički sažetak odluka kao u Studiju. [WorkMilestones](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/work-milestones/WorkMilestones.tsx) · [PortableRecord](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/student/portable-record/PortableRecord.tsx) |
 
-## Snimke nakon izmjene
+## Pregled s podacima iz testnog API-ja
 
 Na ruti `/aplikacija/nastavnik/rad/[id]` korišten je izmišljeni rad iz paketa u testnom odgovoru aplikaciji. Broj i datum predaje dolaze iz testne potvrde aplikacije. Primjer ima pet komentara i nema zabilježenih sesija. U stvarnom pregledu prikazuje se sadržaj otvorenog rada. Snimke su iz Chromiuma, na hrvatskom, uz visinu prozora od 900 px.
 
@@ -131,6 +155,13 @@ Na ruti `/aplikacija/nastavnik/rad/[id]` korišten je izmišljeni rad iz paketa 
 | Referenca iz ZIP-a | [1440](design/teacher-studio/ref1440.png) | [400](design/teacher-studio/ref400.png) |
 | Grafitni okvir i bijeli list | [1440](design/teacher-studio/teacher1440.png) | [400](design/teacher-studio/teacher400.png) |
 | Svijetli okvir i tamni list | [1440](design/teacher-studio/light1440.png) | [400](design/teacher-studio/light400.png) |
-| Studio s alatima aplikacije | [1440](design/teacher-studio/studio1440.png) | [400](design/teacher-studio/studio400.png) |
+| Studio uz provjereni tekst | [1440](design/teacher-studio/studio1440.png) | [400](design/teacher-studio/studio400.png) |
 
-U ovoj izmjeni Studio povezuje 17 odredišta za predani rad, od kojih je 15 dostupno i prije predaje. Plan prikazuje otvorene komentare i vodi do postojećeg zahtjeva za doradu. Prikaz studenta samo skriva nastavničke ploče. Testni prikaz ne mijenja korisničku ulogu, ne objavljuje plan i ne preuzima lokalnu pohranu primjera. Usporedba verzija i reprodukcija i dalje vode na postojeće zaslone aplikacije.
+U prikazu s podacima aplikacije ostaju stvarni datumi i verzije, nazivi dostupnih alata i metapodaci koje poslužitelj vraća za svaki komentar. Oznaka na kartici uključuje ili isključuje otvoreni komentar iz lokalnog plana. Prikaz studenta samo skriva nastavničke ploče. Zamjena uloga dostupna je na oglednom radu. Usporedba i reprodukcija stvarnih predaja vode na dosadašnje zaslone.
+
+## Provjera funkcija
+
+- [Studijski testovi](../packages/app/e2e/teacher-studio.spec.ts) prate svih 60 brojeva do 49 prikaza, obranu s dokazom i suprotnim stavom u drugoj kartici, učitani PDF i odvojenost nacrta od ogledne predaje.
+- [Testovi pregleda](../packages/app/e2e/teacher-work.spec.ts) pokrivaju prijelaz u Studio s ovlašteno pročitanim tekstom, povratak na alate aplikacije, fokus tipkovnice i očuvanje neposlanog komentara.
+- U lokalnim provjerama ZIP-a prošlo je 12 skupina. Dvije prilagodbe odnosile su se na odabir polja početnog odlomka i čitanje izvora zvučnog elementa u testnom DOM-u. Odvojeno su u Chromiumu provjereni učitavanje zvuka, spremanje i povratak na označeno mjesto druge stranice PDF-a, preslagivanje te vraćanje sadržaja nacrta.
+- Prijenos između stvarnih korisnika, sinkronizacija s udaljenim poslužiteljem i ocjenjivanje kroz nove lokalne alate nisu obuhvaćeni tim provjerama. Postojeće radnje aplikacije koriste dosadašnji API.

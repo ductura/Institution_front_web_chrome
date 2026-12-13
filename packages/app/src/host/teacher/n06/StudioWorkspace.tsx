@@ -1,0 +1,118 @@
+"use client";
+
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { TextAnchor } from "@/domain/collaboration";
+import { BASE_PATH } from "../../../bases";
+import { elementsById } from "../comments/along-text";
+import type { N11Version } from "../n11/model";
+import type { OutlineEntry } from "./outline-model";
+import styles from "./studio-dialog.module.css";
+
+type Props = {
+  visible: boolean;
+  manuscript: RefObject<HTMLDivElement | null>;
+  title?: string;
+  version?: number;
+  versions: readonly N11Version[];
+  outline: readonly OutlineEntry[];
+  selection?: TextAnchor | null;
+  paper: string;
+  onClose: () => void;
+  onTools: () => void;
+};
+
+function snapshot({ manuscript, title, version, selection, outline, versions, paper }: Props) {
+  const headings = new Map(outline.map((heading) => [heading.id, heading.level]));
+  const blocks = manuscript.current ? Array.from(elementsById(manuscript.current), ([id, element]) => ({
+    id, text: element.textContent ?? "", level: headings.get(id),
+  })) : [];
+  return {
+    type: "studio-init", title, version, paper, theme: document.documentElement.dataset.theme,
+    selected: selection?.nodeId, quote: selection?.quote, offset: selection?.startHint,
+    history: versions.filter((item) => item.kind === "submission").map((item) => ({
+      version: item.revision, when: item.savedMinute,
+    })).reverse(),
+    blocks,
+  };
+}
+
+/** Keep the sandbox mounted across visits to the same review. It has no authenticated client. */
+export default function StudioWorkspace(props: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [mounted, setMounted] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const channel = useRef<MessagePort | null>(null);
+  const [example, setExample] = useState(false);
+  const sent = useRef(false);
+  const { visible, onClose, onTools, manuscript } = props;
+
+  useEffect(() => () => channel.current?.close(), []);
+  useEffect(() => {
+    const modal = dialog.current;
+    if (!modal) return;
+    if (!visible) {
+      if (sent.current) channel.current?.postMessage({ type: "studio-hide" });
+      sent.current = false;
+      setExample(false);
+      modal.close();
+      return;
+    }
+    if (!mounted) setMounted(true);
+    if (!modal.open) modal.showModal();
+    const init = () => {
+      const target = channel.current;
+      if (sent.current || !target) return;
+      sent.current = true;
+      target.postMessage(snapshot(props));
+      frame.current?.focus();
+    };
+    const handle = (event: MessageEvent) => {
+      const message = event.data;
+      if (message?.type === "studio-close") onClose();
+      else if (message?.type === "studio-example") setExample(true);
+      else if (message?.type === "studio-tools") onTools();
+      else if (message?.type === "studio-jump" && typeof message.id === "string" && manuscript.current) {
+        const block = elementsById(manuscript.current).get(message.id);
+        onClose();
+        if (block instanceof HTMLElement) requestAnimationFrame(() => {
+          if (!block.isConnected) return;
+          if (!block.hasAttribute("tabindex")) block.tabIndex = -1;
+          block.scrollIntoView({ block: "center" });
+          block.focus({ preventScroll: true });
+        });
+      }
+    };
+    // Transfer no text to a WindowProxy. Only the original document holds the paired port.
+    const receive = (event: MessageEvent) => {
+      if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== "null" ||
+          event.data?.type !== "studio-ready" || !event.ports[0]) return;
+      channel.current?.close();
+      channel.current = event.ports[0];
+      channel.current.onmessage = handle;
+      setFailed(false);
+      sent.current = false;
+      init();
+    };
+    if (channel.current) channel.current.onmessage = handle;
+    window.addEventListener("message", receive);
+    init();
+    const timer = setTimeout(() => { if (!channel.current) setFailed(true); }, 10000);
+    return () => { if (channel.current) channel.current.onmessage = null; window.removeEventListener("message", receive); clearTimeout(timer); };
+  }, [props, visible, mounted, manuscript, onClose, onTools]);
+
+  return <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={onClose}>
+    {example && <section className={styles.sample}>
+      <h2>Ogledni rad</h2>
+      <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorene predaje i bilješke neće se prenijeti.</p>
+      <a href={BASE_PATH + "/studio60/index.html"} target="_blank" rel="noopener noreferrer">Otvori mentorski pregled ↗</a>
+      <a href={BASE_PATH + "/studio60/draft.html"} target="_blank" rel="noopener noreferrer">Otvori nacrt za pisanje ↗</a>
+      <button onClick={onClose} autoFocus>Na rad</button>
+    </section>}
+    {failed && <div role="alert">Studio se nije učitao. <button onClick={onTools}>Alati aplikacije</button>
+      <button onClick={onClose}>Na rad</button></div>}
+    {mounted && <iframe hidden={example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
+      sandbox="allow-scripts allow-downloads"
+      src={BASE_PATH + "/studio60/review.html"} />}
+  </dialog>;
+}

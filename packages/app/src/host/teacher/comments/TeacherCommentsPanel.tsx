@@ -1,5 +1,5 @@
 import { Button, Dialog, SegmentedControl, Select, TextArea, TextField, replyKeyAction } from "@ductura/ui";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import {
   changeThreadState, createRevisionComment, createSuggestionComment, replyComment,
@@ -12,7 +12,7 @@ import {
 import { commentBankPort } from "../comment-bank/port";
 import { limitBody, type TextAnchor } from "@/domain/collaboration";
 import { messagesHr } from "@/lib/i18n/messages.hr";
-import type { TextRange } from "@/components/teacher/comment-place";
+import { blockText, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { consultationEntries, consultationText, printConsultation } from "@/components/teacher/comments/consultation";
 import printStyles from "@/components/teacher/comments/consultation.module.css";
 import { consultationHr as tp } from "@/components/teacher/comments/messages.hr";
@@ -21,11 +21,13 @@ import styles from "@/components/teacher/LiveWorkView.module.css";
 import studio from "./studio.module.css";
 
 import EarlierPlace from "../../editor/comments/EarlierPlace";
+import { countHr } from "@/lib/i18n/hr";
+import { PlanContext } from "../n06/PlanContext";
 import { workFrameMessages as frame } from "../n06/messages.hr";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
-import { entryWho, revisionLabel, threadTitle } from "./model";
+import { entryWho, revisionLabel, threadKind, threadTitle } from "./model";
 
 /** A bank text to put into the comment being written; `n` grows with every insertion, so the same text can be inserted twice. */
 export type BankInsertion = { readonly n: number; readonly text: string };
@@ -40,23 +42,30 @@ const icons = {
   reply: "M20.5 12a8.5 8.5 0 0 1-8.5 8.5 11 11 0 0 1-4.3-.9L3 21l1.4-4.4a9 9 0 0 1-1.1-4.5A8.6 8.6 0 1 1 20.5 12z",
   check: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M7.5 12l3 3 6-6",
   up: "m6 15 6-6 6 6", down: "m6 9 6 6 6-6", plus: "M5 12h14M12 5v14",
-  locate: "M3 7h18M3 12h12M3 17h8M19 11v9m-4-4 4 4 4-4",
+  bookmark: "M6 3.5h12v17L12 16l-6 4.5z",
+  history: "M12 7v5l3 2M4 6a9.5 9.5 0 1 1-1 10 M3 2v5h5",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
 };
 function Icon({ name }: { name: keyof typeof icons }) {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
 }
 
-function ThreadCard({ placed, visible, active, onActivate, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
-  visible: boolean; active: boolean; onActivate: () => void;
+function ThreadCard({ placed, chapter, visible, active, onActivate, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+  chapter?: string; visible: boolean; active: boolean; onActivate: () => void;
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
   const { thread, range, pending } = placed;
   const revision = revisionLabel(thread.revision);
+  const plan = useContext(PlanContext);
+  const included = plan?.included(thread.number);
+  const label = included ? t.removeFromPlan : t.addToPlan;
+  const [history, setHistory] = useState(false);
+  const [showPlaces, setShowPlaces] = useState(false);
   const [replying, setReplying] = useState(false);
-  const kind = thread.kind ?? (thread.suggestion ? "sugg" : null);
+  const kind = threadKind(thread);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
@@ -82,13 +91,24 @@ function ThreadCard({ placed, visible, active, onActivate, current, readOnly, on
   if (!visible) return null;
   return (
     <article className={studio.card} data-kind={kind} data-state={thread.state} data-active={active}
-      tabIndex={-1} data-thread-number={thread.number} aria-label={c.number.replace("{n}", String(thread.number))}
+      tabIndex={0} data-thread-number={thread.number} aria-label={c.number.replace("{n}", String(thread.number))}
       onFocus={onActivate} onClick={onActivate}>
-      <header className={studio.meta}>
-        <span className={studio.tag}><span>{thread.number}</span>{kind ? bankText.kinds[kind] : t.comment}</span>
-        {revision === null ? null : <span>{revision}</span>}
-        <span>{c.state[thread.state]}</span>
-        {thread.anchor && <b title={threadTitle(thread.anchor.quote)}>{thread.anchor.quote}</b>}
+      <header>
+        <div className={studio.meta}>
+          <span className={studio.tag}><span>{thread.number}</span>{kind ? bankText.kinds[kind] : t.comment}</span>
+          <span className={studio.place}>{chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)}</span>
+          {plan && thread.state !== "resolved" && (
+            <button type="button" className={studio.bookmark} aria-label={label} title={label}
+              aria-pressed={included} onClick={() => plan.toggle(thread.number)}><Icon name="bookmark" /></button>
+          )}
+        </div>
+        {thread.anchor && <b className={studio.quote} title={threadTitle(thread.anchor.quote)}>
+          {thread.anchor.quote}
+          {range && <button type="button" className={studio.locate} title={c.showInText} onClick={() => onShow(range)}>
+            <span className={studio.sr}>{c.showInText}</span>
+          </button>}
+        </b>}
+        {revision !== null && <span className={studio.info}>{revision}</span>}
       </header>
       {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
       {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
@@ -97,11 +117,24 @@ function ThreadCard({ placed, visible, active, onActivate, current, readOnly, on
           selected={selected} locate={locate} onShow={onShow} />
       )}
       {thread.comments.slice(0, 1).map((entry) => (
-        <p key={entry.id} className={styles.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
+        <p key={entry.id} className={studio.feedback}>
+          {!entry.isOwn && <span>{entryWho(entry)}</span>}
           {entry.body}
         </p>
       ))}
+      {thread.also && thread.also.length > 0 && <>
+        <button type="button" className={studio.places} aria-expanded={showPlaces} onClick={() => setShowPlaces(!showPlaces)}>
+          <Icon name="link" />{countHr(thread.also.length + (thread.anchor ? 1 : 0), "povezano mjesto", "povezana mjesta", "povezanih mjesta")}
+        </button>
+        {showPlaces && <ol className={studio.linked}>
+          {[...(thread.anchor ? [thread.anchor] : []), ...thread.also].map((anchor, i) => {
+            const target = locate?.(anchor);
+            return <li key={i}>{target
+              ? <button type="button" onClick={() => onShow(target)}>{anchor.quote}</button>
+              : <span>{anchor.quote}, {c.notPlaced}</span>}</li>;
+          })}
+        </ol>}
+      </>}
       {/* ED-D-PRIJEDLOG (prototype app.js): the proposed text after the comment, before the replies; the student decides. */}
       {thread.suggestion && thread.anchor && (
         <div className={styles.sugg} data-suggestion={thread.suggestion.state}>
@@ -119,6 +152,9 @@ function ThreadCard({ placed, visible, active, onActivate, current, readOnly, on
           {entry.body}
         </p>
       ))}
+      {history && <div className={studio.info}>
+        {c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0])}</>}
+      </div>}
       <div className={studio.actions}>
         {!readOnly && thread.state !== "resolved" && (
           <button type="button" aria-expanded={replying} onClick={() => setReplying(!replying)}>
@@ -129,14 +165,13 @@ function ThreadCard({ placed, visible, active, onActivate, current, readOnly, on
           <Button tone="quiet" busy={busy}
             onClick={() => void act(() => changeThreadState(thread.id, "reopen", current), false)}>{t.reopen}</Button>
         ) : (
-          <button type="button" disabled={busy}
+          <button type="button" disabled={busy} title={t.resolve}
             onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>
-            <Icon name="check" />{t.resolve}
+            <Icon name="check" />{plan ? t.resolveShort : t.resolve}
           </button>
         ))}
-        {range && <button type="button" title={c.showInText} className={studio.locate} onClick={() => onShow(range)}>
-          <Icon name="locate" /><span className={studio.sr}>{c.showInText}</span>
-        </button>}
+        <button type="button" title={t.history} className={studio.history} aria-label={t.history}
+          aria-expanded={history} onClick={() => setHistory(!history)}><Icon name="history" /></button>
       </div>
       {!readOnly && thread.state !== "resolved" && (
         <form className={styles.form} hidden={!replying} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
@@ -307,7 +342,7 @@ export default function TeacherCommentsPanel({
   consultationHref?: string;
   outcome: ListOutcome | null;
   placed: PlacedThread[];
-  nodeOrder: readonly { id: string }[];
+  nodeOrder: readonly (LiveBlock | { id: string })[];
   draft: TextAnchor | null;
   /** The revision of the text on screen (INT-15); null while it is not known. */
   revision: number | null;
@@ -325,6 +360,16 @@ export default function TeacherCommentsPanel({
   onDraftDone: () => void;
   onShow: (range: TextRange) => void;
 }) {
+  // Only attach a section name to a verified location in the currently shown text.
+  const sections = useMemo(() => {
+    const byId = new Map<string, string>();
+    let title = "";
+    for (const block of nodeOrder) {
+      if ("type" in block && block.type === "heading") title = blockText(block).trim();
+      if (title) byId.set(block.id, title);
+    }
+    return byId;
+  }, [nodeOrder]);
   const [toast, setToast] = useState("");
   const [along, setAlong] = useState(false);
   const panel = useRef<HTMLElement>(null);
@@ -399,6 +444,7 @@ export default function TeacherCommentsPanel({
     {listed.length > 0 && !visible.length && <p className={styles.muted}>{t.noMatch}</p>}
     {[...visible, ...placed.filter((p) => !visibleIds.has(p.thread.id))].map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
+        chapter={p.range ? sections.get(p.range.nodeId) : undefined}
         visible={visibleIds.has(p.thread.id)} active={visible[index]?.thread.id === p.thread.id}
         onActivate={() => setSelectedId(p.thread.id)}
         onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />

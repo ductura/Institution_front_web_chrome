@@ -1,0 +1,112 @@
+// The parent owns authentication, the current verified text and all server actions.
+// Mount one sandbox per work and session. Only an opaque snapshot crosses into Studio.
+(() => {
+  'use strict';
+  if (window.parent === window.self) return;
+  const origin = new URL(document.baseURI).origin;
+  if (origin === 'null') return;
+
+  const channel = new MessageChannel();
+  const post = (type, extra = {}) => channel.port1.postMessage({ type, ...extra });
+  const readonly = () => false;
+  const text = value => typeof value === 'string' ? value : '';
+  const revision = n => Number.isSafeInteger(n) && n > 0 ? 'V' + n : '';
+  // Studio renders IDs in HTML attributes, so never use external IDs in its templates.
+  // Stable aliases preserve references across reopens, including reordered paragraphs.
+  const aliases = new Map();
+  function alias(id) {
+    if (!aliases.has(id)) aliases.set(id, 'p' + (aliases.size + 1));
+    return aliases.get(id);
+  }
+
+  let model, anchor, visible = false, exitPending = false;
+  const targets = new Map();
+  function snapshot(input) {
+    const title = text(input.title).trim() || 'Rad';
+    const version = revision(input.version);
+    const chapters = [], blocks = [], seen = new Set();
+    let chapter;
+    targets.clear();
+    for (const item of input.blocks) {
+      const original = text(item?.id), value = text(item?.text);
+      if (!original || !value.trim() || seen.has(original)) continue;
+      seen.add(original);
+      const id = alias(original);
+      const heading = [1, 2, 3].includes(item.level);
+      if (heading || !chapter) {
+        chapter = { id: 's' + id, depth: heading ? item.level - 1 : 0, title: heading ? value : title, blocks: [] };
+        chapters.push(chapter);
+        if (heading) continue;
+      }
+      const block = Object.freeze({ id, chapter: chapter.id, heading: chapter.title, text: value, caption: '', kind: 'p' });
+      chapter.blocks.push(block);
+      blocks.push(block);
+      targets.set(id, original);
+    }
+    for (const section of chapters) {
+      Object.freeze(section.blocks);
+      Object.freeze(section);
+    }
+    const selected = blocks.find(b => targets.get(b.id) === input.selected);
+    const offset = Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= (selected?.text.length ?? 0)
+      ? input.offset : 0;
+    const quote = text(input.quote);
+    anchor = { id: selected?.id || blocks[0]?.id || '', offset, quote: selected?.text.startsWith(quote, offset) ? quote : '' };
+    const history = Array.isArray(input.history) ? input.history.flatMap(item => {
+      const label = revision(item?.version);
+      return label ? [Object.freeze({ version: label, title, when: text(item.when) })] : [];
+    }) : [];
+    return Object.freeze({
+      host: 'mentor', key: 'review.' + (version || 'live'), teacher: true, canEdit: false, frozen: true, demo: false,
+      title, version, history: Object.freeze(history), chapters: Object.freeze(chapters), blocks: Object.freeze(blocks),
+      author: '', mentor: '', sources: Object.freeze([]), rules: Object.freeze([]), workTitles: Object.freeze([title]),
+    });
+  }
+
+  function exit(type, extra) {
+    if (!visible) return false;
+    visible = false;
+    exitPending = false;
+    D30.close();
+    post(type, extra);
+    return true;
+  }
+  function jump(id) {
+    const original = targets.get(id);
+    return original !== undefined && exit('studio-jump', { id: original });
+  }
+  D30.host = Object.freeze({
+    scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
+    teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
+    jump: block => jump(block.id), goToWord: jump,
+    nativeTools: () => exit('studio-tools'), example: () => exit('studio-example'),
+    toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
+  });
+
+  D30.boot();
+  D30.installWriting?.();
+  const afterClose = D30.onExit;
+  D30.onExit = () => {
+    afterClose?.();
+    if (!visible) return;
+    // The Studio jump action closes the panel before calling host.jump in the same task.
+    exitPending = true;
+    queueMicrotask(() => { if (exitPending) exit('studio-close'); });
+  };
+  channel.port1.onmessage = event => {
+    const input = event.data;
+    if (input?.type === 'studio-hide') {
+      visible = false;
+      D30.close();
+      return;
+    }
+    if (input?.type !== 'studio-init' ||
+        !Array.isArray(input.blocks) || visible) return;
+    model = snapshot(input);
+    document.documentElement.dataset.theme = input.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.paper = input.paper === 'dark' ? 'dark' : 'light';
+    visible = true;
+    D30.open();
+  };
+  window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);
+})();

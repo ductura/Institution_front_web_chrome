@@ -48,6 +48,7 @@ import { workFrameMessages as frameText } from "../n06/messages.hr";
 import ReplayPage from "../n09/ReplayPage";
 import { useTeacherRead } from "../../pages";
 import N11Compare from "../n11/Compare";
+import type { N11Version } from "../n11/model";
 import N11Entry from "../n11/Entry";
 import { n11Messages } from "../n11/messages.hr";
 import { n11Port } from "../n11/port";
@@ -204,6 +205,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const rubricCall = useMemo(() => createApi(), []);
   const { view, current } = useLiveView(documentId, session);
   const stopped = liveStopped(view);
+  const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
   const comments = useComments(documentId, current, !stopped);
   const textRef = useRef<HTMLDivElement>(null);
@@ -243,7 +245,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
 
   return (
     <MobileReview>
-      <WorkFrame documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+      <WorkFrame versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         placed={placed} selection={draft}
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
@@ -267,14 +269,14 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
               <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
-                renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
+                renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
           {!stopped && <ul className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
             <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
-            <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
+            <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
         aside={<>

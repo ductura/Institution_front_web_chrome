@@ -264,3 +264,32 @@ test("Studio and reading controls preserve the verified work and an unsent comme
   await expect(input).toHaveValue(draft);
   expect(seen).not.toContain("/api/v1/comments/create");
 });
+
+test("the review opens an isolated teacher Studio with the verified paragraph and a path to native tools", async ({ page }) => {
+  const { seen } = await fakeServer(page);
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const frame = page.frameLocator('iframe[title="Ductura Studio"]');
+  await expect(frame.getByRole("searchbox")).toBeVisible();
+  await expect(frame.locator("[data-sys=role]")).toHaveCount(0);
+  await frame.getByRole("searchbox").fill("13");
+  await frame.getByRole("searchbox").press("Enter");
+  await expect(frame.locator(".d-content")).toContainText(text);
+  await frame.getByRole("button", { name: "Alati aplikacije" }).click();
+  await expect(page.getByRole("searchbox", { name: "Pretraži sve alate" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  expect(seen).not.toContain("/api/v1/comments/create");
+});
+
+test("the keyboard reader has a single tab stop and can focus the text", async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(work);
+  const passage = page.getByText(text, { exact: true });
+  await expect(passage).toBeVisible();
+  const region = page.getByRole("region", { name: "Tekst rada" });
+  await region.focus();
+  await region.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Tekst rada" })).toBeFocused();
+});

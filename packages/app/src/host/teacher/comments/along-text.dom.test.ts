@@ -8,6 +8,7 @@ import type { PlacedThread } from "@/components/teacher/TeacherComments";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { PlanContext } from "../n06/PlanContext";
 import { teacherCommentsMessages as t } from "./messages.hr";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
 
@@ -175,4 +176,41 @@ it("filters answered threads as open, keeps replies while filtering and reveals 
   await act(async () => filters[0]!.click());
   await act(async () => panel.querySelector<HTMLButtonElement>(`button[aria-label="${t.previous}"]`)!.click());
   expect(active()?.dataset.threadNumber).toBe("3");
+});
+
+it("shows verified chapter, category, linked quotes and only bookmarks open comments", async () => {
+  const toggle = vi.fn();
+  const onShow = vi.fn();
+  const next = PLACED[1]!;
+  const first = PLACED[0]!;
+  const placed: PlacedThread[] = [
+    { ...first, thread: { ...first.thread, kind: "sugg", also: [next.thread.anchor!] } },
+    { ...next, thread: { ...next.thread, state: "resolved" } },
+  ];
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => {
+    root!.render(createElement(PlanContext.Provider, { value: { included: () => true, toggle } },
+      createElement(TeacherCommentsPanel, {
+        documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed,
+        nodeOrder: [{ id: "n2" }, { id: "h" as never, type: "heading", level: 1,
+          children: [{ type: "text", text: "Metoda", marks: [] }] }, { id: "n3" }],
+        draft: null, revision: 1, current: () => true, readOnly: false,
+        locate: (anchor) => anchor === next.thread.anchor ? next.range : null,
+        onReload: () => undefined, onDraftDone: () => undefined, onShow,
+      })));
+  });
+  const card = host.querySelector<HTMLElement>("article")!;
+  expect(card.dataset.kind).toBe("sugg");
+  expect(card.querySelector("header")?.textContent).toContain("Metoda");
+  await act(async () => card.querySelector<HTMLButtonElement>(`[aria-label="${t.removeFromPlan}"]`)!.click());
+  expect(toggle).toHaveBeenCalledExactlyOnceWith(1);
+  const links = [...card.querySelectorAll("button")].find((item) => item.textContent?.includes("2 povezana mjesta"))!;
+  await act(async () => links.click());
+  expect(card.querySelector("ol")?.textContent).toContain(messagesHr.comments.notPlaced);
+  await act(async () => card.querySelector<HTMLButtonElement>("ol button")!.click());
+  expect(onShow).toHaveBeenCalledExactlyOnceWith(next.range);
+  await act(async () => host!.querySelectorAll<HTMLButtonElement>(`[aria-label="${t.filterLabel}"] button`)[1]!.click());
+  expect(host.querySelector("article header")?.textContent).not.toContain("Metoda");
+  expect(host.querySelector("article [aria-pressed]")).toBeNull();
 });

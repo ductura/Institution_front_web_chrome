@@ -42,18 +42,30 @@
 .rail :is(.tools,.outline) :is(button,a):hover, .dialog button:hover { color: var(--fg-rail); background: var(--hover-rail); }
 .rail .outline button[aria-current] { color: var(--gold-rail); background: var(--selected-rail); font-weight: 550; }
 .rail .outline button[aria-current] > span { color: inherit; }
+.rail .outline button[aria-current] > small { background: color-mix(in srgb, currentColor 13%, transparent); }
+.rail .outline button > span svg { display: block; width: 15px; height: 15px; margin-inline: auto; }
 .tools { padding-top: 12px; }
 .rail .tools :is(button,a) { min-height: 36px; }
+.tools svg { min-width: 18px; }
 .tools kbd {
   white-space: nowrap; margin-left: auto; padding: 2px 4px; background: none; font: 500 .745rem "Ductura UI", sans-serif;
   border: 1px solid var(--line-rail); border-radius: 5px; color: var(--muted-rail); letter-spacing: 0;
 }
 .footer { padding: 0 8px; }
-.rail .footer a { padding-block: 14px; border-top: 1px solid var(--line-rail); border-radius: 0; font-size: .82rem; color: var(--muted-rail); }
-.rail button.history { display: grid; gap: 6px; padding-block: 8px 14px; }
+.rail .links { display: flex; justify-content: space-between; gap: 8px; padding-block: 12px; border-top: 1px solid var(--line-rail); }
+.rail .links :is(a,button) { width: auto; min-height: 30px; gap: 8px; font-size: .815rem; color: var(--muted-rail); }
+.rail button.history { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 0 14px; }
 .history > :is(span, small) { display: flex; margin: 0; justify-content: space-between; color: var(--muted-rail); }
+.history > span { min-height: 30px; align-items: center; }
 .history > svg { width: 100%; height: 50px; color: var(--gold-rail); }
 .history small b { color: var(--gold-rail); }
+.history .versions { min-height: 38px; align-items: end; gap: 4px; }
+.versions span { display: grid; font-size: .79rem; gap: 3px; font-variant-numeric: tabular-nums; min-width: 0; text-align: center; }
+.versions span:first-child { text-align: left; }
+.versions span:last-child { text-align: right; }
+.versions span:only-child { margin: auto; text-align: center; }
+.history .versions b { color: var(--sub-rail); font-size: .85rem; }
+.history .versions span:last-child b { color: var(--gold-rail); }
 .dialog {
   width: min(522px, calc(100vw - 32px)); max-height: 90dvh; padding: 0; margin: auto; overscroll-behavior: contain;
   background: var(--bg-rail); border: 1px solid var(--line-rail); border-radius: 20px; box-shadow: 0 20px 70px #0004;

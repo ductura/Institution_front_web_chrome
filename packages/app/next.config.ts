@@ -113,6 +113,8 @@ const nextConfig: NextConfig = {
     // basePath stays on: the server's API path and the root belong to the institution server and the preloader.
     return [
       { source: "/:path*", headers: [...SECURITY_HEADERS] },
+      { source: "/studio60/fonts/:font", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+      { source: "/studio60/studio/sources.js", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       ...FLOOR_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FLOOR_CSP }] })),
       { source: WORKER_LOADER_SOURCE, headers: [{ key: "Content-Security-Policy", value: WORKER_LOADER_CSP }] },
       { source: SHELL_WORKER_SOURCE, headers: [...SHELL_WORKER_HEADERS] },
