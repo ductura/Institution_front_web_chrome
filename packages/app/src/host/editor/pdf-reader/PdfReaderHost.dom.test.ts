@@ -245,4 +245,31 @@ describe("PdfReaderHost", () => {
     await typePage("0");
     expect(host!.querySelector("[data-testid=pdf-text-layer]")).not.toBeNull();
   });
+
+  it("does not show a PDF closed while the previous one was still closing", async () => {
+    const waiting: Array<() => void> = [];
+    const finish = () => waiting.splice(0).forEach((r) => r());
+    const slow = { ...pdf, close: vi.fn(() => new Promise<void>((r) => { waiting.push(r); })) };
+    const fresh = { ...pdf, close: vi.fn(async () => undefined) };
+    const open = vi.fn().mockResolvedValueOnce(slow).mockResolvedValueOnce(fresh);
+    await mount({ open: open as never });
+    await openFile();
+    await openFile(); // opens `fresh`; closing `slow` waits
+    await click(button("Zatvori PDF"));
+    await act(async () => { finish(); await Promise.resolve(); });
+    expect(fresh.close).toHaveBeenCalled();
+    expect(host!.querySelector("[data-testid=pdf-text-layer]")).toBeNull();
+  });
+
+  it("stretches each text run to the width the PDF gives it", async () => {
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 50 });
+    try {
+      await mount();
+      await openFile();
+      const span = host!.querySelector<HTMLElement>("[data-testid=pdf-text-layer] span")!;
+      expect(span.style.transform).toBe("scaleX(2)"); // 200 px of run at scale 2 is 100 css px; text measured 50
+    } finally {
+      delete (HTMLElement.prototype as { offsetWidth?: number }).offsetWidth;
+    }
+  });
 });

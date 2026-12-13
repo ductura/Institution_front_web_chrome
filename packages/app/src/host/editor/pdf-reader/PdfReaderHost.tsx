@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Details, Select, TextField } from "@ductura/ui";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { createSourceNote } from "@/client/source-notebook";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
@@ -78,6 +78,19 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
     picture.draw(ctx, all, all);
   }, [shown]);
 
+  // The PDF's font is not the interface font: stretch each run to the width the PDF gives it, so a drag over the
+  // visible words selects those words (the same idea as pdf.js's own text layer).
+  useLayoutEffect(() => {
+    const box = layer.current;
+    if (!box || !shown) return;
+    for (const span of Array.from(box.querySelectorAll<HTMLElement>("span[data-width]"))) {
+      const target = Number(span.dataset.width);
+      const natural = span.offsetWidth;
+      span.style.transformOrigin = "0 0";
+      span.style.transform = natural > 0 && target > 0 ? `scaleX(${target / natural})` : "";
+    }
+  }, [shown]);
+
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -92,6 +105,8 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
       // A later pick, a closed PDF or an unmounted reader made this result stale: close it, keep the current one.
       if (mine !== request.current) { void next.close(); return; }
       await pdfRef.current?.close();
+      // Closing the old PDF takes a moment; the reader may have been closed or unmounted meanwhile.
+      if (mine !== request.current) { void next.close(); return; }
       pdfRef.current = next;
       setPdf(next);
       setShown(null);
@@ -175,7 +190,8 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
           {runs.map((run, i) => {
             const box = layerBox(run, SCALE);
             return <span key={i} className={styles.run}
-              style={{ insetInlineStart: box.x, insetBlockStart: box.y, width: box.width, height: box.height, fontSize: box.height }}>{run.str}</span>;
+              data-width={box.width}
+              style={{ insetInlineStart: box.x, insetBlockStart: box.y, height: box.height, fontSize: box.height }}>{run.str}</span>;
           })}
         </div>
       </div></div>}
