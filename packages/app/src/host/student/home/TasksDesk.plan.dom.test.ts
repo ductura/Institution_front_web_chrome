@@ -61,6 +61,12 @@ describe("Moj plan on the next-deadline card", () => {
     expect(host.textContent).toContain("Koraci su dovršeni. Rad još čeka predaju.");
     expect(button(host, "Označi kao dovršeno")).toBeUndefined();
   });
+  it("says a plan of one step as one step", async () => {
+    seed([{ id: "s1", text: "Jedini korak", done: false }]);
+    const host = await mount(row("zadatak"));
+    expect(host.textContent).toContain("Jedan korak");
+    expect(host.textContent).not.toContain("od 1 koraka");
+  });
   it("offers only a link to add steps when there are none", async () => {
     const host = await mount(row("zadatak"));
     expect(button(host, "Dodaj korake")).toBeDefined();

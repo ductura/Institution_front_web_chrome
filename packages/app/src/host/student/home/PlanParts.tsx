@@ -57,7 +57,7 @@ function Dial({ done, total }: { done: number; total: number }) {
   );
 }
 
-const progressText = (done: number, total: number) => t.plan.progress.replace("{done}", String(done)).replace("{total}", String(total));
+const progressText = (done: number, total: number) => total === 1 ? t.plan.progressOne : t.plan.progress.replace("{done}", String(done)).replace("{total}", String(total));
 
 /** On the "Sljedeći rok" card: the next unfinished step with a quiet button to mark it, and the progress that opens the plan. */
 export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanState; title: string; panelId: string; open: boolean; onOpen: () => void }) {
@@ -76,7 +76,8 @@ export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanSta
   if (total === 0) {
     return (
       <span className={styles.plan}>
-        <button type="button" className={styles.planLink} aria-expanded={open} aria-controls={panelId}
+        {/* Opens the plan (never closes it), so no aria-expanded; it points at the panel only while that exists. */}
+        <button type="button" className={styles.planLink} aria-controls={open ? panelId : undefined}
           aria-label={t.plan.addStepsFor.replace("{title}", title)} onClick={onOpen}>
           {t.plan.addSteps}
         </button>
@@ -85,7 +86,7 @@ export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanSta
   }
   return (
     <span className={styles.plan}>
-      <button type="button" className={styles.planProgress} aria-expanded={open} aria-controls={panelId}
+      <button type="button" className={styles.planProgress} aria-controls={open ? panelId : undefined}
         aria-label={t.plan.openPlan.replace("{progress}", progressText(done, total))} onClick={onOpen}>
         <Dial done={done} total={total} />
         <span aria-hidden="true">{progressText(done, total)}</span>
@@ -99,7 +100,7 @@ export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanSta
       )}
       <span className={styles.sr} role="status" aria-live="polite">{last === null ? "" : t.plan.undone.replace("{text}", last.text)}</span>
       {last === null ? null : (
-        <button ref={undoRef} type="button" className={styles.planAct}
+        <button ref={undoRef} type="button" className={styles.planAct} aria-label={t.plan.undoFor.replace("{text}", last.text)}
           onClick={() => { focusAfter.current = "mark"; plan.undo(); }}>{t.plan.undo}</button>
       )}
     </span>
@@ -122,7 +123,8 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
   };
   const headingId = `po-plan-${taskId}`;
   return (
-    <section className={styles.planBox} aria-labelledby={headingId}>
+    // aria-live off: the panel around it is a live region for the instructions; editing steps must not re-read them.
+    <section className={styles.planBox} aria-labelledby={headingId} aria-live="off">
       <h4 id={headingId} className={styles.planHead}>{t.plan.heading}</h4>
       <p className={styles.dnote}>{t.plan.note}</p>
       {plan.steps.length === 0 ? <p className={styles.dnote}>{t.plan.empty}</p> : (
