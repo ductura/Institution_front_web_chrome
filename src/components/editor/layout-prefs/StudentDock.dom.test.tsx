@@ -43,6 +43,8 @@ const dock = () => document.querySelector<HTMLElement>("nav[data-student-dock]")
 const part = (name: string) => document.querySelector<HTMLButtonElement>(`[data-dock="${name}"]`)!;
 const current = () => document.querySelector("[data-dock][aria-current]")?.getAttribute("data-dock");
 const openDialog = () => document.querySelector("dialog[open]");
+// The sheet is a modal dialog over the dock (a real browser makes the dock inert under it), so it is closed between picks.
+const closeSheet = () => act(() => openDialog()!.querySelector<HTMLButtonElement>('button[aria-label="Zatvori panel"]')!.click());
 
 describe("StudentDock (STUD-1)", () => {
   it("is there at 760 px and below, with its five parts, and not on a wider window", () => {
@@ -63,11 +65,23 @@ describe("StudentDock (STUD-1)", () => {
     act(() => part("contents").click());
     expect(openDialog()?.textContent).toContain("Struktura za test");
     expect(current()).toBe("contents");
+    closeSheet();
+    expect(current()).toBe("write");
     for (const [name, group] of [["sources", "sources"], ["mentor", "work"], ["check", "review"]] as const) {
       act(() => part(name).click());
       expect(openDialog()?.querySelector("[data-test-selection]")?.getAttribute("data-test-selection")).toBe(group);
       expect(current()).toBe(name);
+      closeSheet();
     }
+  });
+
+  it("leaves the screen to the text in focus mode", () => {
+    width = 400;
+    mount();
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: ".", ctrlKey: true })); });
+    expect(dock()).toBeNull();
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" })); });
+    expect(dock()).not.toBeNull();
   });
 
   it("puts the side panel in the bottom sheet on a phone", () => {
@@ -80,7 +94,6 @@ describe("StudentDock (STUD-1)", () => {
   it("closes the drawers from Piši, moves the focus into the text and gives way to the quick tools", () => {
     width = 400;
     mount();
-    act(() => part("sources").click());
     act(() => part("write").click());
     expect(openDialog()).toBeNull();
     expect(document.activeElement?.getAttribute("contenteditable")).toBe("true");
