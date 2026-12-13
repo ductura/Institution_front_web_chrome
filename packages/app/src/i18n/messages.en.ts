@@ -130,6 +130,7 @@ export const pageLabelsEn = {
   infoContact: "Contact",
   infoTerms: "Terms of use",
   infoPrivacy: "Privacy",
+  infoImprint: "Legal notice",
   studomatEntry: "Entry from Studomat",
   myCourse: "My course",
   enrolChosenCourse: "Enrol in the chosen course",

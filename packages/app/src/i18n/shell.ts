@@ -13,6 +13,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/kontakt": (c) => c.app.pages.infoContact,
   "/uvjeti-koristenja": (c) => c.app.pages.infoTerms,
   "/privatnost": (c) => c.app.pages.infoPrivacy,
+  "/impresum": (c) => c.app.pages.infoImprint,
   "/student/zadatak/[id]": (c) => c.t.student.title,
   "/student/upis-u-kolegij/[courseId]": (c) => c.t.student.enroll.title,
   "/student/moji-kolegiji/[courseId]": (c) => c.app.pages.studentCourse,

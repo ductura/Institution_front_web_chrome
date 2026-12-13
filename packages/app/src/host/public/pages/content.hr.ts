@@ -1,6 +1,8 @@
-// The five public pages of the address map (D-318, DAN-1574): /preuzimanja, /pomoc, /kontakt, /uvjeti-koristenja
-// and /privatnost. The text follows docs/koncepti/javne/*.html; nothing is invented, and
-// what is not yet decided is left out rather than shown as a working note.
+// The public pages of the address map (D-318, DAN-1574): /preuzimanja, /pomoc, /kontakt, /uvjeti-koristenja
+// and /privatnost, and /impresum (PRAVO-IMPRESUM). The text follows docs/koncepti/javne/*.html; nothing is
+// invented, and what is not yet decided is left out rather than shown as a working note.
+
+import { imprintRows } from "./imprint";
 
 /** Inline content: plain text, bold text, or a link ("external" opens the browser's own tab). */
 export type Rich = string | readonly (string | { readonly b: string } | { readonly href: string; readonly label: string })[];
@@ -34,6 +36,7 @@ export const HELP_PATH = "/pomoc";
 export const CONTACT_PATH = "/kontakt";
 export const TERMS_PATH = "/uvjeti-koristenja";
 export const PRIVACY_PATH = "/privatnost";
+export const IMPRINT_PATH = "/impresum";
 
 /** The two anchors the home page's Windows and macOS buttons lead to. */
 export const DOWNLOAD_SECTIONS = { windows: "windows", macos: "macos" } as const;
@@ -329,7 +332,30 @@ export const privacyPage: InfoPageContent = {
   ],
 };
 
-export const INFO_PAGES = [downloadsPage, helpPage, contactPage, termsPage, privacyPage] as const;
+/** PRAVO-IMPRESUM: who provides Ductura. The values come from imprint.ts, which the owner fills in. */
+export const imprintPage: InfoPageContent = {
+  path: IMPRINT_PATH,
+  title: "Impresum",
+  eyebrow: "Impresum",
+  heading: ["Tko stoji", "iza Ducture."],
+  lead: "Podaci o tvrtki koja pruža Ducturu, kako ih traže propisi o trgovačkim društvima i elektroničkoj trgovini.",
+  sections: [
+    {
+      id: "tvrtka",
+      title: "Podaci o tvrtki",
+      blocks: [{ kind: "terms", rows: imprintRows() }],
+    },
+    {
+      id: "kontakt",
+      title: "Kontakt",
+      blocks: [
+        { kind: "p", text: ["Opća pitanja: ", DUCTURA_CONTACT, ". Ostali kontakti su na stranici ", { href: CONTACT_PATH, label: "Kontakt" }, "."] },
+      ],
+    },
+  ],
+};
+
+export const INFO_PAGES = [downloadsPage, helpPage, contactPage, termsPage, privacyPage, imprintPage] as const;
 
 /** The footer of every page: the same links as the home page's footer, in the same order. */
 export const FOOTER_LINKS: readonly { readonly href: string; readonly label: string }[] = [
@@ -339,6 +365,7 @@ export const FOOTER_LINKS: readonly { readonly href: string; readonly label: str
   { href: TERMS_PATH, label: "Uvjeti korištenja" },
   { href: "/pristupacnost", label: "Pristupačnost" },
   { href: "/stanje", label: "Stanje sustava" },
+  { href: IMPRINT_PATH, label: "Impresum" },
 ];
 
 export const infoText = {

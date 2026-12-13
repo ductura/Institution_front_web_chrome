@@ -827,6 +827,7 @@ const en = {
       terms: "Terms of use",
       accessibility: "Accessibility",
       status: "System status",
+      imprint: "Legal notice",
     },
   },
   teacher: {

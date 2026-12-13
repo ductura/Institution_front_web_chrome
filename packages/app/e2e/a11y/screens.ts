@@ -32,6 +32,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "kontakt", path: "/kontakt", role: null },
   { name: "uvjeti korištenja", path: "/uvjeti-koristenja", role: null },
   { name: "privatnost", path: "/privatnost", role: null },
+  { name: "impresum", path: "/impresum", role: null },
   { name: "preuzimanje izvoza podataka", path: "/izvoz-podataka/IzmisljeniTokenZaProvjeruPristupacnosti_001", role: null },
   // Student.
   { name: "student: moji zadaci", path: "/student/moji-zadaci", role: "student" },

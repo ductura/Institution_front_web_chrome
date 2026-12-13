@@ -123,6 +123,7 @@ export const pageLabelsHr = {
   infoContact: "Kontakt",
   infoTerms: "Uvjeti korištenja",
   infoPrivacy: "Privatnost",
+  infoImprint: "Impresum",
   studomatEntry: "Ulaz iz Studomata",
   // NAZ-ULOGE-NASLOVI: names that differ by role (page-names.ts), where the one shared name is not exact for that role.
   myCourse: "Moj kolegij",
