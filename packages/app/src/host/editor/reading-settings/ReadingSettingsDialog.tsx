@@ -51,7 +51,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore() }:
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
   useEffect(() => { if (!readingSettingsAreDefault(prefs, rate)) setResetDone(false); }, [prefs, rate]);
   return (
-    <Dialog open={open} title={t.title} onClose={onClose} wide
+    <Dialog open={open} sheet title={t.title} onClose={onClose} wide
       actions={<>
         <Button tone="quiet" disabled={readingSettingsAreDefault(prefs, rate)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</Button>
         <Button onClick={onClose}>{t.done}</Button>

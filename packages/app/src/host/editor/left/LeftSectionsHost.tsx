@@ -37,6 +37,7 @@ import {
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { leftHr as t } from "./messages.hr";
+import { Glyph, TARGET } from "../dialogs-b/Glyph";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { HistorySection } from "./HistorySection";
@@ -102,7 +103,16 @@ function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: nu
     section.open = true;
     section.scrollIntoView?.({ block: "nearest" });
   };
-  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>{railFootLine(total, range, dueAt, now)}</button>;
+  // The package's goal card: icon, percent (CSS from data-pct) and a meter; the text stays the one line.
+  const goal = range?.min ?? range?.max ?? 0;
+  const pct = goal > 0 ? Math.min(100, Math.floor((total / goal) * 100)) : 0;
+  return (
+    <button type="button" className={styles.footButton} data-rail-foot="" data-pct={pct} onClick={openProgress}>
+      <Glyph d={TARGET} />
+      {railFootLine(total, range, dueAt, now)}
+      <i className={styles.footMeter} aria-hidden="true"><i style={{ width: `${pct}%` }} /></i>
+    </button>
+  );
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 

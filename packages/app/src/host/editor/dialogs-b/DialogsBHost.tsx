@@ -29,7 +29,7 @@ export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => v
     editor.chain().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
   return (
-    <Dialog open={open} title={t.stats.title} onClose={onClose}
+    <Dialog open={open} sheet title={t.stats.title} onClose={onClose}
       actions={<Button tone="primary" onClick={onClose}>{t.stats.close}</Button>}>
       <div className={styles.box}>
         <strong>{t.stats.headline(nf.format(words))}</strong>
@@ -60,7 +60,7 @@ export function NotesDialog({ open, workId, onClose }: { open: boolean; workId: 
   const [text, setText] = useState(notes.selfNote);
   useEffect(() => { if (open) setText(notes.selfNote); }, [open, notes.selfNote]);
   return (
-    <Dialog open={open} title={t.notes.title} onClose={onClose}
+    <Dialog open={open} sheet title={t.notes.title} onClose={onClose}
       actions={<>
         <Button tone="quiet" onClick={onClose}>{t.notes.close}</Button>
         <Button tone="primary" onClick={() => { change((n) => withSelfNote(n, text)); onClose(); }}>{t.notes.save}</Button>
@@ -80,7 +80,7 @@ export function TimerDialog({ open, running, left, onStart, onStop, onClose }: {
   const [minutes, setMinutes] = useState(25);
   const [hide, setHide] = useState(true);
   return (
-    <Dialog open={open} title={t.timer.title} onClose={onClose}
+    <Dialog open={open} sheet title={t.timer.title} onClose={onClose}
       actions={running
         ? <Button tone="primary" onClick={() => { onStop(); onClose(); }}>{t.timer.stop}</Button>
         : <Button tone="primary" onClick={() => { onStart(Math.min(240, Math.max(1, minutes || 25)), hide); onClose(); }}>{t.timer.start}</Button>}>

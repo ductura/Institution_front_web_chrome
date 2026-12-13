@@ -74,7 +74,24 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
   cursor: pointer;
   border: 0;
   color: inherit;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
 }
+.footButton > svg { grid-column: 1; grid-row: 1; }
+.footButton::after {
+  content: attr(data-pct) " %";
+  grid-column: 3;
+  grid-row: 1;
+  font-size: 0.78rem;
+  font-style: italic;
+}
+.footMeter { grid-column: 1 / -1; display: block; height: 4px; border-radius: 999px; background: var(--rule); overflow: hidden; }
+.footMeter > i { display: block; height: 100%; background: var(--accent, currentColor); }
 
 /* The chapter popover's prototype .mini controls use compact dimensions with a fine pointer. */
 @media (min-width: 1051px) and (pointer: fine) {

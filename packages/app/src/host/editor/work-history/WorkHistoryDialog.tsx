@@ -133,7 +133,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     : <Button onClick={onClose}>{t.close}</Button>;
 
   return (
-    <Dialog open={open} title={shown !== null ? t.readOnly(shown.row.name) : compared !== null ? t.compareCurrentTitle(compared.row.name) : t.title} onClose={onClose} actions={actions}>
+    <Dialog open={open} sheet title={shown !== null ? t.readOnly(shown.row.name) : compared !== null ? t.compareCurrentTitle(compared.row.name) : t.title} onClose={onClose} actions={actions}>
       <div data-work-history>
         {list === null ? <p role="status">{t.loading}</p>
           : list === "failed" ? <p role="alert">{t.failed}</p>
@@ -142,6 +142,10 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
           : compared !== null ? <CurrentComparisonView compared={compared} />
           : (
             <>
+              <div className={styles.top}>
+                <Button tone="secondary" onClick={() => document.getElementById("work-history-compare")?.scrollIntoView({ block: "nearest" })}>{t.compareVersions}</Button>
+                <a className={styles.topLink} href={replayHref}>{t.replay}</a>
+              </div>
               {canSave ? (
                 <div className={styles.save} data-save-point>
                   {naming === null ? <Button tone="secondary" onClick={() => { setNaming(""); setSaveNote(null); }}>{t.saveOpen}</Button> : (
