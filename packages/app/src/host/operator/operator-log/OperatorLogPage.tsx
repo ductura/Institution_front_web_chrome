@@ -30,7 +30,7 @@ function LogList({ page, filter, at, moreFailed, onFilter, onReset, onAt, onOlde
     <Card title={t.entriesTitle} level={2}>
       <div role="search" aria-label={t.filters}>
         <Select label={t.filterInstitution} placeholder={t.filterAll} options={institutionOptions(rows)} value={filter.institution} onChange={(event) => onFilter({ institution: event.target.value })} />
-        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.action} onChange={(event) => onFilter({ action: event.target.value })} />
+        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.what} onChange={(event) => onFilter({ what: event.target.value })} />
         {isFiltering(filter) && <Button type="button" onClick={onReset}>{t.filterReset}</Button>}
       </div>
       {matching.length === 0

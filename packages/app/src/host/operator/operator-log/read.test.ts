@@ -67,10 +67,10 @@ describe("dnevnik radnji operatera: prikaz", () => {
   });
 
   it("filtrira po ustanovi i radnji; tuđa ustanova daje prazan popis, ne sve", () => {
-    expect(filterRows(rows, { institution: INST_A, action: "" }).map((r) => r.seq)).toEqual([1]);
-    expect(filterRows(rows, { institution: INST_A, action: "log_read" })).toEqual([]);
-    expect(filterRows(rows, { institution: "", action: "job_failed" }).map((r) => r.seq)).toEqual([2]);
-    expect(filterRows(rows, { institution: "33333333-3333-4333-8333-333333333333", action: "" })).toEqual([]);
+    expect(filterRows(rows, { institution: INST_A, what: "" }).map((r) => r.seq)).toEqual([1]);
+    expect(filterRows(rows, { institution: INST_A, what: "log_read" })).toEqual([]);
+    expect(filterRows(rows, { institution: "", what: "job_failed" }).map((r) => r.seq)).toEqual([2]);
+    expect(filterRows(rows, { institution: "33333333-3333-4333-8333-333333333333", what: "" })).toEqual([]);
     expect(filterRows(rows, NO_FILTER)).toHaveLength(3);
     expect(isFiltering(NO_FILTER)).toBe(false);
     expect(institutionOptions(rows).map((o) => o.value)).toEqual([INST_A, INST_B]);

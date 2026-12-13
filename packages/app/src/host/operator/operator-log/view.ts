@@ -12,8 +12,8 @@ export type LogRow = {
   readonly institution: string | null;
   readonly subject: string;
 };
-export type LogFilter = { readonly institution: string; readonly action: string };
-export const NO_FILTER: LogFilter = { institution: "", action: "" };
+export type LogFilter = { readonly institution: string; readonly what: string };
+export const NO_FILTER: LogFilter = { institution: "", what: "" };
 export const PAGE_SIZE = 25;
 
 const nameOf = (entry: OperatorLogEntry) => (entry.actorName ? `${entry.actorName.givenName} ${entry.actorName.familyName}`.trim() : "");
@@ -39,8 +39,8 @@ export function rowsOf(entries: readonly OperatorLogEntry[]): LogRow[] {
         id: String(entry.seq),
         seq: entry.seq,
         at: entry.at,
-        actionKey: entry.action,
-        action: t.actions[entry.action],
+        actionKey: entry["action"],
+        action: t.actions[entry["action"]],
         actor: actorOf(entry),
         institution,
         subject: institution !== null ? institutionLabel(institution) : t.subjects[entry.subjectKind],
@@ -55,11 +55,11 @@ export function institutionOptions(rows: readonly LogRow[]): { value: string; la
   return [...ids].map((value) => ({ value, label: institutionLabel(value) })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
-export const isFiltering = (filter: LogFilter) => filter.institution !== "" || filter.action !== "";
+export const isFiltering = (filter: LogFilter) => filter.institution !== "" || filter.what !== "";
 
 /** Rows that match every filter that is set. */
 export function filterRows(rows: readonly LogRow[], filter: LogFilter): LogRow[] {
-  return rows.filter((row) => (filter.institution === "" || row.institution === filter.institution) && (filter.action === "" || row.actionKey === filter.action));
+  return rows.filter((row) => (filter.institution === "" || row.institution === filter.institution) && (filter.what === "" || row.actionKey === filter.what));
 }
 
 export type PageView<T> = { readonly page: number; readonly pages: number; readonly from: number; readonly to: number; readonly total: number; readonly items: T[] };
