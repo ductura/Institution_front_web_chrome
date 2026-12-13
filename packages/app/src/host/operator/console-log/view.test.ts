@@ -29,9 +29,9 @@ describe("dnevnik radnji konzole: prikaz", () => {
     expect(filterRows(rows, NO_FILTER)).toHaveLength(3);
     expect(filterRows(rows, { ...NO_FILTER, person: "bozo coric" }).map((r) => r.id)).toEqual([2]);
     expect(filterRows(rows, { ...NO_FILTER, person: "ana" }).map((r) => r.id)).toEqual([1]);
-    expect(filterRows(rows, { ...NO_FILTER, action: "job_completed" }).map((r) => r.id)).toEqual([3]);
+    expect(filterRows(rows, { ...NO_FILTER, kind: "job_completed" }).map((r) => r.id)).toEqual([3]);
     expect(filterRows(rows, { ...NO_FILTER, subject: "network_tool_run" }).map((r) => r.id)).toEqual([2]);
-    expect(filterRows(rows, { person: "ana", action: "network_tool_run", subject: "" })).toEqual([]);
+    expect(filterRows(rows, { person: "ana", kind: "network_tool_run", subject: "" })).toEqual([]);
   });
 
   it("filter osobe nikad ne odgovara retku bez imena (sustav)", () => {

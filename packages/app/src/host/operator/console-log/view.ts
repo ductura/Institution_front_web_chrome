@@ -15,8 +15,8 @@ export type ConsoleRow = {
   readonly person: string | null;
 };
 
-export type ConsoleFilter = { readonly person: string; readonly action: string; readonly subject: string };
-export const NO_FILTER: ConsoleFilter = { person: "", action: "", subject: "" };
+export type ConsoleFilter = { readonly person: string; readonly kind: string; readonly subject: string };
+export const NO_FILTER: ConsoleFilter = { person: "", kind: "", subject: "" };
 
 const nameOf = (entry: ConsoleLogEntry): string | null => {
   if (entry.actorName === null) return null;
@@ -48,12 +48,12 @@ export function rowsOf(entries: readonly ConsoleLogEntry[]): ConsoleRow[] {
   });
 }
 
-export const isFiltering = (filter: ConsoleFilter): boolean => filter.person.trim() !== "" || filter.action !== "" || filter.subject !== "";
+export const isFiltering = (filter: ConsoleFilter): boolean => filter.person.trim() !== "" || filter.kind !== "" || filter.subject !== "";
 
 /** Rows that match every filter that is set; the person filter ignores case and diacritics and never matches a row without a name. */
 export function filterRows(rows: readonly ConsoleRow[], filter: ConsoleFilter): ConsoleRow[] {
   return rows.filter((row) =>
-    (filter.action === "" || row.actionKey === filter.action) &&
+    (filter.kind === "" || row.actionKey === filter.kind) &&
     (filter.subject === "" || row.subjectKey === filter.subject) &&
     (filter.person.trim() === "" || (row.person !== null && matchesIgnoringDiacritics(row.person, filter.person.trim()))));
 }

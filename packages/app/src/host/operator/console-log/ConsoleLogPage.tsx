@@ -92,7 +92,7 @@ function LogList({ page, filter, onFilter, onReset, moreFailed, onOlder }: {
     <Card title={t.entriesTitle} level={2}>
       <div role="search" aria-label={t.filters}>
         <TextField label={t.filterPerson} hint={t.filterPersonHint} value={filter.person} onChange={(event) => onFilter({ person: event.target.value })} />
-        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.action} onChange={(event) => onFilter({ action: event.target.value })} />
+        <Select label={t.filterAction} placeholder={t.filterAll} options={actionOptions} value={filter.kind} onChange={(event) => onFilter({ kind: event.target.value })} />
         <Select label={t.filterSubject} placeholder={t.filterAll} options={subjectOptions} value={filter.subject} onChange={(event) => onFilter({ subject: event.target.value })} />
         {isFiltering(filter) && <Button type="button" onClick={onReset}>{t.filterReset}</Button>}
       </div>
