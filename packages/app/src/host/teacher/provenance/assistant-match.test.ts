@@ -36,6 +36,14 @@ describe("PIL-P1-PODUDARANJE-KARTA: read", () => {
     for (const [, init] of transport.mock.calls) expect(init?.method).toBe("GET");
   });
 
+  it("NF-NAS-6B: carries the matched characters and the basis of API 1.252.0 from the composition answer", async () => {
+    const parts = fakeParts(4).map((p) => ({ ...p, characters: p.kind === "assistant_match" ? 120 : 0, changes: p.kind === "assistant_match" ? 4 : 0 }))
+      .map((p) => (p.kind === "typed" ? { ...p, percent: 96, characters: 2880, changes: 26 } : p));
+    const basis = { characters: 3000, changes: 30 };
+    const { read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts, basis }) });
+    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [FAKE_FINDING], counts: { characters: 120, basis } });
+  });
+
   it("flag off: no finding and no share read as none", async () => {
     const { read } = reader({ match: Response.json({ findings: [] }), parts: Response.json({ parts: fakeParts(0) }) });
     expect(await read(DOCUMENT)).toEqual({ kind: "none" });
