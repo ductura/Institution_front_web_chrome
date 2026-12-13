@@ -49,7 +49,7 @@ describe("landing links (DAN-1574)", () => {
     expect(a.filter((x) => x.href === "#")).toEqual([]);
   });
 
-  it("the footer: logo to /, six links to the absolute edge paths", () => {
+  it("the footer: logo to /, seven links to the absolute edge paths", () => {
     const a = anchors(renderToStaticMarkup(createElement(SiteFooter)));
     expect(a[0]).toMatchObject({ href: "/", target: "_top" });
     expect(a.slice(1).map((x) => x.href)).toEqual([
@@ -59,9 +59,10 @@ describe("landing links (DAN-1574)", () => {
       "/uvjeti-koristenja",
       "/pristupacnost",
       "/stanje",
+      "/impresum",
     ]);
     expect(a.every((x) => x.target === "_top")).toBe(true);
-    expect(Object.values(EDGE_FOOTER)).toHaveLength(6);
+    expect(Object.values(EDGE_FOOTER)).toHaveLength(7);
   });
 
   it("has no link to the administration", () => {

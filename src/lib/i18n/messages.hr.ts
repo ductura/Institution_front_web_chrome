@@ -939,6 +939,7 @@ export const hr = {
       terms: "Uvjeti korištenja",
       accessibility: "Pristupačnost",
       status: "Stanje sustava",
+      imprint: "Impresum",
     },
   },
   // F-6 (DAN-35): text of screen 2 of the design handoff (docs/design/ductura).
