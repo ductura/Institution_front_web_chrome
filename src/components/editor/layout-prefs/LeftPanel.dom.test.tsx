@@ -14,6 +14,8 @@ const local = vi.hoisted(() => ({ editor: null as unknown }));
 vi.mock("../LocalDocument", () => ({ useLocalEditor: () => local.editor }));
 import { onChapterMenuRequest } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
 import { barPercent, LeftPanel } from "./LeftPanel";
+import { assistHr } from "../../../../packages/app/src/host/editor/assist/messages.hr";
+import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { layoutPrefsHr } from "./messages.hr";
 import { requestRevealSection } from "./reveal-section";
 
@@ -32,7 +34,16 @@ it.each(["a", "c"] as const)("layout %s draws the rail tools, ≡ and the conten
   document.body.append(host);
   root = createRoot(host);
   act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined}
-    sections={{ railTools: () => <input aria-label="Izmišljena pretraga" /> }} />));
+    sections={{ railTools: () => <div data-rail-tools=""><input aria-label="Izmišljena pretraga" /></div> }} />));
+  // STUD-2: layout a keeps the search behind the subhead's search icon, which opens it and puts the cursor in it; c keeps it open.
+  if (layout === "a") {
+    expect(host.querySelector('input[aria-label="Izmišljena pretraga"]')).toBeNull();
+    const toggle = host.querySelector<HTMLButtonElement>(`button[aria-label="${assistHr.jump.searchLabel}"]`)!;
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(host.querySelector('input[aria-label="Izmišljena pretraga"]'));
+  }
   expect(host.querySelector('input[aria-label="Izmišljena pretraga"]')).not.toBeNull();
   expect(host.querySelector(`button[aria-label="${t.outlineOnly}"]`)).not.toBeNull();
   expect([...host.querySelectorAll("button")].some((b) => b.textContent?.includes(t.copyToc) || b.getAttribute("aria-label") === t.copyToc
@@ -87,6 +98,24 @@ it("draws the faculty card only when it has data, and a percent chip on chapter 
     sections={{ faculty: { abbr: "FPZG", title: "FPZG Diplomski", program: "Ispitni program" } }} />));
   expect(host.querySelector("[data-rail-faculty] b")?.textContent).toBe("FPZG Diplomski");
   expect(host.querySelector("[data-rail-crest]")?.textContent).toBe("FPZG");
+});
+
+// STUD-2 (package `.leftRows`, `.preferences`): in layout a "Što sada" and the thesis are rows under the chapters, and the way of
+// listing with its settings closes the column after the foot, outside what scrolls.
+it("layout a: \"Što sada\" and the thesis are rows under the chapters, and \"Prikaz\" comes after the foot", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={<button type="button">Prilagodi panel</button>} onJump={() => undefined}
+    sections={{ top: <p data-next-step="">Izmišljeni korak</p>, thesis: <div data-rail-thesis="">Izmišljena teza</div>, footer: <button data-rail-foot="" /> }} />));
+  const rows = host.querySelector("[data-rail-sections]")!;
+  const next = rows.querySelector<HTMLDetailsElement>('details[data-rail-section="next"]')!;
+  expect(next.querySelector("summary")?.textContent).toBe(leftHr.requirements.card);
+  expect(next.querySelector("[data-next-step]")).not.toBeNull();
+  expect(rows.querySelector("[data-rail-row=\"thesis\"] [data-rail-thesis]")).not.toBeNull();
+  expect(host.querySelector("nav [data-rail-thesis]")).toBeNull();
+  const variant = host.querySelector("[data-rail-variant]")!;
+  expect(variant.closest("[data-rail-scroll]")).toBeNull();
+  expect(variant.previousElementSibling?.hasAttribute("data-rail-foot")).toBe(true);
+  expect(variant.textContent).toContain("Prilagodi panel");
 });
 
 // ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a card says its words against the goal and draws a bar.

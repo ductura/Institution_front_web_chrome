@@ -24,19 +24,22 @@ async function footText(): Promise<string> {
   document.body.append(mount);
   const root = createRoot(mount);
   await act(async () => { root.render(createElement(RailFooter, { range: { min: 2000, max: 2500 }, dueAt: null })); });
-  const text = mount.querySelector("button[data-rail-foot]")!.textContent!;
+  // STUD-2: the button also carries the scope's label, percent and meter; the words line keeps its own element.
+  const text = mount.querySelector("button[data-rail-foot] [data-foot-words]")!.textContent!;
+  const head = mount.querySelector("button[data-rail-foot] [data-foot-head]")!.textContent!;
+  const meter = mount.querySelector<HTMLElement>("button[data-rail-foot] [data-foot-meter] > i")!.style.width;
   await act(async () => { root.unmount(); });
   mount.remove();
-  return text;
+  return `${head} | ${meter} | ${text}`;
 }
 
 describe("rail footer", () => {
   it("shows the status bar's count of the whole work, headings too, and the chapters' sum only while that is read", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     status.words = 1252;
-    expect(await footText()).toBe("1 252 / 2 000 riječi");
+    expect(await footText()).toBe("Opseg63 % | 63% | 1 252 / 2 000 riječi");
     status.words = null;
-    expect(await footText()).toBe("1 200 / 2 000 riječi");
+    expect(await footText()).toBe("Opseg60 % | 60% | 1 200 / 2 000 riječi");
   });
 
   it("opens the Napredak section when pressed", async () => {

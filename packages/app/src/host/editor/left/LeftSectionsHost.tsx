@@ -101,7 +101,14 @@ function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: nu
     section.open = true;
     section.scrollIntoView?.({ block: "nearest" });
   };
-  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>{railFootLine(total, range, dueAt, now)}</button>;
+  // STUD-2 (package `.goal`): the scope as a label with its percent, a thin meter, then the words line as before.
+  const goal = range ? (range.min || range.max) : 0;
+  const percent = goal > 0 ? Math.min(100, Math.round((100 * total) / goal)) : null;
+  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>
+    {percent !== null && <span data-foot-head=""><b>{t.progress.scope}</b><em>{percent} %</em></span>}
+    {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
+    <small data-foot-words="">{railFootLine(total, range, dueAt, now)}</small>
+  </button>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 

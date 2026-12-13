@@ -186,25 +186,34 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
-    // "Sljedeći korak" is the first thing in the column, a card with the accent frame (prototype `.nx`), not inside Napredak.
-    const card = rail.locator("[data-next-step]");
-    await expect(card).toHaveCount(1);
-    const cardBox = (await card.boundingBox())!;
+    // STUD-2 (package `.leftRows`): "Sljedeći korak" is the row "Što sada" under the chapters, once, and opens to the card.
+    const nextRow = rail.locator('details[data-rail-section="next"]');
+    await expect(nextRow).toHaveCount(1);
+    await expect(nextRow.locator("> summary")).toHaveText("Što sada");
     const outlineBox = (await rail.locator("nav .outline").boundingBox())!;
-    expect(cardBox.y).toBeLessThan(outlineBox.y);
+    expect((await nextRow.boundingBox())!.y).toBeGreaterThan(outlineBox.y);
+    await nextRow.locator("> summary").click();
+    await expect(nextRow.locator("[data-next-step]")).toHaveCount(1);
+    await expect(nextRow.locator("[data-next-step]")).toBeVisible();
 
-    // The structure rows are links on a soft ground, not framed 44 px boxes.
+    // The structure rows are links on a soft ground, not framed boxes; the package's rows are 42 px.
     const link = rail.locator(".outline__link").first();
     await expect(link).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     expect((await link.boundingBox())!.height).toBeLessThan(44);
 
-    // ED-PROTO-JEDNAKO (L6): the prototype's order: head, "Traži naslov", thesis, then the rows; no second list of contents (L1).
+    // STUD-2: the order is head, the search (opened by the head's search icon), the rows, then the thesis among the rows below;
+    // no second list of contents (L1).
+    const search = rail.getByRole("searchbox", { name: "Traži naslov u strukturi" });
+    await expect(search).toHaveCount(0);
+    await rail.locator(".outline__head").getByRole("button", { name: "Traži naslov u strukturi" }).click();
+    await expect(search).toBeFocused();
     const headY = (await rail.locator(".outline__head").boundingBox())!.y;
-    const searchY = (await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).boundingBox())!.y;
-    const thesisY = (await rail.locator("[data-rail-thesis]").boundingBox())!.y;
+    const searchY = (await search.boundingBox())!.y;
+    const firstRowY = (await rail.locator(".outline__item").first().boundingBox())!.y;
+    const thesisY = (await rail.locator("[data-rail-sections] [data-rail-thesis]").boundingBox())!.y;
     expect(headY).toBeLessThan(searchY);
-    expect(searchY).toBeLessThan(thesisY);
-    expect(thesisY).toBeLessThan((await rail.locator(".outline__item").first().boundingBox())!.y);
+    expect(searchY).toBeLessThan(firstRowY);
+    expect(firstRowY).toBeLessThan(thesisY);
     await expect(rail.locator("[data-toc]")).toHaveCount(0);
     await expect(rail.locator("[data-rail-thesis] button")).toHaveText("+ Teza ili istraživačko pitanje");
 
@@ -555,7 +564,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(head).toHaveCSS("letter-spacing", /[1-9]/u);
     await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("height", "2px");
     await expect(head).toHaveCSS("text-transform", "uppercase");
-    await expect(head).toHaveCSS("font-size", "11.5px");
+    // STUD-2: the package's subhead is .72rem at weight 600, and "Prikaz" is the package's 57 px row.
+    await expect(head).toHaveCSS("font-size", "11.52px");
+    await expect(head).toHaveCSS("font-weight", "600");
+    await expect(variant).toHaveCSS("min-height", "57px");
 
     const first = rail.locator("[data-rail-sections] > details > summary").first();
     expect(await visible(first)).toBe(true);
@@ -586,10 +598,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(drawer.locator("> :first-child")).toHaveCSS("position", "absolute");
     const foot = drawer.locator("[data-rail-foot]");
     await expect(foot).toHaveCSS("position", "sticky");
-    // The foot sits at the drawer's bottom edge.
+    // STUD-2: "Prikaz" closes the drawer at its bottom edge and the foot sits directly above it.
     const d = (await drawer.boundingBox())!;
     const f = (await foot.boundingBox())!;
-    expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+    const v = (await drawer.locator("[data-rail-variant]").boundingBox())!;
+    expect(v.y + v.height).toBeCloseTo(d.y + d.height, -1);
+    expect(f.y + f.height).toBeCloseTo(v.y, 0);
     await close.click();
     await expect(drawer).toBeHidden();
   });

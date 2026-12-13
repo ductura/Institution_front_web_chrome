@@ -18,6 +18,7 @@ import { chapterWords } from "../../../../packages/app/src/host/editor/left/word
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
 import { progressRatio } from "../../../../packages/app/src/host/editor/left/left-model";
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
+import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
 import { useLocalEditor } from "../LocalDocument";
 import { useEditorRead } from "../use-editor-read";
@@ -319,17 +320,23 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const shownRows = matching === null ? rows : rows.filter((heading) => matching.has(headingKey(heading)));
   // ED-CIJELI §2.1 (layout B, prototype `.rbdet`): the chapter's details stand under its own row, not under the whole list.
   const detailsRow = layout === "b" && sections.chapter !== undefined ? shownRows.find((heading) => heading === activeChapter) : undefined;
-  // The prototype's `.rhead`: the word "Struktura", "Sklopi sve" as a word, then ≡ (only the headings) and ⧉ (copy the contents).
+  // STUD-2 (package `.subhead`): "Sadržaj rada", then quiet icons: the search (it opens "Traži naslov"), ≡ (only the headings),
+  // ⧉ (copy the contents) and fold all. Layout c (the phone's cards) keeps the search open, as it has no other way to it.
+  const [findOpen, setFindOpen] = useState(false);
+  const showFind = findOpen || searching || layout === "c";
+  const foldName = allFolded ? t.expandAll : t.collapseAll;
   const railHead = <>
     <div className="outline__head"><h2>{t.structureHeading}</h2>
-      {withKids.size > 0 && layout !== "c" && <Button tone="quiet" onClick={() => foldAll(!allFolded)}>
-        {allFolded ? t.expandAll : t.collapseAll}
-      </Button>}
+      {sections.railTools && layout !== "c" && <Button tone="quiet" className="outline__mini" data-head-icon="find" aria-pressed={showFind}
+        aria-label={assistHr.jump.searchLabel} title={assistHr.jump.searchLabel} onClick={() => setFindOpen(!showFind)}>
+        <span aria-hidden="true" /></Button>}
       <Button tone="quiet" className="outline__mini" aria-pressed={outlineOn} title={t.outlineOnlyTitle} aria-label={t.outlineOnly}
         onClick={() => setOutlineOnly(!outlineOn)}><span aria-hidden="true">≡</span></Button>
       <CopyTocButton className="outline__mini" label={t.copyToc} title={t.copyToc} />
+      {withKids.size > 0 && layout !== "c" && <Button tone="quiet" className="outline__mini" data-head-icon={allFolded ? "unfold" : "fold"}
+        aria-label={foldName} title={foldName} onClick={() => foldAll(!allFolded)}><span aria-hidden="true" /></Button>}
     </div>
-    {sections.railTools?.({ query, onQuery: setQuery })}
+    {showFind && sections.railTools?.({ query, onQuery: setQuery })}
   </>;
   const goTop = () => {
     if (!editor || editor.isDestroyed) return;
@@ -355,6 +362,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     const section = scroll.current?.querySelector<HTMLDetailsElement>(`details[data-rail-section="${revealed.id}"]`);
     if (section) section.open = true;
   }, [revealed]);
+  // The search icon opens "Traži naslov" and puts the cursor in it.
+  useEffect(() => {
+    if (findOpen) scroll.current?.querySelector<HTMLInputElement>("[data-rail-tools] input")?.focus();
+  }, [findOpen]);
   const workTitle = sections.workTitle?.trim() ?? "";
   // Prototype rail.js `noHeads`: with no chapter the rail says so and offers the three-step start (unless the text is read-only).
   const noHeads = <>
@@ -402,7 +413,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // Layout c draws chapter cards in place of the list, under the same head (search, ≡, ⧉); a search shows the matching rows.
   const outline = <nav aria-label={messagesHr.outline.label}>
     {railHead}
-    {sections.thesis}
+    {layout !== "a" && sections.thesis}
     {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} more={more} meta={cardMeta} empty={noHeads}
       sheet={sections.chapter} onOpenChange={setDrilled} activeKey={activeChapter ? headingKey(activeChapter) : undefined}
       addSub={editor?.isEditable ? addSubchapter : undefined} actions={editor?.isEditable ? openActions : undefined} /> : list}
@@ -416,7 +427,6 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         <span data-rail-crest="" aria-hidden="true">{sections.faculty.abbr.trim().slice(0, 4)}</span>
         <span><b>{sections.faculty.title}</b>{sections.faculty.program && <small>{sections.faculty.program}</small>}</span>
       </div>}
-      <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
       {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
         const page = accordion.find(({ id }) => id === subPage)!;
         return <div data-rail-subpage={page.id}>
@@ -425,16 +435,23 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           {page.content}
         </div>;
       })() : layout === "b" ? <PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
-        {sections.top}
+        {layout === "c" && sections.top}
         {outline}
         <div data-rail-sections="">
           {layout === "c"
             ? accordion.filter(({ id }) => id !== "chapter").map(({ id, label }) => <Button key={id} tone="quiet" className="racc" data-rail-section={id}
               onClick={() => setSubPage(id)}><span>{label}</span><span aria-hidden="true">›</span></Button>)
-            : accordion.map(({ id, label, content: section }) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>)}
+            : <>
+              {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Što sada" and the thesis are rows too. */}
+              {sections.top && <Details summary={leftHr.requirements.card} data-rail-section="next">{sections.top}</Details>}
+              {sections.thesis && <div data-rail-row="thesis">{sections.thesis}</div>}
+              {accordion.map(({ id, label, content: section }) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>)}
+            </>}
         </div>
       </>}
     </div>
     {sections.footer}
+    {/* STUD-2 (package `.preferences`): "Prikaz" closes the column; the way of listing and "Prilagodi panel" live here. */}
+    <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
   </>;
 }

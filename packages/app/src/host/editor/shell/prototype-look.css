@@ -718,30 +718,122 @@
 :root[data-editor-look] { --shell-zoom: var(--editor-scale, 1); }
 @media print { :root[data-editor-look] { --editor-scale: 1 !important; } }
 
-/* STUD-2: the left panel after the design package (`.institution`, `.subhead`, `.chapter`, `.chip`, `.meter`): a faculty card on top, a
-   letter-spaced subhead, rows with the number at the start and a percent chip at the end, the current row in the accent on a soft ground
-   (no coloured stripe), and a 2 px bar along the row's foot. Colours are the app's own tokens, so both themes follow. */
-:root[data-editor-look] [data-rail-faculty] { display: flex; align-items: center; gap: 10px; margin: 0 4px 12px; padding: 8px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--card); }
+/* STUD-2: the left panel after the design package (`.asideTitle`, `.subhead`, `.chapter`, `.chip`, `.leftRows`, `.goal`, `.meter`,
+   `.preferences`): a faculty card on top, a letter-spaced subhead with quiet icons, rows with the number at the start and a chip or a
+   small percent at the end, the current row in the accent on a soft ground (no coloured stripe), the state dot and "⋯" on hover, a
+   divider and rows with our own icons, the scope with a 5 px meter at the foot, and "Prikaz" closing the column. Colours are the
+   app's own tokens, so both themes follow. */
+:root[data-editor-look] [data-rail-faculty] {
+  display: flex; align-items: center; gap: 12px; min-block-size: 99px; box-sizing: border-box; margin: -14px -10px 0; padding: 16px 16px;
+  border-bottom: 1px solid var(--rule-2);
+}
 :root[data-editor-look] [data-rail-crest] {
-  flex: none; display: grid; place-items: center; inline-size: 38px; block-size: 38px; border-radius: var(--radius-sm); background: var(--well);
+  flex: none; display: grid; place-items: center; inline-size: 42px; block-size: 42px; border-radius: 12px; background: var(--well);
   color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.02em; overflow: hidden;
 }
-:root[data-editor-look] [data-rail-faculty] > span:last-child { min-inline-size: 0; display: grid; gap: 1px; }
-:root[data-editor-look] [data-rail-faculty] b { font-size: 13.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] [data-rail-faculty] > span:last-child { min-inline-size: 0; display: grid; gap: 2px; }
+:root[data-editor-look] [data-rail-faculty] b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-editor-look] [data-rail-faculty] small { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root[data-editor-look] .outline__head { margin-block-start: 4px; }
-:root[data-editor-look] .outline__head > h2 { letter-spacing: 0.08em; white-space: nowrap; }
-:root[data-editor-look] .outline__head > button { white-space: nowrap; }
-:root[data-editor-look] .outline__item { position: relative; }
-:root[data-editor-look] .outline__item > .outline__link > .rt { text-overflow: ellipsis; }
-:root[data-editor-look] .outline__item > .rchip {
-  flex: none; align-self: center; margin-inline: 2px 4px; padding: 1px 7px; border-radius: 999px; background: var(--well);
-  font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+
+/* The subhead: .72rem capitals at .11em, muted, 18 px above and 8 px below; the icons are small and frameless. */
+:root[data-editor-look] .outline__head { gap: 2px; min-block-size: 32px; margin: 18px 0 8px; padding-inline-start: 6px; }
+:root[data-editor-look] .outline__head > h2 { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; white-space: nowrap; color: var(--ink-3); }
+:root[data-editor-look] .outline__head > button.outline__mini {
+  inline-size: 28px; block-size: 28px; border: 0; border-radius: var(--radius-sm); color: var(--ink-3); background: transparent; font-size: 15px;
 }
+:root[data-editor-look] .outline__head > button[data-head-icon] > span {
+  display: block; inline-size: 16px; block-size: 16px; margin: auto; background: currentColor;
+  -webkit-mask: var(--head-icon) center / contain no-repeat; mask: var(--head-icon) center / contain no-repeat;
+}
+:root[data-editor-look] .outline__head > button[data-head-icon="find"] { --head-icon: url("./tool-icons/find.svg"); }
+:root[data-editor-look] .outline__head > button[data-head-icon="fold"] { --head-icon: url("./tool-icons/rail-fold.svg"); }
+:root[data-editor-look] .outline__head > button[data-head-icon="unfold"] { --head-icon: url("./tool-icons/rail-unfold.svg"); }
+@media (pointer: coarse) {
+  :root[data-editor-look] .outline__head > button.outline__mini { inline-size: 36px; block-size: 36px; }
+}
+:root[data-editor-look] dialog[data-drawer-side="left"] .outline__head { margin-inline-end: 38px; }
+:root[data-editor-look] dialog[data-drawer-side="left"] [data-rail-variant] { margin-inline-end: 0; }
+
+/* Chapter rows: 42 px, 8 px padding, 10 px gap, .912rem at 460; the number muted; the current row gold on the soft ground at 570. */
+:root[data-editor-look] .outline__item { position: relative; }
+:root[data-editor-look] .outline__item.l2 > .outline__link {
+  min-block-size: max(42px, var(--target)); gap: 10px; padding: 8px; align-items: center; font-size: 0.912rem; font-weight: 460;
+}
+:root[data-editor-look] .outline__item.l2 > .outline__link > .rt { font-weight: 460; }
+:root[data-editor-look] .outline__link > .rnum { min-inline-size: 17px; text-align: center; font-size: inherit; color: var(--ink-3); }
+:root[data-editor-look] .outline__item > .outline__link > .rt { text-overflow: ellipsis; }
+:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: var(--selected); border-radius: var(--radius-sm); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"],
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rnum { color: var(--accent); }
-:root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rt { font-weight: 600; }
-:root[data-editor-look] .outline__item:has(> [aria-current="location"]) > .rchip { background: var(--card); color: var(--accent); }
+:root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rt { font-weight: 570; }
+/* The end of the row: the open "za popraviti" as a chip (the words stay for screen readers), otherwise the percent as small text. */
+:root[data-editor-look] .outline__item > .rchip {
+  flex: none; align-self: center; margin-inline: 2px 6px; font-size: 0.78rem; color: var(--ink-3); font-variant-numeric: tabular-nums;
+}
+:root[data-editor-look] .outline__item:has(> .outline__link small[data-fix]) > .rchip { display: none; }
+:root[data-editor-look] .outline__item > .outline__link > .rt:has(small[data-fix]) { display: flex; align-items: center; gap: 8px; }
+:root[data-editor-look] .outline__item > .outline__link > .rt > [data-chapter-marks]:has(small[data-fix]) { display: inline-flex; margin-inline-start: auto; }
+:root[data-editor-look] .outline__item > .outline__link small[data-fix] {
+  display: inline-grid; place-items: center; min-inline-size: 20px; box-sizing: border-box; margin: 0; padding: 3px 4px; border-radius: 5px;
+  background: color-mix(in srgb, currentColor 8%, transparent); color: var(--ink-2); font-size: 0 !important; line-height: 1;
+}
+:root[data-editor-look] .outline__item > .outline__link small[data-fix]::before { content: attr(data-fix) / ""; font-size: 12.5px; font-weight: 500; line-height: 1; }
+:root[data-editor-look] .outline__item > .outline__link[aria-current="location"] small[data-fix] { color: var(--accent); }
+/* The state dot and "⋯" show on hover and focus, as in the package; they stay in the layout and clickable. */
+@media (hover: hover) {
+  :root[data-editor-look] .outline__item > :is(.rst, .outline__more) { opacity: 0; transition: opacity 0.12s; }
+  :root[data-editor-look] .outline__item:is(:hover, :focus-within) > :is(.rst, .outline__more) { opacity: 1; }
+}
 :root[data-editor-look] .outline__item > [data-row-bar] {
   position: absolute; inset-inline: 8px; inset-block-end: 0; inline-size: auto; block-size: 2px; margin: 0; flex: none;
+}
+
+/* The rows under the chapters (`.leftRows`): a divider, 39 px rows with a 12 px gap and our icon, "Što sada" and the thesis among them. */
+:root[data-editor-look] [data-rail-sections] { margin: 17px 0 10px; padding-top: 16px; border-top: 1px solid var(--rule-2); }
+:root[data-editor-look] [data-rail-sections] > details { border-bottom: 0; }
+:root[data-editor-look] [data-rail-sections] > details > summary {
+  gap: 12px; min-block-size: 39px; padding: 8px; border-radius: var(--radius-sm); font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
+}
+:root[data-editor-look] [data-rail-sections] > details > summary::before,
+:root[data-editor-look] [data-rail-row="thesis"] .rail-thesis::before {
+  content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
+  -webkit-mask: var(--row-icon, url("./tool-icons/rail-chapter.svg")) center / contain no-repeat; mask: var(--row-icon, url("./tool-icons/rail-chapter.svg")) center / contain no-repeat;
+}
+:root[data-editor-look] [data-rail-sections] > details > summary::after { margin-inline-start: auto; color: var(--ink-3); font-size: 11px; }
+:root[data-editor-look] [data-rail-section="next"] { --row-icon: url("./tool-icons/rail-next.svg"); }
+:root[data-editor-look] [data-rail-section="chapter"] { --row-icon: url("./tool-icons/rail-chapter.svg"); }
+:root[data-editor-look] [data-rail-section="figures"] { --row-icon: url("./tool-icons/rail-figures.svg"); }
+:root[data-editor-look] [data-rail-section="stash"] { --row-icon: url("./tool-icons/rail-stash.svg"); }
+:root[data-editor-look] [data-rail-section="progress"] { --row-icon: url("./tool-icons/rail-progress.svg"); }
+:root[data-editor-look] [data-rail-section="deadlines"] { --row-icon: url("./tool-icons/rail-deadlines.svg"); }
+:root[data-editor-look] [data-rail-section="thread"] { --row-icon: url("./tool-icons/rail-thread.svg"); }
+:root[data-editor-look] [data-rail-row="thesis"] { --row-icon: url("./tool-icons/rail-thesis.svg"); }
+:root[data-editor-look] [data-rail-row="thesis"] .rail-thesis {
+  display: flex; align-items: center; gap: 12px; min-block-size: 39px; margin: 0; padding: 8px; border: 0; border-radius: var(--radius-sm);
+  font-size: 0.912rem; color: var(--ink-2);
+}
+:root[data-editor-look] [data-rail-row="thesis"] .rail-thesis > span { font-size: inherit; -webkit-line-clamp: 1; }
+
+/* The foot (`.goal`): the scope as a label with the gold target and its percent, a 5 px gold meter, then the words. */
+:root[data-editor-look] [data-rail-foot] { flex: none; display: grid; gap: 8px; block-size: auto; padding: 12px 15px 14px; }
+:root[data-editor-look] [data-rail-foot] [data-foot-head] { display: flex; align-items: center; gap: 8px; }
+:root[data-editor-look] [data-rail-foot] [data-foot-head] > b { display: inline-flex; align-items: center; gap: 8px; font-size: 0.87rem; font-weight: 540; color: var(--ink); }
+:root[data-editor-look] [data-rail-foot] [data-foot-head] > b::before {
+  content: ""; inline-size: 16px; block-size: 16px; background: var(--accent);
+  -webkit-mask: url("./tool-icons/rail-target.svg") center / contain no-repeat; mask: url("./tool-icons/rail-target.svg") center / contain no-repeat;
+}
+:root[data-editor-look] [data-rail-foot] [data-foot-head] > em { margin-inline-start: auto; font-style: normal; font-size: 0.8rem; color: var(--accent); }
+:root[data-editor-look] [data-rail-foot] [data-foot-meter] { display: block; block-size: 5px; border-radius: 3px; background: var(--rule-2); overflow: hidden; }
+:root[data-editor-look] [data-rail-foot] [data-foot-meter] > i { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
+:root[data-editor-look] [data-rail-foot] [data-foot-words] { font-size: 12px; color: var(--ink-3); }
+
+/* "Prikaz" (`.preferences`): the column's last row, a hairline above, 57 px, the sliders icon and "Prilagodi panel". */
+:root[data-editor-look] [data-rail-variant] {
+  flex: none; display: flex; align-items: center; gap: 10px; min-block-size: 57px; box-sizing: border-box; margin: 0; padding: 0 12px 0 15px;
+  border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: var(--chrome);
+}
+:root[data-editor-look] [data-rail-variant] > span { display: inline-flex; align-items: center; gap: 10px; flex: 1; min-inline-size: 0; }
+:root[data-editor-look] [data-rail-variant] > span::before {
+  content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
+  -webkit-mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat; mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat;
 }
