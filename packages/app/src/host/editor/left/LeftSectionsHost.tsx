@@ -454,7 +454,7 @@ function loadNotesAt(workId: string): WorkNotes {
 }
 
 /** The student's own writing-help notes of the work (device only), read again when ChapterPanel or another tab writes them. */
-function useWritingNotes(workId: string): [WorkNotes, (change: (current: WorkNotes) => WorkNotes) => void] {
+export function useWritingNotes(workId: string): [WorkNotes, (change: (current: WorkNotes) => WorkNotes) => void] {
   const [notes, setNotes] = useState<WorkNotes>(() => readNotes(workId));
   useDeviceChange(notesKey(workId), () => setNotes(readNotes(workId)));
   useDeviceChange(ownKey(workId), () => setNotes(readNotes(workId)));

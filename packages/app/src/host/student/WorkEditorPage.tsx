@@ -90,6 +90,7 @@ import { RubricCard } from "./rubric/RubricCard";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
+import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
@@ -305,6 +306,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
+              <DialogsBHost workId={assignmentId} />
               <ImportHost documentId={documentId} />
               {/* WEB-GDOCS: "Uvezi iz Google Docsa" / "Izvezi u Google Docs"; drawn only while gdocs.status.get says it is on. */}
               <GdocsHost documentId={documentId} />

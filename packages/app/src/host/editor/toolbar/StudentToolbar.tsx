@@ -81,6 +81,7 @@ import { useOfferSlashCommands } from "../slash-commands";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr } from "./messages.hr";
 import { requestShortcutList } from "../../../../../../src/components/editor/commands/shortcut-definitions.ts";
+import { dialogsBHr } from "../dialogs-b/messages.hr";
 import { requestWorkHistory } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import { selectionToFootnote, selectionToFootnoteHr } from "../footnote/selection-to-footnote";
 import { moveSentenceFromMenu, sentenceMenuHr } from "../sentence/sentence-menu";
@@ -671,6 +672,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
+    ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
     // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; its "Kako vidi nastavnik" is here.
     { id: "viewTeacher", label: shellHr.teacher },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
@@ -800,6 +802,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
         else if (id === "viewHistory") requestWorkHistory();
+        else if (id.startsWith("dialog:")) requestDialog(id.slice(7) as "stats" | "timer" | "notes");
         else if (id === "viewTeacher") {
           // The switch's own link (still in the page, out of sight in the one bar) leads there; without one the view is not there yet.
           const link = document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${shellHr.teacher}"]`);

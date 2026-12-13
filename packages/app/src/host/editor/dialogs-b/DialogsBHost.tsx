@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Button, Dialog } from "@ductura/ui";
+
+import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
+import { requestFocusMode } from "../../../../../../src/components/editor/layout-prefs/focus-mode.ts";
+import { useLocalEditorIfAny, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { withSelfNote } from "../assist";
+import { useWritingNotes } from "../left/LeftSectionsHost";
+import { useWorkSnapshot } from "../left/use-left";
+import { dialogsBHr as t } from "./messages.hr";
+import styles from "./DialogsB.module.css";
+import { clock, pageEstimate, readingMinutes } from "./open";
+
+const nf = new Intl.NumberFormat("hr-HR");
+
+/** The package draws these with Lucide strokes; the same shapes, inline. */
+function Glyph({ d }: { d: string }) {
+  return <svg className={styles.glyph} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}
+const FILE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6";
+const CHEVRON = "M9 6l6 6-6 6";
+const CAP = "M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5";
+const INFO = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01";
+
+/** Prototype tools.js `stats`: the words in a box with the characters, minutes and pages under it, then a row per chapter. */
+export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const snapshot = useWorkSnapshot();
+  const words = useLocalWordsIfAny() ?? snapshot.total;
+  const editor = useLocalEditorIfAny();
+  const characters = editor && !editor.isDestroyed ? editor.state.doc.textContent.length : 0;
+  const go = (pos: number) => {
+    onClose();
+    if (!editor || editor.isDestroyed) return;
+    editor.chain().setTextSelection(Math.min(pos + 1, editor.state.doc.content.size)).scrollIntoView().focus().run();
+  };
+  return (
+    <Dialog open={open} title={t.stats.title} onClose={onClose}
+      actions={<Button tone="primary" onClick={onClose}>{t.stats.close}</Button>}>
+      <div className={styles.box}>
+        <strong>{t.stats.headline(nf.format(words))}</strong>
+        <span>{t.stats.summary(nf.format(characters), readingMinutes(words), pageEstimate(words))}</span>
+      </div>
+      <p className={styles.note}><Glyph d={INFO} />{t.stats.note}</p>
+      <ul className={styles.list}>
+        {snapshot.headings.map((h, i) => (
+          <li key={h.id ?? i}>
+            <button type="button" className={styles.row} onClick={() => go(h.pos)}>
+              <Glyph d={FILE} />
+              <span className={styles.rowText}><strong>{`${h.number} ${h.title}`.trim() || t.stats.unnamed}</strong><small>{t.stats.chapterWords(nf.format(snapshot.words[i] ?? 0))}</small></span>
+              <Glyph d={CHEVRON} />
+            </button>
+          </li>
+        ))}
+        {dialogOffered("rules") && (
+          <li><button type="button" className={styles.row} onClick={() => { onClose(); requestDialog("rules"); }}><Glyph d={CAP} /><span className={styles.rowText}><strong>{t.stats.rules}</strong></span><Glyph d={CHEVRON} /></button></li>
+        )}
+      </ul>
+    </Dialog>
+  );
+}
+
+/** Prototype tools.js `notes`: the student's private whole-work note. "Uz poglavlje" is the chapter's purpose in "Nacrt rada" (on the server). */
+export function NotesDialog({ open, workId, onClose }: { open: boolean; workId: string; onClose: () => void }) {
+  const [notes, change] = useWritingNotes(workId);
+  const [text, setText] = useState(notes.selfNote);
+  useEffect(() => { if (open) setText(notes.selfNote); }, [open, notes.selfNote]);
+  return (
+    <Dialog open={open} title={t.notes.title} onClose={onClose}
+      actions={<>
+        <Button tone="quiet" onClick={onClose}>{t.notes.close}</Button>
+        <Button tone="primary" onClick={() => { change((n) => withSelfNote(n, text)); onClose(); }}>{t.notes.save}</Button>
+      </>}>
+      <p className={styles.note}>{t.notes.note}</p>
+      <label className={styles.field}>{t.notes.whole}
+        <textarea value={text} maxLength={2000} onChange={(e) => setText(e.currentTarget.value)} />
+      </label>
+    </Dialog>
+  );
+}
+
+/** Prototype `timerDialog`: minutes and "Sakrij panele"; the countdown lives in memory only. */
+export function TimerDialog({ open, running, left, onStart, onStop, onClose }: {
+  open: boolean; running: boolean; left: number; onStart: (minutes: number, hide: boolean) => void; onStop: () => void; onClose: () => void;
+}) {
+  const [minutes, setMinutes] = useState(25);
+  const [hide, setHide] = useState(true);
+  return (
+    <Dialog open={open} title={t.timer.title} onClose={onClose}
+      actions={running
+        ? <Button tone="primary" onClick={() => { onStop(); onClose(); }}>{t.timer.stop}</Button>
+        : <Button tone="primary" onClick={() => { onStart(Math.min(240, Math.max(1, minutes || 25)), hide); onClose(); }}>{t.timer.start}</Button>}>
+      {running ? <h2 className={styles.left}>{clock(left)}</h2> : <>
+        <label className={styles.field}>{t.timer.minutes}
+          <input type="number" min={1} max={240} value={minutes} onChange={(e) => setMinutes(Number(e.currentTarget.value))} />
+        </label>
+        <label className={styles.check}><input type="checkbox" checked={hide} onChange={(e) => setHide(e.currentTarget.checked)} />{t.timer.hidePanels}</label>
+      </>}
+    </Dialog>
+  );
+}
+
+export function DialogsBHost({ workId }: { workId: string }) {
+  const [stats, setStats] = useState(false);
+  const [notes, setNotes] = useState(false);
+  const [timer, setTimer] = useState(false);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [left, setLeft] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const [done, setDone] = useState(false);
+  useDialogRequest("stats", () => setStats(true));
+  useDialogRequest("notes", () => setNotes(true));
+  useDialogRequest("timer", () => setTimer(true));
+  useEffect(() => {
+    if (deadline === null) return undefined;
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setLeft(s);
+      if (s === 0) { setDeadline(null); setDone(true); if (focused) { requestFocusMode(); setFocused(false); } }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [deadline, focused]);
+  const stop = () => { setDeadline(null); if (focused) { requestFocusMode(); setFocused(false); } };
+  return (
+    <>
+      <StatsDialog open={stats} onClose={() => setStats(false)} />
+      <NotesDialog open={notes} workId={workId} onClose={() => setNotes(false)} />
+      <TimerDialog open={timer} running={deadline !== null} left={left} onClose={() => setTimer(false)} onStop={stop}
+        onStart={(minutes, hide) => { setDone(false); setDeadline(Date.now() + minutes * 60000); if (hide) { requestFocusMode(); setFocused(true); } }} />
+      {deadline !== null && <button type="button" className={styles.chip} aria-label={t.timer.chip} onClick={() => setTimer(true)}>{clock(left)}</button>}
+      {done && <div role="status" className={styles.chip}>{t.timer.done}<button type="button" className={styles.dismiss} aria-label={t.stats.close} onClick={() => setDone(false)}>×</button></div>}
+    </>
+  );
+}

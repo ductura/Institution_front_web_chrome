@@ -9,6 +9,7 @@ import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
+import { dialogsBHr } from "../../../../packages/app/src/host/editor/dialogs-b/messages.hr";
 import { requestToolbar } from "./toolbar-request";
 import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { activeSpelling } from "../../../../packages/app/src/host/editor/spelling/active-spelling";
@@ -70,6 +71,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     action("find", text.findAndReplace, openFind, "Ctrl+F"),
     // ED-16 (NF2-P14): the one history dialog, offered only where a host knows the document.
     ...(workHistoryOffered() ? [action("history", text.history, () => { requestWorkHistory(); })] : []),
+    // STUD-7: the prototype's left tools Statistika rada, Vrijeme za pisanje and Moje bilješke, offered where the work page mounts them.
+    ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => action(name, dialogsBHr[name].title, later(() => { requestDialog(name); }))),
     ...TOOLS.filter(({ key }) => key !== "blockStyle").map((tool) => action(
       tool.key, tool.label, edit(() => tool.run(editor)), tool.keys,
       !state.editable || !(tool.enabled?.(state) ?? true),
