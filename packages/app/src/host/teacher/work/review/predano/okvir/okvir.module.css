@@ -9,12 +9,15 @@
   --o-line: var(--rule, #393a38); --o-line2: var(--rule, #474844); --o-selection: var(--selected, #3a352c);
   --o-gold: var(--accent, #e4c185); --o-btn: var(--accent, #e8c88e); --o-btn-text: var(--accent-ink, #282218);
   --o-green: #89c7ac; --o-goldborder: var(--accent, #927949); --o-ring: var(--accent, #efc888);
-  --o-paper: var(--sheet, #fdfcf8); --o-ink: #282824; --o-ink2: #66655e; --o-etched: #bc9856;
+  --o-paper: #fdfcf8; --o-ink: #282824; --o-ink2: #66655e; --o-etched: #bc9856;
   --o-linepaper: #dedbd2; --o-paperaccent: #866121;
-  --fw: min(1450px, 94vw); --edge: clamp(20px, 2.1vw, 36px); --rp: clamp(325px, 26vw, 375px);
+  --fw: min(1450px, 94cqw); --edge: clamp(20px, 2.1cqw, 36px); --rp: clamp(325px, 26cqw, 375px);
+  container-type: inline-size; font-family: var(--ff-ui, system-ui, sans-serif);
   --reading-size: 1;
   box-sizing: border-box; display: grid; grid-template-rows: 72px minmax(0, 1fr);
-  block-size: calc(100dvh - var(--okvir-offset, 56px)); min-block-size: 480px; overflow: hidden;
+  block-size: calc(100dvh - var(--okvir-offset, 0px)); min-block-size: 480px; overflow: hidden;
+  margin-inline: calc(var(--space-6, 24px) * -1); margin-block-end: calc(var(--space-9, 56px) * -1);
+  inline-size: auto; max-inline-size: none;
   background: var(--o-bg); color: var(--o-text); font-size: 1rem; line-height: 1.45; position: relative;
 }
 .root *, .root *::before, .root *::after { box-sizing: border-box; }
@@ -49,18 +52,18 @@
 /* Top bar (#mast) */
 .mast {
   display: flex; justify-content: space-between; align-items: center; gap: 16px; background: var(--o-panel);
-  border-bottom: 1px solid var(--o-line); padding: 0 max(calc((100vw - 1540px) / 2), 2.3vw); z-index: 3;
+  border-bottom: 1px solid var(--o-line); padding: 0 max(calc((100cqw - 1540px) / 2), 2.3cqw); z-index: 3;
 }
 .brand { gap: 20px; white-space: nowrap; color: var(--o-sub); font-size: 0.9375rem; }
 .brandName { font: 500 1.83rem/1 var(--serif, Georgia, serif); letter-spacing: -0.05em; padding-top: 5px; color: var(--o-text); }
 .brandSep { height: 22px; width: 1px; background: var(--o-line2); }
-.mast nav { display: flex; height: 100%; gap: clamp(15px, 2.4vw, 36px); }
+.mast nav { display: flex; height: 100%; gap: clamp(15px, 2.4cqw, 36px); }
 .nav { position: relative; font-size: 0.97rem; color: var(--o-sub); gap: 9px; border-radius: 0; }
 .nav:hover, .nav[aria-current] { color: var(--o-gold); }
 .nav[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--o-gold); border-radius: 5px 5px 0 0; }
 .actions { gap: 16px; }
 .mainact { min-height: 40px; padding-inline: 18px; font-size: 0.945rem; border-radius: 9px; }
-.phone { display: none; }
+.actions > .phone { display: none; }
 .moreWrap { position: relative; }
 .menu {
   position: absolute; z-index: 8; right: 0; top: calc(100% + 6px); min-width: 230px; display: grid; gap: 2px; padding: 6px;
@@ -79,7 +82,7 @@
 .metabar .quiet { color: var(--o-sub); }
 .barRow { display: flex; align-items: center; gap: 4px; }
 .markBtn { margin-right: 3px; }
-.since { padding: 0 3px 10px; }
+.since { padding: 10px 3px 0; }
 .flow {
   min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; border-radius: 9px 9px 0 0; outline-offset: -2px;
   scrollbar-width: none; flex: 1;
@@ -243,13 +246,13 @@
   .toc { gap: 1px; }
 }
 @media (max-width: 1180px) {
-  .root { --fw: 96vw; --edge: 1.65vw; --rp: 308px; }
+  .root { --fw: 96cqw; --edge: 1.65cqw; --rp: 308px; }
   .brandSep, .brandLabel { display: none; }
   .sideTabs button { font-size: 0.91rem; padding: 0 1px; gap: 5px; }
 }
 @media (max-width: 980px) {
   .root { grid-template-rows: 62px minmax(0, 1fr) auto; }
-  .spread { display: block; width: min(94vw, 850px); height: 100%; margin: auto; }
+  .spread { display: block; width: min(94cqw, 850px); height: 100%; margin: auto; }
   .reading { height: 100%; }
   .rail {
     position: fixed; inset: auto 0 0; z-index: 7; max-height: 86dvh; background: var(--o-panel); border: 1px solid var(--o-line2); display: none;
@@ -273,8 +276,8 @@
 }
 @media (max-width: 850px) {
   .mast nav { display: none; }
-  .phone { display: inline-flex; }
-  .mast { padding-inline: 3vw; }
+  .actions > .phone { display: inline-flex; }
+  .mast { padding-inline: 3cqw; }
   .actions { gap: 8px; }
 }
 @media (max-width: 620px) {

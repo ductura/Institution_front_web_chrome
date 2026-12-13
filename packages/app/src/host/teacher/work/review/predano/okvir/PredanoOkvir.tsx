@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { ListOutcome } from "@/client/comments";
 import type { SessionMark } from "@/client/session-marks";
@@ -46,6 +46,20 @@ export default function PredanoOkvir({ documentId, session, version, submission,
   /** The conversation threads of the work (the review's own read); absent: the margin shows no comments. */
   readComments?: (documentId: string) => Promise<ListOutcome>;
 }) {
+  // The shell is the whole surface beside the side rail: while it is open the page column gives up its width limit
+  // and top padding (page tokens on the document root, restored on leaving), as the package reader has no page frame.
+  useLayoutEffect(() => {
+    const style = document.documentElement.style;
+    const before = [style.getPropertyValue("--main-w"), style.getPropertyValue("--main-pad-top")];
+    style.setProperty("--main-w", "none");
+    style.setProperty("--main-pad-top", "0px");
+    document.documentElement.setAttribute("data-okvir-open", "");
+    return () => {
+      before[0] ? style.setProperty("--main-w", before[0]) : style.removeProperty("--main-w");
+      before[1] ? style.setProperty("--main-pad-top", before[1]) : style.removeProperty("--main-pad-top");
+      document.documentElement.removeAttribute("data-okvir-open");
+    };
+  }, []);
   const { view } = useLiveView(documentId, session);
   const chapters = useMemo(() => {
     if (view.document === null) return [];

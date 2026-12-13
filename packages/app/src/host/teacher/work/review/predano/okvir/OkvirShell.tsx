@@ -176,9 +176,9 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
       <header className={styles.mast}>
         <div className={styles.brand}><span>{t.brandLabel}</span></div>
         <nav aria-label={t.mast}>
-          <button type="button" className={styles.nav} aria-current={view === "work" ? "page" : undefined} onClick={() => choose("work")}>{t.viewWork}</button>
-          <button type="button" className={styles.nav} aria-current={view === "compare" ? "page" : undefined} onClick={() => choose("compare")}>{t.viewCompare}</button>
-          <button type="button" className={styles.nav} aria-current={view === "receipt" ? "page" : undefined} onClick={() => choose("receipt")}>{t.viewReceipt}</button>
+          <button type="button" className={styles.nav} aria-current={view === "work" ? "page" : undefined} onClick={() => choose("work")}><Glyph name="BookOpen" size={17} />{t.viewWork}</button>
+          <button type="button" className={styles.nav} aria-current={view === "compare" ? "page" : undefined} onClick={() => choose("compare")}><Glyph name="Columns2" size={17} />{t.viewCompare}</button>
+          <button type="button" className={styles.nav} aria-current={view === "receipt" ? "page" : undefined} onClick={() => choose("receipt")}><Glyph name="FileCheck2" size={17} />{t.viewReceipt}</button>
         </nav>
         <div className={styles.actions}>
           <button type="button" className={styles.iconBtn} aria-label={t.download} title={t.download} onClick={() => other("izvoz")}><Glyph name="Download" /></button>
@@ -203,7 +203,6 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
               </div>
             </div>
           )}
-          {view === "work" && changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
           <div className={styles.flow} ref={scroller} tabIndex={-1} onScroll={onScroll}>
             {view === "work" && (() => {
               const paper = <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onRead: (id: string) => update(toggleRead(reading, chapters, id)), onNext: (i: number) => { const n = chapters[i + 1]; if (n) jump(n.id); }, onReview: () => setLayer("review") }} />;
@@ -232,6 +231,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
                 </div>
               )}
             </div>
+            {changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
           </div>
           <div className={styles.sideTabs} role="tablist">
             {railTabs.map((r) => <button key={r.id} type="button" role="tab" aria-selected={rail === r.id} onClick={() => setRail(r.id)}>{r.label}</button>)}
