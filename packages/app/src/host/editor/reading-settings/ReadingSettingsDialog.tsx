@@ -9,6 +9,8 @@ import { Button, Dialog, SegmentedControl } from "@ductura/ui";
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
 import { ReadingModeControls } from "../reading-mode/ReadingModeControls";
 import type { ReadAloudRate } from "../read-aloud/controller";
+import dialogStyles from "../dialogs-b/DialogsB.module.css";
+import { Glyph, INFO } from "../dialogs-b/Glyph";
 import { readingSettingsHr as t } from "./messages.hr";
 import {
   READ_ALOUD_RATE_STEPS, isRateStep, readAloudRate, resetReadAloudRateNow, setReadAloudRate, subscribeReadAloudRate,
@@ -49,22 +51,22 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore() }:
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
   useEffect(() => { if (!readingSettingsAreDefault(prefs, rate)) setResetDone(false); }, [prefs, rate]);
   return (
-    <Dialog open={open} title={t.title} onClose={onClose}
+    <Dialog open={open} title={t.title} onClose={onClose} wide
       actions={<>
         <Button tone="quiet" disabled={readingSettingsAreDefault(prefs, rate)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</Button>
         <Button onClick={onClose}>{t.done}</Button>
       </>}>
-      <p>{t.intro}</p>
+      <p className={dialogStyles.note}><Glyph d={INFO} />{t.intro}</p>
       <p role="status">{resetDone ? t.resetDone : ""}</p>
-      <h3>{t.font.label}</h3>
+      <h3 className={dialogStyles.fieldTitle}>{t.font.label}</h3>
       <SegmentedControl label={t.font.label} options={FONT_OPTIONS} value={prefs.font}
         onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
       <p>{t.font.help}</p>
-      <h3>{t.modeTitle}</h3>
+      <h3 className={dialogStyles.fieldTitle}>{t.modeTitle}</h3>
       <ReadingModeControls showReset={false} prefs={prefs} onChange={(field, value) => store.set(field, value)} onReset={() => {
         for (const field of ["width", "lineHeight", "letterSpacing", "paragraphGap"] as const) store.set(field, DEFAULT_READING_PREFS[field]);
       }} />
-      <h3>{t.rate.label}</h3>
+      <h3 className={dialogStyles.fieldTitle}>{t.rate.label}</h3>
       <SegmentedControl label={t.rate.label} options={RATE_OPTIONS} value={String(rate)}
         onChange={(value) => { const step = chosenRate(value); if (step !== null) setReadAloudRate(step); }} />
       <p>{t.rate.note}</p>

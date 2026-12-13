@@ -14,6 +14,8 @@ import { comparisonHr } from "../../../../../../src/components/editor/diff/messa
 import { workHistoryHr as t } from "./messages.hr";
 import { compareWithCurrent, onlyChangedParts, type CurrentComparison } from "./compare-current";
 import { historyRows, type HistoryRow } from "./work-history";
+import rowStyles from "../dialogs-b/DialogsB.module.css";
+import { CHEVRON, FILE_CHECK, Glyph } from "../dialogs-b/Glyph";
 import styles from "./WorkHistory.module.css";
 
 type List = { readonly rows: readonly HistoryRow[]; readonly more: boolean } | "failed" | "signedOut" | null;
@@ -161,9 +163,11 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
                     <ul className={styles.list}>
                       {list.rows.map((row) => (
                         <li key={row.revision}>
-                          <Button tone="quiet" onClick={() => void show(row)}>
-                            <span className={styles.row}><span>{row.name}</span><span>{row.day}</span></span>
-                          </Button>
+                          <button type="button" className={rowStyles.row} onClick={() => void show(row)}>
+                            <Glyph d={FILE_CHECK} />
+                            <span className={rowStyles.rowText}><strong>{row.name}</strong><small>{row.day}</small></span>
+                            <Glyph d={CHEVRON} />
+                          </button>
                           {readCurrent !== undefined ? <Button tone="quiet" onClick={() => void compare(row)}>{t.compareCurrent}</Button> : null}
                         </li>
                       ))}

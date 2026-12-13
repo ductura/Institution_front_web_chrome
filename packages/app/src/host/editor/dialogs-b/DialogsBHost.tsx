@@ -11,18 +11,11 @@ import { useWritingNotes } from "../left/LeftSectionsHost";
 import { useWorkSnapshot } from "../left/use-left";
 import { dialogsBHr as t } from "./messages.hr";
 import styles from "./DialogsB.module.css";
+import { CAP, CHEVRON, FILE, Glyph, INFO } from "./Glyph";
 import { clock, pageEstimate, readingMinutes } from "./open";
 
 const nf = new Intl.NumberFormat("hr-HR");
 
-/** The package draws these with Lucide strokes; the same shapes, inline. */
-function Glyph({ d }: { d: string }) {
-  return <svg className={styles.glyph} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
-}
-const FILE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6";
-const CHEVRON = "M9 6l6 6-6 6";
-const CAP = "M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5";
-const INFO = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01";
 
 /** Prototype tools.js `stats`: the words in a box with the characters, minutes and pages under it, then a row per chapter. */
 export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {

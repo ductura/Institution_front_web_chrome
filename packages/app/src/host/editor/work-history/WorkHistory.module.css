@@ -12,8 +12,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2, 8px);
-  padding: 4px 0;
+  flex-wrap: nowrap;
+  padding: 0;
   border-top: 1px solid var(--rule);
+}
+
+/* Package .entry: icon, bold name with the day under it, chevron at the right; the comparison button sits beside it. */
+.list li > button:first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .list li:first-child {
@@ -41,13 +48,10 @@
   margin-block-end: var(--space-4, 16px);
 }
 
-/* The prototype's .ptitle (editor.css 147): small uppercase heading. */
+/* The package's modal h3: plain, medium weight, 15px above and 8px below. */
 .section h3 {
-  margin: 0;
+  margin: 15px 0 8px;
   font-family: var(--ff-ui);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  font-size: 0.94rem;
+  font-weight: 550;
 }
