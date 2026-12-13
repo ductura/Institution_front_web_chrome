@@ -26,6 +26,8 @@ function useWritingInText(): boolean {
   const [writing, setWriting] = useState(false);
   useEffect(() => {
     const inText = (node: EventTarget | null) => node instanceof Element && node.closest('main [contenteditable="true"]') !== null;
+    // Mounted while the text already has the focus (the window narrowed, or focus mode closed): no focusin follows.
+    setWriting(inText(document.activeElement));
     const onIn = (event: FocusEvent) => setWriting(inText(event.target));
     const onOut = (event: FocusEvent) => { if (!inText(event.relatedTarget)) setWriting(false); };
     document.addEventListener("focusin", onIn);

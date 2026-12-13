@@ -140,6 +140,16 @@ describe("StudentDock (STUD-1)", () => {
     expect(dock()).not.toBeNull();
   });
 
+  it("stays away when it appears while the text already has the focus", () => {
+    width = 900;
+    mount();
+    act(() => document.querySelector<HTMLElement>('main [contenteditable="true"]')!.focus());
+    resize(400);
+    expect(dock()).toBeNull();
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(dock()).not.toBeNull();
+  });
+
   it("closes the drawers from Piši, moves the focus into the text and gives way to the quick tools", () => {
     width = 400;
     mount();
