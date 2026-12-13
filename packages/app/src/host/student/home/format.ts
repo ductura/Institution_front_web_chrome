@@ -68,3 +68,38 @@ export function relativeDateTime(iso: string, now: number): string {
   if (days === 1) return `sutra u ${time}`;
   return `u ${WEEKDAY_ACC[new Date(dayNumber(at) * 86_400_000).getUTCDay()]} u ${time}`;
 }
+
+const WEEKDAY_SHORT = ["Ned", "Pon", "Uto", "Sri", "Čet", "Pet", "Sub"] as const;
+const WEEKDAY_FULL = ["Nedjelja", "Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota"] as const;
+
+/** DIZ-ZADACI-SREDINA (DAN-1623): today under the title with its weekday, in Zagreb time: "Nedjelja, 13. prosinca 2026.". */
+export function todayLine(now: number): string {
+  return `${WEEKDAY_FULL[new Date(dayNumber(now) * 86_400_000).getUTCDay()] ?? ""}, ${protoToday(new Date(now))}`;
+}
+const MONTH_GEN = ["siječnja", "veljače", "ožujka", "travnja", "svibnja", "lipnja", "srpnja", "kolovoza", "rujna", "listopada", "studenoga", "prosinca"] as const;
+
+/**
+ * DIZ-ZADACI-SREDINA: a row's deadline as its clock and the day beside it, in Zagreb time: "Danas", "Sutra",
+ * the short weekday within the week, else the short date; a passed deadline says "Prošao". Nothing when unreadable.
+ */
+export function rowClock(iso: string, now: number): { time: string; day: string } | null {
+  const at = Date.parse(iso);
+  const p = shortParts(iso);
+  if (p === null || !Number.isFinite(at)) return null;
+  const time = `${p.hour}:${p.minute}`;
+  const days = dayNumber(at) - dayNumber(now);
+  const day = at < now ? "Prošao" : days === 0 ? "Danas" : days === 1 ? "Sutra" : days <= 6
+    ? WEEKDAY_SHORT[new Date(dayNumber(at) * 86_400_000).getUTCDay()] ?? ""
+    : `${p.day}. ${p.month}.`;
+  return { time, day };
+}
+
+/** DIZ-ZADACI-SREDINA: the day of the next deadline over its big clock: "Danas, 13. prosinca", "Sutra, …", else "Pon, 15. prosinca". */
+export function heroDay(iso: string, now: number): string {
+  const at = Date.parse(iso);
+  const p = shortParts(iso);
+  if (p === null || !Number.isFinite(at)) return "";
+  const days = dayNumber(at) - dayNumber(now);
+  const lead = days === 0 ? "Danas" : days === 1 ? "Sutra" : WEEKDAY_SHORT[new Date(dayNumber(at) * 86_400_000).getUTCDay()] ?? "";
+  return `${lead}, ${p.day}. ${MONTH_GEN[Number(p.month) - 1] ?? ""}`;
+}

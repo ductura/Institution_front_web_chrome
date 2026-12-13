@@ -30,9 +30,20 @@ export function alongText(placed: readonly PlacedThread[], bandOf: (nodeId: stri
   return seen.map((x) => x.p);
 }
 
-/** The paragraph's band on screen, read from the text root; null when it is not drawn. */
-export function bandIn(root: HTMLElement, nodeId: string): Band | null {
-  const el = [...root.querySelectorAll("[data-node-id]")].find((node) => node.getAttribute("data-node-id") === nodeId);
+/** Every drawn paragraph of the text root by its node id, read in one pass (not one query per paragraph). */
+export function elementsById(root: HTMLElement): ReadonlyMap<string, Element> {
+  const byId = new Map<string, Element>();
+  for (const el of root.querySelectorAll("[data-node-id]")) {
+    const id = el.getAttribute("data-node-id");
+    // The first one in document order wins, as the earlier search did.
+    if (id !== null && !byId.has(id)) byId.set(id, el);
+  }
+  return byId;
+}
+
+/** The paragraph's band on screen, read from the map of `elementsById`; null when it is not drawn. */
+export function bandIn(elements: ReadonlyMap<string, Element>, nodeId: string): Band | null {
+  const el = elements.get(nodeId);
   if (!el) return null;
   const r = el.getBoundingClientRect();
   return { top: r.top, bottom: r.bottom };
