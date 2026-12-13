@@ -185,7 +185,11 @@ test('ZLATNI PUT ustanova: izvješća ustanove i CSV izvješća o radovima, bez 
   await test.step('Završni i diplomski radovi: popis se čita s poslužitelja i prikazuje', async () => {
     await page.goto(app('/ustanova/zavrsni-radovi'));
     await expect(page.getByRole('heading', { name: thesisOverviewMessages.title, exact: true })).toBeVisible();
+    // Only the ready state counts: the heading is drawn while loading, and a failed read shows the alert.
+    await expect(page.getByText(thesisOverviewMessages.loading, { exact: true })).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByText(thesisOverviewMessages.unavailable, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('table', { name: thesisOverviewMessages.caption })
+      .or(page.getByText(thesisOverviewMessages.emptyAll, { exact: true })).first()).toBeVisible();
   });
 
   const report = await test.step('Izvješće o radovima kao zbroj po skupinama, s najmanjom skupinom 5', async () => {

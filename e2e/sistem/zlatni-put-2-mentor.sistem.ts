@@ -249,8 +249,10 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       await teacherPage.goto(`${workPath}/reprodukcija`);
       await expect(teacherPage).toHaveURL(`${workPath}/reprodukcija`);
       await expect(teacherPage.getByRole('heading', { name: n09Messages.title, exact: true })).toBeVisible();
-      await expect(teacherPage.getByRole('group', { name: n09Messages.controlsLabel, exact: true })
-        .or(teacherPage.getByText(n09Messages.empty, { exact: true })).first()).toBeVisible({ timeout: 30_000 });
+      // The controls sit in the replay window, which stays hidden until "popOpen" opens it.
+      await expect(teacherPage.getByText(n09Messages.loading, { exact: true })).toHaveCount(0, { timeout: 30_000 });
+      await teacherPage.getByRole('button', { name: n09Messages.popOpen }).click();
+      await expect(teacherPage.getByRole('group', { name: n09Messages.controlsLabel, exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(teacherPage.getByText(n09Messages.error, { exact: true })).toHaveCount(0);
       await expect(teacherPage.getByText(n09Messages.empty, { exact: true }), 'Predani rad ima promjene za prikaz').toHaveCount(0);
     });
