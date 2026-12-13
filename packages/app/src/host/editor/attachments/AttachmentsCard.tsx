@@ -17,6 +17,7 @@ import {
   type Attachment, type Draft, type DraftProblem, type FileProblem, type Kind,
 } from "./model";
 import { liveAttachmentsPort, type AttachmentsPort, type ListRead, type WriteRefusal } from "./port";
+import { useShown } from "./use-shown";
 
 export type CardProps = {
   readonly assignmentId: string;
@@ -42,7 +43,15 @@ const REFUSAL: Record<Exclude<WriteRefusal, "signedOut">, string> = {
 const problemText = (p: DraftProblem): string => p.field === "tooManyAuthors" ? t.errors.tooManyAuthors(p.count) : t.errors[p.field];
 const fileText = (p: FileProblem): string => t.errors[p];
 
-export function AttachmentsCard({ assignmentId, readOnly = false, port: given, onSignedOut, save }: CardProps) {
+/** The card in the editor: its list is read once it is first on screen (useShown). */
+export function AttachmentsCard(props: CardProps) {
+  const [ref, shown] = useShown<HTMLDivElement>();
+  return <div ref={ref} data-research-attachments={shown ? "shown" : "waiting"}>
+    {shown ? <CardBody {...props} /> : <Card title={t.title}><PageState kind="loading" label={t.loading} /></Card>}
+  </div>;
+}
+
+function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, save }: CardProps) {
   const port = useMemo(() => given ?? liveAttachmentsPort(), [given]);
   const signedOut = useCallback(() => (onSignedOut ?? (() => goToSignIn(`/student/radni-prostor/${encodeURIComponent(assignmentId)}`)))(), [onSignedOut, assignmentId]);
   const [read, setRead] = useState<ListRead | null>(null);

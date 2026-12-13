@@ -168,6 +168,26 @@ describe("Prilozi card", () => {
     expect(button(host, t.form.cancel)?.disabled).toBe(false);
   });
 
+  it("reads nothing while the card is off screen (hidden tab), and reads once it is shown", async () => {
+    let fire: ((entries: { isIntersecting: boolean }[]) => void) | null = null;
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(cb: (entries: { isIntersecting: boolean }[]) => void) { fire = cb; }
+      observe() {}
+      disconnect() {}
+    });
+    const { port, calls } = fakePort([ready(listing())]);
+    const host = await mount(port);
+    expect(calls.list).toBe(0);
+    expect(host.querySelector("[data-research-attachments]")?.getAttribute("data-research-attachments")).toBe("waiting");
+    await act(async () => { fire?.([{ isIntersecting: false }]); });
+    await settle();
+    expect(calls.list).toBe(0);
+    await act(async () => { fire?.([{ isIntersecting: true }]); });
+    await settle();
+    expect(calls.list).toBe(1);
+    expect(host.textContent).toContain("Izmišljeni skup podataka");
+  });
+
   it("only shows the package once a submission fixed it", async () => {
     const packaged = attachment({ description: { ...attachment().description, title: "U paketu" } });
     const { port } = fakePort([ready(listing({ state: "pending" }, [attachment(), packaged]))]);
