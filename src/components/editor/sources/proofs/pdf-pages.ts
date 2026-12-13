@@ -37,7 +37,7 @@ function mainThreadWorker() {
   ready = true;
 }
 
-type Viewport = { convertToViewportRectangle: (rect: number[]) => number[] };
+type Viewport = { convertToViewportPoint: (x: number, y: number) => number[] };
 
 /** Text runs in the pixels of the page rendered with `viewport`. */
 export function runsOf(items: readonly Item[], viewport: Viewport): TextRun[] {
@@ -46,7 +46,9 @@ export function runsOf(items: readonly Item[], viewport: Viewport): TextRun[] {
     if (typeof raw.str !== "string" || raw.str.trim() === "" || !raw.transform) continue;
     const e = raw.transform[4] ?? 0;
     const f = raw.transform[5] ?? 0;
-    const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = viewport.convertToViewportRectangle([e, f, e + (raw.width ?? 0), f + (raw.height || 10)]);
+    // pdf.js 6 dropped convertToViewportRectangle; the rectangle is its two opposite corners.
+    const [x1 = 0, y1 = 0] = viewport.convertToViewportPoint(e, f);
+    const [x2 = 0, y2 = 0] = viewport.convertToViewportPoint(e + (raw.width ?? 0), f + (raw.height || 10));
     runs.push({ str: raw.str, x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1) });
   }
   return runs;
@@ -55,16 +57,16 @@ export function runsOf(items: readonly Item[], viewport: Viewport): TextRun[] {
 /** Opens a PDF from its bytes; throws when pdf.js cannot read it. */
 export async function openPdf(bytes: ArrayBuffer): Promise<PdfPages> {
   mainThreadWorker();
-  const doc: PDFDocumentProxy = await getDocument({
+  const task = getDocument({
     data: new Uint8Array(bytes),
-    isEvalSupported: false,
     disableAutoFetch: true,
     disableStream: true,
     disableRange: true,
     useWorkerFetch: false,
     enableXfa: false,
     stopAtErrors: false,
-  }).promise;
+  });
+  const doc: PDFDocumentProxy = await task.promise;
   const clampPage = (n: number) => Math.min(doc.numPages, Math.max(1, Math.trunc(n)));
   return {
     count: doc.numPages,
@@ -87,6 +89,6 @@ export async function openPdf(bytes: ArrayBuffer): Promise<PdfPages> {
       page.cleanup();
       return runs;
     },
-    close: () => doc.destroy(),
+    close: () => task.destroy(),
   };
 }
