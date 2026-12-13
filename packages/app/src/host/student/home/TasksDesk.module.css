@@ -60,7 +60,8 @@
 .search { position: absolute; inset-block-start: 20px; inset-inline-end: 0; inline-size: 270px; }
 
 /* The bar: the views on our sliding switch (Daniel 13. 12.) on the left, the order on the right. */
-.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-block-end: 22px; min-inline-size: 0; }
+/* On a phone the order wraps under the views instead of pushing past the page's edge (WCAG 1.4.10). */
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-block-end: 22px; min-inline-size: 0; }
 /* Four views do not fit a phone: the switch scrolls sideways inside itself instead of widening the page. */
 .filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 
