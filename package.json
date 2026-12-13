@@ -23,7 +23,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "ci:local": "node scripts/ci-local.mjs",
     "dizajn:dokaz": "node scripts/dizajn-dokaz.cjs",
-    "tekst:lint": "node scripts/tekst-lint/cli.mjs",
+    "tekst:lint": "node scripts/tekst-lint/cli.mjs && node scripts/crta-lint/cli.mjs",
+    "crta:lint": "node scripts/crta-lint/cli.mjs",
     "lekta:sinkron": "node scripts/lekta-sinkron.mjs"
   },
   "devDependencies": {
