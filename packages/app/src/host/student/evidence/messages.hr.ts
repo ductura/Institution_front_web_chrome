@@ -58,4 +58,5 @@ export const exportCheckText = {
   notExport: "Ova datoteka nije izvoz evidencije Ducture.",
   unsupported: "Ovaj preglednik ne podržava potpise Ed25519, pa provjera ovdje nije moguća. Datoteku možete provjeriti u novijem pregledniku.",
   unreadable: "Datoteku nije moguće pročitati. Odaberite je ponovno.",
+  tooLarge: "Datoteka je veća od najvećeg izvoza evidencije, pa je preglednik ne čita. Odaberite preuzetu datoteku evidencija-rada.zip.",
 } as const;

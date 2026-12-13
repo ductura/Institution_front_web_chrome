@@ -11,6 +11,7 @@ import ExportFileCheck from "./ExportFileCheck";
 import ReceiptLogCheck from "./ReceiptLogCheck";
 import type { ExportCheck } from "./export-check";
 import type { Transport } from "./export-download";
+import { MAX_EXPORT_ZIP_BYTES } from "./export-zip";
 import { exportFixture } from "./export.fixture";
 import { sha256Hex } from "./log-crypto";
 import { evidenceExportText as t, exportCheckText as c } from "./messages.hr";
@@ -171,6 +172,21 @@ describe("ExportFileCheck", () => {
     const failing = mount(createElement(ExportFileCheck, { check: async (): Promise<ExportCheck> => { throw new Error("x"); } }));
     await pick(failing, new Uint8Array([1]));
     expect(checkResult(failing).textContent).toBe(c.unreadable);
+  });
+
+  it("refuses a file larger than any export by its size, without reading it", async () => {
+    const check = vi.fn(async (): Promise<ExportCheck> => ({ kind: "notExport" }));
+    const el = mount(createElement(ExportFileCheck, { check }));
+    const input = el.querySelector<HTMLInputElement>("input[type=file]")!;
+    const file = new File([new Uint8Array([1])], "evidencija-rada.zip", { type: "application/zip" });
+    Object.defineProperty(file, "size", { value: MAX_EXPORT_ZIP_BYTES + 1 });
+    const read = vi.spyOn(file, "arrayBuffer");
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await until(() => checkResult(el).getAttribute("data-kind") === "tooLarge");
+    expect(checkResult(el).textContent).toBe(c.tooLarge);
+    expect(read).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
   });
 
   it("is on the receipt page next to the receipt check (ReceiptLogCheck)", async () => {

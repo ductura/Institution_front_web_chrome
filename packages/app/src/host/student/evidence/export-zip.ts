@@ -60,7 +60,10 @@ export function readStoredZip(bytes: Uint8Array): Map<string, Uint8Array> | null
       if (offset + 30 > start || view.getUint32(offset, true) !== LOCAL) return null;
       const localName = view.getUint16(offset + 26, true);
       const localExtra = view.getUint16(offset + 28, true);
-      if (localName !== nameLength || view.getUint16(offset + 8, true) !== 0 || view.getUint32(offset + 14, true) !== crc
+      // The local header must say what the central directory says: the same flags (so no encryption or data
+      // descriptor hides there), stored, and the same CRC-32 and sizes.
+      if (localName !== nameLength || view.getUint16(offset + 6, true) !== flags || view.getUint16(offset + 8, true) !== 0
+        || view.getUint32(offset + 14, true) !== crc
         || view.getUint32(offset + 18, true) !== packed || view.getUint32(offset + 22, true) !== plain) return null;
       if (decoder.decode(bytes.subarray(offset + 30, offset + 30 + localName)) !== name) return null;
       const from = offset + 30 + localName + localExtra;

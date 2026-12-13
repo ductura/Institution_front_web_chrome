@@ -32,6 +32,17 @@ describe("readStoredZip", () => {
     expect(readStoredZip(encoder.encode("nije zip"))).toBeNull();
     expect(readStoredZip(zip)?.get("a.json")).toEqual(data);
   });
+
+  it("refuses local flags that differ from the central directory, even when the rest holds", async () => {
+    const { zip } = await exportFixture();
+    expect(new DataView(zip.buffer, zip.byteOffset).getUint16(6, true)).toBe(0x0800);
+    for (const flags of [0x0801, 0x0808, 0x0000]) {
+      const changed = zip.slice();
+      new DataView(changed.buffer).setUint16(6, flags, true);
+      expect(readStoredZip(changed)).toBeNull();
+      expect((await checkEvidenceExport(changed)).kind).toBe("notExport");
+    }
+  });
 });
 
 describe("checkEvidenceExport", () => {

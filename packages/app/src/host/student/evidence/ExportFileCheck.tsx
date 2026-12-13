@@ -7,6 +7,7 @@ import { Fingerprint, StepActions, StepSection, TextField } from "@ductura/ui";
 import { useRef, useState } from "react";
 
 import { checkEvidenceExport, type ExportCheck } from "./export-check";
+import { MAX_EXPORT_ZIP_BYTES } from "./export-zip";
 import { exportCheckText as t } from "./messages.hr";
 import styles from "./ReceiptLogCheck.module.css";
 
@@ -17,7 +18,7 @@ export type ExportFileCheckProps = {
   readonly id?: string;
 };
 
-type Shown = ExportCheck | { readonly kind: "unreadable" };
+type Shown = ExportCheck | { readonly kind: "unreadable" } | { readonly kind: "tooLarge" };
 
 /** The lines that say one result; a problem always ends with what the student can do. */
 export function exportCheckLines(result: Shown): readonly string[] {
@@ -27,6 +28,7 @@ export function exportCheckLines(result: Shown): readonly string[] {
     case "notExport": return [t.notExport];
     case "unsupported": return [t.unsupported];
     case "unreadable": return [t.unreadable];
+    case "tooLarge": return [t.tooLarge];
   }
 }
 
@@ -43,10 +45,15 @@ export default function ExportFileCheck({ check = realCheck, id = "evidence-expo
     setBusy(true);
     setResult(null);
     let answer: Shown;
-    try {
-      answer = await check(new Uint8Array(await file.arrayBuffer()));
-    } catch {
-      answer = { kind: "unreadable" };
+    // A file larger than any export is refused by its size, before the tab reads it into memory.
+    if (file.size > MAX_EXPORT_ZIP_BYTES) {
+      answer = { kind: "tooLarge" };
+    } else {
+      try {
+        answer = await check(new Uint8Array(await file.arrayBuffer()));
+      } catch {
+        answer = { kind: "unreadable" };
+      }
     }
     if (mine !== turn.current) return;
     setBusy(false);
