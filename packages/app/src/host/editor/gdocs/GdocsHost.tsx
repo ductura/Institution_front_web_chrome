@@ -9,7 +9,7 @@ import { Button, Dialog } from "@ductura/ui";
 
 import { cloudVersions, previewCloudVersion, isFileRef, type CloudVersion } from "../../../../../../src/client/cloud-import.ts";
 import { confirmImport, type ImportPreview } from "../../../../../../src/client/import.ts";
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useLocalEditor, useLocalSignedOut } from "../../../../../../src/components/editor/LocalDocument.tsx";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
 import { editorContent } from "../import/import-model";
@@ -42,6 +42,7 @@ const failureText = (kind: GdocsFailure["kind"] | "empty" | "expired" | "changed
 
 export function GdocsHost({ documentId, call, here }: Props) {
   const editor = useLocalEditor();
+  const signedOut = useLocalSignedOut();
   const [status, setStatus] = useState<GdocsStatus | null>(null);
   const [open, setOpen] = useState<Open>(null);
   const [consent, setConsent] = useState<string | null>(null);
@@ -62,7 +63,15 @@ export function GdocsHost({ documentId, call, here }: Props) {
     return () => { latest.current += 1; };
   }, [call, documentId]);
 
-  if (documentId === "" || status === null || status.kind !== "status" || !status.enabled) return null;
+  // The editor session ended (signed out, here or in another tab): drop every preview, answer and pending request,
+  // so no imported text stays on screen of a shared browser.
+  useEffect(() => {
+    if (!signedOut) return;
+    latest.current += 1;
+    setOpen(null); setConsent(null); setFileRef(""); setVersions(null); setPreview(null); setExported(null); setBusy(false); setMessage(""); setDone("");
+  }, [signedOut]);
+
+  if (signedOut || documentId === "" || status === null || status.kind !== "status" || !status.enabled) return null;
 
   const writable = !!editor && !editor.isDestroyed && editor.isEditable;
   const connected = status.connected;

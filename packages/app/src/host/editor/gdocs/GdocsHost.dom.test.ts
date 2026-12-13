@@ -4,8 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // WEB-GDOCS: the buttons and dialogs over a fake api and a fake editor. Invented ids and text.
-const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown> }));
-vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value }));
+const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown>, signedOut: false }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalSignedOut: () => editor.signedOut }));
 const insert = vi.hoisted(() => vi.fn(() => true));
 vi.mock("../import/insert-imported", () => ({ insertImported: insert }));
 
@@ -31,7 +31,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });
-beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); editor.value = { isDestroyed: false, isEditable: true }; insert.mockClear(); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); editor.value = { isDestroyed: false, isEditable: true }; editor.signedOut = false; insert.mockClear(); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
@@ -169,6 +169,39 @@ describe("GdocsHost", () => {
     await act(async () => { release(ok({ importId: I, eventId: "e1" })); });
     await settle();
     expect(insert).toHaveBeenCalledOnce();
+  });
+
+  it("clears an open preview, the buttons and a pending confirmation when the editor session ends", async () => {
+    let release!: (value: unknown) => void;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const answers: Record<string, unknown> = {
+      "gdocs.status.get": status(true, true),
+      "work.cloud-imports.versions.get": VERSIONS,
+      "work.cloud-imports.versions.post": PREVIEW,
+    };
+    const api = (async (id: string) => (id === "work.imports.confirm.post" ? pending : answers[id])) as never;
+    const render = () => act(() => root.render(h(GdocsHost, { documentId: D, call: api })));
+    render();
+    await settle();
+    await click("Uvezi iz Google Docsa");
+    await type(REF);
+    await click("Prikaži verzije");
+    await click("Pregledaj");
+    expect(document.body.textContent).toContain("Izmišljeni tekst iz Googlea.");
+    await act(async () => button("Potvrdi uvoz")!.click());
+    editor.signedOut = true;
+    render();
+    await settle();
+    expect(document.body.textContent).not.toContain("Izmišljeni tekst iz Googlea.");
+    expect(all()).toHaveLength(0);
+    await act(async () => { release(ok({ importId: I, eventId: "e1" })); });
+    await settle();
+    expect(insert).not.toHaveBeenCalled();
+    editor.signedOut = false;
+    render();
+    await settle();
+    expect(document.body.textContent).not.toContain("Izmišljeni tekst iz Googlea.");
+    expect(button("Potvrdi uvoz")).toBeUndefined();
   });
 
   it("refuses a malformed document reference without a request", async () => {
