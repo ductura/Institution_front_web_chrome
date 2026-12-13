@@ -11,7 +11,7 @@ export const EDGE_DOWNLOADS = "/preuzimanja";
 export const EDGE_DOWNLOADS_WINDOWS = `${EDGE_DOWNLOADS}#windows`;
 export const EDGE_DOWNLOADS_MACOS = `${EDGE_DOWNLOADS}#macos`;
 
-/** The footer links, in order: help, contact, terms, privacy, accessibility, status. */
+/** The footer links, in order: help, contact, terms, privacy, accessibility, status, imprint. */
 export const EDGE_FOOTER = {
   help: "/pomoc",
   contact: "/kontakt",
@@ -19,6 +19,7 @@ export const EDGE_FOOTER = {
   privacy: "/privatnost",
   accessibility: "/pristupacnost",
   status: "/stanje",
+  imprint: "/impresum",
 } as const;
 
 /**
