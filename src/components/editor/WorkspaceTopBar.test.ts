@@ -146,6 +146,18 @@ describe("the one top bar", () => {
     expect(html).not.toContain("data-save-dot=");
   });
 
+  it("puts the count on the Provjera tab, the send icon on Predaj rad and the short save word with the whole one as its name (STUD-3)", () => {
+    const html = renderToStaticMarkup(
+      createElement(TopBarCenterSlot.Provider, { value: createElement("div", null) },
+        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "x", online: true, theme: "light", onTheme: () => {}, before: 2, saved: { text: "Spremljeno na uređaju", dot: "ok" } })),
+    );
+    expect(html).toMatch(/Provjera<b[^>]*>2<\/b>/);
+    expect(html).not.toContain("data-count=");
+    expect(html).toMatch(/<a[^>]*aria-label="Predaj rad: [^"]*"[^>]*><svg/);
+    expect(html).toContain('aria-label="Spremljeno na uređaju"');
+    expect(html).toContain('aria-hidden="true">Spremljeno</span>');
+  });
+
   it("says the whole deadline, and says it once it is near or past", () => {
     expect(one(Date.parse("2027-01-01T10:00:00Z"))).toContain('data-due="later"');
     expect(one(Date.parse("2027-01-01T10:00:00Z"))).toContain("Rok <b");

@@ -78,6 +78,7 @@ const ICONS = {
   check: <><path d="M6 4.500h8M6 8h8M6 11.500h8" /><path d="M2 4.500l.8.8 1.500-1.600M2 8l.8.8L4.300 7.200M2 11.500l.8.8 1.500-1.600" /></>,
   cloud: <><path d="M4.500 12.500a3 3 0 0 1-.4-5.900A4 4 0 0 1 12 6.500a3 3 0 0 1-.5 6z" /><path d="M6 9.200l1.300 1.300L10 7.800" /></>,
   eye: <><path d="M1.500 8S4 3.500 8 3.500 14.500 8 14.500 8 12 12.500 8 12.500 1.500 8 1.500 8z" /><circle cx="8" cy="8" r="2" /></>,
+  send: <><path d="M14 2L7.2 8.8" /><path d="M14 2l-4.4 12-2.400-5.200L2 6.400z" /></>,
   moon: <path d="M13 9.6A5.25 5.25 0 0 1 6.4 3a5.25 5.25 0 1 0 6.6 6.6Z" />,
 } as const;
 
@@ -158,20 +159,25 @@ export function WorkspaceTopBarView({
         <nav className={styles.tabs} aria-label={MODES.label}>
           <button type="button" className={`${styles.tab} ${styles.tabOn}`} aria-current="page"><Icon name="pen" />{MODES.write}</button>
           <button type="button" className={styles.tab} disabled title={MODES.readSoon}><Icon name="book" />{MODES.read}</button>
-          <button type="button" className={styles.tab} onClick={() => requestPanel("review")}><Icon name="check" />{MODES.check}</button>
+          {/* Package: the count of what is left before the submission sits on this tab, not on the gold button. */}
+          <button type="button" className={styles.tab} onClick={() => requestPanel("review")}
+            aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
+            <Icon name="check" />{MODES.check}
+            {before !== null && before > 0 ? <b className={styles.tabCount} aria-hidden="true">{before}</b> : null}
+          </button>
         </nav>
         <div className={styles.group}>
           {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
-            {saved === null ? null : <span className={styles.savedChip} data-save={saved.dot} title={saved.text}><Icon name="cloud" />{saved.text}</span>}
+            {saved === null ? null : <span className={styles.savedChip} data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
             <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher}
               onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
-            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} name={MODES.submit} />
+            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} name={MODES.submit} onTab />
             {end}
           </span>
         </div>
@@ -219,10 +225,12 @@ export function WorkspaceTopBarView({
  * the reason beside it, never a link that fails. Nothing on a read only work.
  */
 export function WorkSubmitEntryView({
-  assignmentId, base = "", readOnly = false, inert = false, online, before = null, name,
-}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null; name?: string }) {
-  const count = before !== null && before > 0 ? before : null;
-  const things = count === null ? null : beforeCountText(count);
+  assignmentId, base = "", readOnly = false, inert = false, online, before = null, name, onTab = false,
+}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null; name?: string; onTab?: boolean }) {
+  // STUD-3: in the one bar the count sits on the Provjera tab and the button carries the send icon; the name still says it.
+  const things = before !== null && before > 0 ? beforeCountText(before) : null;
+  const count = onTab || before === null || before <= 0 ? null : before;
+  const sendIcon = onTab ? <Icon name="send" /> : null;
   // PR-1 (G-1): the whole name on wide screens, "Predaja" up to 640 px; the name read aloud is always the whole one.
   // When the whole name starts with the short one, "Predaja" is always shown and only the rest is dropped on narrow
   // screens, so the visible text is always a part of the name (axe label-content-name-mismatch).
@@ -232,12 +240,13 @@ export function WorkSubmitEntryView({
   const label = whole.startsWith(short)
     ? <span><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
     : <><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></>;
+  const body = <>{sendIcon}{label}</>;
   if (readOnly) return null;
-  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole}>{label}</button>;
+  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole}>{body}</button>;
   if (!online) {
     return (
       <span className={styles.submit}>
-        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled aria-label={whole} aria-describedby={OFFLINE_NOTE}>{label}</button>
+        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled aria-label={whole} aria-describedby={OFFLINE_NOTE}>{body}</button>
         <span id={OFFLINE_NOTE} className={styles.note}>{t.workspace.submitOffline}</span>
       </span>
     );
@@ -248,7 +257,7 @@ export function WorkSubmitEntryView({
       <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`)}
         onClick={openSubmitDialog}
         aria-label={things === null ? whole : `${whole}: ${things}`}>
-        {label}
+        {body}
         {count === null ? null : <>{" "}<b className={styles.count} aria-hidden="true">{count}</b><b className={styles.countN} aria-hidden="true" data-count={count} /></>}
       </a>
       {things === null ? null : <span className={styles.note} aria-hidden="true">{things}</span>}
