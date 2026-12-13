@@ -249,7 +249,7 @@ describe("RevisionPanel: an answer that lands after the session ended (Codex c.4
 const fields = () => all(body, "textarea").map((n) => propsOf(n) as unknown as { value: string; readOnly?: boolean });
 const button = (label: string) => all(body, "button").find((b) => b.textContent === label);
 
-describe("RevisionPanel: live requests", () => {
+describe("RevisionPanel: live requests", SESSION_RETRY, () => {
   it("shows a new request on an open panel and pauses polling while an explanation is being typed", async () => {
     vi.useFakeTimers();
     await answer({ kind: "ok", requests: [] });
