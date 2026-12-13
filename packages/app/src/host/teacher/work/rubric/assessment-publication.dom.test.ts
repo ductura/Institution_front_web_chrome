@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+// NF-N-OBRAZ-WEB: the publication card inside the marks card. Invented work and rubric only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { RubricMarks } from "./RubricMarks";
+import type { Call } from "./port";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+
+const LEVELS = [0, 1, 2].map((i) => ({ label: `Razina ${i + 1}`, descriptor: "" }));
+const ok = (body: unknown) => ({ ok: true, status: 200, body });
+const PUBLISHED_AT = "2026-12-13T10:00:00.000Z";
+const client = (over: Record<string, (input: { body?: unknown }) => unknown> = {}) => {
+  const table: Record<string, (input: { body?: unknown }) => unknown> = {
+    "teacher.work.get": () => ok({ documentId: "d1", assignmentId: "a1" }),
+    "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "k1", title: "Struktura", levels: LEVELS }, { id: "k2", title: "Argument", levels: LEVELS }] }),
+    "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "k1", level: 2, note: "SAMO-ZA-MENE" }, { criterionId: "k2", level: 0, note: null }] }),
+    "teacher.assessment-publication.post": ({ body }) => ok({ id: "p1", replaces: null, publishedAt: PUBLISHED_AT, ...(body as object) }),
+    ...over,
+  };
+  return vi.fn(async (id: string, input: { body?: unknown }) => table[id]!(input)) as unknown as Call & ReturnType<typeof vi.fn>;
+};
+
+describe("AssessmentPublication", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
+  const settle = async () => { for (let i = 0; i < 8; i += 1) await act(async () => { await Promise.resolve(); }); };
+  const mount = async (call: Call) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(RubricMarks, { documentId: "d1", call })));
+    await settle();
+    return host;
+  };
+  const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
+  const tick = (label: string) => [...document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].find((i) => i.closest("label")?.textContent === label)!;
+  const type = async (el: HTMLTextAreaElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const textArea = () => [...document.querySelectorAll("label")].find((l) => l.textContent?.startsWith("Obrazloženje za studenta"))!.parentElement!.querySelector("textarea")!;
+
+  it("keeps the private note apart, asks for confirmation and shows 'Objavljeno' only after the server answers", async () => {
+    const call = client();
+    const host = await mount(call);
+    expect(host.textContent).toContain("student je ne vidi");
+    expect(button("Objavi")!.disabled).toBe(true);
+    await act(async () => { tick("Struktura: Razina 3").click(); });
+    await type(textArea(), "Jasan argument.");
+    await act(async () => { button("Objavi")!.click(); });
+    expect(call.mock.calls.some((c) => c[0] === "teacher.assessment-publication.post")).toBe(false);
+    expect(document.querySelector("[data-testid=objava-razine]")!.textContent).toBe("Struktura: Razina 3");
+    expect(document.querySelector("[data-testid=objava-tekst]")!.textContent).toBe("Jasan argument.");
+    expect(host.textContent).not.toContain("Objavljeno");
+    await act(async () => { button("Objavi studentu")!.click(); });
+    await settle();
+    const post = call.mock.calls.find((c) => c[0] === "teacher.assessment-publication.post")!;
+    expect(post[1]).toMatchObject({ params: { documentId: "d1" }, body: { rubricVersion: 1, selectedLevels: [{ criterionId: "k1", level: 2 }], feedback: "Jasan argument." } });
+    expect(JSON.stringify(post[1])).not.toContain("SAMO-ZA-MENE");
+    expect(host.querySelector("[data-testid=objava-stanje]")!.textContent).toMatch(/^Objavljeno 13\.\s*12\.\s*2026/);
+    expect(button("Objavi ispravak")).toBeDefined();
+    expect(host.textContent).toContain("nova objava");
+  });
+
+  it("does not claim a publication when the server fails or answers something else", async () => {
+    const host = await mount(client({ "teacher.assessment-publication.post": () => ({ ok: false, status: 503, code: "unavailable" }) }));
+    await act(async () => { tick("Argument: Razina 1").click(); });
+    await act(async () => { button("Objavi")!.click(); });
+    await act(async () => { button("Objavi studentu")!.click(); });
+    await settle();
+    expect(host.querySelector("[data-testid=objava-stanje]")).toBeNull();
+    expect(host.querySelector("[role=alert]")?.textContent).toContain("nije potvrđena");
+  });
+
+  it("a text over the limit is refused with a message and nothing is sent", async () => {
+    const host = await mount(client());
+    await type(textArea(), "a".repeat(2001));
+    expect(host.textContent).toContain("najviše 2000 znakova");
+    expect(button("Objavi")!.disabled).toBe(true);
+  });
+});
