@@ -1,0 +1,187 @@
+"use client";
+
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Button, Card, DataTable, Dialog, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
+
+import { createApi, goToSignIn } from "@/client/api";
+import { appHref } from "../../../../../../src/components/shell/nav";
+import { useHost } from "../../context";
+import { LoadAlert } from "../../states/States";
+import styles from "./AddinWordPage.module.css";
+import { addinWordText as t } from "./messages.hr";
+import { addinWordPath, charactersOf, groupCode, kindOf, sourceOf, stateLine, timeOf } from "./model";
+import { endLink, newCode, readLink, readRecord, type AddinRecord, type LinkView, type Read, type RecordText } from "./read";
+
+type Api = ReturnType<typeof createApi>;
+const defaultCall = (): Api => createApi();
+/** While a code is shown, the link is read again this often, so pairing in Word shows here without a reload. */
+export const WATCH_MS = 5_000;
+
+type Shown = { readonly code: string; readonly until: string };
+type Opened = { readonly recordId: string; readonly receivedAt: string; readonly read: Read<RecordText> | null };
+
+/**
+ * Student: "Poveži dokument iz Worda" (PROC-DODATAK-WORD, over student.addin-link.* and student.addin-record.get,
+ * addin-link-v1). The code that links one Word document to this assignment (shown once, from the server's answer
+ * only), the state of the link, ending it after a confirmation, and everything the add-in sent, each snapshot with
+ * its text. All of it is marked as text written outside Ductura (C-45). `call` is for tests.
+ */
+export default function AddinWordPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
+  const { base } = useHost();
+  const here = appHref(base, addinWordPath(assignmentId));
+  const [view, setView] = useState<Read<LinkView> | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
+  const [busy, setBusy] = useState<"code" | "end" | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [opened, setOpened] = useState<Opened | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void readLink(call(), assignmentId).then((result) => {
+      if (!live) return;
+      if (result.kind === "signedOut") { goToSignIn(here); return; }
+      setView(result);
+      // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
+      if (result.kind === "ok" && result.value.link?.state !== "pending") setShown(null);
+    });
+    return () => { live = false; };
+    // `call` and `here` are stable per visit; the attempt is what asks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt, assignmentId]);
+
+  useEffect(() => {
+    if (shown === null) return undefined;
+    const id = setInterval(() => setAttempt((n) => n + 1), WATCH_MS);
+    return () => clearInterval(id);
+  }, [shown]);
+
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(() => { setView(null); setAttempt((n) => n + 1); }, []);
+
+  async function askCode() {
+    if (busy !== null) return;
+    setNote(null);
+    setBusy("code");
+    const outcome = await newCode(call(), assignmentId);
+    setBusy(null);
+    if (outcome.kind === "signedOut") { goToSignIn(here); return; }
+    if (outcome.kind === "ok") setShown({ code: outcome.code, until: outcome.link.codeExpiresAt });
+    else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
+    reload();
+  }
+
+  async function end() {
+    if (busy !== null) return;
+    setNote(null);
+    setBusy("end");
+    const outcome = await endLink(call(), assignmentId);
+    setBusy(null);
+    setConfirming(false);
+    if (outcome.kind === "signedOut") { goToSignIn(here); return; }
+    setShown(null);
+    setNote(outcome.kind === "ok" ? { tone: "status", text: t.ended } : { tone: "alert", text: outcome.kind === "notFound" ? t.gone : t.endFailed });
+    reload();
+  }
+
+  async function toggleText(record: AddinRecord) {
+    if (opened?.recordId === record.recordId) { setOpened(null); return; }
+    setOpened({ recordId: record.recordId, receivedAt: record.receivedAt, read: null });
+    const read = await readRecord(call(), assignmentId, record.recordId);
+    if (read.kind === "signedOut") { goToSignIn(here); return; }
+    setOpened((now) => (now?.recordId === record.recordId ? { ...now, read } : now));
+  }
+
+  const frame = (children: ReactNode) => (
+    <section className="page" data-role="student">
+      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PageFrame>
+    </section>
+  );
+
+  if (view === null || view.kind === "signedOut") return frame(<RouteLoading label={t.loading} />);
+  if (view.kind === "notFound") return frame(<Card level={2} title={t.stateTitle}><LoadAlert body={t.gone} /></Card>);
+  if (view.kind === "unavailable") {
+    return frame(<Card level={2} title={t.stateTitle}><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} /></Card>);
+  }
+
+  const { link, records, recordCount } = view.value;
+  const paired = link?.state === "paired";
+  const columns: readonly DataTableColumn<AddinRecord>[] = [
+    { id: "time", header: t.colTime, rowHeader: true, cell: (r) => <time dateTime={r.receivedAt}>{timeOf(r.receivedAt)}</time> },
+    { id: "kind", header: t.colKind, cell: (r) => kindOf(r) },
+    { id: "length", header: t.colLength, numeric: true, cell: (r) => charactersOf(r.characters) },
+    { id: "source", header: t.colSource, cell: (r) => sourceOf(r.source) },
+    {
+      id: "text", header: t.showText, cell: (r) => r.kind !== "snapshot" ? null : (
+        <Button tone="ghost" size="small" aria-expanded={opened?.recordId === r.recordId}
+          aria-label={opened?.recordId === r.recordId ? t.hideText : t.showTextAria.replace("{when}", timeOf(r.receivedAt))}
+          onClick={() => void toggleText(r)}>
+          {opened?.recordId === r.recordId ? t.hideText : t.showText}
+        </Button>
+      ),
+    },
+  ];
+
+  return frame(
+    <>
+      {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
+      <Card level={2} title={t.stateTitle}>
+        <p data-testid="addin-state">{stateLine(link)}</p>
+        {shown !== null && link?.state === "pending" && (
+          <Notice>
+            <strong>{t.codeTitle}: </strong>
+            <span data-testid="addin-code" aria-label={t.codeAria.replace("{code}", shown.code.split("").join(" "))}>{groupCode(shown.code)}</span>
+            <br />{t.codeUntil.replace("{when}", timeOf(shown.until))}
+            <br />{t.codeSteps}
+          </Notice>
+        )}
+        {!paired && (
+          <p>
+            <Button busy={busy === "code"} disabled={busy !== null} onClick={() => void askCode()}>
+              {busy === "code" ? t.creating : link === null ? t.newCode : t.newCodeAgain}
+            </Button>
+          </p>
+        )}
+        {paired && (
+          <p><Button tone="danger" busy={busy === "end"} disabled={busy !== null} onClick={() => setConfirming(true)}>{busy === "end" ? t.ending : t.end}</Button></p>
+        )}
+      </Card>
+      <Card level={2} title={t.whatTitle}>
+        <ul>
+          <li>{t.whatSent}</li>
+          <li>{t.whatNever}</li>
+          <li>{t.whatMarked}</li>
+          <li>{t.whatYours}</li>
+        </ul>
+      </Card>
+      <Card level={2} title={t.recordsTitle}>
+        <DataTable caption={t.recordsTitle} columns={columns} rows={records} rowKey={(r) => r.recordId} empty={t.recordsEmpty} />
+        {recordCount > records.length && <p>{t.recordsMore.replace("{shown}", String(records.length)).replace("{all}", String(recordCount))}</p>}
+        {opened !== null && (
+          <section aria-label={t.textLabel.replace("{when}", timeOf(opened.receivedAt))} data-testid="addin-text">
+            {opened.read === null ? <p role="status">{t.textLoading}</p>
+              : opened.read.kind === "notFound" ? <LoadAlert body={t.textGone} />
+              : opened.read.kind !== "ok" ? <LoadAlert body={t.textFailed} />
+              : opened.read.value.text === null || opened.read.value.text === "" ? <p>{t.textEmpty}</p>
+              : <p className={styles.text}>{opened.read.value.text}</p>}
+          </section>
+        )}
+      </Card>
+      <Dialog
+        open={confirming}
+        title={t.confirmEnd.title}
+        onClose={() => setConfirming(false)}
+        dismissible={busy === null}
+        actions={(
+          <>
+            <Button tone="quiet" disabled={busy !== null} onClick={() => setConfirming(false)}>{t.confirmEnd.no}</Button>
+            <Button tone="danger" busy={busy === "end"} onClick={() => void end()}>{t.confirmEnd.yes}</Button>
+          </>
+        )}
+      >
+        <p>{t.confirmEnd.body}</p>
+      </Dialog>
+    </>,
+  );
+}

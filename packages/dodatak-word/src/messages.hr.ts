@@ -14,7 +14,7 @@ export const dodatakWordHr = {
   tooLong: "Tekst je predug za snimku (više od milijun znakova). Ništa nije poslano ni skraćeno.",
   unsendable: "Tekst sadrži znak koji se ne može poslati. Ništa nije poslano ni skraćeno.",
   refused: "Ductura nije primila zadnju snimku. Ništa nije skraćeno; nova snimka šalje se nakon sljedeće promjene teksta.",
-  unsaved: "Dokument još nije spremljen: veza traje dok je ova ploča otvorena.",
+  unsaved: "Ovaj dokument još nije pohranjen kao datoteka: veza traje dok je ova ploča otvorena.",
   pairTitle: "Poveži ovaj dokument s radom",
   pairLead: "U Ducturi otvorite zadatak, odaberite „Poveži dokument iz Worda” i ovdje upišite kod koji vam Ductura pokaže.",
   codeLabel: "Kod iz Ducture",

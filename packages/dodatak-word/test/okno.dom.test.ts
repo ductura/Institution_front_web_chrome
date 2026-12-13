@@ -6,6 +6,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { findForbiddenTerms } from "../../../scripts/forbidden-terms/terms.ts";
 import { dodatakWordEn as en } from "../src/messages.en";
 import { dodatakWordHr as t } from "../src/messages.hr";
 import { charactersOf, Okno } from "../src/Okno";
@@ -149,5 +150,12 @@ describe("the texts", () => {
   it("have the same keys and placeholders in Croatian and English", () => {
     expect(Object.keys(en).sort()).toEqual(Object.keys(t).sort());
     for (const key of Object.keys(t) as (keyof typeof t)[]) expect({ key, n: en[key].includes("{n}") }).toEqual({ key, n: t[key].includes("{n}") });
+  });
+
+  it("hold no forbidden term in either language (messages.en.ts is outside the repository scan's globs)", () => {
+    // The check itself finds a term (else it would pass on anything).
+    expect(findForbiddenTerms("Your work is saved", "en")).not.toEqual([]);
+    for (const [key, text] of Object.entries(t)) expect({ key, found: findForbiddenTerms(text, "hr").map((f) => f.entry) }).toEqual({ key, found: [] });
+    for (const [key, text] of Object.entries(en)) expect({ key, found: findForbiddenTerms(text, "en").map((f) => f.entry) }).toEqual({ key, found: [] });
   });
 });

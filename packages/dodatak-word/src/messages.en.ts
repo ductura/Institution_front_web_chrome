@@ -12,7 +12,7 @@ export const dodatakWordEn: DodatakWordText = {
   tooLong: "The text is too long for a snapshot (over a million characters). Nothing was sent or shortened.",
   unsendable: "The text holds a character that cannot be sent. Nothing was sent or shortened.",
   refused: "Ductura did not accept the last snapshot. Nothing was shortened; a new snapshot is sent after the next change of the text.",
-  unsaved: "The document has not been saved yet: the link lasts while this pane is open.",
+  unsaved: "This document is not stored as a file yet: the link lasts while this pane is open.",
   pairTitle: "Link this document to your work",
   pairLead: "In Ductura, open the assignment, choose “Link a document from Word” and type here the code Ductura shows you.",
   codeLabel: "Code from Ductura",

@@ -48,6 +48,7 @@ export const SCREENS: readonly Screen[] = [
   { name: "student: upis u kolegij", path: `/student/upis-u-kolegij/${COURSE_ID}`, role: "student" },
   { name: "student: zadatak", path: `/student/zadatak/${A}`, role: "student" },
   { name: "student: moj tim", path: `/student/zadatak/${A}/moj-tim`, role: "student" },
+  { name: "student: dokument iz Worda", path: `/student/zadatak/${A}/dokument-iz-worda`, role: "student" },
   { name: "student: rad", path: `/student/radni-prostor/${A}`, role: "student" },
   { name: "student: predaja, izjava", path: `/student/radni-prostor/${A}/predaja`, role: "student" },
   { name: "student: predaja, izjava o radu", path: `/student/radni-prostor/${A}/predaja/izjava`, role: "student" },

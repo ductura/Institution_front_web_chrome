@@ -56,6 +56,17 @@ export type OfficeStart =
 
 const READY_WAIT_MS = 10_000;
 
+/**
+ * Microsoft's hosted Office.js (version 1), the only way Office supports loading it for an add-in. The pane page
+ * loads it with the page's nonce; Office.js then talks to Word itself.
+ */
+export const OFFICE_JS = "https://appsforoffice.microsoft.com/lib/1/hosted/office.js";
+
+/** The nonce of a page policy (src/middleware.ts sets it on the request), or undefined without one. */
+export function nonceOf(policy: string | null): string | undefined {
+  return /'nonce-([A-Za-z0-9+/]{22}==)'/.exec(policy ?? "")?.[1];
+}
+
 export function languageOf(display: string | undefined): "hr" | "en" {
   return typeof display === "string" && display.toLowerCase().startsWith("hr") ? "hr" : "en";
 }
