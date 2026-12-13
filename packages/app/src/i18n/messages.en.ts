@@ -96,6 +96,7 @@ export const pageLabelsEn = {
   systemHealth: "System state",
   infrastructure: "Infrastructure",
   systemEvents: "System events",
+  operatorLog: "Operator action log",
   securityKey: "Security key",
   liveSessions: "Live sessions",
   operatorTools: "Diagnostic and repair tools",
