@@ -77,12 +77,15 @@
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] { gap: 8px; color: var(--spot); font-size: 13.4px; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="quote"] {
-  display: block; margin: 12px 0 10px; padding: 0; border: 0; color: var(--ink-2); font: italic 400 16px/1.36 var(--ff-manuscript);
+  display: block; margin: 12px 0 10px; padding: 0; border: 0; background: none; border-radius: 0; color: var(--ink-2); font: italic 400 16px/1.36 var(--ff-manuscript);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="body"] { color: var(--ink); font: 440 15.2px/1.51 var(--ff-ui); white-space: pre-wrap; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="actions"] {
-  display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 12px; padding-block-start: 7px; border-block-start: 1px solid var(--rule-2);
+  display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 12px; padding: 7px 0 0; border: 0; border-block-start: 1px solid var(--rule-2);
+  border-radius: 0; background: none; box-shadow: none;
 }
+.mentor-tab__chrome { display: none; }
+.mentor-tab[data-more] .mentor-tab__chrome { display: flex; justify-content: flex-end; margin: -6px 0 8px; }
 /* Doubled attribute: prototype-look.css sets every panel button to 28 px with a hairline at a higher specificity. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button { min-block-size: 30px; block-size: auto; padding: 4px 1px; border: 0; background: none; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button:hover { background: none; color: var(--accent); }
@@ -91,8 +94,8 @@
 /* The package's number badge (`.num`), counted by CSS so the card's markup stays as it is; hidden cards are not counted. */
 .mentor-tab__threads ul[class*="list"] { counter-reset: thread; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"]::before {
-  counter-increment: thread; content: counter(thread); display: inline-grid; place-items: center; min-inline-size: 24px; block-size: 24px; padding-inline: 4px;
-  border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 600 12.5px var(--ff-ui);
+  counter-increment: thread; content: counter(thread); display: inline-grid; place-items: center; flex: none; inline-size: 20px; block-size: 20px; padding: 0;
+  border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 600 11.5px/1 var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] { display: flex; align-items: center; flex-wrap: wrap; position: relative; }
 
@@ -153,7 +156,9 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab.mentor-tab .mentor-tab__head h3 { flex: 1; margin: 0; font: 500 22px/1.2 var(--ff-manuscript, Georgia, serif); text-transform: none; letter-spacing: 0; color: var(--ink); }
 /* Round 4: the "⋯" of the Comments card's own parts sits at the right end of the filter row; the plan row has a clipboard icon. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters .mentor-tab__dots { margin-inline-start: auto; align-self: center; margin-block-end: 3px; }
-:root[data-editor-look] [data-panel-scroll] [data-panel-content] > h2[data-panel-title][hidden] { display: none; }
+/* Every width and every layout, the phone sheet included: the group's own heading replaces the panel title, and the "b" layout's title bar. */
+[data-panel-content] > h2[data-panel-title][hidden] { display: none !important; }
+[data-context-heading]:has(+ [data-panel-content][data-own-heading]) > b { display: none; }
 .mentor-tab__clip { flex: none; color: var(--accent); }
 /* Odgovori and Doradi stand side by side without a frame; the jump row only shows in the card's "⋯" menu. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-jump-row] { display: none; }

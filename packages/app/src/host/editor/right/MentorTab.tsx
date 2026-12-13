@@ -18,7 +18,7 @@ const m = editorPanelLayoutsHr.mentorTab;
  * are the Comments card's (comments/CommentsPanel), which keeps every function; only the view is filtered here
  * (data-show on the root, data-resolved on a card) and the foot calls the card's own step and ask requests.
  */
-export function MentorTab({ children, onOpenPlan }: { children: ReactNode; onOpenPlan: () => void }) {
+export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNode; onOpenPlan: () => void; chrome?: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
   const [more, setMore] = useState(false);
@@ -100,6 +100,7 @@ export function MentorTab({ children, onOpenPlan }: { children: ReactNode; onOpe
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
       </button>
     </div>
+    {chrome ? <div className="mentor-tab__chrome">{chrome}</div> : null}
     <div className="mentor-tab__threads" onClick={onThreadClick}>{children}</div>
     <div className="mentor-tab__foot">
       <button type="button" className="mentor-tab__step" aria-label={m.prev} onClick={() => requestCommentStep(-1)}>

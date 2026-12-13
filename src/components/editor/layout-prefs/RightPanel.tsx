@@ -137,18 +137,20 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const view = (group: PanelGroup) => <PanelView title={label(group)}>{content(group)}</PanelView>;
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>
     <div className={styles.rightScroll} data-panel-scroll="">
-    <div className={styles.rightSettings}>{settings}</div>
+    {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); it stands in the Mentor tab's "⋯" menu. */}
+    {layout !== "a" && <div className={styles.rightSettings}>{settings}</div>}
     {layout === "a" && <div className="panel-tabs right-tabs" data-right-tabs="">
       <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
-          tabIndex={id === openTab ? 0 : -1} className="right-tabs__tab" data-group={id} onClick={() => chooseTab(id)}>
+          tabIndex={id === openTab ? 0 : -1} className="right-tabs__tab" data-group={id} onClick={() => chooseTab(id)}
+          aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined}>
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[id]} /></svg>
-          <span>{t.groups[id]}{badge(id)}</span>
+          <span>{t.groups[id]}</span>
         </button>)}
       </div>
       {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
       {tabOrder.map((id) => <div key={id} role="tabpanel" id={`right-panel-${id}`} aria-labelledby={`right-tab-${id}`} className="panel-tabs__panel right-tabs__panel" hidden={id !== openTab}>
-        {id === "comments" ? <MentorTab onOpenPlan={() => chooseTab(tabOrder.includes("work") ? "work" : id)}>{content(id)}</MentorTab> : content(id)}
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={() => chooseTab(tabOrder.includes("work") ? "work" : id)}>{content(id)}</MentorTab> : content(id)}
       </div>)}
     </div>}
     {layout === "b" && <>

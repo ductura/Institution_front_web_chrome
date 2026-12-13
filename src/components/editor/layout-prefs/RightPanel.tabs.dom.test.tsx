@@ -63,6 +63,16 @@ describe("RightPanel tabs (STUD-4)", () => {
     expect(host.querySelector(".mentor-tab__foot")!.textContent).toContain("2 teme");
   });
 
+  it("keeps the settings button in the Mentor tab's menu, not at the end of the tabs, and the open count only in the tab's name", () => {
+    root = createRoot(host);
+    act(() => root!.render(<RightPanel layout="a" drawer={false} settings={<button type="button">Postavke panela</button>} selection={null as never} onSelect={() => undefined}
+      groups={["sources", "comments"]} sections={{ comments: cards, sources: <p>Izvori</p> }} />));
+    expect(host.querySelector(".mentor-tab__chrome button")?.textContent).toBe("Postavke panela");
+    const mentor = tabs()[0]!;
+    expect(mentor.querySelector(".panel-tabs__count")).toBeNull();
+    expect(mentor.textContent).toBe("Mentor");
+  });
+
   it("drops the generic panel title when the group has its own heading and keeps the region's name", async () => {
     const view = (review: ReactNode) => {
       root = createRoot(host);
