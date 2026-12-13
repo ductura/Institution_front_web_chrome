@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HostContext, type HostValue } from "../../context";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { forgetTeamReads } from "../teaching-team/team-read";
-import { AssignmentCards, CourseListCards } from "./AssignmentCards";
+import { AssignmentCards, CourseListCards, courseViews } from "./AssignmentCards";
 import { assignmentCardMessages as t } from "./messages.hr";
 
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -250,12 +250,50 @@ describe("N-01 compact course list", () => {
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE] })));
     });
-    expect(host.querySelector("h2")?.textContent).toBe("Izmišljeni kolegij");
+    // DIZ-MIRNO-KOLEGIJI: calm rows in a named list; one course shows no views.
+    expect(host.querySelector(`ul[aria-label="${t.title}"] li`)?.textContent).toContain("Izmišljeni kolegij");
+    expect(host.querySelector(`[aria-label="${t.viewsLabel}"]`)).toBeNull();
     expect(host.textContent).toContain("2026/2027");
     expect(host.textContent).toContain("2 zadatka");
     expect(host.textContent).toContain("Kućno kompostiranje");
     const open = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(open).toEqual([[t.openCourse, `/aplikacija/nastavnik/moji-kolegiji/${K1}`]]);
     expect(host.querySelector("button")).toBeNull();
+  });
+
+  it("offers the views with their counts from two courses and filters by them", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const quiet = { ...COURSE, id: "k2", name: "Izmišljeni mirni kolegij", assignments: [] };
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE, quiet] })));
+    });
+    const views = host.querySelector(`[aria-label="${t.viewsLabel}"]`);
+    expect(views?.textContent).toContain(t.viewAll);
+    expect(views?.textContent).toContain(t.viewQuiet);
+    const items = () => [...host.querySelectorAll(`ul[aria-label="${t.title}"] > li`)].length;
+    expect(items()).toBe(2);
+    // The counts follow the data: 2 courses, 1 with a deadline still to come, 1 without; read by name and drawn by value.
+    const buttons = [...(views?.querySelectorAll("button") ?? [])];
+    expect(buttons.map((b) => b.textContent)).toEqual([`${t.viewAll}, 2`, `${t.viewSoon}, 1`, `${t.viewQuiet}, 1`]);
+    const drawn = buttons.map((b) => (b.querySelector('[aria-hidden="true"]') as HTMLElement).style.getPropertyValue("--calm-n"));
+    expect(drawn).toEqual(["2", "1", "1"]);
+    const bare = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(t.viewQuiet))!;
+    await act(async () => bare.click());
+    expect(items()).toBe(1);
+    expect(host.textContent).toContain("Izmišljeni mirni kolegij");
+  });
+});
+
+describe("courseViews", () => {
+  it("counts courses with and without a deadline still to come", () => {
+    const now = Date.parse("2026-12-13T10:00:00Z");
+    const soon = { assignments: [{ dueAt: "2026-12-20T10:00:00Z" }] } as never;
+    const past = { assignments: [{ dueAt: "2026-12-01T10:00:00Z" }] } as never;
+    const { counts, matches } = courseViews([soon, past, { assignments: [] } as never], now);
+    expect(counts).toEqual({ all: 3, soon: 1, quiet: 2 });
+    expect(matches(soon, "quiet")).toBe(false);
+    expect(matches(past, "quiet")).toBe(true);
   });
 });

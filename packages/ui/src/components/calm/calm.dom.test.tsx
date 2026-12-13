@@ -34,7 +34,7 @@ describe("CalmFilters", () => {
     const group = el.querySelector('[role="group"]');
     expect(group?.getAttribute("aria-label")).toBe("Prikaz");
     const buttons = [...el.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent)).toEqual(["Sve4", "Rok prošao1"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Sve, 4", "Rok prošao, 1"]);
     expect(buttons[0]?.getAttribute("aria-pressed")).toBe("true");
     expect(buttons[1]?.disabled).toBe(true);
     // The rolling number is for the eye; its value is set through the CSSOM, never a style attribute in markup.

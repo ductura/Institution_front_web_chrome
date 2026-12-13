@@ -68,9 +68,9 @@ describe("readRubricMarks", () => {
     const rubricCall = call.mock.calls.find((c) => c[0] === "teacher.assignment-rubric.get")!;
     expect((rubricCall[1] as { params: unknown }).params).toEqual({ assignmentId: "a1" });
   });
-  it("is none when the assignment has no rubric, so the private criteria stay", async () => {
-    expect(await readRubricMarks(routes({ "teacher.assignment-rubric.get": () => ok({ version: 0, criteria: [] }) }), "d1")).toEqual({ kind: "none" });
-    expect(await readRubricMarks(routes({ "teacher.work-rubric.get": () => ok({ rubricVersion: 0, marks: MARKS.marks }) }), "d1")).toEqual({ kind: "none" });
+  it("is textOnly when there is no rubric or no marks, so a text can still be published", async () => {
+    expect(await readRubricMarks(routes({ "teacher.assignment-rubric.get": () => ok({ version: 0, criteria: [] }) }), "d1")).toEqual({ kind: "textOnly", rubricVersion: 0 });
+    expect(await readRubricMarks(routes({ "teacher.work-rubric.get": () => ok({ rubricVersion: 0, marks: MARKS.marks }) }), "d1")).toEqual({ kind: "textOnly", rubricVersion: 2 });
   });
   it("treats a foreign or unknown work (404) as not found, never as empty", async () => {
     expect(await readRubricMarks(routes({ "teacher.work.get": () => no(404) }), "d1")).toEqual({ kind: "notFound" });

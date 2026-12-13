@@ -55,6 +55,7 @@ import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
+import EvidenceExport from "../../student/evidence/EvidenceExport";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { pageFormatOf } from "../page-format/page-format-of";
@@ -64,6 +65,9 @@ import { pagedHr } from "../paged/messages.hr";
 import { useActiveProfile } from "../areas/skeleton/active-profile";
 import { useSkeletonAvailability } from "../areas/skeleton/use-skeleton-availability";
 import { skeletonMessages } from "../areas/skeleton/messages.hr";
+import { NewWorkSkeletonDialog } from "../skeleton/NewWorkSkeletonDialog";
+import { newWorkSkeletonAvailability } from "../skeleton/new-work-skeleton";
+import { newWorkSkeletonMessages } from "../skeleton/messages.hr";
 import { assignmentIdFromPath, downloadLatex, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
 import { SpeechControls } from "@/components/editor/addons/SpeechControls";
@@ -150,6 +154,11 @@ export function exportMenuItems(editor: Editor | null): { id: string; label: str
     { id: "print", label: t.toolbar.exportItems.print, hint: toolbarBehaviourHr.exportPrintHint },
     { id: "copy", label: toolbarBehaviourHr.exportCopy, disabled: !editor || editor.isDestroyed },
   ];
+}
+
+/** NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" after the file exports; off until the work's document is known. */
+export function evidenceMenuItem(documentId: string | undefined): { id: "evidence"; label: string; hint: string; disabled: boolean } {
+  return { id: "evidence", label: toolbarBehaviourHr.exportEvidence, hint: toolbarBehaviourHr.exportEvidenceHint, disabled: !documentId };
 }
 
 const live = (editor: Editor | null): editor is Editor => !!editor && !editor.isDestroyed && editor.isEditable;
@@ -408,8 +417,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // F4-PM2-R05: Slika, v4 radovi samo; the work is the one in the address.
   const image = useImageHost(editor, confirmedWorkSchemaVersion, typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
+  const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -598,6 +608,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "link", label: linkHr.insert, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
     { id: "unlink", label: linkHr.remove, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
     { id: "workParts", label: workPartsMessages.title, disabled: !writeOk },
+    { id: "newSkeleton", label: newWorkSkeletonMessages.menu, disabled: !writeOk || !newSkeletonState.enabled, hint: newSkeletonState.enabled ? undefined : newSkeletonState.reason },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
     { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
   ]);
@@ -694,6 +705,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
+        else if (id === "newSkeleton" && writeOk) setDialog("newSkeleton");
         else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
         else if (id === "phrase" && writeOk) setDialog("phrases");
@@ -802,6 +814,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <Menu label={t.toolbar.export} tool="export" items={[
         { kind: "heading", label: toolbarBehaviourHr.exportHeading },
         ...exportMenuItems(editor).map((item) => (item.id === "docx" ? { ...item, disabled: !documentId } : item)), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
+        evidenceMenuItem(documentId),
         // The prototype's muted note (.pad.muted).
         { kind: "note", label: toolbarBehaviourHr.exportNote },
       ]}
@@ -810,6 +823,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "print") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
+          else if (id === "evidence" && documentId) setDialog("evidence");
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
       {/* In the one top bar the bar's own Fokus stands beside Predaja rada; at 640 px and below it gives way to this one,
@@ -860,6 +874,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "italic") run.toggleItalic();
         }} />
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
+      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
         <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}
@@ -867,6 +882,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           <DraftPanelHost editor={editor as unknown as TocEditor | null} workId={workPartsKey} />
         </Dialog>
       )}
+      {dialog === "evidence" && documentId && <Dialog open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
+        <EvidenceExport documentId={documentId} />
+      </Dialog>}
       {dialog === "diff" && <Dialog open title={toolbarBehaviourHr.viewDiff} onClose={() => setDialog(null)}>
         {!submittedChanges ? <p role="status">Učitavam zadnje slanje…</p>
           : submittedChanges.kind === "notice" ? <p>{submittedChanges.message}</p>
