@@ -153,6 +153,29 @@
   .one .opt { display: inline-flex; }
   .one .title { max-width: 20ch; }
 }
+/* STUD-1 (phone, the student package's mobile.css `.top`): menu, mark, then the cloud (save state), the eye (view for the
+   teacher) and "Predaj rad" on the right. The title and the deadline are in the paper, not in the bar. */
+.cloud { display: none; }
+@media (max-width: 640px) {
+  .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  .one .named { display: none; }
+  .one .cloud { display: inline-flex; align-items: center; justify-content: center; inline-size: 32px; block-size: 32px; color: var(--ink-3); }
+  .one .cloud[data-cloud="ok"] { color: var(--synced); }
+  .one .cloud[data-cloud="err"] { color: var(--error); }
+  .one .cloud[data-cloud="saving"] { color: var(--accent); }
+  /* The view switch is the package's eye: only the teacher's view is shown, as an icon (its name stays for readers). */
+  .one [data-shell-mode="write"][data-shell-mode] > [role="group"] { display: flex; }
+  .one .slot.slot.slot [role="group"] { padding: 0; background: none; }
+  .one .slot.slot.slot [role="group"] > :is(button, a):first-child { display: none; }
+  .one .slot.slot.slot [role="group"] > :is(button, a):last-child {
+    inline-size: 36px; block-size: 36px; padding: 0; font-size: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2);
+  }
+  .one .slot.slot.slot [role="group"] > :is(button, a):last-child::before {
+    content: ""; inline-size: 18px; block-size: 18px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z'/%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z'/%3E%3Ccircle cx='8' cy='8' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
 /* 640 px and below: Fokus goes into "Više" (the row's own Fokus tool, ToolbarBehaviour) so the title and deadline keep room. */
 @media (max-width: 640px) {
   .bar.one { --center-floor: 138px; column-gap: 6px; }

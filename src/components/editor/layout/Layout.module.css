@@ -74,6 +74,10 @@
   .app.framed > :global([data-student-dock]) { grid-area: dock; }
 }
 .app.framed > .top.top > button[data-side-toggle] { inset-block-start: 34px; }
+/* STUD-1: on a phone the package's head has only the menu on the left; the right panel opens from the dock's cards. */
+@media (max-width: 640px) {
+  .app.framed > .top.top.top.top > button[data-side-toggle="right"], .app.framed > .top.top.top.top > .onlyMid { display: none; }
+}
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;

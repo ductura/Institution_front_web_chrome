@@ -144,6 +144,14 @@ export function WorkspaceTopBarView({
         </span>
         <div className={styles.center}>{center}</div>
         <div className={styles.group}>
+          {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
+          {saved === null ? null : (
+            <span className={styles.cloud} data-cloud={saved.dot} role="img" aria-label={saved.text} title={saved.text}>
+              <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4.6 12.5h6.8a2.9 2.9 0 0 0 .4-5.77A4 4 0 0 0 4.2 6.4a3.05 3.05 0 0 0 .4 6.1Z" /><path d="m6.4 9.3 1.2 1.2 2.1-2.3" />
+              </svg>
+            </span>
+          )}
           {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>

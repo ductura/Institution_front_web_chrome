@@ -222,6 +222,8 @@
 /* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
 @media (max-width: 760px) {
   .bottomDrawer > dialog { height: min(calc(76dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  /* The package's left drawer (mobile.css `#left`) hangs under the head and ends on the dock (which it carries on its foot). */
+  .leftSheet > dialog { top: 57px; height: calc(100dvh / var(--editor-scale, 1) - 57px); width: min(350px, 88vw); }
 }
 
 /* STUD-1: the phone's bottom dock (package mobile.css `#dock`): five equal buttons, mark over label, the open one in

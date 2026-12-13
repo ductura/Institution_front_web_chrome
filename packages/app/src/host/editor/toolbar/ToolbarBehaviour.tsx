@@ -285,6 +285,14 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
       .filter((c): c is HTMLElement => c instanceof HTMLElement && c !== wrap.current && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep")
         && !["fixed", "absolute"].includes(getComputedStyle(c).position))
       .map((c) => c.getBoundingClientRect().top);
+    // STUD-1 (phone, up to 640 px, the student package's mobile.css): the bar keeps Poništi, Ponovi, the style, B, I and Fokus;
+    // everything else is in Više, whatever room is left. Only a phone-wide row does this; wider rows fold by room alone.
+    if (foldRow && window.matchMedia?.("(max-width: 640px)").matches) {
+      const phoneKeeps = ["undo", "redo", "bold", "italic", "row:focus"];
+      const phoneIds = [...onBar, ...rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey)];
+      const out = phoneIds.find((id) => !phoneKeeps.includes(id) && !folded.includes(id));
+      if (out !== undefined) { setFolded([...folded, out]); return; }
+    }
     if (!spansRows(tops)) return;
     // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
     const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey) : [];
