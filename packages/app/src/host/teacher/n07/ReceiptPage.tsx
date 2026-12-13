@@ -14,6 +14,7 @@ import { downloadBlob } from "@/components/editor/EarlierDraft";
 
 import { useHost } from "../../context";
 import AiDeclarationSection from "../ai-declaration/AiDeclarationSection";
+import { MentorAttachments } from "../../editor/attachments";
 import { FallbackPanel, PreSubmitPanel } from "../pre-submit/PreSubmitPanel";
 import { showFallback } from "../pre-submit/model";
 import { RevisionSection } from "../revision";
@@ -172,6 +173,9 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
       <ReceiptPanel view={view} onRetry={retry} onCopy={copy} verifyHref={(path) => appHref(base, path)} intro={full ? text.intro : undefined} />
       {submitted && showFallback(fallbackKey(view)) && <FallbackPanel fallback={{ kind: "unavailable" }} />}
       {input?.kind === "ready" && <AiDeclarationSection submissionId={documentId} />}
+      {/* WEB-PRILOZI-ISTR: the research attachments of the work and the package fixed by the submission. */}
+      {input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
+        <MentorAttachments assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}
       {full && (
         <Card level={2} title={text.actions}>
           <div className={stack.acts}>
