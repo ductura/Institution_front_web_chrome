@@ -111827,6 +111827,87 @@
       ]
     }
   },
+  "student.data-exports.post": {
+    "path": "/api/v1/student/data-exports",
+    "method": "POST",
+    "body": {
+      "maxProperties": 0,
+      "type": "object",
+      "properties": {}
+    },
+    "responses": {
+      "201": {
+        "description": "the request is recorded; the token is shown only here",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "exportId",
+                "token"
+              ],
+              "properties": {
+                "exportId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "token": {
+                  "pattern": "^[A-Za-z0-9_-]{43}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "429": [
+        "too_many_attempts"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
   "student.work-rules.get": {
     "path": "/api/v1/student/assignments/{assignmentId}/work-rules",
     "method": "GET",
