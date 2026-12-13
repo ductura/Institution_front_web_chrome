@@ -114,6 +114,7 @@ export const pageLabelsEn = {
   lektaTools: "Lekta tools",
   lektaSources: "Check against your own sources",
   lektaReport: "Lekta report of your work",
+  lektaHistory: "Progress across versions of your work",
   milestoneTemplate: "Milestone template",
   thesisOverview: "Final and graduate theses",
   workTemplate: "Work template",

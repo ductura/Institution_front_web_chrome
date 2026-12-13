@@ -88,6 +88,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/student/lektini-alati": (c) => c.app.pages.lektaTools,
   "/student/lektini-alati/izvjestaj": (c) => c.app.pages.lektaReport,
   "/student/lektini-alati/izvori": (c) => c.app.pages.lektaSources,
+  "/student/lektini-alati/povijest": (c) => c.app.pages.lektaHistory,
   "/ustanova/predlozak-etapa": (c) => c.app.pages.milestoneTemplate,
   "/ustanova/zavrsni-radovi": (c) => c.app.pages.thesisOverview,
   "/ustanova/predlozak-rada": (c) => c.app.pages.workTemplate,
