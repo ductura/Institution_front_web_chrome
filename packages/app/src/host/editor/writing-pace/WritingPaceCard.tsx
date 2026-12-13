@@ -1,0 +1,68 @@
+"use client";
+
+// WEB-TEMPO-PISANJA: the goal and the pace of one assignment, in the instructions of the work ("Tempo pisanja") and,
+// as one line, at the foot of the right panel. Only a description of the state, no mark and no comparison.
+import { useEffect, useState } from "react";
+
+import { Card, RouteLoading } from "@ductura/ui";
+import { createApi, goToSignIn } from "@/client/api";
+
+import { LoadAlert } from "../../states/States";
+import { dayHr, paceView } from "./model";
+import { writingPaceHr as t } from "./messages.hr";
+import { readPace, type PaceRead } from "./read";
+
+/** The read of one assignment's pace; `null` while it loads. Signs in again when the session is gone. */
+export function usePaceRead(assignmentId: string, here: string): { read: PaceRead | null; retry: () => void } {
+  const [read, setRead] = useState<PaceRead | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setRead(null);
+    void readPace(createApi(), assignmentId).then((r) => {
+      if (!live) return;
+      if (r.kind === "signedOut") return goToSignIn(here);
+      setRead(r);
+    });
+    return () => { live = false; };
+  }, [assignmentId, here, attempt]);
+  return { read, retry: () => setAttempt((n) => n + 1) };
+}
+
+/** The card over a finished read (`null` while it loads). */
+export function WritingPaceView({ read, retry, liveWords }: { read: PaceRead | null; retry: () => void; liveWords?: number | null }) {
+  if (read === null || read.kind === "signedOut") return <Card level={2} title={t.title}><RouteLoading label={t.loading} /></Card>;
+  if (read.kind === "unavailable") {
+    return <Card level={2} title={t.title}><div data-testid="pace-state"><LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} /></div></Card>;
+  }
+  if (read.kind === "notFound" || read.kind === "forbidden") {
+    return <Card level={2} title={t.title}><p role="status" data-testid="pace-state">{read.kind === "notFound" ? t.gone : t.forbidden}</p></Card>;
+  }
+  const { body } = read;
+  const view = paceView(body, liveWords);
+  const goal = t.goal(body.scope.wordMin, body.scope.wordMax);
+  const now = liveWords ?? body.wordsNow;
+  return (
+    <Card level={2} title={t.title}>
+      <p role="status" data-testid="pace-line" data-pace-state={view.state}>{view.line}</p>
+      {goal !== "" && <p data-testid="pace-goal">{goal}</p>}
+      {now !== null && <p data-testid="pace-now">{t.wordsNow(now)}</p>}
+      <p data-testid="pace-due">{t.due(dayHr(body.deadlineDay))}</p>
+      {body.history.length > 0 && (
+        <>
+          <h3>{t.history}</h3>
+          <ul data-testid="pace-history">
+            {body.history.slice(-7).map((h) => <li key={h.day}>{t.historyRow(dayHr(h.day), h.words, h.change)}</li>)}
+          </ul>
+        </>
+      )}
+      <p>{t.only}</p>
+    </Card>
+  );
+}
+
+/** The card of one assignment. */
+export function WritingPaceCard({ assignmentId, here }: { assignmentId: string; here: string }) {
+  const { read, retry } = usePaceRead(assignmentId, here);
+  return <WritingPaceView read={read} retry={retry} />;
+}
