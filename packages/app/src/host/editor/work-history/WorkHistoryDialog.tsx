@@ -4,7 +4,7 @@
 // the text of one of them only for reading, and one comparison of the sent versions only (decision
 // 2160, through the shared VersionComparison). Restoring a version is a separate step (P-15).
 import { useEffect, useState } from "react";
-import { Button, Checkbox, Dialog, DiffView, Notice, TextField } from "@ductura/ui";
+import { Button, Checkbox, Dialog, DiffView, Notice } from "@ductura/ui";
 
 import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { VersionComparison } from "../../../../../../src/components/editor/diff/VersionComparison.tsx";
@@ -177,9 +177,12 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
                 <section className={styles.section} aria-labelledby="work-history-copies" data-save-point>
                   <h3 id="work-history-copies">{t.copiesTitle}</h3>
                   <form className={styles.copyForm} onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
-                    <TextField label={t.copyLabel} placeholder={t.copyPlaceholder} value={naming ?? ""} maxLength={80}
-                      onChange={(e) => setNaming(e.target.value)} />
-                    <Button type="submit" tone="secondary" disabled={saving || (naming ?? "").trim().length < 1}><Glyph d={SAVE} />{saving ? t.saving : t.copySave}</Button>
+                    <label>
+                      <span>{t.copyLabel}</span>
+                      <input type="text" placeholder={t.copyPlaceholder} value={naming ?? ""} maxLength={80}
+                        onChange={(e) => setNaming(e.target.value)} />
+                    </label>
+                    <button type="submit" className={styles.topButton} aria-disabled={saving || (naming ?? "").trim().length < 1}><Glyph d={SAVE} />{saving ? t.saving : t.copySave}</button>
                   </form>
                   {saveNote !== null ? <p role={saveNote.ok ? "status" : "alert"}>{saveNote.text}</p> : null}
                   <p className={styles.copyInfo}><Glyph d={INFO} />{t.copyInfo}</p>

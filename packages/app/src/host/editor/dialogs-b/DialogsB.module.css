@@ -15,9 +15,10 @@
 .cell dd { margin: 0; font-size: 1.35rem; font-weight: 600; }
 .note { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 14px; font-size: 0.86rem; color: var(--ink-soft, var(--ink)); }
 .glyph { flex: none; }
-.fieldTitle { margin: 14px 0 7px; font-size: 0.87rem; font-weight: 550; }
-.rowText { display: grid; flex: 1; gap: 2px; }
-.rowText small { font-size: 0.86rem; opacity: 0.75; }
+.fieldTitle { margin: 14px 0 7px; font-family: inherit; font-size: 0.87rem; font-weight: 550; }
+.rowText { display: grid; flex: 1; gap: 4px; line-height: 20.7px; }
+.rowText strong { font-size: 15.04px; font-weight: 540; line-height: 20.7552px; color: var(--ink); }
+.rowText small { font-size: 13.68px; font-weight: 400; line-height: 18.468px; color: var(--pk-note, inherit); opacity: 1; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; }
 .list li {
   display: flex;
@@ -70,12 +71,40 @@
   background: transparent;
   color: inherit;
   font: inherit;
+  font-weight: 500;
+  line-height: 20.7px;
+  color: var(--pk-icon, inherit);
   text-align: left;
   cursor: pointer;
 }
 .dismiss { margin-left: 8px; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; }
 
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; align-items: start; }
+.pair { gap: 13px; }
+.pair > div { display: block; margin: 0 0 14px; gap: 0; }
+.pair > div > label { display: block; margin: 0 0 7px; font-size: 13.92px; font-weight: 550; line-height: 20.6016px; color: var(--ink); }
+.pair select {
+  width: 100%;
+  height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--pk-edge);
+  border-radius: 9px;
+  background-color: var(--pk-field);
+  color: var(--ink);
+  font-size: 15.2px;
+}
+.pair .fieldTitle { margin: 0 0 7px; font-size: 13.92px; font-weight: 550; line-height: 20.6px; }
 .pairInline { display: flex; gap: 8px; }
-.checks { display: grid; gap: 10px; margin: 14px 0; }
+.pairInline > button {
+  padding: 8px 14px;
+  border: 1px solid var(--pk-edge);
+  border-radius: 8px;
+  background: var(--pk-soft);
+  font-size: 14.496px;
+  font-weight: 550;
+  line-height: 18.5549px;
+  box-shadow: none;
+}
+.checks { display: grid; gap: 0; margin: 0; }
+.checks label { display: flex; gap: 10px; padding: 11px 0; font-size: 15px; }
 @media (max-width: 520px) { .pair { grid-template-columns: 1fr; } }
