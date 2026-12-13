@@ -158,10 +158,25 @@ export function enrollRoute(code: string): string {
 }
 
 /** The button label of a row (btn()): "Otvori rad", "Pročitaj upute" or "Otvori zadatak". */
-export function rowAction(kind: RowKind): { label: string; primary: boolean } {
-  if (kind === "predano") return { label: t.openWork, primary: false };
+export function rowAction(kind: RowKind, unknown = false): { label: string; primary: boolean } {
+  // DIZ-ZADACI-SREDINA: the button says what the state allows; an unknown state promises neither "Nastavi" nor "Potvrda".
+  if (unknown && (kind === "rad" || kind === "predano")) return { label: t.openTask, primary: true };
+  if (kind === "predano") return { label: t.receipt, primary: false };
   if (kind === "obavijest") return { label: t.readNotice, primary: false };
-  return { label: kind === "rad" ? t.openWork : t.openTask, primary: true };
+  return { label: kind === "rad" ? t.resume : t.openTask, primary: true };
+}
+
+/**
+ * DIZ-ZADACI-SREDINA: "Sljedeći rok", the open row with the nearest deadline still ahead. A passed deadline
+ * (unknown state or not) never leads, and neither does a submitted row.
+ */
+export function nextDeadline(rows: readonly TaskRow[], now: number): TaskRow | null {
+  let best: TaskRow | null = null;
+  for (const row of rows) {
+    if (row.kind === "predano" || !Number.isFinite(dueTime(row)) || dueTime(row) < now) continue;
+    if (best === null || dueTime(row) < dueTime(best)) best = row;
+  }
+  return best;
 }
 
 /** NF-1 P-6: "Predano {vrijeme}" or "Predano {vrijeme}, nakon roka"; plain "Predano" while no time is known. */
