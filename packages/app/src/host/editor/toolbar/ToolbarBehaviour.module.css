@@ -110,6 +110,9 @@
   :global([data-student-tools]) > .wrap .ctx button { min-height: 44px; height: 44px; }
   /* ED-TRAKA-GORE: in the one top bar the style select cannot fold, so it narrows to leave the title its room. */
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 88px; margin-inline-end: 0; }
+  /* STUD-1: the package's order on a phone: ⋯ first, then Fokus at the end. */
+  :global([data-student-tools]) > .wrap [data-toolbar-group="more"] { order: 2; }
+  :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { order: 3; }
   /* The select and Više sit side by side: no spacer and no group inset between them in the bar. */
   :global([data-in-bar]) :global([data-student-tools]) > :global([data-toolbar-spacer]) { display: none; }
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] [role="group"] { padding-inline: 0; margin-inline: 0; }

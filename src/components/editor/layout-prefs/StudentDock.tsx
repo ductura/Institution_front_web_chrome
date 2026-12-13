@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
 
 import styles from "../SidePanels.module.css";
@@ -21,25 +19,6 @@ const marks: Record<DockPart, string> = {
   check: PANEL_ICONS.review,
 };
 
-/** The dock gives way to the quick tools above the keyboard while the text has the focus (package mobile.css `typing`). */
-function useWritingInText(): boolean {
-  const [writing, setWriting] = useState(false);
-  useEffect(() => {
-    const inText = (node: EventTarget | null) => node instanceof Element && node.closest('main [contenteditable="true"]') !== null;
-    // Mounted while the text already has the focus (the window narrowed, or focus mode closed): no focusin follows.
-    setWriting(inText(document.activeElement));
-    const onIn = (event: FocusEvent) => setWriting(inText(event.target));
-    const onOut = (event: FocusEvent) => { if (!inText(event.relatedTarget)) setWriting(false); };
-    document.addEventListener("focusin", onIn);
-    document.addEventListener("focusout", onOut);
-    return () => {
-      document.removeEventListener("focusin", onIn);
-      document.removeEventListener("focusout", onOut);
-    };
-  }, []);
-  return writing;
-}
-
 /**
  * The phone's bottom dock (STUD-1, student package workspace.js `dock()`): Sadržaj, Izvori, Piši, Mentor, Provjera.
  * Each button opens what the header's two side buttons and the panel's tabs open; nothing is reachable only here.
@@ -54,8 +33,6 @@ export function StudentDock({ active, shown, onPick, inSheet = false }: {
   onPick: (part: DockPart) => void;
   inSheet?: boolean;
 }) {
-  const writing = useWritingInText();
-  if (writing) return null;
   const parts = (Object.keys(marks) as DockPart[]).filter((part) => {
     const group = DOCK_GROUPS[part];
     return group === undefined || shown.includes(group);

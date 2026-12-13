@@ -140,24 +140,21 @@ describe("StudentDock (STUD-1)", () => {
     expect(dock()).not.toBeNull();
   });
 
-  it("stays away when it appears while the text already has the focus", () => {
+  it("stays in sight while the text has the focus (the package keeps its dock while typing)", () => {
     width = 900;
     mount();
     act(() => document.querySelector<HTMLElement>('main [contenteditable="true"]')!.focus());
     resize(400);
-    expect(dock()).toBeNull();
-    act(() => (document.activeElement as HTMLElement).blur());
     expect(dock()).not.toBeNull();
+    expect(document.querySelector('[role="toolbar"][aria-label="Brzi alati"]')).toBeNull();
   });
 
-  it("closes the drawers from Piši, moves the focus into the text and gives way to the quick tools", () => {
+  it("closes the drawers from Piši and moves the focus into the text, the dock stays", () => {
     width = 400;
     mount();
     act(() => part("write").click());
     expect(openDialog()).toBeNull();
     expect(document.activeElement?.getAttribute("contenteditable")).toBe("true");
-    expect(dock()).toBeNull();
-    act(() => (document.activeElement as HTMLElement).blur());
     expect(dock()).not.toBeNull();
   });
 });

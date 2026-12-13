@@ -6,6 +6,8 @@ export const toolbarBehaviourHr = {
   copyFailed: "Nije uspjelo. Označite tekst i upotrijebite Ctrl+C.",
   moreDescription: "Alati koji nisu na traci i prilagodba trake",
   blockStyle: "Stil odlomka",
+  /** STUD-1: the plain-paragraph option of the style select on a phone (the package calls it "Tekst"). */
+  blockTextPhone: "Tekst",
   blockStyleDescription: "Odlomak, naslov rada, poglavlje ili potpoglavlje",
   customise: "Prilagodi alatnu traku",
   customiseIntroWrite: "Traka za pisanje.",

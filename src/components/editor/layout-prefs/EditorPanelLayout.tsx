@@ -216,7 +216,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     if (side === "right") { setSelection("sources"); setContextView(null); }
   };
   const leftLayout = effectiveLayout(prefs.left, phone);
-  const rightLayout = effectiveLayout(prefs.right, phone);
+  // STUD-1: the phone's bottom sheet is the package's `#right`: the icon tabs on top, whatever layout the person chose.
+  const rightLayout = docked && narrowPanel ? "c" : effectiveLayout(prefs.right, phone);
   const vars = { "--rail-w": `${RAIL_WIDTHS[sizes.rail]}px`, "--panel-w": `${PANEL_WIDTHS[sizes.panel]}px` } as CSSProperties;
   const close = () => setDrawer(null);
   const leftOpen = narrowRail ? drawer === "left" : railVisible;

@@ -221,7 +221,11 @@
 @media (prefers-reduced-motion: reduce) { .bottomDrawer > dialog { animation: none; } }
 /* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
 @media (max-width: 760px) {
-  .bottomDrawer > dialog { height: min(calc(76dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  .bottomDrawer > dialog { height: min(calc(77dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  /* The package's sheet has the close mark at the right of the icon tabs; the panel settings move to the left end. */
+  :global(:root[data-editor-look]) .bottomDrawer.bottomDrawer > dialog[data-drawer-side="right"] > :first-child { left: auto; right: 0; }
+  .bottomDrawer .rightSettings.rightSettings { right: auto; left: 6px; }
+  .bottomDrawer .iconStrip { margin-left: 44px; margin-right: 44px; }
   /* The package's left drawer (mobile.css `#left`) hangs under the head and ends on the dock (which it carries on its foot). */
   .leftSheet > dialog { top: 57px; height: calc(100dvh / var(--editor-scale, 1) - 57px); width: min(350px, 88vw); }
 }

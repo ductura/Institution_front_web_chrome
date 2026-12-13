@@ -121,6 +121,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         }
         expect(boxes.every((b, i) => i === 0 || b.x >= boxes[i - 1]!.x + boxes[i - 1]!.width - 1)).toBe(true);
       }
+      if (width <= 640) {
+        // STUD-1 (package mobile.css): the style select reads "Tekst", Više comes before Fokus, and no status bar sits over the dock.
+        await expect(chrome.getByRole("combobox", { name: "Stil odlomka" }).locator("option:checked")).toHaveText("Tekst");
+        const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).boundingBox();
+        const focus = await chrome.locator('button[data-tool="focus"]:visible').first().boundingBox();
+        expect(more!.x, `Više before Fokus at ${width}`).toBeLessThan(focus!.x);
+        await expect(page.locator("[data-student-dock]")).toBeVisible();
+      }
       // Nothing of the bar is cut off or scrolls.
       expect(await chrome.locator("header").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

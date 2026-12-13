@@ -72,6 +72,8 @@
       "dock dock dock" auto / auto minmax(0, 1fr) auto;
   }
   .app.framed > :global([data-student-dock]) { grid-area: dock; }
+  /* The package has no status bar on a phone; the cloud in the head says "saved", the counts live in the structure drawer. */
+  .app.framed > .status { display: none; }
 }
 .app.framed > .top.top > button[data-side-toggle] { inset-block-start: 34px; }
 /* STUD-1: on a phone the package's head has only the menu on the left; the right panel opens from the dock's cards. */

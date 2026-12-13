@@ -94,7 +94,7 @@ import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { MOBILE_MORE } from "./quick-tools";
 import { canStep, DEFAULT_ZOOM, loadZoom, saveZoom, snapZoom, stepZoom, zoomPercent, zoomToast } from "./text-size";
-import { MobileQuickBar, ToolbarMenuLayer } from "./ToolbarBehaviour";
+import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
@@ -263,21 +263,6 @@ export function applyZoom(zoom: number, root: HTMLElement = document.documentEle
   if (z === DEFAULT_ZOOM) { root.removeAttribute("data-text-size"); root.style.removeProperty("--tz"); return; }
   root.setAttribute("data-text-size", String(zoomPercent(z)));
   root.style.setProperty("--tz", String(z));
-}
-
-/** Whether the editor has the focus, read again on its focus and blur (the quick bar shows only then). */
-function useEditorFocused(editor: Editor | null): boolean {
-  const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    const on = () => setFocused(true);
-    const off = () => setFocused(false);
-    setFocused(editor.isFocused);
-    editor.on("focus", on);
-    editor.on("blur", off);
-    return () => { editor.off("focus", on); editor.off("blur", off); };
-  }, [editor]);
-  return focused;
 }
 
 type Item = { id: string; label: string; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
@@ -520,7 +505,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
   useSyncExternalStore(subscribeSpelling, spellingVersion, () => 0);
   const spelling = activeSpelling();
-  const focused = useEditorFocused(editor);
   const [quickMore, setQuickMore] = useState<MenuPoint | null>(null);
   const openCrossReference = v3.openInsert ? () => v3.openInsert?.("crossReference") : undefined;
   // ED-46 (P2-18): "/fusnota" and "/ref" open the same dialogs as Umetni, and only when Umetni would.
@@ -839,14 +823,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
-      <MobileQuickBar editable={writeOk} focused={focused} dialogOpen={dialog !== null || markerOpen} canUndo={state.canUndo}
-        onTool={(id, at) => {
-          if (id === "undo") toolbarCommands(editor).undo();
-          else if (id === "cite" && live(editor)) insertSourceAction(editor, "cite");
-          else if (id === "comment") startComment();
-          else if (id === "hole") insertHole(editor);
-          else if (id === "more") setQuickMore(at);
-        }} />
       <ContextMenu anchor={quickMore} label={toolbarBehaviourHr.mobileMore} onClose={() => setQuickMore(null)}
         entries={quickMoreItems(state).map((i): MenuEntry => ({ kind: "item", ...i }))}
         onSelect={(id) => {
