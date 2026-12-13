@@ -170,8 +170,8 @@ export const leftHr = {
   },
   /** STUD-2: the faculty card; it opens the student's works. */
   faculty: (title: string) => `${title}, moji radovi`,
-  /** STUD-2 (package `.asideTitle`): the card's first line, the faculty and the kind of work, as the package writes it. */
-  facultyLine: (title: string, kind: string) => `${title} · ${kind}`,
+  /** STUD-2 (coordinator 13. 12., no dots): the card's second line, "<kind>, <course>", or whichever of the two is known. */
+  facultySub: (kind?: string, program?: string) => [kind, program].filter(Boolean).join(", "),
   deadlines: {
     submission: "Rok predaje",
     submissionUnavailable: "Rok predaje nije dostupan.",

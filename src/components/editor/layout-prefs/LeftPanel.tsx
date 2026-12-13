@@ -466,7 +466,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const faculty = sections.faculty && sections.faculty.title.trim() !== "" ? sections.faculty : null;
   const facultyBody = faculty && <>
     <span data-rail-crest="" aria-hidden="true" />
-    <span><b>{faculty.kind ? leftHr.facultyLine(faculty.title, faculty.kind) : faculty.title}</b>{faculty.program && <small>{faculty.program}</small>}</span>
+    <span><b>{faculty.title}</b>{(faculty.kind || faculty.program) && <small>{leftHr.facultySub(faculty.kind, faculty.program)}</small>}</span>
   </>;
   // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
   const closeView = (event: KeyboardEvent<HTMLDetailsElement>) => {

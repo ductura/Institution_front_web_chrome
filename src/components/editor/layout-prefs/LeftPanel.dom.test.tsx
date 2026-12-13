@@ -111,11 +111,13 @@ it("draws the faculty card only when it has a title, and a percent chip only on 
   expect(card.querySelector("b")?.textContent).toBe("Izmišljeni fakultet");
   expect(card.querySelector("small")?.textContent).toBe("Kolegij A");
   expect(card.querySelector("[data-rail-switch]")).not.toBeNull();
-  // The package's first line "<faculty> · <kind>" when the work's kind is known; the full name stands alone otherwise.
+  // The faculty alone on the first line (no dot); the second "<kind>, <course>", or whichever of the two is known.
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
     sections={{ faculty: { title: "Izmišljeni fakultet", kind: "Esej", program: "Kolegij A" } }} />));
-  expect(host.querySelector("[data-rail-faculty] b")?.textContent).toBe("Izmišljeni fakultet · Esej");
-  expect(host.querySelector("[data-rail-faculty] small")?.textContent).toBe("Kolegij A");
+  expect(host.querySelector("[data-rail-faculty] b")?.textContent).toBe("Izmišljeni fakultet");
+  expect(host.querySelector("[data-rail-faculty] small")?.textContent).toBe("Esej, Kolegij A");
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ faculty: { title: "Izmišljeni fakultet", kind: "Esej" } }} />));
+  expect(host.querySelector("[data-rail-faculty] small")?.textContent).toBe("Esej");
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ faculty: { title: "  " } }} />));
   expect(host.querySelector("[data-rail-faculty]")).toBeNull();
 });
