@@ -57,5 +57,5 @@ export function acceptPdf(file: { readonly type: string; readonly name: string; 
 
 /** A text run as the positioned box of the text layer, in CSS pixels of a page drawn at `scale`. */
 export function layerBox(run: TextRun, scale: number) {
-  return { left: run.x / scale, top: run.y / scale, width: run.width / scale, height: run.height / scale };
+  return { x: run.x / scale, y: run.y / scale, width: run.width / scale, height: run.height / scale };
 }

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { createSourceNote } from "@/client/source-notebook";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { liveDeps } from "@/components/editor/sources/proofs/proofs-deps";
 import type { PdfPage, PdfPages } from "@/components/editor/sources/proofs/pdf-pages";
 import type { ProofSource } from "@/components/editor/sources/proofs/proof-sources";
 import { insertNotebookCitation } from "../source-notebook/notebook";
@@ -16,7 +17,8 @@ import styles from "./PdfReader.module.css";
 /** The page is drawn at this scale (pdf-pages.ts RENDER_SCALE); the canvas is shown at 1/scale of its pixels. */
 const SCALE = 2;
 type Opener = (bytes: ArrayBuffer) => Promise<PdfPages>;
-const openWithPdfJs: Opener = async (bytes) => (await import("@/components/editor/sources/proofs/pdf-pages")).openPdf(bytes);
+// pdf.js is loaded only when a PDF is picked (proofs-deps.ts); the document id is not used to open a file.
+const openWithPdfJs: Opener = (bytes) => liveDeps("").openPdf(bytes);
 
 type Props = {
   documentId: string;
@@ -162,7 +164,7 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
           {runs.map((run, i) => {
             const box = layerBox(run, SCALE);
             return <span key={i} className={styles.run}
-              style={{ left: box.left, top: box.top, width: box.width, height: box.height, fontSize: box.height }}>{run.str}</span>;
+              style={{ insetInlineStart: box.x, insetBlockStart: box.y, width: box.width, height: box.height, fontSize: box.height }}>{run.str}</span>;
           })}
         </div>
       </div>}

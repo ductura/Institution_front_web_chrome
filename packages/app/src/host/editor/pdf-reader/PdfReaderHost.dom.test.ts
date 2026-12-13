@@ -89,7 +89,7 @@ describe("PdfReaderHost", () => {
     select("Vlast je\nnarodna.");
     await click(button("Spremi u bilježnicu"));
     expect(create).toHaveBeenCalledWith("d1", SOURCE.id, { quote: "Vlast je narodna.", page: "1", note: null });
-    expect(host!.textContent).toContain("spremljen u bilježnicu");
+    expect(host!.textContent).toContain("spremljen na poslužitelju");
     expect(dispatch).not.toHaveBeenCalled();
   });
 
@@ -147,7 +147,7 @@ describe("PdfReaderHost", () => {
     select("Vlast je narodna.");
     await click(button("Spremi u bilježnicu"));
     expect(host!.querySelector("[role=alert]")?.textContent).toContain("nije spremljen");
-    expect(host!.textContent).not.toContain("je spremljen u bilježnicu");
+    expect(host!.textContent).not.toContain("Citat sa stranicom je spremljen");
   });
 
   it("offers the check of quotes without a page and blocks insertion", async () => {

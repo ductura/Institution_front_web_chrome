@@ -40,6 +40,6 @@ describe("acceptPdf and layerBox", () => {
     expect(acceptPdf({ type: "application/pdf", name: "a.pdf", size: PDF_MAX_BYTES + 1 })).toBe("tooBig");
   });
   it("scales a run to CSS pixels", () => {
-    expect(layerBox({ str: "x", x: 20, y: 40, width: 100, height: 10 }, 2)).toEqual({ left: 10, top: 20, width: 50, height: 5 });
+    expect(layerBox({ str: "x", x: 20, y: 40, width: 100, height: 10 }, 2)).toEqual({ x: 10, y: 20, width: 50, height: 5 });
   });
 });
