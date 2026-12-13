@@ -1,0 +1,146 @@
+"use client";
+
+import { Button, Notice, Select } from "@ductura/ui";
+import { useRef, useState } from "react";
+import { createApi } from "../../../../../../../src/client/api.ts";
+import {
+  detectFormat, exportLiterature, FORMATS, importLiterature, isFormat, MAX_TEXT, previewFile,
+  type ImportOutcome, type LiteratureCall, type LiteratureFormat, type Preview,
+} from "./literature-io-model";
+import styles from "./LiteratureIo.module.css";
+import { literatureIoHr as t } from "./messages.hr";
+
+const PREVIEW_ROWS = 20;
+
+type Props = {
+  assignmentId: string;
+  /** False when the work cannot be changed: the export stays, the import does not. */
+  editable?: boolean;
+  /** Tests give their own call; the page uses the shared client. */
+  call?: LiteratureCall;
+};
+
+type Loaded = { name: string; text: string; format: LiteratureFormat | null; detected: boolean };
+
+const sharedCall = () => createApi() as unknown as LiteratureCall;
+
+/** Saves the text as a file through the browser (an anchor to a blob). */
+function download(fileName: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+const failure = (kind: Exclude<ImportOutcome["kind"], "done"> | "notFound") => t.errors[kind];
+
+export function LiteratureIo({ assignmentId, editable = true, call }: Props) {
+  return <section aria-label={t.heading} className={styles.stack}>
+    {editable ? <ImportPart assignmentId={assignmentId} call={call} /> : <p>{t.readOnly}</p>}
+    <ExportPart assignmentId={assignmentId} call={call} />
+  </section>;
+}
+
+function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
+  const [report, setReport] = useState<Extract<ImportOutcome, { kind: "done" }>["report"] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const preview: Preview | null = loaded?.format ? previewFile(loaded.text, loaded.format) : null;
+
+  const read = async (file: File | undefined) => {
+    setReport(null);
+    if (!file) { setLoaded(null); setMessage(null); return; }
+    try {
+      const text = await file.text();
+      if (text.length > MAX_TEXT) { setLoaded(null); return setMessage({ text: t.tooLarge, alert: true }); }
+      const format = detectFormat(file.name, text);
+      setLoaded({ name: file.name, text, format, detected: format !== null });
+      setMessage(null);
+    } catch {
+      setLoaded(null);
+      setMessage({ text: t.readFailed, alert: true });
+    }
+  };
+
+  const run = async () => {
+    if (!loaded?.format || busy) return;
+    setBusy(true);
+    setMessage(null);
+    const outcome = await importLiterature(call ?? sharedCall(), assignmentId, loaded.format, loaded.text);
+    setBusy(false);
+    if (outcome.kind !== "done") return setMessage({ text: failure(outcome.kind), alert: true });
+    setReport(outcome.report);
+    setLoaded(null);
+    if (input.current) input.current.value = "";
+  };
+
+  const canRun = loaded?.format != null && preview?.kind === "ok" && !busy;
+  return <div className={styles.stack}>
+    <h3>{t.importTitle}</h3>
+    <p>{t.importIntro}</p>
+    <label>{t.file}{" "}
+      <input ref={input} type="file" accept=".bib,.ris,.json,.txt" onChange={(e) => void read(e.currentTarget.files?.[0])} /></label>
+    {loaded && <Select label={t.format} value={loaded.format ?? ""} placeholder={t.formatUnknown}
+      hint={loaded.detected && loaded.format ? t.formatAuto(t.formatNames[loaded.format]) : undefined}
+      options={FORMATS.map((f) => ({ value: f, label: t.formatNames[f] }))}
+      onChange={(e) => { const v = e.currentTarget.value; setLoaded({ ...loaded, format: isFormat(v) ? v : null, detected: false }); }} />}
+    {preview?.kind === "empty" && <Notice tone="warn">{t.previewEmpty}</Notice>}
+    {preview?.kind === "unreadable" && <Notice tone="warn">{t.previewUnreadable}</Notice>}
+    {preview?.kind === "ok" && <div className={styles.stack}>
+      <h4>{t.previewHeading(preview.rows.length)}</h4>
+      <p>{t.previewSummary(preview.usable, preview.problems)}</p>
+      <ol className={styles.list}>
+        {preview.rows.slice(0, PREVIEW_ROWS).map((r, i) => <li key={i}>
+          {r.title || t.noTitle} — {r.authors || t.noAuthor}, {r.year ?? t.noYear}{r.problem && ` (${t.problem[r.problem]})`}
+        </li>)}
+      </ol>
+      {preview.rows.length > PREVIEW_ROWS && <p>{t.more(preview.rows.length - PREVIEW_ROWS)}</p>}
+      <p>{t.previewNote}</p>
+    </div>}
+    <div className={styles.row}>
+      <Button disabled={!canRun} onClick={() => void run()}>{busy ? t.running : t.run}</Button>
+    </div>
+    {message && <p role={message.alert ? "alert" : "status"}>{message.text}</p>}
+    {report && <div className={styles.stack} role="status">
+      <p>{t.done(report.imported, report.duplicates)}</p>
+      {report.rejected.length > 0 && <>
+        <p>{t.rejectedHeading(report.rejected.length)}</p>
+        <ul className={styles.list}>
+          {report.rejected.map((r) => <li key={`${r.index}-${r.reason}`}>{t.rejectedRow(r.index + 1, t.reasons[r.reason], r.field)}</li>)}
+        </ul>
+      </>}
+    </div>}
+  </div>;
+}
+
+function ExportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">) {
+  const [busy, setBusy] = useState<LiteratureFormat | null>(null);
+  const [message, setMessage] = useState<{ text: string; alert: boolean } | null>(null);
+
+  const run = async (format: LiteratureFormat) => {
+    if (busy) return;
+    setBusy(format);
+    setMessage(null);
+    const outcome = await exportLiterature(call ?? sharedCall(), assignmentId, format);
+    setBusy(null);
+    if (outcome.kind !== "done") return setMessage({ text: failure(outcome.kind), alert: true });
+    if (outcome.count === 0) return setMessage({ text: t.exportEmpty, alert: false });
+    download(outcome.fileName, outcome.text);
+    setMessage({ text: t.exported(outcome.count, outcome.fileName), alert: false });
+  };
+
+  return <div className={styles.stack}>
+    <h3>{t.exportTitle}</h3>
+    <p>{t.exportIntro}</p>
+    <div className={styles.row}>
+      {FORMATS.map((f) => <Button key={f} tone="quiet" disabled={busy !== null} onClick={() => void run(f)}>
+        {busy === f ? t.exporting : t.exportAs(t.formatNames[f])}</Button>)}
+    </div>
+    {message && <p role={message.alert ? "alert" : "status"}>{message.text}</p>}
+  </div>;
+}

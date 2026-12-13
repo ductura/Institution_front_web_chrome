@@ -19,6 +19,8 @@ import { RecommendedSources } from "../../proof-requests/ProofRequests";
 import { RequiredLiterature } from "../../sources-mention/RequiredLiterature";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import { bibliographyStudentHr as t } from "./messages.hr";
+import { LiteratureIo } from "../import/LiteratureIo";
+import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
 import { consulted, readKeep, toggleKeep, writeKeep, type SourceKeep } from "./source-keep";
 import { planChapters, planGaps, plannedChapters, readPlan, togglePlan, writePlan, type PlanChapter, type SourcePlan } from "./source-plan";
@@ -133,9 +135,14 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     jump(list[i % Math.max(1, list.length)]);
   };
 
+  // WEB-LIT-UVOZ: the file import (with a preview) and the export, through the server's list of the assignment.
+  const fileIo = assignmentId === undefined ? null
+    : <Details summary={literatureIoHr.heading}><LiteratureIo assignmentId={assignmentId} editable={editable} /></Details>;
+
   if (sources.length === 0) return <div className={styles.content}>
     <p role="status">{t.empty}</p>
     {!importElsewhere && <Details summary={t.importTitle}><ImportRefs editor={editor} sources={sources} editable={editable} /></Details>}
+    {fileIo}
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
   </div>;
 
@@ -218,6 +225,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     <Button tone="quiet" onClick={() => setOverviewOpen(true)}>{t.overview}</Button>
     <Overview open={overviewOpen} onClose={() => setOverviewOpen(false)} stats={stats} showProofs={Boolean(proofCounts)} />
     {!importElsewhere && <Details summary={t.importTitle}><ImportRefs editor={editor} sources={sources} editable={editable} /></Details>}
+    {fileIo}
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p role="status">{message}</p>
