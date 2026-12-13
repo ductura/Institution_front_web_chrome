@@ -221,11 +221,19 @@
 @media (prefers-reduced-motion: reduce) { .bottomDrawer > dialog { animation: none; } }
 /* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
 @media (max-width: 760px) {
-  .bottomDrawer > dialog { height: min(calc(77dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
-  /* The package's sheet has the close mark at the right of the icon tabs; the panel settings move to the left end. */
+  /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */
+  .bottomDrawer > dialog { height: min(calc(64dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  /* The package's sheet has the close mark at the right of the icon tabs. */
   :global(:root[data-editor-look]) .bottomDrawer.bottomDrawer > dialog[data-drawer-side="right"] > :first-child { left: auto; right: 0; }
-  .bottomDrawer .rightSettings.rightSettings { right: auto; left: 6px; }
-  .bottomDrawer .iconStrip { margin-left: 44px; margin-right: 44px; }
+  /* The package's `.rightTabs`: mark over label, no frame, spread over the row, the open one gold with an underline, a rule below. */
+  .bottomDrawer .iconStrip.iconStrip { position: sticky; top: 0; z-index: 4; margin: 0 44px 0 0; padding: 0 6px 0 14px; gap: 2px; height: 58px; overflow: visible; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+  .bottomDrawer .iconStrip.iconStrip > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 0; min-width: 0; min-height: 44px; height: 100%; padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font-size: 11.5px; font-weight: 520; }
+  .bottomDrawer .iconStrip.iconStrip > button[aria-pressed="true"] { background: none; color: var(--accent); }
+  .bottomDrawer .iconStrip.iconStrip > button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 -1px 0; height: 2px; border-radius: 4px; background: var(--accent); }
+  .bottomDrawer .iconStrip.iconStrip > button > svg { width: 19px; height: 19px; }
+  /* The panel's settings are not in the tab row: they stand at the right of the panel's own title, under the tabs. */
+  .bottomDrawer .rightSettings.rightSettings { top: 66px; right: 10px; left: auto; }
+  .bottomDrawer .rightContent h2 { padding-right: 44px; }
   /* The package's left drawer (mobile.css `#left`) hangs under the head and ends on the dock (which it carries on its foot). */
   .leftSheet > dialog { top: 57px; height: calc(100dvh / var(--editor-scale, 1) - 57px); width: min(350px, 88vw); }
 }
