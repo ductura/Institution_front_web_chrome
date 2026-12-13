@@ -17,7 +17,7 @@ export const gdocsHr = {
     title: "Uvoz iz Google Docsa",
     note: "Pročitat će se verzija odabranog dokumenta koju je Google zabilježio. Tekst ulazi u rad tek nakon „Potvrdi uvoz”, označen kao uvezen.",
     fileRef: "Oznaka dokumenta u Google Driveu",
-    fileRefHint: "Dio adrese između „/d/” i „/edit”. Slova, brojevi i znakovi . _ - !",
+    fileRefHint: "Dio adrese između „/d/” i „/edit”. Smiju se slova, brojevi i znakovi ._-!",
     noFileRef: "Upišite oznaku dokumenta.",
     invalid: "Oznaka dokumenta nije ispravna.",
     list: "Prikaži verzije",
