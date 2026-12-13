@@ -184,7 +184,7 @@ function Compare({ shared, versions, Heading }: { shared: Shared; versions: read
 
 /** Where each kept version came from (C-45): a provider's name and time, or nothing for a version from a file. */
 function useSources(shared: Shared | null, versions: readonly StageVersion[]) {
-  const [sources, setSources] = useState<Readonly<Record<string, CloudSource | null>>>({});
+  const [sources, setSources] = useState<Readonly<Record<string, CloudSource | "file" | "unknown">>>({});
   const key = versions.map((v) => v.versionId).join();
   useEffect(() => {
     if (shared === null) return;
@@ -198,6 +198,14 @@ function useSources(shared: Shared | null, versions: readonly StageVersion[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, shared?.call, shared?.documentId]);
   return sources;
+}
+
+/** The origin of a kept version; while it is not known (loading or failed) no origin is claimed. */
+function SourceLine({ source, format }: { source: CloudSource | "file" | "unknown" | undefined; format: string }) {
+  const t = useLocale().app.stageVersions;
+  if (source === undefined || source === "unknown") return <p>{source === undefined ? t.cloud.sourceLoading : t.cloud.sourceUnknown}</p>;
+  if (source === "file") return <p><strong>{t.imported}</strong>, {format}</p>;
+  return <p><strong>{t.cloud.sourceLabel(t.cloud.provider[source.provider], minuteText(source.providerSavedAt))}</strong></p>;
 }
 
 /** One stage's versions; renders nothing outside a `WorkVersions`. */
@@ -241,9 +249,7 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
         <ul>
           {versions.map((version) => (
             <li key={version.versionId}>
-              {sources[version.versionId]
-                ? <p><strong>{t.cloud.sourceLabel(t.cloud.provider[sources[version.versionId]!.provider], minuteText(sources[version.versionId]!.providerSavedAt))}</strong></p>
-                : <p><strong>{t.imported}</strong>, {FORMAT[version.fileFormat]}</p>}
+              <SourceLine source={sources[version.versionId]} format={FORMAT[version.fileFormat]} />
               <p>{t.confirmedAt(minuteText(version.confirmedMinute))}</p>
               <p>{version.sharedMinute !== null ? t.sharedAt(minuteText(version.sharedMinute)) : t.notShared}</p>
               {student && version.sharedMinute === null ? (

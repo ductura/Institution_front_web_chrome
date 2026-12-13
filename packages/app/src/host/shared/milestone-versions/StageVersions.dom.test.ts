@@ -29,6 +29,7 @@ function server(versions: unknown[], over: Record<string, (input: Input) => unkn
       { type: "heading", level: 1, children: [{ text: "Izmišljeni naslov" }] },
       { type: "paragraph", children: [{ text: "Izmišljeni odlomak." }] },
     ] } }, 201),
+    "work.milestone-versions.cloud-source.get": () => ({ ok: false, status: 404, code: "not_found" }),
     "work.milestone-versions.confirm.post": () => ok({ versionId: V3, confirmedMinute: "2026-12-09T08:00:00.000Z" }),
     "work.milestone-versions.share.post": ({ params }) => ok({ versionId: params!.versionId, sharedMinute: "2026-12-09T08:05:00.000Z" }),
     "work.milestone-versions.compare.get": ({ query }) => ok({ from: query!.from, to: query!.to, blocks: [

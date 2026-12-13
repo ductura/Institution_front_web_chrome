@@ -334,6 +334,8 @@ export const stageVersionsEn: StageVersionsText = {
     close: "Close",
     deleteImported: "Delete imported versions",
     deleteUnavailable: "Deleting versions that are already confirmed is not available right now. Nothing is kept until you confirm, and you can withdraw access with the provider at any time.",
+    sourceLoading: "Loading the source of the version…",
+    sourceUnknown: "The source of the version cannot be checked right now.",
     sourceLabel: (provider: string, time: string) => `Imported from the cloud: ${provider}, version from ${time}`,
     notices: {
       done: "The versions have been saved on the server.",

@@ -61,13 +61,14 @@ export async function previewCloudStage(
   }
 }
 
-/** The provider and the provider's time of a kept version; `null` for a version that came from a file (or on any failure). */
-export async function readCloudSource(call: Call, documentId: string, versionId: string): Promise<CloudSource | null> {
+/** The provider and its time; "file" only when the server says the version has no cloud source (404); "unknown" on any other failure. */
+export async function readCloudSource(call: Call, documentId: string, versionId: string): Promise<CloudSource | "file" | "unknown"> {
   try {
     const result = await call("work.milestone-versions.cloud-source.get", { params: { documentId, versionId }, query: undefined, body: undefined });
-    if (!result.ok || !same(result.body.versionId, versionId)) return null;
+    if (!result.ok) return result.status === 404 ? "file" : "unknown";
+    if (!same(result.body.versionId, versionId)) return "unknown";
     return { provider: result.body.provider, providerSavedAt: result.body.providerSavedAt };
   } catch {
-    return null;
+    return "unknown";
   }
 }

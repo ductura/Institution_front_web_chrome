@@ -188,6 +188,13 @@ describe("CloudStageImport", () => {
     expect(items[1]).toContain("Uvezeno iz datoteke");
   });
 
+  it("a source that cannot be read is not shown as a file: the origin stays unknown", async () => {
+    const host = await mount(server({ "work.milestone-versions.cloud-source.get": () => ({ ok: false, status: 503, code: "unavailable" }) }));
+    const text = host.querySelector("li li")!.textContent!;
+    expect(text).toContain("Izvor verzije trenutačno nije moguće provjeriti.");
+    expect(text).not.toContain("Uvezeno iz datoteke");
+  });
+
   it("an ended session reaches the host", async () => {
     const end = vi.fn();
     const call = server({ "cloud-imports.providers.get": () => ({ ok: false, status: 401, code: "unauthorized" }) });

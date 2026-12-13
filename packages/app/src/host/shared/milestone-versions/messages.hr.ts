@@ -69,6 +69,8 @@ export const stageVersionsHr = {
     close: "Zatvori",
     deleteImported: "Izbriši uvezene verzije",
     deleteUnavailable: "Brisanje već potvrđenih uvezenih verzija trenutačno nije dostupno. Do potvrde ništa se ne sprema, a pristup pružatelju možete povući u svakom trenutku.",
+    sourceLoading: "Izvor verzije se učitava…",
+    sourceUnknown: "Izvor verzije trenutačno nije moguće provjeriti.",
     sourceLabel: (provider: string, time: string) => `Uvezeno iz oblaka: ${provider}, verzija od ${time}`,
     notices: {
       done: "Verzije su spremljene na poslužitelju.",
