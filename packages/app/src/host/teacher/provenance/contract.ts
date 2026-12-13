@@ -8,6 +8,7 @@
 // teacher send the same requests and get the same answer.
 import { createApi, type ApiOptions } from "@/client/api";
 
+import { compositionOfAnswer } from "./composition-read";
 import { matchOf, type MatchRead } from "./match-model";
 
 export type MatchCall = (documentId: string) => Promise<MatchRead>;
@@ -22,7 +23,11 @@ export function assistantMatchReader(options?: ApiOptions): MatchCall {
         call("work.assistant-match.get", input),
         call("work.origin-composition.get", input),
       ]);
-      if (findings.ok && composition.ok) return matchOf(findings.body.findings, composition.body.parts, composition.body.basis);
+      if (findings.ok && composition.ok) {
+        // NF-NAS-6B: counts that do not give the percent are not shown, as in PG-3 (compositionOfAnswer).
+        if (compositionOfAnswer(composition.body).kind === "unavailable") return { kind: "unavailable" };
+        return matchOf(findings.body.findings, composition.body.parts, composition.body.basis);
+      }
       const status = (findings.ok ? null : findings.status) ?? (composition.ok ? null : composition.status);
       if (status === 401) return { kind: "signedOut" };
       // 403 is not in the contract extract; a retry cannot help, so it reads like 404: nothing to show.

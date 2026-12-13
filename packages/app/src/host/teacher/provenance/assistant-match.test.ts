@@ -44,6 +44,13 @@ describe("PIL-P1-PODUDARANJE-KARTA: read", () => {
     expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [FAKE_FINDING], counts: { characters: 120, basis } });
   });
 
+  it("NF-NAS-6B: refuses match counts that do not give the percent, as PG-3 does", async () => {
+    const parts = fakeParts(4).map((p) => ({ ...p, characters: p.kind === "assistant_match" ? 900 : 0, changes: p.kind === "assistant_match" ? 4 : 0 }))
+      .map((p) => (p.kind === "typed" ? { ...p, percent: 96, characters: 2100, changes: 26 } : p));
+    const { read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts, basis: { characters: 3000, changes: 30 } }) });
+    expect(await read(DOCUMENT)).toEqual({ kind: "unavailable" });
+  });
+
   it("flag off: no finding and no share read as none", async () => {
     const { read } = reader({ match: Response.json({ findings: [] }), parts: Response.json({ parts: fakeParts(0) }) });
     expect(await read(DOCUMENT)).toEqual({ kind: "none" });
