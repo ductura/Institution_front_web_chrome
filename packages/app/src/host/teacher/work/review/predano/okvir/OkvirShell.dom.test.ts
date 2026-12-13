@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { chaptersOf, readingKey } from "./model";
 import { okvirMessages as t } from "./messages.hr";
+import { alatiMessages as a } from "../alati/messages.hr";
 import OkvirShell, { type OkvirShellProps } from "./OkvirShell";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -87,7 +88,8 @@ describe("OkvirShell", () => {
     act(() => button(t.tools).click());
     act(() => button(t.moreReplay).click());
     expect(onOtherView).toHaveBeenCalledWith("reprodukcija");
-    act(() => button(t.download).click());
+    act(() => button(a.downloads.open).click());
+    act(() => button(new RegExp(`^${a.downloads.work}`)).click());
     expect(onOtherView).toHaveBeenCalledWith("izvoz");
   });
 

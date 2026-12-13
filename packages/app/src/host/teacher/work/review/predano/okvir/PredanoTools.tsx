@@ -22,6 +22,11 @@ export function ReadingTools({ context }: { context: SlotContext }) {
   );
   useSearchShortcut(() => setOpen("search"));
   useEffect(() => {
+    const on = () => setOpen("settings");
+    window.addEventListener("okvir:reading-settings", on);
+    return () => window.removeEventListener("okvir:reading-settings", on);
+  }, []);
+  useEffect(() => {
     const root = anchor.current?.closest<HTMLElement>("[data-okvir]");
     if (!root) return;
     const scope = readingScope(look);

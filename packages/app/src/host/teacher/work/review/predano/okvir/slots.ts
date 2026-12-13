@@ -47,4 +47,8 @@ export type OkvirSlots = {
   readonly compare?: ViewSlot;
   readonly receipt?: ViewSlot;
   readonly tools?: ToolsSlot;
+  /** The card at the top of the right column (P3: PredajaCard); absent: the shell's own card from the sent versions. */
+  readonly railCard?: ViewSlot;
+  /** Links of "Ostali alati" that have a route; a missing one is hidden. */
+  readonly links?: { readonly replay?: string };
 };

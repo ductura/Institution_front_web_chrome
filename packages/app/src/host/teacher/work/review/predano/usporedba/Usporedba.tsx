@@ -57,7 +57,7 @@ function Paragraphs({ list, workHref }: { list: readonly Section[]; workHref: st
 }
 
 type Filter = "all" | "added" | "removed";
-const keep = (c: Change, f: Filter): boolean => f === "all" || c.kind === f || (f !== "all" && c.kind === "changed");
+const keep = (c: Change, f: Filter): boolean => f === "all" || c.kind === f || c.kind === "changed";
 
 /** The package's "Od zadnjeg pregleda" dialog, filled from the two newest submitted versions. */
 export function UpdatesDialog({ open, list, from, to, known, workHref, onClose, onMarkReviewed }: {

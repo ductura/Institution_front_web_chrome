@@ -6,6 +6,7 @@ import { chapterOfParagraph, keepKnown, loadReading, placeBookmark, readingKey, 
 import { Glyph, type GlyphName } from "./icons";
 import { okvirMessages as t } from "./messages.hr";
 import styles from "./okvir.module.css";
+import { Downloads, MastActions, MoreTools, PocketBar, type PocketPanel } from "../alati";
 import type { OkvirSlots, SlotContext } from "./slots";
 
 export type Submission = {
@@ -41,7 +42,7 @@ export type OkvirShellProps = {
 
 type View = "work" | "receipt" | "compare";
 type Rail = "contents" | "comments" | "notes";
-type Layer = "none" | "review" | "preview" | "menu" | "bookmark";
+type Layer = "none" | "review" | "preview" | "menu" | "bookmark" | "downloads" | "more";
 const defaultStore = (): Store | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 const OTHERS: readonly { id: OtherView; label: string; icon: GlyphName }[] = [
   { id: "sazetak", label: t.moreSummary, icon: "ListTree" }, { id: "podrijetlo", label: t.moreOrigin, icon: "History" },
@@ -135,8 +136,8 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   const openRail = (which: Rail) => { setView("work"); setRail(which); setSheet(true); };
 
   const pane = (which: Rail): ReactNode => {
-    if (which === "comments") return slots.sidePanels?.comments(context);
-    if (which === "notes") return slots.sidePanels?.notes(context);
+    if (which === "comments") return slots.sidePanels ? slots.sidePanels.comments(context) : <p className={styles.note}>{t.noComments}</p>;
+    if (which === "notes") return slots.sidePanels ? slots.sidePanels.notes(context) : <p className={styles.note}>{t.noNotes}</p>;
     return (
       <>
         <ol className={styles.toc} aria-label={t.contents}>
@@ -165,8 +166,10 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   };
   const railTabs: readonly { id: Rail; label: string }[] = [
     { id: "contents", label: t.tabContents },
-    ...(slots.sidePanels ? [{ id: "comments" as const, label: t.tabComments }, { id: "notes" as const, label: t.tabNotes }] : []),
+    { id: "comments", label: t.tabComments },
+    { id: "notes", label: t.tabNotes },
   ];
+  const pocketOpen = (panel: PocketPanel) => { if (panel === "submission") choose("receipt"); else openRail(panel); };
   const lastIndex = sent.length - 1;
 
   const savedText = textOf(reading.at);
@@ -182,9 +185,8 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
           <button type="button" className={styles.nav} aria-current={view === "receipt" ? "page" : undefined} onClick={() => choose("receipt")}><Glyph name="FileCheck2" size={17} />{t.viewReceipt}</button>
         </nav>
         <div className={styles.actions}>
-          <button type="button" className={styles.iconBtn} aria-label={t.download} title={t.download} onClick={() => other("izvoz")}><Glyph name="Download" /></button>
+          <MastActions onDownloads={() => setLayer("downloads")} onMore={() => setLayer("more")} />
           {slots.review && <button type="button" className={`${styles.primary} ${styles.mainact}`} onClick={() => setLayer("review")}><Glyph name="Feather" size={17} />{t.review}</button>}
-          <button type="button" className={`${styles.iconBtn} ${styles.phone}`} aria-label={t.menuOpen} aria-haspopup="dialog" onClick={() => setLayer("menu")}><Glyph name="Menu" /></button>
         </div>
       </header>
 
@@ -216,7 +218,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
         <aside className={styles.rail} data-shown={sheet || undefined} aria-label={t.railLabel}>
           <div className={styles.sheetHead}><b>{t.sheetHead}</b><button type="button" className={styles.iconBtn} aria-label={t.sheetClose} onClick={() => setSheet(false)}><Glyph name="X" /></button></div>
           <div className={styles.wide}>
-            <div className={styles.proof} aria-label={t.proofTitle}>
+            {slots.railCard ? slots.railCard(context) : <div className={styles.proof} aria-label={t.proofTitle}>
               <div className={styles.between}>
                 <h2>{t.proofTitle}</h2>
                 <span className={styles.status}><Glyph name="CircleCheck" size={15} />{submission.late ? t.statusLate : t.statusSubmitted}</span>
@@ -231,7 +233,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
                   ))}
                 </div>
               )}
-            </div>
+            </div>}
             {changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
           </div>
           <div className={styles.sideTabs} role="tablist">
@@ -239,7 +241,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
           </div>
           <div className={styles.sidebody} role="tabpanel">{pane(rail)}</div>
           <div className={styles.last}>
-            {slots.review?.preview ? <button type="button" className={styles.soft} onClick={() => setLayer("preview")}><Glyph name="Eye" size={18} />{t.preview}</button> : <span />}
+            <button type="button" className={styles.soft} onClick={() => setLayer("preview")}><Glyph name="Eye" size={18} />{t.preview}</button>
             <button type="button" className={styles.iconBtn} aria-label={t.tools} title={t.tools} aria-haspopup="dialog" onClick={() => setLayer("menu")}><Glyph name="Ellipsis" /></button>
           </div>
         </aside>
@@ -247,12 +249,23 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
       {sheet && <button type="button" className={styles.veil} aria-label={t.sheetClose} onClick={() => setSheet(false)} />}
       {back !== null && view === "work" && <div className={styles.returnSpot}><button type="button" className={styles.primary} onClick={goBack} title={t.backNote}><Glyph name="ArrowLeft" size={17} />{t.back}</button></div>}
 
-      <nav className={styles.pocket} aria-label={t.mast}>
-        <button type="button" className={styles.navitem} onClick={() => openRail("contents")}><Glyph name="ListTree" />{t.pocketContents}</button>
-        {slots.sidePanels ? <button type="button" className={styles.navitem} onClick={() => openRail("comments")}><Glyph name="MessagesSquare" />{t.tabComments}</button> : <span />}
-        {slots.sidePanels ? <button type="button" className={styles.navitem} onClick={() => openRail("notes")}><Glyph name="NotebookPen" />{t.tabNotes}</button> : <span />}
-        <button type="button" className={styles.navitem} onClick={() => choose("receipt")}><Glyph name="FileCheck2" />{t.pocketReceipt}</button>
-      </nav>
+      <PocketBar active={sheet ? rail : view === "receipt" ? "submission" : null} onOpen={pocketOpen} />
+
+      {layer === "downloads" && (
+        <Downloads version={version ?? 0} note={t.downloadsNote} onClose={close}
+          handlers={{ work: () => other("izvoz"), print: () => { setLayer("none"); window.print(); } }} />
+      )}
+      {layer === "more" && (
+        <MoreTools version={version ?? 0} onClose={close} links={{ mentor: null, replay: slots.links?.replay ?? null, defence: null, studio: null }}
+          onChoose={(action) => {
+            if (action === "whole") choose("work");
+            else if (action === "compare") choose("compare");
+            else if (action === "about") choose("receipt");
+            else if (action === "student") setLayer("preview");
+            else if (action === "download") setLayer("downloads");
+            else { setLayer("none"); window.dispatchEvent(new CustomEvent("okvir:reading-settings")); }
+          }} />
+      )}
 
       {layer === "menu" && (
         <Dialog label={t.menuTitle} title={t.menuTitle} onClose={close}>
@@ -288,7 +301,11 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
         </Dialog>
       )}
       {layer === "review" && slots.review && slots.review.open(context, close)}
-      {layer === "preview" && slots.review?.preview && <Dialog label={t.preview} title={t.preview} onClose={close}>{slots.review.preview(context, close)}</Dialog>}
+      {layer === "preview" && (
+        <Dialog label={t.preview} title={t.preview} onClose={close}>
+          {slots.review?.preview ? slots.review.preview(context, close) : <p className={styles.note}>{t.previewEmpty}</p>}
+        </Dialog>
+      )}
     </section>
   );
 }

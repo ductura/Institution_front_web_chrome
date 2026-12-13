@@ -27,6 +27,7 @@ import { PredanoOkvir, type OkvirSlots, type OtherView } from "./predano/okvir";
 import { Usporedba } from "./predano/usporedba";
 import { OPredaji } from "./predano/o-predaji";
 import { n11Port } from "../../n11/port";
+import PredajaRail from "./predano/okvir/PredajaRail";
 import { okvirMessages as ok } from "./predano/okvir/messages.hr";
 import { realExtras, type ReviewExtras } from "./extras";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
@@ -158,13 +159,16 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
               compare: () => <Usporedba port={n11Port} documentId={documentId} workHref={workHref} replayHref={`${workHref}/reprodukcija`} signInHref={workHref} />,
               receipt: () => <OPredaji documentId={documentId} workHref={workHref} compareHref={`${workHref}/pregled`} replayHref={`${workHref}/reprodukcija`}
                 port={n11Port} verifyHref={(path) => appHref(base, path)} />,
+              railCard: () => <PredajaRail port={n11Port} documentId={documentId} compareHref={`${workHref}/pregled`}
+                when={header.facts.receipt ? formatDateTimeHr(header.facts.receipt.submittedAt) : null} late={header.facts.receipt?.afterDeadline === true} />,
+              links: { replay: `${workHref}/reprodukcija` },
               ...slots,
             }} readComments={extras.comments}
             onOtherView={(id: OtherView) => (id === "izvoz" ? setOther(true) : changeTab(id))}
             submission={{
-              student: header.facts.studentName, course: header.context.course, title: header.context.title,
+              student: header.facts.studentName ?? "", course: header.context?.course ?? "", title: header.context?.title ?? "",
               submittedAt: header.facts.receipt ? formatDateTimeHr(header.facts.receipt.submittedAt) : null,
-              dueAt: header.context.dueAt ? formatDateTimeHr(header.context.dueAt) : null,
+              dueAt: header.context?.dueAt ? formatDateTimeHr(header.context.dueAt) : null,
               late: header.facts.receipt?.afterDeadline === true,
             }}
             changes={<ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />} />
