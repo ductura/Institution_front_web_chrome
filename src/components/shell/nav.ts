@@ -41,6 +41,7 @@ export const GUIDE_AGAIN = "vodic";
 const operatorPlaces = (t: Messages): readonly NavItem[] => [
   { href: "/operater/mjerila-pilota", label: t.shell.nav.pilotMetrics },
   { href: "/operater/dogadaji", label: t.shell.nav.systemEvents },
+  { href: "/operater/dnevnik-konzole", label: t.shell.nav.consoleLog },
   { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
   { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
   // DIZ-INFRA: the board of the servers' load.
