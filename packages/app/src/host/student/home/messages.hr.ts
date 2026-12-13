@@ -3,9 +3,14 @@
 import { coursesText } from "../courses/messages.hr";
 
 export const homeText = {
-  heading: "Vaš studentski",
-  headingEm: "prostor",
+  // DIZ-ZADACI-SREDINA (Daniel 13. 12., DAN-1623): one title with today's date under it.
+  heading: "Moji zadaci",
   lede: "Zadaci na kolegijima.",
+  nextHeading: "Sljedeći rok",
+  // DIZ-ZADACI-SREDINA (DAN-1623): the state in the tag of the next deadline, short.
+  leadState: { rad: "U izradi", zadatak: "Nije započet", obavijest: "Obavijest", unknown: "Stanje nepoznato" },
+  resume: "Nastavi",
+  receipt: "Potvrda",
   continueHeading: "Nastavak rada",
   continueMeta: "Rad je započet, nije predan",
   notStarted: "Rad još nije započet",
@@ -13,8 +18,8 @@ export const homeText = {
   stateUnknown: "Stanje rada trenutno nije poznato",
   openWork: "Otvori rad",
   openTask: "Otvori zadatak",
-  readNotice: "Pročitaj upute",
-  tasksHeading: "Moji zadaci",
+  readNotice: "Pročitaj obavijest",
+  tasksHeading: "Popis zadataka",
   orderLabel: "Poredak",
   orders: { rok: "Po roku", kolegij: "Po kolegiju" },
   sections: { prosao: "Rok prošao", uskoro: "Uskoro", kasnije: "Kasnije", predano: "Predano" },
@@ -25,7 +30,7 @@ export const homeText = {
     taskForms: ["zadatak", "zadatka", "zadataka"] as readonly [string, string, string],
     filterLabel: "Prikaz zadataka",
     filterAll: "Sve",
-    filterWeek: "Ovaj tjedan",
+    filterWeek: "Idućih 7 dana",
     filterLate: "Rok prošao",
     filterSubmitted: "Predano",
     empty: "Nema zadataka za ovaj prikaz.",

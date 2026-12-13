@@ -37,7 +37,7 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
     account: 'demo-student',
     home: demoStudentHome,
     rows: [
-      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Vaš studentski prostor' },
+      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Moji zadaci' },
       { link: 'Moji kolegiji', path: app('/student/moji-kolegiji'), heading: 'Moji kolegiji' },
       { link: 'Moji radovi', path: app('/student/moji-radovi'), heading: 'Moji radovi' },
       // "Nastavi pisati" opens the student's current work (DIZ-IZBORNIK-ULAZI; the page keeps "Radni prostor").
