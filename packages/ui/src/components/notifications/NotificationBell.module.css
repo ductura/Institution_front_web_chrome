@@ -668,10 +668,26 @@
   border-radius: 20px;
 }
 
+/* Narrow: three views on the first row, two on the second, each row filling the width evenly (a six-column grid;
+   the sliding pad is out of flow and reads the button's own place, so it follows). */
 @media (max-width: 480px) {
-  .views > button {
-    flex: 1 1 auto;
+  .views.views {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .views.views > button {
+    grid-column: span 2;
     justify-content: center;
+    padding: 4px 6px;
+    font-size: 13px;
+    text-align: center;
+    /* "Nepročitane (3)" may take two lines on the narrowest screens rather than be cut. */
+    white-space: normal;
+  }
+
+  .views.views > button:nth-child(n + 5) {
+    grid-column: span 3;
   }
 }
 
