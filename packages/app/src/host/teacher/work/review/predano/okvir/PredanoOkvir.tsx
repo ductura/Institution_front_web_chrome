@@ -9,7 +9,9 @@ import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { outlineOf } from "../../../../n06/outline-model";
 import { loadVersions, submittedVersions, type N11Port } from "../../../../n11/model";
 import { textBlocksOfDocument } from "../../../../provenance/marked-text";
-import { Margina, MarginParagraph, type MarginBlock, type MarginComment } from "../margina";
+import { Margina, MarginParagraph, useMargina, type MarginBlock, type MarginComment } from "../margina";
+import { Glyph } from "./icons";
+import styles from "./okvir.module.css";
 import { chaptersOf, type Chapter } from "./model";
 import { okvirMessages as t } from "./messages.hr";
 import OkvirShell, { type OtherView, type SentVersion, type Submission } from "./OkvirShell";
@@ -22,6 +24,15 @@ export function marginBlocks(chapters: readonly Chapter[]): readonly MarginBlock
     const real = c.paragraphs.filter((p) => !c.sub.some((s) => s.id === p.id));
     return real.map((p, i) => ({ id: p.id, text: p.text, chapter: c.title, position: i + 1, section: c.index }));
   });
+}
+
+/** The pencil at the end of a chapter title: a note on the chapter's first paragraph. Drawn only where the margin can write. */
+function ChapterPencil({ chapter }: { chapter: Chapter }) {
+  const margin = useMargina();
+  const first = chapter.paragraphs.find((p) => !chapter.sub.some((s) => s.id === p.id));
+  if (margin === null || !margin.canWrite || first === undefined) return null;
+  const label = t.chapterNote(chapter.title);
+  return <button type="button" className={styles.iconBtn} aria-label={label} title={label} onClick={() => margin.openBlock(first.id)}><Glyph name="SquarePen" size={18} /></button>;
 }
 
 /** The student's threads as the margin shows them: the thread is "resolved" when its state is. Threads without a valid place are not placed. */
@@ -111,6 +122,7 @@ export default function PredanoOkvir({ documentId, session, version, submission,
       return <Margina version={version ?? 0} blocks={blocks} notes={[]} comments={comments} activeSection={at}>{children}</Margina>;
     },
     paragraph: (p, at) => <MarginParagraph block={{ id: p.id, text: p.text, chapter: at.chapter, position: at.position, section: at.section }} />,
+    chapterNote: (chapter) => <ChapterPencil chapter={chapter} />,
     tools: (context) => <ReadingTools context={context} />,
     review: { open: (context, close) => <ReviewHost context={context} student={submission.student} title={submission.title} close={close} /> },
     ...slots,

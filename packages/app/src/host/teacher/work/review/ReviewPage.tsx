@@ -34,7 +34,7 @@ import { exportMessages as x } from "./export-messages.hr";
 import { Composition, Given, Notes, Places } from "./PgSections";
 import styles from "./review.module.css";
 import stack from "../card-stack.module.css";
-import { contextLine, DEFAULT_TAB, gradeNote, headingOf, reviewPath, stateOf, tabOf, taskPath, type TabId } from "./model";
+import { contextLine, DEFAULT_TAB, gradeNote, headingOf, reviewPath, stateOf, tabOf, taskPath, WORK_TYPES, type TabId } from "./model";
 import { reviewReads, type HeaderRead, type ReviewReads } from "./read";
 import { reviewMessages as t } from "./messages.hr";
 
@@ -167,6 +167,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
               submittedAt: header.facts.receipt ? formatDateTimeHr(header.facts.receipt.submittedAt) : null,
               dueAt: header.context?.dueAt ? formatDateTimeHr(header.context.dueAt) : null,
               late: header.facts.receipt?.afterDeadline === true,
+              kind: header.context ? WORK_TYPES[header.context.workType] : undefined,
             }}
             changes={<ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />} />
         </div>

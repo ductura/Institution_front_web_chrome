@@ -45,6 +45,16 @@ describe("OkvirShell", () => {
     expect(host.textContent).toContain("Drugi odlomak rada.");
   });
 
+  it("the cover names the kind of work, the author and the faculty, and the chapter titles are numbered", () => {
+    mount({ submission: { ...SUBMISSION, kind: "Završni rad", faculty: "Fakultet A" } });
+    expect(host.querySelector("em")?.parentElement?.textContent).toContain("Završni rad");
+    expect(host.textContent).toContain("Fakultet A");
+    expect(host.textContent).not.toContain("Autor rada");
+    expect([...host.querySelectorAll("h2")].map((e) => e.textContent)).toEqual(expect.arrayContaining(["1. Prvo poglavlje", "2. Drugo poglavlje"]));
+    mount();
+    expect(host.textContent).toContain(t.coverKicker);
+  });
+
   it("the logo and Predani rad lead back to the list and are not drawn as a link without one", () => {
     mount({ listHref: "/nastavnik/moji-kolegiji" });
     expect(host.querySelector(`a[href="/nastavnik/moji-kolegiji"]`)?.getAttribute("aria-label")).toBe(t.backToList);

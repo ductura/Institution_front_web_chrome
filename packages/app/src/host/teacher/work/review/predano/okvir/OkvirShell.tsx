@@ -18,6 +18,10 @@ export type Submission = {
   readonly submittedAt: string | null;
   readonly dueAt: string | null;
   readonly late: boolean;
+  /** The type of work ("Diplomski rad"), shown as the cover kicker; absent: "Predani rad". */
+  readonly kind?: string;
+  /** The faculty line under the author on the cover; absent: no line (no read gives it yet). */
+  readonly faculty?: string;
 };
 
 /** The places of the existing review the shell hands over to; the shell never re-implements them. */
@@ -220,7 +224,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
           )}
           <div className={styles.flow} ref={scroller} tabIndex={-1} onScroll={onScroll}>
             {view === "work" && (() => {
-              const paper = <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onRead: (id: string) => update(toggleRead(reading, chapters, id)), onNext: (i: number) => { const n = chapters[i + 1]; if (n) jump(n.id); }, onReview: () => setLayer("review") }} />;
+              const paper = <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onRead: (id: string) => update(toggleRead(reading, chapters, id)), onReview: () => setLayer("review") }} />;
               return slots.wrap ? slots.wrap(paper, context) : paper;
             })()}
             {view === "compare" && slots.compare?.(context)}
@@ -323,9 +327,9 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   );
 }
 
-function Paper({ chapters, state, submission, reading, flash, slots, context, onMark, onRead, onNext, onReview }: {
+function Paper({ chapters, state, submission, reading, flash, slots, context, onMark, onRead, onReview }: {
   chapters: readonly Chapter[]; state: OkvirShellProps["state"]; submission: Submission; reading: Reading; flash: string | null;
-  slots: OkvirSlots; context: SlotContext; onMark: (id: string) => void; onRead: (id: string) => void; onNext: (index: number) => void; onReview: () => void;
+  slots: OkvirSlots; context: SlotContext; onMark: (id: string) => void; onRead: (id: string) => void; onReview: () => void;
 }) {
   if (state === "loading") return <p className={styles.state} role="status">{t.loading}</p>;
   if (state === "unavailable") return <p className={styles.state}>{t.noText}</p>;
@@ -334,14 +338,13 @@ function Paper({ chapters, state, submission, reading, flash, slots, context, on
     <article className={styles.sheet} aria-label={t.paper}>
       <header className={styles.cover}>
         <div className={styles.imprint}>
-          <p className={styles.eyebrow}><em />{t.coverKicker}</p>
+          <p className={styles.eyebrow}><em />{submission.kind ?? t.coverKicker}</p>
           <h1>{submission.title}</h1>
           <div className={styles.who}>
             <span className={styles.monogram} aria-hidden="true">{t.initials(submission.student)}</span>
             <div>
-              <b>{t.coverBy(submission.student)}</b>
-              <small>{submission.course}</small>
-              {submission.submittedAt !== null && <small>{t.coverSubmitted(submission.submittedAt)}{submission.late ? `. ${t.coverLate}` : ""}</small>}
+              <b>{submission.student}</b>
+              {submission.faculty !== undefined && submission.faculty !== "" && <small>{submission.faculty}</small>}
             </div>
           </div>
         </div>
@@ -351,7 +354,7 @@ function Paper({ chapters, state, submission, reading, flash, slots, context, on
           const done = reading.read.includes(c.id);
           return (
             <section key={c.id} data-chapter={c.id} className={styles.chapter} aria-label={c.title}>
-              <div className={styles.chapterHead}><h2>{c.title}</h2></div>
+              <div className={styles.chapterHead}><h2>{`${c.index + 1}. ${c.title}`}</h2>{slots.chapterNote?.(c, context)}</div>
               {c.paragraphs.map((p) => {
                 const heading = c.sub.some((s) => s.id === p.id);
                 const marked = reading.at === p.id;

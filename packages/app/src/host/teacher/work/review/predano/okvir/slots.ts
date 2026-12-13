@@ -38,7 +38,11 @@ export type WrapSlot = (children: ReactNode, context: SlotContext) => ReactNode;
 /** The text of one paragraph with its marks (P1: MarginParagraph); `at` says where the paragraph stands in the work. */
 export type ParagraphSlot = (paragraph: { readonly id: string; readonly text: string }, at: { readonly chapter: string; readonly position: number; readonly section: number }, context: SlotContext) => ReactNode;
 
+/** The pencil at the end of a chapter title (a note on the chapter); absent: nothing is drawn. */
+export type ChapterNoteSlot = (chapter: Chapter, context: SlotContext) => ReactNode;
+
 export type OkvirSlots = {
+  readonly chapterNote?: ChapterNoteSlot;
   readonly wrap?: WrapSlot;
   readonly paragraph?: ParagraphSlot;
   readonly margin?: MarginSlot;
@@ -47,8 +51,6 @@ export type OkvirSlots = {
   readonly compare?: ViewSlot;
   readonly receipt?: ViewSlot;
   readonly tools?: ToolsSlot;
-  /** The card at the top of the right column (P3: PredajaCard); absent: the shell's own card from the sent versions. */
-  readonly railCard?: ViewSlot;
   /** Links of "Ostali alati" that have a route; a missing one is hidden. */
   readonly links?: { readonly replay?: string };
 };

@@ -18,11 +18,8 @@ export const okvirMessages = {
   meta: (version: number | null, words: number, chapters: number) =>
     `${version === null ? "Predana verzija" : `Verzija ${version}`}, ${words} ${words === 1 ? "riječ" : "riječi"}, ${chapters} ${chapters === 1 ? "poglavlje" : "poglavlja"}`,
   coverKicker: "Predani rad",
-  coverBy: (student: string) => `Autor rada: ${student}`,
-  coverSubmitted: (when: string) => `Predano ${when}`,
-  coverLate: "Predano nakon roka",
-  coverCourse: (course: string) => course,
   lead: "Uvod u rad",
+  chapterNote: (title: string) => `Bilješka uz poglavlje ${title}`,
   paper: "Tekst predanog rada",
   noText: "Predani tekst se trenutno ne može prikazati.",
   loading: "Učitavam predani tekst",

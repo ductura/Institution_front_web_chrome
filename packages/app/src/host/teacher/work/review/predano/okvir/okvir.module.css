@@ -306,8 +306,9 @@
 }
 @container okvir (max-width: 850px) {
   .mast nav { display: none; }
-  .mastTools button:last-child { display: inline-flex; }
+  .mastTools button:last-child { display: inline-flex; order: 2; }
   .mastTools button:first-child { display: none; }
+  .reviewSlot { order: 1; }
   .mast { padding-inline: 3cqw; }
   .actions { gap: 8px; }
 }
