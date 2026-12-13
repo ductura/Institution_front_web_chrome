@@ -1,0 +1,113 @@
+// @vitest-environment jsdom
+// FUN-MOJ-TJEDAN: deadlines and planned steps on the right days, week navigation and toggling a step.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+import { WeekDesk } from "./WeekPage";
+import { loadSteps, planKey } from "./plan";
+import type { TaskRow } from "./model";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root | undefined;
+beforeEach(() => window.localStorage.clear());
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+
+// Wednesday 16 December 2026; the week runs 14 to 20 December.
+const NOW = Date.parse("2026-12-16T10:00:00.000Z");
+const A = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81";
+const B = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d82";
+const row = (id: string, title: string, dueAt: string, extra: Partial<TaskRow> = {}): TaskRow => ({
+  id, title, course: "Probni kolegij", dueAt, kind: "zadatak", extended: false, practice: false, ...extra,
+} as unknown as TaskRow);
+const rows = [
+  row(A, "Probni esej", "2026-12-17T22:59:00.000Z"), // Thursday 23:59 in Zagreb... 17th 23:59
+  row(B, "Druga zadaća", "2026-12-23T10:00:00.000Z"), // next week
+];
+
+async function mount(list: TaskRow[] = rows) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root?.render(h(WeekDesk, { rows: list, now: NOW, base: "/aplikacija" as never })); });
+  return host;
+}
+const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
+const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
+const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
+
+describe("Moj tjedan", () => {
+  it("shows seven days with the deadline on its own day and today marked in words", async () => {
+    const host = await mount();
+    expect(host.textContent).toContain("Tjedan 14. do 20. prosinca 2026.");
+    expect([...host.querySelectorAll("ol > li > h2")].map((el) => el.textContent?.split(" ")[0]?.replace(/\d.*/, ""))).toHaveLength(7);
+    expect(day(host, "Četvrtak").textContent).toContain("Probni esej");
+    expect(day(host, "Četvrtak").textContent).toContain("do 23:59");
+    expect(day(host, "Srijeda").textContent).toContain("Danas");
+    expect(day(host, "Srijeda").getAttribute("aria-current")).toBe("date");
+    expect(day(host, "Srijeda").textContent).toContain("Nema rokova ni planiranih koraka.");
+    expect(host.textContent).not.toContain("Druga zadaća");
+    expect(host.querySelector("a")?.getAttribute("href")).toContain(A);
+  });
+  it("puts a planned step on its day, toggles it and keeps the day and the other steps", async () => {
+    window.localStorage.setItem(planKey(A), JSON.stringify([
+      { id: "s1", text: "Napisati uvod", done: false, day: "2026-12-15" },
+      { id: "s2", text: "Lektura", done: false },
+    ]));
+    const host = await mount();
+    expect(day(host, "Utorak").textContent).toContain("Napisati uvod");
+    expect(host.textContent).not.toContain("Lektura");
+    const box = day(host, "Utorak").querySelector("input[type=checkbox]") as HTMLInputElement;
+    await click(box);
+    expect(loadSteps(A)).toEqual([
+      { id: "s1", text: "Napisati uvod", done: true, day: "2026-12-15" },
+      { id: "s2", text: "Lektura", done: false },
+    ]);
+    expect((day(host, "Utorak").querySelector("input[type=checkbox]") as HTMLInputElement).checked).toBe(true);
+    // A finished step claims nothing of the submission.
+    expect(host.textContent).not.toMatch(/predan/i);
+  });
+  it("moves between weeks and back", async () => {
+    const host = await mount();
+    expect(button(host, "Ovaj tjedan")?.disabled).toBe(true);
+    await click(button(host, "Sljedeći tjedan"));
+    expect(host.textContent).toContain("Tjedan 21. do 27. prosinca 2026.");
+    expect(day(host, "Srijeda").textContent).toContain("Druga zadaća");
+    expect(day(host, "Srijeda").getAttribute("aria-current")).toBeNull();
+    await click(button(host, "Prethodni tjedan"));
+    await click(button(host, "Prethodni tjedan"));
+    expect(host.textContent).toContain("Tjedan 7. do 13. prosinca 2026.");
+    await click(button(host, "Ovaj tjedan"));
+    expect(host.textContent).toContain("Tjedan 14. do 20. prosinca 2026.");
+  });
+  it("never calls a work late when its state is not known, and says a passed open one has passed", async () => {
+    const old = "2026-12-14T10:00:00.000Z";
+    const host = await mount([row(A, "Nepoznato", old, { unknown: true } as never), row(B, "Otvoreno", old)]);
+    const monday = day(host, "Ponedjeljak").textContent ?? "";
+    expect(monday).toContain("Stanje rada trenutno nije poznato");
+    expect(monday.match(/Rok je prošao/g)).toHaveLength(1);
+  });
+
+  it("keeps the week buttons short on one line, with the full names for assistive technology", async () => {
+    const host = await mount();
+    const labels = [...host.querySelectorAll("button")].map((b) => [b.textContent, b.getAttribute("aria-label")]);
+    expect(labels).toContainEqual(["Prethodni", "Prethodni tjedan"]);
+    expect(labels).toContainEqual(["Sljedeći", "Sljedeći tjedan"]);
+    expect(button(host, "Ovaj tjedan")).toBeDefined();
+  });
+
+  it("lays the days out as rows, never seven narrow columns, and never breaks a word in the middle", () => {
+    const css = readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8");
+    expect(css).not.toMatch(/repeat\(7/);
+    expect(css).not.toMatch(/overflow-wrap:\s*anywhere/);
+    expect(css).not.toMatch(/word-break:\s*break-all/);
+    expect(css).toMatch(/\.nav \{[^}]*flex-wrap: nowrap/);
+    // Calm rows: a hairline between the days, no card box, no background and no coloured stripe.
+    const day = /\.day \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(day).toMatch(/border-block-end/);
+    expect(day).not.toMatch(/background|border-radius|border:|border-left|border-inline-start/);
+  });
+});
