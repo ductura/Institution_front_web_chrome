@@ -4,6 +4,7 @@ import { Button, OptionGroup, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
+import { AssessmentPublication } from "./AssessmentPublication";
 import { rubricMarksHr as t } from "./messages.hr";
 import { readRubricMarks, saveMark, type Call, type MarksRead } from "./port";
 import { isChanged, joinRows, noteValue, NOTE_MAX, withMark, type Level, type Mark } from "./rubric-marks-model";
@@ -13,7 +14,7 @@ type Form = { level: Level | null; note: string; busy: boolean; message: string 
 
 /**
  * The teacher's level mark per criterion of the assignment's rubric, on one work (WEB-V17-RUBRIC-MARK).
- * Renders nothing when the assignment has no rubric. Never shows a number, a sum, a grade or an order.
+ * Without a rubric only the text for the student can be published. Never shows a number, a sum, a grade or an order.
  */
 export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: string; call: Call; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<MarksRead | null>(null);
@@ -34,7 +35,13 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
   useEffect(() => { void load(); }, [load]);
 
   if (read === null) return <p role="status">{t.loading}</p>;
-  if (read.kind === "none") return null;
+  if (read.kind === "textOnly") {
+    return (
+      <section aria-label={t.heading}>
+        <AssessmentPublication documentId={documentId} call={call} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
+      </section>
+    );
+  }
   if (read.kind === "signedOut") return <p role="status">{t.signedOut}</p>;
   if (read.kind === "notFound") return <LoadAlert body={t.notFound} />;
   if (read.kind === "unavailable") {
@@ -91,6 +98,8 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
           );
         })}
       </ul>
+      <AssessmentPublication documentId={documentId} call={call} rubric={read.rubric} rubricVersion={read.rubricVersion}
+        marks={marks} onSessionEnd={onSessionEnd} />
     </section>
   );
 }
