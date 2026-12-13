@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // FUN-MOJ-TJEDAN: deadlines and planned steps on the right days, week navigation and toggling a step.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,7 +36,7 @@ async function mount(list: TaskRow[] = rows) {
   return host;
 }
 const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
-const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name);
+const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
 const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
 
 describe("Moj tjedan", () => {
@@ -87,5 +89,21 @@ describe("Moj tjedan", () => {
     const monday = day(host, "Ponedjeljak").textContent ?? "";
     expect(monday).toContain("Stanje rada trenutno nije poznato");
     expect(monday.match(/Rok je prošao/g)).toHaveLength(1);
+  });
+
+  it("keeps the week buttons short on one line, with the full names for assistive technology", async () => {
+    const host = await mount();
+    const labels = [...host.querySelectorAll("button")].map((b) => [b.textContent, b.getAttribute("aria-label")]);
+    expect(labels).toContainEqual(["Prethodni", "Prethodni tjedan"]);
+    expect(labels).toContainEqual(["Sljedeći", "Sljedeći tjedan"]);
+    expect(button(host, "Ovaj tjedan")).toBeDefined();
+  });
+
+  it("lays the days out as rows, never seven narrow columns, and never breaks a word in the middle", () => {
+    const css = readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8");
+    expect(css).not.toMatch(/repeat\(7/);
+    expect(css).not.toMatch(/overflow-wrap:\s*anywhere/);
+    expect(css).not.toMatch(/word-break:\s*break-all/);
+    expect(css).toMatch(/\.nav \{[^}]*flex-wrap: nowrap/);
   });
 });

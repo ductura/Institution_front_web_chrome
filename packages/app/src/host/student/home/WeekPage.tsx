@@ -62,12 +62,13 @@ function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: 
   const headingId = `mt-${day}`;
   const empty = deadlines.length === 0 && steps.length === 0;
   return (
-    <li className={styles.day} data-today={today || undefined} aria-labelledby={headingId} {...(today ? { "aria-current": "date" as const } : {})}>
+    <li className={styles.day} data-empty={empty || undefined} data-today={today || undefined} aria-labelledby={headingId} {...(today ? { "aria-current": "date" as const } : {})}>
       <h2 id={headingId} className={styles.dayHead}>
         <span className={styles.dayName}>{weekdayName(day)}</span>
         <span className={styles.dayDate}>{shortDay(day)}</span>
         {today ? <span className={styles.todayWord}>{w.today}</span> : null}
       </h2>
+      <div className={styles.content}>
       {empty ? <p className={styles.none}>{w.empty}</p> : null}
       {deadlines.length === 0 ? null : (
         <ul className={styles.items} aria-label={`${w.deadlines}, ${longDay(day)}`}>
@@ -105,6 +106,7 @@ function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: 
           ))}
         </ul>
       )}
+      </div>
     </li>
   );
 }
@@ -126,9 +128,9 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
       <div className={styles.bar}>
         <h2 className={styles.weekTitle} aria-live="polite">{title}</h2>
         <div className={styles.nav} role="group" aria-label={w.nav}>
-          <button type="button" className={styles.navBtn} onClick={() => setStart(addDays(start, -7))}>{w.previous}</button>
+          <button type="button" className={styles.navBtn} aria-label={w.previous} onClick={() => setStart(addDays(start, -7))}>{w.previousShort}</button>
           <button type="button" className={styles.navBtn} disabled={start === thisWeek} onClick={() => setStart(thisWeek)}>{w.thisWeek}</button>
-          <button type="button" className={styles.navBtn} onClick={() => setStart(addDays(start, 7))}>{w.next}</button>
+          <button type="button" className={styles.navBtn} aria-label={w.next} onClick={() => setStart(addDays(start, 7))}>{w.nextShort}</button>
         </div>
       </div>
       <ol className={styles.days} aria-label={w.daysLabel}>
