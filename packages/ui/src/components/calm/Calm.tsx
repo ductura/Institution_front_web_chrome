@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { SegmentedControl } from "../segmented/SegmentedControl";
 import styles from "./Calm.module.css";
@@ -16,11 +16,13 @@ import styles from "./Calm.module.css";
 function Count({ n }: { n: number }) {
   // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`, which drops inline styles.
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => { ref.current?.style.setProperty("--calm-n", String(n)); }, [n]);
+  // Before the first paint: set later, the first style would hold 0 and the number would roll up from it (a frame
+  // caught early reads "0" for every view); set here, the number starts at its value and rolls only when it changes.
+  useLayoutEffect(() => { ref.current?.style.setProperty("--calm-n", String(n)); }, [n]);
   return (
     <>
       <span ref={ref} className={styles.num} aria-hidden="true" />
-      <span className={styles.sr}>{n}</span>
+      <span className={styles.sr}>{`, ${n}`}</span>
     </>
   );
 }

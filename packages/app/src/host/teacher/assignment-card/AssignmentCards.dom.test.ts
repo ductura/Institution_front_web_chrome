@@ -274,6 +274,11 @@ describe("N-01 compact course list", () => {
     expect(views?.textContent).toContain(t.viewQuiet);
     const items = () => [...host.querySelectorAll(`ul[aria-label="${t.title}"] > li`)].length;
     expect(items()).toBe(2);
+    // The counts follow the data: 2 courses, 1 with a deadline still to come, 1 without; read by name and drawn by value.
+    const buttons = [...(views?.querySelectorAll("button") ?? [])];
+    expect(buttons.map((b) => b.textContent)).toEqual([`${t.viewAll}, 2`, `${t.viewSoon}, 1`, `${t.viewQuiet}, 1`]);
+    const drawn = buttons.map((b) => (b.querySelector('[aria-hidden="true"]') as HTMLElement).style.getPropertyValue("--calm-n"));
+    expect(drawn).toEqual(["2", "1", "1"]);
     const bare = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(t.viewQuiet))!;
     await act(async () => bare.click());
     expect(items()).toBe(1);
