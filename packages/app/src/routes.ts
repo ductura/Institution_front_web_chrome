@@ -44,7 +44,7 @@ import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/m
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { APP_SWITCH, INFRASTRUCTURE, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { APP_SWITCH, INFRASTRUCTURE, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
@@ -52,6 +52,7 @@ import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
+import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
 import { hostText } from "./text";
 import { teacherViewText } from "./host/student/work/teacher-view/messages.hr";
@@ -63,6 +64,7 @@ import { qualMaterialsText } from "./host/student/qual-materials/messages.hr";
 import { questionnaireText } from "./host/student/questionnaire/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
+import { addinWordText } from "./host/student/addin-word/messages.hr";
 import { coursePageText } from "./host/student/courses/messages.hr";
 import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
@@ -144,7 +146,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, APP_SWITCH, INFRASTRUCTURE, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, APP_SWITCH, INFRASTRUCTURE, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
@@ -203,6 +205,8 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/radovi-uz-mentora/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/radovi-uz-mentora" },
   // WEB-V19-GRUPA: the student's team on one assignment, entered from the assignment's notice by a link.
   { path: "/student/zadatak/[id]/moj-tim", label: workTeamText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // PROC-DODATAK-WORD: linking one Word document to the assignment (addin-link-v1), entered from the assignment's notice by a link.
+  { path: "/student/zadatak/[id]/dokument-iz-worda", label: addinWordText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // WEB-V19-RECENZIJA-STUDENT: the student's anonymous peer review of one assignment, entered from the assignment's notice by a link.
   { path: "/student/zadatak/[id]/recenzija-radova", label: peerReviewText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   { path: "/student/zadatak/[id]/recenzija-radova/primljene", label: peerReviewText.received.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
@@ -316,6 +320,7 @@ export const PAGES: readonly Page[] = [
   // DIZ-INFRA: the board of the servers' load; the server opens it only to an account with the grant "infrastruktura".
   { path: INFRASTRUCTURE, label: infrastructureMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INFRASTRUCTURE },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_EVENTS },
+  { path: OPERATOR_LOG, label: operatorLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_LOG },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: LIVE_SESSIONS },
