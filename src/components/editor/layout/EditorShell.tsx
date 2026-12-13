@@ -43,7 +43,9 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
   header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
 }) {
-  return <div className={[styles.app, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
+  // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
+  // whole tree (30 000 words: ~100 ms a key).
+  return <div className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
     {/* ED-CIJELI: the one skip link of the page is the root layout's (src/app/layout.tsx, first in tab order); it leads to this main. */}
     <div className={styles.top} data-editor-chrome>{header}</div>
     {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}
