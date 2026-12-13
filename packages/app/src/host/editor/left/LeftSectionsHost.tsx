@@ -44,6 +44,7 @@ import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
 import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
+import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import deadlineStyles from "./Deadlines.module.css";
@@ -636,7 +637,10 @@ export function NotebookMount({ documentId }: { documentId: string }) {
     canInsert: Boolean(e.isEditable && citationRange(e.state)),
   }), { sources: [], supported: false, canInsert: false });
   if (!editor || signedOut) return null;
-  return <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />;
+  return <>
+    <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />
+    <PdfReaderHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />
+  </>;
 }
 
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";
