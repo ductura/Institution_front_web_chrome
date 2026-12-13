@@ -64,6 +64,16 @@ describe("N13Extensions filter (NZ-6)", () => {
     expect(other).toContain(t.studentSeesHidden);
   });
 
+  it("NF-N13-POSTOJECE: says under the field that the chosen student already has an extension, with the latest deadline", async () => {
+    const host = await mount();
+    const line = () => host.querySelector("[data-testid='n13-existing-extension']")?.textContent ?? null;
+    expect(line()).toBeNull();
+    await pick(host, "dora", "Dora Matić");
+    expect(line()).toBe("Već ima produljenje do 14. 11. 2026.");
+    await type(host, "Dora Mati");
+    expect(line()).toBeNull();
+  });
+
   it("NAS-R14: warns with the submission time when a student who already submitted is chosen, and for all", async () => {
     const host = await mount();
     const warn = () => host.querySelector("[data-testid='n13-existing-submission']")?.textContent ?? null;

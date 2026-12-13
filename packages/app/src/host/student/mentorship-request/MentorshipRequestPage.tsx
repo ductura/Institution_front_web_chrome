@@ -14,6 +14,8 @@ import { hostText } from "../../../text";
 import KeyDates from "../../teacher/key-dates/KeyDates";
 import { keyDatesPort, type KeyDatesCall } from "../../teacher/key-dates/contract";
 import { keyDatesMessages } from "../../teacher/key-dates/messages.hr";
+import { StudentSubstitutes } from "../../teacher/mentorships/StudentSubstitutes";
+import type { SubstitutionCall } from "../../teacher/mentorships/substitution";
 import { mentorshipRequestText as t } from "./messages.hr";
 import { readOpened, withoutApproved, type OpenedCall, type OpenedMentorship, type OpenedRead } from "./opened";
 import { approvedOf, canRetarget, readMentorCandidates, readMyMentorshipRequests, sendRequest, statusText, withdrawRequest, type Note } from "./model";
@@ -24,6 +26,8 @@ const defaultCall = () => studentMentorshipCall();
 const keyDatesCall = () => createApi() as unknown as KeyDatesCall;
 /** F4-MEN-R01: notifications.mentorship-opened.list.get, the mentorships a teacher opened for the student. */
 const openedCall = () => createApi() as unknown as OpenedCall;
+/** NF-A-MENTOR-ZAMJENA-WEB: mentorship.substitutions.get, who substitutes the mentor. */
+const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
 
 /**
  * Student: "Zahtjev za mentorstvo" (WEB-1404). The form sends a request, the list
@@ -35,8 +39,8 @@ const openedCall = () => createApi() as unknown as OpenedCall;
  * (notifications.mentorship-opened), read on its own; its failure says so and never hides the requests.
  * `call` is for tests; the page uses the client.
  */
-export default function MentorshipRequestPage({ call = defaultCall, keyDates = keyDatesCall, openedBy = openedCall }:
-  { call?: () => StudentMentorshipCall; keyDates?: () => KeyDatesCall; openedBy?: () => OpenedCall }) {
+export default function MentorshipRequestPage({ call = defaultCall, keyDates = keyDatesCall, openedBy = openedCall, substitutions = substitutionsCall }:
+  { call?: () => StudentMentorshipCall; keyDates?: () => KeyDatesCall; openedBy?: () => OpenedCall; substitutions?: () => SubstitutionCall }) {
   const { base } = useHost();
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, "/student/zahtjev-za-mentorstvo");
@@ -197,6 +201,8 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
     <section className="page" data-role="student">
       <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
       {mine}
+      {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
+      <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.formTitle}>
         <form ref={formRef} onSubmit={(event) => void send(event)}>

@@ -28,6 +28,7 @@ export const n13Messages = {
   allNote: "Novi rok vrijedi za sve studente zadatka. Studenti koji su već predali zadržavaju svoju predaju.",
   student: "Student",
   studentPlaceholder: "Upišite ime studenta",
+  existingExtension: (until: string): string => `Već ima produljenje do ${until}`,
   studentNone: "Nijedan student zadatka nema to ime.",
   studentsUnavailable: "Popis studenata trenutačno nije dostupan. Rok možete produljiti svima.",
   unnamed: "Ime nije dostupno",

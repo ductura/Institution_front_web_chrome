@@ -12,6 +12,8 @@ export type StageVersion = Ok<"work.milestone-versions.get">["versions"][number]
 export type VersionFormat = StageVersion["fileFormat"];
 export type VersionComparison = Ok<"work.milestone-versions.compare.get">;
 type Node = Ok<"work.milestone-versions.post">["content"]["nodes"][number];
+/** PROC-META-WEB: the technical facts the imported file itself states about itself (Ustav v1.13 t. 1). Every field may be absent. */
+export type FileFacts = Ok<"work.milestone-versions.file-facts.get">["facts"];
 
 /** One paragraph of the preview, as plain text: the preview is read, not edited. */
 export type PreviewBlock = { readonly heading: boolean; readonly text: string };
@@ -137,6 +139,26 @@ export async function compareVersions(call: Call, documentId: string, from: stri
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
     if (!same(result.body.from, from) || !same(result.body.to, to)) return { kind: "unavailable" };
     return { kind: "ready", comparison: result.body };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+export type FactsRead =
+  | { readonly kind: "ready"; readonly facts: FileFacts }
+  | { readonly kind: "notFound" | "signedOut" | "unavailable" };
+
+/** Read only when the student or the teacher opens the section of one version: never prefetched, never kept elsewhere. */
+export async function readFileFacts(call: Call, documentId: string, versionId: string): Promise<FactsRead> {
+  try {
+    const result = await call("work.milestone-versions.file-facts.get", { params: { documentId, versionId }, ...NONE });
+    if (!result.ok) {
+      if (result.status === 401) return { kind: "signedOut" };
+      return { kind: result.status === 404 ? "notFound" : "unavailable" };
+    }
+    // The answer must be about the version that was asked for, and about what the file states, not what the server worked out.
+    if (!same(result.body.versionId, versionId) || result.body.statedBy !== "file") return { kind: "unavailable" };
+    return { kind: "ready", facts: result.body.facts };
   } catch {
     return { kind: "unavailable" };
   }

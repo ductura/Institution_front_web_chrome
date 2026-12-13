@@ -19,6 +19,7 @@ import {
 import { CloudStageImport } from "./CloudStageImport";
 import { readCloudSource, type CloudSource } from "./cloud-port";
 import type { StageVersionsText } from "./messages.hr";
+import { FileFactsSection } from "./FileFacts";
 
 type Notice = keyof StageVersionsText["notices"];
 type Shared = {
@@ -252,6 +253,7 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
               <SourceLine source={sources[version.versionId]} format={FORMAT[version.fileFormat]} />
               <p>{t.confirmedAt(minuteText(version.confirmedMinute))}</p>
               <p>{version.sharedMinute !== null ? t.sharedAt(minuteText(version.sharedMinute)) : t.notShared}</p>
+              <FileFactsSection call={shared.call} documentId={shared.documentId} versionId={version.versionId} onSessionEnd={shared.sessionEnded} />
               {student && version.sharedMinute === null ? (
                 <>
                   <p>{t.shareNote}</p>

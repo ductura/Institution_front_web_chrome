@@ -15,7 +15,7 @@ import { whenHr } from "../assignment-facts/model";
 import { assignmentFactsMessages as lateText } from "../assignment-facts/messages.hr";
 import { momentHr } from "../n12/model";
 import type { DeadlineExtension } from "../../../../../../src/client/deadline-extensions";
-import { currentDeadline, deadlinePassed, QUICK_DAYS, shiftDeadline, detailText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
+import { currentDeadline, deadlinePassed, QUICK_DAYS, shiftDeadline, detailText, existingExtensionText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
 import { n13Messages as text } from "./messages.hr";
 import { RequestsInbox } from "./Requests";
 import { changesLists, decisionNote, type RequestsRead } from "./requests-api";
@@ -161,6 +161,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   const quickBase = data === null ? null : currentDeadline(data.context, data.extensions, effective, studentId);
   const quickBaseText = quickBase === null ? null : momentHr(quickBase);
 
+  const existingText = data === null ? null : existingExtensionText(studentId, data.extensions);
   const warning = data === null ? null : submissionWarning(effective, studentId, students, data.submissions);
 
   return (
@@ -198,6 +199,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             {effective === "all" ? <p className="note">{text.allNote}</p> : (
               <StudentPick label={text.student} placeholder={text.studentPlaceholder} students={students ?? []} chosen={studentId} onChoose={setStudentId} />
             )}
+            {effective === "one" && existingText !== null && <p className="note" data-testid="n13-existing-extension">{existingText}</p>}
             {warning !== null && <div className="banner" role={warning.tone} data-testid="n13-existing-submission"><p><b>{warning.bold}</b>{warning.rest === null ? null : ` ${warning.rest}`}</p></div>}
             <TextField label={text.due} hint={text.dueHint} type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} />
             <div className="field-pick" role="group" aria-label={text.quickLabel} data-testid="n13-quick">
