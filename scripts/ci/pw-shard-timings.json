@@ -68,6 +68,7 @@
   "e2e/offline-ljuska.spec.ts": 15600,
   "e2e/ope-r05-csv-uvoz.spec.ts": 31367,
   "e2e/open-failure.spec.ts": 36800,
+  "e2e/operator-dnevnik-radnji.spec.ts": 9000,
   "e2e/operator-nf7-dnevnik.spec.ts": 112000,
   "e2e/operator-pilot-metrics.spec.ts": 26800,
   "e2e/operator-postavke.spec.ts": 11967,
