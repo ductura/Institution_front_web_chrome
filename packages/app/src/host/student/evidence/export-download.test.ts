@@ -57,7 +57,8 @@ describe("readEvidenceExport", () => {
     // The contract's own vector names a fingerprint of other bytes.
     const vectorSha = await zipAnswer({ "x-content-sha256": vector("zip").response.headers!["x-content-sha256"]! });
     expect(await readEvidenceExport(recording(vectorSha.response).transport, "rad")).toEqual({ kind: "mismatch" });
-    for (const odd of [{ "x-content-sha256": null }, { "x-content-sha256": "ABC" }, { "content-type": "application/json" }]) {
+    const odds: Record<string, string | null>[] = [{ "x-content-sha256": null }, { "x-content-sha256": "ABC" }, { "content-type": "application/json" }];
+    for (const odd of odds) {
       const answer = await zipAnswer(odd);
       expect(await readEvidenceExport(recording(answer.response).transport, "rad")).toEqual({ kind: "unavailable" });
     }

@@ -25,7 +25,8 @@ describe("readStoredZip", () => {
     expect(readStoredZip(storedZip([{ name: "a.json", data }, { name: "a.json", data }]))).toBeNull();
     const zip = storedZip([{ name: "a.json", data }]);
     const broken = zip.slice();
-    broken[30 + "a.json".length] ^= 0xff;
+    const at = 30 + "a.json".length;
+    broken[at] = broken[at]! ^ 0xff;
     expect(readStoredZip(broken)).toBeNull();
     expect(readStoredZip(new Uint8Array([...zip, 0]))).toBeNull();
     expect(readStoredZip(encoder.encode("nije zip"))).toBeNull();
@@ -47,7 +48,7 @@ describe("checkEvidenceExport", () => {
   it("finds a changed segment through the manifest", async () => {
     const { files } = await exportFixture();
     const segment = files.get("odsjecak-00001.json")!.slice();
-    segment[segment.length - 3] ^= 0x01;
+    segment[segment.length - 3] = segment[segment.length - 3]! ^ 0x01;
     files.set("odsjecak-00001.json", segment);
     expect(await checkEvidenceExport(rezip(files))).toMatchObject({ kind: "problem", part: "files" });
   });
