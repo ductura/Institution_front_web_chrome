@@ -19,28 +19,28 @@ export default function ThesisExercise() {
     <>
       {["theme", "editor", "mobile"].map((name) =>
         <link key={name} rel="stylesheet" precedence="exercise" href={`${assets}/${name}.css`} />)}
-      <a id="skip" href="#writing">Prijeđi na tekst rada</a>
       <div id="app">
-      <header id="head"></header>
-      <div id="desk">
-      <aside id="left" aria-label="Sadržaj i alati rada"></aside>
-      <main id="stage">
-      <div id="tools" role="toolbar" aria-label="Alati za pisanje"></div>
-      <div id="scroller" tabIndex="-1">
-      <article id="paper">
-      <div id="mast"></div>
-      <div id="writing" role="textbox" aria-multiline="true" aria-label="Tekst rada" contentEditable="true" inputMode="text" spellCheck="true" autoCapitalize="sentences"></div>
-      <div id="pins"></div>
-      <div id="tail"></div>
-      </article>
-      </div>
-      <div id="bottom"></div>
-      <div id="bubble" hidden></div>
-      </main>
-      <button id="veil" aria-label="Zatvori ploču" data-act="hide" tabIndex="-1" hidden></button>
-      <aside id="right" aria-label="Alati uz tekst"></aside>
-      </div>
-      <nav id="dock" aria-label="Brzi alati"></nav>
+        <header id="head"></header>
+        <div id="desk">
+          <aside id="left" aria-label="Sadržaj i alati rada"></aside>
+          <main id="stage">
+            <div id="tools" role="toolbar" aria-label="Alati za pisanje"></div>
+            <div id="scroller" tabIndex={-1}>
+              <article id="paper">
+                <div id="sadrzaj" tabIndex={-1} />
+                <div id="mast"></div>
+                <div id="writing" role="textbox" aria-multiline="true" aria-label="Tekst rada" contentEditable={false} inputMode="text" spellCheck={true} autoCapitalize="sentences"></div>
+                <div id="pins"></div>
+                <div id="tail"></div>
+              </article>
+            </div>
+            <div id="bottom"></div>
+            <div id="bubble" hidden></div>
+          </main>
+          <button id="veil" aria-label="Zatvori ploču" data-act="hide" tabIndex={-1} hidden></button>
+          <aside id="right" aria-label="Alati uz tekst"></aside>
+        </div>
+        <nav id="dock" aria-label="Brzi alati"></nav>
       </div>
       <dialog id="modal" aria-labelledby="modalHeading"></dialog>
       <div id="toast" role="status"></div>

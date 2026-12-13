@@ -222,9 +222,9 @@
 /* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
 @media (max-width: 760px) {
   /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */
-  .bottomDrawer > dialog { height: min(calc(64dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  .bottomDrawer > dialog { height: min(calc(70dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
   /* The package shortens the sheet (57 of 70) while a conversation is open, so more of the text shows. */
-  .bottomDrawer > dialog:has([data-panel-content] article[data-state][aria-label]) { height: min(calc(57dvh / var(--editor-scale, 1)), 100%); }
+  .bottomDrawer > dialog:has([data-panel-content]:not([hidden]) article[data-state][aria-label]) { height: min(calc(57dvh / var(--editor-scale, 1)), 100%); }
   /* The package's sheet has the close mark at the right of the icon tabs. */
   :global(:root[data-editor-look]) .bottomDrawer.bottomDrawer > dialog[data-drawer-side="right"] > :first-child { left: auto; right: 0; }
   /* The package's `.rightTabs`: mark over label, no frame, spread over the row, the open one gold with an underline, a rule below. */
@@ -244,16 +244,16 @@
   .leftSheet > dialog { top: 57px; height: calc(100dvh / var(--editor-scale, 1) - 57px); width: min(350px, 88vw); }
 }
 
-/* STUD-1: the phone's bottom dock (package mobile.css `#dock`): five equal buttons, mark over label, the open one in
+/* STUD-1: the phone's bottom dock (package mobile.css `#dock`): five buttons, mark over label, the open one in
    gold on a shade. Touch targets stay 44 px and more (NF2-P4). */
 .dock {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 2px;
   min-height: 59px;
   box-sizing: border-box;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: 5px 6px calc(5px + env(safe-area-inset-bottom, 0px));
   background: var(--chrome);
   border-top: 1px solid var(--rule-2);
 }
@@ -261,8 +261,9 @@
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 2px;
-  min-height: 46px;
+  gap: 4px;
+  flex: 1;
+  min-height: 48px;
   min-width: 44px;
   padding: 2px 0;
   border: 0;
@@ -270,11 +271,12 @@
   background: none;
   color: var(--ink-2);
   font: inherit;
-  font-size: 11px;
+  font-size: .73rem;
   cursor: pointer;
 }
+.dock > button[data-dock="write"] { max-width: 67px; }
 .dock > button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dock > button[aria-current="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dock > button[aria-current="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
 .dock > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (min-width: 761px) { .dock { display: none; } }
 /* The sheet's own dock sits on its foot, edge to edge, while the sheet's content scrolls above it. */

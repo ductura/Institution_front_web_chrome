@@ -66,7 +66,7 @@ function notes(){
 }
 function library(){
  const media=$$('figure,table,pre,[data-foot],.formula',ed);
- show('Prilozi i isječci',titleRow('U radu')+(media.map((n,i)=>entry('media:'+i,n.matches('table')?'Table2':'Paperclip',n.dataset.foot||short(n.textContent)||n.querySelector('img')?.alt||'Slika')).join('')||empty('Još nema priloga.'))+titleRow('Označena mjesta')+
+ show('Prilozi i isječci',titleRow('U radu')+(media.map((n,i)=>entry('media:'+i,n.matches('table')?'Table2':'Paperclip',n.dataset.foot||short(n.textContent)||n.querySelector('canvas')?.getAttribute('aria-label')||'Slika')).join('')||empty('Još nema priloga.'))+titleRow('Označena mjesta')+
  work.bookmarks.map((x,i)=>'<div class="flex">'+entry('go:'+x.pid,'Bookmark',x.title)+icon('unbookmark:'+i,'X','Ukloni oznaku')+'</div>').join('')+titleRow('Osobni isječci')+work.stash.map((x,i)=>'<div class="flex">'+entry('useStash:'+i,'Copy',short(x.text),x.date+' · '+x.label)+icon('removeStash:'+i,'X','Ukloni isječak')+'</div>').join('')+soft('stash','Dodaj isječak','Plus'))
 }
 function sourceDialog(id){
@@ -199,7 +199,7 @@ function editAction(a,id,opt){
   insertBlock(html+'</tbody></table>','Umetnuta tablica');break}
  case 'tables':tableOps();break;
  case 'image':$('#uploadImage').click();break;
- case 'putImage':if(imageData){insertBlock('<figure><img src="'+imageData.src+'" width="'+imageData.width+'" height="'+imageData.height+'" alt="'+esc(val('alt'))+'"><figcaption>'+esc(val('caption'))+'</figcaption></figure>','Dodana slika');imageData=null}break;
+ case 'putImage':if(imageData){insertBlock('<figure><canvas class="exercise-image" role="img" contenteditable="false" data-jpeg="'+imageData.src.split(',')[1]+'" width="'+imageData.width+'" height="'+imageData.height+'" aria-label="'+esc(val('alt')||val('caption')||'Slika')+'"></canvas><figcaption>'+esc(val('caption'))+'</figcaption></figure>','Dodana slika');drawExerciseImages(ed);imageData=null}break;
  case 'xref':show('Unakrsna uputnica',[...ed.children].filter(n=>n.matches('h2,h3,h4,table,figure')).map(n=>entry('insertXref:'+n.id,'Hash',short(n.textContent)||'Prilog')).join('')||empty('Nema naslova ili priloga.'));break;
  case 'insertXref':{let n=resolve(id);insertHTML('<a href="#'+id+'" data-xref="'+id+'">'+esc((n.dataset.num||'')+' '+(n.querySelector('caption,figcaption')?.textContent||n.textContent||'Prilog'))+'</a> ');break}
  case 'chars':show('Posebni znakovi','<div class="palette">'+[...'„“”‘’«»–—…·¶©®°±×÷≈≠≤≥∞∑∫√∂∆→←↔↑↓αβγδεθλμπρστφχΩ½⅓¼¾¹²³₀₁₂₃₄₅₆₇₈₉'].map(x=>soft('char:'+x,x)).join('')+'</div>');break;
@@ -319,7 +319,8 @@ function draftDiff(step=0){
 function shape(){
  const n=currentBlock(),text=picked()||n?.textContent||'',parts=text.match(/[^.!?]+[.!?]*/gu)?.map(x=>x.trim()).filter(Boolean)||[];
  const counts=parts.map(words),max=Math.max(1,...counts);
- show('Duljina rečenica',infoBox('Odabrani tekst ili odlomak',counts.length+' '+countLabel(counts.length,'rečenica','rečenice','rečenica')+' · '+words(text)+' '+countLabel(words(text),'riječ','riječi','riječi'))+parts.map((p,i)=>'<div class="sentence"><div class="flex"><i class="meter"><i style="width:'+100*counts[i]/max+'%"></i></i><b>'+counts[i]+'</b></div><p>'+esc(p)+'</p></div>').join('')+note('Duljine služe za usporedbu. Kratice i decimalne točke mogu utjecati na podjelu rečenica.'))
+ show('Duljina rečenica',infoBox('Odabrani tekst ili odlomak',counts.length+' '+countLabel(counts.length,'rečenica','rečenice','rečenica')+' · '+words(text)+' '+countLabel(words(text),'riječ','riječi','riječi'))+parts.map((p,i)=>'<div class="sentence"><div class="flex"><i class="meter"><i></i></i><b>'+counts[i]+'</b></div><p>'+esc(p)+'</p></div>').join('')+note('Duljine služe za usporedbu. Kratice i decimalne točke mogu utjecati na podjelu rečenica.'))
+ $$('.sentence .meter > i',modal).forEach((el,i)=>{el.style.width=100*counts[i]/max+'%'});
 }
 function rowPartsDialog(){
  show('Sadržaj i komentari',select('subMode','Potpoglavlja',{open:'Prikaži sva',active:'Samo uz aktivno poglavlje',closed:'Sakrij potpoglavlja'},prefs.subMode||'open')+

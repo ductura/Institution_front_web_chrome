@@ -297,11 +297,14 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
       .map((c) => c.getBoundingClientRect().top);
     // STUD-1 (phone, up to 640 px, the student package's mobile.css): the bar keeps Poništi, Ponovi, the style, B, I and Fokus;
     // everything else is in Više, whatever room is left. Only a phone-wide row does this; wider rows fold by room alone.
-    if (foldRow && window.matchMedia?.("(max-width: 640px)").matches) {
+    const phone = foldRow && window.matchMedia?.("(max-width: 640px)").matches;
+    if (phone) {
       const phoneKeeps = ["undo", "redo", "bold", "italic", "row:focus"];
       const phoneIds = [...onBar, ...rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey)];
-      const out = phoneIds.find((id) => !phoneKeeps.includes(id) && !folded.includes(id));
-      if (out !== undefined) { setFolded([...folded, out]); return; }
+      // Move all phone-only overflow tools together. Only the remaining visible controls need a new measurement.
+      const extras = phoneIds.filter((id) => !phoneKeeps.includes(id) && !folded.includes(id)
+        && !(always && (ALWAYS_MORE_ROW(id) || ALWAYS_MORE_ACTIONS.includes(id))));
+      if (extras.length) { setFolded([...folded, ...extras]); return; }
     }
     if (!spansRows(tops)) return;
     // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
@@ -309,7 +312,8 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     // ED-TRAKA-GORE (Daniel 12. 12.): the one bar is always one row; what does not fit folds into Više, the editing group last.
     // A tool that is on where the cursor is (B, I, a list, the quote) stays on the bar while there is anything else to fold.
     const candidates = [...onBar.filter((id) => !(always && ALWAYS_MORE_ACTIONS.includes(id))), ...rowIds];
-    const loose = candidates.filter((id) => !keep.includes(id));
+    // Keep Fokus next to Više when the narrowest screens need an additional fold.
+    const loose = candidates.filter((id) => !keep.includes(id) && !(phone && id === "row:focus"));
     const next = nextToFold(loose.some((id) => !folded.includes(id)) ? loose : candidates, folded, row?.closest("[data-in-bar]") != null);
     if (next !== null) setFolded([...folded, next]);
   });

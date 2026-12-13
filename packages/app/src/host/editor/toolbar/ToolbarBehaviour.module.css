@@ -9,8 +9,6 @@
 .counters { display: inline-flex; align-items: center; gap: 2px; }
 /* ED-CIJELI: a row tool folded into Više (useFold) stays in the page so Više can open it, out of sight and of the tab order. */
 :global([data-student-tools]) :global([data-folded]) { display: none !important; }
-/* ED-TRAKA-GORE: in the one top bar the row's Fokus is there only at 640 px and below, where the bar's own Fokus gives way. */
-@media (min-width: 641px) { :global([data-student-tools]) :global([data-tool="focus"][data-bar-narrow]) { display: none; } }
 /* A separator with no tool left between it and the one before (its tools folded) goes, as in the prototype's fit(). */
 :global([data-student-tools]) :global([data-tool-sep][data-orphan]) { display: none !important; }
 /* The prototype's counters and "Pošalji mentoru" are one `.tb.ic` (editor.css 659): 7 px each side, 4 px apart, no frame,
@@ -52,7 +50,9 @@
     padding-inline-start: 0;
     border-inline-start: 0;
   }
-  :global([data-student-tools]) > .wrap [data-toolbar-group="history"]::after {
+  :global([data-student-tools]) > :global([data-tool-sep="leading"]) { order: -1; }
+  :global([data-student-tools]) > .wrap [data-toolbar-group="history"]::after,
+  :global([data-student-tools]):has(> :global([data-tool-sep="leading"])) > .wrap [data-toolbar-group="block"]::after {
     content: "";
     width: 1px;
     height: 20px;
@@ -115,6 +115,10 @@
 @media (max-width: 640px) {
   /* The empty items after the bar wrap onto a row of their own; the row gap would add 2 px to the bar. */
   :global([data-student-tools]) { row-gap: 0; }
+  :global([data-student-tools]) > :global([data-tool-sep="leading"]) { display: none; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-group] {
+    gap: 0; padding-inline: 0; margin-inline: 0; border-inline-start: 0;
+  }
   :global([data-student-tools]) > :global(button[data-tool]),
   :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 44px; min-height: 44px; height: 44px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] select {

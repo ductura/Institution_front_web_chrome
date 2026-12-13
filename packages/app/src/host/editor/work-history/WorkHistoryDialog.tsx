@@ -98,6 +98,9 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
   };
 
   const show = async (row: HistoryRow) => {
+    // The text replaces the comparison. Back must return to the list even
+    // when the comparison's version read is still in flight.
+    setCompared(null);
     setShown({ row, text: "loading" });
     let text: Text;
     try {

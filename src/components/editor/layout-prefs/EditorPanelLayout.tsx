@@ -1,12 +1,13 @@
 "use client";
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
+import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import { BelowBarTarget } from "./below-bar";
 import { TopBarCenterSlot } from "../WorkspaceTopBar";
@@ -266,6 +267,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
   // one top bar the pair stands at the ends of the tool row (moved, not doubled); otherwise at the header's ends.
   const merged = toolsInHeader && tools != null;
+  const student = merged && leftSections?.workTitle != null;
+  const faculty = leftSections?.faculty;
   const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
     aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
@@ -288,7 +291,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
   // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
   // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
-  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={styles.workspace} focus={focus} style={vars}
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame}` : styles.workspace} focus={focus} style={vars}
     header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
@@ -319,9 +322,20 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       </Drawer>
     </div>}
     </>}>
-    <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
-      {aboveTitle}
+    <article className={`sheet ${sheet.sheet}${student ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
+      {/* PagedSheet reads the direct h1 and supplies its own cover. The continuous screen header
+          uses only this assignment's metadata, outside the editable document and print/export. */}
+      {!student && aboveTitle}
+      {student && <div className={manuscript.mast}>
+        <Engraving />
+        {faculty?.kind && <span className={manuscript.kind}>{faculty.kind}</span>}
+      </div>}
       <h1 className={sheet.title}>{title}</h1>
+      {student && <div className={manuscript.byline}>
+        {faculty?.title && <span>{faculty.title}</span>}
+        {faculty?.program && <span>{faculty.program}</span>}
+      </div>}
+      {student && aboveTitle}
       {children}
     </article>
   </EditorShellFrame></BelowBarTarget.Provider>;
@@ -337,5 +351,32 @@ function SideIcon({ side, open }: { side: Side; open: boolean }) {
     {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
     <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
     <path d={`M${x} 3.25v11.5`} />
+  </svg>;
+}
+
+
+// The original Ductura_Student ornament, drawn once. The paths never enter the editor.
+const waves = Array.from({ length: 34 }, (_, index) => {
+  const t = index / 33;
+  return <path key={index} d={`M-10 ${142 + t * 10}C85 ${112 + t * 77} 135 ${25 + t * 99} 224 ${61 + t * 39}S350 ${14 + t * 144} 434 ${-32 + t * 120}`} />;
+});
+const wing = "M-25 -9 Q-9 -10 0 1 Q9 -10 25 -11 Q9 -6 0 6 Q-9 -5 -25 -9Z";
+
+function Engraving() {
+  const paint = useId();
+  return <svg className={manuscript.engraving} aria-hidden="true" focusable="false" viewBox="0 0 405 165" preserveAspectRatio="xMaxYMin slice">
+    <defs>
+      <linearGradient id={paint}>
+        <stop stopColor="currentColor" stopOpacity="0" />
+        <stop offset=".47" stopColor="currentColor" stopOpacity=".48" />
+        <stop offset="1" stopColor="currentColor" stopOpacity=".96" />
+      </linearGradient>
+    </defs>
+    <g stroke={`url(#${paint})`} strokeWidth=".67" fill="none">{waves}</g>
+    <g fill="currentColor">
+      <path d={wing} transform="translate(295 48) rotate(-15) scale(.65)" />
+      <path d={wing} transform="translate(258 30) rotate(4) scale(.43)" />
+      <path d={wing} transform="translate(316 19) rotate(-4) scale(.32)" />
+    </g>
   </svg>;
 }

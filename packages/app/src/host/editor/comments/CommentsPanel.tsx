@@ -11,6 +11,7 @@ import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-co
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
+import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
@@ -250,8 +251,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const elsewhere = filtered.length - shown.length;
   const at = shown.findIndex((c) => c.id === cursor);
   const step = (by: 1 | -1) => {
-    if (shown.length === 0) return;
-    const next = shown[at < 0 ? (by === 1 ? 0 : shown.length - 1) : (at + by + shown.length) % shown.length]!;
+    // Mentor filters the already scoped list without remounting cards. Read its current filter at step time.
+    const filter = listRef.current?.closest("[data-mentor-tab]")?.getAttribute("data-show");
+    const next = stepTarget(shown, cursor, by, filter);
+    if (!next) return;
     setCursor(next.id);
     if (!next.place.lost) onJump(next.place);
     const card = [...document.querySelectorAll("[data-cid]")].find((el) => el.getAttribute("data-cid") === next.id);
@@ -444,7 +447,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
-            <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id} data-resolved={c.resolved ? "" : undefined}>
+            <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id} data-comment-kind={c.kind} data-resolved={c.resolved ? "" : undefined}>
               <div className={styles.meta}>
                 {c.kind && <PillTag tone={kindTone(c.kind)}>{t.kinds[c.kind]}</PillTag>}
                 {/* STUD-4: only the Mentor tab shows it (right/right-panel.css); a <small>, so the pill rules do not catch it. */}

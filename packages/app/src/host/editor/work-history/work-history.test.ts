@@ -11,6 +11,7 @@ import type { TimeMachinePort, Version } from "../../student/time-machine/model"
 import { workHistoryHr as t } from "./messages.hr";
 import { historyRows } from "./work-history";
 import { WorkHistoryHost } from "./WorkHistoryHost";
+import { WorkHistoryDialog } from "./WorkHistoryDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no modal dialog; the shared Dialog only needs the calls to exist.
@@ -93,6 +94,28 @@ describe("WorkHistoryHost", () => {
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === t.back)!;
     await act(async () => { back.click(); });
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
+  });
+
+  it("returns directly to the list after opening version text from a comparison", async () => {
+    const el = await mount(createElement(WorkHistoryDialog, {
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r",
+      port: fakeTimeMachinePort(), client: noComparison,
+      readCurrent: () => ({ kind: "ready" as const, blocks: [] }),
+    }));
+    await settle();
+    const click = async (label: string) => {
+      const button = [...el.querySelectorAll("button")].find((item) => item.textContent === label)!;
+      await act(async () => { button.click(); });
+      await settle();
+    };
+    await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
+    await settle();
+    expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
+    await click(t.showText);
+    expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
+    await click(t.back);
+    expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
+    expect(el.querySelectorAll("[data-work-history] li button")).toHaveLength(3);
   });
 
   it("says when there are no versions yet", async () => {

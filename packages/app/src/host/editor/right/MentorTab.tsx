@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
+import { commentsHr } from "../comments/messages.hr";
 import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
 import "./right-panel.css";
@@ -18,7 +19,7 @@ const m = editorPanelLayoutsHr.mentorTab;
  * are the Comments card's (comments/CommentsPanel), which keeps every function; only the view is filtered here
  * (data-show on the root, data-resolved on a card) and the foot calls the card's own step and ask requests.
  */
-export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNode; onOpenPlan: () => void; chrome?: ReactNode }) {
+export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
   const [more, setMore] = useState(false);
@@ -48,7 +49,12 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
   };
   useEffect(() => {
     const away = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !(event.target instanceof Element && event.target.closest("[data-cid][data-menu]"))) closeMenus();
+      const card = event.target instanceof Element ? event.target.closest("[data-cid][data-menu]") : null;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        if (card && root.current?.contains(card)) card.querySelector<HTMLButtonElement>("[data-card-dots]")?.focus();
+        closeMenus();
+      } else if (!card) closeMenus();
     };
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", away);
@@ -73,6 +79,7 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
   };
 
   const total = counts.open + counts.solved;
+  const visible = show === "all" ? total : counts[show];
   const filters: Array<[Show, string, number]> = [["open", m.open, counts.open], ["solved", m.solved, counts.solved], ["all", m.all, total]];
   return <div className="mentor-tab" data-mentor-tab="" data-show={show} data-more={more ? "" : undefined} ref={root}>
     {/* The package's heading row ("Mentor", people icon). The "⋯" at its end opens what the Comments card's own parts hold
@@ -89,11 +96,11 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l1.2-4.2L16.5 4.5a2 2 0 012.8 0l.2.2a2 2 0 010 2.8L8.2 18.8z" /><path d="M14.5 6.5l3 3" /></svg>
       </button>
     </div>
-    <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} aria-label={m.planOpen}>
+    {onOpenPlan && <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} aria-label={m.planOpen}>
       <svg className="mentor-tab__clip" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5h6V3H9zM8.5 11h7M8.5 15h5" /></svg>
       <span>{m.plan}</span><b>{counts.open}</b>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
-    </button>
+    </button>}
     <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
       {filters.map(([id, label, n]) => <button key={id} type="button" className="mentor-tab__filter" aria-pressed={show === id} onClick={() => setShow(id)}>{label}<small>{n}</small></button>)}
       <button type="button" className="mentor-tab__dots" aria-expanded={more} aria-label={m.more} title={m.more} onClick={() => setMore((on) => !on)}>
@@ -101,12 +108,13 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
       </button>
     </div>
     {chrome ? <div className="mentor-tab__chrome">{chrome}</div> : null}
+    {total > 0 && visible === 0 && <p className="rail-empty" role="status">{commentsHr.empty}</p>}
     <div className="mentor-tab__threads" onClick={onThreadClick}>{children}</div>
     <div className="mentor-tab__foot">
-      <button type="button" className="mentor-tab__step" aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
+      <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 15l6-6 6 6" /></svg>
       </button>
-      <button type="button" className="mentor-tab__step" aria-label={m.next} onClick={() => requestCommentStep(1)}>
+      <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.next} onClick={() => requestCommentStep(1)}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
       </button>
       <span>{m.topics(total)}</span>

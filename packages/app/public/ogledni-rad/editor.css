@@ -10,8 +10,11 @@ button:disabled{opacity:.42;cursor:default}
 button:not(:disabled):hover{background-color:var(--hover);color:var(--text)}
 button:active{filter:brightness(.91)}
 :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
-[hidden],#skip:not(:focus),#printRoot,.headMenu,#dock,.closePanel,#toast:empty{display:none!important}
-#skip{position:fixed;top:3px;left:8px;z-index:90;background:var(--panel);padding:10px}
+[hidden],#printRoot,.headMenu,#dock,.closePanel,#toast:empty{display:none!important}
+.skip-link:not(:focus){position:fixed;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
+.exercise-image{display:block;max-width:100%;height:auto;margin-inline:auto;object-fit:contain}
+#modal .exercise-image{max-height:200px}
+.skip-link{position:fixed;top:3px;left:8px;z-index:90;background:var(--panel);padding:10px}
 h1,h2,h3,h4,p,blockquote{margin:0}b,strong,h2,h3,h4{font-weight:600}
 small,.muted,.note{color:var(--muted);font-size:.855rem}
 .icon{display:inline-block;flex:none;vertical-align:middle}

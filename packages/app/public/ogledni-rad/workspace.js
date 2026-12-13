@@ -68,7 +68,8 @@ function looks(){
  ed.contentEditable=String(editable());ed.spellcheck=!!prefs.spell;ed.lang=work.lang||'hr';
  app.dataset.display=mode;
  if(mentor||mode!=='write')ed.querySelectorAll('td,th').forEach(e=>e.removeAttribute('contenteditable'));
- $('meta[name=theme-color]').content=prefs.theme==='light'?'#faf9f6':'#222323'
+ const themeColor=$('meta[name=theme-color]');
+ if(themeColor)themeColor.content=prefs.theme==='light'?'#faf9f6':'#222323'
 }
 function renderTop(){
  const currentTab=mode==='write'&&!mentor&&tab==='check'&&!prefs.hideRight?'review':mode;
@@ -140,7 +141,7 @@ function renderLeft(){
  const summary=work.kind==='graduate'?'Diplomski':types[work.kind];
  let list=displayHeads.map((h,i)=>{
   const linked=work.threads.filter(t=>t.state!=='done'&&t.anchors.some(a=>headingOf(resolve(a.pid))===h.n));
-  return btn('go:'+h.id,'<span class="ord">'+(h.num||svg(h.key==='refs'?'BookOpen':'FileText',15))+'</span><span class="chapterName">'+esc(h.name)+'</span>'+(linked.length&&!prefs.hideFlags?'<b class="chip">'+linked.length+'</b>':!mentor&&!prefs.hidePercent&&work.targets?.[h.id]?'<small class="'+(h.words>=work.targets[h.id]?'mint':'')+'">'+Math.min(100,Math.floor(h.words*100/work.targets[h.id]))+' %</small>':prefs.chapterCount?'<small>'+h.words+'</small>':''),'','chapter depth'+h.depth+(active===i?' current':''),h.name,'data-jump="'+h.id+'"'+(!mentor&&prefs.rowBar&&work.targets?.[h.id]?' style="--rowDone:'+Math.min(100,h.words*100/work.targets[h.id])+'%" data-progress="true"':''))
+  return btn('go:'+h.id,'<span class="ord">'+(h.num||svg(h.key==='refs'?'BookOpen':'FileText',15))+'</span><span class="chapterName">'+esc(h.name)+'</span>'+(linked.length&&!prefs.hideFlags?'<b class="chip">'+linked.length+'</b>':!mentor&&!prefs.hidePercent&&work.targets?.[h.id]?'<small class="'+(h.words>=work.targets[h.id]?'mint':'')+'">'+Math.min(100,Math.floor(h.words*100/work.targets[h.id]))+' %</small>':prefs.chapterCount?'<small>'+h.words+'</small>':''),'','chapter depth'+h.depth+(active===i?' current':''),h.name,'data-jump="'+h.id+'"'+(!mentor&&prefs.rowBar&&work.targets?.[h.id]?' data-progress="true"':''))
  }).join('');
  const newButton=editable()?icon('chapter','Plus','Dodaj poglavlje'):'';
  const extra=mentor?row('private','LockKeyhole','Bilješke mentora')+row('history','History','Poslane verzije')+row('assignment','ClipboardPenLine','Upute nastavnika')+row('rules','GraduationCap','Pravila zadatka')+row('templates','BookCopy','Moji komentari')+row('minutes','NotebookPen','Zapisnici'):leftLinks();
@@ -149,12 +150,17 @@ function renderLeft(){
  '<div class="leftRows">'+row('commands','Search','Pronađi alat','Ctrl K')+extra+'</div></div><div class="leftFoot">'+
  (mentor?row('compare','Columns2','Usporedi verzije'): '<div id="progress"></div>')+
  '<div class="flex between preferences">'+btn('settings','Prikaz','SlidersHorizontal','quiet')+icon('about','CircleHelp','Vodič kroz editor')+'</div></div>';
+ for(const rowNode of $$('#left [data-progress]')){
+  const heading=displayHeads.find(h=>h.id===rowNode.dataset.jump);
+  if(heading)rowNode.style.setProperty('--rowDone',Math.min(100,heading.words*100/work.targets[heading.id])+'%');
+ }
  progress();setSubVisibility()
 }
 function progress(){
  const p=$('#progress');if(!p)return;
  let count=totalWords(),diff=Math.max(0,count-work.startWords),frac=Math.min(100,diff*100/work.goal);
- p.innerHTML=btn('planner','<span class="flex between"><b>'+svg('Target',16)+' Današnji cilj</b><em>'+Math.floor(frac)+' %</em></span><i class="meter"><i style="width:'+frac+'%"></i></i><small>'+fmt(diff)+' od '+fmt(work.goal)+' riječi</small>','','goal')
+ p.innerHTML=btn('planner','<span class="flex between"><b>'+svg('Target',16)+' Današnji cilj</b><em>'+Math.floor(frac)+' %</em></span><i class="meter"><i></i></i><small>'+fmt(diff)+' od '+fmt(work.goal)+' riječi</small>','','goal')
+ p.querySelector('.meter > i').style.width=frac+'%';
 }
 function bottom(){
  let n=totalWords(),p=profile();
@@ -213,7 +219,7 @@ function assistPane(){
 }
 function refresh(reset=false){
  hide();looks();renderTop();renderTools();renderMast();
- if(reset){ed.innerHTML=work.html;selection=null}
+ if(reset){ed.innerHTML=work.html;drawExerciseImages(ed);selection=null}
  indexDoc();renderLeft();renderRight();bottom();schedulePins();if(reset)scrollBox.scrollTop=0
 }
 function setActive(i){

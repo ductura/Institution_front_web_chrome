@@ -223,5 +223,8 @@
   .app.framed > .top.top:has([data-one-bar]) > button[data-side-toggle] { inset-block-start: 28px; }
   .app.framed [data-above-sheet]:has([data-student-tools]) { min-height: 45px; padding-inline: 5px; }
   .app.framed [data-above-sheet] button[data-side-toggle="right"] { width: 44px; height: 44px; padding: 0; }
-  .app.framed [data-above-sheet] button[data-side-toggle="right"] .sideGlyph { display: block !important; }
+}
+@media (max-width: 640px) {
+  .app.framed > .top:has([data-one-bar]) > button[data-side-toggle="left"] { inset-inline-start: 1px; }
+  .app.framed > .top:has(> button[data-side-toggle="left"]) > header[data-one-bar] { padding-inline: 45px 10px; }
 }

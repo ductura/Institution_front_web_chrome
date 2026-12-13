@@ -159,10 +159,14 @@
 @media (max-width: 640px) {
   .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; }
   .one .named { display: none; }
-  .one .cloud { display: inline-flex; align-items: center; justify-content: center; inline-size: 32px; block-size: 32px; color: var(--ink-3); }
+}
+@media (max-width: 760px) {
+  .one .cloud { display: inline-flex; align-items: center; justify-content: center; inline-size: 30px; block-size: 32px; color: var(--ink-3); }
   .one .cloud[data-cloud="ok"] { color: var(--synced); }
   .one .cloud[data-cloud="err"] { color: var(--error); }
   .one .cloud[data-cloud="saving"] { color: var(--accent); }
+}
+@media (max-width: 640px) {
   /* The view switch is the package's eye: only the teacher's view is shown, as an icon (its name stays for readers). */
   .one [data-shell-mode="write"][data-shell-mode] > [role="group"] { display: flex; }
   .one .slot.slot.slot [role="group"] { padding: 0; background: none; }
@@ -282,7 +286,7 @@
   .one .acts .roleBtn { display: none; }
   .one .acts .pri { padding: 6px 10px; min-height: 44px; }
   .one .acts .pri > svg { margin-right: 6px; }
-  .one .group, .one .acts { gap: 3px; }
+  .one .group, .one .acts { gap: 5px; }
 }
 @media (max-width: 359px) {
   .one .brand .wordmark { display: none; }

@@ -172,7 +172,9 @@ for(const f of ['importDoc','uploadImage','uploadBib'])$('#'+f).onchange=async e
    const ctx=can.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,can.width,can.height);ctx.drawImage(img,0,0,can.width,can.height);img.close();
    imageData={src:can.toDataURL('image/jpeg',.78),width:can.width,height:can.height};
    if(prev!==work||!editable())return;
-   show('Umetni sliku','<img style="max-width:100%;max-height:200px" alt="" src="'+imageData.src+'">'+field('caption','Opis i izvor ispod slike')+field('alt','Alternativni tekst')+footer('putImage','Umetni','Image'));return
+   show('Umetni sliku',field('caption','Opis i izvor ispod slike')+field('alt','Alternativni tekst')+footer('putImage','Umetni','Image'));
+   can.className='exercise-image';can.setAttribute('aria-hidden','true');
+   modal.querySelector('.modalBody').prepend(can);return
   }
   let text=await fileText(file);if(prev!==work||!editable())return;
   if(!text.trim()||text.length>250000)throw Error('Odaberi dokument s tekstom do 250 000 znakova.');

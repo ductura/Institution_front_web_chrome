@@ -1,5 +1,5 @@
-// ED-16 (NF2-P14): one way into the work's history, "Povijest i usporedba". The Prikaz menu item, the
-// Raspored menu and Ctrl+K open the same dialog: the list "Verzije rada (n)", one version only for
+// ED-16 (NF2-P14): "Povijest rada". The Prikaz menu item and Ctrl+K open
+// the same dialog: the list "Poslane verzije", one version only for
 // reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
@@ -92,8 +92,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await openHistory(page);
       await expect(dialog.getByRole("heading", { name: "Povijest rada" })).toBeVisible();
       await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
-      await expect(dialog.getByRole("listitem")).toHaveCount(3);
-      const rows = dialog.getByRole("listitem");
+      const rows = dialog.getByRole("region", { name: "Poslane verzije" }).getByRole("listitem");
       await expect(rows).toHaveCount(3);
       await expect(rows.nth(0)).toContainText("Predaja 2");
       await expect(rows.nth(1)).toContainText("Verzija 3");
@@ -107,13 +106,14 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       const first = rows.nth(1).getByRole("button", { name: /^Verzija 3/ });
       await first.focus();
       await page.keyboard.press("Enter");
+      await expect(dialog.getByRole("heading", { name: "Usporedba s točkom „Verzija 3”" })).toBeVisible();
       await dialog.getByRole("button", { name: "Tekst verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Verzija 3, samo za čitanje" })).toBeVisible();
       await expect(dialog.getByText("Izmišljeni odlomak verzije 3.")).toBeVisible();
       await axe(page, info, `work-history-version-${width}-${theme}`);
       await press(page, "Natrag na popis");
       await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
-      await expect(dialog.getByRole("listitem")).toHaveCount(3);
+      await expect(rows).toHaveCount(3);
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     });

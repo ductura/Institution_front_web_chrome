@@ -120,12 +120,16 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
   const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
   const shown = selection ?? (drawer ? groups[0] : null);
-  const icons = sheet ? { ...PANEL_ICONS, comments: MENTOR_MARK } : PANEL_ICONS;
+  const icons = sheet || layout === "a" ? { ...PANEL_ICONS, comments: MENTOR_MARK } : PANEL_ICONS;
   // STUD-4 (student package `renderRight`): the five tabs always stand in the package's order, whatever order the person keeps.
   const tabOrder = TAB_ORDER.filter((id) => groups.includes(id)).concat(groups.filter((id) => !TAB_ORDER.includes(id)));
   const [picked, setPicked] = useState<PanelGroup | null>(null);
   const openTab = tabOrder.includes(selection ?? picked ?? tabOrder[0]!) ? (selection ?? picked ?? tabOrder[0]!) : tabOrder[0]!;
   const chooseTab = (id: PanelGroup) => { setPicked(id); onSelect(id); };
+  const openPlan = tabOrder.includes("work") ? () => {
+    chooseTab("work");
+    document.getElementById("right-tab-work")?.focus();
+  } : undefined;
   const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = tabOrder.indexOf(openTab);
     const next = event.key === "ArrowRight" ? (at + 1) % tabOrder.length : event.key === "ArrowLeft" ? (at - 1 + tabOrder.length) % tabOrder.length
@@ -153,7 +157,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
       {tabOrder.map((id) => <div key={id} role="tabpanel" id={`right-panel-${id}`} aria-labelledby={`right-tab-${id}`} className="panel-tabs__panel right-tabs__panel" hidden={id !== openTab}>
-        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={() => chooseTab(tabOrder.includes("work") ? "work" : id)}>{content(id)}</MentorTab> : content(id)}
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan}>{content(id)}</MentorTab> : content(id)}
       </div>)}
     </div>}
     {layout === "b" && <>
@@ -184,7 +188,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {tabOrder.map((id) => <div key={id} id={`right-panel-${id}`} role="tabpanel" aria-labelledby={`right-tab-${id}`}
         hidden={id !== openTab} data-panel-content="" className={styles.rightContent}>
-        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={() => chooseTab(tabOrder.includes("work") ? "work" : id)}>{content(id)}</MentorTab> : view(id)}
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan}>{content(id)}</MentorTab> : view(id)}
       </div>)}
     </>}
     {layout === "c" && !sheet && <>

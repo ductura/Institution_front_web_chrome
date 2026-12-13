@@ -81,7 +81,7 @@ function undo(redo=false){
  if(!editable())return;
  const src=redo?ahead:back;if(!src.length)return toast(redo?'Nema izmjena za ponavljanje.':'Nema ranijih izmjena u ovoj sesiji.');
  const id=currentBlock()?.id;const scrollOffset=scrollBox.scrollTop;
- (redo?back:ahead).push(work.html);ed.innerHTML=src.pop();lastEdit=0;selection=null;
+ (redo?back:ahead).push(work.html);ed.innerHTML=src.pop();drawExerciseImages(ed);lastEdit=0;selection=null;
  changed('',true,true);const n=resolve(id);if(ed.contains(n))putRange(atNode(n,true));scrollBox.scrollTop=scrollOffset
 }
 function execEdit(cmd,value=null,reason=''){
@@ -156,10 +156,26 @@ function paintPins(){
  if(window.CSS?.highlights&&window.Highlight)for(const [k,v] of Object.entries(layers)){
   CSS.highlights.delete(k);if(v.length)CSS.highlights.set(k,new Highlight(...v.slice(0,600)))
  }
+ // Position the markers via CSSOM. Preserve keyboard focus while the paper reflows.
+ const host=$('#pins'),focused=host.contains(document.activeElement)?[...host.children].indexOf(document.activeElement):-1;
  let prev=-80;
- $('#pins').innerHTML=pins.sort((a,b)=>a.top-b.top).map(({top:pinY,c})=>{
-  prev=Math.max(pinY,prev+32);return btn('marker:'+c.id,'<span class="num">'+c.id+'</span>','','pin '+c.kind+(selected===c.id?' active':''),'Komentar '+c.id+' · '+short(c.body,50),'style="top:'+Math.round(prev)+'px"')
- }).join('')
+ const markers=pins.sort((a,b)=>a.top-b.top).map(({top:pinY,c})=>{
+  prev=Math.max(pinY,prev+32);
+  const marker=document.createElement('button');
+  marker.type='button';
+  marker.className='pin '+c.kind+(selected===c.id?' active':'');
+  marker.dataset.act='marker:'+c.id;
+  marker.title='Komentar '+c.id+' · '+short(c.body,50);
+  marker.setAttribute('aria-label',marker.title);
+  marker.style.top=Math.round(prev)+'px';
+  const num=document.createElement('span');
+  num.className='num';
+  num.textContent=String(c.id);
+  marker.append(num);
+  return marker;
+ });
+ host.replaceChildren(...markers);
+ if(focused>=0)markers[focused]?.focus({preventScroll:true});
 }
 function popSelection(){
  const b=$('#bubble');b.hidden=true;

@@ -374,7 +374,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   openHelp?: (view: EditorHelpView) => void;
   openCommands?: () => void;
 }) {
-  // ED-TRAKA-GORE: inside the one top bar, Fokus stands beside "Predaja rada", not among the tools.
+  // The framed workspace owns the compact toolbar, including Više and Fokus.
   const inBar = useContext(TopBarCenterSlot) !== null;
   const editor = useLocalEditor();
   const state = useEditorSnapshot(editor);
@@ -666,9 +666,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   ];
   const overflowTools = (
     <>
-      {/* ED-PROTOTIP-USKLADI (5): the prototype's #tools has Navod, Komentar, Za provjeru and Oznake right after the formatting
-          tools, then the menus, then the counters; Traži, Prikaz, Izvezi, Mirni način and Naredbe are pushed to the right. */}
-      <span data-tool-sep="" aria-hidden="true" />
+      {/* The framed toolbar separates the panel toggle from history and keeps Navod and Umetni together. */}
+      <span data-tool-sep={inBar ? "leading" : ""} aria-hidden="true" />
       <Button tone="quiet" data-tool="cite" title={toolbarBehaviourHr.barCiteTip} disabled={!writeOk}
         onClick={() => { if (writeOk) insertSourceAction(editor, "cite"); }}>{toolbarBehaviourHr.barCite}</Button>
       <Button tone="quiet" data-tool="comment" title={toolbarBehaviourHr.barCommentTip} aria-keyshortcuts="Control+Alt+M" disabled={!writeOk}
@@ -677,7 +676,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         onClick={() => { if (writeOk) insertHole(editor); }}>{toolbarBehaviourHr.barHole}</Button>
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
-      <span data-tool-sep="" aria-hidden="true" />
+      {!inBar && <span data-tool-sep="" aria-hidden="true" />}
       <Menu label={t.toolbar.insert} tool="insert"
         items={[{ kind: "heading", label: t.toolbar.insert }, ...insert]} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
@@ -811,9 +810,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");
         }} />
-      {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
-      {/* In the one top bar the bar's own Fokus stands beside Predaja rada; at 640 px and below it gives way to this one,
-          which folds into Više first (ED-TRAKA-GORE, one row at every width). */}
       <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
         aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}
