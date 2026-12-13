@@ -1,6 +1,6 @@
 import type { StageVersionsText } from "../host/shared/milestone-versions/messages.hr";
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
-import type { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
+import type { publishedAssessmentHr, publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
 import type { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
 import type { InterviewSuggestMessages } from "../host/teacher/interview/suggest-messages";
 import type { ProfileMessages } from "./messages.hr";
@@ -395,3 +395,17 @@ export const interviewSuggestEn: InterviewSuggestMessages = {
   failed: "The suggestion is not available right now. Try again or add a question yourself.",
   saveFailed: "The question was not saved on the server. Try again.",
 };
+
+export const publishedAssessmentEn = {
+  heading: "Teacher's assessment",
+  loading: "Loading the assessment…",
+  empty: "The assessment has not been published yet.",
+  unavailable: "The assessment is unavailable right now.",
+  retry: "Try again",
+  gone: "The assessment is not available for this work.",
+  published: "Published: {date}.",
+  corrected: "This is a correction: it replaces an assessment published earlier.",
+  levelOf: "Level {n} of 3",
+  noDescriptor: "No description.",
+  feedbackHeading: "Teacher's explanation",
+} satisfies Record<keyof typeof publishedAssessmentHr, string>;
