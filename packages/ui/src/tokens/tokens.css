@@ -56,6 +56,40 @@
 }
 
 /*
+ * DIZ-KONTRAST-MORE: higher contrast is a browser setting kept before sign-in,
+ * so it reaches the sign-in and public home screens too, in both frames.
+ * prototype.css leaves them out of its two rules; these repeat those rules'
+ * values for them, after the light rule above so they win at equal
+ * specificity. tokens.test.ts checks that the blocks stay the same.
+ */
+:root[data-display-contrast="more"]:has(#prijava-kartica, #pocetna-naslov) {
+  --ink-2: var(--ink);
+  --ink-3: var(--ink);
+  --ink-muted: var(--ink);
+  --field-placeholder: var(--ink-2);
+  --rule: #b3aea3;
+  --rule-2: #8c887f;
+  --field-rule: #c9c5bb;
+  --raised-rule: #c9c5bb;
+  --link-rule: currentColor;
+  --glass-fill: linear-gradient(transparent, transparent);
+  --glass-blur: none;
+  --glass-scrim-blur: none;
+  --glass-bar: var(--chrome);
+  --glass-panel: var(--chrome);
+  --glass-raised: var(--raised);
+  --glass-card: var(--card);
+  --ambient: linear-gradient(transparent, transparent);
+}
+
+:root[data-theme="light"][data-display-contrast="more"]:has(#prijava-kartica, #pocetna-naslov) {
+  --rule: #85827a;
+  --rule-2: #a19d94;
+  --field-rule: #55534d;
+  --raised-rule: #55534d;
+}
+
+/*
  * Error text follows the sheet, never the shell (WCAG 1.4.3 on the paper).
  * Without these, a light sheet inside the dark shell inherits the dark
  * shell's light --error (#f0a08f) and the alert text falls below 4.5:1.
