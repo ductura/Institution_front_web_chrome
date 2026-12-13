@@ -717,3 +717,30 @@
    the editor's own zoom, so a dialog like "Prečaci" still scrolls inside the window. */
 :root[data-editor-look] { --shell-zoom: var(--editor-scale, 1); }
 @media print { :root[data-editor-look] { --editor-scale: 1 !important; } }
+
+/* STUD-2: the left panel after the design package (`.institution`, `.subhead`, `.chapter`, `.chip`, `.meter`): a faculty card on top, a
+   letter-spaced subhead, rows with the number at the start and a percent chip at the end, the current row in the accent on a soft ground
+   (no coloured stripe), and a 2 px bar along the row's foot. Colours are the app's own tokens, so both themes follow. */
+:root[data-editor-look] [data-rail-faculty] { display: flex; align-items: center; gap: 10px; margin: 0 4px 12px; padding: 8px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--card); }
+:root[data-editor-look] [data-rail-crest] {
+  flex: none; display: grid; place-items: center; inline-size: 38px; block-size: 38px; border-radius: var(--radius-sm); background: var(--well);
+  color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.02em; overflow: hidden;
+}
+:root[data-editor-look] [data-rail-faculty] > span:last-child { min-inline-size: 0; display: grid; gap: 1px; }
+:root[data-editor-look] [data-rail-faculty] b { font-size: 13.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] [data-rail-faculty] small { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-editor-look] .outline__head { margin-block-start: 4px; }
+:root[data-editor-look] .outline__head > h2 { letter-spacing: 0.12em; }
+:root[data-editor-look] .outline__item { position: relative; }
+:root[data-editor-look] .outline__item > .outline__link > .rt { text-overflow: ellipsis; }
+:root[data-editor-look] .outline__item > .rchip {
+  flex: none; align-self: center; margin-inline: 2px 4px; padding: 1px 7px; border-radius: 999px; background: var(--well);
+  font-size: 11.5px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+}
+:root[data-editor-look] .outline__item > .outline__link[aria-current="location"],
+:root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rnum { color: var(--accent); }
+:root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rt { font-weight: 600; }
+:root[data-editor-look] .outline__item:has(> [aria-current="location"]) > .rchip { background: var(--card); color: var(--accent); }
+:root[data-editor-look] .outline__item > [data-row-bar] {
+  position: absolute; inset-inline: 8px; inset-block-end: 0; inline-size: auto; block-size: 2px; margin: 0; flex: none;
+}

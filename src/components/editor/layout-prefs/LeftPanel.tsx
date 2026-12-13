@@ -39,6 +39,8 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
+  /** STUD-2: the faculty card over the panel (badge with the abbreviation, the line, the programme); nothing is drawn without it. */
+  faculty?: { abbr: string; title: string; program?: string } | null;
   /** A hook (called on every render, in the same order) giving the number of stashed pieces, for the tab "Odloženo N" of layout b. */
   stashCount?: () => number;
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
@@ -384,6 +386,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
               {row.words && words !== undefined && <ChapterLength words={words} target={target} />}
               {heading.id && row.flags && sections.chapterMarks?.(heading.id, words ?? 0, { status: false, flags: true })}</span>
           </Button>
+          {row.bar && heading.level === 2 && <span className="rchip" aria-hidden="true" data-row-chip="">
+            {barPercent(words ?? 0, target, longest)}%</span>}
           {heading.id && row.status && <span className="rst">{sections.chapterMarks?.(heading.id, words ?? 0, { status: true, flags: false })}</span>}
           {more(heading)}
           {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
@@ -408,6 +412,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
   return <>
     <div data-rail-scroll="" ref={scroll}>
+      {sections.faculty && sections.faculty.abbr.trim() !== "" && <div data-rail-faculty="">
+        <span data-rail-crest="" aria-hidden="true">{sections.faculty.abbr.trim().slice(0, 4)}</span>
+        <span><b>{sections.faculty.title}</b>{sections.faculty.program && <small>{sections.faculty.program}</small>}</span>
+      </div>}
       <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
       {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
         const page = accordion.find(({ id }) => id === subPage)!;

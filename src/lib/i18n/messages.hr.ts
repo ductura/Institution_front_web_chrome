@@ -73,7 +73,7 @@ export const editorPanelLayoutsHr = {
   /** Prototype rail.js `railB`: the flat tab strip says "Prikazi", not the accordion's "Prikazi i fusnote (n)". */
   stashCount: (n: number) => `${n} odloženo`,
   leftTabShort: { figures: "Prikazi", thread: "Nit" },
-  structureHeading: "Struktura",
+  structureHeading: "Sadržaj rada",
   allChapters: "‹ Sva poglavlja",
   /** Prototype rail.js `railC` drill. */
   cursorIn: (chapter: string) => `Kursor je u poglavlju ${chapter} ›`,

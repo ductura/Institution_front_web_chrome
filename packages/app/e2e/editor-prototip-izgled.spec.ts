@@ -550,7 +550,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(customise).toHaveCSS("font-size", "12px");
 
     const head = rail.locator(".outline__head > h2");
-    await expect(head).toHaveText("Struktura");
+    await expect(head).toHaveText("Sadržaj rada");
+    // STUD-2: the head is a letter-spaced subhead and the chapter rows end in a small percent chip with a 2 px bar along the row's foot.
+    await expect(head).toHaveCSS("letter-spacing", /[1-9]/u);
+    await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("height", "2px");
     await expect(head).toHaveCSS("text-transform", "uppercase");
     await expect(head).toHaveCSS("font-size", "11.5px");
 

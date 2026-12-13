@@ -76,6 +76,19 @@ it("layout b: the chapter's details are one row right under the active chapter's
   expect([...host.querySelectorAll("p")].filter((p) => p.textContent === "Izmišljene pojedinosti")).toHaveLength(1);
 });
 
+// STUD-2: the faculty card shows only with data; the rows end in a percent chip; the head reads "Sadržaj rada".
+it("draws the faculty card only when it has data, and a percent chip on chapter rows", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} />));
+  expect(host.querySelector("[data-rail-faculty]")).toBeNull();
+  expect(host.querySelector(".outline__head > h2")?.textContent).toBe("Sadržaj rada");
+  expect(host.querySelectorAll("li .rchip")).toHaveLength(2);
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ faculty: { abbr: "FPZG", title: "FPZG Diplomski", program: "Ispitni program" } }} />));
+  expect(host.querySelector("[data-rail-faculty] b")?.textContent).toBe("FPZG Diplomski");
+  expect(host.querySelector("[data-rail-crest]")?.textContent).toBe("FPZG");
+});
+
 // ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a card says its words against the goal and draws a bar.
 it("layout c: a chapter card has its words line and a decorative bar", () => {
   const host = twoChapters();
