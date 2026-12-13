@@ -64,15 +64,19 @@
   :global([data-student-tools]) > .wrap [role="toolbar"] :is(button, select) { height: 32px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 34px; padding-inline: 7px; gap: 2px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] select {
-    color: var(--ink);
-    background: var(--chrome);
-    border-color: var(--rule-2);
+    /* STUD-3 (package `.format`): the style menu is a quiet word with its arrow, no frame, 9 px each side, .87rem. */
+    color: var(--ink-2);
+    background: transparent;
+    border-color: transparent;
     border-radius: var(--radius-control);
     width: 110px;
-    padding-inline: 8px;
-    font-size: 12.5px;
+    padding-inline: 9px;
+    font-size: .87rem;
     margin-inline-end: 4px;
   }
+  :global([data-student-tools]) > .wrap [role="toolbar"] select:hover { background: var(--hover); color: var(--ink); }
+  /* Package `.t-insert` / `.t-cite`: "Umetni" is the plus and the word, no arrow. */
+  :global([data-student-tools]) > :global(button[data-tool="insert"])::after { content: none; }
   /* Prototype `.tb`: no border, 34 px minimum, an icon and its small arrow 4 px apart less the arrow's -2 px. */
   :global([data-student-tools]) > .wrap [role="toolbar"] button,
   :global([data-student-tools]) > :global(button[data-tool]) { border-width: 0; }
