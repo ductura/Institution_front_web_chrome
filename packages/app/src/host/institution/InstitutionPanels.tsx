@@ -13,6 +13,7 @@ import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
 import { coverageMessages } from "../lekta/coverage/messages.hr";
 import { usageMessages } from "./usage-metrics/messages.hr";
+import { workAccessMessages } from "./work-access/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
 import { thesisReportMessages } from "../admin/thesis-overview/report/messages.hr";
@@ -96,6 +97,7 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
     { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
     { path: "/ustanova/koristenje-sustava", label: usageMessages.title },
+    { path: "/ustanova/trag-pristupa", label: workAccessMessages.title },
     { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title },
     { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title },
   ];
