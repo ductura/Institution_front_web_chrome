@@ -4,6 +4,7 @@ import { Button, OptionGroup, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
+import { AssessmentPublication } from "./AssessmentPublication";
 import { rubricMarksHr as t } from "./messages.hr";
 import { readRubricMarks, saveMark, type Call, type MarksRead } from "./port";
 import { isChanged, joinRows, noteValue, NOTE_MAX, withMark, type Level, type Mark } from "./rubric-marks-model";
@@ -91,6 +92,8 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
           );
         })}
       </ul>
+      <AssessmentPublication documentId={documentId} call={call} rubric={read.rubric} rubricVersion={read.rubricVersion}
+        marks={marks} onSessionEnd={onSessionEnd} />
     </section>
   );
 }
