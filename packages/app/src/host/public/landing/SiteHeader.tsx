@@ -2,6 +2,8 @@ import { ThemeSwitch } from "@ductura/ui";
 
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
 
+import { DisplayPrefs } from "../DisplayPrefs";
+
 import { EDGE_DOWNLOADS_LINK, EDGE_HOME_LINK, EDGE_LINK } from "./edge";
 import { Mark } from "./Mark";
 import styles from "./SiteHeader.module.css";
@@ -19,6 +21,7 @@ const SECTIONS = [
 export function SiteHeader() {
   return (
     <header className={styles.header}>
+      <DisplayPrefs />
       <a className={styles.home} {...EDGE_HOME_LINK} aria-label={t.home}>
         <Mark width={32} height={32} />
         {messagesHr.app.name}
