@@ -172,4 +172,45 @@ describe("PdfReaderHost", () => {
     await click(button("Zatvori PDF"));
     expect(pdf.close).toHaveBeenCalled();
   });
+
+  it("does not save text selected from the layer into other content", async () => {
+    await mount();
+    await openFile();
+    const layerEl = host!.querySelector("[data-testid=pdf-text-layer]")!;
+    const outside = document.createElement("p");
+    outside.textContent = "Tekst izvan stranice";
+    host!.append(outside);
+    const range = document.createRange();
+    range.setStart(layerEl.querySelector("span")!.firstChild!, 0);
+    range.setEnd(outside.firstChild!, 5);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    await click(button("Spremi u bilježnicu"));
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("disables saving while the page that was asked for is not the one shown", async () => {
+    let release: (v: unknown) => void = () => undefined;
+    await mount();
+    await openFile();
+    pdf.page.mockImplementationOnce(() => new Promise((r) => { release = r; }) as never);
+    await click(button("›"));
+    expect(host!.querySelector("[data-testid=pdf-text-layer]")).toBeNull();
+    expect(button("Spremi u bilježnicu").disabled).toBe(true);
+    await act(async () => { release({ picture: { width: 400, height: 600, draw: vi.fn() }, runs }); await Promise.resolve(); });
+    expect(button("Spremi u bilježnicu").disabled).toBe(false);
+  });
+
+  it("closes a PDF whose opening finished after a newer pick", async () => {
+    const first = { ...pdf, close: vi.fn(async () => undefined) };
+    const second = { ...pdf, close: vi.fn(async () => undefined) };
+    let done: (v: typeof first) => void = () => undefined;
+    const open = vi.fn().mockImplementationOnce(() => new Promise((r) => { done = r; })).mockResolvedValueOnce(second);
+    await mount({ open: open as never });
+    await openFile();
+    await openFile();
+    await act(async () => { done(first); await Promise.resolve(); });
+    expect(first.close).toHaveBeenCalled();
+    expect(second.close).not.toHaveBeenCalled();
+  });
 });

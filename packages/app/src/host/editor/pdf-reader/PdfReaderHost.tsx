@@ -54,8 +54,9 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
   const canvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const pdfRef = useRef<PdfPages | null>(null);
+  const request = useRef(0);
 
-  useEffect(() => () => { void pdfRef.current?.close(); }, []);
+  useEffect(() => () => { request.current += 1; void pdfRef.current?.close(); }, []);
 
   useEffect(() => {
     if (!pdf) return;
@@ -83,10 +84,13 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
     if (!file) return;
     const verdict = acceptPdf(file);
     if (verdict !== "ok") return setState(verdict);
+    const mine = ++request.current;
     setState("opening");
     setMessage(null);
     try {
       const next = await open(await file.arrayBuffer());
+      // A later pick, a closed PDF or an unmounted reader made this result stale: close it, keep the current one.
+      if (mine !== request.current) { void next.close(); return; }
       await pdfRef.current?.close();
       pdfRef.current = next;
       setPdf(next);
@@ -95,7 +99,7 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
       setCitePage("1");
       setState("idle");
     } catch {
-      setState("failed");
+      if (mine === request.current) setState("failed");
     }
   };
 
@@ -103,15 +107,21 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
     if (!pdf) return;
     const next = Math.min(pdf.count, Math.max(1, Math.trunc(to) || 1));
     setN(next);
+    setShown(null);
+    window.getSelection()?.removeAllRanges();
     setCitePage(String(next));
     setMessage(null);
   };
-  const close = () => { void pdfRef.current?.close(); pdfRef.current = null; setPdf(null); setShown(null); setMessage(null); };
+  const close = () => { request.current += 1; setState("idle"); void pdfRef.current?.close(); pdfRef.current = null; setPdf(null); setShown(null); setMessage(null); };
 
   const save = async (insert: boolean) => {
-    if (busy) return;
-    const raw = window.getSelection()?.toString() ?? "";
-    const selected = layer.current?.contains(window.getSelection()?.anchorNode ?? null) ? raw : "";
+    if (busy || !current) return;
+    const sel = window.getSelection();
+    const box = layer.current;
+    // Every selected range must lie wholly inside the text layer of the page that is shown.
+    const inside = !!sel && !!box && sel.rangeCount > 0 && Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i))
+      .every((r) => box.contains(r.startContainer) && box.contains(r.endContainer));
+    const selected = inside ? sel.toString() : "";
     const quote = checkSelection(selected);
     if (quote.kind !== "ready") return setMessage(quote.kind === "empty" ? "nothingSelected" : quote.kind);
     if (!sourceId) return setMessage("needSource");
@@ -134,6 +144,7 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
     setMessage(!insert ? "saved" : tr ? "inserted" : "savedNotInserted");
   };
 
+  const current = shown?.n === n;
   const runs = shown?.page.runs ?? [];
   const hasText = runs.some((r) => /\p{L}/u.test(r.str));
   const noPage = checkPage(citePage).kind === "missing";
@@ -158,7 +169,7 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
       </div>
       <p role="status">{t.pageOf(n, pdf.count)}</p>
       {pageFailed && <p role="alert">{t.pageFailed}</p>}
-      {shown && <div className={styles.page} style={{ width: shown.page.picture.width / SCALE, height: shown.page.picture.height / SCALE }}>
+      {shown && <div className={styles.scroll}><div className={styles.page} style={{ width: shown.page.picture.width / SCALE, height: shown.page.picture.height / SCALE }}>
         <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
         <div ref={layer} className={styles.layer} data-testid="pdf-text-layer">
           {runs.map((run, i) => {
@@ -167,7 +178,7 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
               style={{ insetInlineStart: box.x, insetBlockStart: box.y, width: box.width, height: box.height, fontSize: box.height }}>{run.str}</span>;
           })}
         </div>
-      </div>}
+      </div></div>}
       {shown && !hasText && <p role="status">{t.scanPage}</p>}
       <TextField label={t.citePage} value={citePage} maxLength={80} onChange={(e) => { setCitePage(e.currentTarget.value); setMessage(null); }} />
       <small>{t.citePageHint}</small>
@@ -176,8 +187,8 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
         <Button tone="quiet" onClick={() => requestPanel("review")}>{t.openChecks}</Button>
       </div>}
       <div className={styles.actions}>
-        <Button disabled={busy} onClick={() => void save(false)}>{t.saveNote}</Button>
-        <Button disabled={busy || !canInsert || noPage} onClick={() => void save(true)}>{t.insertQuote}</Button>
+        <Button disabled={busy || !current} onClick={() => void save(false)}>{t.saveNote}</Button>
+        <Button disabled={busy || !current || !canInsert || noPage} onClick={() => void save(true)}>{t.insertQuote}</Button>
         <Button tone="quiet" onClick={close}>{t.close}</Button>
       </div>
     </>}

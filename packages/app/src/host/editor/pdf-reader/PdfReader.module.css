@@ -16,10 +16,14 @@
   gap: 0.5rem;
 }
 
-.page {
-  position: relative;
+.scroll {
   max-inline-size: 100%;
   overflow: auto;
+}
+
+/* The canvas and the text layer share this one fixed size, so they stay aligned; a narrow panel scrolls. */
+.page {
+  position: relative;
 }
 
 .canvas {
