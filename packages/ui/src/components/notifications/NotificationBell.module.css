@@ -474,7 +474,7 @@
 /* The tick and the "…" of a line, on its right; they show on hover or focus (always on a touch screen). */
 .actions {
   position: absolute;
-  top: 50%;
+  top: 24px;
   right: 6px;
   display: flex;
   gap: 2px;
@@ -528,11 +528,62 @@
   }
 }
 
-/* What the "…" offers: hide this line, stop showing its kind, or show it again. */
+/* The words under a line (DIZ-OBAVIJESTI-RADNJE): mark read, snooze for an hour, archive, or take it back; quiet, no box, no colour. */
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 0 12px 6px 46px;
+}
+
+.rowActions:empty {
+  display: none;
+}
+
+.rowAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 12px / 1.2 var(--ff-ui);
+  cursor: pointer;
+}
+
+.rowAction .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rowAction:hover {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+.rowAction:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Under a snoozed line: when it comes back. */
+.returns {
+  margin-right: auto;
+  padding-left: 8px;
+  color: var(--ink-2);
+  font: 400 12px / 1.2 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What the "…" offers: stop showing the kind of this line. */
 .menu {
   position: absolute;
   z-index: 2;
-  top: calc(50% + 16px);
+  top: 42px;
   right: 6px;
   display: grid;
   min-width: 200px;
@@ -611,6 +662,33 @@
   overflow-x: auto;
   scrollbar-width: none;
   font-variant-numeric: tabular-nums;
+  /* On a narrow screen the five views do not fit one row: they wrap onto a second row, each fully readable
+     (the calmer choice than a strip that scrolls and hides one). The pill keeps its look on one row. */
+  flex-wrap: wrap;
+  border-radius: 20px;
+}
+
+/* Narrow: three views on the first row, two on the second, each row filling the width evenly (a six-column grid;
+   the sliding pad is out of flow and reads the button's own place, so it follows). */
+@media (max-width: 480px) {
+  .views.views {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .views.views > button {
+    grid-column: span 2;
+    justify-content: center;
+    padding: 4px 6px;
+    font-size: 13px;
+    text-align: center;
+    /* "Nepročitane (3)" may take two lines on the narrowest screens rather than be cut. */
+    white-space: normal;
+  }
+
+  .views.views > button:nth-child(n + 5) {
+    grid-column: span 3;
+  }
 }
 
 /* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
