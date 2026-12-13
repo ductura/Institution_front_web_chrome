@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptPdf, checkPage, checkSelection, cleanSelection, layerBox, noteDraft, PDF_MAX_BYTES, QUOTE_MAX } from "./reader-model";
+import { acceptPdf, checkPage, checkSelection, cleanSelection, layerBox, needsSpaceBetween, noteDraft, PDF_MAX_BYTES, QUOTE_MAX } from "./reader-model";
 
 describe("cleanSelection", () => {
   it("joins words split at a line end and collapses breaks", () => {
@@ -41,5 +41,22 @@ describe("acceptPdf and layerBox", () => {
   });
   it("scales a run to CSS pixels", () => {
     expect(layerBox({ str: "x", x: 20, y: 40, width: 100, height: 10 }, 2)).toEqual({ x: 10, y: 20, width: 50, height: 5 });
+  });
+});
+
+describe("needsSpaceBetween", () => {
+  const run = (str: string, x: number, width: number, y = 40) => ({ str, x, y, width, height: 20 });
+  it("keeps a word split over two touching runs together", () => {
+    expect(needsSpaceBetween(run("narod", 20, 50), run("na", 70, 20))).toBe(false);
+  });
+  it("separates words with a visible gap or on another line", () => {
+    expect(needsSpaceBetween(run("Vlast je", 20, 80), run("narodna.", 110, 80))).toBe(true);
+    expect(needsSpaceBetween(run("kraj", 300, 40), run("početak", 20, 60, 70))).toBe(true);
+  });
+  it("adds nothing at a hyphen, a space or punctuation", () => {
+    expect(needsSpaceBetween(run("Bosna-", 20, 50), run("Hercegovina", 110, 80))).toBe(false);
+    expect(needsSpaceBetween(run("riječ ", 20, 50), run("druga", 110, 40))).toBe(false);
+    expect(needsSpaceBetween(run("riječ", 20, 50), run(" druga", 110, 40))).toBe(false);
+    expect(needsSpaceBetween(run("riječ", 20, 50), run(",", 110, 5))).toBe(false);
   });
 });

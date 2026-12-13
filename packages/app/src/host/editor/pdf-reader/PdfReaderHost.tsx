@@ -11,7 +11,7 @@ import type { ProofSource } from "@/components/editor/sources/proofs/proof-sourc
 import { insertNotebookCitation } from "../source-notebook/notebook";
 import { announceNotesChanged } from "./notes-changed";
 import { pdfReaderHr as t } from "./messages.hr";
-import { acceptPdf, checkPage, checkSelection, layerBox, noteDraft } from "./reader-model";
+import { acceptPdf, checkPage, checkSelection, layerBox, needsSpaceBetween, noteDraft } from "./reader-model";
 import styles from "./PdfReader.module.css";
 
 /** The page is drawn at this scale (pdf-pages.ts RENDER_SCALE); the canvas is shown at 1/scale of its pixels. */
@@ -191,7 +191,7 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
             const box = layerBox(run, SCALE);
             // PDFs often draw a space as a gap between two runs; a plain-space text node between the absolutely
             // placed spans keeps the word boundary in the selection (and so in the saved quote).
-            return <Fragment key={i}>{i > 0 && " "}<span className={styles.run}
+            return <Fragment key={i}>{i > 0 && needsSpaceBetween(runs[i - 1]!, run) && " "}<span className={styles.run}
               data-width={box.width}
               style={{ insetInlineStart: box.x, insetBlockStart: box.y, height: box.height, fontSize: box.height }}>{run.str}</span></Fragment>;
           })}

@@ -59,3 +59,16 @@ export function acceptPdf(file: { readonly type: string; readonly name: string; 
 export function layerBox(run: TextRun, scale: number) {
   return { x: run.x / scale, y: run.y / scale, width: run.width / scale, height: run.height / scale };
 }
+
+/**
+ * Whether a plain space belongs between two neighbouring text runs of the layer. PDFs draw a space as a gap (or
+ * a line break) between runs, but a word that is split over two runs ("narod" + "na") touches, so a space there
+ * would break the word in the saved quote. A hyphen, a space or punctuation at the seam never gets one either.
+ */
+export function needsSpaceBetween(prev: TextRun, next: TextRun): boolean {
+  if (/[\s\-­]$/u.test(prev.str) || /^[\s\p{P}]/u.test(next.str)) return false;
+  const height = Math.max(prev.height, next.height, 1);
+  const newLine = Math.abs(next.y - prev.y) > height * 0.5 || next.x < prev.x;
+  if (newLine) return true;
+  return next.x - (prev.x + prev.width) > height * 0.15;
+}
