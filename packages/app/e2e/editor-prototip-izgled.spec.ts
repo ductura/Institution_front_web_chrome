@@ -171,7 +171,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await style.selectOption({ label: "Poglavlje" });
     await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
     await expect(style).toHaveValue("heading2");
-    await style.selectOption({ label: "Odlomak" });
+    await style.selectOption({ label: "Tekst" });
     // The template (L7) opens with its own chapters; only the one turned back here must be gone.
     await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toHaveCount(0);
   });
@@ -268,14 +268,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim() || (e.getAttribute("aria-label") ?? "")));
     const ductura = names.findIndex((n) => /^Ductura/.test(n));
     const fokus = names.indexOf("Fokus");
-    const predaja = names.findIndex((n) => /^Predaja rada/.test(n));
+    const predaja = names.findIndex((n) => /^Predaj rad/.test(n));
     expect(ductura, names.join(" | ")).toBeGreaterThanOrEqual(0);
     expect(fokus).toBeGreaterThan(ductura);
     expect(predaja).toBeGreaterThan(fokus);
-    for (const gone of [/^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Pisanje$/, /^Kako vidi nastavnik$/]) {
+    for (const gone of [/^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Kako vidi nastavnik$/]) {
       expect(names.some((n) => gone.test(n)), `${gone} in ${names.join(" | ")}`).toBe(false);
     }
-    await expect(header.getByRole("link", { name: "Predaja rada" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Predaj rad" })).toBeVisible();
 
     // No function left: Prikaz has the layout entries ("Procjena stranica u rubu") and "Kako vidi nastavnik"...
     await clickBarTool(page, "view", /^Prikaz ›/u);

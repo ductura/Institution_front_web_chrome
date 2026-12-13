@@ -101,7 +101,7 @@ export function TopBarButton({ onClick, title, icon, children }: { onClick: () =
 }
 
 /** STUD-3: the package's mode tabs and the Mentor toggle (its `renderTop`); the words are the package's. */
-const MODES = { label: "Način rada", write: "Pisanje", read: "Čitanje", readSoon: "Pogled za čitanje još nije dostupan", check: "Provjera", mentor: "Mentor", teacher: "Kako vidi nastavnik" } as const;
+const MODES = { label: "Način rada", write: "Pisanje", read: "Čitanje", readSoon: "Pogled za čitanje još nije dostupan", check: "Provjera", mentor: "Mentor", submit: "Predaj rad", teacher: "Kako vidi nastavnik" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
@@ -173,7 +173,7 @@ export function WorkspaceTopBarView({
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
             <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher}
               onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
-            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
+            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} name={MODES.submit} />
             {end}
           </span>
         </div>
@@ -221,24 +221,25 @@ export function WorkspaceTopBarView({
  * the reason beside it, never a link that fails. Nothing on a read only work.
  */
 export function WorkSubmitEntryView({
-  assignmentId, base = "", readOnly = false, inert = false, online, before = null,
-}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null }) {
+  assignmentId, base = "", readOnly = false, inert = false, online, before = null, name,
+}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null; name?: string }) {
   const count = before !== null && before > 0 ? before : null;
   const things = count === null ? null : beforeCountText(count);
   // PR-1 (G-1): the whole name on wide screens, "Predaja" up to 640 px; the name read aloud is always the whole one.
   // When the whole name starts with the short one, "Predaja" is always shown and only the rest is dropped on narrow
   // screens, so the visible text is always a part of the name (axe label-content-name-mismatch).
-  const whole = t.workspace.submitWork;
+  // STUD-3: the one top bar says "Predaj rad" as the package does; the panel and the older bar keep "Predaja rada".
+  const whole = name ?? t.workspace.submitWork;
   const short = rehearsal.submitShort;
   const label = whole.startsWith(short)
     ? <span><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
     : <><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></>;
   if (readOnly) return null;
-  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</button>;
+  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole}>{label}</button>;
   if (!online) {
     return (
       <span className={styles.submit}>
-        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled aria-label={t.workspace.submitWork} aria-describedby={OFFLINE_NOTE}>{label}</button>
+        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled aria-label={whole} aria-describedby={OFFLINE_NOTE}>{label}</button>
         <span id={OFFLINE_NOTE} className={styles.note}>{t.workspace.submitOffline}</span>
       </span>
     );
@@ -248,7 +249,7 @@ export function WorkSubmitEntryView({
       {/* ED-81 (NF2-P23): like the mark, under the base the app is served under. */}
       <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`)}
         onClick={openSubmitDialog}
-        aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
+        aria-label={things === null ? whole : `${whole}: ${things}`}>
         {label}
         {count === null ? null : <>{" "}<b className={styles.count} aria-hidden="true">{count}</b><b className={styles.countN} aria-hidden="true" data-count={count} /></>}
       </a>

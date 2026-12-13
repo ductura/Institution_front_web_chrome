@@ -1740,7 +1740,8 @@ export const hr = {
     // WEB-15 (E§3.6 toolbar2): the block style, as the prototype names it.
     blockStyle: "Stil odlomka",
     blockStyleMenu: "Stil odlomka",
-    paragraph: "Odlomak",
+    // STUD-3: the package names the plain style "Tekst".
+    paragraph: "Tekst",
     bulletItem: "Popis",
     quote: "Blok-citat",
     heading1: "Naslov rada",

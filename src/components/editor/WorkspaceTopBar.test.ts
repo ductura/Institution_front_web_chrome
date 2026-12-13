@@ -133,7 +133,8 @@ describe("the one top bar", () => {
     expect(html).toContain("data-one-bar");
     expect(html).toContain('<div data-tools="">alati</div>');
     expect(html).toContain(`>${t.workspace.focus}</button>`);
-    expect(html.indexOf(t.workspace.focus)).toBeLessThan(html.indexOf(t.workspace.submitWork));
+    expect(html.indexOf(t.workspace.focus)).toBeLessThan(html.indexOf("Predaj rad"));
+    expect(html).toContain("Predaj rad");
     expect(html).not.toContain(t.workspace.sheetThemeLight);
   });
 
