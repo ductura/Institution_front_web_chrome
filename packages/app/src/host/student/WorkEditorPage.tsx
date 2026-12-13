@@ -83,6 +83,7 @@ import { workKindOf } from "../slides/editor/work-kind";
 import { SheetPage } from "../editor/sheet/SheetPage";
 import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
+import { StudentGrade } from "./rubric/StudentGrade";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
@@ -208,7 +209,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
       const exerciseFeedback = (documentId: string) =>
-        <PublishedExerciseRubric key={documentId} documentId={documentId} here={here} />;
+        <><PublishedExerciseRubric key={documentId} documentId={documentId} here={here} /><StudentGrade key={`grade:${documentId}`} documentId={documentId} here={here} /></>;
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.

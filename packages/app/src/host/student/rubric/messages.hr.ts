@@ -19,3 +19,16 @@ export const publishedExerciseRubricHr = {
   unavailable: "Povratna informacija trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
 } as const;
+
+// NF-N-OCJENA-WEB: the published working grade. Not official and not final: the official grade is in ISVU.
+export const studentGradeHr = {
+  heading: "Radna ocjena",
+  note: "Ovo je radna ocjena Vašeg nastavnika, nije konačna. Službena ocjena je u ISVU-u.",
+  unavailable: "Ocjena trenutačno nije dostupna.",
+  retry: "Pokušaj ponovno",
+  gradeNames: { "1": "1 (nedovoljan)", "2": "2 (dovoljan)", "3": "3 (dobar)", "4": "4 (vrlo dobar)", "5": "5 (izvrstan)", pass: "Zadovoljio", fail: "Nije zadovoljio" } as Readonly<Record<string, string>>,
+  points: (value: number, max: number): string => `${value} od ${max} bodova`,
+  from: (previous: string): string => `prije: ${previous}`,
+  reasonIs: (reason: string): string => `Razlog: ${reason}`,
+  historyHeading: "Povijest ocjene",
+} as const;

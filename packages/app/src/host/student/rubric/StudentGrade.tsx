@@ -1,0 +1,46 @@
+"use client";
+
+import { Card } from "@ductura/ui";
+import { useEffect, useState } from "react";
+import { createApi, goToSignIn } from "@/client/api";
+
+import { LoadAlert } from "../../states/States";
+import { readGrade, type GradeRead, type PublishedGrade } from "./grade-read";
+import { studentGradeHr as t } from "./messages.hr";
+
+const line = (g: PublishedGrade): string => {
+  const parts = [t.gradeNames[g.grade] ?? g.grade];
+  if (g.points) parts.push(t.points(g.points.value, g.points.max));
+  if (g.previousGrade !== null) parts.push(t.from(t.gradeNames[g.previousGrade] ?? g.previousGrade));
+  return parts.join(", ");
+};
+
+/** The published working grade of a work and its history. Before publication, and on any refusal, it shows nothing about a grade. */
+export function StudentGrade({ documentId, here, call }: { documentId: string; here: string; call?: ReturnType<typeof createApi> }) {
+  const [state, setState] = useState<{ documentId: string; read: GradeRead } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setState(null);
+    void readGrade(call ?? createApi(), documentId).then((read) => {
+      if (!active) return;
+      setState({ documentId, read });
+      if (read.kind === "signedOut") goToSignIn(here);
+    });
+    return () => { active = false; };
+  }, [attempt, call, documentId, here]);
+
+  const read = state?.documentId === documentId ? state.read : null;
+  if (read === null || read.kind === "none" || read.kind === "signedOut" || read.kind === "notFound") return null;
+  if (read.kind === "unavailable") return <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
+  const earlier = read.history.filter((h) => h.id !== read.grade.id);
+  return (
+    <Card level={2} title={t.heading}>
+      <p>{t.note}</p>
+      <p role="status"><strong>{line(read.grade)}</strong></p>
+      {read.grade.reason !== null && <p>{t.reasonIs(read.grade.reason)}</p>}
+      {earlier.length > 0 && <><h3>{t.historyHeading}</h3>
+        <ul>{earlier.map((g) => <li key={g.id}><time dateTime={g.publishedAt}>{g.publishedAt.slice(0, 10)}</time>{" "}{line(g)}{g.reason !== null && <p>{t.reasonIs(g.reason)}</p>}</li>)}</ul></>}
+    </Card>
+  );
+}
