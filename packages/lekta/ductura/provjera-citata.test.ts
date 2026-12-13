@@ -1,0 +1,62 @@
+// Izmisljeni tekstovi (nikad stvarni studentski radovi).
+import { describe, expect, it } from "vitest";
+import { profilProvjereCitata, provjeriCitate } from "./provjera-citata.ts";
+
+// Odlomci su numerirani redom od 1, kao u parseru.
+const lit = (...zapisi: string[]) => ["Literatura", ...zapisi].map((text) => ({ index: 0, text }));
+const redom = (o: Array<{ index: number; text: string }>) => o.map((p, i) => ({ ...p, index: i + 1 }));
+
+describe("provjeriCitate (FPZG)", () => {
+  it("ispravan rad nema nalaza", () => {
+    const o = [{ index: 1, text: "Kako navodi Horvat (2021), ritam pisanja je promjenjiv." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.nalazi).toEqual([]);
+    expect(r.imaLiteraturu).toBe(true);
+  });
+
+  it("javlja navod bez zapisa, zapis bez navoda i doslovni citat bez stranice", () => {
+    const o = [
+      { index: 1, text: "Tvrdnja je potvrdena (Novak, 2019)." },
+      { index: 2, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ (Horvat, 2021)." },
+      ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.", "Kovac, M. (2018). Nikad navedeni rad. Split: Izmisljena naklada."),
+    ];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.brojevi).toEqual({ navodBezZapisa: 1, zapisBezNavoda: 1, doslovniCitatBezStranice: 1 });
+    expect(r.nalazi.map((n) => [n.vrsta, n.odlomak])).toEqual([
+      ["navod-bez-zapisa", 1],
+      ["doslovni-citat-bez-stranice", 2],
+      ["zapis-bez-navoda", 5],
+    ]);
+  });
+
+  it("doslovni citat sa stranicom prolazi, a rezultat nema postotka", () => {
+    const o = [{ index: 1, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ (Horvat, 2021, str. 14)." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.brojevi.doslovniCitatBezStranice).toBe(0);
+    expect(JSON.stringify(r)).not.toMatch(/%|postotak|percent/i);
+  });
+
+  it("bez literature ne tvrdi da navod nema zapis", () => {
+    const r = provjeriCitate([{ index: 1, text: "Tvrdnja je potvrdena (Novak, 2019)." }])!;
+    expect(r.imaLiteraturu).toBe(false);
+    expect(r.brojevi.navodBezZapisa).toBe(0);
+  });
+
+  it("idempotentno i deterministicno; nepoznat profil se ne nagada", () => {
+    const o = [{ index: 1, text: "Tvrdnja (Novak, 2019)." }, ...lit("Horvat, I. (2021). Rad. Zagreb: Izmisljena naklada.")];
+    expect(provjeriCitate(redom(o))).toEqual(provjeriCitate(redom(o)));
+    expect(provjeriCitate(redom(o), "nepostojeci")).toBeNull();
+    expect(profilProvjereCitata("fpzg")?.requirePageForDirectQuotes).toBe(true);
+  });
+
+  it("zapis iste godine drugog autora ne skriva nedostajuci zapis", () => {
+    const o = [{ index: 1, text: "Tvrdnja (Novak, 2021)." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.brojevi.navodBezZapisa).toBe(1);
+  });
+
+  it("FPZG lokator s dvotockom je stranica", () => {
+    const o = [{ index: 1, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ (Horvat, 2021: 14)." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    expect(provjeriCitate(redom(o))!.brojevi.doslovniCitatBezStranice).toBe(0);
+  });
+});
