@@ -5,6 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { SessionRole } from "../../../../../../src/client/api.ts";
 import { PAGES, SYSTEM_HEALTH, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import HealthPage from "./HealthPage";
@@ -25,13 +26,13 @@ function stub(healthResponse: () => Response | Promise<Response>, readyResponse:
   });
 }
 
-async function mount(settled = true) {
+async function mount(settled = true, role: "admin" | "teacher" | null = null, accounts: readonly SessionRole[] = ["network_engineer"]) {
   const page = PAGES.find((p) => p.path === SYSTEM_HEALTH) as Page;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: null, institution: null } }, createElement(HealthPage)));
+    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role, institution: null, accounts } }, createElement(HealthPage)));
   });
   if (settled) await settle();
 }
@@ -121,5 +122,40 @@ describe("Stanje sustava, sastavnice", () => {
     stub(() => Response.json({}, { status: 500 }));
     await mount();
     expect(parts().length).toBe(0);
+  });
+});
+
+describe("Stanje sustava, prekidač aplikacije (OPER-PREKIDAC)", () => {
+  const link = () => host!.querySelector('[data-e2="app-switch-link"]');
+  const remount = async (role: "admin" | "teacher" | null, accounts: readonly SessionRole[]) => {
+    act(() => root?.unmount());
+    host?.remove();
+    await mount(true, role, accounts);
+  };
+
+  it("operater ima poveznicu na prekidač i kad čitanje ne uspije; administrator fakulteta je nema", async () => {
+    stub(() => new Response(null, { status: 503 }));
+    await mount();
+    expect(link()?.getAttribute("href")).toBe("/aplikacija/operater/prekidac-aplikacije");
+    await remount("admin", ["institution_admin"]);
+    expect(link()).toBeNull();
+  });
+
+  it("poveznica slijedi ovlast računa, ne ulogu ljuske: operater koji je i nastavnik je ima", async () => {
+    stub(() => Response.json(health));
+    // parseSession gives such an account the shell role "teacher"; the switch page still admits it (APP_SWITCH_ACCOUNTS).
+    await remount("teacher", ["teacher", "network_engineer"]);
+    expect(link()?.getAttribute("href")).toBe("/aplikacija/operater/prekidac-aplikacije");
+    await audit();
+  });
+
+  it("bez ovlasti nema poveznice ni kad uloga ljuske izostaje: nastavnik, administrator fakulteta, račun bez vrste", async () => {
+    stub(() => Response.json(health));
+    await remount("teacher", ["teacher"]);
+    expect(link()).toBeNull();
+    await remount("admin", ["institution_admin", "teacher"]);
+    expect(link()).toBeNull();
+    await remount(null, []);
+    expect(link()).toBeNull();
   });
 });
