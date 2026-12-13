@@ -448,6 +448,13 @@ export const hr = {
       forInstitutions: "Za ustanove",
       app: "Aplikacija",
       signIn: "Prijava",
+      // DIZ-JAVNA-DORADE A: the menu of the narrow header (own block).
+      menuOpen: "Otvori izbornik",
+      menuClose: "Zatvori izbornik",
+      quickNav: "Odjeljci naslovnice",
+      tryEditor: "Isprobajte editor",
+      questions: "Česta pitanja",
+      appearance: "Izgled",
     },
     hero: {
       title: "Rad koji pokazuje kako je nastao.",

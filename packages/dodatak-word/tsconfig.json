@@ -1,0 +1,8 @@
+{
+  "extends": "../ui/tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true
+  },
+  "include": ["src", "test", "vitest.config.ts", "../ui/src/css-modules.d.ts"]
+}
