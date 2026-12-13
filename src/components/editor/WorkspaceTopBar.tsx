@@ -12,6 +12,7 @@ import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
 import { requestFocusMode } from "./layout-prefs/focus-mode";
+import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
@@ -73,6 +74,11 @@ const ICONS = {
   history: <><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2" /><path d="M3.5 2.5v2.5H6" /><path d="M8 5.5V8l1.8 1.2" /></>,
   keys: <><rect x="1.75" y="4" width="12.5" height="8" rx="1.5" /><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6" /></>,
   sun: <><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1" /></>,
+  pen: <><path d="M11.5 2.5l2 2L5 13l-3 1 1-3z" /><path d="M10 4l2 2" /></>,
+  book: <><path d="M2 3.5C4 3 6.5 3 8 4.5 9.5 3 12 3 14 3.5v9c-2-.5-4.500-.5-6 1-1.500-1.500-4-1.500-6-1z" /><path d="M8 4.500v9" /></>,
+  check: <><path d="M6 4.500h8M6 8h8M6 11.500h8" /><path d="M2 4.500l.8.8 1.500-1.600M2 8l.8.8L4.300 7.200M2 11.500l.8.8 1.500-1.600" /></>,
+  cloud: <><path d="M4.500 12.500a3 3 0 0 1-.4-5.900A4 4 0 0 1 12 6.500a3 3 0 0 1-.5 6z" /><path d="M6 9.200l1.300 1.300L10 7.800" /></>,
+  eye: <><path d="M1.500 8S4 3.500 8 3.500 14.500 8 14.500 8 12 12.500 8 12.500 1.500 8 1.500 8z" /><circle cx="8" cy="8" r="2" /></>,
   moon: <path d="M13 9.6A5.25 5.25 0 0 1 6.4 3a5.25 5.25 0 1 0 6.6 6.6Z" />,
 } as const;
 
@@ -93,6 +99,9 @@ export function TopBarButton({ onClick, title, icon, children }: { onClick: () =
     </button>
   );
 }
+
+/** STUD-3: the package's mode tabs and the Mentor toggle (its `renderTop`); the words are the package's. */
+const MODES = { label: "Način rada", write: "Pisanje", read: "Čitanje", readSoon: "Pogled za čitanje još nije dostupan", check: "Provjera", mentor: "Mentor", teacher: "Kako vidi nastavnik" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
@@ -131,8 +140,10 @@ export function WorkspaceTopBarView({
     return (
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
         <span className={styles.lead}>
-          <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
+          {/* STUD-3 (package `.logoArea` + `.brand`): our mark and the word "Ductura" in the serif face; the link keeps its name. */}
+          <a className={`${styles.mark} ${styles.brand}`} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
             <DucturaMark className={styles.markIcon} />
+            <span className={styles.brandWord} aria-hidden="true">Ductura</span>
           </a>
           <span className={styles.named}>
             <span className={styles.titleRow}>
@@ -143,12 +154,25 @@ export function WorkspaceTopBarView({
           </span>
         </span>
         <div className={styles.center}>{center}</div>
+        {/* STUD-3 (package `nav.tabs`): the three modes. Pisanje is where we are; Provjera opens the right panel's review tab;
+            Čitanje has no reading view of ours yet, so it stays visible and says so. Hidden in the teacher's view (the slot leads back). */}
+        <nav className={styles.tabs} aria-label={MODES.label}>
+          <button type="button" className={`${styles.tab} ${styles.tabOn}`} aria-current="page"><Icon name="pen" />{MODES.write}</button>
+          <button type="button" className={styles.tab} disabled title={MODES.readSoon}><Icon name="book" />{MODES.read}</button>
+          <button type="button" className={styles.tab} onClick={() => requestPanel("review")}><Icon name="check" />{MODES.check}</button>
+        </nav>
         <div className={styles.group}>
           {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
+            {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
+            {saved === null ? null : <span className={styles.savedChip} data-save={saved.dot} title={saved.text}><Icon name="cloud" />{saved.text}</span>}
+            <i className={styles.rule} aria-hidden="true" />
             <button type="button" className={`${styles.btn} ${styles.opt} ${styles.focusBtn}`} data-tool-bar="focus" title={t.workspace.focusTip}
               aria-keyshortcuts="Control+Period Meta+Period" onClick={() => requestFocusMode()}>{t.workspace.focus}</button>
+            {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher}
+              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
             {end}
           </span>
