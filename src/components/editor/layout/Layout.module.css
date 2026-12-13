@@ -60,7 +60,34 @@
 .app.framed > .body > .stage { grid-area: stage; min-width: 0; min-height: 0; }
 .app.framed > .body > .panel { grid-area: panel; }
 .app.framed > .status { grid-area: status; }
+/* STUD-1: on a phone the student package's bottom dock (mobile.css `#dock`) is a row of its own under the status bar. */
+@media (max-width: 760px) {
+  .app.framed {
+    grid-template:
+      "top top top" auto
+      "note note note" auto
+      "rail tools panel" auto
+      "rail stage panel" minmax(0, 1fr)
+      "rail status panel" auto
+      "dock dock dock" auto / auto minmax(0, 1fr) auto;
+  }
+  .app.framed > :global([data-student-dock]) { grid-area: dock; }
+  /* The package has no status bar on a phone; the cloud in the head says "saved", the counts live in the structure drawer. */
+  .app.framed > .status { display: none; }
+}
 .app.framed > .top.top > button[data-side-toggle] { inset-block-start: 34px; }
+/* STUD-1: on a phone the package's head has only the menu on the left; the right panel opens from the dock's cards. */
+@media (max-width: 640px) {
+  .app.framed > .top.top.top.top > button[data-side-toggle="right"], .app.framed > .top.top.top.top > .onlyMid { display: none; }
+}
+.menuGlyph { display: none; }
+/* STUD-1: the package's menu is a plain ≡ on a phone. */
+@media (max-width: 640px) {
+  .tools.tools:has([data-student-tools]) { background: var(--chrome) !important; box-shadow: none !important; border-bottom-color: var(--rule-2); animation: none; }
+  .sideGlyph { display: none !important; }
+  .top button[data-side-toggle="left"]::before { display: none !important; }
+  .menuGlyph { display: block !important; }
+}
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;
@@ -88,11 +115,15 @@
 .skipEditor:focus-visible { clip-path: none; }
 /* ED-60: the bar's content takes the row's width; the row, not its tools, sets how wide the icon bar may be. */
 .tools > * { flex: 1; min-width: 0; }
+/* STUD-3: the side toggles stand at the ends of the tool row (package toolbar) and keep their own size. */
+.tools > [data-side-toggle] { flex: none; }
 .body { flex: 1; min-height: 0; display: flex; }
 .rail { position: relative; isolation: isolate; flex: none; width: var(--rail-w, 288px); overflow-y: auto; padding: 14px 10px; background: var(--glass-fill), var(--glass-panel); border-right: 1px solid var(--glass-rim); }
 /* ED-PANEL-RADNJE: a popover opened from the rail (chapter ⋯) is fixed but stays in the rail's isolated layer, so the
    sheet painted over it; while one is open the rail's layer goes above the stage and the bars. */
 .rail:has([role="dialog"]) { z-index: 3; }
+/* STUD-3: a stage narrower than the sheet draws it scaled to fit (--sheet-fit, set by EditorShellFrame; 1 when it fits). */
+.stage > * { zoom: var(--sheet-fit, 1); }
 .stage { flex: 1; min-width: 0; overflow-y: auto; padding: 28px 24px 80px; scroll-behavior: smooth; }
 .panel { position: relative; isolation: isolate; flex: none; width: 340px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; background: var(--glass-fill), var(--glass-panel); border-left: 1px solid var(--glass-rim); }
 /* Prototip .status: --chrome, rub --rule-2, od ruba do ruba; uvlaku od 14 px nosi sadržaj (StatusBar .bar), ne okvir. */
@@ -109,7 +140,7 @@
 .onlyNarrow, .onlyMid { display: none; }
 .norail .rail { display: none; }
 
-/* The drawer breakpoints are layout-settings.ts BREAKPOINTS (rail 1410, panel 1160); CSS cannot read them, so they are repeated here. */
+/* The drawer breakpoints are layout-settings.ts BREAKPOINTS (rail 1090, panel 1160); CSS cannot read them, so they are repeated here. */
 @media (min-width: 1161px) { .panel { width: var(--panel-w, 300px); } }
 
 /* Prototip .ib (36 px, 44 px up to 640) u `header.top` (padding 0 14px, razmak 12): the ≡ and ▥ buttons are the first and last child of the
@@ -134,7 +165,7 @@
 .top:has(> button[data-side-toggle="left"]) > header { padding-inline-start: 62px; }
 .top:has(> button[data-side-toggle="right"]) > header { padding-inline-end: 62px; }
 
-@media (max-width: 1410px) {
+@media (max-width: 1090px) {
   .onlyNarrow { display: grid; }
   .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 62px; }
   .rail { display: none; }

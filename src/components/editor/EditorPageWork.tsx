@@ -190,6 +190,8 @@ export default function EditorPageWork({
   renderPdf,
   statusExtra,
   statusTrailing,
+  statusZoom,
+  statusProfile,
   useSupplements,
   triggers,
   literature,
@@ -199,6 +201,10 @@ export default function EditorPageWork({
   toolbar,
   startContent,
 }: {
+  /** STUD-3: the host's text size control; given, the status bar is the student package's (see StatusBar `zoom`). */
+  statusZoom?: ReactNode;
+  /** STUD-3: the faculty's short name for the package bar's "<profile> Lekta" label. */
+  statusProfile?: string | null;
   assignmentId: string;
   /** F4-V17-R01: the blocks a work with no stored text starts with (the faculty template's skeleton); null for none. */
   startContent?: (assignmentId: string) => Promise<readonly unknown[] | null>;
@@ -258,7 +264,7 @@ export default function EditorPageWork({
         startContent={startContent ? () => startContent(assignmentId) : undefined}>
         <WorkSurface course={course} title={title} topBar={topBar} headerNote={headerNote} length={length}
           assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
-          statusExtra={statusExtra} statusTrailing={statusTrailing} useSupplements={useSupplements} />
+          statusExtra={statusExtra} statusTrailing={statusTrailing} statusZoom={statusZoom} statusProfile={statusProfile} useSupplements={useSupplements} />
         {sessionControls?.(read)}
       </LocalDocumentProvider>
     </>
@@ -267,7 +273,9 @@ export default function EditorPageWork({
 
 const noSupplements = (): SubmissionRehearsalProps["supplements"] => undefined;
 
-function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, useSupplements }: {
+function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, statusZoom, statusProfile, useSupplements }: {
+  statusZoom?: ReactNode;
+  statusProfile?: string | null;
   course: string;
   title: string;
   topBar?: ReactNode;
@@ -345,6 +353,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       </div></EditorCommands>}
       status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
         onRecorded={() => setView("recorded")}
+        zoom={statusZoom} profile={statusProfile}
         trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}
       rightSections={{ sources: literature ? <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={false}>{literature({ documentId })}</EditorSourceProofs> : <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} />,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,

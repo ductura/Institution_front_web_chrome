@@ -17,11 +17,13 @@ export const FIT_WEIGHT: Readonly<Record<string, number>> = {
  * A tool not named here folds before all of them.
  */
 export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
-  "row:cite": 90, "row:comment": 85, bold: 80, italic: 79, undo: 78, redo: 77, "row:insert": 70,
-  marker: 66, bulletList: 65, numberedList: 64, quote: 40,
+  // STUD-3 (package toolbar): Navod, Umetni, B I, lists and the quote stay longest; the marker and Komentar are not in the
+  // package's row, so they fold into Više before the rest.
+  "row:cite": 90, "row:comment": 31, bold: 80, italic: 79, undo: 78, redo: 77, "row:insert": 70,
+  marker: 32, bulletList: 65, numberedList: 64, quote: 40,
   "row:send": 30, "row:convert": 29, "row:hole": 28, "row:find": 27, "row:marks": 26,
   "row:counter:cntHole": 25, "row:counter:cntCmt": 24, "row:counter:cntSrc": 23,
-  "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 15,
+  "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 35,
 };
 const BAR_DEFAULT_WEIGHT = 10;
 

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { pluralHr } from "../../lib/i18n/hr";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 
+import PackageBar from "./PackageBar";
 import { SaveChipMirror } from "./save-chip";
 import { ScopeAnnounce } from "./ScopeAnnounce";
 import styles from "./StatusBar.module.css";
@@ -203,7 +204,13 @@ export default function StatusBar({
   online,
   waiting = null,
   said = null,
+  zoom,
+  profile,
 }: {
+  /** STUD-3 (package `bottom()`): the bar as the student package draws it; see PackageBar. Absent: the bar as it was. */
+  zoom?: ReactNode;
+  /** STUD-3: the faculty's short name for the bar's "<profile> Lekta" label; absent: "Lekta". */
+  profile?: string | null;
   save: StatusSave | null;
   readOnly?: boolean;
   length?: { readonly words: number | null; readonly range: ScopeRange };
@@ -220,6 +227,15 @@ export default function StatusBar({
   const scope = length === undefined ? null : scopeText(length.words, length.range);
   const calm = online !== undefined;
   const waitingLine = online === false && waiting ? waiting : undefined;
+  if (zoom !== undefined) {
+    const chip = readOnly ? <Chip text={t.workspace.readOnly} dot="ok" live={!calm} />
+      : save === null ? <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
+      : <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />;
+    return (
+      <PackageBar words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
+        scope={scope} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
+    );
+  }
   return (
     <footer className={styles.bar} aria-label={t.workspace.status}>
       {readOnly ? (

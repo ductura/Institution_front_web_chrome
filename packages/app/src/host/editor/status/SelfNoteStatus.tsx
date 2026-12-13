@@ -49,7 +49,7 @@ export function SelfNoteStatus({ workId }: { workId: string }) {
     <Button onClick={() => { if (text.trim() === "") setSaid(t.empty); else keep(text.trim(), t.saved); }}>{t.save}</Button>
   </>;
   return <>
-    <button type="button" data-testid="self-note-open" title={t.openHint} aria-haspopup="dialog"
+    <button type="button" data-testid="self-note-open" data-status-act="note" title={t.openHint} aria-haspopup="dialog"
       onClick={openNote}>{t.open}</button>
     <Dialog open={open} title={t.open} actions={actions} onClose={close}>
       <p>{t.lead}</p>

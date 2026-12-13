@@ -99,7 +99,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
                 onChange={(event) => onChange(withRowPart(value, part, event.currentTarget.checked))} />)}
             </div>
           </fieldset>}
-          {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "open"}
+          {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "closed"}
             label={(subs) => t.subModes[subs]} onPick={(subs) => onChange(withSubs(value, subs))} />}
           <div className={styles.settingsPair}>{density}{widths}</div>
           {side === "right" && <fieldset className={styles.choiceSet}>

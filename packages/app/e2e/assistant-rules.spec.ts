@@ -51,7 +51,7 @@ async function openRules(page: Page, notice: { status?: number; json?: unknown }
     await drawer.focus();
     await page.keyboard.press("Enter");
   }
-  const tab = page.getByRole("tab", { name: "Asistent" });
+  const tab = page.getByRole("tab", { name: /^Pomoćnik/ });
   await tab.focus();
   await page.keyboard.press("Enter");
   const rules = page.locator("[data-assistant-rules]");

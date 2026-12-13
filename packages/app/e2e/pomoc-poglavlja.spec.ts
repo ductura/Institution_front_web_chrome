@@ -43,6 +43,9 @@ test.describe("ED-36 writing help of a chapter", () => {
     await expect(editor.locator("h2", { hasText: "Uvod" }).last()).toBeVisible();
 
     // The chapter's sheet is the folded section "Ovo poglavlje" under the structure list (as the prototype's accordion).
+    // STUD-2: in the student's column the section sits in the package's row "Struktura rada"; open that row first when it is there.
+    const group = page.locator('aside[aria-label="Struktura rada"] details[data-rail-group="structure"]:not([open]) > summary');
+    if (await group.count()) await group.click();
     await page.locator('aside[aria-label="Struktura rada"] details[data-rail-section="chapter"] > summary').click();
     const help = page.locator("[data-chapter-help]");
     await expect(help).toBeVisible();

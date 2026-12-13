@@ -10,6 +10,7 @@ import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
 import { paletteActions } from "./palette";
+import { useDialogRequest } from "./dialog-request";
 import { requestShortcutList } from "./shortcut-definitions";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
 import styles from "./EditorCommands.module.css";
@@ -70,6 +71,10 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
     document.addEventListener("keydown", keyDown);
     return () => document.removeEventListener("keydown", keyDown);
   }, [editor, dialog]);
+
+  // STUD-2: the rail (outside this tree) asks for the palette and the shortcut list; the host's list goes first, as on Ctrl+/.
+  useDialogRequest("palette", () => setDialog("palette"), !!editor);
+  useDialogRequest("shortcuts", () => setDialog(requestShortcutList() ? null : "shortcuts"), !!editor);
 
   const actions = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
   const close = () => setDialog(null);

@@ -181,13 +181,13 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
-        <StudentToasts><HostContext value={{ base, page, role, institution: signedIn?.institution ?? null, accounts: signedIn?.roles ?? [] }}>{children}</HostContext></StudentToasts>
+        <StudentToasts><HostContext value={{ base, page, role, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext></StudentToasts>
       </EditorSignOutSlot>
     );
   }
   return (
     <PinsProvider storeKey={pinsStore}>
-      {shell(page.current, <HostContext value={{ base, page, role, institution: signedIn?.institution ?? null, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+      {shell(page.current, <HostContext value={{ base, page, role, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
     </PinsProvider>
   );
 }

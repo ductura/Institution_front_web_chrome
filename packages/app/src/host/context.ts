@@ -18,6 +18,7 @@ export type HostValue = {
   readonly page: Page;
   readonly role: ShellRole | null;
   readonly institution: string | null;
+  readonly institutionSlug?: string | null;
   readonly accounts?: readonly SessionRole[];
 };
 

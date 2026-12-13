@@ -121,6 +121,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         }
         expect(boxes.every((b, i) => i === 0 || b.x >= boxes[i - 1]!.x + boxes[i - 1]!.width - 1)).toBe(true);
       }
+      if (width <= 640) {
+        // STUD-1 (package mobile.css): the style select reads "Tekst", Više comes before Fokus, and no status bar sits over the dock.
+        await expect(chrome.getByRole("combobox", { name: "Stil odlomka" }).locator("option:checked")).toHaveText("Tekst");
+        const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).boundingBox();
+        const focus = await chrome.locator('button[data-tool="focus"]:visible').first().boundingBox();
+        expect(more!.x, `Više before Fokus at ${width}`).toBeLessThan(focus!.x);
+        await expect(page.locator("[data-student-dock]")).toBeVisible();
+      }
       // Nothing of the bar is cut off or scrolls.
       expect(await chrome.locator("header").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -171,7 +179,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await style.selectOption({ label: "Poglavlje" });
     await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
     await expect(style).toHaveValue("heading2");
-    await style.selectOption({ label: "Odlomak" });
+    await style.selectOption({ label: "Tekst" });
     // The template (L7) opens with its own chapters; only the one turned back here must be gone.
     await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toHaveCount(0);
   });
@@ -186,25 +194,38 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
-    // "Sljedeći korak" is the first thing in the column, a card with the accent frame (prototype `.nx`), not inside Napredak.
-    const card = rail.locator("[data-next-step]");
-    await expect(card).toHaveCount(1);
-    const cardBox = (await card.boundingBox())!;
+    // STUD-2 (package `.leftRows`): "Sljedeći korak" is the row "Što sada" under the chapters, once, and opens to the card.
+    const nextRow = rail.locator('details[data-rail-section="next"]');
+    await expect(nextRow).toHaveCount(1);
+    // STUD-2 (package rows): "Što sada" and the thesis sit in the row "Struktura rada", which opens to them.
+    const structure = rail.locator('[data-rail-sections] > details[data-rail-group="structure"]');
+    await expect(structure.locator("> summary")).toHaveText("Struktura rada");
+    await structure.locator("> summary").click();
+    await expect(nextRow.locator("> summary")).toHaveText("Što sada");
     const outlineBox = (await rail.locator("nav .outline").boundingBox())!;
-    expect(cardBox.y).toBeLessThan(outlineBox.y);
+    expect((await nextRow.boundingBox())!.y).toBeGreaterThan(outlineBox.y);
+    await nextRow.locator("> summary").click();
+    await expect(nextRow.locator("[data-next-step]")).toHaveCount(1);
+    await expect(nextRow.locator("[data-next-step]")).toBeVisible();
 
-    // The structure rows are links on a soft ground, not framed 44 px boxes.
+    // The structure rows are links on a soft ground, not framed boxes; the package's rows are 42 px.
     const link = rail.locator(".outline__link").first();
     await expect(link).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     expect((await link.boundingBox())!.height).toBeLessThan(44);
 
-    // ED-PROTO-JEDNAKO (L6): the prototype's order: head, "Traži naslov", thesis, then the rows; no second list of contents (L1).
+    // STUD-2: the order is head, the search (opened by the head's search icon), the rows, then the thesis among the rows below;
+    // no second list of contents (L1).
+    const search = rail.getByRole("searchbox", { name: "Traži naslov u strukturi" });
+    await expect(search).toHaveCount(0);
+    await rail.locator(".outline__head").getByRole("button", { name: "Traži naslov u strukturi" }).click();
+    await expect(search).toBeFocused();
     const headY = (await rail.locator(".outline__head").boundingBox())!.y;
-    const searchY = (await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).boundingBox())!.y;
-    const thesisY = (await rail.locator("[data-rail-thesis]").boundingBox())!.y;
+    const searchY = (await search.boundingBox())!.y;
+    const firstRowY = (await rail.locator(".outline__item").first().boundingBox())!.y;
+    const thesisY = (await rail.locator("[data-rail-sections] [data-rail-thesis]").boundingBox())!.y;
     expect(headY).toBeLessThan(searchY);
-    expect(searchY).toBeLessThan(thesisY);
-    expect(thesisY).toBeLessThan((await rail.locator(".outline__item").first().boundingBox())!.y);
+    expect(searchY).toBeLessThan(firstRowY);
+    expect(firstRowY).toBeLessThan(thesisY);
     await expect(rail.locator("[data-toc]")).toHaveCount(0);
     await expect(rail.locator("[data-rail-thesis] button")).toHaveText("+ Teza ili istraživačko pitanje");
 
@@ -212,6 +233,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const only = rail.getByRole("button", { name: "Samo naslovi", exact: true });
     const copy = rail.getByRole("button", { name: "Stavi sadržaj rada u međuspremnik" });
     await expect(copy).toBeVisible();
+    // STUD-2 (package `.subhead`): at rest the head shows only its name; the tools come with the pointer over it.
+    await expect(copy).toHaveCSS("opacity", "0");
+    await rail.locator(".outline__head").hover();
+    await expect(copy).toHaveCSS("opacity", "1");
     await expect(only).toHaveAttribute("aria-pressed", "false");
     await only.click();
     await expect(only).toHaveAttribute("aria-pressed", "true");
@@ -268,14 +293,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       .map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim() || (e.getAttribute("aria-label") ?? "")));
     const ductura = names.findIndex((n) => /^Ductura/.test(n));
     const fokus = names.indexOf("Fokus");
-    const predaja = names.findIndex((n) => /^Predaja rada/.test(n));
+    const predaja = names.findIndex((n) => /^Predaj rad/.test(n));
     expect(ductura, names.join(" | ")).toBeGreaterThanOrEqual(0);
     expect(fokus).toBeGreaterThan(ductura);
     expect(predaja).toBeGreaterThan(fokus);
-    for (const gone of [/^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Pisanje$/, /^Kako vidi nastavnik$/]) {
+    for (const gone of [/^Povijest$/, /^Prečaci$/, /^(Bijeli|Tamni) list$/, /^Kako vidi nastavnik$/]) {
       expect(names.some((n) => gone.test(n)), `${gone} in ${names.join(" | ")}`).toBe(false);
     }
-    await expect(header.getByRole("link", { name: "Predaja rada" })).toBeVisible();
+    await expect(header.getByRole("link", { name: "Predaj rad" })).toBeVisible();
 
     // No function left: Prikaz has the layout entries ("Procjena stranica u rubu") and "Kako vidi nastavnik"...
     await clickBarTool(page, "view", /^Prikaz ›/u);
@@ -542,7 +567,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
     const variant = rail.locator("[data-rail-variant]");
     await expect(variant).toHaveCSS("border-top-width", "1px");
-    await expect(variant.locator("> span")).toHaveCSS("font-weight", "500");
+    // STUD-2 (package `.preferences`): one row "Prikaz"; the way of listing and "Prilagodi panel" open from it.
+    const view = variant.locator("details[data-rail-view] > summary");
+    await expect(view).toHaveText("Prikaz");
+    await view.click();
+    await expect(variant.locator("[data-rail-view-menu] > span")).toHaveCSS("font-weight", "500");
     // ED-DIZ (panel): a quiet word button, not a link: no underline, weight 500, at the panel's 12 px.
     const customise = variant.getByRole("button", { name: /Prilagodi/u });
     await expect(customise).toHaveCSS("text-decoration-line", "none");
@@ -550,11 +579,22 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(customise).toHaveCSS("font-size", "12px");
 
     const head = rail.locator(".outline__head > h2");
-    await expect(head).toHaveText("Struktura");
+    await expect(head).toHaveText("Sadržaj rada");
+    // STUD-2: the head is a letter-spaced subhead; the package's rows have no line under them, so the bar is there only for screen readers.
+    await expect(head).toHaveCSS("letter-spacing", /[1-9]/u);
+    await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("height", "1px");
+    await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("clip-path", "inset(50%)");
     await expect(head).toHaveCSS("text-transform", "uppercase");
-    await expect(head).toHaveCSS("font-size", "11.5px");
+    // STUD-2: the package's subhead is .72rem at weight 600, and "Prikaz" is the package's 57 px row.
+    await expect(head).toHaveCSS("font-size", "11.52px");
+    await expect(head).toHaveCSS("font-weight", "600");
+    await expect(variant).toHaveCSS("min-height", "57px");
 
-    const first = rail.locator("[data-rail-sections] > details > summary").first();
+    // STUD-2: the package's three rows have no ▸ and open to their parts; each part keeps its ▸ / ▾.
+    const group = rail.locator("[data-rail-sections] > details[data-rail-group] > summary").first();
+    expect((await pseudo(group, "::after")).content).toBe("none");
+    await group.click();
+    const first = rail.locator("[data-rail-sections] details[data-rail-section] > summary").first();
     expect(await visible(first)).toBe(true);
     await expect(first).toHaveCSS("justify-content", "space-between");
     expect((await pseudo(first, "::after")).content).toBe('"▸"');
@@ -583,10 +623,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(drawer.locator("> :first-child")).toHaveCSS("position", "absolute");
     const foot = drawer.locator("[data-rail-foot]");
     await expect(foot).toHaveCSS("position", "sticky");
-    // The foot sits at the drawer's bottom edge.
+    // STUD-2: "Prikaz" closes the drawer at its bottom edge and the foot sits directly above it.
     const d = (await drawer.boundingBox())!;
     const f = (await foot.boundingBox())!;
-    expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+    const v = (await drawer.locator("[data-rail-variant]").boundingBox())!;
+    expect(v.y + v.height).toBeCloseTo(d.y + d.height, -1);
+    expect(f.y + f.height).toBeCloseTo(v.y, 0);
     await close.click();
     await expect(drawer).toBeHidden();
   });
@@ -610,7 +652,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     if (await footer.count() > 0) {
       const f = (await footer.boundingBox())!;
       expect(f.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
-      expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+      // STUD-1: the student's dock stays under the foot in the sheet, so the foot ends where the dock starts.
+      const dock = drawer.locator('[data-student-dock="sheet"]');
+      const end = (await dock.count()) > 0 ? (await dock.boundingBox())!.y : d.y + d.height;
+      expect(f.y + f.height).toBeCloseTo(end, -1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

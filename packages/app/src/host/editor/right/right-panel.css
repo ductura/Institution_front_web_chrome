@@ -1,0 +1,193 @@
+/*
+ * STUD-4 (student package editor.css `.rightTabs`, `.rightScroll`, `.person`, `.planBox`, `.filters`, `.thread`, `.panelFoot`):
+ * the right panel in the package's measures. Global, because the markup of the cards is other writers' (comments/CommentsPanel,
+ * MentorMount) and is reached by attribute and class-part selectors. Only the look; every control keeps its name and behaviour.
+ * Deviations Daniel asked for: no coloured left bar on the quote, no dots as decoration.
+ */
+
+/* Tabs: icon above the word, 65 px, the open one in gold with a 2 px line. */
+:root[data-editor-look] [data-panel-scroll] .right-tabs__list {
+  display: flex; justify-content: space-between; gap: 5px; block-size: 65px; padding: 0 44px 0 14px; /* room for the settings button, the package's close slot */
+  border-block-end: 1px solid var(--rule-2); background: var(--chrome);
+}
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab {
+  position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  block-size: 100%; min-inline-size: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--ink-2); font: 520 11.5px var(--ff-ui); cursor: pointer;
+}
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab:hover { background: none; color: var(--ink); }
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab[aria-selected="true"] { color: var(--accent); }
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab[aria-selected="true"]::after {
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent);
+}
+/* Round 3: the count is a small badge on the icon, so the word stays "Mentor" as in the package. */
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab .panel-tabs__count {
+  position: absolute; inset-block-start: 8px; inset-inline-start: calc(50% + 5px); min-inline-size: 16px; block-size: 16px; padding: 0 4px; margin: 0;
+  display: inline-grid; place-items: center; border-radius: 8px; background: var(--accent); color: var(--paper, #fff); font: 600 10.5px/1 var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .right-tabs__panel { padding: 19px 16px 24px; }
+:root[data-editor-look] [data-panel-scroll] .right-tabs__panel[hidden] { display: none; }
+
+/* Order as in the package: the mentor card, the plan row, the filters, then the threads. The card and the comments share one
+   wrapper (they come from two hosts), so it dissolves and the pieces are ordered here. */
+.mentor-tab { display: flex; flex-direction: column; }
+.mentor-tab__threads { display: contents; }
+.mentor-tab__threads > :not([data-comments-root]) { order: 8; margin-top: 12px; }
+.mentor-tab__plan { order: -2; }
+.mentor-tab__filters { order: -1; }
+.mentor-tab__foot { order: 9; }
+
+/* Plan row. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan {
+  display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; block-size: auto; margin-block: 12px 0; padding: 9px 13px;
+  background: var(--well); border: 1px solid color-mix(in srgb, var(--accent) 27%, var(--rule-2)); border-radius: 8px;
+  color: var(--accent); font: 500 14.5px var(--ff-ui); text-align: start;
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan span { margin-inline-end: auto; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters small {
+  min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 12.4px var(--ff-ui);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* Filters. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; gap: 12px; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
+  position: relative; display: flex; align-items: center; gap: 5px; block-size: auto; min-block-size: 0; padding: 8px 0 11px; border: 0; border-radius: 0;
+  background: none; color: var(--ink-2); font: 500 13.8px var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter:hover,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"] { background: none; color: var(--accent); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent);
+}
+
+/* The filter shows or hides cards by the state the card reports (data-resolved). */
+.mentor-tab[data-show="open"] [data-cid][data-resolved],
+.mentor-tab[data-show="solved"] [data-cid]:not([data-resolved]) { display: none; }
+
+/* Thread cards: the Comments card's own cards in the package's `.thread`. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads ul[class*="list"] { display: flex; flex-direction: column; gap: 13px; padding: 0; margin: 0; list-style: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] {
+  padding: 15px 16px; background: var(--card); border: 1px solid var(--rule-2); border-radius: 13px; min-inline-size: 0; overflow-wrap: anywhere;
+  --spot: var(--accent);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid][class*="active"] {
+  border-color: color-mix(in srgb, var(--spot) 56%, var(--rule-2)); background: color-mix(in srgb, var(--spot) 7%, var(--chrome));
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] { gap: 8px; color: var(--spot); font-size: 13.4px; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="quote"] {
+  display: block; margin: 12px 0 10px; padding: 0; border: 0; background: none; border-radius: 0; color: var(--ink-2); font: italic 400 16px/1.36 var(--ff-manuscript);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="body"] { color: var(--ink); font: 440 15.2px/1.51 var(--ff-ui); white-space: pre-wrap; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="actions"] {
+  display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 12px; padding: 7px 0 0; border: 0; border-block-start: 1px solid var(--rule-2);
+  border-radius: 0; background: none; box-shadow: none;
+}
+.mentor-tab__chrome { display: none; }
+.mentor-tab[data-more] .mentor-tab__chrome { display: flex; justify-content: flex-end; margin: -6px 0 8px; }
+/* Doubled attribute: prototype-look.css sets every panel button to 28 px with a hairline at a higher specificity. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button { min-block-size: 30px; block-size: auto; padding: 4px 1px; border: 0; background: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button:hover { background: none; color: var(--accent); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="also"] { margin-block-start: 8px; color: var(--accent); font-size: 12.8px; }
+
+/* The package's number badge (`.num`), counted by CSS so the card's markup stays as it is; hidden cards are not counted. */
+.mentor-tab__threads ul[class*="list"] { counter-reset: thread; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"]::before {
+  counter-increment: thread; content: counter(thread); display: inline-grid; place-items: center; flex: none; inline-size: 20px; block-size: 20px; padding: 0;
+  border-radius: 50%; background: var(--accent); color: var(--accent-ink); font: 600 11.5px/1 var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] { display: flex; align-items: center; flex-wrap: wrap; position: relative; }
+
+/* Round 3: the card head is number, kind in colour, then "⋯"; the state badges ("otvoreno", "na Vama") have no place in the package. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:nth-of-type(n+2) { display: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:first-of-type {
+  padding: 0; border: 0; background: none; border-radius: 0; color: var(--info, #5b8dd6); font: 600 14px var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span[data-tone="warn"]:first-of-type { color: var(--warn); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span[data-tone="err"]:first-of-type { color: var(--error, #c0392b); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-card-dots] {
+  display: grid; place-items: center; margin-inline-start: auto; inline-size: 28px; min-block-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 8px;
+  background: none; color: var(--ink-2); font: 700 18px/1 var(--ff-ui); letter-spacing: 1px;
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-card-dots]:hover,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid][data-menu] [data-card-dots] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+/* The quote is "Pokaži u tekstu" on a click. */
+.mentor-tab__threads [data-cid] p[class*="quote"] { cursor: pointer; }
+
+/* Text actions with icons: "Odgovori" and "Doradi" stay on the card; the rest is the "⋯" menu (it opens as a list under them). */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font: 500 14px var(--ff-ui); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="reply"]::before,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="rework"]::before {
+  content: ""; inline-size: 16px; block-size: 16px; background: currentColor; -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.mentor-tab [data-act="reply"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7L4 12l5 5'/%3E%3Cpath d='M4 12h10a6 6 0 016 6v1'/%3E%3C/svg%3E"); }
+.mentor-tab [data-act="rework"] { --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1.2-4.2L16.5 4.5a2 2 0 012.8 0l.2.2a2 2 0 010 2.8L8.2 18.8z'/%3E%3C/svg%3E"); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="rework"] { display: inline-flex; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] :is([data-act="show"], [data-act="clarify"], [data-act="disagree"], [data-act="resolve"]) { display: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid][data-menu] [class*="actions"] :is([data-act="show"], [data-act="clarify"], [data-act="disagree"], [data-act="resolve"]) {
+  display: flex; flex-basis: 100%; order: 5; padding: 7px 8px; border-radius: 8px; background: var(--well);
+}
+/* "N povezana mjesta": a gold link with an icon. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="also"] > p { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--accent); font: 500 13px var(--ff-ui); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="also"] > p::before {
+  content: ""; inline-size: 15px; block-size: 15px; background: currentColor; -webkit-mask: var(--ico-link) center / contain no-repeat; mask: var(--ico-link) center / contain no-repeat;
+  --ico-link: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1'/%3E%3Cpath d='M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1'/%3E%3C/svg%3E");
+}
+
+/* Foot: arrows, count, "Pitaj mentora". */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot {
+  position: sticky; inset-block-end: 0; display: flex; align-items: center; gap: 5px; margin: 14px -16px -24px; padding: 13px 16px;
+  border-block-start: 1px solid var(--rule-2); background: var(--chrome);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__step {
+  display: grid; place-items: center; inline-size: 32px; block-size: 32px; min-block-size: 0; padding: 0; border: 1px solid var(--rule-2); border-radius: 6px; background: none; color: var(--ink-2);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__step:hover { color: var(--accent); background: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot > span { margin-inline-start: 3px; color: var(--ink-3); font-size: 13px; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__ask {
+  margin-inline-start: auto; block-size: 32px; min-block-size: 0; padding: 0 11px; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--well); color: var(--ink); font: 500 13.7px var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__ask:hover { color: var(--accent); }
+
+/* Round 2: the compact mentor card (package `.person`) and the parts CommentsPanel has that the package has no place for. */
+/* Round 3: heading row, then the person without a frame. */
+.mentor-tab__head { order: -5; display: flex; align-items: center; gap: 6px; margin-bottom: 12px; color: var(--ink); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab.mentor-tab .mentor-tab__head h3 { flex: 1; margin: 0; font: 500 22px/1.2 var(--ff-manuscript, Georgia, serif); text-transform: none; letter-spacing: 0; color: var(--ink); }
+/* Round 4: the "⋯" of the Comments card's own parts sits at the right end of the filter row; the plan row has a clipboard icon. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters .mentor-tab__dots { margin-inline-start: auto; align-self: center; margin-block-end: 3px; }
+/* Every width and every layout, the phone sheet included: the group's own heading replaces the panel title, and the "b" layout's title bar. */
+[data-panel-content] > h2[data-panel-title][hidden] { display: none !important; }
+[data-context-heading]:has(+ [data-panel-content][data-own-heading]) > b { display: none; }
+.mentor-tab__clip { flex: none; color: var(--accent); }
+/* Round 6: the chapter after the kind in the card head, muted and without a dot; only the Mentor tab shows it. */
+[data-card-chapter] { display: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > small[data-card-chapter] {
+  display: inline; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, var(--ink-3)); font: 400 13.4px var(--ff-ui);
+}
+.mentor-tab__ask { display: inline-flex; align-items: center; gap: 6px; }
+.mentor-tab__ask svg { flex: none; }
+/* Odgovori and Doradi stand side by side without a frame; the jump row only shows in the card's "⋯" menu. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-jump-row] { display: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid][data-menu] [data-jump-row] { display: flex; margin: 8px 0 0; padding: 0; border: 0; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="reply"],
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="rework"] {
+  inline-size: auto; flex: none; background: none; border: 0; box-shadow: none; outline-offset: 2px; text-decoration: none; padding: 4px 1px; border-radius: 0;
+}
+.mentor-tab__people { color: var(--ink-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__person { order: -4; display: flex; align-items: center; gap: 12px; padding: 0; margin-bottom: 4px; border: 0; border-radius: 0; background: none; }
+.mentor-tab__avatar { display: grid; place-items: center; flex: none; inline-size: 38px; block-size: 38px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font: 600 14px var(--ff-ui); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write { display: grid; place-items: center; flex: none; inline-size: 32px; min-block-size: 32px; block-size: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write:hover { color: var(--accent); background: none; }
+.mentor-tab__who { display: grid; min-inline-size: 0; flex: 1; line-height: 1.3; }
+.mentor-tab__who b { font: 600 .95rem var(--ff-ui); }
+.mentor-tab__who small { color: var(--muted, inherit); opacity: .75; font-size: .78rem; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots[aria-expanded="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* Closed "⋯": only the filters, the cards and the foot stay; everything the Comments card keeps for functions is one tap away. */
+.mentor-tab:not([data-more]) [data-comments-root] > :is([data-work-line], [data-alongside-row], [class*="bar"], [class*="scope"], [class*="tools"], button:not([class*="moreLink"])),
+.mentor-tab [data-comments-root] > [role="group"][class*="actions"] { display: none; }
+
+/* Kind in the card head starts with a capital as in the package. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:first-of-type { display: inline-block; text-transform: lowercase; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:first-of-type::first-letter { text-transform: uppercase; }

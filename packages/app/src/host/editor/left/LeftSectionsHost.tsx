@@ -35,7 +35,6 @@ import {
   progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
-import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { FacultyExamTerms } from "./FacultyExamTerms";
@@ -47,6 +46,7 @@ import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
 import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import { useSessionGoal } from "../writing-session/session-goal";
 import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
 
@@ -78,7 +78,7 @@ function dueLine(dueAt: string | null | undefined, now: Date): string | null {
 
 /** The rail footer (prototype rail.js `foot`): words against the assignment's range, then the days to the deadline. */
 function railFootLine(words: number, range: { min: number; max: number } | null, dueAt: string | null | undefined, now: Date): string {
-  // ED-PIKSEL (prototype rail.js `foot`): "140 / 2 000 riječi", and ", još N dana" only while the deadline has not passed.
+  // ED-PIKSEL (prototype rail.js `foot`): "140 od 2 000 riječi" (STUD-2, the package's `.goal`), and ", još N dana" only while the deadline has not passed.
   const days = dueDaysCount(dueAt, now);
   const scope = t.progress.footer(words, range?.min ?? null, range?.max ?? null);
   return days === null || days < 0 ? scope : `${scope}, ${t.progress.daysLeft(days)}`;
@@ -90,19 +90,37 @@ function useWorkWords(): number {
   return useLocalWordsIfAny() ?? total;
 }
 
+/** A lower part of the left column by its id (layouts a and c draw it as a Details; layout b as a tab, so none is found). */
+const railSection = (body: ParentNode, id: string) =>
+  body.querySelector<HTMLDetailsElement>(`[data-rail-sections] details[data-rail-section="${id}"]`);
+/** STUD-2: a part sits inside one of the package's rows (`data-rail-group`); opening the part opens its row too. */
+function openRailSection(section: HTMLDetailsElement, open: boolean) {
+  section.open = open;
+  const group = section.parentElement?.closest<HTMLDetailsElement>("details[data-rail-group]");
+  if (open && group) group.open = true;
+}
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
 function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: number; max: number } | null; now?: Date }) {
   const total = useWorkWords();
   // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
   const openProgress = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
-      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.progress);
+    const section = railSection(body, "progress");
     if (!section) return;
-    section.open = true;
+    openRailSection(section, true);
     section.scrollIntoView?.({ block: "nearest" });
   };
-  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>{railFootLine(total, range, dueAt, now)}</button>;
+  // STUD-2 (package `.goal`): the scope as a label with its percent, a thin meter, then the words line as before.
+  // With a writing session's word goal running, the meter is "Današnji cilj": the words written in it against the goal.
+  const today = useSessionGoal();
+  const goal = today ? today.goal : range ? (range.min || range.max) : 0;
+  const done = today ? today.written : total;
+  const percent = goal > 0 ? Math.min(100, Math.round((100 * done) / goal)) : null;
+  return <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
+    {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
+    {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
+    <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
+  </button>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
@@ -150,10 +168,9 @@ function RequirementsLine() {
   const ok = states.length - todo;
   const open = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-rail-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
-      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.requirements);
+    const section = railSection(body, "requirements");
     if (!section) return;
-    section.open = !section.open;
+    openRailSection(section, !section.open);
     event.currentTarget.setAttribute("aria-expanded", String(section.open));
     if (section.open) section.scrollIntoView?.({ block: "nearest" });
   };
@@ -455,7 +472,7 @@ function loadNotesAt(workId: string): WorkNotes {
 }
 
 /** The student's own writing-help notes of the work (device only), read again when ChapterPanel or another tab writes them. */
-function useWritingNotes(workId: string): [WorkNotes, (change: (current: WorkNotes) => WorkNotes) => void] {
+export function useWritingNotes(workId: string): [WorkNotes, (change: (current: WorkNotes) => WorkNotes) => void] {
   const [notes, setNotes] = useState<WorkNotes>(() => readNotes(workId));
   useDeviceChange(notesKey(workId), () => setNotes(readNotes(workId)));
   useDeviceChange(ownKey(workId), () => setNotes(readNotes(workId)));
