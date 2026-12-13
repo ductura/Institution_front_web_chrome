@@ -83,6 +83,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ustanova/koristenje-sustava": (c) => c.app.pages.usageMetrics,
   "/ustanova/pokrivenost-profila": (c) => c.app.pages.profileCoverage,
   "/ustanova/opterecenje-mentora": (c) => c.app.pages.mentorWorkload,
+  "/ustanova/trag-pristupa": (c) => c.app.pages.workAccess,
   "/student/lektini-alati": (c) => c.app.pages.lektaTools,
   "/student/lektini-alati/izvori": (c) => c.app.pages.lektaSources,
   "/ustanova/predlozak-etapa": (c) => c.app.pages.milestoneTemplate,
