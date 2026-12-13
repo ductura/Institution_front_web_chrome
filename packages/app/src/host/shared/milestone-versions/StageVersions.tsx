@@ -16,6 +16,8 @@ import {
   compareVersions, confirmVersion, readVersions, shareVersion, uploadVersion, versionsOf,
   type Call, type StageVersion, type VersionComparison, type VersionPreview, type VersionsRead,
 } from "./port";
+import { CloudStageImport } from "./CloudStageImport";
+import { readCloudSource, type CloudSource } from "./cloud-port";
 import type { StageVersionsText } from "./messages.hr";
 
 type Notice = keyof StageVersionsText["notices"];
@@ -180,6 +182,32 @@ function Compare({ shared, versions, Heading }: { shared: Shared; versions: read
   );
 }
 
+/** Where each kept version came from (C-45): a provider's name and time, or nothing for a version from a file. */
+function useSources(shared: Shared | null, versions: readonly StageVersion[]) {
+  const [sources, setSources] = useState<Readonly<Record<string, CloudSource | "file" | "unknown">>>({});
+  const key = versions.map((v) => v.versionId).join();
+  useEffect(() => {
+    if (shared === null) return;
+    let active = true;
+    for (const v of versions) {
+      void readCloudSource(shared.call, shared.documentId, v.versionId).then((source) => {
+        if (active) setSources((now) => ({ ...now, [v.versionId]: source }));
+      });
+    }
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, shared?.call, shared?.documentId]);
+  return sources;
+}
+
+/** The origin of a kept version; while it is not known (loading or failed) no origin is claimed. */
+function SourceLine({ source, format }: { source: CloudSource | "file" | "unknown" | undefined; format: string }) {
+  const t = useLocale().app.stageVersions;
+  if (source === undefined || source === "unknown") return <p>{source === undefined ? t.cloud.sourceLoading : t.cloud.sourceUnknown}</p>;
+  if (source === "file") return <p><strong>{t.imported}</strong>, {format}</p>;
+  return <p><strong>{t.cloud.sourceLabel(t.cloud.provider[source.provider], minuteText(source.providerSavedAt))}</strong></p>;
+}
+
 /** One stage's versions; renders nothing outside a `WorkVersions`. */
 /** The heading tag one level below the stage's own heading, so the outline does not skip a level (WCAG 1.3.1). */
 type HeadingTag = "h4" | "h5";
@@ -190,6 +218,8 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
   const t = useLocale().app.stageVersions;
   const [notice, setNotice] = useState<Notice | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
+  const versions = shared !== null && shared.read?.kind === "ready" ? versionsOf(shared.read.versions, milestoneId) : [];
+  const sources = useSources(shared, versions);
   if (shared === null) return null;
   const { read, student } = shared;
 
@@ -203,7 +233,6 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
     shared.reload();
   };
 
-  const versions = read?.kind === "ready" ? versionsOf(read.versions, milestoneId) : [];
   return (
     <section aria-label={`${t.title}: ${stage}`} data-testid={`stage-versions-${milestoneId}`}>
       <Heading>{t.title}</Heading>
@@ -220,7 +249,7 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
         <ul>
           {versions.map((version) => (
             <li key={version.versionId}>
-              <p><strong>{t.imported}</strong>, {FORMAT[version.fileFormat]}</p>
+              <SourceLine source={sources[version.versionId]} format={FORMAT[version.fileFormat]} />
               <p>{t.confirmedAt(minuteText(version.confirmedMinute))}</p>
               <p>{version.sharedMinute !== null ? t.sharedAt(minuteText(version.sharedMinute)) : t.notShared}</p>
               {student && version.sharedMinute === null ? (
@@ -237,6 +266,10 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
         </ul>
       ) : null}
       {student && read?.kind === "ready" ? <Upload shared={shared} milestoneId={milestoneId} stage={stage} onNotice={setNotice} /> : null}
+      {student && read?.kind !== "signedOut" && read?.kind !== "unavailable" ? (
+        <CloudStageImport documentId={shared.documentId} milestoneId={milestoneId} stage={stage} call={shared.call}
+          onSessionEnd={shared.sessionEnded} onConfirmed={shared.reload} />
+      ) : null}
       {notice !== null ? <p role={notice === "confirmed" || notice === "shared" ? "status" : "alert"}>{t.notices[notice]}</p> : null}
       {versions.length > 1 ? <Compare key={versions.map((v) => v.versionId).join()} shared={shared} versions={versions} Heading={Heading} /> : null}
     </section>
