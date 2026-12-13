@@ -1,0 +1,35 @@
+// NF-N-OBRAZ-WEB: teacher.assessment-publication.post through the shared client. A state is shown only from an
+// answer that proves it (B-6): the answer must repeat what was sent.
+import type { Call } from "./port";
+import type { PublicationInput } from "./publication-model";
+
+export type Published = { readonly kind: "published"; readonly publishedAt: string; readonly replaces: string | null };
+export type PublishAnswer =
+  | Published
+  | { readonly kind: "conflict" } | { readonly kind: "invalid" } | { readonly kind: "signedOut" }
+  | { readonly kind: "notFound" } | { readonly kind: "unavailable" };
+
+export async function publishAssessment(call: Call, documentId: string, input: PublicationInput): Promise<PublishAnswer> {
+  try {
+    const result = await call("teacher.assessment-publication.post", {
+      params: { documentId }, query: undefined,
+      body: { rubricVersion: input.rubricVersion, selectedLevels: [...input.selectedLevels], feedback: input.feedback },
+    });
+    if (result.ok) {
+      const b = result.body;
+      const same = b.rubricVersion === input.rubricVersion && b.feedback === input.feedback
+        && b.selectedLevels.length === input.selectedLevels.length
+        && b.selectedLevels.every((l, i) => l.criterionId === input.selectedLevels[i]?.criterionId && l.level === input.selectedLevels[i]?.level);
+      return same && Number.isFinite(Date.parse(b.publishedAt)) ? { kind: "published", publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unavailable" };
+    }
+    switch (result.status) {
+      case 401: return { kind: "signedOut" };
+      case 403: case 404: return { kind: "notFound" };
+      case 409: return { kind: "conflict" };
+      case 400: case 413: case 415: case 422: return { kind: "invalid" };
+      default: return result.code === "client_rejected" ? { kind: "invalid" } : { kind: "unavailable" };
+    }
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
