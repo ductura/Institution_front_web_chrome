@@ -596,6 +596,43 @@ export class AtomicDexieJournal {
     }
   }
 
+  /**
+   * NF-S-OFFLINE-WEB-2: the documents this person's journal holds on this device (a local copy or
+   * changes still to send), sorted, so a desk without a network can offer only works this device
+   * already has. The same peek as above: never creates the database, writes nothing, takes no lock.
+   * Only the given scope's database is read, so another person's journal on the same browser is
+   * never listed; a fenced (signed-out) journal, a missing one or unexpected stores list nothing.
+   */
+  static async peekDocumentIds(scopeHash: string, options?: DexieOptions): Promise<readonly string[]> {
+    const db = await openForPeek(scopeHash, options);
+    if (!db) return [];
+    try {
+      const names = new Set(Array.from(db.objectStoreNames));
+      if (!["snapshots", "pending", "meta"].every((name) => names.has(name))) return [];
+      const tx = db.transaction([...names], "readonly");
+      const keys = <T,>(name: string, read: (store: IDBObjectStore) => IDBRequest<T[]>): Promise<T[]> =>
+        !names.has(name) ? Promise.resolve([]) : new Promise<T[]>((resolve, reject) => {
+          const request = read(tx.objectStore(name));
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const [fence, snapshots, pending] = await Promise.all([
+        keys<JournalControl>("control", (store) => store.getAll()),
+        keys<IDBValidKey>("snapshots", (store) => store.getAllKeys()),
+        keys<{ documentId?: unknown }>("pending", (store) => store.getAll()),
+      ]);
+      if (fence.some((row) => row.key === "logout")) return [];
+      const ids = new Set<string>();
+      for (const key of snapshots) if (typeof key === "string" && validDocumentId(key)) ids.add(key);
+      for (const row of pending) {
+        if (typeof row?.documentId === "string" && validDocumentId(row.documentId)) ids.add(row.documentId);
+      }
+      return [...ids].sort();
+    } finally {
+      db.close();
+    }
+  }
+
   /** Requires an opaque 64-character lower-case SHA-256 hex principal scope. */
   constructor(scopeHash: string, options?: DexieOptions, journalOptions?: JournalOptions) {
     if (!/^[a-f0-9]{64}$/.test(scopeHash)) throw new JournalError("invalid_input");
