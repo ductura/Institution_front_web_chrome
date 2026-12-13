@@ -149,8 +149,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
   const work = await test.step('Potvrda Izjave i pregled spremljenih odlomaka prije predaje', async () => {
     await dismissGuide(page);
     // ED-PREDAJA: "Predaj rad" in the top bar (the prototype's header, nf2.js header()) opens the editor's
-    // submission dialog, "Provjera", "Izjava", "Potvrda", over the same steps as /predaja (useSubmit,
-    // useDeclarationConfirm). The link is opened from the keyboard, as a keyboard user does.
+    // submission dialog. Checks and the declaration share the first screen. The link opens from the keyboard.
     // The dialog reads the server's revision when it opens, as step 4 ("slanje") does.
     const submitLink = page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaj rad', exact: true });
     await expect(submitLink).toHaveAttribute('href', submissionPath);
@@ -180,14 +179,12 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     for (const paragraph of paragraphs) expect(snapshot.toString('utf8')).toContain(paragraph);
     expect(snapshot.toString('utf8'), 'INT-14: predaja čita potvrđeni V1, ne lokalni V2').not.toContain(UNCONFIRMED_V2);
 
-    // "Provjera": nothing blocks the submission, "Dalje" goes to "Izjava".
-    const check = page.getByRole('dialog', { name: 'Prije predaje', exact: true });
-    await expect(check.getByText('Ništa ne blokira predaju.')).toBeVisible();
-    await check.getByRole('button', { name: 'Dalje', exact: true }).click();
-
-    // "Izjava": sending stays closed until the server holds the confirmed declaration.
-    const declaration = page.getByRole('dialog', { name: 'Izjava', exact: true });
-    const send = declaration.getByRole('button', { name: 'Predaj rad', exact: true });
+    // STUD-6 puts checks and the declaration in one dialog. Nothing blocks
+    // the work itself, but submission still requires the server's confirmation.
+    const declaration = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
+    await expect(declaration.getByText('Ništa ne blokira predaju.', { exact: true })).toBeVisible();
+    await expect(declaration.getByRole('region', { name: 'Izjava o ljudskoj pomoći' })).toBeVisible();
+    const send = declaration.getByRole('button', { name: 'Potvrdi predaju', exact: true });
     await expect(send).toHaveAttribute('aria-disabled', 'true');
     // PIL-K-IZJAVA: the declaration is filled and saved on the server before it can be confirmed.
     await declaration.getByRole('button', { name: 'Spremi izjavu' }).click();
@@ -197,6 +194,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     // Checked only once the server holds the confirmation (no optimistic tick).
     await confirmBox.click();
     await expect(confirmBox).toBeChecked();
+    await expect(send).toBeEnabled();
     await expect(send).not.toHaveAttribute('aria-disabled', 'true');
     await send.click();
     await expect(page.getByRole('dialog', { name: 'Predati rad?', exact: true })).toBeVisible();
