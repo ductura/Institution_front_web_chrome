@@ -75,6 +75,10 @@ const Mark = ({ ok }: { ok: State }) => (
   </svg>
 );
 
+const NoteInfo = () => (
+  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+);
+
 const Clipboard = () => (
   <svg aria-hidden="true" className={styles.state} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
     <rect width="8" height="4" x="8" y="2" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" />
@@ -101,11 +105,10 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGrou
           </li>
         ))}
       </ul>
-      <p className={styles.note}>{p.note}</p>
+      <p className={styles.note} data-provjera-note=""><NoteInfo />{p.note}</p>
       <button type="button" data-bare="" data-provjera-row="rehearsal" className={styles.row} onClick={() => onOpenGroup?.("rehearsal")}>
         <Clipboard />
         <span className={styles.text}><b>{p.rehearsal}</b></span>
-        <Chevron />
       </button>
     </div>
   );

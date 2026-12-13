@@ -158,7 +158,7 @@ export const provjeraHr = {
   sourcesNone: "Rad još nema navoda iz izvora.",
   sourcesCited: (shown: string, n: number) => `${shown} ${plural(n, "navod", "navoda", "navoda")} u radu`,
   holes: "Mjesta za dopunu",
-  holesNone: "Nema oznaka za dopunu.",
+  holesNone: "Nema oznake za dopunu.",
   holesSome: (n: number) => `${n} ${plural(n, "mjesto čeka", "mjesta čekaju", "mjesta čeka")} dopunu`,
   mentor: "Mentor",
   mentorText: "Teme i povratne informacije mentora.",

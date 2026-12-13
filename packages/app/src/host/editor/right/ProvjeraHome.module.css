@@ -3,21 +3,22 @@
 .head { display: flex; align-items: center; justify-content: space-between; margin-block-end: 12px; }
 /* prototype-look.css sets every panel h3 as small grey caps (specificity 0,5,1); the package draws this heading as a serif title,
    so the selector is raised above it (same approach as STUD-4's panel heading). */
-.root.root.root .head.head.head h3 { margin: 0; font: 600 17px/1.3 var(--ff-display, Georgia, serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.root.root.root .head.head.head h3 { margin: 0; font: 600 18.88px/1.2 var(--ff-display, Georgia, serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .cap { color: var(--ink-2); display: inline-flex; }
-.card { border: 1px solid var(--rule-2); border-radius: 14px; padding: 14px 16px; margin-block-end: 10px; }
-.card b { display: block; font-size: 14px; font-weight: 600; margin-block-end: 4px; }
-.card p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.card { border: 1px solid var(--rule-2); border-radius: 13px; padding: 15px 16px; margin-block-end: 14px; }
+.card b { display: block; font-size: 15px; font-weight: 600; margin-block-end: 4px; }
+.card p { margin: 0; font-size: 14.4px; color: var(--ink-2); line-height: 1.5; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { border-bottom: 1px solid var(--rule-2); }
 .list li:last-child { border-bottom: 0; }
-.row { display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 44px; padding: 12px 4px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.row { display: flex; align-items: center; gap: 13px; inline-size: 100%; min-block-size: 44px; padding: 13px 6px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .row:hover { background: var(--hover); }
 .state { flex: none; color: var(--ink-muted); }
 .state[data-state="ok"] { color: var(--synced); }
 .state[data-state="open"] { color: var(--ink-2); }
 .text { flex: 1; min-inline-size: 0; }
-.text b { display: block; font-size: 14px; font-weight: 600; }
-.text small { display: block; font-size: 12.5px; color: var(--ink-2); line-height: 1.4; margin-block-start: 2px; }
-.note { margin: 10px 4px 6px; font-size: 12.5px; color: var(--ink-muted); line-height: 1.4; }
+.text b { display: block; font-size: 15px; font-weight: 600; }
+.text small { display: block; font-size: 13.68px; color: var(--ink-2); line-height: 1.5; margin-block-start: 2px; }
+.note { display: flex; align-items: flex-start; gap: 8px; margin: 10px 6px 6px; font-size: 13.68px; color: var(--ink-muted); line-height: 1.52; }
+.note svg { flex: none; margin-block-start: 1px; }
 .row > svg:last-child { flex: none; color: var(--ink-muted); }
