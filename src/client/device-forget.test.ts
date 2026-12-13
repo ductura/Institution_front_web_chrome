@@ -70,6 +70,7 @@ const DISPLAY = [
   "ductura.editor.sides.v1",
   "ductura-traka",
   "ductura.home.v1",
+  "ductura.replay.display",
   "ductura.evidence-log.kept.v1",
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",
