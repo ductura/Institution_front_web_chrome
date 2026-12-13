@@ -221,9 +221,12 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
     return (
       <Dialog open title={st.dialogTitle} onClose={close} initialFocus={intro}
         actions={<Button tone="secondary" onClick={close}>{t.cancel}</Button>}>
+        {/* STUD-6 (package `receipt()`): the same infoBox of the work above the outcome, and the way to the full receipt page. */}
+        <div className={styles.infoBox}><b>{title}</b><span>{fill(t.infoLine, { words: s.words, due: s.dueText })}</span></div>
         <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
           onReload={() => void s.load()} onRetry={() => void s.load()} onCheck={() => void s.check()} checking={s.checking}
           recheck={s.recheck.state} saved={s.saved} />
+        <p><a href={s.href(`${s.idPath}/predaja/potvrda`)}>{t.receiptPage}</a></p>
       </Dialog>
     );
   }

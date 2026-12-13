@@ -12,6 +12,7 @@ export const editorSubmitText = {
   blocks: "Blokira predaju: ",
   warns: "Upozorenje: ",
   confirmSubmit: "Potvrdi predaju",
+  receiptPage: "Otvori potvrdu predaje",
   infoLine: "{words} riječi, rok {due}",
   cancel: "Odustani",
   next: "Dalje",
