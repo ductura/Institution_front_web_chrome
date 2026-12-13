@@ -12,9 +12,12 @@ import ReviewPage from "../../ReviewPage";
 import { reviewMessages as t } from "../../messages.hr";
 
 vi.mock("./PredanoOkvir", () => ({
-  default: (props: { onOtherView: (id: "reprodukcija") => void; version: number | null }) =>
-    h("div", { "data-okvir-stub": props.version ?? "x" }, h("button", { onClick: () => props.onOtherView("reprodukcija") }, "Otvori reprodukciju")),
+  default: (props: { onOtherView: (id: "reprodukcija" | "izvoz") => void; version: number | null }) =>
+    h("div", { "data-okvir-stub": props.version ?? "x" },
+      h("button", { onClick: () => props.onOtherView("reprodukcija") }, "Otvori reprodukciju"),
+      h("button", { "data-izvoz": "", onClick: () => props.onOtherView("izvoz") }, "Otvori izvoz")),
 }));
+import { okvirMessages as ok } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -71,6 +74,33 @@ describe("the submitted-work view inside the review", () => {
     const el = await mount("predano", { tag: "a", at: 1 });
     await act(async () => { (el.querySelector("[data-okvir-stub] button") as HTMLButtonElement).click(); });
     expect(window.location.search).toBe("?kartica=reprodukcija");
+    expect(el.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(t.tabReplay);
+  });
+
+  it("keeps the live reader mounted only while the shell is the active surface", async () => {
+    const el = await mount("predano", { tag: "a", at: 1 });
+    expect(el.querySelectorAll("[data-okvir-stub]").length).toBe(1);
+    await act(async () => { (el.querySelector("[data-okvir-stub] button") as HTMLButtonElement).click(); });
+    expect(el.querySelector("[data-okvir-stub]")).toBeNull();
+    const back = [...el.querySelectorAll("button")].find((b) => b.textContent === ok.backToWork)!;
+    await act(async () => { back.click(); });
+    expect(el.querySelectorAll("[data-okvir-stub]").length).toBe(1);
+    expect(window.location.search).toBe("?kartica=tekst");
+  });
+
+  it("opens the classic page with the header and export for the download, and comes back", async () => {
+    const el = await mount("predano", { tag: "a", at: 1 });
+    await act(async () => { (el.querySelector("[data-izvoz]") as HTMLButtonElement).click(); });
+    expect(el.querySelector("[data-okvir-stub]")).toBeNull();
+    expect(el.querySelector("[data-review-head]")).not.toBeNull();
+    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === ok.backToWork)!.click(); });
+    expect(el.querySelector("[data-okvir-stub]")).not.toBeNull();
+  });
+
+  it("opens a direct link to another tab without the shell", async () => {
+    window.history.replaceState(null, "", "/aplikacija/nastavnik/rad/rad-izmisljeni-b/pregled?kartica=reprodukcija");
+    const el = await mount("predano", { tag: "a", at: 1 });
+    expect(el.querySelector("[data-okvir-stub]")).toBeNull();
     expect(el.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(t.tabReplay);
   });
 });

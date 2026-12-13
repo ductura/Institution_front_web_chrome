@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { chapterOfParagraph, keepKnown, loadReading, placeBookmark, readingKey, saveReading, toggleRead, totalWords, type Chapter, type Reading, type Store } from "./model";
+import { Glyph, type GlyphName } from "./icons";
 import { okvirMessages as t } from "./messages.hr";
 import styles from "./okvir.module.css";
 import type { OkvirSlots, SlotContext } from "./slots";
@@ -17,8 +18,11 @@ export type Submission = {
   readonly late: boolean;
 };
 
-/** The tab ids of the existing review the shell hands over to; the shell never re-implements them. */
-export type OtherView = "sazetak" | "podrijetlo" | "reprodukcija" | "usporedba" | "izjava";
+/** The places of the existing review the shell hands over to; the shell never re-implements them. */
+export type OtherView = "sazetak" | "podrijetlo" | "reprodukcija" | "usporedba" | "izjava" | "izvoz";
+
+/** A sent version, newest last. Only the submitted one is known until the server lists the others. */
+export type SentVersion = { readonly n: number; readonly at: string | null };
 
 export type OkvirShellProps = {
   readonly documentId: string;
@@ -26,6 +30,7 @@ export type OkvirShellProps = {
   readonly chapters: readonly Chapter[];
   readonly state: "loading" | "ready" | "none" | "unavailable";
   readonly submission: Submission;
+  readonly versions?: readonly SentVersion[];
   readonly slots?: OkvirSlots;
   /** "Od zadnjeg pregleda": the existing strip, handed in by the page. */
   readonly changes?: ReactNode;
@@ -36,26 +41,44 @@ export type OkvirShellProps = {
 
 type View = "work" | "receipt" | "compare";
 type Rail = "contents" | "comments" | "notes";
+type Layer = "none" | "review" | "preview" | "menu" | "bookmark";
 const defaultStore = (): Store | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
-const MORE: readonly { id: OtherView; label: string }[] = [
-  { id: "sazetak", label: t.moreSummary }, { id: "podrijetlo", label: t.moreOrigin },
-  { id: "reprodukcija", label: t.moreReplay }, { id: "izjava", label: t.moreDeclaration },
+const OTHERS: readonly { id: OtherView; label: string; icon: GlyphName }[] = [
+  { id: "sazetak", label: t.moreSummary, icon: "ListTree" }, { id: "podrijetlo", label: t.moreOrigin, icon: "History" },
+  { id: "reprodukcija", label: t.moreReplay, icon: "CirclePlay" }, { id: "izjava", label: t.moreDeclaration, icon: "FileCheck2" },
 ];
+const excerpt = (text: string): string => (text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text);
+
+function Dialog({ label, title, onClose, children, foot }: { label: string; title: string; onClose: () => void; children: ReactNode; foot?: ReactNode }) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", on);
+    return () => document.removeEventListener("keydown", on);
+  }, [onClose]);
+  return (
+    <div className={styles.veilDialog} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={styles.dialog} role="dialog" aria-modal="true" aria-label={label}>
+        <div className={styles.dtop}><h2>{title}</h2><button type="button" className={styles.iconBtn} aria-label={t.close} onClick={onClose}><Glyph name="X" /></button></div>
+        <div className={styles.dbody}>{children}</div>
+        {foot !== undefined && <div className={styles.dfoot}>{foot}</div>}
+      </div>
+    </div>
+  );
+}
 
 /**
- * The shell of a submitted work, as the reading package lays it out: top bar, reading bar, contents with read marks
- * and a bookmark of one paragraph, cover and paper, a map of the work, and the strip since the last review. The other
- * parts of the view plug in through `slots`; what is missing is not drawn.
+ * The shell of a submitted work, laid out as the reading package (dist/predaja) lays it out: top bar with the three
+ * views, reading bar, paper with cover and chapters, the rail with the receipt card, contents and read marks, and the
+ * bookmark of one paragraph. The other parts of the view plug in through `slots`; what is missing is not drawn.
  */
-export default function OkvirShell({ documentId, version, chapters, state, submission, slots = {}, changes, onOtherView, liveHref, store }: OkvirShellProps) {
+export default function OkvirShell({ documentId, version, chapters, state, submission, versions, slots = {}, changes, onOtherView, liveHref, store }: OkvirShellProps) {
   const storage = useMemo(() => (store === undefined ? defaultStore() : store), [store]);
   const key = readingKey(documentId, version);
   const [reading, setReading] = useState<Reading>(() => loadReading(storage, key));
   const [view, setView] = useState<View>("work");
   const [rail, setRail] = useState<Rail>("contents");
   const [sheet, setSheet] = useState(false);
-  const [more, setMore] = useState(false);
-  const [review, setReview] = useState<"none" | "review" | "preview">("none");
+  const [layer, setLayer] = useState<Layer>("none");
   const [current, setCurrent] = useState<string | null>(null);
   const [back, setBack] = useState<number | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -68,7 +91,12 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   const context: SlotContext = useMemo(() => ({ documentId, version, chapters, currentParagraph: current ?? reading.at }), [documentId, version, chapters, current, reading.at]);
   const words = totalWords(chapters);
   const readCount = chapters.filter((c) => reading.read.includes(c.id)).length;
-  const percent = chapters.length === 0 ? 0 : Math.round((readCount / chapters.length) * 100);
+  const sent: readonly SentVersion[] = versions ?? (version === null ? [] : [{ n: version, at: submission.submittedAt }]);
+  const textOf = useCallback((id: string | null): string | null => {
+    if (id === null) return null;
+    for (const c of chapters) { const p = c.paragraphs.find((q) => q.id === id); if (p) return p.text; }
+    return null;
+  }, [chapters]);
 
   const firstParagraphOf = useCallback((id: string): string => chapters.find((c) => c.id === id)?.paragraphs[0]?.id ?? id, [chapters]);
   const jump = useCallback((paragraphId: string) => {
@@ -91,175 +119,236 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
     if (id) setCurrent(id);
   };
   const goBack = () => { if (back !== null && scroller.current) { scroller.current.scrollTop = back; setBack(null); } };
-  const resume = () => { if (reading.at !== null) jump(reading.at); };
   const mark = (paragraphId: string) => update(placeBookmark(reading, paragraphId));
-  const markHere = () => { const at = current ?? reading.at ?? chapters[0]?.paragraphs[0]?.id; if (at) mark(at); };
+  const here = current ?? reading.at ?? chapters[0]?.paragraphs[0]?.id ?? null;
   const bookmarkChapter = reading.at === null ? -1 : chapterOfParagraph(chapters, reading.at);
+  const currentChapter = here === null ? -1 : chapterOfParagraph(chapters, here);
 
   const choose = (next: View) => {
+    setLayer("none"); setSheet(false);
     if (next === "compare" && slots.compare === undefined) { onOtherView("usporedba"); return; }
     setView(next);
   };
-  const close = () => setReview("none");
+  const other = (id: OtherView) => { setLayer("none"); onOtherView(id); };
+  const close = useCallback(() => setLayer("none"), []);
+  const openRail = (which: Rail) => { setView("work"); setRail(which); setSheet(true); };
 
   const pane = (which: Rail): ReactNode => {
     if (which === "comments") return slots.sidePanels?.comments(context);
     if (which === "notes") return slots.sidePanels?.notes(context);
     return (
-      <div className={styles.contents}>
-        <h2 className={styles.railTitle}>{t.contents}</h2>
-        <p className={styles.progress} role="status">{t.progress(readCount, chapters.length)}</p>
-        <div className={styles.track} aria-hidden="true"><span style={{ width: `${percent}%` }} /></div>
-        <ol className={styles.toc}>
+      <>
+        <ol className={styles.toc} aria-label={t.contents}>
           {chapters.map((c) => {
             const done = reading.read.includes(c.id);
             return (
-              <li key={c.id} className={styles.tocRow} data-read={done || undefined}>
-                <button type="button" className={styles.tocGo} onClick={() => { setView("work"); jump(c.id); }} aria-label={t.mapOpen(c.title)}>
+              <li key={c.id} className={styles.tocrow} data-current={currentChapter === c.index || undefined} data-read={done || undefined}>
+                <button type="button" className={styles.chlink} aria-label={t.mapOpen(c.title)} onClick={() => { setView("work"); jump(c.id); }}>
                   <span className={styles.num}>{c.index + 1}</span>
-                  <span className={styles.tocTitle}>{c.title}</span>
-                  {bookmarkChapter === c.index && <span className={styles.pin} title={t.bookmark} aria-label={t.bookmark}>{PIN}</span>}
+                  <span>{c.title}</span>
+                  {bookmarkChapter === c.index && <Glyph name="BookmarkCheck" size={16} />}
                 </button>
                 <button type="button" className={styles.check} aria-pressed={done} aria-label={done ? `${t.markUnread}: ${c.title}` : `${t.markRead}: ${c.title}`}
-                  onClick={() => update(toggleRead(reading, chapters, c.id))}>{done ? CHECK : null}</button>
+                  onClick={() => update(toggleRead(reading, chapters, c.id))}><Glyph name={done ? "CircleCheck" : "Circle"} size={20} /></button>
               </li>
             );
           })}
         </ol>
-        <div className={styles.map} aria-label={t.map}>
-          <h3 className={styles.mapTitle}>{t.map}</h3>
-          <p className={styles.note}>{t.mapNote}</p>
-          <div className={styles.bars}>
-            {chapters.map((c) => (
-              <button key={c.id} type="button" className={styles.seg} data-read={reading.read.includes(c.id) || undefined}
-                style={{ flexGrow: Math.max(1, c.words) }} title={`${c.title}: ${t.chapterWords(c.words)}`}
-                aria-label={t.mapOpen(c.title)} onClick={() => { setView("work"); jump(c.id); }} />
-            ))}
-          </div>
+        <div className={styles.progress}>
+          <span role="status"><b>{t.progress(readCount, chapters.length)}</b></span>
+          <div className={styles.track} aria-hidden="true">{chapters.map((c) => <i key={c.id} data-done={reading.read.includes(c.id) || undefined} />)}</div>
         </div>
-        <p className={styles.note}>{t.privateNote}</p>
-      </div>
+        <p className={`${styles.note} ${styles.progress}`}>{t.privateNote}</p>
+      </>
     );
   };
   const railTabs: readonly { id: Rail; label: string }[] = [
     { id: "contents", label: t.tabContents },
     ...(slots.sidePanels ? [{ id: "comments" as const, label: t.tabComments }, { id: "notes" as const, label: t.tabNotes }] : []),
   ];
+  const lastIndex = sent.length - 1;
+
+  const savedText = textOf(reading.at);
+  const hereText = textOf(here);
 
   return (
     <section className={styles.root} aria-label={t.region} data-okvir data-view={view}>
       <header className={styles.mast}>
-        <nav className={styles.views} aria-label={t.mast}>
-          <button type="button" aria-current={view === "work" ? "page" : undefined} onClick={() => choose("work")}>{t.viewWork}</button>
-          <button type="button" aria-current={view === "compare" ? "page" : undefined} onClick={() => choose("compare")}>{t.viewCompare}</button>
-          <button type="button" aria-current={view === "receipt" ? "page" : undefined} onClick={() => choose("receipt")}>{t.viewReceipt}</button>
+        <div className={styles.brand}><span>{t.brandLabel}</span></div>
+        <nav aria-label={t.mast}>
+          <button type="button" className={styles.nav} aria-current={view === "work" ? "page" : undefined} onClick={() => choose("work")}>{t.viewWork}</button>
+          <button type="button" className={styles.nav} aria-current={view === "compare" ? "page" : undefined} onClick={() => choose("compare")}>{t.viewCompare}</button>
+          <button type="button" className={styles.nav} aria-current={view === "receipt" ? "page" : undefined} onClick={() => choose("receipt")}>{t.viewReceipt}</button>
         </nav>
         <div className={styles.actions}>
-          <div className={styles.moreWrap}>
-            <button type="button" className={styles.ghost} aria-expanded={more} aria-haspopup="true" onClick={() => setMore((m) => !m)}>{t.moreViews}</button>
-            {more && (
-              <ul className={styles.menu} role="menu">
-                {MORE.map((m) => <li key={m.id} role="none"><button type="button" role="menuitem" onClick={() => { setMore(false); onOtherView(m.id); }}>{m.label}</button></li>)}
-                <li role="none"><a role="menuitem" href={liveHref}>{t.moreLive}</a></li>
-              </ul>
-            )}
-          </div>
-          {slots.review?.preview && <button type="button" className={styles.ghost} onClick={() => setReview("preview")}>{t.preview}</button>}
-          {slots.review && <button type="button" className={styles.primary} onClick={() => setReview("review")}>{t.review}</button>}
+          <button type="button" className={styles.iconBtn} aria-label={t.download} title={t.download} onClick={() => other("izvoz")}><Glyph name="Download" /></button>
+          {slots.review && <button type="button" className={`${styles.primary} ${styles.mainact}`} onClick={() => setLayer("review")}><Glyph name="Feather" size={17} />{t.review}</button>}
+          <button type="button" className={`${styles.iconBtn} ${styles.phone}`} aria-label={t.menuOpen} aria-haspopup="dialog" onClick={() => setLayer("menu")}><Glyph name="Menu" /></button>
         </div>
       </header>
 
-      {view === "work" && (
-        <div className={styles.bar}>
-          <p className={styles.meta}>{t.meta(version, words, chapters.length)}</p>
-          <div className={styles.barTools}>
-            <button type="button" className={styles.ghost} onClick={markHere} disabled={chapters.length === 0}>{reading.at === null ? t.bookmarkSet : reading.at === (current ?? reading.at) ? t.bookmarkClear : t.bookmarkMove}</button>
-            {reading.at !== null && <button type="button" className={styles.ghost} onClick={resume}>{t.bookmarkResume}</button>}
-            {slots.tools?.(context)}
+      <div className={styles.spread}>
+        <div className={styles.reading}>
+          {view === "work" && (
+            <div className={styles.bar}>
+              <p className={styles.metabar}>
+                <Glyph name="LockKeyhole" size={16} />
+                <strong>{t.version(version)}</strong>
+                <span>{t.metaRest(words, chapters.length)}</span>
+              </p>
+              <div className={styles.barRow}>
+                <button type="button" className={`${styles.iconBtn} ${styles.markBtn}`} data-act="bookmark" aria-label={t.bookmark} title={t.bookmark}
+                  disabled={chapters.length === 0} onClick={() => setLayer("bookmark")}><Glyph name={reading.at === null ? "Bookmark" : "BookmarkCheck"} /></button>
+                {slots.tools?.(context)}
+              </div>
+            </div>
+          )}
+          {view === "work" && changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
+          <div className={styles.flow} ref={scroller} tabIndex={-1} onScroll={onScroll}>
+            {view === "work" && <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onRead: (id: string) => update(toggleRead(reading, chapters, id)), onNext: (i: number) => { const n = chapters[i + 1]; if (n) jump(n.id); }, onReview: () => setLayer("review") }} />}
+            {view === "compare" && slots.compare?.(context)}
+            {view === "receipt" && (slots.receipt ? slots.receipt(context) : <Receipt submission={submission} version={version} sent={sent} onVersion={(n) => (n === version ? undefined : choose("compare"))} onDeclaration={() => other("izjava")} />)}
           </div>
-        </div>
-      )}
-      {view === "work" && changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
-
-      <div className={styles.body}>
-        <div className={styles.scroll} ref={scroller} tabIndex={-1} onScroll={onScroll}>
-          {view === "work" && <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onNext: (i: number) => { const n = chapters[i + 1]; if (n) jump(n.id); } }} />}
-          {view === "compare" && slots.compare?.(context)}
-          {view === "receipt" && (slots.receipt ? slots.receipt(context) : <ReceiptCard submission={submission} version={version} onDeclaration={() => onOtherView("izjava")} />)}
         </div>
         <aside className={styles.rail} data-shown={sheet || undefined} aria-label={t.railLabel}>
-          <div className={styles.railTabs} role="tablist">
+          <div className={styles.sheetHead}><b>{t.sheetHead}</b><button type="button" className={styles.iconBtn} aria-label={t.sheetClose} onClick={() => setSheet(false)}><Glyph name="X" /></button></div>
+          <div className={styles.wide}>
+            <div className={styles.proof} aria-label={t.proofTitle}>
+              <div className={styles.between}>
+                <h2>{t.proofTitle}</h2>
+                <span className={styles.status}><Glyph name="CircleCheck" size={15} />{submission.late ? t.statusLate : t.statusSubmitted}</span>
+              </div>
+              {submission.submittedAt !== null && <p className={styles.dateline}><Glyph name="CalendarDays" size={16} />{submission.submittedAt}</p>}
+              {sent.length > 0 && (
+                <div className={styles.timeline} role="group" aria-label={t.timeline}>
+                  {sent.map((v, i) => (
+                    <button key={v.n} type="button" className={i === lastIndex ? styles.final : undefined} onClick={() => choose(i === lastIndex ? "receipt" : "compare")}>
+                      <i aria-hidden="true" /><b>{t.versionShort(v.n)}</b>{v.at !== null && <small>{v.at}</small>}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className={styles.sideTabs} role="tablist">
             {railTabs.map((r) => <button key={r.id} type="button" role="tab" aria-selected={rail === r.id} onClick={() => setRail(r.id)}>{r.label}</button>)}
           </div>
-          <button type="button" className={styles.sheetClose} onClick={() => setSheet(false)}>{t.sheetClose}</button>
-          <div className={styles.railBody}>{pane(rail)}</div>
+          <div className={styles.sidebody} role="tabpanel">{pane(rail)}</div>
+          <div className={styles.last}>
+            {slots.review?.preview ? <button type="button" className={styles.soft} onClick={() => setLayer("preview")}><Glyph name="Eye" size={18} />{t.preview}</button> : <span />}
+            <button type="button" className={styles.iconBtn} aria-label={t.tools} title={t.tools} aria-haspopup="dialog" onClick={() => setLayer("menu")}><Glyph name="Ellipsis" /></button>
+          </div>
         </aside>
-        {sheet && <div className={styles.veil} onClick={() => setSheet(false)} aria-hidden="true" />}
-        {back !== null && view === "work" && <button type="button" className={styles.backBtn} onClick={goBack} title={t.backNote}>{t.back}</button>}
       </div>
+      {sheet && <button type="button" className={styles.veil} aria-label={t.sheetClose} onClick={() => setSheet(false)} />}
+      {back !== null && view === "work" && <div className={styles.returnSpot}><button type="button" className={styles.primary} onClick={goBack} title={t.backNote}><Glyph name="ArrowLeft" size={17} />{t.back}</button></div>}
 
       <nav className={styles.pocket} aria-label={t.mast}>
-        <button type="button" onClick={() => { setView("work"); setSheet(false); }}>{t.pocketText}</button>
-        <button type="button" onClick={() => { setRail("contents"); setSheet(true); }}>{t.pocketContents}</button>
-        <button type="button" onClick={() => setMore((m) => !m)}>{t.pocketMore}</button>
+        <button type="button" className={styles.navitem} onClick={() => openRail("contents")}><Glyph name="ListTree" />{t.pocketContents}</button>
+        {slots.sidePanels ? <button type="button" className={styles.navitem} onClick={() => openRail("comments")}><Glyph name="MessagesSquare" />{t.tabComments}</button> : <span />}
+        {slots.sidePanels ? <button type="button" className={styles.navitem} onClick={() => openRail("notes")}><Glyph name="NotebookPen" />{t.tabNotes}</button> : <span />}
+        <button type="button" className={styles.navitem} onClick={() => choose("receipt")}><Glyph name="FileCheck2" />{t.pocketReceipt}</button>
       </nav>
 
-      {review !== "none" && (
-        <div className={styles.dialogWrap} role="dialog" aria-modal="true" aria-label={review === "review" ? t.review : t.preview}>
-          {review === "review" ? slots.review?.open(context, close) : slots.review?.preview?.(context, close)}
-        </div>
+      {layer === "menu" && (
+        <Dialog label={t.menuTitle} title={t.menuTitle} onClose={close}>
+          <div className={styles.list}>
+            <button type="button" className={styles.navrow} onClick={() => choose("work")}><Glyph name="BookOpen" /><span><b>{t.viewWork}</b><small>{t.menuWorkNote}</small></span></button>
+            <button type="button" className={styles.navrow} onClick={() => choose("compare")}><Glyph name="Columns2" /><span><b>{t.viewCompare}</b><small>{t.menuCompareNote}</small></span></button>
+            <button type="button" className={styles.navrow} onClick={() => choose("receipt")}><Glyph name="FileCheck2" /><span><b>{t.viewReceipt}</b><small>{t.menuReceiptNote}</small></span></button>
+            {slots.review?.preview && <button type="button" className={styles.navrow} onClick={() => setLayer("preview")}><Glyph name="Eye" /><span><b>{t.preview}</b><small>{t.menuPreviewNote}</small></span></button>}
+            <button type="button" className={styles.navrow} onClick={() => other("izvoz")}><Glyph name="Download" /><span><b>{t.download}</b><small>{t.menuExportNote}</small></span></button>
+            <p className={styles.fine}>{t.menuOther}</p>
+            {OTHERS.map((m) => <button key={m.id} type="button" className={styles.navrow} onClick={() => other(m.id)}><Glyph name={m.icon} /><span><b>{m.label}</b></span></button>)}
+            <a className={styles.navrow} href={liveHref}><Glyph name="Maximize" /><span><b>{t.moreLive}</b><small>{t.menuLiveNote}</small></span></a>
+          </div>
+        </Dialog>
       )}
+      {layer === "bookmark" && (
+        <Dialog label={t.bookmark} title={t.bookmark} onClose={close}
+          foot={<>{reading.at !== null && <button type="button" className={styles.soft} onClick={() => { update({ ...reading, at: null }); }}>{t.bookmarkRemove}</button>}<button type="button" className={styles.soft} onClick={close}>{t.close}</button></>}>
+          <div className={styles.list}>
+            <p className={styles.fine}>{t.bookmarkSaved}</p>
+            {savedText !== null && reading.at !== null
+              ? <><p>{excerpt(savedText)}</p><button type="button" className={styles.soft} onClick={() => { setLayer("none"); setView("work"); window.setTimeout(() => jump(reading.at as string), 0); }}>{t.bookmarkContinue}</button></>
+              : <p>{t.bookmarkNothing}</p>}
+            {hereText !== null && here !== null && (
+              <>
+                <p className={styles.fine}>{t.bookmarkCurrent}</p>
+                <p>{excerpt(hereText)}</p>
+                <button type="button" className={styles.primary} disabled={reading.at === here} onClick={() => { mark(here); setLayer("none"); }}>{reading.at === null ? t.bookmarkMarkHere : t.bookmarkMoveHere}</button>
+              </>
+            )}
+            <p className={styles.fine}>{t.bookmarkFine}</p>
+          </div>
+        </Dialog>
+      )}
+      {layer === "review" && slots.review && <Dialog label={t.review} title={t.review} onClose={close}>{slots.review.open(context, close)}</Dialog>}
+      {layer === "preview" && slots.review?.preview && <Dialog label={t.preview} title={t.preview} onClose={close}>{slots.review.preview(context, close)}</Dialog>}
     </section>
   );
 }
 
-const PIN = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z" /></svg>;
-const CHECK = <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>;
-
-function Paper({ chapters, state, submission, reading, flash, slots, context, onMark, onNext }: {
+function Paper({ chapters, state, submission, reading, flash, slots, context, onMark, onRead, onNext, onReview }: {
   chapters: readonly Chapter[]; state: OkvirShellProps["state"]; submission: Submission; reading: Reading; flash: string | null;
-  slots: OkvirSlots; context: SlotContext; onMark: (id: string) => void; onNext: (index: number) => void;
+  slots: OkvirSlots; context: SlotContext; onMark: (id: string) => void; onRead: (id: string) => void; onNext: (index: number) => void; onReview: () => void;
 }) {
   if (state === "loading") return <p className={styles.state} role="status">{t.loading}</p>;
   if (state === "unavailable") return <p className={styles.state}>{t.noText}</p>;
   if (state === "none" || chapters.length === 0) return <p className={styles.state}>{t.emptyWork}</p>;
   return (
-    <article className={styles.paper} aria-label={t.paper}>
+    <article className={styles.sheet} aria-label={t.paper}>
       <header className={styles.cover}>
-        <p className={styles.kicker}>{t.coverKicker}</p>
-        <h1>{submission.title}</h1>
-        <p className={styles.by}>{t.coverBy(submission.student)}</p>
-        <p className={styles.by}>{submission.course}</p>
-        {submission.submittedAt !== null && <p className={styles.by}>{t.coverSubmitted(submission.submittedAt)}{submission.late ? `. ${t.coverLate}` : ""}</p>}
+        <div className={styles.imprint}>
+          <p className={styles.eyebrow}><em />{t.coverKicker}</p>
+          <h1>{submission.title}</h1>
+          <div className={styles.who}>
+            <span className={styles.monogram} aria-hidden="true">{t.initials(submission.student)}</span>
+            <div>
+              <b>{t.coverBy(submission.student)}</b>
+              <small>{submission.course}</small>
+              {submission.submittedAt !== null && <small>{t.coverSubmitted(submission.submittedAt)}{submission.late ? `. ${t.coverLate}` : ""}</small>}
+            </div>
+          </div>
+        </div>
       </header>
-      {chapters.map((c) => (
-        <section key={c.id} data-chapter={c.id} className={styles.chapter} aria-label={c.title}>
-          <h2>{c.title}</h2>
-          {c.paragraphs.map((p) => {
-            const heading = c.sub.some((s) => s.id === p.id);
-            const here = reading.at === p.id;
-            return heading ? <h3 key={p.id} data-paragraph={p.id}>{p.text}</h3> : (
-              <div key={p.id} className={styles.row} data-paragraph={p.id} data-flash={flash === p.id || undefined} data-marked={here || undefined}>
-                <p>{p.text}</p>
-                <div className={styles.margin}>
-                  <button type="button" className={styles.pinBtn} aria-pressed={here} aria-label={here ? t.paragraphMarked : t.paragraphMark} title={here ? t.paragraphMarked : t.paragraphMark} onClick={() => onMark(p.id)}>{PIN}</button>
-                  {slots.margin?.(p, context)}
-                </div>
+      <div className={styles.blocks}>
+        {chapters.map((c) => {
+          const done = reading.read.includes(c.id);
+          return (
+            <section key={c.id} data-chapter={c.id} className={styles.chapter} aria-label={c.title}>
+              <div className={styles.chapterHead}><h2>{c.title}</h2></div>
+              {c.paragraphs.map((p) => {
+                const heading = c.sub.some((s) => s.id === p.id);
+                const marked = reading.at === p.id;
+                return heading ? <h3 key={p.id} data-paragraph={p.id}>{p.text}</h3> : (
+                  <div key={p.id} className={styles.para} data-paragraph={p.id} data-flash={flash === p.id || undefined} data-marked={marked || undefined}>
+                    <p>{p.text}</p>
+                    <div className={styles.margin}>
+                      <button type="button" className={styles.pin} aria-pressed={marked} aria-label={marked ? t.paragraphMarked : t.paragraphMark} title={marked ? t.paragraphMarked : t.paragraphMark} onClick={() => onMark(p.id)}><Glyph name={marked ? "BookmarkCheck" : "BookmarkPlus"} size={16} /></button>
+                      {slots.margin?.(p, context)}
+                    </div>
+                  </div>
+                );
+              })}
+              <div className={styles.end}>
+                <button type="button" className={styles.endmark} aria-pressed={done} onClick={() => onRead(c.id)}><Glyph name={done ? "CircleCheck" : "Circle"} size={19} />{done ? t.endMarkedRead : t.endMarkRead}</button>
+                {c.index + 1 < chapters.length
+                  ? <button type="button" className={styles.quiet} onClick={() => onNext(c.index)}>{t.endNext}<Glyph name="ArrowRight" size={16} /></button>
+                  : slots.review && <button type="button" className={styles.primary} onClick={onReview}><Glyph name="Feather" size={17} />{t.review}</button>}
               </div>
-            );
-          })}
-          <p className={styles.end}>
-            {c.index + 1 < chapters.length
-              ? <button type="button" className={styles.ghost} onClick={() => onNext(c.index)}>{t.endNext}</button>
-              : <span>{t.endLast}</span>}
-          </p>
-        </section>
-      ))}
+            </section>
+          );
+        })}
+        <p className={styles.colophon}>{t.endLast}</p>
+      </div>
     </article>
   );
 }
 
-function ReceiptCard({ submission, version, onDeclaration }: { submission: Submission; version: number | null; onDeclaration: () => void }) {
+function Receipt({ submission, version, sent, onVersion, onDeclaration }: {
+  submission: Submission; version: number | null; sent: readonly SentVersion[]; onVersion: (n: number) => void; onDeclaration: () => void;
+}) {
   const r = t.receiptRows;
   const rows: readonly [string, string][] = [
     [r.student, submission.student], [r.course, submission.course], [r.task, submission.title],
@@ -268,10 +357,30 @@ function ReceiptCard({ submission, version, onDeclaration }: { submission: Submi
     [submission.late ? r.late : r.onTime, ""],
   ];
   return (
-    <section className={styles.receipt} aria-label={t.receiptTitle}>
-      <h2>{t.receiptTitle}</h2>
-      <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt>{v !== "" && <dd>{v}</dd>}</div>)}</dl>
-      <button type="button" className={styles.ghost} onClick={onDeclaration}>{t.moreDeclaration}</button>
-    </section>
+    <article className={`${styles.sheet} ${styles.alt}`} aria-label={t.receiptHeading}>
+      <p className={styles.eyebrow}><em />{t.receiptEyebrow}</p>
+      <h1>{t.receiptHeading}</h1>
+      <div className={styles.details}>
+        {rows.map(([k, v]) => <div key={k} className={styles.pair}><span>{k}</span>{v !== "" && <strong>{v}</strong>}</div>)}
+      </div>
+      {sent.length > 0 && (
+        <section className={styles.records}>
+          <h2>{t.sentVersions}</h2>
+          <div className={styles.details}>
+            {[...sent].reverse().map((v, i) => (
+              <div key={v.n} className={styles.pair}>
+                <span>{t.versionShort(v.n)}</span><strong>{v.at ?? "-"}</strong>
+                <button type="button" className={styles.option} onClick={() => onVersion(v.n)}>{i === 0 ? t.sentRead : t.sentCompare}</button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className={styles.records}>
+        <h2>{t.attachments}</h2>
+        <p>{t.attachmentsNote}</p>
+        <button type="button" className={styles.option} onClick={onDeclaration}>{t.moreDeclaration}</button>
+      </section>
+    </article>
   );
 }

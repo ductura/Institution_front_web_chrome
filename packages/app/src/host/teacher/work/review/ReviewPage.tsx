@@ -24,6 +24,7 @@ import ChangesSinceReview from "../../changes-since-review/ChangesSinceReview";
 import { teacherDetailChangesPort } from "../../changes-since-review/port";
 import ProcessOverview from "./ProcessOverview";
 import { PredanoOkvir, type OkvirSlots, type OtherView } from "./predano/okvir";
+import { okvirMessages as ok } from "./predano/okvir/messages.hr";
 import { realExtras, type ReviewExtras } from "./extras";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
 import { exportMessages as x } from "./export-messages.hr";
@@ -68,6 +69,8 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   const [read, setRead] = useState<HeaderRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState<TabId>(firstTab);
+  // "Ostali prikazi" of a submitted work: the header, export and the other views, in place of the shell.
+  const [other, setOther] = useState(false);
   const printedAt = usePrintedAt(exportDeps?.now ?? NOW);
   useEffect(() => {
     let live = true;
@@ -82,6 +85,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   const changeTab = (id: string) => {
     const next = tabOf(`?kartica=${id}`);
     setTab(next);
+    setOther(false);
     try { window.history.replaceState(window.history.state, "", appHref(base, reviewPath(workPath, next))); } catch { /* the tab still opens */ }
   };
 
@@ -108,20 +112,10 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   const view = (title: string, body: ReactNode) => <Card level={2} title={title}><div className={stack.stack}>{body}</div></Card>;
   const tabs: readonly PanelTab[] = [
     { id: "tekst", label: t.tabText, content: <div className={stack.cards}>
-      {submitted && session !== null
-        ? <PredanoOkvir documentId={documentId} session={session} version={header.facts.receipt?.version ?? null} liveHref={workHref} slots={slots}
-            onOtherView={(id: OtherView) => changeTab(id)}
-            submission={{
-              student: header.facts.studentName, course: header.context.course, title: header.context.title,
-              submittedAt: header.facts.receipt ? formatDateTimeHr(header.facts.receipt.submittedAt) : null,
-              dueAt: header.context.dueAt ? formatDateTimeHr(header.context.dueAt) : null,
-              late: header.facts.receipt?.afterDeadline === true,
-            }}
-            changes={<ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />} />
-        : view(t.tabText, <>
-          <p className="note">{t.textNote}</p>
-          <p><a href={workHref}>{t.textOpen}</a></p>
-        </>)}
+      {view(t.tabText, <>
+        <p className="note">{t.textNote}</p>
+        <p><a href={workHref}>{t.textOpen}</a></p>
+      </>)}
       <Given documentId={documentId} extras={extras} />
     </div> },
     { id: "sazetak", label: t.tabSummary, content:
@@ -150,6 +144,27 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     { id: "izjava", label: t.tabDeclaration, content: <AiDeclarationSection submissionId={documentId} port={declarationPort} /> },
   ];
 
+  // A submitted work opens in the shell, the main surface under the app bar. The live reader is mounted only while
+  // the shell is the active surface; the other views and the header below are one step away ("Ostali prikazi").
+  const toShell = submitted && session !== null;
+  if (toShell && tab === "tekst" && !other) {
+    return (
+      <MobileReview label={x.region} touch="large">
+        <div className={styles.review} data-review-print>
+          <PredanoOkvir documentId={documentId} session={session} version={header.facts.receipt?.version ?? null} liveHref={workHref} slots={slots}
+            onOtherView={(id: OtherView) => (id === "izvoz" ? setOther(true) : changeTab(id))}
+            submission={{
+              student: header.facts.studentName, course: header.context.course, title: header.context.title,
+              submittedAt: header.facts.receipt ? formatDateTimeHr(header.facts.receipt.submittedAt) : null,
+              dueAt: header.context.dueAt ? formatDateTimeHr(header.context.dueAt) : null,
+              late: header.facts.receipt?.afterDeadline === true,
+            }}
+            changes={<ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />} />
+        </div>
+      </MobileReview>
+    );
+  }
+
   // PG-12: on a phone the review keeps to the screen with 44 px controls; PG-11: on paper every view, one under the other.
   return (
     <MobileReview label={x.region} touch="large">
@@ -171,6 +186,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
               </div>
             </Card>
           </div>
+          {toShell && <p><button type="button" className="btn secondary" onClick={() => changeTab("tekst")}>{ok.backToWork}</button></p>}
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
             grade={header.grade} deps={exportDeps} />
           <PanelTabs label={t.tabsLabel} tabs={tabs} initial={tab} selected={tab} onChange={changeTab} />

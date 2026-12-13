@@ -37,7 +37,8 @@ describe("OkvirShell", () => {
   it("shows the mast, the meta line, the cover and the text of every chapter", () => {
     mount();
     expect(host.textContent).toContain(t.viewWork);
-    expect(host.textContent).toContain(t.meta(3, 6, 2));
+    expect(host.textContent).toContain(t.version(3));
+    expect(host.textContent).toContain(t.metaRest(6, 2));
     expect(host.querySelector("h1")?.textContent).toBe("Lokalni mediji");
     expect(host.textContent).toContain("Drugi odlomak rada.");
   });
@@ -54,22 +55,46 @@ describe("OkvirShell", () => {
     const { m } = mount();
     act(() => button(t.paragraphMark).click());
     expect(JSON.parse(m.data.get(readingKey("rad-a", 3))!).at).toBe("p1");
-    expect(host.textContent).toContain(t.bookmarkResume);
+    act(() => button(t.bookmark).click());
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain(t.bookmarkContinue);
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain("Prvi odlomak rada.");
+    act(() => button(t.bookmarkRemove).click());
+    expect(JSON.parse(m.data.get(readingKey("rad-a", 3))!).at).toBeNull();
+  });
+
+  it("opens the bookmark dialog empty and closes it with Escape", () => {
+    mount();
+    act(() => button(t.bookmark).click());
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain(t.bookmarkNothing);
+    expect(host.querySelector('[role="dialog"]')?.textContent).toContain(t.bookmarkFine);
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("draws the timeline of sent versions in the rail, the last one opening O predaji", () => {
+    mount({ versions: [{ n: 1, at: "10. 11. 2026." }, { n: 2, at: "20. 11. 2026." }] });
+    const line = host.querySelector('[role="group"]')!;
+    expect(line.textContent).toContain("V1");
+    expect(line.textContent).toContain("V2");
+    act(() => (line.querySelectorAll("button")[1] as HTMLButtonElement).click());
+    expect(host.textContent).toContain(t.receiptHeading);
   });
 
   it("hands Usporedba and the other views to the existing review when no part fills them", () => {
     const { onOtherView } = mount();
     act(() => button(t.viewCompare).click());
     expect(onOtherView).toHaveBeenCalledWith("usporedba");
-    act(() => button(t.moreViews).click());
+    act(() => button(t.tools).click());
     act(() => button(t.moreReplay).click());
     expect(onOtherView).toHaveBeenCalledWith("reprodukcija");
+    act(() => button(t.download).click());
+    expect(onOtherView).toHaveBeenCalledWith("izvoz");
   });
 
   it("shows O predaji inside the shell and never the missing parts", () => {
     mount();
     act(() => button(t.viewReceipt).click());
-    expect(host.textContent).toContain(t.receiptTitle);
+    expect(host.textContent).toContain(t.receiptHeading);
     expect(host.textContent).toContain("Student A");
     expect(host.textContent).not.toContain(t.review);
   });
