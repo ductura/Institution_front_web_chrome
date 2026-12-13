@@ -10,6 +10,7 @@ import { StudentDenied } from "../read/denied";
 import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { useHost } from "../../context";
 import type { Base } from "../../../bases";
+import { useHomeClock } from "./clock";
 import { rowClock } from "./format";
 import { flatRows, rowRoute, type TaskRow } from "./model";
 import { homeText as t } from "./messages.hr";
@@ -143,10 +144,10 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
 /** Student: "Moj tjedan". The same read of the student's works as "Moji zadaci"; no call of its own. */
 export function WeekPage() {
   const { base } = useHost();
-  const [now, setNow] = useState<number | null>(null);
+  // Refreshed while the page stays open, so a passed deadline, "Danas" and "Ovaj tjedan" follow the clock.
+  const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => { setNow(Date.now()); }, []);
   useEffect(() => {
     let live = true;
     setRead(null);
