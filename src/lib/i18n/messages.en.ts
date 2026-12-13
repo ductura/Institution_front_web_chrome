@@ -343,6 +343,13 @@ const en = {
       forInstitutions: "For institutions",
       app: "App",
       signIn: "Sign in",
+      // DIZ-JAVNA-DORADE A: the menu of the narrow header (own block).
+      menuOpen: "Open menu",
+      menuClose: "Close menu",
+      quickNav: "Sections of the home page",
+      tryEditor: "Try the editor",
+      questions: "Common questions",
+      appearance: "Appearance",
     },
     hero: {
       title: "Work that shows how it was made.",

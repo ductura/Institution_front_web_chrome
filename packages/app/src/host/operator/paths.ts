@@ -10,6 +10,8 @@ export const INSTITUTION_BRANDING = "/ustanova/znak-ustanove";
 /** F4-PM2-R16 (E2): the operator's system state, the events of the system and the confirmation of the security key. */
 export const SYSTEM_HEALTH = "/operater/stanje-sustava";
 export const SYSTEM_EVENTS = "/operater/dogadaji";
+/** NF-O-DNEVNIK-WEB: the operator's log of the system's actions (ops.action-log.get), with filters by institution, action and period. */
+export const OPERATOR_LOG = "/operater/dnevnik-operatera";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
 /** WEB-OP-SESIJE-UZIVO: the live sessions, for the operator (every institution) and the faculty's administrator (their own). */
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
@@ -25,6 +27,8 @@ export const OPERATOR_SETTINGS = "/operater/postavke";
 export const OPERATOR_GUIDE = "/operater/upute";
 /** OPER-PREKIDAC: the one switch of the whole system (ops.app-state), for the operator alone. */
 export const APP_SWITCH = "/operater/prekidac-aplikacije";
+/** OPER-INFRA-DODJELA: the operator grants and revokes the permission "infrastruktura" (ops.infrastructure-permissions). */
+export const INFRASTRUCTURE_PERMISSION = "/operater/dopustenje-infrastruktura";
 
 /**
  * Old /operater addresses: the three faculty pages that moved to /ustanova, and the topology, now a section of
