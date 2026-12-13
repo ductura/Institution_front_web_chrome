@@ -15,7 +15,7 @@ describe("Provjera rows", () => {
   });
   it("builds the four rows with plain subtitles", () => {
     const rows = provjeraRows(doc, 0, { min: 10, max: 20 });
-    expect(rows.map((r) => r.id)).toEqual(["poglavlja", "opseg", "izvori", "praznine"]);
+    expect(rows.map((r) => r.id)).toEqual(["poglavlja", "opseg", "izvori", "praznine", "mentor", "oblik-stranice"]);
     expect(rows[0]!.ok).toBe(false);
     expect(rows[1]!.ok).toBe(false);
     expect(rows[3]!.ok).toBe(true);

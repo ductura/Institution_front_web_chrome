@@ -160,4 +160,10 @@ export const provjeraHr = {
   holes: "Mjesta za dopunu",
   holesNone: "Nema oznaka za dopunu.",
   holesSome: (n: number) => `${n} ${plural(n, "mjesto čeka", "mjesta čekaju", "mjesta čeka")} dopunu`,
+  mentor: "Mentor",
+  mentorText: "Teme i povratne informacije mentora.",
+  page: "Oblik stranice",
+  pageText: "Postavke izvoza prema profilu.",
+  note: "Orijentacijska provjera. Bez ocjene sadržaja ili autorstva.",
+  rehearsal: "Proba predaje",
 } as const;

@@ -14,8 +14,15 @@ import styles from "./ProvjeraHome.module.css";
 import { useSettledValue } from "./use-settled-value";
 
 export type ProvjeraTarget = "nacrt" | "provjere" | "navodi";
+/**
+ * Rows that leave the Pregled group: "work" is the Mentor group, "rehearsal" the submission rehearsal, "pageFormat" the
+ * page format dialog. PregledGroup wires the first two (requestPanel, requestRevisionAction). The page format dialog is
+ * local state of StudentToolbar and has no shared opener yet (a `requestDialog("pageFormat")` in
+ * components/editor/commands/dialog-request.ts would be it), so that row is drawn but does nothing until it is wired in stud/zajedno.
+ */
+export type ProvjeraGroup = "work" | "rehearsal" | "pageFormat";
 type State = true | false | null;
-type Row = { id: string; title: string; text: string; ok: State; open: ProvjeraTarget };
+type Row = { id: string; title: string; text: string; ok: State; open: ProvjeraTarget | ProvjeraGroup };
 type Range = { readonly min: number | null; readonly max: number | null } | null;
 
 /** Chapters with no text of their own (a heading straight followed by another heading, or by the end). */
@@ -49,6 +56,8 @@ export function provjeraRows(doc: ReviewDoc, holes: number, wordRange: Range): R
     { id: "praznine", title: p.holes, open: "provjere",
       ok: holes === 0,
       text: holes === 0 ? p.holesNone : p.holesSome(holes) },
+    { id: "mentor", title: p.mentor, open: "work", ok: null, text: p.mentorText },
+    { id: "oblik-stranice", title: p.page, open: "pageFormat", ok: null, text: p.pageText },
   ];
 }
 
@@ -66,7 +75,13 @@ const Mark = ({ ok }: { ok: State }) => (
   </svg>
 );
 
-export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void }) {
+const Clipboard = () => (
+  <svg aria-hidden="true" className={styles.state} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <rect width="8" height="4" x="8" y="2" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" />
+  </svg>
+);
+
+export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void }) {
   const settled = useSettledValue(doc, restMs);
   const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
   const rows = useMemo(() => provjeraRows(settled, holes, wordRange), [settled, holes, wordRange]);
@@ -78,7 +93,7 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen }: { doc: R
       <ul className={styles.list}>
         {rows.map((row) => (
           <li key={row.id}>
-            <button type="button" data-bare="" data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)} className={styles.row} onClick={() => onOpen(row.open)}>
+            <button type="button" data-bare="" data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)} className={styles.row} onClick={() => (row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))}>
               <Mark ok={row.ok} />
               <span className={styles.text}><b>{row.title}</b><small>{row.text}</small></span>
               <Chevron />
@@ -86,6 +101,12 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen }: { doc: R
           </li>
         ))}
       </ul>
+      <p className={styles.note}>{p.note}</p>
+      <button type="button" data-bare="" data-provjera-row="rehearsal" className={styles.row} onClick={() => onOpenGroup?.("rehearsal")}>
+        <Clipboard />
+        <span className={styles.text}><b>{p.rehearsal}</b></span>
+        <Chevron />
+      </button>
     </div>
   );
 }
