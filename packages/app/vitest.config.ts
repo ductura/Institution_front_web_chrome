@@ -48,12 +48,12 @@ const forksOnly = [
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/work/review/export.dom.test.ts",
-  // These pass in a VM context on Node 26 but not on Node 22 (CI): they load
-  // the spell checker, whose hunspell-asm requires nanoid through the CommonJS
-  // shim packages/id-compat, and nanoid 6 is ES-only. In a VM context on
-  // Node 22 that fails with "SyntaxError: Cannot use import statement outside
-  // a module" at id-compat/index.js. A new test that imports the student
-  // editor page, its toolbar or spelling and fails like that belongs here.
+  // These passed in a VM context on Node 26 but not on Node 22 (CI): they load
+  // the spell checker, which used hunspell-asm with nanoid through the CommonJS
+  // shim packages/id-compat ("SyntaxError: Cannot use import statement outside
+  // a module" at id-compat/index.js). LEKTA-PRAVOPIS-PREBACI replaced it with
+  // the pure JS checker and removed the shim; the list is kept as it was and
+  // is to be shortened in its own change, once each test is shown to pass.
   "src/host/editor/footnote/sheet-schema.test.ts",
   "src/host/editor/page-format/page-format-mount.test.ts",
   "src/host/editor/reading-settings/reading-settings-mount.test.ts",

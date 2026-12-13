@@ -66,9 +66,9 @@ describe("useShownRevision", () => {
     expect(seen.at(-1)).toBe(2);
     await rerender({ hash: "b", submitted: false, alive: true });
     expect(seen.at(-1)).toBe(3);
-    // A failed read keeps the last revision of the live text.
+    // New text whose read failed has no revision: the one read for the text "b" is not its own.
     await rerender({ hash: "c", submitted: false, alive: true });
-    expect(seen.at(-1)).toBe(3);
+    expect(seen.at(-1)).toBeNull();
     // The submitted text starts unknown, never with the live revision.
     const before = seen.length;
     await rerender({ hash: "c", submitted: true, alive: true });

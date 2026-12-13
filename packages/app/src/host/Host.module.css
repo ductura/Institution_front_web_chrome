@@ -1,0 +1,14 @@
+/* TEMA-1: the frame switch of a public page without its own header, in the top right corner. */
+.themeCorner {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 4;
+}
+
+@media (max-width: 640px) {
+  .themeCorner {
+    top: 12px;
+    right: 12px;
+  }
+}

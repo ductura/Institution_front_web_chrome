@@ -4,14 +4,15 @@
 // the text of one of them only for reading, and one comparison of the sent versions only (decision
 // 2160, through the shared VersionComparison). Restoring a version is a separate step (P-15).
 import { useEffect, useState } from "react";
-import { Button, Dialog, DiffView, Notice, TextField } from "@ductura/ui";
+import { Button, Checkbox, Dialog, DiffView, Notice, TextField } from "@ductura/ui";
 
 import { postTimeMachineCheckpoint, type CheckpointResult } from "../../../../../../src/client/time-machine.ts";
 import { VersionComparison } from "../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
+import { comparisonHr } from "../../../../../../src/components/editor/diff/messages.hr.ts";
 import { workHistoryHr as t } from "./messages.hr";
-import { compareWithCurrent, type CurrentComparison } from "./compare-current";
+import { compareWithCurrent, onlyChangedParts, type CurrentComparison } from "./compare-current";
 import { historyRows, type HistoryRow } from "./work-history";
 import styles from "./WorkHistory.module.css";
 
@@ -183,6 +184,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
 
 function CurrentComparisonView({ compared }: { compared: Compared }) {
   const { result } = compared;
+  const [onlyChanged, setOnlyChanged] = useState(false);
   if (result === "loading") return <p role="status">{t.compareCurrentLoading}</p>;
   if (result === "signedOut") return <p role="alert">{t.signedOut}</p>;
   if (result === "failed") return <p role="alert">{t.compareCurrentFailed}</p>;
@@ -190,7 +192,12 @@ function CurrentComparisonView({ compared }: { compared: Compared }) {
   return (
     <article aria-label={t.compareCurrentTitle(compared.row.name)} data-current-comparison={compared.row.revision}>
       <Notice>{compared.row.day}</Notice>
-      {result.changed ? <DiffView parts={result.parts} /> : <p role="status">{t.compareCurrentNoChanges}</p>}
+      {result.changed ? (
+        <>
+          <Checkbox label={comparisonHr.onlyChanges} checked={onlyChanged} onChange={(e) => setOnlyChanged(e.currentTarget.checked)} />
+          <DiffView parts={onlyChangedParts(result, onlyChanged)} />
+        </>
+      ) : <p role="status">{t.compareCurrentNoChanges}</p>}
     </article>
   );
 }
