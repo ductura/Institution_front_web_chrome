@@ -165,4 +165,37 @@ describe("StageVersions", () => {
       { kind: "paragraph", change: "unchanged", text: "a" }, { kind: "paragraph", change: "added", text: "b" },
     ] } as never)).toEqual([{ kind: "same", text: "a" }, { kind: "added", text: "\n\nb" }]);
   });
+
+  it("the switch 'Samo promijenjeno' hides unchanged paragraphs behind a count and keeps removed and added apart", async () => {
+    const call = server([version(V2, "2026-12-08T10:15:00.000Z"), version(V1, "2026-12-07T09:00:00.000Z")]);
+    const host = await mount(call, false);
+    await act(async () => { button("Usporedi")!.click(); });
+    await settle();
+    const box = () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    expect(box().checked).toBe(false);
+    expect(host.textContent).toContain("Isti odlomak.");
+    expect(host.textContent).not.toContain("nepromijenjeni odlomak");
+    await act(async () => { box().click(); });
+    expect(host.textContent).not.toContain("Isti odlomak.");
+    expect(host.textContent).toContain("1 nepromijenjeni odlomak");
+    expect(host.querySelector("del")?.textContent).toContain("Stari odlomak.");
+    expect(host.querySelector("ins")?.textContent).toContain("Novi odlomak.");
+    await act(async () => { box().click(); });
+    expect(host.textContent).toContain("Isti odlomak.");
+    await clean(host);
+  });
+
+  it("without the switch the parts are exactly as before; with it runs of unchanged blocks collapse", () => {
+    const blocks = [
+      { kind: "paragraph", change: "unchanged", text: "a" }, { kind: "paragraph", change: "unchanged", text: "b" },
+      { kind: "paragraph", change: "removed", text: "č" }, { kind: "paragraph", change: "unchanged", text: "d" },
+      { kind: "paragraph", change: "added", text: "š" },
+    ];
+    const comparison = { from: V1, to: V2, blocks } as never;
+    expect(comparisonParts(comparison, false)).toEqual(comparisonParts(comparison));
+    expect(comparisonParts(comparison, true)).toEqual([
+      { kind: "same", text: "2 nepromijenjena odlomka" }, { kind: "removed", text: "\n\nč" },
+      { kind: "same", text: "\n\n1 nepromijenjeni odlomak" }, { kind: "added", text: "\n\nš" },
+    ]);
+  });
 });

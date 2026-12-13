@@ -3,16 +3,23 @@
 import { coursesText } from "../courses/messages.hr";
 
 export const homeText = {
-  heading: "Vaš studentski",
-  headingEm: "prostor",
+  // DIZ-ZADACI-SREDINA (Daniel 13. 12., DAN-1623): one title with today's date under it.
+  heading: "Moji zadaci",
   lede: "Zadaci na kolegijima.",
+  nextHeading: "Sljedeći rok",
+  // DIZ-ZADACI-SREDINA (DAN-1623): the state in the tag of the next deadline, short.
+  leadState: { rad: "U izradi", zadatak: "Nije započet", obavijest: "Obavijest", unknown: "Stanje nepoznato" },
+  resume: "Nastavi",
+  receipt: "Potvrda",
   continueHeading: "Nastavak rada",
   continueMeta: "Rad je započet, nije predan",
   notStarted: "Rad još nije započet",
+  // DIZ-ZADACI-STATUS: the work-state read did not answer, so the row says so instead of guessing.
+  stateUnknown: "Stanje rada trenutno nije poznato",
   openWork: "Otvori rad",
   openTask: "Otvori zadatak",
-  readNotice: "Pročitaj upute",
-  tasksHeading: "Moji zadaci",
+  readNotice: "Pročitaj obavijest",
+  tasksHeading: "Popis zadataka",
   orderLabel: "Poredak",
   orders: { rok: "Po roku", kolegij: "Po kolegiju" },
   sections: { prosao: "Rok prošao", uskoro: "Uskoro", kasnije: "Kasnije", predano: "Predano" },
@@ -23,7 +30,7 @@ export const homeText = {
     taskForms: ["zadatak", "zadatka", "zadataka"] as readonly [string, string, string],
     filterLabel: "Prikaz zadataka",
     filterAll: "Sve",
-    filterWeek: "Ovaj tjedan",
+    filterWeek: "Idućih 7 dana",
     filterLate: "Rok prošao",
     filterSubmitted: "Predano",
     empty: "Nema zadataka za ovaj prikaz.",
@@ -35,6 +42,8 @@ export const homeText = {
     summaryNone: "Ovaj tjedan nemate rokova.",
     summaryNext: "Sljedeći rok je {when}.",
     summaryLate: "Za {n} rok je već prošao.",
+    // DIZ-ZADACI-STATUS: above the list while the work states are not known.
+    unknownNotice: "Stanje radova trenutno nije učitano. Rokovi su točni, a predane i zakašnjele radove prikazat ćemo kad se stanje učita.",
     // Daniel 4. 12. (5): everything handed in, the tick drawn once.
     allDone: "Sve je predano.",
     // Daniel 5. 12.: a guide that lights the places of the rail, opened only on the first visit.
@@ -102,8 +111,34 @@ export const homeText = {
   // Daniel 6. 12.: the deadline as a calendar leaf on the card, the day over the short month.
   monthsShort: ["sij", "velj", "ožu", "tra", "svi", "lip", "srp", "kol", "ruj", "lis", "stu", "pro"] as readonly string[],
   // Daniel 4. 12. (9): the card opens in place on the task's instructions, read once when first opened.
-  details: "Upute",
-  detailsFor: "Upute zadatka: {title}",
+  details: "Upute i plan",
+  detailsFor: "Upute i plan zadatka: {title}",
+  // FUN-MOJ-PLAN: the student's own steps for a task, kept in this browser only.
+  plan: {
+    heading: "Moj plan",
+    note: "Koraci su samo Vaši i spremaju se u ovom pregledniku.",
+    listLabel: "Koraci plana",
+    inputLabel: "Novi korak",
+    inputPlaceholder: "Što je sljedeće?",
+    add: "Dodaj korak",
+    remove: "Ukloni korak: {text}",
+    empty: "Još nema koraka.",
+    full: "Plan ima najviše 20 koraka.",
+    progress: "{done} od {total} koraka",
+    // Daniel 13. 12.: a plan of one step says so, not "0 od 1 koraka".
+    progressOne: "Jedan korak",
+    openPlan: "Moj plan: {progress}",
+    next: "Sljedeći korak: {text}",
+    markDone: "Označi kao dovršeno",
+    markDoneFor: "Označi kao dovršeno: {text}",
+    undo: "Poništi",
+    undoFor: "Poništi: {text}",
+    undone: "Korak je označen kao dovršen: {text}",
+    allDone: "Koraci su dovršeni. Rad još čeka predaju.",
+    allDoneOnly: "Koraci su dovršeni.",
+    addSteps: "Dodaj korake",
+    addStepsFor: "Dodaj korake u plan: {title}",
+  },
   detailsLoading: "Učitavanje uputa",
   detailsNone: "Nastavnik nije upisao upute.",
   detailsUnavailable: "Upute trenutačno nisu dostupne.",

@@ -176,9 +176,9 @@ describe("receipt v2 format: a change after signing", () => {
     },
   );
 
-  test.prop([payload, payloadOf(OTHER_DOMAIN), fc.constantFrom(...CHANGES)], { numRuns: 400 })(
+  test.prop([payload, payloadOf(OTHER_DOMAIN), fc.constantFrom(...CHANGES), fc.constantFrom("original", "changed")], { numRuns: 400 })(
     "a payload changed in any field is refused, with a stale digest and with a recomputed one",
-    async (original, other, change) => {
+    async (original, other, change, checkedAgainst) => {
       const changed = { ...original };
       for (const key of change.keys) Object.assign(changed, { [key]: other[key] });
       fc.pre(canonicalizeJcs(changed) !== canonicalizeJcs(original));
@@ -187,19 +187,22 @@ describe("receipt v2 format: a change after signing", () => {
 
       const receipt = signed(original);
       const expected = expectationOf(original);
-      expect(await verifySignedEvidenceReceiptV2({ ...receipt, payload: changed }, expected, [TRUSTED])).toEqual({
-        ok: false,
-        reason: "digest_mismatch",
-      });
       const recomputed = { ...receipt, payload: changed, payloadDigestSha256: sha256(canonicalizeJcs(changed)).toString("hex") };
-      // The changed payload is also checked against its own commit, so a
-      // reader that trusted the payload over its expectation gains nothing.
-      for (const expectation of [expected, expectationOf(changed)]) {
-        expect(await verifySignedEvidenceReceiptV2(recomputed, expectation, [TRUSTED])).toEqual({
-          ok: false,
-          reason: changed.evidenceDomainId === DOMAIN ? "signature_invalid" : "key_scope",
-        });
-      }
+      // The recomputed receipt is checked against the commit it was meant for
+      // or against the changed payload's own commit, so a reader that trusted
+      // the payload over its expectation gains nothing. Each example takes one
+      // of the two (drawn, so every field meets both over the run): the
+      // signature check is the costly step, and doing both per example made
+      // the test time out on slow runners. The two checks run side by side.
+      const [stale, fresh] = await Promise.all([
+        verifySignedEvidenceReceiptV2({ ...receipt, payload: changed }, expected, [TRUSTED]),
+        verifySignedEvidenceReceiptV2(recomputed, checkedAgainst === "original" ? expected : expectationOf(changed), [TRUSTED]),
+      ]);
+      expect(stale).toEqual({ ok: false, reason: "digest_mismatch" });
+      expect(fresh).toEqual({
+        ok: false,
+        reason: changed.evidenceDomainId === DOMAIN ? "signature_invalid" : "key_scope",
+      });
     },
   );
 

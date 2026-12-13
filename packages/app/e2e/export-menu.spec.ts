@@ -48,6 +48,18 @@ async function openExportMenu(page: Page) {
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
 }
 
+// ED-TRAKA-GORE: from the keyboard too, Izvezi on the bar or, folded, through Više: focus, Enter, the item, Enter.
+async function openExportMenuByKeyboard(page: Page) {
+  if (await exportMenu(page).isVisible()) {
+    await exportMenu(page).focus();
+    return page.keyboard.press("Enter");
+  }
+  await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).focus();
+  await page.keyboard.press("Enter");
+}
+
 async function choose(page: Page, name: string) {
   await openExportMenu(page);
   await item(page, name).click();
@@ -58,7 +70,7 @@ test.describe("ED-06 Izvezi", () => {
 
   test("Izvezi offers Pregled ispisa before the copy", async ({ page }) => {
     await openEditor(page);
-    await exportMenu(page).click();
+    await openExportMenu(page);
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
     expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (.tex)"]);
@@ -110,8 +122,7 @@ test.describe("ED-06 Izvezi", () => {
 
   test("the menu works from the keyboard", async ({ page }) => {
     await openEditor(page);
-    await exportMenu(page).focus();
-    await page.keyboard.press("Enter");
+    await openExportMenuByKeyboard(page);
     await expect(item(page, "Word (.docx)")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(item(page, "Pregled ispisa")).toBeFocused();

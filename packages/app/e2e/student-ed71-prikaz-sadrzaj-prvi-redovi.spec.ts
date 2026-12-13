@@ -3,6 +3,7 @@
 // Invented assignment, invented server.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 
 const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e71";
@@ -36,10 +37,10 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   // On until the person turns it off (the prototype's `S.toc: true`, app.js).
   const box = page.getByRole("navigation", { name: "Sadržaj na listu" });
   await expect(box).toBeVisible();
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "✓ Sadržaj na listu" }).click();
   await expect(box).toHaveCount(0);
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();
   await expect(box).toBeVisible();
   await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
@@ -50,11 +51,11 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   const results = await new AxeBuilder({ page }).include('[data-sheet-toc]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations).toEqual([]);
 
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "✓ Sadržaj na listu" }).click();
   await expect(box).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Prvi redovi" }).click();
   await expect(page.getByRole("button", { name: "Nacrt", pressed: true })).toBeVisible();
   expect(sent.filter((path) => !path.includes("/evidence/"))).toEqual([]);

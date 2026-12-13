@@ -199,6 +199,26 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
+    // STUD-0 (Daniel 13. 12.): the tools have their own row above the sheet, so they fold only on a narrow window; at
+    // 520 px Popis and Blok-citat are in Više. From there they still change the text, and a tool that is on comes back
+    // to the bar, where it shows it and turns off.
+    await page.setViewportSize({ width: 520, height: 900 });
+    const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
+    for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
+      const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });
+      await selectParagraph(page, text);
+      await expect(tool(page, name)).toBeHidden();
+      await more.click();
+      await page.getByRole('menu', { name: 'Više', exact: true }).getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+      await expect(block).toHaveCount(1);
+      await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'true');
+      await selectParagraph(page, text);
+      await tool(page, name).click();
+      await expect(block).toHaveCount(0);
+    }
+
+    // On a wide window they are on the bar, where each shows whether it is on.
+    await page.setViewportSize({ width: 1920, height: 1000 });
     for (const name of ['Popis', 'Blok-citat']) {
       await selectParagraph(page, text);
       const before = await editor.innerHTML();
