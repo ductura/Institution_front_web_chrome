@@ -229,11 +229,15 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       const form = panel.getByRole('form', { name: commentText.newTitle, exact: true });
       await expect(form).toBeVisible();
       await form.getByRole('textbox', { name: commentText.suggestion.label }).fill(proposal);
-      await form.getByRole('button', { name: commentText.newSubmit, exact: true }).click();
-      // A work is final once submitted (the message of the conflict says so): the answer is either the proposal in
-      // a thread or the conflict text, never silence and never an empty form.
-      const thread = panel.getByRole('article').filter({ hasText: proposal });
-      await expect(thread.or(panel.getByText(commentText.suggestion.errors.conflict, { exact: true })).first()).toBeVisible({ timeout: 30_000 });
+      // The answer of the server is what is asserted: the proposal is stored (200, and it is in a thread) or refused
+      // with a documented client error because the work is submitted; a 5xx or no request at all fails the step.
+      const [answer] = await Promise.all([
+        teacherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/comments/create`
+          && response.request().method() === 'POST' && response.request().postDataJSON()?.suggestion === proposal, { timeout: 30_000 }),
+        form.getByRole('button', { name: commentText.newSubmit, exact: true }).click(),
+      ]);
+      expect([200, 403, 409, 422], `Prijedlog izmjene: HTTP ${answer.status()}`).toContain(answer.status());
+      if (answer.status() === 200) await expect(panel.getByRole('article').filter({ hasText: proposal })).toBeVisible();
     });
 
     await test.step('Usporedba verzija: stranica se otvara, a uz jednu poslanu verziju kaže da usporedbe još nema', async () => {
