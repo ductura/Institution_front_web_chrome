@@ -107,9 +107,11 @@ export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanSta
 }
 
 /** In the instructions panel: the checklist of the student's steps, a field to add one and a button to remove each. */
-export function PlanSection({ plan, taskId }: { plan: PlanState; taskId: string }) {
+export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; taskId: string; focusKey?: number }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  // Each request from the card's plan line moves the focus to the field; opening from "Upute i plan" does not.
+  useEffect(() => { if (focusKey > 0) input.current?.focus(); }, [focusKey]);
   const full = plan.steps.length >= MAX_STEPS;
   const submit = (event: FormEvent) => {
     event.preventDefault();

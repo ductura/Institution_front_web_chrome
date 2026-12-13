@@ -66,6 +66,11 @@ describe("Moj plan on the next-deadline card", () => {
     expect(button(host, "Dodaj korake")).toBeDefined();
     expect(host.textContent).not.toContain("od 0 koraka");
   });
+  it("opens the panel with the focus in the new-step field", async () => {
+    const host = await mount(row("zadatak"));
+    await click(button(host, "Dodaj korake"));
+    expect(document.activeElement).toBe(host.querySelector('input[type="text"]'));
+  });
   it("shows nothing of the plan on a submitted work or a notice", async () => {
     seed([{ id: "s1", text: "Korak", done: false }]);
     for (const kind of ["predano", "obavijest"] as const) {

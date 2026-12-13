@@ -78,7 +78,7 @@ function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefine
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, assignmentId, dueAt, plan }: { id: string; assignmentId: string; dueAt: string | null; plan: PlanState | null }) {
+function DetailsPanel({ id, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
   const details = useDetails(assignmentId, true);
   return (
     <div className={styles.details} id={id} role="region" aria-live="polite" aria-busy={details.kind === "loading"}>
@@ -89,7 +89,7 @@ function DetailsPanel({ id, assignmentId, dueAt, plan }: { id: string; assignmen
           {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
         </>}
       {/* FUN-MOJ-PLAN: the student's own steps, for a task still open. */}
-      {plan === null ? null : <PlanSection plan={plan} taskId={assignmentId} />}
+      {plan === null ? null : <PlanSection plan={plan} taskId={assignmentId} focusKey={focusPlan} />}
       {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open. */}
       {dueAt === null ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={dueAt} />}
     </div>
@@ -128,6 +128,8 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const Item = lead ? "section" : "li";
   // A notice is read on its own page first, so only the other rows open in place.
   const [open, setOpen] = useState(false);
+  // Opening the panel from the card's plan line puts the focus in the field for a new step.
+  const [focusPlan, setFocusPlan] = useState(0);
   const panelId = `po-upute-${row.id}`;
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
@@ -146,7 +148,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         ) : null}
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
         {/* FUN-MOJ-PLAN: the next of the student's own steps on the card of the next deadline; never on a submitted work or a notice. */}
-        {lead && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} onOpen={() => setOpen(true)} /> : null}
+        {lead && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}
@@ -191,7 +193,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} /> : null}
+      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }

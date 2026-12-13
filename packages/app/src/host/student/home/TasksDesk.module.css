@@ -243,7 +243,8 @@
   --cta: #e3c285;
   --cta-ink: #24211a;
   position: relative;
-  overflow: hidden;
+  /* clip, not hidden: the moving sheen is wider than the card, and a hidden box still scrolls sideways when focus moves inside it. */
+  overflow: clip;
   grid-template-columns: minmax(0, 1fr) 220px;
   grid-template-areas: "body clock" "actions clock" "details details";
   gap: 14px 20px;
