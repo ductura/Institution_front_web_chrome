@@ -132,7 +132,12 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
         <a className={heading.back} href={writeHref}><span aria-hidden="true">←</span>{t.back}</a>
         <h1>{rows?.title ?? t.title}</h1>
         <span className={heading.view}>{t.title}</span>
-      </header><StudentTimeline documentId={reader.documentId} summary={summary} replayHref={replayHref} /></>} workspace={{ header: topBar, details: facts }}
+      </header><StudentTimeline documentId={reader.documentId} summary={summary} replayHref={replayHref} /></>} workspace={{ header: topBar, details: facts, rail: {
+        heading: rows?.title ?? t.title, sub: rows?.course, panelLabel: t.panelWork,
+        rows: [{ key: "origin", label: t.origin, href: appHref(base, `/student/radni-prostor/${id}/podrijetlo-teksta`) },
+          { key: "replay", label: t.replay, href: replayHref }],
+        foot: { key: "back", label: t.back, href: writeHref },
+      } }}
       renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks} />} />;
   }
   const retry = <SheetRetry label={t.retry} onRetry={() => setAttempt((n) => n + 1)} />;

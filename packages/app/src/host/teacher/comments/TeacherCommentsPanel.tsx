@@ -23,7 +23,8 @@ import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
-import { entryWho, revisionLabel, threadTitle } from "./model";
+import { entryWho, revisionLabel } from "./model";
+import TeacherCommentCard from "./TeacherCommentCard";
 
 /** A bank text to put into the comment being written; `n` grows with every insertion, so the same text can be inserted twice. */
 export type BankInsertion = { readonly n: number; readonly text: string };
@@ -33,16 +34,23 @@ const COMMENT_LIMIT = 2000;
 const c = messagesHr.comments;
 const tt = messagesHr.teacherComments;
 
-function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate, picked, onPick, chapter = null }: {
+  /** The chapter the comment lies under, for the card header. */
+  chapter?: string | null;
+  /** The thread the teacher chose (card focus or quote); `onPick` chooses this one. */
+  picked: string | null; onPick: (id: string) => void;
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
   const { thread, range, pending } = placed;
-  const revision = revisionLabel(thread.revision);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [replying, setReplying] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
+  const selectedHere = picked === thread.id || (selected !== null && thread.anchor !== null
+    && selected.nodeId === thread.anchor.nodeId && selected.quote === thread.anchor.quote
+    && selected.startHint === thread.anchor.startHint);
 
   // The toast is shown only once the server has confirmed (WEB-2164).
   const act = async (run: () => Promise<ReplyOutcome>, toast: boolean) => {
@@ -52,6 +60,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     setBusy(false);
     if (outcome !== "ok") return setError(outcome);
     setDraft("");
+    setReplying(false);
     setError(null);
     if (toast) onToast(t.added);
     onChanged();
@@ -60,53 +69,17 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     if (draft.trim() !== "") void act(() => replyComment(thread.id, draft, current), true);
   };
 
+  const resolved = thread.state === "resolved";
   return (
-    <article className={styles.thread} aria-label={c.number.replace("{n}", String(thread.number))}>
-      <header className={styles.threadHead}>
-        <b>{threadTitle(thread.anchor?.quote ?? null)}</b>
-        {revision === null ? null : <span>{revision}</span>}
-        <span>{c.state[thread.state]}</span>
-      </header>
-      {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
-      {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
-      {thread.anchor !== null && !pending && !range && (
-        <EarlierPlace documentId={documentId} anchor={thread.anchor} revision={thread.revision}
-          selected={selected} locate={locate} onShow={onShow} />
-      )}
-      {thread.comments.slice(0, 1).map((entry) => (
-        <p key={entry.id} className={styles.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
-          {entry.body}
-        </p>
-      ))}
-      {/* ED-D-PRIJEDLOG (prototype app.js): the proposed text after the comment, before the replies; the student decides. */}
-      {thread.suggestion && thread.anchor && (
-        <div className={styles.sugg} data-suggestion={thread.suggestion.state}>
-          <del>{thread.anchor.quote}</del> → <ins>{thread.suggestion.text}</ins>
-          {thread.suggestion.state !== "pending" && (
-            <div className={`${styles.muted} ${styles.suggNote}`}>
-              {thread.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}
-            </div>
-          )}
-        </div>
-      )}
-      {thread.comments.slice(1).map((entry) => (
-        <p key={entry.id} className={styles.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
-          {entry.body}
-        </p>
-      ))}
-      <div className={styles.actions}>
-        {range && <Button tone="quiet" onClick={() => onShow(range)}>{c.showInText}</Button>}
-        {!readOnly && (thread.state === "resolved" ? (
-          <Button tone="quiet" busy={busy}
-            onClick={() => void act(() => changeThreadState(thread.id, "reopen", current), false)}>{t.reopen}</Button>
-        ) : (
-          <Button tone="quiet" busy={busy}
-            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>{t.resolve}</Button>
-        ))}
-      </div>
-      {!readOnly && thread.state !== "resolved" && (
+    <TeacherCommentCard
+      label={c.number.replace("{n}", String(thread.number))} number={thread.number} kind={thread.kind} chapter={chapter}
+      selected={selectedHere} resolved={resolved} onSelect={() => onPick(thread.id)}
+      quote={thread.anchor?.quote ?? null} onQuote={range ? () => onShow(range) : null} quoteLabel={c.showInText}
+      readOnly={readOnly} replying={replying} busy={busy}
+      onReply={() => setReplying((open) => !open)}
+      onResolve={() => void act(() => changeThreadState(thread.id, resolved ? "reopen" : "resolve", current), false)}
+      error={error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
+      form={(
         <form className={styles.form} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
           <TextArea rows={2} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
             value={draft} onChange={(event) => setDraft(limitBody(event.target.value))}
@@ -121,8 +94,33 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
           <Button type="submit" busy={busy} disabled={draft.trim() === ""}>{busy ? t.replying : t.reply}</Button>
         </form>
       )}
-      {error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
-    </article>
+    >
+      {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
+      {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
+      {thread.anchor !== null && !pending && !range && (
+        <EarlierPlace documentId={documentId} anchor={thread.anchor} revision={thread.revision}
+          selected={selected} locate={locate} onShow={onShow} />
+      )}
+      {thread.comments.slice(0, 1).map((entry) => (
+        <p key={entry.id} className={styles.reply}>{entry.body}</p>
+      ))}
+      {/* ED-D-PRIJEDLOG (prototype app.js): the proposed text after the comment, before the replies; the student decides. */}
+      {thread.suggestion && thread.anchor && (
+        <div className={styles.sugg} data-suggestion={thread.suggestion.state}>
+          <del>{thread.anchor.quote}</del> → <ins>{thread.suggestion.text}</ins>
+          {thread.suggestion.state !== "pending" && (
+            <div className={`${styles.muted} ${styles.suggNote}`}>
+              {thread.suggestion.state === "accepted" ? t.suggestion.accepted : t.suggestion.rejected}
+            </div>
+          )}
+        </div>
+      )}
+      {thread.comments.slice(1).map((entry) => (
+        <p key={entry.id} className={styles.reply} title={entryWho(entry)}>
+          {entry.body}
+        </p>
+      ))}
+    </TeacherCommentCard>
   );
 }
 
@@ -269,8 +267,14 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
+  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, filter = "all", bare = false, chapterOf, onReload, onDraftDone, onShow,
 }: {
+  /** NAST-1: the panel inside the mentor frame has no title, no note, no hint and no "Uz tekst" switch of its own (the frame has the filters). */
+  bare?: boolean;
+  /** NAST-1: the title of the chapter a block lies under; the card header shows it after the kind. Absent: no chapter. */
+  chapterOf?: (nodeId: string | null) => string | null;
+  /** NAST-1: the list shows the open threads, the resolved ones or all (the package's filters); all when absent. */
+  filter?: "all" | "open" | "resolved";
   documentId: string;
   outcome: ListOutcome | null;
   placed: PlacedThread[];
@@ -293,6 +297,7 @@ export default function TeacherCommentsPanel({
   onShow: (range: TextRange) => void;
 }) {
   const [toast, setToast] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
   const [along, setAlong] = useState(false);
   const wide = useNarrow(ALONG_WIDE);
   // Only a text drawn with paragraph ids can be followed; another view of the text has no switch.
@@ -303,7 +308,8 @@ export default function TeacherCommentsPanel({
   useScreenTick(alongOn);
   const root = alongOn ? shownText : null;
   const elements = root ? elementsById(root) : null;
-  const listed = root && elements ? alongText(placed, (id) => bandIn(elements, id), viewOf(root)) : placed;
+  const kept = filter === "all" ? placed : placed.filter((p) => (filter === "resolved") === (p.thread.state === "resolved"));
+  const listed = root && elements ? alongText(kept, (id) => bandIn(elements, id), viewOf(root)) : kept;
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), COMMENT_TOAST_MS);
@@ -314,29 +320,30 @@ export default function TeacherCommentsPanel({
   if (outcome === null) list = <p className={styles.muted}>{c.loading}</p>;
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
   else if (outcome.kind !== "ok") list = <p className={styles.muted} role="status">{c[outcome.kind]}</p>;
-  else if (placed.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
+  else if (kept.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
   else list = <>
     {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
     {listed.map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
-        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />
+        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate}
+        picked={picked} onPick={setPicked} chapter={chapterOf?.(p.thread.anchor?.nodeId ?? null) ?? null} />
     ))}
-    {root && listed.length < placed.length && (
-      <p className={styles.muted}>{t.along.rest.replace("{n}", String(placed.length - listed.length))}</p>
+    {root && listed.length < kept.length && (
+      <p className={styles.muted}>{t.along.rest.replace("{n}", String(kept.length - listed.length))}</p>
     )}
   </>;
 
   const titleId = useId();
   return (
-    <section className={styles.comments} aria-labelledby={titleId}>
-      <h2 id={titleId}>{t.title}</h2>
-      <p className={styles.muted}>{t.note}</p>
+    <section className={styles.comments} aria-labelledby={bare ? undefined : titleId} aria-label={bare ? t.title : undefined}>
+      {!bare && <h2 id={titleId}>{t.title}</h2>}
+      {!bare && <p className={styles.muted}>{t.note}</p>}
       {!readOnly && outcome?.kind === "ok" && (draft ? (
         <NewComment key={documentId}
           documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
           onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
-      ) : <p className={styles.muted}>{t.hint}</p>)}
-      {canAlong && (
+      ) : bare ? null : <p className={styles.muted}>{t.hint}</p>)}
+      {canAlong && !bare && (
         <div className={styles.actions} data-along>
           {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
           <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}

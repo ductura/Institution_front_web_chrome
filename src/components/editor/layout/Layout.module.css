@@ -146,6 +146,10 @@
   .panel { display: none; }
 }
 
+/* EditorShell `breakpoints` (the teacher's live view): JS decides when rail and panel are drawers; the default media rules above must not hide them earlier. */
+.customBp .rail { display: block; }
+.customBp .panel { display: flex; width: var(--panel-w, 300px); }
+
 @media (max-width: 640px) {
   .onlyNarrow, .onlyMid { width: 44px; height: 44px; }
   :global(:root[data-editor-look]) .top.top.top > :is(button[data-shell-icon="rail"], .onlyNarrow, button:last-of-type:not([data-shell-icon])) { inline-size: 44px; block-size: 44px; }

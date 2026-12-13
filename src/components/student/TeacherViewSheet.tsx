@@ -22,6 +22,7 @@ import { useComments } from "@/components/teacher/TeacherComments";
 import { editorPanelLayoutsHr, messagesHr as t } from "@/lib/i18n/messages.hr";
 import { deriveChapters } from "../../../packages/editor-core/src/document/document/chapters";
 
+import { TeacherViewPanelHead, TeacherViewRail, type RailRow } from "./TeacherViewRail";
 import styles from "./TeacherViewSheet.module.css";
 
 export default function TeacherViewSheet({ documentId, session, heading, renderV4, renderText, workspace }: {
@@ -32,7 +33,7 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
   heading: ReactNode;
   renderV4?: LiveTextProps["renderV4"];
   renderText?: LiveTextProps["renderText"];
-  workspace?: { header: ReactNode; details: ReactNode };
+  workspace?: { header: ReactNode; details: ReactNode; rail?: { heading: string; sub?: string; rows: readonly RailRow[]; foot?: RailRow; panelLabel: string } };
 }) {
   const { view, current } = useLiveView(documentId, session);
   const stopped = liveStopped(view);
@@ -70,7 +71,10 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
       <EditorShell header={workspace.header} status={<div className={styles.status}><LiveTextStatus view={view} /></div>}
         railLabel={t.workspace.structureLabel} panelLabel={t.workspace.panelTabs} closeLabel={editorPanelLayoutsHr.close}
         tools={<div className={styles.tools}><SheetThemeSwitch /></div>}
-        rail={(navigate) => <nav aria-label={t.outline.label}>
+        rail={(navigate) => workspace.rail ? <TeacherViewRail navLabel={t.outline.label} heading={workspace.rail.heading} sub={workspace.rail.sub}
+          chaptersLabel={t.workspace.structure} emptyLabel={t.workspace.structureEmpty} rows={workspace.rail.rows} foot={workspace.rail.foot}
+          chapters={chapters.map((c) => ({ id: c.blockId, number: String(c.number), title: c.title || t.outline.untitledHeading, level: c.level }))}
+          onJump={(id) => navigate(() => jump(id))} /> : <nav aria-label={t.outline.label}>
           <h2 className="rail-section__title">{t.workspace.structure}</h2>
           {chapters.length === 0 ? <p className="rail-empty">{t.workspace.structureEmpty}</p> :
             <ol className="outline">
@@ -82,7 +86,9 @@ export default function TeacherViewSheet({ documentId, session, heading, renderV
               </li>)}
             </ol>}
         </nav>}
-        panel={<div className={styles.details}>{workspace.details}{detailCards}</div>}>
+        panel={workspace.rail
+          ? <TeacherViewPanelHead label={workspace.rail.panelLabel}><div className={styles.details}>{workspace.details}{detailCards}</div></TeacherViewPanelHead>
+          : <div className={styles.details}>{workspace.details}{detailCards}</div>}>
         <div className={styles.document}>
           {/* No lead line here: the shell's "Kako vidi nastavnik" switch and "Samo za čitanje" already say it. */}
           <LiveText view={view} marks={marks} textRef={text} controlsInShell renderV4={renderV4} renderText={renderText} heading={heading} />

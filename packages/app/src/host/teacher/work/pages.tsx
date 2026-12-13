@@ -13,7 +13,7 @@ import { RoundButton } from "./RoundButton";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
 import { anchorForSelection, commentBlocks, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
-import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
+import LiveText, { LiveTextStatus, liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import RecordLimits from "@/components/teacher/RecordLimits";
 import { selectedRange, selectInBlock } from "@/components/teacher/selection";
@@ -28,7 +28,8 @@ import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import { textBlocksOfDocument } from "../provenance/marked-text";
 import { wordsOf } from "../n06/facts-model";
-import { outlineOf } from "../n06/outline-model";
+import { chapterTitleOf, chaptersOf, outlineOf } from "../n06/outline-model";
+import type { ThreadFilter, ThreadStats } from "../n06/MentorFrame";
 import { proposalsPort } from "../proposals/port";
 import type { TextAnchor } from "@/domain/collaboration";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -232,6 +233,17 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   }, [stopped, view.document]);
   // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
   const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
+  // NAST-1: the chapters with their comment counts, and the package's open/resolved filter of the comment list.
+  const [filter, setFilter] = useState<ThreadFilter>("open");
+  const chapterList = useMemo(
+    () => chaptersOf(stopped ? null : view.document, outline, placed.map((p) => p.thread.anchor?.nodeId ?? null)),
+    [stopped, view.document, outline, placed],
+  );
+  const resolvedCount = placed.filter((p) => p.thread.state === "resolved").length;
+  const threadStats: ThreadStats = {
+    open: placed.length - resolvedCount, resolved: resolvedCount, filter, onFilter: setFilter,
+    onNew: () => select(),
+  };
   const select = () => {
     const root = textRef.current;
     const range = root && selectedRange(root, window.getSelection());
@@ -241,7 +253,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   return (
     <MobileReview>
       <WorkFrame documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
-        text={<>
+        text={(heading) => <>
           {shownElements !== null
             ? <>
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
@@ -251,17 +263,32 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} showAge
+              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell withoutNote heading={heading}
                 renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
-          {!stopped && <ul className={linkStyles.links}>
-            <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
-            <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
-            {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
-            <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
-          </ul>}
         </>}
+        connection={{ ok: view.submitted || view.connection === "live", label: view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection] }}
+        lastView={<>
+          <LiveTextStatus view={view} showAge />
+          {!stopped && view.document !== null && <p>{view.submitted ? t.liveView.submittedNote : t.liveView.note}</p>}
+        </>}
+        extraLinks={stopped ? null : <ul className={linkStyles.links}>
+          <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
+          <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
+          {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
+          <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
+        </ul>}
+        chapters={chapterList} threads={stopped ? null : threadStats}
+        comments={stopped ? null : <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed} filter={filter} bare
+          chapterOf={(nodeId) => chapterTitleOf(view.document, outline, nodeId)}
+          nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
+          draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
+          textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
+          onDraftDone={() => setDraft(null)}
+          onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
+            if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
+          }} />}
         aside={<>
           {!stopped && <>
             <ReadOnlyMentor documentId={documentId} role="teacher" receiptHref={receiptHref} />
@@ -273,14 +300,6 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               mayEditDue={!view.submitted && (view.document !== null || view.empty)} />
             {/* PM2-R04 (M6.4): direct edits. Hidden while the server has no write route (TEACHER_EDIT_WRITABLE=false, TODO(ugovor)): a dead area is not shown. */}
             {TEACHER_EDIT_WRITABLE ? <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable /> : null}
-            <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
-              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
-              draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
-              textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
-              onDraftDone={() => setDraft(null)}
-              onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
-                if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
-              }} />
             {/* ED-130: the text checks; a finding becomes a new comment on its words. */}
             {view.document !== null && <TextChecksCard document={view.document} ready={comments.outcome?.kind === "ok"}
               onComment={(anchor, text) => { setDraft(anchor); setChecked((now) => ({ n: (now?.n ?? 0) + 1, text })); }} />}

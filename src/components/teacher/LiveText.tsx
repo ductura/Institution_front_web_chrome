@@ -161,10 +161,12 @@ export type LiveTextProps = {
   controlsInShell?: boolean;
   /** The teacher's page only: the age line beside the connection (the student's own view of it never says "student"). */
   showAge?: boolean;
+  /** The frame names the note under the text itself (the teacher's mentor frame, NAST-1). */
+  withoutNote?: boolean;
 };
 
 /** The connection line, the sheet with the text, and the note beside a shown text. */
-export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, renderText, controlsInShell = false, showAge = false }: LiveTextProps) {
+export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, renderText, controlsInShell = false, showAge = false, withoutNote = false }: LiveTextProps) {
   const stopped = liveStopped(view);
   // DAN-332: the submitted revision is never labelled live, and once shown it
   // keeps its label through this page's own failed requests (#826 A5).
@@ -205,6 +207,6 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
         }, text)),
     }),
     // The note speaks about a shown text, so it stands only beside one.
-    !stopped && view.document ? h("p", { className: styles.note }, submitted ? t.submittedNote : t.note) : null,
+    !stopped && view.document && !withoutNote ? h("p", { className: styles.note }, submitted ? t.submittedNote : t.note) : null,
   );
 }

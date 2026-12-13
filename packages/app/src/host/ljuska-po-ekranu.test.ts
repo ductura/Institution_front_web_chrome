@@ -17,7 +17,11 @@ describe("frame per screen (prototype shell: side | none, narrow)", () => {
     for (const step of ["", "/izjava", "/pregled", "/slanje", "/potvrda"]) expect(withoutShell(`/student/radni-prostor/abc/predaja${step}`, "student"), step).toBe(true);
     expect(withoutShell("/student/radni-prostor/abc/predaja/pregled", "teacher")).toBe(false);
     expect(withoutShell("/student/moji-zadaci", "student")).toBe(false);
-    expect(withoutShell("/nastavnik/rad/5", "teacher")).toBe(false);
+    // NAST-1: only the teacher's live view of a work is the whole window; its other pages keep the shell.
+expect(withoutShell("/nastavnik/rad/5", "teacher")).toBe(true);
+expect(withoutShell("/nastavnik/rad/5", "student")).toBe(false);
+for (const rest of ["predaja", "sazetak", "reprodukcija", "usporedba", "konzultacije", "pregled"]) expect(withoutShell(`/nastavnik/rad/5/${rest}`, "teacher"), rest).toBe(false);
+expect(withoutShell("/nastavnik/radovi-uz-mentora", "teacher")).toBe(false);
     expect(withoutShell("/student/radni-prostor/abc", null)).toBe(false);
   });
 

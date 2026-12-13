@@ -1,7 +1,7 @@
 "use client";
 
 import { Drawer } from "@ductura/ui";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
 import styles from "./Layout.module.css";
@@ -25,7 +25,18 @@ const panelQuery = atMost(BREAKPOINTS.panel);
 
 type NavigateFromRail = (showDestination: () => void) => void;
 
+/** Widths (px, at most) below which the rail or the panel becomes a drawer; never above the defaults of BREAKPOINTS. */
+export type ShellBreakpoints = { readonly rail: number; readonly panel: number };
+
+/** The widths at which rail and panel become drawers: the default ones unless given, never wider than the default. */
+export function shellBreakpoints(breakpoints?: ShellBreakpoints): ShellBreakpoints {
+  if (breakpoints === undefined) return { rail: BREAKPOINTS.rail, panel: BREAKPOINTS.panel };
+  return { rail: Math.min(breakpoints.rail, BREAKPOINTS.rail), panel: Math.min(breakpoints.panel, BREAKPOINTS.panel) };
+}
+
 export type EditorShellProps = {
+  /** Optional drawer breakpoints; without them the student's BREAKPOINTS apply. */
+  breakpoints?: ShellBreakpoints;
   header: ReactNode;
   tools?: ReactNode;
   /** Navigation in the rail can close its drawer on a narrow screen. */
@@ -65,9 +76,13 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
  * measures (E§1). Rail and panel become drawers at 1410 and 1160 px; Esc and
  * the scrim close them. Widths come from the writer's local choice.
  */
-export default function EditorShell({ header, tools = null, rail = null, panel = null, status, children, railLabel, panelLabel, closeLabel }: EditorShellProps) {
-  const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, wideOnServer);
-  const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, wideOnServer);
+export default function EditorShell({ header, tools = null, rail = null, panel = null, status, children, railLabel, panelLabel, closeLabel, breakpoints }: EditorShellProps) {
+  const { rail: railAt, panel: panelAt } = shellBreakpoints(breakpoints);
+  const rq = useMemo(() => (railAt === BREAKPOINTS.rail ? railQuery : atMost(railAt)), [railAt]);
+  const pq = useMemo(() => (panelAt === BREAKPOINTS.panel ? panelQuery : atMost(panelAt)), [panelAt]);
+  const narrowRail = useSyncExternalStore(rq.subscribe, rq.snapshot, wideOnServer);
+  const narrowPanel = useSyncExternalStore(pq.subscribe, pq.snapshot, wideOnServer);
+  const custom = railAt !== BREAKPOINTS.rail || panelAt !== BREAKPOINTS.panel;
   const [settings, setSettings] = useState<LayoutSettings>(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<"rail" | "panel" | null>(null);
   const afterClose = useRef<(() => void) | null>(null);
@@ -95,14 +110,14 @@ export default function EditorShell({ header, tools = null, rail = null, panel =
   const railContent = typeof rail === "function" ? rail(navigate) : rail;
   const vars = { "--rail-w": `${RAIL_WIDTHS[settings.rail]}px`, "--panel-w": `${PANEL_WIDTHS[settings.panel]}px` } as CSSProperties;
   return (
-    <EditorShellFrame style={vars} header={<>
-        {rail !== null && (
+    <EditorShellFrame style={vars} className={custom ? styles.customBp : undefined} header={<>
+        {rail !== null && (!custom || narrowRail) && (
           <button type="button" className={styles.onlyNarrow} aria-label={railLabel} aria-expanded={drawer === "rail"}
             aria-haspopup="dialog" onClick={() => setDrawer("rail")}>≡</button>
         )}
         {header}
         <span className={styles.grow} />
-        {panel !== null && (
+        {panel !== null && (!custom || narrowPanel) && (
           <button type="button" className={styles.onlyMid} aria-label={panelLabel} aria-expanded={drawer === "panel"}
             aria-haspopup="dialog" onClick={() => setDrawer("panel")}>▥</button>
         )}
