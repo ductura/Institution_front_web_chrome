@@ -27,6 +27,15 @@ describe("home desk: colour, search, filters, grouping", () => {
     expect(matchesQuery(r, "fizika")).toBe(false);
   });
 
+  it("never calls a work whose state is not known late, nor colours it so (DIZ-ZADACI-STATUS)", () => {
+    const unknown = row({ id: "u", dueAt: "2026-11-01T10:00:00Z", unknown: true });
+    expect(isLate(unknown, NOW)).toBe(false);
+    expect(urgency(unknown, NOW)).toBeNull();
+    expect(matchesFilter(unknown, "late", NOW)).toBe(false);
+    expect(counts([unknown, row({ id: "k", dueAt: "2026-11-01T10:00:00Z" })], NOW)).toEqual({ all: 2, week: 0, late: 1, submitted: 0 });
+    expect(urgency(row({ id: "n", dueAt: "2026-11-21T10:00:00Z", unknown: true }), NOW)).toBe("near");
+  });
+
   it("counts this week without submitted work and without a passed deadline", () => {
     const rows = [
       row({ id: "1", dueAt: "2026-11-22T10:00:00Z" }),
