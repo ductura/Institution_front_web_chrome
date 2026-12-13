@@ -1,6 +1,13 @@
 /** Teacher comments panel, texts exactly as in the prototype (N-08, INVENTAR-nastavnik 3.7). */
 export const teacherCommentsMessages = {
   title: "Komentari i prijedlozi",
+  filters: { open: "Otvoreni", resolved: "Riješeni", all: "Svi" },
+  filterLabel: "Stanje komentara",
+  noMatch: "Nema komentara u ovom prikazu.",
+  previous: "Prethodni komentar",
+  next: "Sljedeći komentar",
+  position: (index: number, total: number) => `${index} od ${total}`,
+  comment: "Komentar",
   note: "Tekst rada je samo za čitanje. Izmjene u tekstu idu kao prijedlozi (zadano). Isti komentar vidi i student.",
   empty: "Još nema komentara.",
   threadTitle: "Komentar uz „{quote}”",

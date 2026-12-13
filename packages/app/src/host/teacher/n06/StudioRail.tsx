@@ -1,0 +1,196 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
+
+import type { SummaryOutcome } from "@/client/process-summary";
+import type { PlacedThread } from "@/components/teacher/TeacherComments";
+import { elementsById } from "../comments/along-text";
+import { reviewPath, WORK_TYPES, type Context } from "../work/review/model";
+import { curveOf } from "./curve-model";
+import { workFrameMessages as t } from "./messages.hr";
+import type { OutlineEntry } from "./outline-model";
+import { sessionRows } from "./timeline-model";
+import s from "./rail.module.css";
+
+type RailProps = {
+  studentName: string | null; context: Context | null; outline: readonly OutlineEntry[];
+  workHref: string; backHref?: string; summary?: SummaryOutcome | null; placed?: readonly PlacedThread[];
+  onTool: (tool: "comments" | "mentor" | "tools" | "search" | "appearance" | "changes" | "timeline" | "sources" | "facts" | "studio") => void;
+  onClose: () => void; search: boolean; closeSearch: () => void; manuscript: RefObject<HTMLDivElement | null>;
+};
+
+const paths = {
+  down: "m6 9 6 6 6-6", close: "M6 6l12 12M6 18 18 6", back: "M20 12H4l7-7M4 12l7 7",
+  search: "M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0zM16 16l5 5",
+  mentor: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9M4 21a8 6 0 0 1 16 0",
+  map: "M4 5h16M4 10h10M4 15h13M4 20h8M20 9v11",
+  tools: "m3 21 11-11M5 19l1-8 7-7a5 5 0 0 1 7 7l-4 4h-5l2 2-2 2z",
+  sources: "M20 17H6a2 2 0 0 0 0 4h14M4 19V5a2 2 0 0 1 2-2h14v14M9 3v14",
+  appearance: "M3 7h3m5 0h10M3 17h10m5 0h3 M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0 M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0",
+  time: "M12 7v5l3 2M4 6a9.5 9.5 0 1 1-1 10 M3 2v5h5",
+};
+
+function Icon({ name }: { name: keyof typeof paths }) {
+  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+}
+
+// Use only the blocks currently on the verified sheet. Refresh after a new revision or the editor's initial mount.
+function useBlocks(manuscript: RailProps["manuscript"]) {
+  const [blocks, setBlocks] = useState<ReadonlyMap<string, Element>>(new Map());
+  useEffect(() => {
+    const root = manuscript.current;
+    if (!root) return;
+    const read = () => setBlocks(elementsById(root));
+    const observer = new MutationObserver(read);
+    observer.observe(root, { subtree: true, childList: true, characterData: true });
+    read();
+    return () => observer.disconnect();
+  }, [manuscript]);
+  return blocks;
+}
+
+function SearchDialog({ blocks, outline, jump, close }: {
+  blocks: ReadonlyMap<string, Element>; outline: readonly OutlineEntry[]; jump: (id: string) => void; close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    dialog.querySelector("input")?.focus();
+    return () => dialog.close();
+  }, []);
+  const term = query.trim().toLocaleLowerCase("hr");
+  const matches = term ? Array.from(blocks).flatMap(([id, node]) => {
+    const text = node.textContent ?? "";
+    const at = text.toLocaleLowerCase("hr").indexOf(term);
+    if (at < 0) return [];
+    const end = at + term.length;
+    return [{ id, label: <span>{at > 36 && "…"}{text.slice(Math.max(0, at - 36), at)}
+      <mark>{text.slice(at, end)}</mark>{text.slice(end, end + 68)}{text.length > end + 68 && "…"}</span> }];
+  }) : outline.map((e) => ({ id: e.id, label: e.text }));
+  return createPortal(
+    <dialog ref={ref} aria-labelledby={title} className={s.dialog} onCancel={close}>
+      <header><h2 id={title}>Pronađi u radu</h2>
+        <button type="button" aria-label="Zatvori" onClick={close}><Icon name="close" /></button>
+      </header>
+      <div>
+        <input type="search" autoComplete="off" aria-label="Traži u tekstu" placeholder="Riječ ili izraz…"
+          value={query} onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") { e.preventDefault(); close(); }
+            if (e.key === "Enter" && matches[0]) jump(matches[0].id);
+          }} />
+        <p role="status">{!term ? "Pretraži odlomke rada." : matches.length ? `Rezultati (${matches.length})` : "Nema rezultata za ovaj izraz."}</p>
+        {matches.map(({ id, label }) => <button key={id} type="button" onClick={() => jump(id)}>{label}</button>)}
+      </div>
+    </dialog>, document.body);
+}
+
+function History({ summary, open }: { summary: RailProps["summary"]; open: () => void }) {
+  const gradient = useId();
+  const rows = useMemo(() => summary?.kind === "ok" ? sessionRows(summary.summary.sessions.items, []) : [], [summary]);
+  const curve = useMemo(() => curveOf(rows, t.curveMonths), [rows]);
+  return <button type="button" className={s.history} onClick={open}>
+    <span>Razvoj rada<Icon name="time" /></span>
+    {curve && <>
+      <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".32" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+        <polygon points={curve.points.join(" ") + " 975,290"} fill={`url(#${gradient})`} />
+        <polyline points={curve.points.join(" ")} fill="none" stroke="currentColor" strokeWidth="6" />
+        {curve.ends.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === rows.length - 1 ? 19 : 12} fill="currentColor" />)}
+      </svg>
+      <small><span>{rows[0]?.day}</span><b>{curve.total} min</b>{rows.length > 1 && <span>{rows.at(-1)?.day}</span>}</small>
+    </>}
+  </button>;
+}
+
+const empty: readonly PlacedThread[] = [];
+export default function StudioRail({ studentName, context, outline, workHref, backHref, summary, placed = empty,
+  onTool, onClose, search, closeSearch, manuscript }: RailProps) {
+  const initials = studentName?.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join("").toLocaleUpperCase("hr");
+  const blocks = useBlocks(manuscript);
+  const [active, setActive] = useState("");
+  const counts = useMemo(() => {
+    const counts = new Map<string, number>();
+    const headings = new Set(outline.map((e) => e.id));
+    const sections = new Map<string, string>();
+    let section = "";
+    for (const id of blocks.keys()) {
+      if (headings.has(id)) section = id;
+      if (section) sections.set(id, section);
+    }
+    for (const { thread, range, pending } of placed) {
+      const id = range && sections.get(range.nodeId);
+      if (id && !pending && thread.state !== "resolved") counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }, [outline, blocks, placed]);
+  useEffect(() => {
+    if (!outline.length) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const scroller = manuscript.current?.parentElement;
+      const marker = scroller ? scroller.getBoundingClientRect().top + Math.min(scroller.clientHeight / 4, 135) : 0;
+      const at = outline.findLast((e) => (blocks.get(e.id)?.getBoundingClientRect().top ?? Infinity) <= marker);
+      setActive(at?.id ?? outline[0]!.id);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    document.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
+    return () => {
+      document.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [outline, blocks, manuscript]);
+  const jump = (id: string) => {
+    const target = blocks.get(id);
+    if (!(target instanceof HTMLElement) || !manuscript.current?.contains(target)) return;
+    if (search) closeSearch();
+    onClose();
+    requestAnimationFrame(() => {
+      if (!target.isConnected) return;
+      if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+      target.scrollIntoView({ block: "start" });
+      target.focus({ preventScroll: true });
+    });
+  };
+  return <div className={s.rail}>
+    <div>
+      <button type="button" className={s.profile} onClick={() => onTool("facts")}>
+        <span className={s.avatar}>{initials || <Icon name="mentor" />}</span>
+        <span className={s.who}><b>{studentName ?? t.noName}</b><small>{context ? WORK_TYPES[context.workType] : t.workKind}</small></span>
+        <Icon name="down" />
+      </button>
+      {outline.length > 0 && <nav aria-label={t.outline} className={s.outline}>
+        <h2>Sadržaj rada</h2>
+        {outline.map((e, i) => <button key={e.id} type="button" data-level={e.level} onClick={() => jump(e.id)}
+          aria-current={e.id === active ? "location" : undefined}>
+          <span aria-hidden="true">{i + 1}.</span>{e.text}
+          {counts.has(e.id) && <small>{counts.get(e.id)}</small>}
+        </button>)}
+      </nav>}
+      <div className={s.tools}>
+        <button type="button" onClick={() => onTool("search")} aria-keyshortcuts="Control+k Meta+k"><Icon name="search" />Pronađi u radu<kbd aria-hidden="true">Ctrl K</kbd></button>
+        <button type="button" onClick={() => onTool("mentor")}><Icon name="mentor" />Mentorstvo</button>
+        <a href={reviewPath(workHref, "podrijetlo")}><Icon name="map" />Karta podrijetla</a>
+        <button type="button" onClick={() => onTool("tools")}><Icon name="tools" />Banka komentara</button>
+        <button type="button" onClick={() => onTool("sources")}><Icon name="sources" />Literatura</button>
+        <button type="button" onClick={() => onTool("appearance")}><Icon name="appearance" />Prikaz</button>
+      </div>
+    </div>
+    <div className={s.footer}>
+      <History summary={summary} open={() => onTool("timeline")} />
+      {backHref && <a href={backHref}><Icon name="back" />{t.backToCourses}</a>}
+    </div>
+    {search && <SearchDialog blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
+  </div>;
+}

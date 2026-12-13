@@ -13,7 +13,7 @@ import { RoundButton } from "./RoundButton";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
 import { anchorForSelection, commentBlocks, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
-import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
+import LiveText, { LiveTextStatus, liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import RecordLimits from "@/components/teacher/RecordLimits";
 import { selectedRange, selectInBlock } from "@/components/teacher/selection";
@@ -40,6 +40,7 @@ import MobileReview from "../mobile-review/MobileReview";
 import { N12Consultations } from "../n12/N12Consultations";
 import { n12Messages as consultationMessages } from "../n12/messages.hr";
 import WorkFrame from "../n06/WorkFrame";
+import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
 import ProcessTimeline from "../n06/ProcessTimeline";
 import ParagraphOrigin from "../paragraph-origin/ParagraphOrigin";
@@ -243,6 +244,18 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   return (
     <MobileReview>
       <WorkFrame documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+        placed={placed} selection={draft}
+        changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
+          opener={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
+        connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
+        comments={stopped ? null : <TeacherComments consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
+              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
+              draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
+              textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
+              onDraftDone={() => setDraft(null)}
+              onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
+                if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
+              }} />}
         text={<>
           {shownElements !== null
             ? <>
@@ -253,7 +266,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} showAge
+              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
                 renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
@@ -275,19 +288,11 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               mayEditDue={!view.submitted && (view.document !== null || view.empty)} />
             {/* PM2-R04 (M6.4): direct edits. Hidden while the server has no write route (TEACHER_EDIT_WRITABLE=false, TODO(ugovor)): a dead area is not shown. */}
             {TEACHER_EDIT_WRITABLE ? <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable /> : null}
-            <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
-              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
-              draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
-              textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
-              onDraftDone={() => setDraft(null)}
-              onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
-                if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
-              }} />
             {/* ED-130: the text checks; a finding becomes a new comment on its words. */}
             {view.document !== null && <TextChecksCard document={view.document} ready={comments.outcome?.kind === "ok"}
               onComment={(anchor, text) => { setDraft(anchor); setChecked((now) => ({ n: (now?.n ?? 0) + 1, text })); }} />}
             {/* The tools used now and then stay closed, so the text and the comments come first. */}
-            <WorkFold summary={frameText.foldTools}>
+            <div data-tool="tools" tabIndex={-1}><WorkFold summary={frameText.foldTools}>
               {/* WEB-1704 (M6.7): deferred comments and the bank; a draft is anchored to the text selected in the work. */}
               <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
                 anchor={placeAnchor(view.document, draft) ? draft : null}
@@ -298,9 +303,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                 documentId={documentId} call={rubricCall} current={current} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
               <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
-            </WorkFold>
-            {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
-            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />
+            </WorkFold></div>
           </>}
         </>}
         below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />

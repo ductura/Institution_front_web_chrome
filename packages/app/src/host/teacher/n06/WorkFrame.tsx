@@ -4,6 +4,7 @@ import { Skeleton, StateTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import StudioFrame, { type StudioSlots } from "./StudioFrame";
 import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
 import ProcessTimeline from "./ProcessTimeline";
@@ -26,7 +27,7 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [] }: {
+export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
   documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
   text: ReactNode; aside: ReactNode;
   /** The long explanatory cards (summary, origin map, record limits, sources): under the text on a wide screen, after the aside on a narrow one. */
@@ -74,7 +75,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
       <WorkPage back={backHref} backLabel={text.backToCourses}>
         <p role="alert">{text.error}</p>
         <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</button>
-        {layout(<><div className={styles.main}>{sheet}</div><aside className={styles.aside}>{aside}</aside></>)}
+        {layout(<><div className={styles.main}>{slots.connection}{sheet}</div><aside className={styles.aside}>{slots.comments}{aside}{slots.changes}</aside></>)}
       </WorkPage>
     );
   }
@@ -92,8 +93,8 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
   };
   return (
     <RevisionSection documentId={documentId} current={current} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
-      {(rev) => (
-        <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
+      {(rev) => {
+        const details = (
           <section className={`panel ${styles.head}`}>
             <div className={styles.titleRow}>
               <h1>{title}</h1>
@@ -104,33 +105,42 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
               : <ol className="facts" aria-label={text.seqLabel}>{items.map((i) => <li key={i}>{i}</li>)}</ol>}
             <nav className={styles.links} aria-label={text.linksLabel}>
-              {links(facts, workPath).map((l) => <a key={l.key} href={l.path.startsWith("#") ? l.path : appHref(base, l.path)}>{l.label}</a>)}
+              {links(facts, workPath).filter((l) => !started || !["replay", "compare", "consultations"].includes(l.key)).map((l) => <a key={l.key} href={l.path.startsWith("#") ? l.path : appHref(base, l.path)}>{l.label}</a>)}
             </nav>
             <div className={styles.acts}>
               {rev.action}
               <nav className={styles.acts} aria-label={text.steps}>{step(facts.previousId, text.prev, "prev")}{step(facts.nextId, text.next, "next")}</nav>
             </div>
           </section>
+        );
+        const banners = <>
           {rev.banner}
           {gapText !== null && <div className="banner" role="status"><p>{gapText}</p><a href={appHref(base, `${workPath}/sazetak`)}>{text.gapsLink}</a></div>}
           {showNotSubmittedBanner(facts, deadlinePassed) && (
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
           )}
-          {!started ? <p className="note">{text.notStarted}</p> : <>
-            {/* Daniel 9. 12.: the figures and the share only; the curve, the sessions, the facts and the origin map are on "Sažetak procesa". */}
+        </>;
+        if (!started) return (
+          <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
+            {details}{banners}<p className="note">{text.notStarted}</p>{rev.dialog}
+          </WorkPage>
+        );
+        return <>
+          <StudioFrame {...slots} facts={facts} context={context} outline={outline} summary={summary}
+            workHref={appHref(base, workPath)} backHref={backHref} details={details} banners={banners}
+            aside={<div className={styles.aside}>{aside}</div>} below={below}
+            status={<StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />}
+            timeline={
             <div id="sazetak-procesa">
               <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
                 summaryHref={appHref(base, `${workPath}/sazetak`)} />
             </div>
-            {layout(<>
-              <div className={styles.main}>{sheet}</div>
-              <aside className={styles.aside}>{aside}</aside>
-            </>)}
-            <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />
-          </>}
+            }>
+            {body}
+          </StudioFrame>
           {rev.dialog}
-        </WorkPage>
-      )}
+        </>;
+      }}
     </RevisionSection>
   );
 }

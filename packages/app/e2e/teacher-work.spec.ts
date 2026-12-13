@@ -231,3 +231,36 @@ test("the anchored comment is shown after the server confirms and returns it", a
   await expect(page.getByRole("article").getByText(comment)).toBeVisible();
   await expect(page.getByRole("article").getByText(comments.revision.replace("{n}", "1"), { exact: true })).toBeVisible();
 });
+
+test("Studio and reading controls preserve the verified work and an unsent comment", async ({ page }) => {
+  const { seen } = await fakeServer(page);
+  await page.goto(work);
+  const paragraph = page.getByText(text, { exact: true });
+  await expect(paragraph).toBeVisible();
+  await expect(page.getByText(comments.empty)).toBeVisible();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Studio").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const fontSize = () => paragraph.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const initial = await fontSize();
+  await button("Povećaj tekst").click();
+  await expect.poll(fontSize).toBeGreaterThan(initial);
+  await button("Vrati na 100 %").click();
+  await expect.poll(fontSize).toBe(initial);
+
+  await paragraph.selectText();
+  await paragraph.dispatchEvent("mouseup");
+  const form = page.getByRole("form", { name: comments.newTitle });
+  const input = form.getByRole("textbox", { name: comments.newTitle, exact: true });
+  const draft = "Dodajte primjer gradskog vrta.";
+  await input.fill(draft);
+  await button("Čitaj bez bočnih ploča").click();
+  await expect(form).toBeHidden();
+  await expect(paragraph).toBeVisible();
+  await button("Izađi iz čitanja").click();
+  await expect(input).toHaveValue(draft);
+  expect(seen).not.toContain("/api/v1/comments/create");
+});

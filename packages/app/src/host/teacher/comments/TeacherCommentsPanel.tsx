@@ -18,8 +18,10 @@ import printStyles from "@/components/teacher/comments/consultation.module.css";
 import { consultationHr as tp } from "@/components/teacher/comments/messages.hr";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";
+import studio from "./studio.module.css";
 
 import EarlierPlace from "../../editor/comments/EarlierPlace";
+import { workFrameMessages as frame } from "../n06/messages.hr";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
@@ -33,13 +35,28 @@ const COMMENT_LIMIT = 2000;
 const c = messagesHr.comments;
 const tt = messagesHr.teacherComments;
 
-function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+const icons = {
+  people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M12.5 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a3.7 3.7 0 0 1 0 7.2M18 15a4 4 0 0 1 4 4v2",
+  reply: "M20.5 12a8.5 8.5 0 0 1-8.5 8.5 11 11 0 0 1-4.3-.9L3 21l1.4-4.4a9 9 0 0 1-1.1-4.5A8.6 8.6 0 1 1 20.5 12z",
+  check: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M7.5 12l3 3 6-6",
+  up: "m6 15 6-6 6 6", down: "m6 9 6 6 6-6", plus: "M5 12h14M12 5v14",
+  locate: "M3 7h18M3 12h12M3 17h8M19 11v9m-4-4 4 4 4-4",
+};
+function Icon({ name }: { name: keyof typeof icons }) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
+}
+
+function ThreadCard({ placed, visible, active, onActivate, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+  visible: boolean; active: boolean; onActivate: () => void;
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
   const { thread, range, pending } = placed;
   const revision = revisionLabel(thread.revision);
+  const [replying, setReplying] = useState(false);
+  const kind = thread.kind ?? (thread.suggestion ? "sugg" : null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
@@ -52,6 +69,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     setBusy(false);
     if (outcome !== "ok") return setError(outcome);
     setDraft("");
+    setReplying(false);
     setError(null);
     if (toast) onToast(t.added);
     onChanged();
@@ -60,12 +78,17 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     if (draft.trim() !== "") void act(() => replyComment(thread.id, draft, current), true);
   };
 
+  // Filtering changes visibility only. Keep the component and its unsent reply mounted.
+  if (!visible) return null;
   return (
-    <article className={styles.thread} aria-label={c.number.replace("{n}", String(thread.number))}>
-      <header className={styles.threadHead}>
-        <b>{threadTitle(thread.anchor?.quote ?? null)}</b>
+    <article className={studio.card} data-kind={kind} data-state={thread.state} data-active={active}
+      tabIndex={-1} data-thread-number={thread.number} aria-label={c.number.replace("{n}", String(thread.number))}
+      onFocus={onActivate} onClick={onActivate}>
+      <header className={studio.meta}>
+        <span className={studio.tag}><span>{thread.number}</span>{kind ? bankText.kinds[kind] : t.comment}</span>
         {revision === null ? null : <span>{revision}</span>}
         <span>{c.state[thread.state]}</span>
+        {thread.anchor && <b title={threadTitle(thread.anchor.quote)}>{thread.anchor.quote}</b>}
       </header>
       {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
       {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
@@ -96,18 +119,27 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
           {entry.body}
         </p>
       ))}
-      <div className={styles.actions}>
-        {range && <Button tone="quiet" onClick={() => onShow(range)}>{c.showInText}</Button>}
+      <div className={studio.actions}>
+        {!readOnly && thread.state !== "resolved" && (
+          <button type="button" aria-expanded={replying} onClick={() => setReplying(!replying)}>
+            <Icon name="reply" />{t.reply}
+          </button>
+        )}
         {!readOnly && (thread.state === "resolved" ? (
           <Button tone="quiet" busy={busy}
             onClick={() => void act(() => changeThreadState(thread.id, "reopen", current), false)}>{t.reopen}</Button>
         ) : (
-          <Button tone="quiet" busy={busy}
-            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>{t.resolve}</Button>
+          <button type="button" disabled={busy}
+            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>
+            <Icon name="check" />{t.resolve}
+          </button>
         ))}
+        {range && <button type="button" title={c.showInText} className={studio.locate} onClick={() => onShow(range)}>
+          <Icon name="locate" /><span className={studio.sr}>{c.showInText}</span>
+        </button>}
       </div>
       {!readOnly && thread.state !== "resolved" && (
-        <form className={styles.form} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
+        <form className={styles.form} hidden={!replying} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
           <TextArea rows={2} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
             value={draft} onChange={(event) => setDraft(limitBody(event.target.value))}
             onKeyDown={(event) => {
@@ -269,9 +301,10 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
+  documentId, consultationHref, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
 }: {
   documentId: string;
+  consultationHref?: string;
   outcome: ListOutcome | null;
   placed: PlacedThread[];
   nodeOrder: readonly { id: string }[];
@@ -294,6 +327,9 @@ export default function TeacherCommentsPanel({
 }) {
   const [toast, setToast] = useState("");
   const [along, setAlong] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const [filter, setFilter] = useState<keyof typeof t.filters>("open");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const wide = useNarrow(ALONG_WIDE);
   // Only a text drawn with paragraph ids can be followed; another view of the text has no switch.
   const shownText = textRoot?.() ?? null;
@@ -310,6 +346,49 @@ export default function TeacherCommentsPanel({
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // A margin pin can point to a thread outside the active filter. Wait until it is drawn before moving focus.
+  const [pin, setPin] = useState<number | null>(null);
+  useEffect(() => {
+    const target = panel.current;
+    const reveal = (event: Event) => {
+      const match = placed.find((p) => p.thread.number === (event as CustomEvent<number>).detail);
+      if (!match) return;
+      setAlong(false);
+      setFilter((previous) => previous === "all" ? previous : match.thread.state === "resolved" ? "resolved" : "open");
+      setSelectedId(match.thread.id);
+      setPin(match.thread.number);
+    };
+    target?.addEventListener("studio-thread", reveal);
+    return () => target?.removeEventListener("studio-thread", reveal);
+  }, [placed]);
+  useEffect(() => {
+    if (pin === null) return;
+    const card = panel.current?.querySelector<HTMLElement>(`[data-thread-number="${pin}"]`);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView?.({ block: "center" });
+    setPin(null);
+  }, [pin]);
+
+  const openCount = listed.filter((p) => p.thread.state !== "resolved").length;
+  const counts = { open: openCount, resolved: listed.length - openCount, all: listed.length };
+  const visible = listed.filter(({ thread }) => filter === "all" || (filter === "resolved") === (thread.state === "resolved"));
+  const visibleIds = new Set(visible.map(({ thread }) => thread.id));
+  const index = Math.max(0, visible.findIndex(({ thread }) => thread.id === selectedId));
+  const step = (direction: number) => {
+    const next = visible[(index + direction + visible.length) % visible.length];
+    if (!next) return;
+    setSelectedId(next.thread.id);
+    panel.current?.querySelector(`[data-thread-number="${next.thread.number}"]`)?.scrollIntoView?.({ block: "center" });
+    if (next.range) onShow(next.range);
+  };
+  const add = () => {
+    if (draft) panel.current?.querySelector<HTMLTextAreaElement>("form[aria-labelledby] textarea")?.focus();
+    else {
+      setToast(t.hint);
+      textRoot?.()?.querySelector<HTMLElement>('[role="textbox"]')?.focus({ preventScroll: true });
+    }
+  };
+
   let list;
   if (outcome === null) list = <p className={styles.muted}>{c.loading}</p>;
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
@@ -317,8 +396,11 @@ export default function TeacherCommentsPanel({
   else if (placed.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
   else list = <>
     {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
-    {listed.map((p) => (
+    {listed.length > 0 && !visible.length && <p className={styles.muted}>{t.noMatch}</p>}
+    {[...visible, ...placed.filter((p) => !visibleIds.has(p.thread.id))].map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
+        visible={visibleIds.has(p.thread.id)} active={visible[index]?.thread.id === p.thread.id}
+        onActivate={() => setSelectedId(p.thread.id)}
         onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />
     ))}
     {root && listed.length < placed.length && (
@@ -328,30 +410,56 @@ export default function TeacherCommentsPanel({
 
   const titleId = useId();
   return (
-    <section className={styles.comments} aria-labelledby={titleId}>
-      <h2 id={titleId}>{t.title}</h2>
-      <p className={styles.muted}>{t.note}</p>
-      {!readOnly && outcome?.kind === "ok" && (draft ? (
-        <NewComment key={documentId}
-          documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
-          onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
-      ) : <p className={styles.muted}>{t.hint}</p>)}
-      {canAlong && (
-        <div className={styles.actions} data-along>
-          {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
-          <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
-            options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
-            onChange={(value) => setAlong(value === "along")} />
-          <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
+    <section ref={panel} data-studio-comments="" className={studio.panel} aria-labelledby={titleId}>
+      <div className={studio.top}>
+        <div className={studio.head}>
+          <h2 id={titleId}>{c.title}</h2>
+          {consultationHref && <nav aria-label={frame.linksLabel}>
+            <a href={consultationHref}><Icon name="people" />{frame.linkConsultations}</a>
+          </nav>}
         </div>
-      )}
-      {list}
-      <p role="status" hidden={!toast}>{toast}</p>
-      <div className={styles.actions}>
-        <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>
-        {outcome?.kind === "ok" && (
-          <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+        {outcome?.kind === "ok" && <div role="group" aria-label={t.filterLabel} className={studio.filters}>
+          {(["open", "resolved", "all"] as const).map((id) =>
+            <button type="button" key={id} aria-pressed={filter === id}
+              onClick={() => { setSelectedId(null); setFilter(id); }}>
+              {t.filters[id]}<span>{counts[id]}</span>
+            </button>)}
+        </div>}
+      </div>
+      <div className={studio.list}>
+        {!readOnly && outcome?.kind === "ok" && (draft ? (
+          <NewComment key={documentId}
+            documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
+            onDone={(created) => { onDraftDone(); if (created) { setFilter("open"); setAlong(false); setToast(t.added); onReload(); } }} />
+        ) : null)}
+        {list}
+        <p className={styles.muted}>{t.note}</p>
+        {!readOnly && outcome?.kind === "ok" && !draft && <p className={styles.muted}>{t.hint}</p>}
+        {canAlong && (
+          <div className={styles.actions} data-along>
+            {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
+            <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
+              options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
+              onChange={(value) => setAlong(value === "along")} />
+            <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
+          </div>
         )}
+        <div className={styles.actions}>
+          <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>
+          {outcome?.kind === "ok" && (
+            <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+          )}
+        </div>
+      </div>
+      <div className={studio.foot}>
+        <p role="status" hidden={!toast}>{toast}</p>
+        {visible.length > 0 && <>
+          <button type="button" aria-label={t.previous} onClick={() => step(-1)}><Icon name="up" /></button>
+          <button type="button" aria-label={t.next} onClick={() => step(1)}><Icon name="down" /></button>
+          <span>{t.position(index + 1, visible.length)}</span>
+        </>}
+        {!readOnly && outcome?.kind === "ok" &&
+          <button type="button" className={studio.add} onClick={add}><Icon name="plus" />{t.comment}</button>}
       </div>
     </section>
   );

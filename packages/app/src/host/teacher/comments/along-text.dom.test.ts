@@ -143,3 +143,36 @@ it("marks only a lost anchor and retains the comment actions and the jump to a p
   await act(async () => { button(cards[3]!, c.showInText)!.click(); });
   expect(onShow).toHaveBeenCalledExactlyOnceWith(moved.range);
 });
+
+it("filters answered threads as open, keeps replies while filtering and reveals a pin outside the filter", async () => {
+  const placed = PLACED.map((p, index): PlacedThread => ({
+    ...p, thread: { ...p.thread, state: index === 0 ? "resolved" : index === 1 ? "answered" : "open" },
+  }));
+  const onShow = vi.fn();
+  await render({ placed, readOnly: false, onShow });
+  expect(titles()).toHaveLength(2);
+  const panel = host!.querySelector<HTMLElement>("[data-studio-comments]")!;
+  const active = () => panel.querySelector<HTMLElement>("[data-active=true]");
+  expect(active()?.dataset.threadNumber).toBe("2");
+  await act(async () => panel.querySelector<HTMLButtonElement>(`button[aria-label="${t.next}"]`)!.click());
+  expect(active()?.dataset.threadNumber).toBe("3");
+  expect(onShow).toHaveBeenLastCalledWith(placed[2]!.range);
+  await act(async () => active()!.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+  const input = active()!.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Moja skica");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { panel.dispatchEvent(new CustomEvent("studio-thread", { detail: 1 })); });
+  expect(titles()).toHaveLength(1);
+  expect(active()?.dataset.threadNumber).toBe("1");
+  expect(document.activeElement).toBe(active());
+  expect(active()?.querySelector("textarea")).toBeNull();
+  const filters = panel.querySelectorAll<HTMLButtonElement>(`[aria-label="${t.filterLabel}"] button`);
+  await act(async () => filters[2]!.click());
+  expect(titles()).toHaveLength(3);
+  expect(panel.querySelector<HTMLTextAreaElement>('[data-thread-number="3"] textarea')?.value).toBe("Moja skica");
+  await act(async () => filters[0]!.click());
+  await act(async () => panel.querySelector<HTMLButtonElement>(`button[aria-label="${t.previous}"]`)!.click());
+  expect(active()?.dataset.threadNumber).toBe("3");
+});
