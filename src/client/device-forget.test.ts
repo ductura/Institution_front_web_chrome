@@ -279,6 +279,8 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura-ck-recent",
   "ductura-unsent:",
   "ductura-platform-probe",
+  // PROC-DODATAK-WORD: the Word pane's link token per document (packages/dodatak-word/src/pohrana.ts): a credential, so it goes.
+  "ductura.dodatak-word.v1",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.

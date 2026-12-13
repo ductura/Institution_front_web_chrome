@@ -33,6 +33,7 @@ export const hostText = {
   questionnaireExport: "Izvoz odgovora upitnika",
   mentorPracticeJournal: "Dnevnik prakse studenata",
   workTeam: "Moj tim",
+  addinWord: "Poveži dokument iz Worda",
   workTeams: "Timovi na zadatku",
   teacherPeerReview: "Recenzija među studentima",
   teacherCodeTests: "Testovi uz zadatak",
