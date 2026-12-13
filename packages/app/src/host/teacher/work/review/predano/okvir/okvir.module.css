@@ -7,7 +7,15 @@
   container-type: inline-size; container-name: okvir;
   margin-inline: calc(var(--space-6, 24px) * -1); margin-block-end: calc(var(--space-9, 56px) * -1);
 }
-.mastTools { display: contents; }
+.mastTools, .pocketWrap { display: contents; }
+.pocketWrap > nav { display: none; }
+/* P4 parts carry their own dark token set; inside the shell they take the shell's tokens (so the light theme follows). */
+.frame .root :is(.mastTools, .pocketWrap, .barRow) * {
+  --bg: var(--o-bg); --panel: var(--o-panel); --raised: var(--o-raised); --hover: var(--o-hover); --card: var(--o-card);
+  --text: var(--o-text); --sub: var(--o-sub); --muted: var(--o-muted); --line: var(--o-line); --line2: var(--o-line2);
+  --selection: var(--o-selection); --gold: var(--o-gold); --btn: var(--o-btn); --btn-text: var(--o-btn-text);
+  --goldborder: var(--o-goldborder); --ring: var(--o-ring);
+}
 .root {
   --o-bg: var(--ground, #191a1a); --o-panel: var(--chrome, #222323); --o-panel2: var(--raised, #262726);
   --o-raised: var(--raised, #2c2d2c); --o-hover: var(--hover, #343532); --o-card: var(--raised, #292a29);
@@ -69,6 +77,10 @@
 .actions { gap: 16px; }
 .mainact { min-height: 40px; padding-inline: 18px; font-size: 0.945rem; border-radius: 9px; }
 .mastTools button:last-child { display: none; }
+/* P2 ReviewButton sits inside the shell's button reset, so its gold look is restored here. */
+.reviewSlot { display: inline-flex; }
+.reviewSlot button { display: inline-flex; align-items: center; background: var(--o-btn); color: var(--o-btn-text); font-weight: 600; font-size: 0.945rem; min-height: 40px; padding: 0 18px; border-radius: 9px; box-shadow: none; }
+.reviewSlot button:hover:not(:disabled) { filter: brightness(1.06); }
 .moreWrap { position: relative; }
 .menu {
   position: absolute; z-index: 8; right: 0; top: calc(100% + 6px); min-width: 230px; display: grid; gap: 2px; padding: 6px;
@@ -266,6 +278,14 @@
   .rail[data-shown] { display: flex; }
   .veil { display: block; position: fixed; inset: 0; z-index: 6; border: 0; border-radius: 0; background: #10110fc2; }
   .wide { display: none; }
+  .pocketWrap > nav { display: grid; }
+  .pocketWrap > nav button {
+    display: grid; gap: 2px; justify-items: center; align-content: center; min-height: 46px; padding: 0;
+    font-family: var(--ff-ui, system-ui, sans-serif); font-size: 0.83rem; font-weight: 400; background: none; border: 0;
+    color: var(--o-sub); line-height: 1.45;
+  }
+  .pocketWrap > nav button[aria-pressed="true"] { color: var(--o-text); }
+  .pocketWrap > nav button svg { height: 20px; width: 20px; color: var(--o-gold); }
   .sheetHead { display: flex; justify-content: space-between; align-items: center; font-size: 1.14rem; }
   .pocket {
     display: grid; grid-template-columns: repeat(4, 1fr); background: var(--o-panel); border-top: 1px solid var(--o-line);

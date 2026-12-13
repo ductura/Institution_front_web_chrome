@@ -55,7 +55,18 @@ export default function PredanoOkvir({ documentId, session, version, submission,
     style.setProperty("--main-w", "none");
     style.setProperty("--main-pad-top", "0px");
     document.documentElement.setAttribute("data-okvir-open", "");
+    // The shell fills the rest of the screen: whatever the host puts above it (the phone's top bar) is taken off its height.
+    const measure = () => {
+      const el = document.querySelector("[data-okvir]");
+      if (!el) return;
+      const top = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY));
+      style.setProperty("--okvir-offset", `${top}px`);
+    };
+    measure();
+    window.addEventListener("resize", measure);
     return () => {
+      window.removeEventListener("resize", measure);
+      style.removeProperty("--okvir-offset");
       before[0] ? style.setProperty("--main-w", before[0]) : style.removeProperty("--main-w");
       before[1] ? style.setProperty("--main-pad-top", before[1]) : style.removeProperty("--main-pad-top");
       document.documentElement.removeAttribute("data-okvir-open");

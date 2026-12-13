@@ -187,7 +187,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
         </nav>
         <div className={styles.actions}>
           <span className={styles.mastTools}><MastActions onDownloads={() => setLayer("downloads")} onMore={() => setLayer("more")} /></span>
-          {slots.review && <ReviewButton done={false} onClick={() => setLayer("review")} />}
+          {slots.review && <span className={styles.reviewSlot}><ReviewButton done={false} onClick={() => setLayer("review")} /></span>}
         </div>
       </header>
 
@@ -250,7 +250,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
       {sheet && <button type="button" className={styles.veil} aria-label={t.sheetClose} onClick={() => setSheet(false)} />}
       {back !== null && view === "work" && <div className={styles.returnSpot}><button type="button" className={styles.primary} onClick={goBack} title={t.backNote}><Glyph name="ArrowLeft" size={17} />{t.back}</button></div>}
 
-      <PocketBar active={sheet ? rail : view === "receipt" ? "submission" : null} onOpen={pocketOpen} />
+      <span className={styles.pocketWrap}><PocketBar active={sheet ? rail : view === "receipt" ? "submission" : null} onOpen={pocketOpen} /></span>
 
       {layer === "downloads" && (
         <Downloads version={version ?? 0} note={t.downloadsNote} onClose={close}
@@ -358,7 +358,7 @@ function Paper({ chapters, state, submission, reading, flash, slots, context, on
                 <button type="button" className={styles.endmark} aria-pressed={done} onClick={() => onRead(c.id)}><Glyph name={done ? "CircleCheck" : "Circle"} size={19} />{done ? t.endMarkedRead : t.endMarkRead}</button>
                 {c.index + 1 < chapters.length
                   ? <button type="button" className={styles.quiet} onClick={() => onNext(c.index)}>{t.endNext}<Glyph name="ArrowRight" size={16} /></button>
-                  : slots.review && <ReviewButton done={false} onClick={onReview} />}
+                  : slots.review && <span className={styles.reviewSlot}><ReviewButton done={false} onClick={onReview} /></span>}
               </div>
             </section>
           );
