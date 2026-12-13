@@ -96,8 +96,19 @@ export function queryOf(filter: TrailFilter, page: number): { ok: true; query: T
   return problems.length > 0 ? { ok: false, problems } : { ok: true, query };
 }
 
-const refusal = (status: number): TrailRefusal =>
-  status === 401 ? "signedOut" : status === 403 ? "denied" : status === 404 ? "notFound" : status === 422 || status === 0 ? "invalid" : "unavailable";
+/** Status 0 is the client's own: an input it refused is a wrong filter, an answer it could not read is "unavailable". */
+/**
+ * The day fields hold what was typed and pass on only a day they can read. A typed day that does not read as the
+ * filter's day (e.g. "30. 2. 2026.", or text changed after a valid day) is a wrong filter, never "no limit".
+ */
+export function unreadDays(filter: TrailFilter, typed: { readonly from: string; readonly to: string }, read: (text: string) => string | null): FilterProblem[] {
+  const wrong = (text: string, day: string) => text.trim() !== "" && read(text) !== day;
+  return [...(wrong(typed.from, filter.from) ? ["from" as const] : []), ...(wrong(typed.to, filter.to) ? ["to" as const] : [])];
+}
+
+const refusal = (status: number, code: string): TrailRefusal =>
+  status === 401 ? "signedOut" : status === 403 ? "denied" : status === 404 ? "notFound"
+    : status === 422 || (status === 0 && code === "client_rejected") ? "invalid" : "unavailable";
 
 /**
  * One page of the trail, or why not. The shared client has already held the answer to the contract; a page other than
@@ -106,7 +117,7 @@ const refusal = (status: number): TrailRefusal =>
 export async function readTrail(call: TrailCall, query: TrailQuery): Promise<TrailRead> {
   try {
     const result = await call(OPERATION, { params: undefined, query, body: undefined });
-    if (!result.ok) return { kind: refusal(result.status) };
+    if (!result.ok) return { kind: refusal(result.status, result.code) };
     const asked = query.page === undefined ? 1 : Number(query.page);
     const page = result.body;
     if (page.page !== asked || new Set(page.entries.map((entry) => entry.id)).size !== page.entries.length) return { kind: "unavailable" };

@@ -1,13 +1,13 @@
 "use client";
 
-import { ActionRow, Button, Card, DataTable, FieldGrid, Notice, PageFrame, TextField, type DataTableColumn } from "@ductura/ui";
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { ActionRow, Button, Card, DataTable, FieldGrid, Notice, PageFrame, parseHrDate, TextField, type DataTableColumn } from "@ductura/ui";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { createApi } from "../../../../../../src/client/api";
 
 import { useHost } from "../../context";
 import {
-  isFiltering, nameOf, NO_FILTER, queryOf, readTrail, yearLabel,
+  isFiltering, nameOf, NO_FILTER, queryOf, readTrail, unreadDays, yearLabel,
   type FilterProblem, type TrailCall, type TrailEntry, type TrailFilter, type TrailRead,
 } from "./contract";
 import { workAccessMessages as t } from "./messages.hr";
@@ -55,20 +55,23 @@ type Shown = TrailRead | { kind: "loading" };
 
 function Filters({ draft, problems, filtering, onDraft, onApply, onReset }: {
   draft: TrailFilter; problems: readonly FilterProblem[]; filtering: boolean;
-  onDraft: Narrow; onApply: () => void; onReset: () => void;
+  onDraft: Narrow; onApply: (typed: { from: string; to: string }) => void; onReset: () => void;
 }) {
+  const fromText = useRef<HTMLInputElement>(null);
+  const toText = useRef<HTMLInputElement>(null);
+  const apply = () => onApply({ from: fromText.current?.value ?? "", to: toText.current?.value ?? "" });
   const problem = (which: FilterProblem) => (problems.includes(which) ? t.problems[which] : undefined);
-  const enter = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") onApply(); };
+  const enter = (event: KeyboardEvent<HTMLInputElement>) => { if (event.key === "Enter") apply(); };
   return (
     <div role="search" aria-label={t.filters}>
       <FieldGrid>
         <TextField label={t.filterWork} hint={t.filterWorkHint} value={draft.work} error={problem("work")} onKeyDown={enter} onChange={(event) => onDraft({ work: event.currentTarget.value })} />
         <TextField label={t.filterPerson} hint={t.filterPersonHint} value={draft.person} error={problem("person")} onKeyDown={enter} onChange={(event) => onDraft({ person: event.currentTarget.value })} />
-        <TextField type="date" label={t.filterFrom} value={draft.from} error={problem("from") ?? problem("period")} onChange={(event) => onDraft({ from: event.currentTarget.value })} />
-        <TextField type="date" label={t.filterTo} value={draft.to} error={problem("to")} onChange={(event) => onDraft({ to: event.currentTarget.value })} />
+        <TextField ref={fromText} type="date" label={t.filterFrom} value={draft.from} error={problem("from") ?? problem("period")} onChange={(event) => onDraft({ from: event.currentTarget.value })} />
+        <TextField ref={toText} type="date" label={t.filterTo} value={draft.to} error={problem("to")} onChange={(event) => onDraft({ to: event.currentTarget.value })} />
       </FieldGrid>
       <ActionRow>
-        <Button type="button" onClick={onApply}>{t.apply}</Button>
+        <Button type="button" onClick={apply}>{t.apply}</Button>
         {filtering && <Button type="button" tone="secondary" onClick={onReset}>{t.reset}</Button>}
       </ActionRow>
     </div>
@@ -139,9 +142,10 @@ function Trail({ call }: { call: () => TrailCall }) {
     return () => { active = false; };
   }, [call, applied, pageNo, attempt]);
 
-  const use = (next: TrailFilter) => {
+  const use = (next: TrailFilter, typed?: { from: string; to: string }) => {
     const checked = queryOf(next, 1);
-    if (!checked.ok) { setProblems(checked.problems); return; }
+    const unread = typed === undefined ? [] : unreadDays(next, typed, parseHrDate);
+    if (!checked.ok || unread.length > 0) { setProblems([...unread, ...(checked.ok ? [] : checked.problems)]); return; }
     setProblems([]);
     setDraft(next);
     setApplied(next);
@@ -153,7 +157,7 @@ function Trail({ call }: { call: () => TrailCall }) {
   return (
     <>
       <Filters draft={draft} problems={problems} filtering={isFiltering(draft) || isFiltering(applied)}
-        onDraft={(next) => setDraft((now) => ({ ...now, ...next }))} onApply={() => use(draft)} onReset={reset} />
+        onDraft={(next) => setDraft((now) => ({ ...now, ...next }))} onApply={(typed) => use(draft, typed)} onReset={reset} />
       <Rows shown={shown} filter={applied} pageNo={pageNo}
         onNarrow={(next) => use({ ...applied, ...next })} onPage={setPageNo} onRetry={() => setAttempt((n) => n + 1)} />
     </>

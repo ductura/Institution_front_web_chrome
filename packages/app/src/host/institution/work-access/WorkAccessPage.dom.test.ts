@@ -139,6 +139,16 @@ describe("NF-A-TRAG-PRISTUPA-WEB page", () => {
     await type(t.filterTo, "1. 12. 2026.");
     await click(button(t.apply));
     expect(text()).toContain(t.problems.period);
+    // A day that does not exist, typed into the real day field, blocks the read instead of dropping the limit.
+    await type(t.filterTo, "");
+    await type(t.filterFrom, "30. 2. 2026.");
+    await click(button(t.apply));
+    expect(text()).toContain(t.problems.from);
+    // A valid day changed into text that is not a day keeps blocking, too.
+    await type(t.filterFrom, "1. 12. 2026.");
+    await type(t.filterFrom, "1. 12. 2026.x");
+    await click(button(t.apply));
+    expect(text()).toContain(t.problems.from);
     expect(srv.queries).toEqual([{}]);
     expect(await violations()).toEqual([]);
   });
@@ -173,8 +183,8 @@ describe("NF-A-TRAG-PRISTUPA-WEB page", () => {
     expect(text()).not.toContain(t.emptyTitle);
   });
 
-  it("401, 403, 503 and a dropped connection show their own text; 403 offers no new read, the others read again", async () => {
-    for (const [opts, message] of [[{ status: 401 }, t.readErrors.signedOut], [{ status: 403 }, t.readErrors.denied], [{ status: 503 }, t.readErrors.unavailable], [{ throws: true }, t.readErrors.unavailable]] as const) {
+  it("401, 403, 503, an unreadable answer and a dropped connection show their own text; 403 offers no new read, the others read again", async () => {
+    for (const [opts, message] of [[{ status: 401 }, t.readErrors.signedOut], [{ status: 403 }, t.readErrors.denied], [{ status: 503 }, t.readErrors.unavailable], [{ status: 0, code: "unexpected" }, t.readErrors.unavailable], [{ throws: true }, t.readErrors.unavailable]] as const) {
       const srv = fakeTrailServer(opts);
       await show("admin", srv.call);
       expect(text()).toContain(message);

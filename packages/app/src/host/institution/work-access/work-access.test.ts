@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { createApi } from "../../../../../../src/client/api";
 import { PAGES, resolve } from "../../../routes";
-import { NO_FILTER, queryOf, readTrail, zagrebDayStart, type TrailCall } from "./contract";
+import { parseHrDate } from "@ductura/ui";
+
+import { NO_FILTER, queryOf, readTrail, unreadDays, zagrebDayStart, type TrailCall } from "./contract";
 import { demoEntries, fakeTrailServer, PERSON, WORK } from "./fake-port";
 
 // NF-A-TRAG-PRISTUPA-WEB: the contract side of "Trag pristupa". Invented people and works only.
@@ -50,6 +52,16 @@ describe("queryOf", () => {
   });
 });
 
+describe("unreadDays", () => {
+  it("a typed day the field could not read, or text changed after a valid day, is a wrong filter, never no limit", () => {
+    expect(unreadDays(NO_FILTER, { from: "", to: "" }, parseHrDate)).toEqual([]);
+    expect(unreadDays({ ...NO_FILTER, from: "2026-12-05" }, { from: "5. 12. 2026.", to: "" }, parseHrDate)).toEqual([]);
+    expect(unreadDays(NO_FILTER, { from: "30. 2. 2026.", to: "  " }, parseHrDate)).toEqual(["from"]);
+    expect(unreadDays({ ...NO_FILTER, to: "2026-12-05" }, { from: "", to: "5. 12. 2026" + "x" }, parseHrDate)).toEqual(["to"]);
+    expect(unreadDays({ ...NO_FILTER, from: "2026-12-05" }, { from: "6. 12. 2026.", to: "abc" }, parseHrDate)).toEqual(["from", "to"]);
+  });
+});
+
 describe("readTrail", () => {
   it("reads one page of the trail as the server sends it, newest first", async () => {
     const srv = fakeTrailServer();
@@ -63,10 +75,13 @@ describe("readTrail", () => {
   });
 
   it("maps 401, 403, 404, 422, a refused input and 503 to their own refusal, and a dropped connection to unavailable", async () => {
-    for (const [status, kind] of [[401, "signedOut"], [403, "denied"], [404, "notFound"], [422, "invalid"], [0, "invalid"], [503, "unavailable"], [500, "unavailable"]] as const) {
+    for (const [status, kind] of [[401, "signedOut"], [403, "denied"], [404, "notFound"], [422, "invalid"], [503, "unavailable"], [500, "unavailable"]] as const) {
       expect(await readTrail(fakeTrailServer({ status }).call, {}), String(status)).toEqual({ kind });
     }
     expect(await readTrail(fakeTrailServer({ throws: true }).call, {})).toEqual({ kind: "unavailable" });
+    // Status 0 is the client's: an answer it could not read is unavailable (with a new read), not a wrong filter.
+    expect(await readTrail(fakeTrailServer({ status: 0, code: "unexpected" }).call, {})).toEqual({ kind: "unavailable" });
+    expect(await readTrail(fakeTrailServer({ status: 0, code: "client_rejected" }).call, {})).toEqual({ kind: "invalid" });
   });
 
   it("a work or person of another institution is the same 404 as an unknown one", async () => {
@@ -111,6 +126,11 @@ describe("through the shared client", () => {
       { entries: [row], page: 1, pageSize: 50, nextPage: null, total: 1 },
       { entries: [{ ...row, visits: 3 }], page: 1, pageSize: 50, nextPage: null },
     ]) expect(await readTrail(call(async () => answer(body)), {})).toEqual({ kind: "unavailable" });
+  });
+
+  it("an answer the client cannot read as JSON is unavailable, not a wrong filter", async () => {
+    expect(await readTrail(call(async () => new Response("{nije json", { status: 200, headers: { "content-type": "application/json" } })), {}))
+      .toEqual({ kind: "unavailable" });
   });
 
   it("a 404 from the server reads as not found, never as an empty trail", async () => {
