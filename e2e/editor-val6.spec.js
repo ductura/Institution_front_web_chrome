@@ -106,11 +106,12 @@ if (process.env.DUCTURA_STOG === '1') {
 
         if (width <= 1050) {
           const panel = await openDrawer(page, PANEL);
-          await expect(panel).toHaveCSS('width', '380px');
+          // STUD-1: at 760 px and below the panel is the phone's bottom sheet across the whole width.
+          await expect(panel).toHaveCSS('width', width <= 760 ? `${width}px` : '380px');
           await expect(panel.getByRole('tab', { name: 'Izvori', exact: true })).toHaveAttribute('aria-selected', 'true');
           await axe(page);
-          // Click the part of the backdrop outside the right drawer.
-          await page.mouse.click(12, HEIGHT / 2);
+          // Click the part of the backdrop outside the drawer: left of the side drawer, above the bottom sheet.
+          await page.mouse.click(12, width <= 760 ? 12 : HEIGHT / 2);
           await expect(panel).toBeHidden();
           await expect(button(page, PANEL)).toBeFocused();
         }

@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+// STUD-1: the phone's bottom dock (student package workspace.js `dock()`) opens what the side buttons and the tabs open.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { EditorPanelLayout } from "./EditorPanelLayout";
+
+vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Struktura za test</nav> }));
+vi.mock("./RightPanel", () => ({ RightPanel: ({ selection }: { selection: string | null }) => <div data-test-selection={selection ?? ""}>Ploča za test</div> }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let width = 400;
+beforeAll(() => {
+  window.matchMedia = ((query: string) => {
+    const max = Number(/max-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity);
+    return { matches: width <= max, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+      onchange: null, dispatchEvent: () => false };
+  }) as typeof window.matchMedia;
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+});
+
+const roots: Root[] = [];
+afterEach(() => {
+  act(() => { while (roots.length) roots.pop()!.unmount(); });
+  document.body.innerHTML = "";
+  localStorage.clear();
+});
+
+function mount() {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  roots.push(root);
+  act(() => root.render(<EditorPanelLayout header={<span>Kolegij za test</span>} tools={<span>Alati za test</span>} status={null} title="Seminar za test">
+    <div contentEditable suppressContentEditableWarning>Tekst za test.</div>
+  </EditorPanelLayout>));
+}
+
+const dock = () => document.querySelector<HTMLElement>("nav[data-student-dock]");
+const part = (name: string) => document.querySelector<HTMLButtonElement>(`[data-dock="${name}"]`)!;
+const current = () => document.querySelector("[data-dock][aria-current]")?.getAttribute("data-dock");
+const openDialog = () => document.querySelector("dialog[open]");
+
+describe("StudentDock (STUD-1)", () => {
+  it("is there at 760 px and below, with its five parts, and not on a wider window", () => {
+    width = 760;
+    mount();
+    expect(dock()?.getAttribute("aria-label")).toBe("Dijelovi radnog prostora");
+    expect([...dock()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
+    expect(current()).toBe("write");
+    act(() => roots.pop()!.unmount());
+    width = 761;
+    mount();
+    expect(dock()).toBeNull();
+  });
+
+  it("opens the structure drawer from Sadržaj and the panel's group from Izvori, Mentor and Provjera", () => {
+    width = 400;
+    mount();
+    act(() => part("contents").click());
+    expect(openDialog()?.textContent).toContain("Struktura za test");
+    expect(current()).toBe("contents");
+    for (const [name, group] of [["sources", "sources"], ["mentor", "work"], ["check", "review"]] as const) {
+      act(() => part(name).click());
+      expect(openDialog()?.querySelector("[data-test-selection]")?.getAttribute("data-test-selection")).toBe(group);
+      expect(current()).toBe(name);
+    }
+  });
+
+  it("puts the side panel in the bottom sheet on a phone", () => {
+    width = 400;
+    mount();
+    act(() => part("sources").click());
+    expect(openDialog()?.parentElement?.className).toMatch(/bottomDrawer/);
+  });
+
+  it("closes the drawers from Piši, moves the focus into the text and gives way to the quick tools", () => {
+    width = 400;
+    mount();
+    act(() => part("sources").click());
+    act(() => part("write").click());
+    expect(openDialog()).toBeNull();
+    expect(document.activeElement?.getAttribute("contenteditable")).toBe("true");
+    expect(dock()).toBeNull();
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(dock()).not.toBeNull();
+  });
+});

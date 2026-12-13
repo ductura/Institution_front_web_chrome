@@ -24,6 +24,7 @@ import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
+import { DOCK_GROUPS, StudentDock, type DockPart } from "./StudentDock";
 
 const w = messagesHr.workspace;
 const serverSnapshot = () => false;
@@ -31,6 +32,7 @@ const serverSnapshot = () => false;
 const railQuery = atMost(BREAKPOINTS.rail);
 const panelQuery = atMost(BREAKPOINTS.panel);
 const phoneQuery = atMost(BREAKPOINTS.phone);
+const dockQuery = atMost(BREAKPOINTS.grid);
 
 export type EditorPanelLayoutProps = {
   header: ReactNode;
@@ -54,6 +56,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
   const phone = useSyncExternalStore(phoneQuery.subscribe, phoneQuery.snapshot, serverSnapshot);
+  const docked = useSyncExternalStore(dockQuery.subscribe, dockQuery.snapshot, serverSnapshot);
   const [prefs, setPrefs] = useState(DEFAULT_PREFERENCES);
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
@@ -232,6 +235,27 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
+  // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.
+  const shownGroups = visibleGroups(prefs.right);
+  const openGroup = rightLayout === "b" ? contextView : selection;
+  const dockActive: DockPart | null = drawer === "left" ? "contents"
+    : drawer === "right" ? (Object.keys(DOCK_GROUPS) as DockPart[]).find((part) => DOCK_GROUPS[part] === openGroup) ?? null
+    : "write";
+  const pickDock = (part: DockPart) => {
+    setFocus(false);
+    if (part === "contents") { setDrawer("left"); return; }
+    const group = DOCK_GROUPS[part];
+    if (!group) {
+      setDrawer(null);
+      document.querySelector<HTMLElement>('main [contenteditable="true"]')?.focus();
+      return;
+    }
+    setSelection(group);
+    setContextView(group);
+    setDrawer("right");
+  };
+  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} /> : null;
+
   const toolRow = <>
     {tools}
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
@@ -258,7 +282,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
         <SideIcon side="right" open={rightOpen} />
       </Button>
-    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></> : toolRow} status={status}
+    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></> : toolRow} status={status} dock={dock}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
@@ -269,7 +293,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     </div>}
     <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
     {narrowRail && <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>{left}</Drawer>}
-    {narrowPanel && <div className={rightLayout === "c" ? styles.bottomDrawer : undefined}>
+    {narrowPanel && <div className={rightLayout === "c" || docked ? styles.bottomDrawer : undefined}>
       <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>{right}</Drawer>
     </div>}
     </>}>
