@@ -79,6 +79,8 @@ export function Panel(p: PanelProps) {
     const to = e.key === "ArrowRight" ? (at + 1) % TABS.length : e.key === "ArrowLeft" ? (at + TABS.length - 1) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
     if (to < 0) return;
     e.preventDefault();
+    // The keys are the tablist's own: they must not reach the replay's key map behind it.
+    e.stopPropagation();
     const next = TABS[to]!;
     setTab(next);
     tabRefs.current[next]?.focus();

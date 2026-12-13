@@ -467,7 +467,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: color-mix(in srgb, var(--ink) 80%, transparent);
+  color: color-mix(in srgb, var(--rp-ink, var(--ink)) 80%, transparent);
   font: inherit;
   line-height: 1.75;
   text-align: left;

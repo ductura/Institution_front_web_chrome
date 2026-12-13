@@ -67,6 +67,15 @@ describe("the panel tabs", () => {
     expect(tabs()[3]!.getAttribute("aria-selected")).toBe("true");
   });
 
+  it("keeps the tablist keys from reaching the replay's key map behind the panel", () => {
+    mount();
+    const seen = vi.fn();
+    document.body.addEventListener("keydown", seen);
+    for (const key of ["ArrowRight", "ArrowLeft", "Home", "End"]) press(tabs()[0]!, key);
+    document.body.removeEventListener("keydown", seen);
+    expect(seen).not.toHaveBeenCalled();
+  });
+
   it("opens the current change with its diff and a before and after toggle for a paste", () => {
     mount();
     const toggle = document.querySelector<HTMLButtonElement>(`button[aria-label="${pm.beforeLabel}"]`)!;

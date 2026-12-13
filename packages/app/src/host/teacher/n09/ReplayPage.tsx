@@ -279,8 +279,9 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
   const [legendOpen, setLegendOpen] = useState(false);
   // While the key is open the focus stays in it: "Nastavi" is behind it, and Enter there would play instead of closing.
   useEffect(() => {
-    if (stoppedAt !== null && stoppedAt === n && !legendOpen) goRef.current?.focus();
-    // legendOpen is read, not followed: closing the key gives the focus back to the key's own button.
+    // No open dialog ("Aa", a paragraph's changes, the key) has its focus taken.
+    if (stoppedAt !== null && stoppedAt === n && !legendOpen && !lookOpen && paragraphId === null) goRef.current?.focus();
+    // The dialogs are read, not followed: closing one gives the focus back to what opened it.
   }, [stoppedAt, n]);
   // The window's sheet follows the writing by itself (Daniel 11. 12.). The sheet's own region is the only thing
   // that scrolls; it moves only when the place written at leaves a calm band, so the page does not twitch at every key.
@@ -388,6 +389,12 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
     if (onlySpan !== null && (to < onlySpan.first || to > onlySpan.last)) setOnly(null);
     setN(to);
   };
+  // The whole-work panel jumps anywhere in the record: a target outside the followed paragraph leaves that scope, so the
+  // slider and the steps keep showing the revision that is on the sheet.
+  const jumpFromPanel = (to: number | null) => {
+    if (to !== null && scoped !== null && !steps.includes(to)) setScoped(null);
+    seek(to);
+  };
   // The jump to the start of a session leaves the work whole: it moves, it does not narrow.
   const jumpTo = (number: number) => {
     const span = spans.find((s) => s.number === number);
@@ -414,6 +421,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
       if (playNext !== null && n >= span.first - 1) { setPlaying(true); return; }
     }
     setScoped(null);
+    setRepeatEnd(null);
     setOnly(number);
     // After a gap inside the record the work before the session's first change is not the work the session found (the
     // record goes on from another checked state), so there is no beat held on it: the session starts at its first change,
@@ -425,6 +433,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
   const toggle = () => {
     setStoppedAt(null);
     if (playing) { setPlaying(false); return; }
+    // Normal playback replaces a group's "Ponovi": it no longer stops at the group's end.
+    setRepeatEnd(null);
     setOnly(null);
     // From the end the work plays again from the empty sheet, before the first change.
     if (next === null && steps[0] !== undefined) setN(scoped === null ? 0 : steps[0]);
@@ -434,6 +444,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
   // From the very start again: the whole of what is chosen plays once more from before its first change.
   const restart = () => {
     setStoppedAt(null);
+    setRepeatEnd(null);
     setOnly(null);
     setN(scoped === null ? 0 : steps[0] ?? 0);
     setPlaying(steps.length > 0);
@@ -712,7 +723,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
-          peek={peek} onPeek={(on) => setPeekAt(on ? n : null)} onJump={seek} onRepeat={repeatChange}
+          peek={peek} onPeek={(on) => setPeekAt(on ? n : null)} onJump={jumpFromPanel} onRepeat={repeatChange}
           onJumpSession={jumpTo} onPlaySession={playSession} bookmarks={bookmarks} />
         {drawerOpen && <button type="button" className={display.drawerClose} onClick={() => setDrawerOpen(false)}>{dm.drawerClose}</button>}
       </div>
