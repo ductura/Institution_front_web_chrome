@@ -36,27 +36,47 @@ export const followingStep = (steps: readonly number[], at: number): number | nu
 /** The change before `at`, or null at the start. */
 export const precedingStep = (steps: readonly number[], at: number): number | null => [...steps].reverse().find((s) => s < at) ?? null;
 
-export type KeyAction = "toggle" | "previous" | "next" | "first" | "last";
+export type KeyAction =
+  | "toggle" | "previous" | "next" | "first" | "last"
+  | "previousMark" | "nextMark" | "restart" | "search" | "bookmark" | "textOnly" | "help" | "paragraph";
+
+type KeyTarget = { tagName: string; closest?: (selector: string) => unknown };
+
+/** A paragraph of the sheet: Enter on it asks for that paragraph's changes. */
+export const PARAGRAPH_SELECTOR = "[data-node-id]";
 
 /**
- * The reader's shortcuts inside the player: Space starts and stops, the arrows move one change, Home and End the first and the last.
- * A field that uses the key itself (the slider, the selects) and a button (Space clicks it) keep it; a key with a modifier is never taken.
+ * The reader's shortcuts inside the player (as in the prototype): Space starts and stops, the arrows move one change, Shift with
+ * the arrows moves to the previous or next mark, Home and End go to the first and the last change, R starts again, / searches,
+ * B adds a bookmark, F shows the text only, ? opens the help, Enter on a paragraph opens its changes.
+ * A field that uses the key itself (the slider, the selects, a text box) keeps it, and a button keeps Space and Enter (they click it).
+ * Ctrl, Alt and Meta are never taken. Shift only counts with the arrows; for a letter or a sign it is how the layout types it
+ * (? and, on a Croatian keyboard, / need it).
  */
-export function keyAction(key: string, target: { tagName: string }, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean } = {}): KeyAction | null {
-  if (mods.ctrl === true || mods.alt === true || mods.meta === true || mods.shift === true) return null;
+export function keyAction(key: string, target: KeyTarget, mods: { ctrl?: boolean; alt?: boolean; meta?: boolean; shift?: boolean } = {}): KeyAction | null {
+  if (mods.ctrl === true || mods.alt === true || mods.meta === true) return null;
   // A card's title that opens it (summary) takes the keys a button takes: Space and Enter open the card.
   const raw = target.tagName.toUpperCase();
   const tag = raw === "SUMMARY" ? "BUTTON" : raw;
   if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return null;
+  if ((target as { isContentEditable?: boolean }).isContentEditable === true) return null;
+  const shift = mods.shift === true;
+  if (key === "ArrowLeft") return shift ? "previousMark" : "previous";
+  if (key === "ArrowRight") return shift ? "nextMark" : "next";
+  if (shift && (key === "Home" || key === "End" || key === " " || key === "Spacebar")) return null;
   if ((key === " " || key === "Spacebar") && tag !== "BUTTON") return "toggle";
-  if (tag === "BUTTON" && key !== "ArrowLeft" && key !== "ArrowRight" && key !== "Home" && key !== "End") return null;
-  if (key === "ArrowLeft") return "previous";
-  if (key === "ArrowRight") return "next";
   if (key === "Home") return "first";
   if (key === "End") return "last";
-  return null;
+  if (key === "Enter") return tag !== "BUTTON" && target.closest?.(PARAGRAPH_SELECTOR) ? "paragraph" : null;
+  switch (key.toLowerCase()) {
+    case "r": return "restart";
+    case "/": return "search";
+    case "b": return "bookmark";
+    case "f": return "textOnly";
+    case "?": return "help";
+    default: return null;
+  }
 }
-
 /** A session as the player moves in it: the changes it holds (`first` to `last`, numbered from 1) and its server minutes. */
 export type SessionSpan = { number: number; first: number; last: number; startedAt: string; endedAt: string };
 
