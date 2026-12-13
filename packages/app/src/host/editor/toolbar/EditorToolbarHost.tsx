@@ -26,6 +26,8 @@ export type ToolbarBehaviourInput = {
   /** ED-31: context actions the shell's editor cannot run yet. */
   hideContext?: readonly ContextAction[];
   overflowTools?: ReactNode;
+  /** STUD-3: Komentar, the marker, the counters and Pronađi always sit in Više. */
+  foldAlways?: boolean;
 };
 
 export function EditorToolbarHost({ state, commands, behaviour, label, labels, marker, omit }: {

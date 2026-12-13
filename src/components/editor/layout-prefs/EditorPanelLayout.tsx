@@ -232,32 +232,39 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
+  // ED-PANEL-PREKIDAC: a mirrored pair, one per side, always there. On a wide window it shows or hides the column, on a
+  // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
+  // one top bar the pair stands at the ends of the tool row (moved, not doubled); otherwise at the header's ends.
+  const merged = toolsInHeader && tools != null;
+  const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
+    aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
+    onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
+    <SideIcon side="left" open={leftOpen} />
+  </Button>;
+  const rightToggle = <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
+    aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
+    onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
+    <SideIcon side="right" open={rightOpen} />
+  </Button>;
   const toolRow = <>
+    {merged && leftToggle}
     {tools}
+    {merged && rightToggle}
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
       onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
   </>;
   // STUD-0 (Daniel 13. 12., replaces ED-TRAKA-GORE's tools in the header): the one top bar keeps the mark, the title,
   // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
   // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
-  const merged = toolsInHeader && tools != null;
   // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
   return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={styles.workspace} focus={focus} style={vars}
     header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
-      <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
-        aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
-        onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
-        <SideIcon side="left" open={leftOpen} />
-      </Button>
+      {!merged && leftToggle}
       {header}
       <span className={shell.grow} />
-      <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
-        aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
-        onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
-        <SideIcon side="right" open={rightOpen} />
-      </Button>
+      {!merged && rightToggle}
     </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></> : toolRow} status={status}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.

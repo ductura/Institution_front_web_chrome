@@ -814,7 +814,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
       {/* In the one top bar the bar's own Fokus stands beside Predaja rada; at 640 px and below it gives way to this one,
           which folds into Više first (ED-TRAKA-GORE, one row at every width). */}
-      <Button tone="quiet" data-tool="focus" data-bar-narrow={inBar ? "" : undefined} title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
+      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
         aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}
     </>
@@ -834,6 +834,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools,
+          foldAlways: inBar,
         }} />
       <Dialog open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>
         <MarkerPalette current={state.marker}

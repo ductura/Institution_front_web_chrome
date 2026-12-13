@@ -88,6 +88,8 @@
 .skipEditor:focus-visible { clip-path: none; }
 /* ED-60: the bar's content takes the row's width; the row, not its tools, sets how wide the icon bar may be. */
 .tools > * { flex: 1; min-width: 0; }
+/* STUD-3: the side toggles stand at the ends of the tool row (package toolbar) and keep their own size. */
+.tools > [data-side-toggle] { flex: none; }
 .body { flex: 1; min-height: 0; display: flex; }
 .rail { position: relative; isolation: isolate; flex: none; width: var(--rail-w, 288px); overflow-y: auto; padding: 14px 10px; background: var(--glass-fill), var(--glass-panel); border-right: 1px solid var(--glass-rim); }
 /* ED-PANEL-RADNJE: a popover opened from the rail (chapter ⋯) is fixed but stays in the rail's isolated layer, so the

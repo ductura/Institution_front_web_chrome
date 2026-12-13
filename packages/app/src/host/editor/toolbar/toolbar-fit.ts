@@ -23,7 +23,7 @@ export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
   marker: 32, bulletList: 65, numberedList: 64, quote: 40,
   "row:send": 30, "row:convert": 29, "row:hole": 28, "row:find": 27, "row:marks": 26,
   "row:counter:cntHole": 25, "row:counter:cntCmt": 24, "row:counter:cntSrc": 23,
-  "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 15,
+  "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 35,
 };
 const BAR_DEFAULT_WEIGHT = 10;
 
