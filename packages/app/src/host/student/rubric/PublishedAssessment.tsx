@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Card, RouteLoading } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
+import { watchSessionEnd } from "@/client/session-end";
+import { browserMarkStore, currentSession, type SessionMark } from "@/client/session-marks";
 
 import { useLocale } from "../../../i18n";
 import { oneDot } from "../../../i18n/date-dot";
@@ -42,19 +44,27 @@ export function AssessmentView({ read, retry }: { read: AssessmentRead | null; r
 }
 
 /** What the teacher published for one work, read once the work is confirmed; signs in again when the session is gone. */
-export function PublishedAssessment({ documentId, here }: { documentId: string; here: string }) {
+export function PublishedAssessment({ documentId, here, session }: { documentId: string; here: string; session?: SessionMark }) {
   const { exerciseRubricDefaults } = useLocale().app;
   const [state, setState] = useState<{ documentId: string; read: AssessmentRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     setState(null);
-    void readPublishedAssessment(createApi(), documentId, exerciseRubricDefaults).then((read) => {
-      if (!live) return;
-      if (read.kind === "signedOut") return goToSignIn(here);
-      setState({ documentId, read });
+    // When the session ends (another tab signs out, another account signs in) the loaded assessment goes and a late answer is dropped.
+    const watcher = watchSessionEnd(session ?? currentSession(browserMarkStore()), () => {
+      setState({ documentId, read: { kind: "signedOut" } });
     });
-    return () => { live = false; };
-  }, [documentId, here, attempt, exerciseRubricDefaults]);
-  return <AssessmentView read={state?.documentId === documentId ? state.read : null} retry={() => setAttempt((n) => n + 1)} />;
+    if (!watcher.ended()) {
+      void readPublishedAssessment(createApi(), documentId, exerciseRubricDefaults).then((read) => {
+        if (!live || watcher.ended()) return;
+        if (read.kind === "signedOut") return goToSignIn(here);
+        setState({ documentId, read });
+      });
+    }
+    return () => { live = false; watcher.close(); };
+  }, [documentId, here, attempt, exerciseRubricDefaults, session]);
+  const read = state?.documentId === documentId ? state.read : null;
+  if (read?.kind === "signedOut") return null;
+  return <AssessmentView read={read} retry={() => setAttempt((n) => n + 1)} />;
 }

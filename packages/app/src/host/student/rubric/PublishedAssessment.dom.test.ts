@@ -64,4 +64,13 @@ describe("PublishedAssessment", () => {
     await mount();
     expect(host.querySelector("[data-testid=assessment-state]")?.textContent).toBe(t.gone);
   });
+  it("a session that has already ended reads nothing and shows nothing; a signed-out answer shows nothing", async () => {
+    ok(PUB);
+    localStorage.setItem("ductus-session-ended", JSON.stringify(["t1"]));
+    await act(async () => { root.render(h(LocaleProvider, null, h(PublishedAssessment, { documentId: "dok-1", here: "/student/x", session: { tag: "t1", at: 1 } }))); });
+    expect(api).not.toHaveBeenCalled();
+    expect(host.querySelector("[data-testid=assessment-level]")).toBeNull();
+    expect(host.textContent).toBe("");
+    localStorage.clear();
+  });
 });

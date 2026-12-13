@@ -17,4 +17,10 @@ describe("the rubric card is mounted", () => {
     expect(source).toContain('from "./rubric/PublishedAssessment"');
     expect(source.match(/<PublishedAssessment key=\{documentId\} documentId=\{documentId\}/g)).toHaveLength(1);
   });
+
+  // Codex P1: a submitted work shows it too, in the aside, with the receipt's document.
+  it("the submitted aside mounts PublishedAssessment with the receipt's document", () => {
+    const source = readFileSync(join(import.meta.dirname, "../WorkEditorPage.tsx"), "utf8");
+    expect(source).toContain("<PublishedAssessment key={receipt.documentId} documentId={receipt.documentId}");
+  });
 });
