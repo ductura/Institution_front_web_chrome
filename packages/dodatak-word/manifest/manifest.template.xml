@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PROC-DODATAK-WORD: the Office Add-in manifest of the Ductura task pane in Word (sideload for the demo; not
+     published to AppSource). scripts/build_manifest.py fills {{origin}} with Ductura's https origin; the pane is
+     served from that origin, so it needs no other domain. Only ReadDocument: the pane reads the body text of the
+     document it is open in and nothing else. -->
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+           xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+           xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
+           xsi:type="TaskPaneApp">
+  <Id>e9384b94-b4a4-4d4c-bf6a-279f9adfc109</Id>
+  <Version>0.1.0.0</Version>
+  <ProviderName>Ductura</ProviderName>
+  <DefaultLocale>hr-HR</DefaultLocale>
+  <DisplayName DefaultValue="Ductura">
+    <Override Locale="en-US" Value="Ductura"/>
+  </DisplayName>
+  <Description DefaultValue="Povezuje ovaj dokument s radom u Ducturi i šalje snimke njegova teksta, označene kao tekst pisan izvan Ducture.">
+    <Override Locale="en-US" Value="Links this document to your work in Ductura and sends snapshots of its text, marked as text written outside Ductura."/>
+  </Description>
+  <IconUrl DefaultValue="{{origin}}/aplikacija/dodatak-word/ikona-32.png"/>
+  <HighResolutionIconUrl DefaultValue="{{origin}}/aplikacija/dodatak-word/ikona-64.png"/>
+  <SupportUrl DefaultValue="{{origin}}/aplikacija/pomoc"/>
+  <Hosts>
+    <Host Name="Document"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="WordApi" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="{{origin}}/aplikacija/dodatak-word"/>
+  </DefaultSettings>
+  <Permissions>ReadDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Document">
+        <DesktopFormFactor>
+          <GetStarted>
+            <Title resid="Ductura.Title"/>
+            <Description resid="Ductura.Tooltip"/>
+            <LearnMoreUrl resid="Ductura.Help"/>
+          </GetStarted>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="Ductura.Group">
+                <Label resid="Ductura.Title"/>
+                <Icon>
+                  <bt:Image size="16" resid="Ductura.Icon16"/>
+                  <bt:Image size="32" resid="Ductura.Icon32"/>
+                  <bt:Image size="80" resid="Ductura.Icon80"/>
+                </Icon>
+                <Control xsi:type="Button" id="Ductura.Open">
+                  <Label resid="Ductura.Title"/>
+                  <Supertip>
+                    <Title resid="Ductura.Title"/>
+                    <Description resid="Ductura.Tooltip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Ductura.Icon16"/>
+                    <bt:Image size="32" resid="Ductura.Icon32"/>
+                    <bt:Image size="80" resid="Ductura.Icon80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>Ductura.Pane</TaskpaneId>
+                    <SourceLocation resid="Ductura.Pane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Ductura.Icon16" DefaultValue="{{origin}}/aplikacija/dodatak-word/ikona-16.png"/>
+        <bt:Image id="Ductura.Icon32" DefaultValue="{{origin}}/aplikacija/dodatak-word/ikona-32.png"/>
+        <bt:Image id="Ductura.Icon80" DefaultValue="{{origin}}/aplikacija/dodatak-word/ikona-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Ductura.Pane.Url" DefaultValue="{{origin}}/aplikacija/dodatak-word"/>
+        <bt:Url id="Ductura.Help" DefaultValue="{{origin}}/aplikacija/pomoc"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Ductura.Title" DefaultValue="Ductura">
+          <bt:Override Locale="en-US" Value="Ductura"/>
+        </bt:String>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Ductura.Tooltip" DefaultValue="Otvara ploču Ductura: povezivanje ovog dokumenta s radom i popis poslanog.">
+          <bt:Override Locale="en-US" Value="Opens the Ductura pane: linking this document to your work and the list of what was sent."/>
+        </bt:String>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>
