@@ -40,6 +40,13 @@ describe("WritingPaceCard", () => {
     expect(host.querySelectorAll("[data-testid=pace-history] li")).toHaveLength(2);
     expect(host.textContent).not.toMatch(/ocjen|bodov|%/i);
   });
+  it("the card counts the editor's live words (same source as the footer), not the stored count", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    liveWords.mockReturnValue(640);
+    await mount();
+    expect(host.querySelector("[data-testid=pace-now]")?.textContent).toBe(t.wordsNow(640));
+    expect(host.querySelector("[data-testid=pace-now]")?.textContent).not.toContain("300");
+  });
   it("after the deadline it says how many words are missing", async () => {
     api.mockResolvedValue({ ok: true, status: 200, body: { ...BODY, pace: { status: "deadline_passed", remainingWords: 700 } } });
     await mount();

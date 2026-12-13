@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Card, RouteLoading } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
+import { useLocalWordsIfAny } from "@/components/editor/LocalDocument";
 
 import { LoadAlert } from "../../states/States";
 import { dayHr, paceView } from "./model";
@@ -72,5 +73,7 @@ export function WritingPaceView({ read, retry, liveWords }: { read: PaceRead | n
 /** The card of one assignment. */
 export function WritingPaceCard({ assignmentId, here }: { assignmentId: string; here: string }) {
   const { read, retry } = usePaceRead(assignmentId, here);
-  return <WritingPaceView read={read} retry={retry} />;
+  // The editor's own (schema-aware) count, the same source as the footer line; null outside an open text.
+  const liveWords = useLocalWordsIfAny();
+  return <WritingPaceView read={read} retry={retry} liveWords={liveWords} />;
 }
