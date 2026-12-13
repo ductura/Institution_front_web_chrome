@@ -71,7 +71,7 @@ describe("EvidenceExport", () => {
     expect(el.textContent).toContain(t.notProof);
     expect(el.textContent).toContain("nije dokaz autorstva");
     expect(transport).not.toHaveBeenCalled();
-    // The same section stands on a submitted work's page: it claims no state of the submission (Codex, #2124).
+    // The same section stands on a submitted work's page: it claims no state of the submission (review thread on #2124).
     expect(t.notSubmission).not.toMatch(/nepredan|nije predan/u);
     // PRODUCT §5 rule 2: no share or summary figure anywhere on it.
     expect(el.textContent).not.toMatch(/%/);
@@ -91,6 +91,26 @@ describe("EvidenceExport", () => {
     expect(result(el).getAttribute("role")).toBe("status");
     expect(result(el).textContent).toContain(t.done);
     expect(result(el).textContent?.replace(/\s/g, "")).toContain(named);
+  });
+
+  it("neither saves nor shows the last work's export once another work is open", async () => {
+    const { zip, named } = await zipTransport();
+    let release: (() => void) | null = null;
+    let signal: AbortSignal | undefined;
+    const transport: Transport = vi.fn(async (_path: string, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      await new Promise<void>((r) => { release = r; });
+      return new Response(zip.slice(), { status: 200, headers: { "content-type": "application/zip", "x-content-sha256": named } });
+    }) as unknown as Transport;
+    const save = vi.fn();
+    const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport, save }));
+    await act(async () => { startButton(el).click(); });
+    await until(() => release !== null);
+    act(() => root!.render(createElement(EvidenceExport, { documentId: "rad-2", transport, save })));
+    expect(signal?.aborted).toBe(true);
+    await act(async () => { release!(); await new Promise((r) => setTimeout(r, 50)); });
+    expect(save).not.toHaveBeenCalled();
+    expect(result(el).getAttribute("data-kind")).toBe("idle");
   });
 
   it("saves nothing when the bytes are not the ones the server named, and says so as an alert", async () => {

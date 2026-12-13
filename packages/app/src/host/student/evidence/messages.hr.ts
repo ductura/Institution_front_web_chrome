@@ -37,8 +37,6 @@ export const evidenceExportText = {
   forbidden: "Nemate pristup ovom radu.",
   mismatch: "Primljena datoteka ne odgovara otisku koji je dao poslužitelj, pa nije preuzeta. Pokušajte ponovno.",
   unavailable: "Evidencija trenutačno nije dostupna. Pokušajte ponovno.",
-  open: "Preuzmi svoju evidenciju",
-  close: "Zatvori",
 } as const;
 
 export const exportCheckText = {

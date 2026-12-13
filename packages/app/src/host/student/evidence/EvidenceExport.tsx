@@ -39,13 +39,22 @@ export default function EvidenceExport({ documentId, here, transport = browserTr
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  // Another work is another export: nothing said about the last one stays.
-  useEffect(() => { setShown({ kind: "idle" }); }, [documentId]);
+  // Another work is another export: nothing said about the last one stays, and its request still in flight is
+  // aborted and its answer neither saved nor shown under the new work.
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setShown({ kind: "idle" });
+    return () => { request.current?.abort(); request.current = null; };
+  }, [documentId]);
 
   async function start() {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setShown({ kind: "loading" });
-    const result = await readEvidenceExport(transport, documentId);
-    if (!mounted.current) return;
+    const result = await readEvidenceExport(transport, documentId, controller.signal);
+    if (!mounted.current || controller.signal.aborted || request.current !== controller) return;
+    request.current = null;
     if (result.kind === "signed-out") {
       goToSignIn(here ?? window.location.pathname);
       return;
