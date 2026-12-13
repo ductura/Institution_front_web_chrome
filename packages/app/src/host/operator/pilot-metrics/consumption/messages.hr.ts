@@ -1,6 +1,6 @@
 export const consumptionMessages = {
   title: "Potrošnja po ustanovi",
-  lead: "Zauzeta mjesta, zahtjevi pomoćniku i pohrana po ustanovi i mjesecu. Samo zbirni brojevi, bez imena i sadržaja radova.",
+  lead: "Zauzeta mjesta, zahtjevi pomoćniku i zauzeće prostora po ustanovi i mjesecu. Samo zbirni brojevi, bez imena i sadržaja radova.",
   back: "Natrag na mjerila pilota",
   link: "Potrošnja po ustanovi",
   formTitle: "Ustanove",
@@ -25,7 +25,7 @@ export const consumptionMessages = {
   requests: "Zahtjevi pomoćniku",
   refused: "Odbijeni zahtjevi",
   cost: "Procijenjeni trošak",
-  storage: "Pohrana poslužitelja",
+  storage: "Prostor na poslužitelju",
   storageUnknown: "Nije dostupno",
   note: "Napomena",
   noteOk: "U granicama",
