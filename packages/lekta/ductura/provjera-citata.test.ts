@@ -59,4 +59,17 @@ describe("provjeriCitate (FPZG)", () => {
     const o = [{ index: 1, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ (Horvat, 2021: 14)." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
     expect(provjeriCitate(redom(o))!.brojevi.doslovniCitatBezStranice).toBe(0);
   });
+
+  it("zapis s oznakom a/b koji je ispravno citiran nije zapis bez navoda", () => {
+    const o = [{ index: 1, text: "Tvrdnja (Horvat, 2021a)." }, ...lit("Horvat, I. (2021a). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.brojevi.zapisBezNavoda).toBe(0);
+    expect(r.nalazi).toEqual([]);
+  });
+
+  it("visesmisleni kandidati (2021a i 2021b) se konzervativno ne prijavljuju kao necitirani", () => {
+    const o = [{ index: 1, text: "Tvrdnja (Horvat, 2021a)." }, ...lit("Horvat, I. (2021a). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.", "Horvat, I. (2021b). Drugi izmisljeni rad. Zagreb: Izmisljena naklada.")];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.brojevi.zapisBezNavoda).toBe(0);
+  });
 });

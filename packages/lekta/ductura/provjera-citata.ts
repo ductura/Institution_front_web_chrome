@@ -60,9 +60,19 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
   }
   // 2. Zapis bez navoda.
   if (imaLiteraturu) {
-    for (const id of struktura.uncitedEntryIds) {
-      const zapis = struktura.entries.find((e) => e.id === id);
-      if (!zapis) continue;
+    // Citirani zapisi izvode se iz istih veza kao i navodi (`sync.links`), ne iz `struktura.uncitedEntryIds`
+    // (drugi postupak koji gubi sufiks a/b). Visesmislene veze (ambiguous, duplicate-candidate) pokrivaju sve
+    // kandidate: konzervativno, zapis koji bi mogao biti citiran se ne prijavljuje. author-year-mismatch ne pokriva.
+    const citirani = new Set<string>();
+    for (const veza of sync.links) {
+      if (veza.status === "matched" || veza.status === "ambiguous" || veza.status === "duplicate-candidate") {
+        for (const id of veza.candidates) citirani.add(id);
+        if (veza.bibliographyEntryId) citirani.add(veza.bibliographyEntryId);
+      }
+    }
+    for (const zapis of struktura.entries) {
+      // Zapis bez prepoznatog autora i godine motor ne uparuje (ostaje u zasebnoj provjeri potpunosti).
+      if (!zapis.authorYearKey || citirani.has(zapis.id)) continue;
       nalazi.push({ vrsta: "zapis-bez-navoda", odlomak: zapis.paragraphIndices[0], tekst: zapis.rawText, poruka: "Zapis iz popisa literature nema navod u tekstu." });
     }
   }
