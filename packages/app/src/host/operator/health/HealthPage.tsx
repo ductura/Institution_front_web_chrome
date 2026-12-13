@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useHost } from "../../context";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsTile, versionTile, type BoardTile } from "./board";
+import BackupsCard from "./BackupsCard";
 import { healthMessages as t } from "./messages.hr";
 import { readSystemHealth, type HealthState, type SystemHealth } from "./read";
 import styles from "./HealthPage.module.css";
@@ -95,6 +96,7 @@ export default function HealthPage() {
         {view.kind === "ready" && (
           <>
             <Board data={view.data} />
+            <BackupsCard />
             <div className={styles.actions}>
               <Button onClick={retry}>{t.retry}</Button>
               {checkedAt && <p className={styles.checked}>{t.board.checkedAt(clock.format(checkedAt))}</p>}
