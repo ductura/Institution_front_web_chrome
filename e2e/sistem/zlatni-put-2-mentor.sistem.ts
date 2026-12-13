@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { createTextAnchor } from '../../packages/editor-core/src/document/collaboration/anchor';
 import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
 import { teacherCommentsMessages as commentText } from '../../packages/app/src/host/teacher/comments/messages.hr';
+import { n09Messages } from '../../packages/app/src/host/teacher/n09/messages.hr';
+import { n11Messages } from '../../packages/app/src/host/teacher/n11/messages.hr';
 import { fastPathHostText } from '../../packages/app/src/host/teacher/n05/messages.hr';
 import { workFrameMessages } from '../../packages/app/src/host/teacher/n06/messages.hr';
 import { n10Messages } from '../../packages/app/src/host/teacher/n10/messages.hr';
@@ -14,6 +16,10 @@ import { UNCONFIRMED_V2, describePageOnFailure, expectDemoSession, signInDemoStu
 import { INT03_COURSE_PREFIX } from './svjez-zadatak';
 
 describePageOnFailure();
+
+// ZLATNI PUT 2/3 (E2E-ZLATNI-PUT): the mentor's way on the submission the student's path (1) leaves: the list of
+// students (Brz put), the work, a comment and a proposal, the comparison of versions and the replay. It is INT-04
+// and INT-15, kept whole, with the proposal, comparison and replay steps added; nothing was removed.
 
 const otherCourse = 'Izmišljeni seminar o gradskim krovovima';
 const studentName = /Lucija Đaković/;
@@ -64,7 +70,7 @@ function postFromBrowser(page: Page, path: string, data: object) {
   }, { path, data });
 }
 
-test('INT-04: nastavnik otvara predaju, pregledava sažetak i komentira, drugi kolegij nema pristup', async ({ page, browser }) => {
+test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, usporedba verzija i reprodukcija; nastavnik otvara predaju, pregledava sažetak i komentira, drugi kolegij nema pristup', async ({ page, browser }) => {
   const { assignmentId, documentId, artifactSha256, course, title } = await test.step('Pronađi spremljenu potvrdu iz INT-03', async () => {
     await signInDemoStudent(page);
     // SKP-5: INT-03 submits on a course of its own run; the newest one with a confirmed submission is
@@ -204,6 +210,49 @@ test('INT-04: nastavnik otvara predaju, pregledava sažetak i komentira, drugi k
       await expect(commentBody(thread, uiComment)).toHaveText(new RegExp(`^${commentText.own}, `));
       await expect(commentBody(thread, uiComment)).toBeVisible();
       commentedInUi = { workPath, comment: uiComment, revision: submittedRevision };
+    });
+
+    await test.step('Prijedlog izmjene uz predani odlomak: poslužitelj ga objavi ili pošteno odbije jer je rad predan', async () => {
+      const proposal = `Kompostiramo lišće i košenu travu (${randomUUID().slice(0, 8)}).`;
+      const paragraph = teacherPage.getByRole('document', { name: t.liveView.documentLabel })
+        .locator(`p[data-node-id="${nodeId}"]`);
+      await paragraph.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const selection = window.getSelection();
+        if (!selection) throw new Error('Preglednik nema odabira teksta.');
+        selection.removeAllRanges();
+        selection.addRange(range);
+        element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      });
+      const panel = commentsPanel(teacherPage);
+      const form = panel.getByRole('form', { name: commentText.newTitle, exact: true });
+      await expect(form).toBeVisible();
+      await form.getByRole('textbox', { name: commentText.suggestion.label }).fill(proposal);
+      await form.getByRole('button', { name: commentText.newSubmit, exact: true }).click();
+      // A work is final once submitted (the message of the conflict says so): the answer is either the proposal in
+      // a thread or the conflict text, never silence and never an empty form.
+      const thread = panel.getByRole('article').filter({ hasText: proposal });
+      await expect(thread.or(panel.getByText(commentText.suggestion.errors.conflict, { exact: true })).first()).toBeVisible({ timeout: 30_000 });
+    });
+
+    await test.step('Usporedba verzija: stranica se otvara, a uz jednu poslanu verziju kaže da usporedbe još nema', async () => {
+      await teacherPage.goto(`${workPath}/usporedba`);
+      await expect(teacherPage).toHaveURL(`${workPath}/usporedba`);
+      await expect(teacherPage.getByRole('heading', { name: n11Messages.title, exact: true })).toBeVisible();
+      await expect(teacherPage.getByText(n11Messages.empty, { exact: true })
+        .or(teacherPage.getByRole('heading', { name: n11Messages.resultTitle, exact: true })).first()).toBeVisible({ timeout: 30_000 });
+      await expect(teacherPage.getByText(n11Messages.versionsError, { exact: true })).toHaveCount(0);
+    });
+
+    await test.step('Reprodukcija rada: promjene predanog rada učitane s poslužitelja', async () => {
+      await teacherPage.goto(`${workPath}/reprodukcija`);
+      await expect(teacherPage).toHaveURL(`${workPath}/reprodukcija`);
+      await expect(teacherPage.getByRole('heading', { name: n09Messages.title, exact: true })).toBeVisible();
+      await expect(teacherPage.getByRole('group', { name: n09Messages.controlsLabel, exact: true })
+        .or(teacherPage.getByText(n09Messages.empty, { exact: true })).first()).toBeVisible({ timeout: 30_000 });
+      await expect(teacherPage.getByText(n09Messages.error, { exact: true })).toHaveCount(0);
+      await expect(teacherPage.getByText(n09Messages.empty, { exact: true }), 'Predani rad ima promjene za prikaz').toHaveCount(0);
     });
 
     await test.step('Drugi nastavnik iz iste ustanove ne vidi predaju ni kroz popis ni izravnim otvaranjem', async () => {
