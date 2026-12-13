@@ -98,6 +98,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/operater/stanje-sustava": (c) => c.app.pages.systemHealth,
   "/operater/infrastruktura": (c) => c.app.pages.infrastructure,
   "/operater/dogadaji": (c) => c.app.pages.systemEvents,
+  "/operater/alarmi": (c) => c.app.pages.systemAlarms,
   "/operater/sigurnosni-kljuc": (c) => c.app.pages.securityKey,
   "/operater/aktivne-sesije": (c) => c.app.pages.liveSessions,
   "/operater/alati": (c) => c.app.pages.operatorTools,

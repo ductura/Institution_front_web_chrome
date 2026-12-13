@@ -11,6 +11,8 @@ export const INSTITUTION_BRANDING = "/ustanova/znak-ustanove";
 export const SYSTEM_HEALTH = "/operater/stanje-sustava";
 export const SYSTEM_EVENTS = "/operater/dogadaji";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
+/** NF-O-ALARMI-WEB: the open alarms and the incidents, linked from the state of the system. */
+export const ALARMS = "/operater/alarmi";
 /** WEB-OP-SESIJE-UZIVO: the live sessions, for the operator (every institution) and the faculty's administrator (their own). */
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
 /** MI-ALATI-WEB: the audited diagnostic and repair tools, for the network engineer and the faculty's administrator. */

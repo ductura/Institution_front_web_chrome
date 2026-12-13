@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+// "Alarmi i incidenti" as it runs in the browser: react-dom/client over a stubbed fetch with invented answers.
+import axe from "axe-core";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ALARMS, PAGES, type Page } from "../../../routes";
+import { HostContext } from "../../context";
+import AlarmsPage from "./AlarmsPage";
+import { alarmsMessages as t } from "./messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+const ID = "00000000-0000-4000-8000-000000000001";
+const INC = "10000000-0000-4000-8000-000000000001";
+const alarm = { alarmId: ID, kind: "ready_database", category: "operational", firstRaisedAt: "2026-12-01T08:00:00.000Z", lastRaisedAt: "2026-12-01T09:00:00.000Z", raiseCount: 2, resolvedAt: null, acknowledgedAt: null, acknowledgedBy: null };
+const incident = { incidentId: INC, institutionId: null, alarmId: ID, state: "investigating", publicMessage: "Radimo na tome.", openedAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-12-01T09:10:00.000Z", resolvedAt: null };
+const entry = { entryId: "30000000-0000-4000-8000-000000000001", kind: "incident_opened", alarmId: ID, incidentId: INC, state: "investigating", note: "Izmišljena bilješka", publicMessage: null, operatorId: "20000000-0000-4000-8000-000000000001", at: "2026-12-01T09:00:00.000Z" };
+
+type Handler = (body: unknown) => Response | Promise<Response>;
+function stub(routes: Record<string, Handler>) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(String(input), init);
+    const key = `${request.method} ${new URL(request.url).pathname.replace("/api/v1/ops", "")}`;
+    calls.push(key);
+    const text = await request.clone().text();
+    const handler = routes[key];
+    return handler ? handler(text === "" ? undefined : JSON.parse(text)) : Response.json({ error: "not_found" }, { status: 404 });
+  });
+  return calls;
+}
+const reads = (alarms: unknown[], incidents: unknown[], journal: unknown[] = []): Record<string, Handler> => ({
+  "GET /alarms": () => Response.json({ alarms, truncated: false }),
+  "GET /incidents": () => Response.json({ incidents, journal, truncated: false }),
+});
+
+async function mount(settled = true) {
+  const page = PAGES.find((p) => p.path === ALARMS) as Page;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => {
+    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: null, institution: null } }, createElement(AlarmsPage)));
+  });
+  if (settled) await settle();
+}
+const button = (label: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
+const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); await settle(); };
+const type = async (el: HTMLTextAreaElement, value: string) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+
+afterEach(() => {
+  act(() => root?.unmount());
+  host?.remove();
+  root = null; host = null;
+  vi.unstubAllGlobals();
+});
+
+const audit = async () => {
+  const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+};
+
+describe("Alarmi i incidenti: stanja", () => {
+  it("učitavanje: kartica je zauzeta, još nema popisa", async () => {
+    stub({ "GET /alarms": () => new Promise<Response>(() => {}), "GET /incidents": () => new Promise<Response>(() => {}) });
+    await mount(false);
+    expect(host!.querySelector("[data-e2='alarms-open']")).toBeNull();
+    await audit();
+  });
+
+  it("prazno: kaže da nema otvorenih alarma ni incidenata", async () => {
+    stub(reads([], []));
+    await mount();
+    expect(host!.textContent).toContain(t.open.empty);
+    expect(host!.textContent).toContain(t.incidents.empty);
+    await audit();
+  });
+
+  it("greška: poruka i gumb za ponovni pokušaj koji ponovno čita", async () => {
+    let fail = true;
+    const calls = stub({ ...reads([alarm], []), "GET /alarms": () => (fail ? Response.json({ error: "unavailable" }, { status: 503 }) : Response.json({ alarms: [alarm], truncated: false })) });
+    await mount();
+    expect(host!.textContent).toContain(t.unavailable);
+    expect(host!.querySelector("[data-e2='alarm']")).toBeNull();
+    await audit();
+    fail = false;
+    await click(button(t.retry));
+    expect(host!.querySelector("[data-e2='alarm']")).not.toBeNull();
+    expect(calls.filter((c) => c === "GET /alarms")).toHaveLength(2);
+  });
+
+  it("odbijeno (403): nijedan alarm se ne prikazuje", async () => {
+    stub({ "GET /alarms": () => Response.json({ error: "forbidden" }, { status: 403 }), "GET /incidents": () => Response.json({ error: "forbidden" }, { status: 403 }) });
+    await mount();
+    expect(host!.textContent).toContain(t.denied);
+    expect(host!.querySelector("[data-e2='alarm']")).toBeNull();
+    await audit();
+  });
+
+  it("podaci: otvoreni alarm na vrhu, incident s bilješkom i porukom, axe bez nalaza", async () => {
+    const resolved = { ...alarm, alarmId: "00000000-0000-4000-8000-000000000002", resolvedAt: "2026-12-01T10:00:00.000Z" };
+    stub(reads([resolved, alarm], [incident], [entry]));
+    await mount();
+    const order = [...host!.querySelectorAll("[data-e2='alarm']")].map((n) => n.getAttribute("data-alarm"));
+    expect(order).toEqual([ID, resolved.alarmId]);
+    expect(host!.textContent).toContain("Radimo na tome.");
+    expect(host!.textContent).toContain("Izmišljena bilješka");
+    expect(host!.querySelector("a[href$='/operater/stanje-sustava']")).not.toBeNull();
+    await audit();
+  });
+});
+
+describe("Alarmi i incidenti: radnje", () => {
+  it("potvrda: šalje alarmId, pa ponovno čita i javlja uspjeh", async () => {
+    let acked = false;
+    const calls = stub({
+      "GET /alarms": () => Response.json({ alarms: [acked ? { ...alarm, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC } : alarm], truncated: false }),
+      "GET /incidents": () => Response.json({ incidents: [], journal: [], truncated: false }),
+      "POST /alarms/acknowledgments": (body) => { expect(body).toEqual({ alarmId: ID }); acked = true; return Response.json({ alarmId: ID, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC, changed: true }); },
+    });
+    await mount();
+    await click(button(t.alarm.acknowledge));
+    expect(host!.textContent).toContain(t.status.acknowledged);
+    expect(button(t.alarm.acknowledge)).toBeUndefined();
+    expect(calls.filter((c) => c === "GET /alarms")).toHaveLength(2);
+  });
+
+  it("odbijena potvrda (403) se ne prikazuje kao spremljena", async () => {
+    stub({ ...reads([alarm], []), "POST /alarms/acknowledgments": () => Response.json({ error: "forbidden" }, { status: 403 }) });
+    await mount();
+    await click(button(t.alarm.acknowledge));
+    expect(host!.textContent).toContain(t.status.denied);
+    expect(host!.textContent).not.toContain(t.status.acknowledged);
+    expect(button(t.alarm.acknowledge)).toBeDefined();
+  });
+
+  it("otvaranje incidenta: bilješka je obavezna, tek onda ide na poslužitelj", async () => {
+    let sent: unknown = null;
+    stub({ ...reads([alarm], []), "POST /incidents": (body) => { sent = body; return Response.json(incident); } });
+    await mount();
+    await click(button(t.alarm.openIncident));
+    await click(button(t.form.submitOpen));
+    expect(sent).toBeNull();
+    expect(host!.textContent).toContain(t.form.noteRequired);
+    const [note, message] = [...host!.querySelectorAll("textarea")];
+    await type(note!, "Izmišljena bilješka");
+    await type(message!, "Poruka ustanovama");
+    await audit();
+    await click(button(t.form.submitOpen));
+    expect(sent).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "Izmišljena bilješka", publicMessage: "Poruka ustanovama" });
+    expect(host!.textContent).toContain(t.status.incidentOpened);
+  });
+
+  it("izmjena incidenta: odbijanje poslužitelja (422) ostavlja obrazac i javlja grešku", async () => {
+    stub({ ...reads([alarm], [incident], [entry]), "POST /incidents/updates": () => Response.json({ error: "invalid_input" }, { status: 422 }) });
+    await mount();
+    await click(button(t.incidents.update));
+    const [note] = [...host!.querySelectorAll("textarea")];
+    await type(note!, "Nova bilješka");
+    await click(button(t.form.submitUpdate));
+    expect(host!.textContent).toContain(t.status.invalid);
+    expect(host!.querySelector("[data-e2='alarm-form']")).not.toBeNull();
+  });
+});
