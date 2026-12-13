@@ -109,7 +109,12 @@ export default function PredanoOkvir({ documentId, session, version, submission,
       if (!live || next.kind !== "ready") return;
       // Oldest first, the last three as in the package; the short date has no year.
       const rows = [...submittedVersions(next.versions)].reverse().slice(-3);
-      setLoaded(rows.map((v) => ({ n: v.revision, at: formatDateTimeHr(v.savedMinute).split(" u ")[0]!.replace(/\s?\d{4}\.$/, "") })));
+      setLoaded(rows.map((v) => ({
+        n: v.revision,
+        // The package shows the short form "17. 11."; the full date stays in the title and the label.
+        at: new Date(v.savedMinute).toLocaleDateString("hr-HR", { day: "numeric", month: "numeric", timeZone: "Europe/Zagreb" }),
+        full: formatDateTimeHr(v.savedMinute).split(" u ")[0]!,
+      })));
     });
     return () => { live = false; };
   }, [port, documentId]);

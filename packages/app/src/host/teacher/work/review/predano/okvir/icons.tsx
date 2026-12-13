@@ -1,7 +1,7 @@
 // Lucide glyphs (ISC licence), the small set the submitted-work shell draws, in package paths. Decorative only.
 import type { ReactNode } from "react";
 
-export type GlyphName = "BookOpen" | "Columns2" | "FileCheck2" | "Download" | "Feather" | "CircleCheck" | "Circle" | "Bookmark" | "BookmarkCheck" | "BookmarkPlus" | "BookmarkMinus" | "Eye" | "Ellipsis" | "CalendarDays" | "ListTree" | "MessagesSquare" | "NotebookPen" | "X" | "Undo2" | "SquarePen" | "Plus" | "Minimize" | "Maximize" | "MessageSquareText" | "Menu" | "LayoutGrid" | "Speech" | "CirclePlay" | "LockKeyhole" | "ArrowLeft" | "ArrowRight" | "History" | "Share2";
+export type GlyphName = "BookOpen" | "Columns2" | "FileCheck2" | "Download" | "Feather" | "CircleCheck" | "Circle" | "Bookmark" | "BookmarkCheck" | "BookmarkPlus" | "BookmarkMinus" | "Eye" | "Ellipsis" | "CalendarDays" | "ListTree" | "MessagesSquare" | "NotebookPen" | "X" | "Undo2" | "SquarePen" | "Plus" | "Minimize" | "Maximize" | "MessageSquareText" | "Menu" | "LayoutGrid" | "Speech" | "CirclePlay" | "LockKeyhole" | "ArrowLeft" | "ArrowRight" | "History" | "Share2" | "BookMarked";
 
 const G: Record<GlyphName, string> = {
   "BookOpen": "<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>",
@@ -11,6 +11,7 @@ const G: Record<GlyphName, string> = {
   "Feather": "<path d=\"M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z\"/><path d=\"M16 8 2 22\"/><path d=\"M17.5 15H9\"/>",
   "CircleCheck": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>",
   "Circle": "<circle cx=\"12\" cy=\"12\" r=\"10\"/>",
+  "BookMarked": "<path d=\"M10 2v8l3-3 3 3V2\"/><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>",
   "Bookmark": "<path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>",
   "BookmarkCheck": "<path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/><path d=\"m9 10 2 2 4-4\"/>",
   "BookmarkPlus": "<path d=\"M12 7v6\"/><path d=\"M15 10H9\"/><path d=\"M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5a2 2 0 0 1 2-2z\"/>",

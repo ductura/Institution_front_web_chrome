@@ -28,7 +28,7 @@ export type Submission = {
 export type OtherView = "sazetak" | "podrijetlo" | "reprodukcija" | "usporedba" | "izjava" | "izvoz";
 
 /** A sent version, newest last. Only the submitted one is known until the server lists the others. */
-export type SentVersion = { readonly n: number; readonly at: string | null };
+export type SentVersion = { readonly n: number; readonly at: string | null; /** The full date, for the title and the label. */ readonly full?: string };
 
 export type OkvirShellProps = {
   readonly documentId: string;
@@ -153,7 +153,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
             return (
               <li key={c.id} className={styles.tocrow} data-current={currentChapter === c.index || undefined} data-read={done || undefined}>
                 <button type="button" className={styles.chlink} aria-label={t.mapOpen(c.title)} onClick={() => { setView("work"); jump(c.id); }}>
-                  <span className={styles.num}>{bookmarkChapter === c.index ? <Glyph name="BookmarkCheck" size={15} /> : String(c.index + 1).padStart(2, "0")}</span>
+                  <span className={styles.num}>{bookmarkChapter === c.index ? <Glyph name="BookmarkCheck" size={15} /> : /^(literatura|popis literature|izvori|bibliografija)\b/i.test(c.title.trim()) ? <Glyph name="BookMarked" size={15} /> : String(c.index + 1).padStart(2, "0")}</span>
                   <span>{c.title}</span>
                 </button>
                 <button type="button" className={styles.check} aria-pressed={done} aria-label={done ? `${t.markUnread}: ${c.title}` : `${t.markRead}: ${c.title}`}
@@ -243,7 +243,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
               {sent.length > 0 && (
                 <div className={styles.timeline} role="group" aria-label={t.timeline}>
                   {sent.map((v, i) => (
-                    <button key={v.n} type="button" className={i === lastIndex ? styles.final : undefined} onClick={() => choose(i === lastIndex ? "receipt" : "compare")}>
+                    <button key={v.n} type="button" className={i === lastIndex ? styles.final : undefined} title={v.full} aria-label={v.full === undefined ? undefined : `${t.versionShort(v.n)}, ${v.full}`} onClick={() => choose(i === lastIndex ? "receipt" : "compare")}>
                       <i aria-hidden="true" /><b>{t.versionShort(v.n)}</b>{v.at !== null && <small>{v.at}</small>}
                     </button>
                   ))}
@@ -338,7 +338,7 @@ function Paper({ chapters, state, submission, reading, flash, slots, context, on
     <article className={styles.sheet} aria-label={t.paper}>
       <header className={styles.cover}>
         <div className={styles.imprint}>
-          <p className={styles.eyebrow}><em />{submission.kind ?? t.coverKicker}</p>
+          <div className={styles.eyebrow}><em />{submission.kind ?? t.coverKicker}</div>
           <h1>{submission.title}</h1>
           <div className={styles.who}>
             <span className={styles.monogram} aria-hidden="true">{t.initials(submission.student)}</span>

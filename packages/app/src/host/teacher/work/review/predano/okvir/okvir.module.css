@@ -127,7 +127,7 @@
 .imprint { width: 100%; }
 .eyebrow {
   display: flex; align-items: center; gap: 13px; font-size: clamp(0.75rem, 1.42cqw, 0.87rem); color: var(--o-paperaccent);
-  letter-spacing: 0.155em; font-weight: 650; text-transform: uppercase; line-height: 1.28;
+  letter-spacing: 0.155em; font-weight: 650; text-transform: uppercase; line-height: 1.28; font-family: var(--ui, system-ui, sans-serif);
 }
 .eyebrow em { width: 32px; height: 1.5px; background: var(--o-etched); }
 .sheet h1 {
@@ -176,7 +176,7 @@
 }
 .proof h2 { font-size: 1.25rem; letter-spacing: -0.02em; }
 .status { color: var(--o-green); font-weight: 550; font-size: 0.865rem; gap: 6px; line-height: 1.2; background: color-mix(in srgb, var(--o-green) 10%, transparent); padding: 5px 9px; border-radius: 6px; }
-.dateline { font-size: 0.94rem; gap: 9px; color: var(--o-sub); margin-top: 9px; }
+.dateline { font-size: 0.94rem; gap: 9px; color: var(--o-sub); margin-top: 18px; }
 .dateline svg { color: var(--o-muted); }
 .timeline { display: flex; justify-content: space-between; margin: 19px 0 0; position: relative; }
 .timeline::before { content: ""; position: absolute; inset: 27.5px 24px auto; height: 1px; background: linear-gradient(90deg, var(--o-line2) 12%, var(--o-goldborder)); }
