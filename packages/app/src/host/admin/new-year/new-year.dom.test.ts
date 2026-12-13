@@ -68,6 +68,21 @@ describe("Nova akademska godina", () => {
     expect((host!.querySelector("select") as HTMLSelectElement).value).toBe("2027/2028");
   });
 
+  it("korak 1: bez poznatih godina nudi ručni unos i čarobnjak ne ostaje blokiran", async () => {
+    const calls = stub({ years: () => Response.json({ years: [] }) });
+    await mount();
+    expect(host!.querySelector("select")).toBeNull();
+    const input = host!.querySelector("input[type=text], input:not([type])") as HTMLInputElement;
+    expect(input).toBeTruthy();
+    await click("Dalje");
+    expect(text()).toContain("upišite akademsku godinu");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => { setter.call(input, "2027/2028"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+    await click("Dalje");
+    expect(text()).toContain("Korak 2 od 4");
+    expect(calls.some((c) => c.path.endsWith("/year-openings/preview") && JSON.stringify(c.body).includes("2027/2028"))).toBe(true);
+  });
+
   it("greška poslužitelja nije prazno stanje i nudi ponovni pokušaj; 403 kaže da je samo za administratora", async () => {
     stub({ years: () => new Response("{}", { status: 503 }) });
     await mount();

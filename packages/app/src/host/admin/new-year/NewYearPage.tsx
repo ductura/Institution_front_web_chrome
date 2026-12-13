@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, Checkbox, DataTable, Select, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
@@ -138,6 +138,7 @@ export default function NewYearPage() {
     { id: "groups", header: t.colGroups, cell: (c) => (c.groups.length === 0 ? t.noGroups : c.groups.join(", ")) },
     { id: "action", header: t.colAction, cell: (c) => t.action[c.outcome] },
   ];
+  const yearOptions = yearChoices(years.value);
   const yearOpenings = openings.kind === "ok" ? openingsOfYear(openings.value, year) : [];
 
   return (
@@ -147,11 +148,18 @@ export default function NewYearPage() {
       {step === 1 && (
         <>
           <h3>{t.yearTitle}</h3>
-          <Select
-            label={t.yearLabel} placeholder={t.yearPlaceholder} value={year} error={yearProblem ?? undefined}
-            options={yearChoices(years.value).map((y) => ({ value: y, label: y }))}
-            onChange={(e) => { setYear(e.target.value); setYearProblem(null); }}
-          />
+          {yearOptions.length === 0 ? (
+            <TextField
+              label={t.yearLabel} hint={t.yearTypeHint} placeholder={t.yearTypePlaceholder} value={year} error={yearProblem ?? undefined}
+              onChange={(e) => { setYear(e.target.value.trim()); setYearProblem(null); }}
+            />
+          ) : (
+            <Select
+              label={t.yearLabel} placeholder={t.yearPlaceholder} value={year} error={yearProblem ?? undefined}
+              options={yearOptions.map((y) => ({ value: y, label: y }))}
+              onChange={(e) => { setYear(e.target.value); setYearProblem(null); }}
+            />
+          )}
           <Button tone="primary" onClick={toStep2}>{t.next}</Button>
         </>
       )}
