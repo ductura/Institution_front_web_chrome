@@ -66,8 +66,9 @@ const Mark = ({ ok }: { ok: State }) => (
   </svg>
 );
 
-export function ProvjeraHome({ doc, holes, wordRange, restMs, onOpen }: { doc: ReviewDoc; holes: number; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void }) {
+export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void }) {
   const settled = useSettledValue(doc, restMs);
+  const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
   const rows = useMemo(() => provjeraRows(settled, holes, wordRange), [settled, holes, wordRange]);
   const open = rows.filter((row) => row.ok === false).length;
   return (

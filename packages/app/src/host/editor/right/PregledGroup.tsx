@@ -32,7 +32,7 @@ import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, 
 import nacrt from "./Nacrt.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
-import { holeCount, ProvjeraHome } from "./ProvjeraHome";
+import { ProvjeraHome } from "./ProvjeraHome";
 import {
   abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
@@ -84,6 +84,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
     <section aria-label={t.title} data-pregled="">
       {/* The prototype has no row of tools; on its first screen the row is folded away, in a view it is the way to another one. */}
       {view !== "pocetak" && chooser}
+      {view === "pocetak" && <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} />}
       {!own && <>
         <div role="group" aria-label={t.scope}>
           <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
@@ -94,7 +95,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         {here >= 0 && !wholeWork && <p className="rpwhere" data-scope-where="">{doc.chapters[here]!.number} {doc.chapters[here]!.title}</p>}
       </>}
       {uputeCard}
-      {view === "pocetak" && <Pocetak doc={doc} pmDoc={snapshot.doc} from={snapshot.from} wholeWork={wholeWork} documentId={documentId} onOpen={setView} wordRange={wordRange} />}
+      {view === "pocetak" && <Pocetak doc={doc} from={snapshot.from} wholeWork={wholeWork} documentId={documentId} onOpen={setView} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}
       {view === "savovi" && <Savovi editor={editor} doc={doc} scope={scope} />}
@@ -458,11 +459,9 @@ function Counters({ doc: live, scope, wordRange }: { doc: ReviewDoc; scope: Preg
  * found something, with the count, "U redu" folds the ones that found nothing, "Za čitanje" lists the reading views.
  * Counts come from the same functions the sub views use; nothing is sent anywhere.
  */
-function Pocetak({ doc, pmDoc, from, wholeWork, documentId, onOpen, wordRange }: { doc: ReviewDoc; pmDoc: Editor["state"]["doc"]; from: number; wholeWork: boolean; documentId: string; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
-  const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
+function Pocetak({ doc, from, wholeWork, documentId, onOpen, wordRange }: { doc: ReviewDoc; from: number; wholeWork: boolean; documentId: string; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
   return (
     <div data-pregled-home="">
-      <ProvjeraHome doc={doc} holes={holes} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={onOpen} />
       <HomeTools doc={doc} from={from} wholeWork={wholeWork} documentId={documentId} restMs={ANALYSIS_REST_MS} onOpen={onOpen} />
       <h3>{t.homeRead}</h3>
       <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => <HomeRow key={id} id={id} n={null} note={t.homeReadNote[id]} onOpen={onOpen} />)}</ul>
