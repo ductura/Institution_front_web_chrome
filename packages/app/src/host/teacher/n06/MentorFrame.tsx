@@ -235,10 +235,10 @@ export default function MentorFrame({
             <div className={styles.headEnd}>
               {connection !== null && (
                 <span className={styles.connection} role="status" data-ok={connection.ok} title={connection.label} aria-label={connection.ok ? `${text.saved}: ${connection.label}` : connection.label}>
-                  <IconCloud />{connection.ok ? text.saved : connection.label}
+                  <IconCloud /><span className={styles.connectionText}>{connection.ok ? text.saved : connection.label}</span>
                 </span>
               )}
-              <button type="button" className={styles.chip} onClick={() => setNote("student")}><IconView />{text.student}</button>
+              <button type="button" className={styles.chip} onClick={() => setNote("student")}><IconView /><span className={styles.chipText}>{text.student}</span></button>
               <button type="button" className={styles.plan} onClick={showPlan}><IconClipboard />{text.planTitle}<b>{revision.count}</b></button>
             </div>
           </div>
@@ -305,7 +305,7 @@ export default function MentorFrame({
                   ))}
                 </ol>
               )}
-              {unplaced > 0 && threads !== null && <p className={styles.muted}>{unplaced}</p>}
+              {unplaced > 0 && threads !== null && <p className={styles.muted}>{text.unplacedLine(unplaced)}</p>}
             </nav>
             <ul className={styles.rows}>
               <li><button type="button" onClick={() => setNote("search")}><IconSearch />{text.findTool}<kbd>{text.findHint}</kbd></button></li>

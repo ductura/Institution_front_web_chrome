@@ -173,6 +173,7 @@ export const workFrameMessages = {
   moreAbout: "Više o studentu",
   brand: "Ductura",
   saved: "Spremljeno na poslužitelju",
+  unplacedLine: (n: number) => `Komentari izvan poglavlja: ${n}`,
   words: (n: number): string => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "riječ" : "riječi"}`,
   sessionsLine: (n: number): string => `Sesije: ${n}`,
 } as const;
