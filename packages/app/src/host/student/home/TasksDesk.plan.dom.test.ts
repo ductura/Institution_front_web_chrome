@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+// FUN-MOJ-PLAN: the student's own steps on the next-deadline card and in the instructions panel.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock("../../shell/pins/PinButton", () => ({ PinButton: () => null }));
+vi.mock("./details", () => ({ useDetails: () => ({ kind: "ready", instructions: "Probne upute.", words: null }) }));
+vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => null }));
+import { Row } from "./TasksDesk";
+import { loadSteps } from "./plan";
+import type { TaskRow } from "./model";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let root: Root | undefined;
+beforeEach(() => window.localStorage.clear());
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+
+const ID = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81";
+const row = (kind: TaskRow["kind"]): TaskRow => ({
+  id: ID, title: "Probni esej", course: "Probni kolegij", dueAt: "2099-01-10T22:59:00.000Z", kind, extended: false, practice: false,
+} as unknown as TaskRow);
+
+async function mount(r: TaskRow, lead = true) {
+  const host = document.createElement("ul");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root?.render(h(Row, { row: r, now: Date.parse("2026-12-10T10:00:00.000Z"), base: "/aplikacija" as never, lead })); });
+  return host;
+}
+const seed = (steps: { id: string; text: string; done: boolean }[]) =>
+  window.localStorage.setItem("ductura.home.v1", JSON.stringify({ [`plan:${ID}`]: JSON.stringify(steps) }));
+const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").includes(name));
+const click = async (el: Element | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
+async function type(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+describe("Moj plan on the next-deadline card", () => {
+  it("shows the next unfinished step, the progress, and marks it with an undo", async () => {
+    seed([{ id: "s1", text: "Pročitati upute", done: true }, { id: "s2", text: "Napisati uvod", done: false }, { id: "s3", text: "Lektura", done: false }]);
+    const host = await mount(row("rad"));
+    expect(host.textContent).toContain("1 od 3 koraka");
+    expect(host.textContent).toContain("Napisati uvod");
+    await click(button(host, "Označi kao dovršeno: Napisati uvod"));
+    expect(host.textContent).toContain("2 od 3 koraka");
+    expect(host.textContent).toContain("Lektura");
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Napisati uvod");
+    expect(document.activeElement?.textContent).toBe("Poništi");
+    await click(button(host, "Poništi"));
+    expect(host.textContent).toContain("1 od 3 koraka");
+    expect(loadSteps(ID).map((s) => s.done)).toEqual([true, false, false]);
+  });
+  it("says finished steps are not a submission", async () => {
+    seed([{ id: "s1", text: "Jedini korak", done: true }]);
+    const host = await mount(row("zadatak"));
+    expect(host.textContent).toContain("Koraci su dovršeni. Rad još čeka predaju.");
+    expect(button(host, "Označi kao dovršeno")).toBeUndefined();
+  });
+  it("offers only a link to add steps when there are none", async () => {
+    const host = await mount(row("zadatak"));
+    expect(button(host, "Dodaj korake")).toBeDefined();
+    expect(host.textContent).not.toContain("od 0 koraka");
+  });
+  it("shows nothing of the plan on a submitted work or a notice", async () => {
+    seed([{ id: "s1", text: "Korak", done: false }]);
+    for (const kind of ["predano", "obavijest"] as const) {
+      const host = await mount(row(kind));
+      expect(host.textContent).not.toContain("Korak");
+      expect(button(host, "Dodaj korake")).toBeUndefined();
+      act(() => root?.unmount());
+      root = undefined;
+      document.body.innerHTML = "";
+    }
+  });
+});
+
+describe("Moj plan in the instructions panel", () => {
+  it("adds, ticks and removes steps and keeps them in the browser", async () => {
+    const host = await mount(row("zadatak"), false);
+    await click(button(host, "Upute i plan zadatka"));
+    expect(host.textContent).toContain("Moj plan");
+    const input = host.querySelector<HTMLInputElement>('input[type="text"]')!;
+    await type(input, "  Prvi korak  ");
+    await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(loadSteps(ID).map((s) => s.text)).toEqual(["Prvi korak"]);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("");
+    await type(input, "   ");
+    expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    await click(host.querySelector('input[type="checkbox"]')!);
+    expect(loadSteps(ID)[0]?.done).toBe(true);
+    await click(button(host, "Ukloni korak: Prvi korak"));
+    expect(loadSteps(ID)).toEqual([]);
+    expect(document.activeElement).toBe(input);
+  });
+  it("has no plan on a submitted work", async () => {
+    const host = await mount(row("predano"), false);
+    await click(button(host, "Upute i plan zadatka"));
+    expect(host.textContent).not.toContain("Moj plan");
+  });
+});

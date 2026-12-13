@@ -1,0 +1,59 @@
+// @vitest-environment jsdom
+// FUN-MOJ-PLAN: the pure logic of a student's own steps and their browser store.
+import { beforeEach, describe, expect, it } from "vitest";
+
+import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, parseSteps, progress, removeStep, saveSteps, setDone } from "./plan";
+
+beforeEach(() => window.localStorage.clear());
+
+describe("the steps of Moj plan", () => {
+  it("adds a trimmed step, caps its length and ignores an empty one", () => {
+    let steps = addStep([], "  Pročitati upute  ");
+    expect(steps).toEqual([{ id: "s1", text: "Pročitati upute", done: false }]);
+    expect(addStep(steps, "   ")).toEqual(steps);
+    steps = addStep(steps, "x".repeat(300));
+    expect(steps[1]?.text).toHaveLength(MAX_STEP_LENGTH);
+    expect(steps[1]?.id).toBe("s2");
+  });
+  it("never goes past the cap and never reuses an id after a removal", () => {
+    let steps = addStep([], "a");
+    steps = addStep(steps, "b");
+    steps = removeStep(steps, "s1");
+    expect(addStep(steps, "c").map((step) => step.id)).toEqual(["s2", "s3"]);
+    let many = [] as ReturnType<typeof addStep>;
+    for (let i = 0; i < MAX_STEPS + 5; i += 1) many = addStep(many, `korak ${i}`);
+    expect(many).toHaveLength(MAX_STEPS);
+  });
+  it("finds the next unfinished step and counts the progress", () => {
+    let steps = addStep(addStep(addStep([], "a"), "b"), "c");
+    expect(nextStep(steps)?.text).toBe("a");
+    steps = setDone(steps, "s1", true);
+    expect(nextStep(steps)?.text).toBe("b");
+    expect(progress(steps)).toEqual({ done: 1, total: 3 });
+    steps = setDone(setDone(steps, "s2", true), "s3", true);
+    expect(nextStep(steps)).toBeNull();
+    expect(setDone(steps, "s2", false)[1]?.done).toBe(false);
+  });
+  it("saves per task and reads it back, apart from the other tasks", () => {
+    saveSteps("t1", addStep([], "jedan"));
+    saveSteps("t2", addStep([], "dva"));
+    expect(loadSteps("t1").map((step) => step.text)).toEqual(["jedan"]);
+    expect(loadSteps("t2").map((step) => step.text)).toEqual(["dva"]);
+    expect(loadSteps("t3")).toEqual([]);
+  });
+  it("reads damaged or foreign values as no steps", () => {
+    expect(parseSteps(undefined)).toEqual([]);
+    expect(parseSteps("not json")).toEqual([]);
+    expect(parseSteps('{"a":1}')).toEqual([]);
+    expect(parseSteps('[1,null,{"id":"s1","text":"","done":false},{"id":"s2","text":"ok","done":true}]')).toEqual([{ id: "s2", text: "ok", done: true }]);
+  });
+  it("does not throw when the store is blocked", () => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new Error("blocked"); };
+    try {
+      expect(() => saveSteps("t1", addStep([], "a"))).not.toThrow();
+    } finally {
+      Storage.prototype.setItem = original;
+    }
+  });
+});

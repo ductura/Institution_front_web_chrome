@@ -12,6 +12,7 @@ import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { heroDay, leafDate, protoDateTime, relativeDateTime, rowClock, shortDate, shortDateTime } from "./format";
 import { Guide } from "./Guide";
+import { HeroPlan, PlanSection, usePlan, type PlanState } from "./PlanParts";
 import { homeText as t } from "./messages.hr";
 import { deadlineTag, extensionLine, nearTag, nextDeadline, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
 import { useStoredChoice } from "./stored";
@@ -77,7 +78,7 @@ function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefine
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, assignmentId, dueAt }: { id: string; assignmentId: string; dueAt: string | null }) {
+function DetailsPanel({ id, assignmentId, dueAt, plan }: { id: string; assignmentId: string; dueAt: string | null; plan: PlanState | null }) {
   const details = useDetails(assignmentId, true);
   return (
     <div className={styles.details} id={id} role="region" aria-live="polite" aria-busy={details.kind === "loading"}>
@@ -87,6 +88,8 @@ function DetailsPanel({ id, assignmentId, dueAt }: { id: string; assignmentId: s
           <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
           {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
         </>}
+      {/* FUN-MOJ-PLAN: the student's own steps, for a task still open. */}
+      {plan === null ? null : <PlanSection plan={plan} taskId={assignmentId} />}
       {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open. */}
       {dueAt === null ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={dueAt} />}
     </div>
@@ -126,6 +129,8 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   // A notice is read on its own page first, so only the other rows open in place.
   const [open, setOpen] = useState(false);
   const panelId = `po-upute-${row.id}`;
+  const plan = usePlan(row.id);
+  const hasPlan = row.kind === "zadatak" || row.kind === "rad";
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
   const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
@@ -140,6 +145,8 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           </span>
         ) : null}
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
+        {/* FUN-MOJ-PLAN: the next of the student's own steps on the card of the next deadline; never on a submitted work or a notice. */}
+        {lead && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} onOpen={() => setOpen(true)} /> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}
@@ -184,7 +191,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} /> : null}
+      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} /> : null}
     </Item>
   );
 }
