@@ -195,7 +195,7 @@ export function CourseListCard({ course }: { course: TeacherCourse }) {
   const clock = next === null ? null : rowClock(next.dueAt, now);
   const enrolled = team.done ? enrolledText(team.view) : null;
   return (
-    <CalmRow title={course.name}
+    <CalmRow title={course.name} headingLevel={2}
       meta={<>
         <span>{course.academicYear}</span>
         {enrolled ? <span>{enrolled}</span> : null}

@@ -127,15 +127,18 @@ export type CalmRowProps = {
   readonly details?: ReactNode;
   /** Extra attributes for the host's own styling (a course hue). */
   readonly className?: string;
+  /** Makes the title a real heading of this level, for lists whose items are named things (courses). */
+  readonly headingLevel?: 2 | 3 | 4;
 };
 
 /** One calm row on a hairline. */
-export function CalmRow({ title, meta, lead, trail, actions, details, className }: CalmRowProps) {
+export function CalmRow({ title, meta, lead, trail, actions, details, className, headingLevel }: CalmRowProps) {
+  const Title = headingLevel === undefined ? "span" : (`h${headingLevel}` as "h2" | "h3" | "h4");
   return (
     <li className={[styles.row, className].filter(Boolean).join(" ")} data-lead={lead === undefined ? undefined : ""} data-trail={trail === undefined ? undefined : ""}>
       {lead === undefined ? null : <span className={styles.lead}>{lead}</span>}
       <span className={styles.body}>
-        <span className={styles.title}>{title}</span>
+        <Title className={styles.title}>{title}</Title>
         {meta === undefined ? null : <span className={styles.meta}>{meta}</span>}
       </span>
       {trail === undefined ? null : <span className={styles.trail}>{trail}</span>}
