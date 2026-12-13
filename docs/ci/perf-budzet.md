@@ -55,7 +55,16 @@ Ručni pokret `sistem.yml` (`workflow_dispatch`) ima dva ulaza koji postoje samo
 - `perf_uspori_unos_ms`: svaki pritisak tipke s ispisivim znakom zadrži glavnu nit toliko ms;
 - `perf_uspori_otvaranje_ms`: odgovor `/api/v1/evidence/open` stiže toliko ms kasnije.
 
-Usporenje se upisuje u mjerenje (`usporenje`) i u tablicu sažetka. Jedinični testovi `scripts/ci/perf-budzet.test.mjs` (u `pnpm test:helpers`) pokrivaju usporedbu, izračun pragova i odbijanje neispravnih datoteka.
+Usporenje se upisuje u mjerenje (`usporenje`) i u tablicu sažetka.
+
+Dokaz uz uvođenje vrata (13. 12. 2026., pragovi 4758 / 93):
+
+| Run | Usporenje | otvaranjeNormMs | unosP95NormMs | Ishod |
+|---|---|---:|---:|---|
+| [49043749707](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49043749707) | unos 20 ms po tipki | 4261,7 | 101,3 | pad koraka proračuna (+8,9 %), svi testovi zeleni |
+| [49043756313](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49043756313) | otvaranje 1500 ms | 9784,9 | 67,4 | pad koraka proračuna (+105,7 %), 25 testova zeleno |
+
+Ručne dokazne runove ne pokreći na headu otvorenog PR-a: crvena provjera `sistem` ostaje na tom commitu. Jedinični testovi `scripts/ci/perf-budzet.test.mjs` (u `pnpm test:helpers`) pokrivaju usporedbu, izračun pragova i odbijanje neispravnih datoteka.
 
 ## Ista mjerna podloga (ED-LIVE-MJERENJE, LEKTA-PRAVOPIS-BRZINA)
 
