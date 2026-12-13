@@ -11,6 +11,8 @@ export const editorSubmitText = {
   warningsDontBlock: "Upozorenja ne blokiraju predaju.",
   blocks: "Blokira predaju: ",
   warns: "Upozorenje: ",
+  confirmSubmit: "Potvrdi predaju",
+  infoLine: "{words} riječi, rok {due}",
   cancel: "Odustani",
   next: "Dalje",
   back: "Natrag",
