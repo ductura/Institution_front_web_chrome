@@ -32,3 +32,23 @@ export async function readSystemHealth(options?: ApiOptions): Promise<HealthRead
   }
   return { kind: "unavailable" };
 }
+
+const BACKUPS = "ops.backups.get";
+export type BackupsData = Extract<ApiResult<typeof BACKUPS>, { ok: true }>["body"];
+export type BackupsState =
+  | { kind: "loading" }
+  | { kind: "ready"; data: BackupsData }
+  | { kind: "denied" }
+  | { kind: "unavailable" };
+
+/** One read of the state of the backups. 401/403 is "denied", anything else that fails is "unavailable"; never an empty "all fine". */
+export async function readBackups(options?: ApiOptions): Promise<Exclude<BackupsState, { kind: "loading" }>> {
+  try {
+    const call = createApi(options);
+    const result = await call(BACKUPS, { params: undefined, query: undefined, body: undefined });
+    if (result.ok) return { kind: "ready", data: result.body };
+    return result.status === 401 || result.status === 403 ? { kind: "denied" } : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
