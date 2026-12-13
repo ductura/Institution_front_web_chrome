@@ -12,7 +12,7 @@ import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import { BelowBarTarget } from "./below-bar";
 import { TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
-  BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings,
+  BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, STORAGE_KEY,
 } from "../layout/layout-settings";
 import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
@@ -223,7 +223,16 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const close = () => setDrawer(null);
   const leftOpen = narrowRail ? drawer === "left" : railVisible;
   const rightOpen = narrowPanel ? drawer === "right" : panelVisible;
-  const pickWidth = (key: "rail" | "panel") => (size: "narrow" | "medium" | "wide") => { saveSettings({ ...sizes, [key]: size }); setSizes({ ...sizes, [key]: size }); };
+  const pickWidth = (key: "rail" | "panel") => (size: "narrow" | "medium" | "wide", reset = false) => {
+    const next = { ...sizes, [key]: size };
+    saveSettings(next);
+    if (reset && next.rail === DEFAULT_SETTINGS.rail && next.panel === DEFAULT_SETTINGS.panel) {
+      // Return to the fluid initial layout, including after a reload. Explicit
+      // choices of the narrow preset still use its fixed desktop width.
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* use the default for this visit */ }
+      setSizes(DEFAULT_SETTINGS);
+    } else setSizes(next);
+  };
   // ED-39 "Gustoća: Zbijeno": one class on the side's content; `display: contents` keeps the layout.
   // Always the same wrapper, only its density changes: a new element would mount the side again and
   // close the open dialog, the open tab and the comments with it.

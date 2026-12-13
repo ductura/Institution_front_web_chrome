@@ -89,6 +89,7 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
       view.dispatch(view.state.tr.setMeta(PAGED_KEY, drawn).setMeta("addToHistory", false));
     };
     const plain = () => { delete sheet.dataset.paged; VARS.forEach((k) => sheet.style.removeProperty(k)); };
+    let measuredWidth = 0;
     const measure = () => {
       if (editor.isDestroyed) return;
       if (reflowsOnPhone(window.innerWidth)) {
@@ -104,6 +105,7 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
       sheet.dataset.paged = "";
       const width = sheet.clientWidth;
       if (!(width > 0)) { plain(); return; }
+      measuredWidth = width;
       const { top, bottom, left, right } = format.margins;
       const px = width / PAGE_WIDTH_CM;
       const g = geometryOf(format, (width * (PAGE_WIDTH_CM - left - right)) / PAGE_WIDTH_CM);
@@ -128,10 +130,17 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
     const later = () => { clearTimeout(timer); timer = setTimeout(measure, WAIT_MS); };
     const changed = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) later(); };
     measure();
+    // The stage can adjust its fit after the resize event. Track width only:
+    // pagination itself changes the sheet height and must not schedule another pass.
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      if (sheet.hasAttribute("data-paged") && sheet.clientWidth !== measuredWidth) later();
+    });
+    resize?.observe(sheet);
     editor.on("transaction", changed);
     window.addEventListener("resize", later);
     void document.fonts?.ready.then(later);
     return () => {
+      resize?.disconnect();
       clearTimeout(timer);
       editor.off("transaction", changed);
       window.removeEventListener("resize", later);

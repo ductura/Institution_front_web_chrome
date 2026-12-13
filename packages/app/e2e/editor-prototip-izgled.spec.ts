@@ -560,6 +560,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 700, height: 900 });
     const paged = page.locator("main > .sheet[data-paged]");
     await expect(paged).toHaveCount(1);
+    // After the stage fits the page, the A4 observer remeasures on the next layout pass.
+    await expect.poll(() => paged.evaluate((s) => parseFloat(getComputedStyle(s).getPropertyValue("--pg-w")) === s.clientWidth)).toBe(true);
     const pg = await paged.evaluate((s) => { const c = getComputedStyle(s); return { pad: [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(parseFloat), radius: c.borderTopLeftRadius, width: s.clientWidth }; });
     // The default faculty margins, 2.5 cm all round, on an A4 page 21 cm wide.
     for (const pad of pg.pad) expect(pad).toBeCloseTo((pg.width / 21) * 2.5, 1);
@@ -761,7 +763,7 @@ test("student editor visual evidence", async ({ page }) => {
   await expect(page.locator("#right [data-thread]")).toHaveCount(4);
   await expect(page.locator("#head .brand")).toHaveCSS("color", "rgb(246, 245, 240)");
   await expect(page.locator("#left .leftRows .row").first()).toHaveCSS("display", "flex");
-  await expect(page.locator("#right .snippet").first()).toHaveCSS("border-left-width", "2px");
+  await expect(page.locator("#right .snippet").first()).toHaveCSS("border-left-width", "1px");
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(async () => { await document.fonts.ready; await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
@@ -789,6 +791,19 @@ test("student editor visual evidence", async ({ page }) => {
   const doc = await download;
   expect(doc.suggestedFilename()).toMatch(/\.docx$/);
   expect(await doc.failure()).toBeNull();
+  await page.locator("#left [data-act=history]").first().click();
+  await expect(page.locator('#modal [data-act^="version:"]')).toHaveCount(3);
+  await page.locator("#modal [data-act=compare]").click();
+  await expect(page.locator("#diff")).not.toBeEmpty();
+  await page.keyboard.press("Escape");
+  await page.locator('#right [data-act="right:sources"]').click();
+  await expect(page.locator("#right .source")).toHaveCount(2);
+  await page.locator('#right [data-act="right:mentor"]').click();
+  await page.locator('#right .cardFoot [data-act^="talk:"]').first().click();
+  await page.locator("#reply").fill("Ogledni odgovor na pitanje.");
+  await page.locator('#modal [data-act^="reply:"]').click();
+  await expect(page.locator("#modal")).toContainText("Ogledni odgovor na pitanje.");
+  await page.keyboard.press("Escape");
   await page.locator("#head [data-act=submit]").click();
   await expect(page.locator("#modal")).toContainText("Lokalna simulacija");
   page.off("request", watch);
