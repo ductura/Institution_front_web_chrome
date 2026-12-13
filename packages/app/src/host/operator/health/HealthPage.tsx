@@ -4,7 +4,11 @@ import { Button, Card, DataTable, Icon, PageFrame, StatTile, StatusMark, type Da
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
+import { appHref } from "@/components/index";
 import { useHost } from "../../context";
+import { appSwitchMessages } from "../app-switch/messages.hr";
+import { APP_SWITCH } from "../paths";
+import { APP_SWITCH_ACCOUNTS } from "../../../routes";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsTile, versionTile, type BoardTile } from "./board";
 import { healthMessages as t } from "./messages.hr";
@@ -71,7 +75,8 @@ function Board({ data }: { data: SystemHealth }) {
 
 /** F4-PM2-R16, OP-EKRAN-STANJE: the state of the system for the operator. States: loading, error with a retry, not ready, the facts. */
 export default function HealthPage() {
-  const { role } = useHost();
+  const { role, base, accounts = [] } = useHost();
+  const canSwitch = APP_SWITCH_ACCOUNTS.some((kind) => accounts.includes(kind));
   const [view, setView] = useState<HealthState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
@@ -101,6 +106,9 @@ export default function HealthPage() {
             </div>
           </>
         )}
+        {/* OPER-PREKIDAC: the switch of the whole app is the operator's alone. The link follows the account kinds the
+            page itself admits (APP_SWITCH_ACCOUNTS), not the shell role: an operator who also teaches has role "teacher". */}
+        {canSwitch && <p><a href={appHref(base, APP_SWITCH)} data-e2="app-switch-link">{appSwitchMessages.healthLink}</a></p>}
       </PageFrame>
     </section>
   );
