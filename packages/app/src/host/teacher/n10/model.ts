@@ -6,6 +6,8 @@ import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb
 import type { ApiResult } from "../../../../../../src/client/api";
 import type { ProcessSummaryV1, SummaryOutcome } from "../../../../../../src/client/process-summary";
 import { ORIGIN_KINDS, type OriginKind } from "../provenance/origin";
+import { matchText } from "../provenance/match-messages.hr";
+import { percentHr } from "../provenance/origin-model";
 import { n10Messages as text } from "./messages.hr";
 
 export type Span = { readonly from: string; readonly to: string };
@@ -18,12 +20,13 @@ export type N10Version = { readonly kind: "checkpoint" | "submission"; readonly 
 export type VersionsOutcome = { readonly kind: "ready"; readonly versions: readonly N10Version[] } | { readonly kind: "signedOut" | "unavailable" };
 /**
  * P-1 rule 12: one of three labels per origin kind. Since API 1.252.0 (NF-NAS-6-SRV, Daniel 8 Dec 2026) the server
- * also sends the share measured (X) and the faculty threshold (Y); this screen still shows only the label.
+ * also sends the share measured (X) and the faculty threshold (Y); NF-NAS-6B shows them beside the label as
+ * „izmjereno X % prema pravilu Y %”. A row keeps X and Y only when both are sent.
  */
 export type ThresholdState = "in_line" | "for_review" | "exceeded";
-export type ThresholdRow = { readonly origin: OriginKind; readonly state: ThresholdState };
+export type ThresholdRow = { readonly origin: OriginKind; readonly state: ThresholdState; readonly measuredPercent?: number; readonly thresholdPercent?: number };
 /** A row as the contract gives it: the label, and X and Y when the server sends them. */
-export type ThresholdAnswerRow = ThresholdRow & { readonly measuredPercent?: number; readonly thresholdPercent?: number };
+export type ThresholdAnswerRow = ThresholdRow;
 export type ThresholdsOutcome = { readonly kind: "ok"; readonly rows: readonly ThresholdRow[] } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
 
 /** The student's own notes at the submission (C-5), as teacher.submission-notes.get gives them; read only. */
@@ -91,8 +94,8 @@ const NO_NOTES: NotesOutcome = { kind: "unavailable" };
 /**
  * The comparison in the order of the closed list of origin kinds, so the screen never sorts kinds by their state.
  * An answer naming a kind twice, or a label that contradicts X and Y (in_line is exactly X <= Y), is not usable
- * (`null`), so two states of one kind or a state the numbers do not support never reach the screen. Only the
- * label is kept: X and Y do not reach this screen.
+ * (`null`), so two states of one kind or a state the numbers do not support never reach the screen. X and Y are
+ * kept together or not at all (NF-NAS-6B).
  */
 export function thresholdRows(comparison: readonly ThresholdAnswerRow[]): readonly ThresholdRow[] | null {
   const origins = comparison.map((row) => row.origin);
@@ -100,7 +103,18 @@ export function thresholdRows(comparison: readonly ThresholdAnswerRow[]): readon
   if (comparison.some((row) => !labelAgrees(row))) return null;
   return [...comparison]
     .sort((a, b) => ORIGIN_KINDS.indexOf(a.origin) - ORIGIN_KINDS.indexOf(b.origin))
-    .map(({ origin, state }) => ({ origin, state }));
+    .map(({ origin, state, measuredPercent: x, thresholdPercent: y }) =>
+      (x === undefined || y === undefined ? { origin, state } : { origin, state, measuredPercent: x, thresholdPercent: y }));
+}
+
+/**
+ * NF-NAS-6B: „izmjereno 24 % prema pravilu 20 %, nije dokaz autorstva”; null when the server sent no X and Y. X has
+ * the basis of the composition (all recorded inputs, Ductus#2064 c.7501596642); C-6: every figure says it is no proof.
+ */
+export function measuredLine(row: ThresholdRow): string | null {
+  const { measuredPercent: x, thresholdPercent: y } = row;
+  if (x === undefined || y === undefined) return null;
+  return `${text.rulesMeasured(percentHr(x, 0), percentHr(y, 0))}, ${matchText.notProof}`;
 }
 
 function labelAgrees({ state, measuredPercent: x, thresholdPercent: y }: ThresholdAnswerRow): boolean {

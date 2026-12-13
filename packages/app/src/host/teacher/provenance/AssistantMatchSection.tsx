@@ -58,7 +58,7 @@ export function AssistantMatchView({ read, onRetry, level = 3, shareListed = fal
   return (
     <section aria-labelledby="assistant-match-h" data-assistant-match="ready" className={panelClass}>
       <Heading id="assistant-match-h">{t.heading}</Heading>
-      {!(shareListed && read.percent > 0) && <p data-assistant-match-share><b>{shareLabel(read.percent)}</b></p>}
+      {!(shareListed && read.percent > 0) && <p data-assistant-match-share><b>{shareLabel(read.percent, read.counts)}</b></p>}
       <p className="note">{t.intro}</p>
       <p className="note">{t.neutral}</p>
       {read.findings.length > 0 && <p data-assistant-match-explained>{t.explainedOf(explainedCount(read.findings).explained, read.findings.length)}</p>}
