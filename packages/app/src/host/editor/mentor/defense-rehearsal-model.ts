@@ -1,0 +1,46 @@
+// STUDIO-01 (functions 21 and 22) "Proba obrane": the student rehearses answering a question and a changed
+// situation. Everything stays on this device; Ductura writes no answer, so the model only holds the student's words.
+import { mentorCardHr } from "./messages.hr";
+
+const t = mentorCardHr.defense.rehearsal;
+
+/** What the student wrote for one question: the original answer and the "what if" block, kept apart. */
+export type RehearsalEntry = { readonly answer: string; readonly assumption: string; readonly whatIf: string };
+export type RehearsalStore = Readonly<Record<string, RehearsalEntry>>;
+
+export const EMPTY_REHEARSAL: RehearsalStore = {};
+export const EMPTY_ENTRY: RehearsalEntry = { answer: "", assumption: "", whatIf: "" };
+export const REHEARSAL_MINUTES = [1, 2, 3] as const;
+
+const MAX_QUESTIONS = 100;
+const MAX_QUESTION = 400;
+const MAX_TEXT = 5_000;
+
+const text = (raw: unknown): string => (typeof raw === "string" ? raw.slice(0, MAX_TEXT) : "");
+
+/** A saved store is an object of entries by question; anything else is no store and gives the empty one. */
+export function parseRehearsal(raw: unknown): RehearsalStore {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return EMPTY_REHEARSAL;
+  // No prototype: a saved question such as "__proto__" stays an ordinary entry.
+  const out: Record<string, RehearsalEntry> = Object.create(null) as Record<string, RehearsalEntry>;
+  for (const [question, value] of Object.entries(raw).slice(0, MAX_QUESTIONS)) {
+    if (typeof value !== "object" || value === null) continue;
+    const v = value as Record<string, unknown>;
+    out[question.slice(0, MAX_QUESTION)] = { answer: text(v.answer), assumption: text(v.assumption), whatIf: text(v.whatIf) };
+  }
+  return out;
+}
+
+/** The questions to pick from, all derived from the work: its question, its hypotheses and its limits. */
+export function rehearsalQuestions(question: string, hypotheses: readonly string[]): string[] {
+  const asked = [
+    ...(question.trim() === "" ? [] : [question.trim()]),
+    ...hypotheses.map((h) => t.hypothesisQuestion.replace("{h}", h)),
+    t.limitsQuestion,
+  ];
+  return [...new Set(asked)];
+}
+
+/** "mm:ss" for the seconds left. */
+export const clock = (seconds: number): string =>
+  `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;

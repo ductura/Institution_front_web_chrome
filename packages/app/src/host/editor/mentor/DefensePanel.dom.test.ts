@@ -84,6 +84,60 @@ describe("ED-113 Kostur za obranu (panel)", () => {
     expect(document.body.textContent).toContain(t.copied);
   });
 
+  describe("STUDIO-01 Proba obrane", () => {
+    const r = t.rehearsal;
+    const type = async (label: string, value: string) => {
+      const el = [...document.querySelectorAll("textarea")].find((a) => a.closest("div")?.querySelector("label")?.textContent === label)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, value);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    const stored = () => JSON.parse(localStorage.getItem(storageKey("defense-rehearsal", WORK)) ?? "null") as Record<string, Record<string, string>>;
+    const status = () => [...document.querySelectorAll("[role=status]")].map((s) => s.textContent).join("|");
+
+    it("saves an answer per chosen question and keeps it on this device", async () => {
+      localStorage.setItem(storageKey("thread", WORK), JSON.stringify({ question: "Što zadržava vodu?", hypotheses: [] }));
+      await mount();
+      await type(r.answer, "Moj sažetak.");
+      expect(stored()["Što zadržava vodu?"]!.answer).toBe("Moj sažetak.");
+      const select = document.querySelector("select")!;
+      await act(async () => { select.value = r.hypothesisQuestion.replace("{h}", "H1"); select.dispatchEvent(new Event("change", { bubbles: true })); });
+      await type(r.answer, "Drugi odgovor.");
+      expect(stored()[r.hypothesisQuestion.replace("{h}", "H1")]!.answer).toBe("Drugi odgovor.");
+      expect(stored()["Što zadržava vodu?"]!.answer).toBe("Moj sažetak.");
+    });
+
+    it("counts down and announces the end once", async () => {
+      vi.useFakeTimers();
+      try {
+        await mount();
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("01:00");
+        await click(r.start);
+        await act(async () => { vi.advanceTimersByTime(5000); });
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("00:55");
+        expect(button(r.stop)).toBeDefined();
+        expect(status()).not.toContain(r.timeUp);
+        await act(async () => { vi.advanceTimersByTime(60_000); });
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("00:00");
+        expect(status().split(r.timeUp).length - 1).toBe(1);
+        await click(r.again);
+        expect(status()).not.toContain(r.timeUp);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it("keeps Što ako? apart from the original answer", async () => {
+      await mount();
+      await type(r.answer, "Izvorno.");
+      await type(r.assumption, "Uzorak je manji.");
+      await type(r.whatIfAnswer, "Novo.");
+      const entry = Object.values(stored())[0]!;
+      expect(entry).toEqual({ answer: "Izvorno.", assumption: "Uzorak je manji.", whatIf: "Novo." });
+      expect(document.querySelector("[data-rehearsal-original]")!.textContent).toBe("Izvorno.");
+      expect(document.querySelector("[data-rehearsal-new]")!.textContent).toBe("Novo.");
+    });
+  });
+
   it("says when the copy fails", async () => {
     await mount(async () => false);
     await click(t.make);
