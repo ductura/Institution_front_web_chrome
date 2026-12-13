@@ -44,6 +44,8 @@ export function AttachmentsReview({ title, load, file, onSignedOut, level = 2, s
   }, [load, attempt]);
   useEffect(() => { if (read?.kind === "signedOut") onSignedOut(); }, [read, onSignedOut]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  // One level under the card's own title (WCAG 1.3.1: headings never skip a level).
+  const Sub = level === 2 ? "h3" : "h4";
   const list = (items: readonly Attachment[]) => (
     <ul aria-label={title}>
       {items.map((a) => <AttachmentItem key={a.attachmentId} attachment={a} file={file} onSignedOut={onSignedOut} save={save} />)}
@@ -56,7 +58,7 @@ export function AttachmentsReview({ title, load, file, onSignedOut, level = 2, s
         : read.kind === "signedOut" ? <p className="note" role="status">{t.signedOut}</p>
         : read.kind === "notFound" ? <p className="note" role="status">{t.notFound}</p>
         : <div data-research-package={read.listing.submission.state}>
-          <h4>{t.package.title}</h4>
+          <Sub>{t.package.title}</Sub>
           <p className="note" role="status">{packageLine(read.listing.submission)}</p>
           {read.listing.submission.manifestSha256 !== null && <KeyValueList items={[
             { id: "manifest", label: t.package.manifest, value: <code>{read.listing.submission.manifestSha256}</code> },

@@ -42,6 +42,8 @@ describe("mentor's view of the attachments", () => {
     const host = await render(h(MentorAttachments, { assignmentId: ASSIGNMENT, studentId: STUDENT, onSignedOut: () => {}, port }));
     expect(asked).toEqual([[ASSIGNMENT, STUDENT]]);
     expect(host.querySelector("h2")?.textContent).toBe(t.mentorTitle);
+    expect(host.querySelector("h3")?.textContent).toBe(t.package.title);
+    expect(host.querySelector("h4")).toBeNull();
     expect(host.textContent).toContain("U paketu");
     expect(host.textContent).not.toContain("Izvan paketa");
     expect(host.textContent).toContain("c".repeat(64));
@@ -89,6 +91,8 @@ describe("student's submitted work", () => {
     };
     const host = await render(h(SubmittedAttachments, { assignmentId: ASSIGNMENT, onSignedOut: () => {}, port }));
     expect(host.textContent).toContain(t.package.pending);
+    expect(host.querySelector("h3")?.textContent).toBe(t.title);
+    expect(host.querySelector("h4")?.textContent).toBe(t.package.title);
     expect(host.textContent).toContain("Izmišljeni skup podataka");
     act(() => root?.unmount());
     const signedOut = vi.fn();
