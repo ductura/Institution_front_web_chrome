@@ -15,7 +15,7 @@ import { useSettledValue } from "./use-settled-value";
 
 export type ProvjeraTarget = "nacrt" | "provjere" | "navodi";
 /**
- * Rows that leave the Pregled group: "work" is the Mentor group, "rehearsal" the submission rehearsal, "pageFormat" the
+ * Rows that leave the Pregled group: "work" opens the Mentor tab (group "comments"), "rehearsal" the submission rehearsal, "pageFormat" the
  * page format dialog. PregledGroup wires the first two (requestPanel, requestRevisionAction). The page format dialog is
  * local state of StudentToolbar and has no shared opener yet (a `requestDialog("pageFormat")` in
  * components/editor/commands/dialog-request.ts would be it), so that row is drawn but does nothing until it is wired in stud/zajedno.

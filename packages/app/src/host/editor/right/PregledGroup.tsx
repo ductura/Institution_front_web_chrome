@@ -48,7 +48,7 @@ const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provj
 
 // STUD-5: the Provjera rows that leave this group. "pageFormat" has no shared opener yet (the dialog is StudentToolbar's local state), so it is wired later.
 const openGroup = (id: ProvjeraGroup): void => {
-  if (id === "work") requestPanel("work");
+  if (id === "work") requestPanel("comments"); // the Mentor tab is the "comments" group (StudentDock maps mentor to comments)
   else if (id === "rehearsal") requestRevisionAction("rehearsal");
 };
 
