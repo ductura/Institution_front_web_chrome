@@ -42,7 +42,7 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
   await act(async () => {
     root!.render(
       h(HostContext.Provider, { value: { base: "" } as never },
-        h(WorkFrame, { documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
+        h(WorkFrame, { documentId: "d1", gaps: [], text: (heading: ReactNode) => h("div", null, heading, h("p", null, "tekst")), aside: h("p", null, "bočno"), below })),
     );
   });
   return el;

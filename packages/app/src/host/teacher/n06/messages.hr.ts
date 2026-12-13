@@ -171,4 +171,8 @@ export const workFrameMessages = {
   zoomIn: "Povećaj",
   moreTools: "Više mogućnosti",
   moreAbout: "Više o studentu",
+  brand: "Ductura",
+  saved: "Spremljeno na poslužitelju",
+  words: (n: number): string => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "riječ" : "riječi"}`,
+  sessionsLine: (n: number): string => `Sesije: ${n}`,
 } as const;

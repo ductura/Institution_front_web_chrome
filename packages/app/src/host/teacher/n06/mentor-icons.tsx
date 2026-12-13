@@ -29,3 +29,8 @@ export const IconCheck = () => <Icon><path d="m3.5 8.5 3 3 6-7" /></Icon>;
 export const IconMinus = () => <Icon><path d="M3.5 8h9" /></Icon>;
 export const IconChevronsUpDown = () => <Icon><path d="m5 6.5 3-3 3 3M5 9.5l3 3 3-3" /></Icon>;
 export const IconPlus = () => <Icon><path d="M8 3.5v9M3.5 8h9" /></Icon>;
+export const IconCloud = () => <Icon><path d="M4.5 12.5a3 3 0 0 1-.4-5.97A4 4 0 0 1 11.8 6a3.2 3.2 0 0 1 .2 6.5z" /></Icon>;
+export const IconClipboard = () => <Icon><rect x="3.5" y="3" width="9" height="10.5" rx="1.5" /><path d="M6 3V2h4v1M6 7.5h4M6 10h3" /></Icon>;
+export const IconPlay = () => <Icon><circle cx="8" cy="8" r="5.8" /><path d="m6.8 5.8 3 2.2-3 2.2z" /></Icon>;
+export const IconBars = () => <Icon><path d="M3.5 13V8M8 13V3M12.5 13V6" /></Icon>;
+export const IconChevronRight = () => <Icon><path d="m6 4 4 4-4 4" /></Icon>;

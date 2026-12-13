@@ -20,8 +20,8 @@ import prototype from "../../editor/shell/Prototip.module.css";
 import "../../editor/shell/prototype-look.css";
 import { Mark } from "../../public/landing/Mark";
 import {
-  IconBook, IconChevronsUpDown, IconCheck, IconComment, IconCompare, IconDoc, IconDown, IconFullscreen, IconHelp, IconMinus, IconMore, IconNote, IconPlus, IconRules,
-  IconSearch, IconSidebarLeft, IconSidebarRight, IconSpeaker, IconUp, IconVersions, IconView,
+  IconBook, IconCheck, IconChevronRight, IconChevronsUpDown, IconClipboard, IconCloud, IconComment, IconCompare, IconDoc, IconDown, IconFullscreen, IconHelp, IconMinus, IconMore, IconNote, IconPlus, IconRules,
+  IconBars, IconPlay, IconSearch, IconSidebarLeft, IconSidebarRight, IconSpeaker, IconUp, IconVersions, IconView,
 } from "./mentor-icons";
 import type { Link } from "./model";
 import { workFrameMessages as text } from "./messages.hr";
@@ -95,13 +95,24 @@ function MarkNumbers({ paper }: { paper: React.RefObject<HTMLDivElement | null> 
   );
 }
 
+/** The title block drawn inside the white paper (LiveText's `heading`): kicker with the state, the title and the author. */
+export function PaperHeading({ title, stamp, stampTone, studentName }: { title: string; stamp: string; stampTone: "live" | "ok"; studentName: string }) {
+  return (
+    <header className={styles.titleBlock}>
+      <p className={styles.kicker} data-s={stampTone}><IconCheck />{stamp}</p>
+      <h1>{title}</h1>
+      {studentName !== "" && <p className={styles.byline}>{studentName}</p>}
+    </header>
+  );
+}
+
 export default function MentorFrame({
-  backHref, backLabel, title, stamp, stampTone, studentName, views, rows, chapters, unplaced, revision, threads, version, versionHref,
-  work, comments, sources, sheet, status, dialog, connection = null, lastView = null, extraLinks = null,
+  backHref, backLabel, title, stamp, studentName, views, rows, chapters, unplaced, revision, threads, version, versionHref,
+  work, comments, sources, sheet, words = null, dialog, connection = null, lastView = null, extraLinks = null, sessions = null,
 }: {
-  /** The connection state (top bar), the last-view lines and the further links (the "..." menu of the toolbar). */
-  connection?: ReactNode; lastView?: ReactNode; extraLinks?: ReactNode;
-  backHref: string; backLabel: string; title: string; stamp: string; stampTone: "live" | "ok";
+  /** The connection state (top bar, shown as the saving state), the last-view lines, the further links and the session count (the "..." menu of the toolbar). */
+  connection?: { ok: boolean; label: string } | null; lastView?: ReactNode; extraLinks?: ReactNode; sessions?: number | null;
+  backHref: string; backLabel: string; title: string; stamp: string;
   studentName: string;
   /** All the links of the work (replay, comparison, summary, ...), with their addresses; the frame places them. */
   views: readonly Item[];
@@ -114,7 +125,8 @@ export default function MentorFrame({
   version: number | null; versionHref: string | null;
   /** The "Rad" card of the right panel: the state, the facts, the banners, the process and the rest of the cards. */
   work: ReactNode;
-  comments: ReactNode; sources: ReactNode; sheet: ReactNode; status: ReactNode; dialog: ReactNode;
+  /** The paper (its title block is drawn inside it, see PaperHeading) and the word count of the status bar. */
+  comments: ReactNode; sources: ReactNode; sheet: ReactNode; words?: number | null; dialog: ReactNode;
 }) {
   useMentorLook();
   const [tab, setTab] = useState<Tab>("comments");
@@ -123,6 +135,7 @@ export default function MentorFrame({
   const [side, setSide] = useState(true);
   const [panel, setPanel] = useState(true);
   const [reading, setReading] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(-1);
   const paper = useRef<HTMLDivElement>(null);
@@ -172,6 +185,7 @@ export default function MentorFrame({
   const showPlan = () => {
     setTab("comments");
     setPanel(true);
+    setPlanOpen(true);
     requestAnimationFrame(() => document.getElementById("plan-dorade")?.scrollIntoView({ block: "start" }));
   };
   const step = (by: number) => {
@@ -212,16 +226,20 @@ export default function MentorFrame({
       <EditorShell railLabel={text.outline} panelLabel={text.panelLabel} closeLabel={editorPanelLayoutsHr.close}
         header={
           <div className={styles.header}>
-            <a className={styles.logo} href={backHref} aria-label={backLabel}><Mark className={styles.mark} /><span className={styles.hidden}>{backLabel}</span></a>
+            <a className={styles.logo} href={backHref} aria-label={backLabel}><Mark className={styles.mark} /><span className={styles.brand} aria-hidden="true">{text.brand}</span><span className={styles.hidden}>{backLabel}</span></a>
             <nav className={styles.views} aria-label={text.linksLabel}>
-              <span className={styles.view} aria-current="page">{text.viewReview}</span>
-              {compare !== undefined && <a className={styles.view} href={compare.href}>{text.viewCompare}</a>}
-              {replay !== undefined && <a className={styles.view} href={replay.href}>{text.viewReplay}</a>}
+              <span className={styles.view} aria-current="page"><IconDoc />{text.viewReview}</span>
+              {compare !== undefined && <a className={styles.view} href={compare.href}><IconCompare />{text.viewCompare}</a>}
+              {replay !== undefined && <a className={styles.view} href={replay.href}><IconPlay />{text.viewReplay}</a>}
             </nav>
             <div className={styles.headEnd}>
-              {connection !== null && <span className={styles.connection}>{connection}</span>}
-              <button type="button" className={styles.chip} onClick={() => setNote("student")}>{text.student}</button>
-              <button type="button" className={styles.plan} onClick={showPlan}>{text.planTitle}<b>{revision.count}</b></button>
+              {connection !== null && (
+                <span className={styles.connection} role="status" data-ok={connection.ok} title={connection.label} aria-label={connection.ok ? `${text.saved}: ${connection.label}` : connection.label}>
+                  <IconCloud />{connection.ok ? text.saved : connection.label}
+                </span>
+              )}
+              <button type="button" className={styles.chip} onClick={() => setNote("student")}><IconView />{text.student}</button>
+              <button type="button" className={styles.plan} onClick={showPlan}><IconClipboard />{text.planTitle}<b>{revision.count}</b></button>
             </div>
           </div>
         }
@@ -247,6 +265,7 @@ export default function MentorFrame({
                 <div className={styles.menu} role="group" aria-label={text.moreTools}>
                   <SheetThemeSwitch />
                   <p className={styles.menuNote}>{text.readOnly}</p>
+                  {sessions !== null && <p className={styles.menuNote}>{text.sessionsLine(sessions)}</p>}
                   {lastView}
                   {extraLinks}
                   <button type="button" className={styles.menuItem} onClick={() => { setMenu(null); setNote("display"); }}><IconView />{text.display}</button>
@@ -310,11 +329,15 @@ export default function MentorFrame({
             </div>
             <div role="tabpanel" id="mentor-panel-comments" aria-labelledby="mentor-tab-comments" hidden={tab !== "comments"} className={styles.pane}>
               <h2 className={styles.paneTitle}>{text.tabComments}</h2>
-              <section id="plan-dorade" className={styles.planCard} aria-label={text.planTitle}>
-                <h2>{text.planTitle}<b>{revision.count}</b></h2>
-                {revision.count === 0 && <p className={styles.muted}>{text.planEmpty}</p>}
-                {revision.banner}
-                {revision.action !== null && <div className={styles.acts}>{revision.action}</div>}
+              <section id="plan-dorade" className={styles.planCard} aria-label={text.planTitle} data-open={planOpen}>
+                <button type="button" className={styles.planHead} aria-expanded={planOpen} aria-controls="plan-dorade-body" onClick={() => setPlanOpen((v) => !v)}>
+                  <IconClipboard /><span>{text.planTitle}</span><b>{revision.count}</b><IconChevronRight />
+                </button>
+                <div id="plan-dorade-body" className={styles.planBody} hidden={!planOpen}>
+                  {revision.count === 0 && <p className={styles.muted}>{text.planEmpty}</p>}
+                  {revision.banner}
+                  {revision.action !== null && <div className={styles.acts}>{revision.action}</div>}
+                </div>
               </section>
               {threads !== null && (
                 <div className={styles.filters} role="group" aria-label={text.filtersLabel}>
@@ -343,18 +366,15 @@ export default function MentorFrame({
               {sources === null ? <p className={styles.muted}>{text.sourcesEmpty}</p> : <div className={styles.cards} data-work-below>{sources}</div>}
             </div>
           </div>}
-        status={<div className={styles.statusRow}>{status}<span className={styles.statusZoom}>
+        status={<div className={styles.statusRow}>
+          <span className={styles.statusWords}>{words !== null && <><IconBars />{text.words(words)}</>}</span>
+          <span className={styles.statusZoom}>
           <button type="button" className={styles.tool} aria-label={text.zoomOut} disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(stepZoom(zoom, -1))}><IconMinus /></button>
           {text.zoomValue(zoom)}
           <button type="button" className={styles.tool} aria-label={text.zoomIn} disabled={zoom >= ZOOMS[ZOOMS.length - 1]!} onClick={() => setZoom(stepZoom(zoom, 1))}><IconPlus /></button>
         </span></div>}>
         <div className={styles.stage}>
           <div className={styles.paper} ref={paper} style={{ zoom: zoom / 100 }}>
-            <header className={styles.titleBlock}>
-              <p className={styles.kicker} data-s={stampTone}><IconCheck />{stamp}</p>
-              <h1>{title}</h1>
-              <p className={styles.byline}>{studentName}</p>
-            </header>
             {sheet}
             <MarkNumbers paper={paper} />
           </div>

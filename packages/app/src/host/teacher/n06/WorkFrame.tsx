@@ -5,10 +5,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { LockIcon } from "../../public/landing/icons";
-import MentorFrame, { type ThreadStats } from "./MentorFrame";
+import MentorFrame, { PaperHeading, type ThreadStats } from "./MentorFrame";
 import { WorkPage } from "../n07/WorkPage";
 import ProcessTimeline from "./ProcessTimeline";
-import StatusBar from "./StatusBar";
 import { chaptersOf, type Chapter, type OutlineEntry } from "./outline-model";
 import WorkOutline from "./WorkOutline";
 import { RevisionSection } from "../revision";
@@ -27,11 +26,12 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], chapters, comments = null, threads = null, connection = null, lastView = null, extraLinks = null }: {
+export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: given_text, aside, below = null, summary = null, words = null, outline = [], chapters, comments = null, threads = null, connection = null, lastView = null, extraLinks = null }: {
   /** NAST-1: the connection state for the top bar; the last-view lines and the further links go to the "..." menu of the toolbar. */
-  connection?: ReactNode; lastView?: ReactNode; extraLinks?: ReactNode;
+  connection?: { ok: boolean; label: string } | null; lastView?: ReactNode; extraLinks?: ReactNode;
   documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
-  text: ReactNode; aside: ReactNode;
+  /** The text; a function receives the title block, which the text draws inside the paper. */
+  text: ReactNode | ((heading: ReactNode) => ReactNode); aside: ReactNode;
   /** The long explanatory cards (summary, origin map, record limits, sources): under the text on a wide screen, after the aside on a narrow one. */
   below?: ReactNode;
   /** PRIKAZ-RADA-WEB: the process summary the page already reads, for the facts column and the bottom bar. */
@@ -65,6 +65,8 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
   const courseDeadline = read?.kind === "ready" && read.facts.state === "nije_predano" ? duePassed(context?.dueAt, Date.now()) : null;
   const deadlinePassed = given ?? courseDeadline;
 
+  const bodyOf = (heading: ReactNode): ReactNode => (typeof given_text === "function" ? given_text(heading) : given_text);
+  const body = bodyOf(null);
   const workPath = liveWorkHref(documentId) ?? "";
   const backHref = appHref(base, "/nastavnik/moji-kolegiji");
   const layout = (inner: ReactNode) => <div className={styles.two}>{inner}{below !== null && <div className={styles.below}>{below}</div>}</div>;
@@ -107,8 +109,8 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
   return (
     <RevisionSection documentId={documentId} current={current} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
       {(rev) => (
-        <MentorFrame backHref={backHref} backLabel={text.backToCourses} title={title} stamp={stamp} stampTone={submitted === null ? "live" : "ok"}
-          studentName={facts.studentName ?? ""} views={views} rows={rows} chapters={shownChapters.chapters} unplaced={shownChapters.unplaced}
+        <MentorFrame backHref={backHref} backLabel={text.backToCourses} title={title} stamp={stamp}
+          studentName={facts.studentName ?? ""} sessions={sessions} words={started ? words : null} views={views} rows={rows} chapters={shownChapters.chapters} unplaced={shownChapters.unplaced}
           revision={{ count: rev.count ?? 0, banner: rev.banner, action: rev.action }}
           threads={threads} version={submitted?.version ?? null}
           versionHref={versionLink === undefined ? null : hrefOf(versionLink)}
@@ -133,10 +135,9 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
           </>}
           comments={started ? comments : null} sources={started ? below : null}
           sheet={started ? <div className={styles.sheet}>
-            <div role="region" aria-label={text.sheetLabel}>{body}</div>
+            <div role="region" aria-label={text.sheetLabel}>{bodyOf(<PaperHeading title={title} stamp={stamp} stampTone={submitted === null ? "live" : "ok"} studentName={facts.studentName ?? ""} />)}</div>
           </div> : null}
           connection={connection} lastView={lastView} extraLinks={extraLinks}
-          status={started ? <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} /> : null}
           dialog={rev.dialog} />
       )}
     </RevisionSection>

@@ -253,7 +253,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   return (
     <MobileReview>
       <WorkFrame documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
-        text={<>
+        text={(heading) => <>
           {shownElements !== null
             ? <>
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
@@ -263,13 +263,12 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell withoutNote
+              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell withoutNote heading={heading}
                 renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
         </>}
-        connection={<span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
-          <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span>}
+        connection={{ ok: view.submitted || view.connection === "live", label: view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection] }}
         lastView={<>
           <LiveTextStatus view={view} showAge />
           {!stopped && view.document !== null && <p>{view.submitted ? t.liveView.submittedNote : t.liveView.note}</p>}
