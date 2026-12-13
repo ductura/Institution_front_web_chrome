@@ -74,7 +74,7 @@ function prosiriGrupe(tekst: string): string {
         const godine = g[2].split(",").map((y) => y.trim());
         return godine.map((y, k) => `${autor}, ${y}${k === godine.length - 1 ? (g[3] ?? "") : ""}`).join("; ");
       }
-      const prefiks = /^(.*?[^\d\s,])\s*,\s*(?:18|19|20)\d{2}/su.exec(dio.trim());
+      const prefiks = /^(.*?[^\d\s,])\s*,?\s*(?:18|19|20)\d{2}/su.exec(dio.trim());
       if (prefiks) autor = prefiks[1].trim();
       if (autor && samoGodina.test(dio)) { promijenjeno = true; return `${autor}, ${dio.trim()}`; }
       return dio;
@@ -111,12 +111,18 @@ const LOKATOR_IZA = /^\s*[.,;]?\s*\(\s*(?:(?:str|p|pp|s)\.?\s*)?\d{1,4}(?:\s*[-\
 const PUNI_NAVOD_IZA = /^\s*[.,;]?\s*\(\s*([^()]*?)\s*(?:,\s*(?:str|p|pp|s)\.?\s*|:\s*)\d{1,4}(?:\s*[-\u2013]\s*\d{1,4})?\s*\)/iu;
 
 /** Ima li tekst iza citata lokator: samostalni broj stranice ili puni navod koji sadrzi godinu navoda (isti izvor). */
-function imaLokatorIza(iza: string, godina: string | null): boolean {
+function imaLokatorIza(iza: string, godina: string | null, autor: string): boolean {
   if (LOKATOR_IZA.test(iza)) return true;
   const puni = PUNI_NAVOD_IZA.exec(iza);
   if (!puni) return false;
-  const g = /(?:18|19|20)\d{2}[a-z]?/u.exec(puni[1])?.[0];
-  return g !== undefined && (godina === null || g === godina);
+  const g = /(?:18|19|20)\d{2}[a-z]?/u.exec(puni[1]);
+  if (!g || (godina !== null && g[0] !== godina)) return false;
+  // Isti izvor: svako prezime iz narativnog navoda mora biti i u zavrsnom navodu (isti autor, ne samo ista godina).
+  // Zavrsni navod bez autora ("(2021, str. 14)") pripada navodu uz koji stoji.
+  const zavrsniAutor = normalize(puni[1].slice(0, g.index)).trim();
+  if (zavrsniAutor.replace(/[^\p{L}]/gu, "") === "") return true;
+  const prezimena = autor.match(/\p{Lu}[\p{L}'\u2019-]{2,}/gu) ?? [];
+  return prezimena.every((r) => zavrsniAutor.includes(normalize(r).trim()));
 }
 
 export function profilProvjereCitata(profil: string): CitationSyncRules | null {
@@ -203,7 +209,8 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
     });
     if (vecPrijavljen) continue;
     const godinaNavoda = /(?:18|19|20)\d{2}[a-z]?/u.exec(navod.rawText)?.[0] ?? null;
-    if (imaLokatorIza(iza.slice(citat[0].length), godinaNavoda)) continue;
+    const autorNavoda = navod.rawText.split("(")[0];
+    if (imaLokatorIza(iza.slice(citat[0].length), godinaNavoda, autorNavoda)) continue;
     nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: natrag(navod.paragraphIndex), tekst: navod.rawText, poruka: "Doslovni citat uz navod nema broj stranice." });
   }
   nalazi.sort((a, b) => a.odlomak - b.odlomak || a.vrsta.localeCompare(b.vrsta));

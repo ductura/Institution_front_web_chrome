@@ -175,4 +175,21 @@ describe("provjeriCitate (FPZG)", () => {
     expect(brojiNalaze(`${citat} (Horvat, 2021).`)).toBe(1);
     expect(brojiNalaze(`${citat} (Novak, 2019, str. 14).`)).toBe(1);
   });
+
+  it("zavrsni navod drugog autora iste godine ne daje stranicu narativnom citatu", () => {
+    const H = "Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.";
+    const N = "Novak, M. (2021). Drugi rad o ritmu. Split: Izmisljena naklada.";
+    const drugi = redom([{ index: 1, text: "Horvat (2021) piše „Ritam pisanja je promjenjiv i ovisi o temi“ (Novak, 2021, str. 14)." }, ...lit(H, N)]);
+    expect(provjeriCitate(drugi)!.nalazi.map((n) => n.vrsta)).toEqual(["doslovni-citat-bez-stranice"]);
+    const isti = redom([{ index: 1, text: "Horvat (2021) piše „Ritam pisanja je promjenjiv i ovisi o temi“ (Horvat, 2021, str. 14)." }, ...lit(H)]);
+    expect(provjeriCitate(isti)!.nalazi).toEqual([]);
+  });
+
+  it("grupa godina bez zareza iza autora ostaje uz autora i iza tocke-zareza", () => {
+    const H = (g: string) => `Horvat, I. (${g}). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.`;
+    const oba = redom([{ index: 1, text: "Tvrdnja (Horvat 2020; 2021)." }, ...lit(H("2020"), H("2021"))]);
+    expect(provjeriCitate(oba)!.nalazi).toEqual([]);
+    const jedan = redom([{ index: 1, text: "Tvrdnja (Horvat 2020; 2021)." }, ...lit(H("2020"))]);
+    expect(provjeriCitate(jedan)!.nalazi.map((n) => n.vrsta)).toEqual(["navod-bez-zapisa"]);
+  });
 });
