@@ -25,6 +25,8 @@ import type { TeacherCall } from "../../../../../../src/client/teacher-reads.ts"
 import { clientHistoryCall, type HistoryTransport } from "./history/port";
 import type { SkupnoCall } from "./skupno/contract";
 import { skupnoPort } from "./skupno/port";
+import type { ObjavaCall } from "./objava/contract";
+import { objavaPort } from "./objava/port";
 
 export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
@@ -35,6 +37,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
   const port = useMemo(() => clientSubmissionsPort(call as unknown as SubmissionsCall, signIn), [call, signIn]);
   const history = useMemo(() => clientHistoryCall(call as unknown as HistoryTransport), [call]);
   const skupno = useMemo(() => skupnoPort(call as unknown as SkupnoCall, signIn), [call, signIn]);
+  const objava = useMemo(() => objavaPort(call as unknown as ObjavaCall, signIn), [call, signIn]);
   const names = useStudentNames(call as unknown as TeacherCall, assignmentId, signIn);
   const workLink = useCallback((documentId: string) => appHref(base, workHref(documentId)), [base]);
   const grade = useGradeRead(call as unknown as GradeCall, assignmentId, signIn);
@@ -45,7 +48,7 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
         {/* NF-N-IZVOZ-WEB: the status of every student of this assignment as CSV or Excel, with the personal-data note. */}
         <ExportActions scope="assignment" id={assignmentId} label={text.pageTitle} noteId="predaje-izvoz-napomena" />
       </GradeGate>
-      <TeacherSubmissions port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} />
+      <TeacherSubmissions port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} />
     </TeacherFrame>
   );
 }
