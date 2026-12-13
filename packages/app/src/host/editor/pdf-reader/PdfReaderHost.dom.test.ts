@@ -93,6 +93,23 @@ describe("PdfReaderHost", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it("keeps the word boundary between two text runs of a selection", async () => {
+    create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
+    const split = [
+      { str: "Vlast je", x: 20, y: 40, width: 80, height: 20 },
+      { str: "narodna.", x: 110, y: 40, width: 80, height: 20 },
+    ];
+    await mount({ open: async () => ({ ...pdf, page: vi.fn(async () => ({ picture: { width: 400, height: 600, draw: vi.fn() }, runs: split })) }) });
+    await openFile();
+    const layerEl = host!.querySelector("[data-testid=pdf-text-layer]")!;
+    const range = document.createRange();
+    range.selectNodeContents(layerEl);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    await click(button("Spremi u bilježnicu"));
+    expect(create).toHaveBeenCalledWith("d1", SOURCE.id, { quote: "Vlast je narodna.", page: "1", note: null });
+  });
+
   it("saves and inserts the quote with the page into the text", async () => {
     create.mockResolvedValue({ kind: "ok", note: { id: "n1", quote: "Vlast je narodna.", page: "1", note: null } });
     insertion.mockReturnValue({ tr: true });

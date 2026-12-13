@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Details, Select, TextField } from "@ductura/ui";
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { createSourceNote } from "@/client/source-notebook";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
@@ -189,9 +189,11 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
         <div ref={layer} className={styles.layer} data-testid="pdf-text-layer">
           {runs.map((run, i) => {
             const box = layerBox(run, SCALE);
-            return <span key={i} className={styles.run}
+            // PDFs often draw a space as a gap between two runs; a plain-space text node between the absolutely
+            // placed spans keeps the word boundary in the selection (and so in the saved quote).
+            return <Fragment key={i}>{i > 0 && " "}<span className={styles.run}
               data-width={box.width}
-              style={{ insetInlineStart: box.x, insetBlockStart: box.y, height: box.height, fontSize: box.height }}>{run.str}</span>;
+              style={{ insetInlineStart: box.x, insetBlockStart: box.y, height: box.height, fontSize: box.height }}>{run.str}</span></Fragment>;
           })}
         </div>
       </div></div>}
