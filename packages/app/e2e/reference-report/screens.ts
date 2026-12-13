@@ -27,7 +27,7 @@ export type ReportScreen = {
 
 export const SCREENS: readonly ReportScreen[] = [
   {
-    id: "S-02", route: "/student/moji-zadaci", role: "student", heading: "Vaš studentski prostor", content: "Izmišljeni zadatak 1",
+    id: "S-02", route: "/student/moji-zadaci", role: "student", heading: "Moji zadaci", content: "Izmišljeni zadatak 1",
     reference: "m2-student-reference/snimke/pocetna-kolegiji",
   },
   {
