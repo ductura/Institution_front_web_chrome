@@ -49,10 +49,10 @@ export const marginaMessages = {
 
   needSelection: "Prvo odaberite tekst u predanoj verziji.",
   notAvailable: "Odabrani dio nije dostupan u ovoj verziji.",
-  savedPersonal: "Privatna bilješka je spremljena.",
+  savedPersonal: "Privatna bilješka je zapisana.",
   savedDraft: "Dodano u nacrt završnog osvrta.",
   deleted: "Bilješka je izbrisana.",
-  saveFailed: "Bilješka nije spremljena. Tekst je ostao u prozoru, pokušajte ponovno.",
+  saveFailed: "Bilješka nije zapisana. Tekst je ostao u prozoru, pokušajte ponovno.",
   deleteFailed: "Bilješka nije izbrisana. Pokušajte ponovno.",
 
   // The side panels the shell asks for (slot "sidePanels").
