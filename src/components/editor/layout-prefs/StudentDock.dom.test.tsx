@@ -72,7 +72,7 @@ describe("StudentDock (STUD-1)", () => {
     expect(current()).toBe("contents");
     closeSheet();
     expect(current()).toBe("write");
-    for (const [name, group] of [["sources", "sources"], ["mentor", "work"], ["check", "review"]] as const) {
+    for (const [name, group] of [["sources", "sources"], ["mentor", "comments"], ["check", "review"]] as const) {
       act(() => part(name).click());
       expect(openDialog()?.querySelector("[data-test-selection]")?.getAttribute("data-test-selection")).toBe(group);
       expect(current()).toBe(name);

@@ -59,6 +59,16 @@ describe("MentorTab card menu (STUD-4)", () => {
     expect(first.hasAttribute("data-menu")).toBe(false);
   });
 
+  it("keeps the heading to the title and the people icon, with the chrome toggle at the end of the filter row", () => {
+    render();
+    expect(q(".mentor-tab__head").querySelector("button")).toBeNull();
+    const row = q(".mentor-tab__filters");
+    expect(row.lastElementChild!.classList.contains("mentor-tab__dots")).toBe(true);
+    expect(q("[data-mentor-tab]").hasAttribute("data-more")).toBe(false);
+    act(() => { (row.lastElementChild as HTMLElement).click(); });
+    expect(q("[data-mentor-tab]").hasAttribute("data-more")).toBe(true);
+  });
+
   it("shows the place in the text when the quote is clicked", () => {
     shown.mockClear();
     render();

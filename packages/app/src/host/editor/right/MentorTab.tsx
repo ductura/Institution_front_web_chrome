@@ -79,9 +79,6 @@ export function MentorTab({ children, onOpenPlan }: { children: ReactNode; onOpe
         (the state of the work, "Riješi redom", new comment, scope, the turn chips), which the package has no place for. */}
     <div className="mentor-tab__head">
       <h3>{m.heading}</h3>
-      <button type="button" className="mentor-tab__dots" aria-expanded={more} aria-label={m.more} title={m.more} onClick={() => setMore((on) => !on)}>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
-      </button>
       <svg className="mentor-tab__people" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3 19c.7-3.2 3-4.8 6-4.8s5.3 1.6 6 4.8" /><path d="M16 5.2a3.1 3.1 0 010 5.8M18 14.6c1.7.6 2.7 2 3 4.4" /></svg>
     </div>
     {/* The package's `.person`: no frame; the mentor's name is not in the data, so the card names the role. */}
@@ -93,11 +90,15 @@ export function MentorTab({ children, onOpenPlan }: { children: ReactNode; onOpe
       </button>
     </div>
     <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} aria-label={m.planOpen}>
+      <svg className="mentor-tab__clip" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5h6V3H9zM8.5 11h7M8.5 15h5" /></svg>
       <span>{m.plan}</span><b>{counts.open}</b>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
     </button>
     <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
       {filters.map(([id, label, n]) => <button key={id} type="button" className="mentor-tab__filter" aria-pressed={show === id} onClick={() => setShow(id)}>{label}<small>{n}</small></button>)}
+      <button type="button" className="mentor-tab__dots" aria-expanded={more} aria-label={m.more} title={m.more} onClick={() => setMore((on) => !on)}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
+      </button>
     </div>
     <div className="mentor-tab__threads" onClick={onThreadClick}>{children}</div>
     <div className="mentor-tab__foot">

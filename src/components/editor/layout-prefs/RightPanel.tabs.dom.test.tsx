@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // STUD-4: the right panel's five tabs in the student package's order, the arrow keys, and the Mentor tab's filter and foot.
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -61,5 +61,23 @@ describe("RightPanel tabs (STUD-4)", () => {
     expect(host.querySelector("[data-mentor-tab]")!.getAttribute("data-show")).toBe("solved");
     expect(filter("Riješeno").getAttribute("aria-pressed")).toBe("true");
     expect(host.querySelector(".mentor-tab__foot")!.textContent).toContain("2 teme");
+  });
+
+  it("drops the generic panel title when the group has its own heading and keeps the region's name", async () => {
+    const view = (review: ReactNode) => {
+      root = createRoot(host);
+      act(() => root!.render(<RightPanel layout="c" drawer={false} settings={null} selection="review" onSelect={() => undefined}
+        groups={["comments", "review"]} sections={{ comments: <p>K</p>, review: review }} />));
+    };
+    view(<div><h3>Provjera</h3><p>Sadržaj</p></div>);
+    await act(() => Promise.resolve());
+    const region = host.querySelector<HTMLElement>('[data-panel-content]')!;
+    expect(region.getAttribute("role")).toBe("region");
+    expect(region.getAttribute("aria-label")).toBe("Pregled");
+    expect(region.querySelector<HTMLElement>("[data-panel-title]")!.hidden).toBe(true);
+    act(() => root?.unmount()); host.replaceChildren();
+    view(<p>Samo tekst</p>);
+    await act(() => Promise.resolve());
+    expect(host.querySelector<HTMLElement>("[data-panel-title]")!.hidden).toBe(false);
   });
 });

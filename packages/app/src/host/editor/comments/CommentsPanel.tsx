@@ -469,9 +469,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                 </div>
               )}
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
-              <div className={styles.actions}>
-                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <><Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>
-                  <Button tone="ghost" size="dense" data-act="rework" className={styles.rework} onClick={() => onJump(c.place)}>{t.rework}</Button></>}
+              <div className={styles.actions} data-jump-row="">
+                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
               </div>
               {c.also.length > 0 && (
                 <div className={styles.also}>
@@ -493,6 +492,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
               ) : (
                 <div className={styles.actions}>
                   {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => { setReplyFor(c.id); setDraft(""); }}>{t.reply}</Button>}
+                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" className={styles.rework} onClick={() => onJump(c.place)}>{t.rework}</Button>}
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
                     <Chip key={q} data-act={q} onClick={() => { setReplyFor(c.id); setDraft(quickReply(q)); }}>{t.quick[q]}</Chip>
                   ))}

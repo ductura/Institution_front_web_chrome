@@ -51,7 +51,7 @@
 }
 
 /* Filters. */
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; gap: 19px; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; gap: 12px; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
   position: relative; display: flex; align-items: center; gap: 5px; block-size: auto; min-block-size: 0; padding: 8px 0 11px; border: 0; border-radius: 0;
   background: none; color: var(--ink-2); font: 500 13.8px var(--ff-ui);
@@ -150,7 +150,18 @@
 /* Round 2: the compact mentor card (package `.person`) and the parts CommentsPanel has that the package has no place for. */
 /* Round 3: heading row, then the person without a frame. */
 .mentor-tab__head { order: -5; display: flex; align-items: center; gap: 6px; margin-bottom: 12px; color: var(--ink); }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab .mentor-tab__head h3 { flex: 1; margin: 0; font: 600 17px var(--ff-ui); text-transform: none; letter-spacing: 0; color: var(--ink); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab.mentor-tab .mentor-tab__head h3 { flex: 1; margin: 0; font: 500 22px/1.2 var(--ff-manuscript, Georgia, serif); text-transform: none; letter-spacing: 0; color: var(--ink); }
+/* Round 4: the "⋯" of the Comments card's own parts sits at the right end of the filter row; the plan row has a clipboard icon. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters .mentor-tab__dots { margin-inline-start: auto; align-self: center; margin-block-end: 3px; }
+:root[data-editor-look] [data-panel-scroll] [data-panel-content] > h2[data-panel-title][hidden] { display: none; }
+.mentor-tab__clip { flex: none; color: var(--accent); }
+/* Odgovori and Doradi stand side by side without a frame; the jump row only shows in the card's "⋯" menu. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-jump-row] { display: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid][data-menu] [data-jump-row] { display: flex; margin: 8px 0 0; padding: 0; border: 0; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="reply"],
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="rework"] {
+  inline-size: auto; flex: none; background: none; border: 0; box-shadow: none; outline-offset: 2px; text-decoration: none; padding: 4px 1px; border-radius: 0;
+}
 .mentor-tab__people { color: var(--ink-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { order: -4; display: flex; align-items: center; gap: 12px; padding: 0; margin-bottom: 4px; border: 0; border-radius: 0; background: none; }
 .mentor-tab__avatar { display: grid; place-items: center; flex: none; inline-size: 38px; block-size: 38px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font: 600 14px var(--ff-ui); }

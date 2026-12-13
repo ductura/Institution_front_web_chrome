@@ -136,13 +136,13 @@ if (process.env.DUCTURA_STOG === '1') {
       await selectLayout(page, right, 'Prilagodi desni panel', /^Uz tekst/);
       await expect(right.getByRole('heading', { name: 'Komentari ovdje', exact: true })).toBeVisible();
       await selectLayout(page, right, 'Prilagodi desni panel', /^Ikone uz rub/);
-      await button(right, 'Komentari').click();
-      await expect(button(right, 'Komentari')).toHaveAttribute('aria-pressed', 'true');
-      await expect(right.getByRole('heading', { name: 'Komentari', exact: true })).toBeVisible();
+      await button(right, 'Mentor').click();
+      await expect(button(right, 'Mentor')).toHaveAttribute('aria-pressed', 'true');
+      await expect(right.getByRole('heading', { name: 'Mentor', exact: true })).toBeVisible();
 
       await openWork(page, workUrl);
       await expect(left.getByText('Dvije razine', { exact: true })).toBeVisible();
-      await expect(button(right, 'Komentari')).toBeVisible();
+      await expect(button(right, 'Mentor')).toBeVisible();
       await page.setViewportSize({ width: 1050, height: HEIGHT });
       const bottom = await openDrawer(page, PANEL);
       await expect(bottom).toHaveCSS('height', `${HEIGHT * 0.76}px`);

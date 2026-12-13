@@ -11,13 +11,13 @@ import type { PanelGroup } from "./preferences";
 export type DockPart = "contents" | "sources" | "write" | "mentor" | "check";
 
 /** STUD-1: which panel group each dock button opens; "Sadržaj" is the structure drawer, "Piši" the sheet. */
-export const DOCK_GROUPS: Readonly<Partial<Record<DockPart, PanelGroup>>> = { sources: "sources", mentor: "work", check: "review" };
+export const DOCK_GROUPS: Readonly<Partial<Record<DockPart, PanelGroup>>> = { sources: "sources", mentor: "comments", check: "review" };
 
 const marks: Record<DockPart, string> = {
   contents: "M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11",
   sources: PANEL_ICONS.sources,
   write: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
-  mentor: PANEL_ICONS.work,
+  mentor: PANEL_ICONS.comments,
   check: PANEL_ICONS.review,
 };
 

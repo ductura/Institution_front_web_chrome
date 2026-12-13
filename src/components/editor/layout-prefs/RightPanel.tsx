@@ -2,7 +2,7 @@
 
 import { Button, Details, TabCount } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
-import { type KeyboardEvent, type ReactNode, useCallback, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { currentHeading, numberedHeadings } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -15,6 +15,27 @@ import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 import { PANEL_ICONS as icons } from "./panel-icons";
 import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
+
+/**
+ * STUD-4 round 4: the group's own heading (the package shows only that one, e.g. "Provjera" with its icon) replaces the generic
+ * panel title; the region keeps the group's name as its accessible name. The title stays when the content has no heading.
+ */
+function PanelView({ title, children }: { title: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => setOwn(Boolean(el.querySelector(":scope > :not([data-panel-title]) :is(h1, h2, h3, [role='heading']), :scope > :is(h1, h2, h3, [role='heading']):not([data-panel-title])")));
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={box} className={styles.rightContent} data-panel-content="" data-own-heading={own ? "" : undefined} role="region" aria-label={title}>
+    <h2 data-panel-title="" hidden={own}>{title}</h2>{children}
+  </div>;
+}
 
 const TAB_ORDER: readonly PanelGroup[] = ["comments", "sources", "review", "work", "assistant"];
 
@@ -113,7 +134,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     document.getElementById(`right-tab-${id}`)?.focus();
   };
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
-  const view = (group: PanelGroup) => <div className={styles.rightContent} data-panel-content=""><h2 data-panel-title="">{label(group)}</h2>{content(group)}</div>;
+  const view = (group: PanelGroup) => <PanelView title={label(group)}>{content(group)}</PanelView>;
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>
     <div className={styles.rightScroll} data-panel-scroll="">
     <div className={styles.rightSettings}>{settings}</div>
