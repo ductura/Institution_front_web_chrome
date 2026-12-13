@@ -28,7 +28,7 @@ export const profileHr = {
     heading: "Izgled",
     hint: "Izgled se pamti samo u ovom pregledniku. Na drugom uređaju postavite ga ponovno.",
     textSize: { label: "Veličina slova", options: { "100": "100 %", "115": "115 %", "130": "130 %" } },
-    theme: { label: "Tema", options: { dark: "Tamna", light: "Svijetla" } },
+    theme: { label: "Okvir", options: { dark: "Grafit", light: "Svijetli" } },
     motion: { label: "Kretanje", hint: "Smanjeno kretanje gasi animacije i klizanja.", options: { system: "Kao sustav", reduce: "Smanjeno" } },
     contrast: { label: "Kontrast", hint: "Jači kontrast pojačava prigušen tekst i rubove polja.", options: { standard: "Uobičajen", more: "Jači" } },
     spacing: { label: "Razmak redaka i slova", options: { standard: "Uobičajen", wide: "Veći" } },
