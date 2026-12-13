@@ -148,7 +148,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         ) : null}
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
         {/* FUN-MOJ-PLAN: the next of the student's own steps on the card of the next deadline; never on a submitted work or a notice. */}
-        {lead && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {lead && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}

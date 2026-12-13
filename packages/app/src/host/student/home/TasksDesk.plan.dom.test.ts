@@ -9,7 +9,7 @@ vi.mock("../../shell/pins/PinButton", () => ({ PinButton: () => null }));
 vi.mock("./details", () => ({ useDetails: () => ({ kind: "ready", instructions: "Probne upute.", words: null }) }));
 vi.mock("../courses/extension-request/RequestPanel", () => ({ default: () => null }));
 import { Row } from "./TasksDesk";
-import { loadSteps } from "./plan";
+import { loadSteps, planKey } from "./plan";
 import type { TaskRow } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,7 +30,7 @@ async function mount(r: TaskRow, lead = true) {
   return host;
 }
 const seed = (steps: { id: string; text: string; done: boolean }[]) =>
-  window.localStorage.setItem("ductura.home.v1", JSON.stringify({ [`plan:${ID}`]: JSON.stringify(steps) }));
+  window.localStorage.setItem(planKey(ID), JSON.stringify(steps));
 const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").includes(name));
 const click = async (el: Element | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
 async function type(input: HTMLInputElement, value: string) {
@@ -60,6 +60,32 @@ describe("Moj plan on the next-deadline card", () => {
     const host = await mount(row("zadatak"));
     expect(host.textContent).toContain("Koraci su dovršeni. Rad još čeka predaju.");
     expect(button(host, "Označi kao dovršeno")).toBeUndefined();
+  });
+  it("claims nothing of the submission when the work's state is not known", async () => {
+    seed([{ id: "s1", text: "Jedini korak", done: true }]);
+    const host = await mount({ ...row("rad"), unknown: true } as TaskRow);
+    expect(host.textContent).toContain("Koraci su dovršeni.");
+    expect(host.textContent).not.toContain("čeka predaju");
+  });
+  it("follows a change made in another tab and keeps it when marking a step", async () => {
+    seed([{ id: "s1", text: "Prvi", done: false }]);
+    const host = await mount(row("rad"));
+    expect(host.textContent).toContain("Jedan korak");
+    // Another tab adds a step: this tab shows it and marking here does not drop it.
+    seed([{ id: "s1", text: "Prvi", done: false }, { id: "s2", text: "Drugi", done: false }]);
+    await act(async () => { window.dispatchEvent(new StorageEvent("storage", { key: planKey(ID) })); });
+    expect(host.textContent).toContain("0 od 2 koraka");
+    await click(button(host, "Označi kao dovršeno: Prvi"));
+    expect(loadSteps(ID).map((s) => [s.text, s.done])).toEqual([["Prvi", true], ["Drugi", false]]);
+  });
+  it("never writes over a step added in another tab without an event", async () => {
+    const host = await mount(row("zadatak"), false);
+    await click(button(host, "Upute i plan zadatka"));
+    seed([{ id: "x1", text: "Iz druge kartice", done: false }]);
+    const input = host.querySelector<HTMLInputElement>('input[type="text"]')!;
+    await type(input, "Ovdje");
+    await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(loadSteps(ID).map((s) => s.text)).toEqual(["Iz druge kartice", "Ovdje"]);
   });
   it("says a plan of one step as one step", async () => {
     seed([{ id: "s1", text: "Jedini korak", done: false }]);

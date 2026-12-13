@@ -2,7 +2,8 @@
 // FUN-MOJ-PLAN: the pure logic of a student's own steps and their browser store.
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, parseSteps, progress, removeStep, saveSteps, setDone } from "./plan";
+import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, parseSteps, progress, removeStep, saveSteps, setDone, planKey, PLAN_KEY_PREFIX } from "./plan";
+import { PERSONAL_NOTES } from "../../../../../../src/client/device-forget.ts";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -41,6 +42,15 @@ describe("the steps of Moj plan", () => {
     expect(loadSteps("t2").map((step) => step.text)).toEqual(["dva"]);
     expect(loadSteps("t3")).toEqual([]);
   });
+  it("keeps each plan under its own personal key, never in the home's display settings", () => {
+    saveSteps("t1", addStep([], "jedan"));
+    expect(window.localStorage.getItem(planKey("t1"))).toContain("jedan");
+    expect(planKey("t1").startsWith(PLAN_KEY_PREFIX)).toBe(true);
+    expect(window.localStorage.getItem("ductura.home.v1")).toBeNull();
+  });
+  it("is one of the person's notes that sign-out puts aside", () => {
+    expect(PERSONAL_NOTES).toContain(PLAN_KEY_PREFIX);
+  });
   it("reads damaged or foreign values as no steps", () => {
     expect(parseSteps(undefined)).toEqual([]);
     expect(parseSteps("not json")).toEqual([]);
@@ -52,6 +62,8 @@ describe("the steps of Moj plan", () => {
     Storage.prototype.setItem = () => { throw new Error("blocked"); };
     try {
       expect(() => saveSteps("t1", addStep([], "a"))).not.toThrow();
+      // The steps stay for this visit.
+      expect(loadSteps("t1").map((step) => step.text)).toEqual(["a"]);
     } finally {
       Storage.prototype.setItem = original;
     }

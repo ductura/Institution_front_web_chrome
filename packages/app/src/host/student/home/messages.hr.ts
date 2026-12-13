@@ -135,6 +135,7 @@ export const homeText = {
     undoFor: "Poništi: {text}",
     undone: "Korak je označen kao dovršen: {text}",
     allDone: "Koraci su dovršeni. Rad još čeka predaju.",
+    allDoneOnly: "Koraci su dovršeni.",
     addSteps: "Dodaj korake",
     addStepsFor: "Dodaj korake u plan: {title}",
   },

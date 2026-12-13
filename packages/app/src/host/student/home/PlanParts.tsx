@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { homeText as t } from "./messages.hr";
-import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, progress, removeStep, saveSteps, setDone, type Step } from "./plan";
+import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDone, type Step } from "./plan";
 import styles from "./TasksDesk.module.css";
 
 export type PlanState = {
@@ -25,23 +25,36 @@ export type PlanState = {
 export function usePlan(taskId: string): PlanState {
   const [steps, setSteps] = useState<readonly Step[]>([]);
   const [last, setLast] = useState<Step | null>(null);
-  useEffect(() => { setSteps(loadSteps(taskId)); }, [taskId]);
-  const commit = useCallback((next: Step[]) => { setSteps(next); saveSteps(taskId, next); }, [taskId]);
+  useEffect(() => {
+    setSteps(loadSteps(taskId));
+    // Another tab of this browser changed the same plan (or cleared the store): show what is saved now.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === planKey(taskId)) setSteps(loadSteps(taskId));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [taskId]);
+  // Each change is made to the plan as saved now, never to this tab's older copy, so a step added in another tab stays.
+  const change = useCallback((edit: (saved: Step[]) => Step[]) => {
+    const next = edit(loadSteps(taskId));
+    setSteps(next);
+    saveSteps(taskId, next);
+  }, [taskId]);
   return {
     steps,
     last,
-    add: (text) => { setLast(null); commit(addStep(steps, text)); },
-    remove: (id) => { setLast(null); commit(removeStep(steps, id)); },
-    toggle: (id, done) => { setLast(null); commit(setDone(steps, id, done)); },
+    add: (text) => { setLast(null); change((saved) => addStep(saved, text)); },
+    remove: (id) => { setLast(null); change((saved) => removeStep(saved, id)); },
+    toggle: (id, done) => { setLast(null); change((saved) => setDone(saved, id, done)); },
     complete: () => {
-      const step = nextStep(steps);
+      const step = nextStep(loadSteps(taskId));
       if (step === null) return;
       setLast(step);
-      commit(setDone(steps, step.id, true));
+      change((saved) => setDone(saved, step.id, true));
     },
     undo: () => {
       if (last === null) return;
-      commit(setDone(steps, last.id, false));
+      change((saved) => setDone(saved, last.id, false));
       setLast(null);
     },
   };
@@ -60,7 +73,7 @@ function Dial({ done, total }: { done: number; total: number }) {
 const progressText = (done: number, total: number) => total === 1 ? t.plan.progressOne : t.plan.progress.replace("{done}", String(done)).replace("{total}", String(total));
 
 /** On the "Sljedeći rok" card: the next unfinished step with a quiet button to mark it, and the progress that opens the plan. */
-export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanState; title: string; panelId: string; open: boolean; onOpen: () => void }) {
+export function HeroPlan({ plan, title, panelId, open, onOpen, unknown = false }: { plan: PlanState; title: string; panelId: string; open: boolean; onOpen: () => void; unknown?: boolean }) {
   const { steps, last } = plan;
   const next = nextStep(steps);
   const { done, total } = progress(steps);
@@ -91,7 +104,8 @@ export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanSta
         <Dial done={done} total={total} />
         <span aria-hidden="true">{progressText(done, total)}</span>
       </button>
-      {next === null ? <span className={styles.planNote}>{t.plan.allDone}</span> : (
+      {/* With the work's state not known the card says nothing of the submission (DIZ-ZADACI-STATUS). */}
+      {next === null ? <span className={styles.planNote}>{unknown ? t.plan.allDoneOnly : t.plan.allDone}</span> : (
         <>
           <span className={styles.planNote}>{t.plan.next.replace("{text}", next.text)}</span>
           <button ref={markRef} type="button" className={styles.planAct} aria-label={t.plan.markDoneFor.replace("{text}", next.text)}

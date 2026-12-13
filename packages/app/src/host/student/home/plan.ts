@@ -1,16 +1,24 @@
 /**
  * FUN-MOJ-PLAN: "Moj plan", a student's own steps for one task. Pure logic over a plain list, plus load and save
- * through the home's browser store (stored.ts). Nothing of it goes to the server; a blocked store keeps the steps
- * for this visit only. Finishing the steps never means the work is submitted.
+ * in this browser's localStorage. Nothing of it goes to the server; a blocked store keeps the steps for this visit
+ * only. Finishing the steps never means the work is submitted.
  */
-import { read, write } from "./stored";
-
 export type Step = { readonly id: string; readonly text: string; readonly done: boolean };
 
 export const MAX_STEP_LENGTH = 120;
 export const MAX_STEPS = 20;
 
-const keyFor = (taskId: string) => `plan:${taskId}`;
+/**
+ * Each task's steps under their own key, never in the home's display settings (which stay after a sign-out). The
+ * prefix is one of the person's own notes in src/client/device-forget.ts (PERSONAL_NOTES): at sign-out the steps are
+ * put aside under that person's scope and come back only when the same person signs in here again.
+ */
+export const PLAN_KEY_PREFIX = "ductura.plan.v1:";
+
+export const planKey = (taskId: string) => `${PLAN_KEY_PREFIX}${taskId}`;
+
+/** The steps of this visit when the store refuses them. */
+const visit = new Map<string, string>();
 
 /** Reads a saved value defensively: anything that is not a list of {id, text, done} is dropped. */
 export function parseSteps(raw: string | undefined): Step[] {
@@ -37,11 +45,24 @@ export function parseSteps(raw: string | undefined): Step[] {
 }
 
 export function loadSteps(taskId: string): Step[] {
-  return parseSteps(read()[keyFor(taskId)]);
+  const key = planKey(taskId);
+  if (visit.has(key)) return parseSteps(visit.get(key));
+  try {
+    return parseSteps(window.localStorage.getItem(key) ?? undefined);
+  } catch {
+    return parseSteps(visit.get(key));
+  }
 }
 
 export function saveSteps(taskId: string, steps: readonly Step[]): void {
-  write(keyFor(taskId), JSON.stringify(steps));
+  const key = planKey(taskId);
+  const value = JSON.stringify(steps);
+  try {
+    window.localStorage.setItem(key, value);
+    visit.delete(key);
+  } catch {
+    visit.set(key, value);
+  }
 }
 
 /** Adds a trimmed step at the end; an empty text or a full list changes nothing. */
