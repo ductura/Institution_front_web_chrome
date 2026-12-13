@@ -15,8 +15,10 @@ export async function saveFile(read: FileRead, save: Save = downloadBlob): Promi
   if (read.kind !== "ok") return "failed";
   const bytes = bytesOf(read.contentBase64);
   if (bytes === null || bytes.length !== read.attachment.byteSize) return "mismatch";
+  // No digest in this browser means the bytes cannot be checked, so nothing is saved.
   const digest = await sha256Hex(bytes);
-  if (digest !== null && digest !== read.attachment.sha256) return "mismatch";
+  if (digest === null) return "failed";
+  if (digest !== read.attachment.sha256) return "mismatch";
   try {
     save(new Blob([new Uint8Array(bytes)], { type: read.attachment.mediaType }), read.attachment.fileName);
     return "saved";

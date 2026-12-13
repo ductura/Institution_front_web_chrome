@@ -122,7 +122,8 @@ function AttachmentForm({ mode, room, onCancel, onSubmit }: {
   const [busy, setBusy] = useState(false);
   const fileId = useId();
   const live = useRef(true);
-  useEffect(() => () => { live.current = false; }, []);
+  // Strict mode runs setup, cleanup, setup: the second setup marks the form live again.
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const submit = async (event: FormEvent) => {

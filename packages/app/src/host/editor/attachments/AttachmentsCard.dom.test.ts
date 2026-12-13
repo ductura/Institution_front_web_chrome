@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // WEB-PRILOZI-ISTR: the "Prilozi" card of the editor over a fake port: list, add (file + description), the edit
 // with its version, a conflict that reloads, refusals with their message, and the read-only package once submitted.
-import { act, createElement as h } from "react";
+import { StrictMode, act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -30,11 +30,12 @@ function fakePort(reads: ListRead[], writes: WriteResult[] = []) {
 const ready = (l: Listing): ListRead => ({ kind: "ready", listing: l });
 const settle = async () => { for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 
-async function mount(port: AttachmentsPort, readOnly = false, onSignedOut = () => {}) {
+async function mount(port: AttachmentsPort, readOnly = false, onSignedOut = () => {}, strict = false) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(AttachmentsCard, { assignmentId: ASSIGNMENT, readOnly, port, onSignedOut })); });
+  const card = h(AttachmentsCard, { assignmentId: ASSIGNMENT, readOnly, port, onSignedOut });
+  await act(async () => { root?.render(strict ? h(StrictMode, null, card) : card); });
   await settle();
   return host;
 }
@@ -156,6 +157,15 @@ describe("Prilozi card", () => {
     await submit(host);
     expect(host.querySelector("form")).not.toBeNull();
     expect(host.querySelector("[role=alert]")?.textContent).toBe(t.errors.invalid);
+  });
+
+  it("in strict mode a refusal still shows its message and frees the form", async () => {
+    const { port } = fakePort([ready(listing())], [{ kind: "refused", reason: "invalid" }]);
+    const host = await mount(port, false, () => {}, true);
+    await click(button(host, t.edit));
+    await submit(host);
+    expect(host.querySelector("[role=alert]")?.textContent).toBe(t.errors.invalid);
+    expect(button(host, t.form.cancel)?.disabled).toBe(false);
   });
 
   it("only shows the package once a submission fixed it", async () => {

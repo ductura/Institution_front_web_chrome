@@ -1,6 +1,6 @@
 // WEB-PRILOZI-ISTR: the ports over the real shared client (createApi) with a fake transport: the routes of the
 // extract, the bodies sent, and every answer that is not the contract's read as "unavailable" or a refusal.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 
@@ -79,6 +79,14 @@ describe("student port", () => {
 });
 
 describe("mentor port and the file", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it("saves nothing where the browser cannot compute the digest", async () => {
+    const read = await mentorPort(api(200, { attachment: wire(attachment()), contentBase64: "YSxj" })).file(ATTACHMENT);
+    vi.stubGlobal("crypto", {});
+    const save = vi.fn();
+    expect(await saveFile(read, save)).toBe("failed");
+    expect(save).not.toHaveBeenCalled();
+  });
   it("reads the teacher route for the student of the work", async () => {
     const sent: Sent[] = [];
     const l = listing({ state: "confirmed", submittedAt: "2026-12-02T09:00:00Z", manifestSha256: "b".repeat(64), attachments: [attachment()] });
