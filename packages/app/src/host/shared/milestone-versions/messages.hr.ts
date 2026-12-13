@@ -37,7 +37,7 @@ export const stageVersionsHr = {
     openFor: (stage: string) => `Uvezi povijest verzija iz OneDrivea / Google Drivea za etapu: ${stage}`,
     title: "Povijest verzija iz oblaka",
     consentTitle: "Prije prijave kod pružatelja",
-    consentLead: "Ducture će pročitati samo ono što ovdje piše. Do prijave kod pružatelja ne ide ništa.",
+    consentLead: "Ductura će pročitati samo ono što ovdje piše. Do prijave kod pružatelja ne ide ništa.",
     readsTitle: "Što se čita",
     reads: ["Samo jedan dokument, onaj koji sami odaberete.", "Samo verzije tog dokumenta: tekst i vrijeme spremanja kod pružatelja."],
     notReadsTitle: "Što se ne čita",
