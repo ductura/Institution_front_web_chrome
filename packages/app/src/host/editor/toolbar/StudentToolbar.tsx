@@ -55,6 +55,7 @@ import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
 import { profileById, DEFAULT_PROFILE_ID, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
+import EvidenceExport from "../../student/evidence/EvidenceExport";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
 import { pageFormatOf } from "../page-format/page-format-of";
@@ -153,6 +154,11 @@ export function exportMenuItems(editor: Editor | null): { id: string; label: str
     { id: "print", label: t.toolbar.exportItems.print, hint: toolbarBehaviourHr.exportPrintHint },
     { id: "copy", label: toolbarBehaviourHr.exportCopy, disabled: !editor || editor.isDestroyed },
   ];
+}
+
+/** NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" after the file exports; off until the work's document is known. */
+export function evidenceMenuItem(documentId: string | undefined): { id: "evidence"; label: string; hint: string; disabled: boolean } {
+  return { id: "evidence", label: toolbarBehaviourHr.exportEvidence, hint: toolbarBehaviourHr.exportEvidenceHint, disabled: !documentId };
 }
 
 const live = (editor: Editor | null): editor is Editor => !!editor && !editor.isDestroyed && editor.isEditable;
@@ -413,7 +419,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
   const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -808,6 +814,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <Menu label={t.toolbar.export} tool="export" items={[
         { kind: "heading", label: toolbarBehaviourHr.exportHeading },
         ...exportMenuItems(editor).map((item) => (item.id === "docx" ? { ...item, disabled: !documentId } : item)), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
+        evidenceMenuItem(documentId),
         // The prototype's muted note (.pad.muted).
         { kind: "note", label: toolbarBehaviourHr.exportNote },
       ]}
@@ -816,6 +823,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "print") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
+          else if (id === "evidence" && documentId) setDialog("evidence");
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
       {/* In the one top bar the bar's own Fokus stands beside Predaja rada; at 640 px and below it gives way to this one,
@@ -874,6 +882,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           <DraftPanelHost editor={editor as unknown as TocEditor | null} workId={workPartsKey} />
         </Dialog>
       )}
+      {dialog === "evidence" && documentId && <Dialog open title={toolbarBehaviourHr.exportEvidence} onClose={() => setDialog(null)}>
+        <EvidenceExport documentId={documentId} />
+      </Dialog>}
       {dialog === "diff" && <Dialog open title={toolbarBehaviourHr.viewDiff} onClose={() => setDialog(null)}>
         {!submittedChanges ? <p role="status">Učitavam zadnje slanje…</p>
           : submittedChanges.kind === "notice" ? <p>{submittedChanges.message}</p>
