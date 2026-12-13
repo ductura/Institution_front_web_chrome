@@ -47,6 +47,7 @@ import CommentPanel from "./CommentPanel";
 import RevisionPanel from "./RevisionPanel";
 import { EditorPanelLayout } from "./SidePanels";
 import { SubmissionRehearsal, type SubmissionRehearsalProps } from "./submission-rehearsal/SubmissionRehearsal";
+import { BelowBar } from "./layout-prefs/below-bar";
 import type { LeftSections } from "./layout-prefs/LeftPanel";
 import { WorkPrintExport, type RenderPdf } from "./print-export/docx-download/WorkPrintExport";
 import { PRINT_PREVIEW_EVENT } from "./print-export/print-event";
@@ -325,7 +326,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} course={course} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
-    <EditorPanelLayout title={title} aboveTitle={hostSections?.sheetTop?.(ctx)} headerNote={headerNote} focusInTools={Boolean(toolbar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
+    <EditorPanelLayout title={title} aboveTitle={hostSections?.sheetTop?.(ctx)} headerNote={headerNote} focusInTools={Boolean(toolbar)} toolsInHeader={Boolean(toolbar && topBar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
       header={<>
         <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
           if (!editor || editor.isDestroyed || !editor.isEditable) return;
@@ -337,7 +338,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <div className={helpStyles.toolbar} data-student-tools="">
         {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
-        <div ref={setGuideTarget} style={{ display: "contents" }} />
+        <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
       </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
         {trailingTools}

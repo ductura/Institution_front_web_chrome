@@ -80,8 +80,12 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ustanova/postavke-fakulteta": (c) => c.app.pages.facultySettings,
   "/ustanova/postavke-fakulteta/asistent": (c) => c.app.pages.facultyAssistant,
   "/ustanova/otvoreni-kolegiji": (c) => c.app.pages.courseOpenings,
+  "/ustanova/koristenje-sustava": (c) => c.app.pages.usageMetrics,
   "/ustanova/pokrivenost-profila": (c) => c.app.pages.profileCoverage,
+  "/ustanova/opterecenje-mentora": (c) => c.app.pages.mentorWorkload,
+  "/ustanova/trag-pristupa": (c) => c.app.pages.workAccess,
   "/student/lektini-alati": (c) => c.app.pages.lektaTools,
+  "/student/lektini-alati/izvori": (c) => c.app.pages.lektaSources,
   "/ustanova/predlozak-etapa": (c) => c.app.pages.milestoneTemplate,
   "/ustanova/zavrsni-radovi": (c) => c.app.pages.thesisOverview,
   "/ustanova/predlozak-rada": (c) => c.app.pages.workTemplate,
@@ -100,6 +104,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/operater/alati": (c) => c.app.pages.operatorTools,
   "/operater/postavke": (c) => c.app.pages.operatorSettings,
   "/operater/upute": (c) => c.app.pages.operatorGuide,
+  "/operater/prekidac-aplikacije": (c) => c.app.pages.appSwitch,
 };
 
 /**

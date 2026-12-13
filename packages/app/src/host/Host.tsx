@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { RouteLoading } from "@ductura/ui";
+import { RouteLoading, ThemeSwitch } from "@ductura/ui";
 
 import { nextPath, type Base } from "../bases";
 import { hostRoute, internalRoute, publicPage, type Page } from "../routes";
@@ -11,6 +11,7 @@ import { useLocale } from "../i18n";
 import { HostContext } from "./context";
 import { useDocumentTitle } from "./document-title";
 import { PageTitleContext } from "./page-title";
+import styles from "./Host.module.css";
 
 // DAN-1571: the shell, the session and the editor's parts load only off the public pages.
 const SignedInHost = lazy(() => import("./SignedInHost"));
@@ -63,7 +64,20 @@ function HostInner({ base, detail, children }: { base: Base; detail: string | nu
   );
 }
 
+/** TEMA-1: these public pages carry the frame switch in their own header (SiteHeader, SignInScreen) or are a passing screen. */
+const OWN_THEME_SWITCH = new Set(["/naslovnica", "/prijava", "/ulaz/studomat"]);
+
 function PublicPage({ base, page, detail, children }: { base: Base; page: Page; detail: string | null; children: ReactNode }) {
   useDocumentTitle(page, null, false, detail);
-  return <HostContext value={{ base, page, role: null, institution: null }}>{children}</HostContext>;
+  const d = useLocale().app.profile.display;
+  return (
+    <HostContext value={{ base, page, role: null, institution: null }}>
+      {OWN_THEME_SWITCH.has(page.path) ? null : (
+        <div className={styles.themeCorner}>
+          <ThemeSwitch compact text={{ theme: d.theme.label, themeDark: d.theme.options.dark, themeLight: d.theme.options.light }} />
+        </div>
+      )}
+      {children}
+    </HostContext>
+  );
 }
