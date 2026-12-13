@@ -6,6 +6,7 @@ import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
 import { mentorWorkloadMessages } from "./host/admin/mentor-workload/messages.hr.ts";
+import { thesisReportMessages } from "./host/admin/thesis-overview/report/messages.hr.ts";
 import { izvjestajMessages } from "./host/lekta/izvjestaj/messages.hr.ts";
 import { izvoriMessages } from "./host/lekta/izvori/messages.hr.ts";
 import { popravakMessages } from "./host/lekta/popravak/messages.hr.ts";
@@ -304,6 +305,8 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/trag-pristupa", label: workAccessMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-MENTOR-OPTEREC: how many mentees and reviews waiting each mentor has; reached from the overview's settings links.
   { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-IZVJESCE-DEKANAT-WEB: the aggregate report of the theses for the dean's office; reached from the overview's settings links.
+  { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-USTANOVA: which institutions and studies Lekta has a profile for; reached from the overview's settings links.
   { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-IZVORI: the work against the student's own sources, in the browser only; reached from Lekta's tools.
