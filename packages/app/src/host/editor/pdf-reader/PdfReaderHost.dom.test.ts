@@ -213,4 +213,36 @@ describe("PdfReaderHost", () => {
     expect(first.close).toHaveBeenCalled();
     expect(second.close).not.toHaveBeenCalled();
   });
+
+  const typePage = async (value: string) => {
+    const input = [...host!.querySelectorAll<HTMLInputElement>("input")].find((i) => i.type !== "file" && i.inputMode === "numeric")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await Promise.resolve();
+    });
+  };
+
+  it("keeps the rendered page when a typed page number resolves to the page already shown", async () => {
+    await mount();
+    await openFile();
+    await typePage("0");
+    expect(host!.querySelector("[data-testid=pdf-text-layer]")).not.toBeNull();
+    expect(button("Spremi u bilježnicu").disabled).toBe(false);
+    await click(button("›"));
+    await click(button("›"));
+    await typePage("99");
+    expect(host!.querySelector("[data-testid=pdf-text-layer]")).not.toBeNull();
+    expect(button("Spremi u bilježnicu").disabled).toBe(false);
+  });
+
+  it("keeps the page of a one-page PDF whatever number is typed", async () => {
+    const one = { ...pdf, count: 1, close: vi.fn(async () => undefined) };
+    await mount({ open: (async () => one) as never });
+    await openFile();
+    await typePage("5");
+    expect(host!.querySelector("[data-testid=pdf-text-layer]")).not.toBeNull();
+    await typePage("0");
+    expect(host!.querySelector("[data-testid=pdf-text-layer]")).not.toBeNull();
+  });
 });

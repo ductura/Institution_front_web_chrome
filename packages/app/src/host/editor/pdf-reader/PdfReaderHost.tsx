@@ -106,8 +106,8 @@ function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }
   const go = (to: number) => {
     if (!pdf) return;
     const next = Math.min(pdf.count, Math.max(1, Math.trunc(to) || 1));
-    setN(next);
-    setShown(null);
+    // Same page: the [pdf, n] effect will not rerun, so keep the rendered page instead of blanking it.
+    if (next !== n) { setN(next); setShown(null); }
     window.getSelection()?.removeAllRanges();
     setCitePage(String(next));
     setMessage(null);
