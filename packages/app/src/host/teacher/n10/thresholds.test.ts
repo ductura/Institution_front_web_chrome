@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { FAKE_DETAILS, FAKE_SUMMARY, FAKE_THRESHOLDS, FAKE_VERSIONS, fakeN10Port } from "./fake-port";
 import { n10Messages as text } from "./messages.hr";
-import { loadSummary, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
+import { loadSummary, measuredLine, thresholdRows, type N10Port, type ThresholdsOutcome } from "./model";
 import { readOriginThresholds } from "./port";
 import SummaryPage from "./SummaryPage";
 
@@ -85,16 +85,29 @@ describe("faculty rules: read", () => {
     expect(await reader(Response.json({ comparison: [] })).read()).toEqual({ kind: "ok", rows: [] });
   });
 
-  it("keeps only the label when the answer carries X and Y (API 1.252.0, NF-NAS-6-SRV)", async () => {
+  it("keeps X and Y beside the label when the answer carries both (API 1.252.0, NF-NAS-6B)", async () => {
     const comparison = [
       { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 },
       { origin: "typed", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
       { origin: "pasted_known", state: "for_review", measuredPercent: 0.1, thresholdPercent: 0 },
+      { origin: "imported_file", state: "for_review", measuredPercent: 3 },
     ];
     expect(await reader(Response.json({ comparison })).read()).toEqual({
       kind: "ok",
-      rows: [{ origin: "typed", state: "in_line" }, { origin: "pasted_known", state: "for_review" }, { origin: "pasted_unknown", state: "exceeded" }],
+      rows: [
+        { origin: "typed", state: "in_line", measuredPercent: 10, thresholdPercent: 10 },
+        { origin: "imported_file", state: "for_review" },
+        { origin: "pasted_known", state: "for_review", measuredPercent: 0.1, thresholdPercent: 0 },
+        { origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 },
+      ],
     });
+  });
+
+  it("says „izmjereno X % prema pravilu Y %” only for a row with both numbers", () => {
+    expect(measuredLine({ origin: "pasted_unknown", state: "exceeded", measuredPercent: 12.5, thresholdPercent: 10 }))
+      .toBe("izmjereno 12,5 % prema pravilu 10 %, nije dokaz autorstva");
+    expect(measuredLine({ origin: "typed", state: "in_line", measuredPercent: 0, thresholdPercent: 0 })).toBe("izmjereno 0 % prema pravilu 0 %, nije dokaz autorstva");
+    expect(measuredLine({ origin: "typed", state: "in_line" })).toBeNull();
   });
 
   it("refuses an answer with a share outside the contract, a label X and Y contradict, or an unknown state", async () => {
@@ -135,6 +148,18 @@ describe("faculty rules: view", () => {
       ["pasted_unknown", "Zalijepljeno, podrijetlo nepoznatoprekoračeno"],
     ]);
     expect(section!.textContent).not.toMatch(/\d|%/);
+  });
+
+  it("NF-NAS-6B: shows X and Y on the card of a kind the server measured, and the label alone on the others", async () => {
+    const rows = [
+      { origin: "assistant_inserted", state: "in_line", measuredPercent: 2, thresholdPercent: 5 },
+      { origin: "pasted_unknown", state: "exceeded" },
+    ] as const;
+    const section = rulesSection(await show(withRules({ kind: "ok", rows })));
+    const items = [...section!.querySelectorAll("[data-origin]")].map((li) => li.textContent);
+    expect(items[0]).toContain("izmjereno 2 % prema pravilu 5 %, nije dokaz autorstva");
+    expect(items[0]).toContain("u skladu");
+    expect(items[1]).not.toMatch(/\d|%/);
   });
 
   it("shows nothing about faculty rules without thresholds or when they cannot be read", async () => {
