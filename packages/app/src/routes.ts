@@ -6,6 +6,7 @@ import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
 import { mentorWorkloadMessages } from "./host/admin/mentor-workload/messages.hr.ts";
+import { izvjestajMessages } from "./host/lekta/izvjestaj/messages.hr.ts";
 import { izvoriMessages } from "./host/lekta/izvori/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
 import { interviewMessages } from "./host/teacher/interview/messages.hr.ts";
@@ -37,7 +38,10 @@ import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
+import { newYearMessages } from "./host/admin/new-year/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
+import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/messages.hr";
+import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
 import { APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
@@ -287,6 +291,8 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/postavke-fakulteta/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
   // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-NOVA-GODINA-WEB: the new academic year in four steps, for the administrator; reached from the overview's settings links.
+  { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.
   { path: "/ustanova/koristenje-sustava", label: usageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // NF-A-TRAG-PRISTUPA-WEB: who opened which work and when (institution.work-access.get); reached from the overview's settings links.
@@ -296,6 +302,8 @@ export const PAGES: readonly Page[] = [
   // WEB-LEKTA-USTANOVA: which institutions and studies Lekta has a profile for; reached from the overview's settings links.
   { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-IZVORI: the work against the student's own sources, in the browser only; reached from Lekta's tools.
+  // WEB-LEKTA-DOCX: the whole Lekta report of a .docx by the rules of the student's faculty, in the browser only; reached from Lekta's tools.
+  { path: "/student/lektini-alati/izvjestaj", label: izvjestajMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   { path: "/student/lektini-alati/izvori", label: izvoriMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
@@ -305,6 +313,8 @@ export const PAGES: readonly Page[] = [
   // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
   // QA-ADMIN-VIDI-OPERATER: every page under /operater is open to the faculty's administrator too (OPERATOR_ACCOUNTS).
   { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_HOME },
+  // NF-O-POTROSNJA-WEB: seats and use per institution and month; reached from the pilot's measures.
+  { path: CONSUMPTION, label: consumptionMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: CONSUMPTION },
   // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark (NF-7 OA-3, OA-7,
   // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
   // F4-PM2-R16 (E2): the operator's pages: the state of the system, its events and the confirmation by a security key.
