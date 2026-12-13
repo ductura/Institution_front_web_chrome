@@ -1,5 +1,6 @@
-// WEB-LEKTA-HRDICT: hrvatski rjecnik hr-dict uz Lektine provjere pravopisa. Pravi Hunspell (hunspell-asm)
-// i pravi rjecnik iz dict/, bez lazne zamjene; rjecnik je nepromijenjen, dopune su zasebna datoteka.
+// WEB-LEKTA-HRDICT: hrvatski rjecnik hr-dict uz Lektine provjere pravopisa. Prava JS provjera (dict/spell,
+// LEKTA-PRAVOPIS-PREBACI umjesto hunspell-asm) i pravi rjecnik iz dict/, bez lazne zamjene; rjecnik je
+// nepromijenjen, dopune su zasebna datoteka.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +11,6 @@ import { HR_DICT_DATOTEKE, procitajDopune, stvoriHrDictPogon } from "../dict/pog
 const DICT = join(import.meta.dirname, "..", "dict");
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const citaj = async (datoteka: string) => new Uint8Array(readFileSync(join(DICT, datoteka)));
-const ucitajHunspell = () => import("hunspell-asm") as unknown as Promise<{ loadModule: () => Promise<any> }>;
 
 afterEach(() => {
   ukloniDucturaAdaptere();
@@ -40,7 +40,7 @@ describe("rjecnik hr-dict je nepromijenjen i s licencom", () => {
   });
 });
 
-describe("Lektina pravopisna provjera na pravom Hunspellu i hr-dict", () => {
+describe("Lektina pravopisna provjera na pravoj JS provjeri i hr-dict", () => {
   const ODLOMCI = [
     { index: 0, text: "Znanost i istraživanje čine osnovu svakog rada." },
     { index: 1, text: "Ovdje je jedna pogreška: rjecnk i znnost." },
@@ -54,7 +54,7 @@ describe("Lektina pravopisna provjera na pravom Hunspellu i hr-dict", () => {
 
   it("ispravne (i flektirane) rijeci prolaze, pogresne se prijavljuju s prijedlozima", async () => {
     const { postaviDucturaAdaptere } = await import("./adapteri.ts");
-    postaviDucturaAdaptere({ poziv, pravopis: stvoriHrDictPogon({ ucitajHunspell, citaj: (d) => citaj(d.replace("./", "")) }) });
+    postaviDucturaAdaptere({ poziv, pravopis: stvoriHrDictPogon({ citaj: (d) => citaj(d.replace("./", "")) }) });
     const { runHrSpellcheck } = await import("../src/audits/spellcheck-runner.ts");
     const rez = await runHrSpellcheck(ODLOMCI);
     const rijeci = rez.findings.map((f: { word?: string }) => f.word);
@@ -66,7 +66,6 @@ describe("Lektina pravopisna provjera na pravom Hunspellu i hr-dict", () => {
 
   it("dopuna iz zasebne datoteke prihvaca rijec koju rjecnik ne zna, a rjecnik ostaje isti", async () => {
     const pogon = stvoriHrDictPogon({
-      ucitajHunspell,
       citaj: async (d) => (d === HR_DICT_DATOTEKE.dopune ? new TextEncoder().encode("# test\nDucturaxyz\n") : citaj(d.replace("./", ""))),
     });
     const modul = await (await pogon.ucitajHunspell()).loadModule();
@@ -80,7 +79,6 @@ describe("Lektina pravopisna provjera na pravom Hunspellu i hr-dict", () => {
   it("propalo citanje dopuna se ne pamti: ponovni pokusaj cita datoteku ponovno", async () => {
     let poziva = 0;
     const pogon = stvoriHrDictPogon({
-      ucitajHunspell,
       citaj: async (d) => {
         if (d === HR_DICT_DATOTEKE.dopune && ++poziva === 1) throw new Error("mreza");
         return d === HR_DICT_DATOTEKE.dopune ? new TextEncoder().encode("Ducturaxyz\n") : citaj(d.replace("./", ""));

@@ -9,6 +9,8 @@ export const homeText = {
   continueHeading: "Nastavak rada",
   continueMeta: "Rad je započet, nije predan",
   notStarted: "Rad još nije započet",
+  // DIZ-ZADACI-STATUS: the work-state read did not answer, so the row says so instead of guessing.
+  stateUnknown: "Stanje rada trenutno nije poznato",
   openWork: "Otvori rad",
   openTask: "Otvori zadatak",
   readNotice: "Pročitaj upute",
@@ -35,6 +37,8 @@ export const homeText = {
     summaryNone: "Ovaj tjedan nemate rokova.",
     summaryNext: "Sljedeći rok je {when}.",
     summaryLate: "Za {n} rok je već prošao.",
+    // DIZ-ZADACI-STATUS: above the list while the work states are not known.
+    unknownNotice: "Stanje radova trenutno nije učitano. Rokovi su točni, a predane i zakašnjele radove prikazat ćemo kad se stanje učita.",
     // Daniel 4. 12. (5): everything handed in, the tick drawn once.
     allDone: "Sve je predano.",
     // Daniel 5. 12.: a guide that lights the places of the rail, opened only on the first visit.
