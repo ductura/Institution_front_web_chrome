@@ -78,7 +78,8 @@ describe("StageVersions", () => {
     expect(host.textContent).toContain("Uvezeno iz datoteke");
     expect(button("Učitaj verziju (.docx, .odt)")).toBeUndefined();
     expect(button("Pošalji na pregled")).toBeUndefined();
-    expect(call.mock.calls.map((c) => c[0])).toEqual(["work.milestone-versions.get"]);
+    // The teacher reads the same list and the same source of each version (C-4); nothing is written.
+    expect(call.mock.calls.map((c) => c[0])).toEqual(["work.milestone-versions.get", "work.milestone-versions.cloud-source.get"]);
     await clean(host);
   });
 
