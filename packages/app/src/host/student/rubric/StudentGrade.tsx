@@ -3,6 +3,8 @@
 import { Card } from "@ductura/ui";
 import { useEffect, useState } from "react";
 import { createApi, goToSignIn } from "@/client/api";
+import { watchSessionEnd } from "@/client/session-end";
+import { browserMarkStore, currentSession, type SessionMark } from "@/client/session-marks";
 
 import { LoadAlert } from "../../states/States";
 import { readGrade, type GradeRead, type PublishedGrade } from "./grade-read";
@@ -16,19 +18,24 @@ const line = (g: PublishedGrade): string => {
 };
 
 /** The published working grade of a work and its history. Before publication, and on any refusal, it shows nothing about a grade. */
-export function StudentGrade({ documentId, here, call }: { documentId: string; here: string; call?: ReturnType<typeof createApi> }) {
+export function StudentGrade({ documentId, here, call, session }: { documentId: string; here: string; call?: ReturnType<typeof createApi>; session?: SessionMark }) {
   const [state, setState] = useState<{ documentId: string; read: GradeRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     setState(null);
-    void readGrade(call ?? createApi(), documentId).then((read) => {
-      if (!active) return;
-      setState({ documentId, read });
-      if (read.kind === "signedOut") goToSignIn(here);
+    const watcher = watchSessionEnd(session ?? currentSession(browserMarkStore()), () => {
+      setState({ documentId, read: { kind: "signedOut" } });
     });
-    return () => { active = false; };
-  }, [attempt, call, documentId, here]);
+    if (!watcher.ended()) {
+      void readGrade(call ?? createApi(), documentId).then((read) => {
+        if (!active || watcher.ended()) return;
+        setState({ documentId, read });
+        if (read.kind === "signedOut") goToSignIn(here);
+      });
+    }
+    return () => { active = false; watcher.close(); };
+  }, [attempt, call, documentId, here, session]);
 
   const read = state?.documentId === documentId ? state.read : null;
   if (read === null || read.kind === "none" || read.kind === "signedOut" || read.kind === "notFound") return null;

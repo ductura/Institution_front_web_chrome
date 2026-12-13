@@ -88,7 +88,7 @@ export const workGradeHr = {
   save: "Spremi ocjenu",
   saved: "Ocjena je spremljena na poslužitelju.",
   failed: "Ocjena nije spremljena na poslužitelju. Pokušajte ponovno.",
-  conflict: "Ocjena je u međuvremenu izmijenjena. Ponovno učitajte ocjenu.",
+  conflict: "Ocjena nije spremljena. Ako je objavljujete, prvo objavite obrazloženje (Objava studentu); inače je ocjena u međuvremenu izmijenjena pa je ponovno učitajte.",
   invalid: "Provjerite ocjenu, bodove i razlog.",
   errors: {
     grade: "Odaberite ocjenu.",

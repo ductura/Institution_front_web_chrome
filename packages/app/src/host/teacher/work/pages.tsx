@@ -194,6 +194,7 @@ function KindWorkReview({ documentId, current }: { documentId: string; current: 
   const call = useMemo(() => createApi(), []);
   return <>
     <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />
+    <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={call} />
     <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} />
   </>;
 }
