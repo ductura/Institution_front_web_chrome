@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import type { ReceiptPdfRead } from "@/client/teacher-submissions";
 import type { N11Port } from "../../../../n11/model";
+import { OPredaji } from "./index";
 import { oPredajiMessages as text } from "./messages.hr";
 import { revisionHref, timeline, versionRows } from "./model";
 
@@ -18,7 +19,7 @@ vi.mock("@/client/api", async (original) => ({
 vi.mock("@/client/confirmation-code", () => ({ readTeacherConfirmationCode: async () => ({ kind: "ok", code: "ABCD-1234" }) }));
 vi.mock("@/client/teacher-work", () => ({
   readTeacherWorkReceipt: async () => ({
-    kind: "ready", state: "predano", studentName: "Iva Izmišljena", assignmentId: "a", studentId: "s",
+    kind: "ready", state: "predano", studentName: "Iva Primjer", assignmentId: "a", studentId: "s",
     submission: { kind: "potvrdeno", receipt: { payload: {
       receiptSchema: "ductus-submission-receipt-v2", submissionId: "00000000-0000-4000-8000-0000000000c7", evidenceDomainId: "d",
       principalId: "p", assignmentId: "a", assignmentVersion: 1, documentId: "doc", evidencePackageId: "e", revision: 2,
@@ -42,14 +43,13 @@ let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.restoreAllMocks(); });
 
 async function show(extra: Record<string, unknown> = {}) {
-  const { OPredaji } = await import("./index");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
     root!.render(h(OPredaji, { documentId: "d1", workHref: "/rad", compareHref: "/rad/usporedba", replayHref: "/rad/reprodukcija", port, verifyHref: (p: string) => `/app${p}`, ...extra }));
   });
-  await act(async () => {});
+  for (let i = 0; i < 3; i++) await act(async () => {});
 }
 const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label)) ?? null;
 

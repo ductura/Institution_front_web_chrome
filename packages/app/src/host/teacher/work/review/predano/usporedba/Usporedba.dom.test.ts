@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { N11Port } from "../../../../n11/model";
+import { Usporedba } from "./index";
 import { usporedbaMessages as text } from "./messages.hr";
 import { changedCount, sections } from "./model";
 
@@ -30,12 +31,11 @@ let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
 
 async function show(p: N11Port, extra: Record<string, unknown> = {}) {
-  const { Usporedba } = await import("./index");
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => { root!.render(h(Usporedba, { port: p, documentId: "d", workHref: "/rad", replayHref: "/rep", signInHref: "/s", ...extra })); });
-  await act(async () => {});
+  for (let i = 0; i < 3; i++) await act(async () => {});
 }
 const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label)) ?? null;
 
