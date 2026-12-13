@@ -115,3 +115,18 @@ describe("WorkFrame late mark (N-06 variant nakon-roka)", () => {
     expect((await show("2999-01-01T10:00:00.000Z", "predano")).textContent).not.toContain("Nakon roka");
   });
 });
+
+describe("WorkFrame mentor hint (NAST-1)", () => {
+  it("shows the hint once per session: closing it keeps it away on the next mount", async () => {
+    window.sessionStorage.clear();
+    const first = await show("2999-01-01T10:00:00.000Z");
+    expect(first.textContent).toContain(text.hint);
+    const close = first.querySelector<HTMLButtonElement>(`button[aria-label="${text.hintClose}"]`);
+    expect(close).not.toBeNull();
+    await act(async () => { close!.click(); });
+    expect(first.textContent).not.toContain(text.hint);
+    act(() => root?.unmount()); first.remove();
+    expect((await show("2999-01-01T10:00:00.000Z")).textContent).not.toContain(text.hint);
+    window.sessionStorage.clear();
+  });
+});

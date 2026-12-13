@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chaptersOf, outlineOf } from "./outline-model";
+import { chapterTitleOf, chaptersOf, outlineOf } from "./outline-model";
 
 const text = (t: string) => ({ type: "text", text: t });
 
@@ -43,5 +43,26 @@ describe("structure of the work (PRIKAZ-RADA-GRAF)", () => {
   it("gives nothing for a document it cannot read", () => {
     expect(outlineOf(null)).toEqual([]);
     expect(outlineOf({ nodes: "x" })).toEqual([]);
+  });
+});
+
+describe("chapter name for the card header (NAST-1)", () => {
+  const doc = {
+    nodes: [
+      { id: "p0", type: "paragraph", children: [text("Prije naslova.")] },
+      { id: "h1", type: "heading", level: 1, children: [text("Uvod")] },
+      { id: "p1", type: "paragraph", children: [text("Tekst.")] },
+      { id: "h2", type: "heading", level: 1, children: [text("Rasprava")] },
+      { id: "p2", type: "paragraph", children: [text("Tekst.")] },
+    ],
+  };
+  it("names the heading a block lies under", () => {
+    expect(chapterTitleOf(doc, outlineOf(doc), "p1")).toBe("Uvod");
+    expect(chapterTitleOf(doc, outlineOf(doc), "p2")).toBe("Rasprava");
+  });
+  it("is null before the first heading, for an unknown block and without an anchor", () => {
+    expect(chapterTitleOf(doc, outlineOf(doc), "p0")).toBeNull();
+    expect(chapterTitleOf(doc, outlineOf(doc), "nepoznat")).toBeNull();
+    expect(chapterTitleOf(doc, outlineOf(doc), null)).toBeNull();
   });
 });
