@@ -662,6 +662,17 @@
   overflow-x: auto;
   scrollbar-width: none;
   font-variant-numeric: tabular-nums;
+  /* On a narrow screen the five views do not fit one row: they wrap onto a second row, each fully readable
+     (the calmer choice than a strip that scrolls and hides one). The pill keeps its look on one row. */
+  flex-wrap: wrap;
+  border-radius: 20px;
+}
+
+@media (max-width: 480px) {
+  .views > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 /* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
