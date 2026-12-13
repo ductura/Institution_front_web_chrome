@@ -108,6 +108,15 @@ describe("ED-113 Kostur za obranu (panel)", () => {
       expect(stored()["Što zadržava vodu?"]!.answer).toBe("Moj sažetak.");
     });
 
+    it("limits the answer fields and shows a counter near the limit", async () => {
+      localStorage.setItem(storageKey("thread", WORK), JSON.stringify({ question: "Što zadržava vodu?", hypotheses: [] }));
+      await mount();
+      const area = document.querySelector<HTMLTextAreaElement>("textarea[maxlength='5000']");
+      expect(area).not.toBeNull();
+      await type(r.answer, "k".repeat(4600));
+      expect(document.body.textContent).toContain(r.counter.replace("{n}", "4600").replace("{max}", "5000"));
+    });
+
     it("counts down and announces the end once", async () => {
       vi.useFakeTimers();
       try {

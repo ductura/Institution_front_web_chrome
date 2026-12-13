@@ -11,7 +11,7 @@ import { useDeviceValue } from "../left/use-left";
 
 import { defenseInputOf, defenseText, parseDefense, type DefenseNode } from "./defense-model";
 import {
-  clock, EMPTY_ENTRY, EMPTY_REHEARSAL, MAX_QUESTION, parseRehearsal, REHEARSAL_MINUTES, rehearsalOptions, rehearsalQuestions,
+  clock, EMPTY_ENTRY, EMPTY_REHEARSAL, MAX_QUESTION, MAX_TEXT, parseRehearsal, REHEARSAL_MINUTES, rehearsalOptions, rehearsalQuestions,
   type RehearsalEntry,
 } from "./defense-rehearsal-model";
 import styles from "./DefensePanel.module.css";
@@ -112,7 +112,8 @@ function Rehearsal({ workId, question, doc }: { workId: string; question: string
     setUnsaved(!saveStore({ ...store, [current]: { ...entry, ...patch } }));
   };
   const field = (label: string, value: string, key: keyof RehearsalEntry) => (
-    <TextArea label={label} rows={4} value={value} onChange={(e) => change({ [key]: e.currentTarget.value })} />
+    <TextArea label={label} rows={4} value={value} maxLength={MAX_TEXT}
+      hint={value.length >= MAX_TEXT * 0.9 ? r.counter.replace("{n}", String(value.length)).replace("{max}", String(MAX_TEXT)) : undefined} onChange={(e) => change({ [key]: e.currentTarget.value })} />
   );
 
   return (
@@ -121,7 +122,7 @@ function Rehearsal({ workId, question, doc }: { workId: string; question: string
       <p>{r.intro}</p>
       <Select label={r.question} value={picked} onChange={(e) => setPicked(e.currentTarget.value)}
         options={[...questions.map((q) => ({ value: q, label: q })), { value: CUSTOM, label: r.custom }]} />
-      {picked === CUSTOM && <TextField label={r.customField} value={custom} maxLength={2000}onChange={(e) => setCustom(e.currentTarget.value)} />}
+      {picked === CUSTOM && <TextField label={r.customField} value={custom} maxLength={2000} onChange={(e) => setCustom(e.currentTarget.value)} />}
       <Select label={r.minutes} value={String(minutes)} disabled={running}
         onChange={(e) => { const m = Number(e.currentTarget.value); setMinutes(m); reset(m); }}
         options={REHEARSAL_MINUTES.map((m) => ({ value: String(m), label: r.minutesOption.replace("{n}", String(m)) }))} />

@@ -10,8 +10,9 @@ describe("parseRehearsal", () => {
     expect(parseRehearsal({ a: { answer: "x", assumption: 3, extra: 1 }, b: null, c: "no" }))
       .toEqual({ a: { answer: "x", assumption: "", whatIf: "" } });
   });
-  it("caps the length of the texts", () => {
-    expect(parseRehearsal({ a: { answer: "x".repeat(9000) } }).a!.answer).toHaveLength(5000);
+  it("never cuts a text: an entry over the limit is skipped, one at the limit is kept whole", () => {
+    expect(parseRehearsal({ a: { answer: "x".repeat(5001) }, b: { whatIf: "y".repeat(5000) } }))
+      .toEqual({ b: { answer: "", assumption: "", whatIf: "y".repeat(5000) } });
   });
 });
 

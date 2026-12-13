@@ -117,6 +117,7 @@ export const mentorCardHr = {
       question: "Pitanje za probu",
       custom: "Vlastito pitanje",
       customField: "Tekst vlastitog pitanja",
+      counter: "{n} / {max} znakova",
       hypothesisQuestion: "Hipoteza „{h}”: je li potvrđena i čime?",
       limitsQuestion: "Koja su ograničenja Vašeg rada i što bi se dalje moglo istražiti?",
       minutes: "Trajanje",

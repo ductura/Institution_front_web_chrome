@@ -15,9 +15,11 @@ export const REHEARSAL_MINUTES = [1, 2, 3] as const;
 const MAX_QUESTIONS = 100;
 /** The longest question key kept; the writing side refuses a longer one so that read and write agree. */
 export const MAX_QUESTION = 5_000;
-const MAX_TEXT = 5_000;
+/** The longest answer, assumption or what-if kept; the fields stop at it and a longer stored text is no entry. */
+export const MAX_TEXT = 5_000;
 
-const text = (raw: unknown): string => (typeof raw === "string" ? raw.slice(0, MAX_TEXT) : "");
+const text = (raw: unknown): string => (typeof raw === "string" ? raw : "");
+const tooLong = (raw: unknown): boolean => typeof raw === "string" && raw.length > MAX_TEXT;
 
 /** A saved store is an object of entries by question; anything else is no store and gives the empty one. */
 export function parseRehearsal(raw: unknown): RehearsalStore {
@@ -29,6 +31,8 @@ export function parseRehearsal(raw: unknown): RehearsalStore {
     // A key is never shortened: it must stay the one the answer was written under (a longer key is no entry).
     if (question.length > MAX_QUESTION) continue;
     const v = value as Record<string, unknown>;
+    // Nothing is cut silently: an entry with a text over the limit is skipped, as the write side refuses it.
+    if (tooLong(v.answer) || tooLong(v.assumption) || tooLong(v.whatIf)) continue;
     out[question] = { answer: text(v.answer), assumption: text(v.assumption), whatIf: text(v.whatIf) };
   }
   return out;
