@@ -191,7 +191,7 @@ describe("N13Extensions quick steps (+1 / +3 / +7 days)", () => {
   });
 
   it("works for all students at once and records exactly the filled deadline", async () => {
-    const drafts: { dueAt: string; scope: string }[] = [];
+    const drafts: unknown[] = [];
     const host = await mount(fakeN13Port(undefined, (draft) => { drafts.push(draft); return { kind: "nepoznato" }; }));
     await act(async () => { host.querySelector<HTMLInputElement>("input[value='all']")!.click(); });
     await act(async () => { step(host, 1).click(); });
