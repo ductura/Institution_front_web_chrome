@@ -1,0 +1,180 @@
+"use client";
+
+// WEB-PRILOZI-ISTR: the "Prilozi" card of the editor (the Rad tab, above "Predaja rada"). The student adds a data set,
+// questionnaire or code with its description, edits the description (expectedVersion, 409 conflict reloads), copies
+// the reference for the list of literature and saves the file. Writes wait for the server's answer (DIZAJN-PRAVILA
+// §3/4); once a submission fixes the package (state pending or confirmed) the card only shows it.
+import { ActionRow, Button, Card, Checkbox, FileInput, PageState, Select, TextArea, TextField } from "@ductura/ui";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+
+import { goToSignIn } from "../../../../../../src/client/api.ts";
+
+import { AttachmentItem } from "./AttachmentItem";
+import type { Save } from "./download";
+import { attachmentsHr as t } from "./messages.hr";
+import {
+  ACCEPT, KINDS, LIMITS, base64Of, describe, draftOf, editable, fileProblem, totalBytes,
+  type Attachment, type Draft, type DraftProblem, type FileProblem, type Kind,
+} from "./model";
+import { liveAttachmentsPort, type AttachmentsPort, type ListRead, type WriteRefusal } from "./port";
+
+export type CardProps = {
+  readonly assignmentId: string;
+  /** The editor's own read-only state (submitted work); the server's package state closes the card too. */
+  readonly readOnly?: boolean;
+  readonly port?: AttachmentsPort;
+  readonly onSignedOut?: () => void;
+  readonly save?: Save;
+};
+
+type Mode = { readonly kind: "closed" } | { readonly kind: "add" } | { readonly kind: "edit"; readonly attachment: Attachment };
+
+const REFUSAL: Record<Exclude<WriteRefusal, "signedOut">, string> = {
+  alreadySubmitted: t.errors.alreadySubmitted,
+  conflict: t.errors.conflict,
+  invalid: t.errors.invalid,
+  tooLarge: t.errors.tooLargeServer,
+  forbidden: t.errors.forbidden,
+  notFound: t.notFound,
+  failed: t.errors.failed,
+};
+
+const problemText = (p: DraftProblem): string => p.field === "tooManyAuthors" ? t.errors.tooManyAuthors(p.count) : t.errors[p.field];
+const fileText = (p: FileProblem): string => t.errors[p];
+
+export function AttachmentsCard({ assignmentId, readOnly = false, port: given, onSignedOut, save }: CardProps) {
+  const port = useMemo(() => given ?? liveAttachmentsPort(), [given]);
+  const signedOut = useCallback(() => (onSignedOut ?? (() => goToSignIn(`/student/radni-prostor/${encodeURIComponent(assignmentId)}`)))(), [onSignedOut, assignmentId]);
+  const [read, setRead] = useState<ListRead | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [mode, setMode] = useState<Mode>({ kind: "closed" });
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setRead(null);
+    void port.list(assignmentId).then((r) => { if (live) setRead(r); });
+    return () => { live = false; };
+  }, [port, assignmentId, attempt]);
+  useEffect(() => { if (read?.kind === "signedOut") signedOut(); }, [read, signedOut]);
+  const reload = () => setAttempt((n) => n + 1);
+
+  if (read === null) return <Card title={t.title}><PageState kind="loading" label={t.loading} /></Card>;
+  if (read.kind === "unavailable") return <Card title={t.title}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></Card>;
+  if (read.kind === "signedOut") return <Card title={t.title}><p className="note" role="status">{t.signedOut}</p></Card>;
+  if (read.kind === "notFound") return <Card title={t.title}><p className="note" role="status">{t.notFound}</p></Card>;
+
+  const { listing } = read;
+  const open = !readOnly && editable(listing);
+  const shown = open ? listing.attachments : listing.submission.state === "none" ? listing.attachments : listing.submission.attachments;
+  const full = listing.attachments.length >= LIMITS.files;
+  const room = LIMITS.totalBytes - totalBytes(listing.attachments);
+  // Every answer that closes the form reads the list again: the server's list is the one shown.
+  const done = (text: string) => { setMode({ kind: "closed" }); setNotice(text); reload(); };
+
+  return (
+    <Card title={t.title}>
+      <p className="meta">{open ? t.lead : t.package.readOnly}</p>
+      {open && <p className="meta">{t.count(listing.attachments.length, LIMITS.files)}</p>}
+      {notice !== null && <p className="meta" role="status">{notice}</p>}
+      {shown.length === 0 ? <p className="note">{open ? t.empty : t.emptyReadOnly}</p> : (
+        <ul aria-label={t.title}>
+          {shown.map((a) => <AttachmentItem key={a.attachmentId} attachment={a} file={port.file} onSignedOut={signedOut} save={save}
+            action={open && mode.kind === "closed" ? <Button tone="quiet" size="small" onClick={() => { setNotice(null); setMode({ kind: "edit", attachment: a }); }}>{t.edit}</Button> : undefined} />)}
+        </ul>
+      )}
+      {open && mode.kind === "closed" && (full ? <p className="note" role="status">{t.full}</p>
+        : room <= 0 ? <p className="note" role="status">{t.totalFull}</p>
+        : <Button tone="secondary" onClick={() => { setNotice(null); setMode({ kind: "add" }); }}>{t.add}</Button>)}
+      {open && mode.kind !== "closed" && (
+        <AttachmentForm key={mode.kind === "edit" ? mode.attachment.attachmentId : "add"} mode={mode} room={room}
+          onCancel={() => setMode({ kind: "closed" })}
+          onSubmit={async (draft, picked) => {
+            const checked = describe(draft);
+            if (!checked.ok) return problemText(checked.problem);
+            const result = mode.kind === "edit"
+              ? await port.describe(mode.attachment.attachmentId, mode.attachment.version, checked.value)
+              : picked === null ? { kind: "refused", reason: "invalid" } as const
+                : await port.add(assignmentId, picked, checked.value);
+            if (result.kind === "ok") { done(mode.kind === "add" && !result.created ? t.existing : t.saved); return null; }
+            if (result.reason === "signedOut") { signedOut(); return null; }
+            if (result.reason === "conflict" || result.reason === "alreadySubmitted") { done(REFUSAL[result.reason]); return null; }
+            return REFUSAL[result.reason];
+          }} />
+      )}
+    </Card>
+  );
+}
+
+type Picked = { readonly kind: Kind; readonly fileName: string; readonly contentBase64: string };
+
+function AttachmentForm({ mode, room, onCancel, onSubmit }: {
+  mode: Exclude<Mode, { kind: "closed" }>;
+  room: number;
+  onCancel: () => void;
+  /** Returns the message to show, or null when the card took over. */
+  onSubmit: (draft: Draft, picked: Picked | null) => Promise<string | null>;
+}) {
+  const editing = mode.kind === "edit";
+  const [draft, setDraft] = useState<Draft>(() => draftOf(editing ? mode.attachment.description : null));
+  const [kind, setKind] = useState<Kind>("dataset");
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileId = useId();
+  const live = useRef(true);
+  // Strict mode runs setup, cleanup, setup: the second setup marks the form live again.
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const set = <K extends keyof Draft>(key: K) => (value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    let picked: Picked | null = null;
+    if (!editing) {
+      const problem = fileProblem(file);
+      if (problem !== null) return setError(fileText(problem));
+      if (file !== null && file.size > room) return setError(t.totalFull);
+    }
+    const checked = describe(draft);
+    if (!checked.ok) return setError(problemText(checked.problem));
+    setBusy(true);
+    try {
+      if (!editing && file !== null) picked = { kind, fileName: file.name.trim(), contentBase64: base64Of(new Uint8Array(await file.arrayBuffer())) };
+    } catch {
+      setBusy(false);
+      return setError(t.errors.read);
+    }
+    const message = await onSubmit(draft, picked);
+    if (!live.current) return;
+    setBusy(false);
+    if (message !== null) setError(message);
+  };
+
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate aria-label={editing ? t.form.editTitle : t.form.addTitle}>
+      <h4>{editing ? t.form.editTitle : t.form.addTitle}</h4>
+      {!editing && <>
+        <label htmlFor={fileId}>{t.form.file}</label>
+        <FileInput id={fileId} accept={ACCEPT} disabled={busy} aria-describedby={`${fileId}-hint`}
+          onChange={(e) => setFile(e.currentTarget.files?.[0] ?? null)} />
+        <p className="meta" id={`${fileId}-hint`}>{t.form.fileHint}</p>
+          <Select label={t.form.kind} value={kind} disabled={busy} onChange={(e) => setKind(e.currentTarget.value as Kind)}
+          options={KINDS.map((k) => ({ value: k, label: t.kinds[k] }))} />
+      </>}
+        <TextField label={t.form.titleField} value={draft.title} required disabled={busy} onChange={(e) => set("title")(e.currentTarget.value)} />
+        <TextArea label={t.form.authors} hint={t.form.authorsHint} value={draft.authors} rows={3} required disabled={busy}
+          onChange={(e) => set("authors")(e.currentTarget.value)} />
+        <TextField label={t.form.year} hint={t.form.yearHint} value={draft.year} inputMode="numeric" disabled={busy} onChange={(e) => set("year")(e.currentTarget.value)} />
+        <TextField label={t.form.versionLabel} hint={t.form.versionHint} value={draft.versionLabel} disabled={busy} onChange={(e) => set("versionLabel")(e.currentTarget.value)} />
+        <TextField label={t.form.description} value={draft.description} disabled={busy} onChange={(e) => set("description")(e.currentTarget.value)} />
+        <TextField label={t.form.license} hint={t.form.licenseHint} value={draft.license} disabled={busy} onChange={(e) => set("license")(e.currentTarget.value)} />
+        <Checkbox label={t.form.include} checked={draft.includeInSubmission} disabled={busy} onChange={(e) => set("includeInSubmission")(e.currentTarget.checked)} />
+      {error !== null && <p className="meta" role="alert">{error}</p>}
+      <ActionRow>
+        <Button type="submit" busy={busy} busyLabel={t.form.saving}>{editing ? t.form.saveDescription : t.form.save}</Button>
+        <Button type="button" tone="quiet" disabled={busy} onClick={onCancel}>{t.form.cancel}</Button>
+      </ActionRow>
+    </form>
+  );
+}
