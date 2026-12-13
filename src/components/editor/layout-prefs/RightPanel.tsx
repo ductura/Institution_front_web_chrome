@@ -13,7 +13,7 @@ import { useContextAlerts } from "./context-alerts";
 import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
-import { PANEL_ICONS as icons } from "./panel-icons";
+import { MENTOR_MARK, PANEL_ICONS } from "./panel-icons";
 
 export type { PanelGroup };
 /** `footer` (ED-77): the host's row at the foot of the panel, as the prototype's `#pfoot`; not in the icon strip (c). */
@@ -70,7 +70,9 @@ function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: 
   </>;
 }
 
-export function RightPanel({ layout, sections = {}, settings, selection: asked, onSelect, drawer, groups = RIGHT_GROUPS }: {
+export function RightPanel({ layout, sections = {}, settings, selection: asked, onSelect, drawer, groups = RIGHT_GROUPS, sheet = false }: {
+  /** STUD-1: the phone's bottom sheet draws the package's two-bubble mark for Mentor. */
+  sheet?: boolean;
   layout: PanelLayout;
   /** ED-118: the groups shown, in the person's order (never empty). A hidden group asked for opens the first shown one. */
   groups?: readonly PanelGroup[];
@@ -94,6 +96,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
   const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
   const shown = selection ?? (drawer ? groups[0] : null);
+  const icons = sheet ? { ...PANEL_ICONS, work: MENTOR_MARK } : PANEL_ICONS;
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
   const view = (group: PanelGroup) => <div className={styles.rightContent} data-panel-content=""><h2 data-panel-title="">{label(group)}</h2>{content(group)}</div>;
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>

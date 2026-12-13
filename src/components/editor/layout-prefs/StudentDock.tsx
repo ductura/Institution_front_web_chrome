@@ -3,7 +3,7 @@
 import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
 
 import styles from "../SidePanels.module.css";
-import { PANEL_ICONS } from "./panel-icons";
+import { MENTOR_MARK, PANEL_ICONS } from "./panel-icons";
 import type { PanelGroup } from "./preferences";
 
 export type DockPart = "contents" | "sources" | "write" | "mentor" | "check";
@@ -16,7 +16,7 @@ const marks: Record<DockPart, string> = {
   sources: PANEL_ICONS.sources,
   write: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   // The package's dock: Mentor is two speech bubbles, Provjera a list with ticks (our own drawing, our stroke).
-  mentor: "M3 4.5h11a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H8l-3.5 3v-3H3a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1zM18.5 9H20a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1.5v3L15 17h-4.5",
+  mentor: MENTOR_MARK,
   check: "M4 6l1.5 1.5L8 5M11 6h9M4 12l1.5 1.5L8 11M11 12h9M4 18l1.5 1.5L8 17M11 18h9",
 };
 

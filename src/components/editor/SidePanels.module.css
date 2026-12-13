@@ -223,10 +223,15 @@
 @media (max-width: 760px) {
   /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */
   .bottomDrawer > dialog { height: min(calc(64dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  /* The package shortens the sheet (57 of 70) while a conversation is open, so more of the text shows. */
+  .bottomDrawer > dialog:has([data-panel-content] article[data-state][aria-label]) { height: min(calc(57dvh / var(--editor-scale, 1)), 100%); }
   /* The package's sheet has the close mark at the right of the icon tabs. */
   :global(:root[data-editor-look]) .bottomDrawer.bottomDrawer > dialog[data-drawer-side="right"] > :first-child { left: auto; right: 0; }
   /* The package's `.rightTabs`: mark over label, no frame, spread over the row, the open one gold with an underline, a rule below. */
-  .bottomDrawer .iconStrip.iconStrip { position: sticky; top: 0; z-index: 4; margin: 0 44px 0 0; padding: 0 6px 0 14px; gap: 2px; height: 58px; overflow: visible; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+  /* The row stands still and takes the sheet's own ground; the panel's content scrolls under it. */
+  .bottomDrawer .rightScroll { display: flex; flex-direction: column; overflow: hidden; }
+  .bottomDrawer .rightScroll > [data-panel-content] { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .bottomDrawer .iconStrip.iconStrip { flex: none; margin: 0 44px 0 0; padding: 0 6px 0 14px; gap: 2px; height: 58px; overflow: visible; background: none; border-bottom: 1px solid var(--rule-2); }
   .bottomDrawer .iconStrip.iconStrip > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 0; min-width: 0; min-height: 44px; height: 100%; padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font-size: 11.5px; font-weight: 520; }
   .bottomDrawer .iconStrip.iconStrip > button[aria-pressed="true"] { background: none; color: var(--accent); }
   .bottomDrawer .iconStrip.iconStrip > button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 -1px 0; height: 2px; border-radius: 4px; background: var(--accent); }

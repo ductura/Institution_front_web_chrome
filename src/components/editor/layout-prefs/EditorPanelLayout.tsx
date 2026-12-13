@@ -234,7 +234,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
   const sheetOrder: readonly PanelGroup[] = ["work", "sources", "review", "comments", "assistant"];
   const rightGroups = docked && narrowPanel ? [...visibleGroups(prefs.right)].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : visibleGroups(prefs.right);
-  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} groups={rightGroups}
+  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
