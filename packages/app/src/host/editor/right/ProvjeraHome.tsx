@@ -14,12 +14,7 @@ import styles from "./ProvjeraHome.module.css";
 import { useSettledValue } from "./use-settled-value";
 
 export type ProvjeraTarget = "nacrt" | "provjere" | "navodi";
-/**
- * Rows that leave the Pregled group: "work" opens the Mentor tab (group "comments"), "rehearsal" the submission rehearsal, "pageFormat" the
- * page format dialog. PregledGroup wires the first two (requestPanel, requestRevisionAction). The page format dialog is
- * local state of StudentToolbar and has no shared opener yet (a `requestDialog("pageFormat")` in
- * components/editor/commands/dialog-request.ts would be it), so that row is drawn but does nothing until it is wired in stud/zajedno.
- */
+/** Destinations outside the review panel, routed by PregledGroup. */
 export type ProvjeraGroup = "work" | "rehearsal" | "pageFormat";
 type State = true | false | null;
 type Row = { id: string; title: string; text: string; ok: State; open: ProvjeraTarget | ProvjeraGroup };

@@ -53,7 +53,10 @@ describe("CiteDialog (STUD-6)", () => {
     expect(taken).toBe(true);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("Umetni navod");
     expect(dialog()?.textContent).toContain("Zadnje korišteni");
+    const search = dialog()!.querySelector<HTMLInputElement>('[role="combobox"]')!;
+    await act(async () => { search.focus(); });
     const pick = [...dialog()!.querySelectorAll("button, [role=option]")].find((el) => el.textContent?.includes("Izmišljenić"));
+    expect(pick).toBeDefined();
     await act(async () => { (pick as HTMLElement).click(); });
     await settle();
     const insert = [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === "Umetni") as HTMLButtonElement;

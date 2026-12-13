@@ -33,6 +33,7 @@ import nacrt from "./Nacrt.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
+import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import {
@@ -46,9 +47,9 @@ type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
 const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
-// STUD-5: the Provjera rows that leave this group. "pageFormat" has no shared opener yet (the dialog is StudentToolbar's local state), so it is wired later.
 const openGroup = (id: ProvjeraGroup): void => {
   if (id === "work") requestPanel("comments"); // the Mentor tab is the "comments" group (StudentDock maps mentor to comments)
+  else if (id === "pageFormat") requestDialog("pageFormat");
   else if (id === "rehearsal") requestRevisionAction("rehearsal");
 };
 

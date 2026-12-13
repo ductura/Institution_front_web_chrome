@@ -426,6 +426,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [paged, setPaged] = useState(false);
   useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
+  useDialogRequest("pageFormat", () => setDialog("pageFormat"));
   useDialogRequest("reading", () => setDialog("reading"));
   const [pageEstimate, setPageEstimate] = useState(false);
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);

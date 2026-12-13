@@ -748,6 +748,17 @@ jobs:
       # test on exactly one shard (`file › title` lines, CI-BRZ-WEB-SHARD-12).
       # --test-list matches the file of each line exactly. ci:local runs it as
       # 1/1: every file, none split.
+      - name: Capture the student editor using invented data
+        if: github.event_name == 'pull_request' && github.head_ref == 'codex/student-editor-20261213' && matrix.shard == '1/16'
+        run: pnpm --filter @ductura/app run test:e2e --grep 'student editor visual evidence' --workers=1
+      - name: Save student editor screenshots
+        if: github.event_name == 'pull_request' && github.head_ref == 'codex/student-editor-20261213' && matrix.shard == '1/16'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: student-editor-preview
+          path: packages/app/test-results/student-editor-preview/*.jpg
+          if-no-files-found: error
+          retention-days: 1
       - name: Session, routes and axe in the browser (shard ${{ matrix.shard }})
         shell: bash
         env:

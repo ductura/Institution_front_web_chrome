@@ -219,7 +219,7 @@
   :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select,
   :global([data-in-bar]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select {
     appearance: none; -webkit-appearance: none; border: 0; border-radius: 0; background-color: transparent;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none' stroke='%238a8a8a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5'/%3E%3C/svg%3E");
+    background-image: url("./icons/style-caret.svg");
     background-repeat: no-repeat; background-position: right 4px center;
     color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; width: 62px; padding-inline: 6px 18px; margin-inline: 2px;
   }

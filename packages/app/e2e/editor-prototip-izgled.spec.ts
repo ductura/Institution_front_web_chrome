@@ -698,3 +698,25 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     });
   }
 });
+
+// Capture only the fake course above. No production session or real work.
+test("student editor visual evidence", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const editor = await open(page);
+  await setTheme(page, "dark");
+  await editor.focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Gradski vrtovi kao mjesta susreta");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Kako zajednički vrt mijenja život u susjedstvu? U radu uspoređujem dva vrta kroz razgovore sa stanovnicima, bilješke s terena i planove sadnje.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Prvi je vrt nastao na zemljištu između dviju zgrada. Stanari su se okupljali subotom, dijelili sjeme i zajedno odlučivali gdje će posaditi voćke.");
+  await expect(editor).toContainText("voćke");
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    if (width === 390) await expect(page.locator('[data-student-dock=""]')).toBeVisible();
+    await page.evaluate(async () => { await document.fonts.ready; });
+    await page.screenshot({ path: `test-results/student-editor-preview/editor-${width}.jpg`, quality: 95, animations: "disabled", caret: "hide" });
+  }
+});
