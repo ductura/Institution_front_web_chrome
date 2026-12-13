@@ -297,7 +297,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <ImportHost documentId={documentId} />
               {/* WEB-GDOCS: "Uvezi iz Google Docsa" / "Izvezi u Google Docs"; drawn only while gdocs.status.get says it is on. */}
-              <GdocsHost documentId={documentId} here={`/student/radni-prostor/${assignmentId}`} />
+              <GdocsHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
