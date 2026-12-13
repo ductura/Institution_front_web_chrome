@@ -59,6 +59,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/nastavnik/upitnici/[questionnaireId]/izvoz": (c) => c.app.host.questionnaireExport,
   "/nastavnik/radovi-uz-mentora/dnevnik-prakse": (c) => c.app.host.mentorPracticeJournal,
   "/student/zadatak/[id]/moj-tim": (c) => c.app.host.workTeam,
+  "/student/zadatak/[id]/dokument-iz-worda": (c) => c.app.host.addinWord,
   "/nastavnik/zadatak/[assignmentId]/timovi": (c) => c.app.host.workTeams,
   "/nastavnik/zadatak/[assignmentId]/recenzija": (c) => c.app.host.teacherPeerReview,
   "/nastavnik/zadatak/[assignmentId]/testovi": (c) => c.app.host.teacherCodeTests,
