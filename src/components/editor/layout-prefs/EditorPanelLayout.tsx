@@ -237,11 +237,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
       onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
   </>;
-  // ED-TRAKA-GORE: the student's tools live in the top bar's middle; the bar (WorkspaceTopBar) puts them there.
+  // STUD-0 (Daniel 13. 12., replaces ED-TRAKA-GORE's tools in the header): the one top bar keeps the mark, the title,
+  // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
+  // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
   const merged = toolsInHeader && tools != null;
-  // What opens under the merged tools goes to the row under the header (below-bar.tsx), which the bar cannot clip.
+  // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
   return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={styles.workspace} focus={focus} style={vars}
-    header={<TopBarCenterSlot.Provider value={merged ? <div className={shell.tools} data-editor-chrome="" data-in-bar="">{toolRow}</div> : null}>
+    header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
       <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
@@ -256,7 +258,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
         <SideIcon side="right" open={rightOpen} />
       </Button>
-    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <div ref={setBelowBar} data-below-bar="" /> : toolRow} status={status}
+    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></> : toolRow} status={status}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
