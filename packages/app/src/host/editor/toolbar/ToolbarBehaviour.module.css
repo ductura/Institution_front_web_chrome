@@ -179,11 +179,11 @@
 @media (min-width: 1400px) {
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
     > :global(:is(button[data-tool="cite"], button[data-tool="insert"])) {
-    font-size: .87rem; font-weight: 400; gap: 5px; padding-inline: 9px;
+    font-size: .87rem; font-weight: 500; gap: 5px; padding-inline: 9px;
   }
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
     > :global(:is(button[data-tool="cite"], button[data-tool="insert"])) > :global(span) {
-    font-size: .87rem; font-weight: 400;
+    font-size: .87rem; font-weight: 500;
   }
 }
 /* ED-DIZ (alatna traka, Daniel 9. 12.): from 1700 px the bar is wider (1640 px) and the counters say what they count, unless the
@@ -227,7 +227,7 @@
     appearance: none; -webkit-appearance: none; border: 0; border-radius: 0; background-color: transparent;
     background-image: url("./icons/style-caret.svg");
     background-repeat: no-repeat; background-position: right 4px center;
-    color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; width: 62px; padding-inline: 6px 18px; margin-inline: 2px;
+    color: var(--ink-2); font: inherit; font-size: .84rem; font-weight: 550; width: 62px; padding-inline: 6px 18px; margin-inline: 2px;
   }
   :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { display: none; }
   :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"] { padding-inline: 6px; }
@@ -235,9 +235,9 @@
 @media (max-width: 359px) {
   :global([data-in-bar]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select { width: 56px; padding-inline: 4px 16px; }
 }
+/* Keep all three mark icons at the package's size within the 44px touch targets. */
 @media (max-width: 640px) {
-  :global([data-student-tools]) > .wrap [role="toolbar"] :is([data-toolbar-action="bold"], [data-toolbar-action="italic"]) svg text {
-    font-family: var(--ff-ui); font-size: 16px; font-weight: 600;
+  :global([data-student-tools]) > .wrap [role="toolbar"] :is([data-toolbar-action="bold"], [data-toolbar-action="italic"], [data-toolbar-action="underline"]) > svg {
+    width: 18px; height: 18px; flex: none;
   }
-  :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="italic"] svg text { font-weight: 500; }
 }

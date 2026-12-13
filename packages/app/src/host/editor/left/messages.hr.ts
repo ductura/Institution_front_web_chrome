@@ -5,6 +5,19 @@
 const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 export const leftHr = {
+  addChapter: {
+    title: "Dodaj poglavlje",
+    name: "Naslov",
+    level: "Razina",
+    subheading: "Podnaslov",
+    position: "Položaj",
+    end: "Na kraju rada",
+    before: (heading: string) => `Prije · ${heading}`,
+    add: "Dodaj",
+    cancel: "Odustani",
+    required: "Upišite naslov.",
+    unavailable: "Nije moguće dodati poglavlje na odabrano mjesto.",
+  },
   chapter: {
     label: "Poglavlje",
     none: "Kursor nije u poglavlju.",

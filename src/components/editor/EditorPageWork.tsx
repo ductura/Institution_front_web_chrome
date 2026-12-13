@@ -61,6 +61,7 @@ export type ToolbarSlot = (ctx: {
   workPartsKey: string; assignmentId: string; documentId: string; footnoteDialog?: FootnoteDialogComponent;
   /** The server-confirmed schema version of the work; footnotes open only for 3. */
   confirmedWorkSchemaVersion?: number;
+  underlineAvailable?: boolean;
   trailingTools: ReactNode;
   openHelp: (view: EditorHelpView) => void;
   openCommands: () => void;
@@ -100,7 +101,7 @@ export type HostSections = {
 
 export type OpenRead =
   | { readonly kind: "opening" }
-  | { readonly kind: "ready"; readonly documentId: string; readonly scope: string; readonly session: SessionMark; readonly schemaVersion?: number;
+  | { readonly kind: "ready"; readonly documentId: string; readonly scope: string; readonly session: SessionMark; readonly schemaVersion?: number; readonly underlineAvailable?: true;
     /** ED-22 (NF2-P26): the server's minute of the last signed save, said while another tab holds the work. */
     readonly lastSignedAt?: string }
   /** ED-01b: the cause of a failed open, said with its one way out. */
@@ -113,6 +114,7 @@ export function openReadOf(outcome: OpenOutcome, scope: string, session: Session
   switch (outcome.status) {
     case "opened":
       return { kind: "ready", documentId: outcome.work.documentId, scope, session,
+        ...(outcome.underlineAvailable ? { underlineAvailable: true as const } : {}),
         ...(outcome.work.schemaVersion === undefined ? {} : { schemaVersion: outcome.work.schemaVersion }),
         ...(outcome.work.lastSignedAt === undefined ? {} : { lastSignedAt: outcome.work.lastSignedAt }) };
     case "unauthenticated":
@@ -265,7 +267,7 @@ export default function EditorPageWork({
       <LocalDocumentProvider key={`${read.session.tag}:${read.scope}:${read.documentId}:${read.schemaVersion ?? ""}`} scope={read.scope} documentId={read.documentId} assignmentId={assignmentId} session={read.session} schemaVersion={read.schemaVersion}
         startContent={startContent ? () => startContent(assignmentId) : undefined}>
         <WorkSurface course={course} title={title} topBar={topBar} headerNote={headerNote} length={length}
-          assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
+          assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} underlineAvailable={read.underlineAvailable === true} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
           statusExtra={statusExtra} statusTrailing={statusTrailing} statusZoom={statusZoom} statusProfile={statusProfile} useSupplements={useSupplements} />
         {sessionControls?.(read)}
       </LocalDocumentProvider>
@@ -275,7 +277,7 @@ export default function EditorPageWork({
 
 const noSupplements = (): SubmissionRehearsalProps["supplements"] => undefined;
 
-function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, statusZoom, statusProfile, useSupplements }: {
+function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, underlineAvailable, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, statusZoom, statusProfile, useSupplements }: {
   statusZoom?: ReactNode;
   statusProfile?: string | null;
   course: string;
@@ -288,6 +290,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   scope: string;
   session: SessionMark;
   schemaVersion?: number;
+  underlineAvailable: boolean;
   lastSignedAt?: string;
   saveSummary: boolean;
   renderPdf?: RenderPdf;
@@ -367,7 +370,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
         {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
         <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={reading}>
-        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, openCommands,
+        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, underlineAvailable, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
       </div></>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>

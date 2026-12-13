@@ -60,7 +60,12 @@ describe("RightPanel tabs (STUD-4)", () => {
     act(() => filter("Riješeno").click());
     expect(host.querySelector("[data-mentor-tab]")!.getAttribute("data-show")).toBe("solved");
     expect(filter("Riješeno").getAttribute("aria-pressed")).toBe("true");
-    expect(host.querySelector(".mentor-tab__foot")!.textContent).toContain("2 teme");
+    const foot = host.querySelector(".mentor-tab__foot")!;
+    expect(foot.textContent).toContain("1 tema");
+    act(() => filter("Sve").click());
+    expect(foot.textContent).toContain("2 teme");
+    act(() => filter("Otvoreno").click());
+    expect(foot.textContent).toContain("1 tema");
   });
 
   it("keeps the settings button in the Mentor tab's menu, not at the end of the tabs, and the open count only in the tab's name", () => {

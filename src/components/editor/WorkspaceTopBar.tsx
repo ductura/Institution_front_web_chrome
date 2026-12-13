@@ -69,25 +69,32 @@ export const TopBarEndSlot = createContext<ReactNode>(null);
 export const TopBarCenterSlot = createContext<ReactNode>(null);
 
 /** ED-DIZ (gornja traka): 16 px line icons beside the bar's words; the word stays, the icon is decoration. */
-const ICONS = {
+const UTILITY_ICONS = {
   history: <><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2" /><path d="M3.5 2.5v2.5H6" /><path d="M8 5.5V8l1.8 1.2" /></>,
   keys: <><rect x="1.75" y="4" width="12.5" height="8" rx="1.5" /><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6" /></>,
   sun: <><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1" /></>,
-  pen: <><path d="M11.5 2.5l2 2L5 13l-3 1 1-3z" /><path d="M10 4l2 2" /></>,
-  book: <><path d="M2 3.5C4 3 6.5 3 8 4.5 9.5 3 12 3 14 3.5v9c-2-.5-4.500-.5-6 1-1.500-1.500-4-1.500-6-1z" /><path d="M8 4.500v9" /></>,
-  check: <><path d="M6 4.500h8M6 8h8M6 11.500h8" /><path d="M2 4.500l.8.8 1.500-1.600M2 8l.8.8L4.300 7.200M2 11.500l.8.8 1.500-1.600" /></>,
-  cloud: <><path d="M4.500 12.500a3 3 0 0 1-.4-5.900A4 4 0 0 1 12 6.500a3 3 0 0 1-.5 6z" /><path d="M6 9.200l1.300 1.300L10 7.800" /></>,
-  eye: <><path d="M1.500 8S4 3.500 8 3.500 14.500 8 14.500 8 12 12.500 8 12.500 1.500 8 1.500 8z" /><circle cx="8" cy="8" r="2" /></>,
-  send: <><path d="M14 2L7.2 8.8" /><path d="M14 2l-4.4 12-2.400-5.200L2 6.400z" /></>,
   moon: <path d="M13 9.6A5.25 5.25 0 0 1 6.4 3a5.25 5.25 0 1 0 6.6 6.6Z" />,
 } as const;
 
+// Lucide drawings from Ductura_Student. See public/ogledni-rad/vendor/lucide-LICENSE.txt.
+const STUDENT_ICONS = {
+  pen: <><path d="M13 21h8" /><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></>,
+  book: <><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></>,
+  check: <><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></>,
+  cloud: <><path d="m17 15-5.5 5.5L9 18" /><path d="M5.516 16.07A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 3.501 7.327" /></>,
+  eye: <><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></>,
+  send: <><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></>,
+} as const;
+
+const ICONS = { ...UTILITY_ICONS, ...STUDENT_ICONS };
 export type TopBarIcon = keyof typeof ICONS;
 
 function Icon({ name }: { name: TopBarIcon }) {
+  const student = name in STUDENT_ICONS;
   return (
-    <svg className={styles.icon} viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{ICONS[name]}</svg>
+    <svg className={styles.icon} viewBox={student ? "0 0 24 24" : "0 0 16 16"} width={student ? 18 : 16} height={student ? 18 : 16}
+      fill="none" stroke="currentColor" strokeWidth={student ? 1.75 : 1.4} strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true" focusable="false">{ICONS[name]}</svg>
   );
 }
 
@@ -173,9 +180,7 @@ export function WorkspaceTopBarView({
           {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
           {saved === null ? null : (
             <span className={styles.cloud} data-cloud={saved.dot} role="img" aria-label={saved.text} title={saved.text}>
-              <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-                <path d="M4.6 12.5h6.8a2.9 2.9 0 0 0 .4-5.77A4 4 0 0 0 4.2 6.4a3.05 3.05 0 0 0 .4 6.1Z" /><path d="m6.4 9.3 1.2 1.2 2.1-2.3" />
-              </svg>
+              <Icon name="cloud" />
             </span>
           )}
           {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}

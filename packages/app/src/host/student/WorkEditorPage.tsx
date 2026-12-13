@@ -164,7 +164,7 @@ function PracticeNote() {
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
-  const { base, institution, institutionSlug } = useHost();
+  const { base, institution, institutionSlug, displayName } = useHost();
   const router = useRouter();
   const [shown, setShown] = useState<Shown>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -298,6 +298,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               sheetBottom: ({ editor }) => <SheetLiterature editor={editor as unknown as LiteratureEditor | null} assignmentId={assignmentId} />,
             }}
             leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
+              // This is the current student's assignment, never infer an author for an offline frame.
+              workAuthor: kept !== null ? null : displayName ?? null,
+              workKind: workKindLabel(read.workType),
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
               // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
               faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi") } : null,
@@ -372,7 +375,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     return () => {
       live = false;
     };
-  }, [assignmentId, base, attempt, institution]);
+  }, [assignmentId, base, attempt, institution, institutionSlug, displayName]);
   if (shown.kind === "notFound") notFound();
   if (shown.kind === "loading") {
     // E-7 `ucitavanje`: the frame with a disabled "Predaja rada" and the card of grey bars.

@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { pluralHr } from "../../lib/i18n/hr";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 
+import { requestDialog, useDialogOffered } from "./commands/dialog-request";
+import { editorCommandsHr } from "./commands/messages.hr";
 import packageStyles from "./PackageBar.module.css";
 import { SaveChipMirror } from "./save-chip";
 import { ScopeAnnounce } from "./ScopeAnnounce";
@@ -260,12 +262,31 @@ export default function StatusBar({
 const words = (n: number) => `${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`;
 const MORE = "Više o stanju rada";
 
-/** Package icons (lucide, ISC): a bar chart and a graduation cap, 14 px, drawn in the bar's ink. */
+/** Package icons (lucide, ISC): a bar chart and a graduation cap, 16 px. */
 const Icon = ({ d }: { d: readonly string[] }) => (
-  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {d.map((path) => <path key={path} d={path} />)}
   </svg>
 );
+
+/** Display plain status text in hosts that don't provide the corresponding dialog. */
+function StatusShortcut({ dialog, label, icon, children }: {
+  dialog: "stats" | "rules";
+  label: string;
+  icon: ReactNode;
+  children?: ReactNode;
+}) {
+  const available = useDialogOffered(dialog);
+  const title = dialog === "stats" ? "Statistika rada" : editorCommandsHr.rules;
+  const content = <>{icon}<span className={packageStyles.statText}>{children ?? label}</span></>;
+  if (!available) return <span className={packageStyles.stat}>{content}</span>;
+  return (
+    <button type="button" className={packageStyles.stat} title={title} aria-haspopup="dialog"
+      aria-label={label ? `${label}, ${title}` : title} data-status-act={dialog} onClick={() => requestDialog(dialog)}>
+      {content}
+    </button>
+  );
+}
 
 /**
  * STUD-3 (package `bottom()`): the status bar as the student package draws it. At the left the word count with its bar
@@ -296,9 +317,13 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
   }, [open]);
   return (
     <footer className={packageStyles.bar} aria-label={t.workspace.status} data-status-bar="package">
-      <span className={packageStyles.stat}><Icon d={["M5 21v-6", "M12 21V3", "M19 21V9"]} />{count === null ? "" : words(count)}</span>
+      <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}
+        icon={<Icon d={["M5 21v-6", "M12 21V3", "M19 21V9"]} />} />
       <i className={packageStyles.rule} aria-hidden="true" />
-      <span className={packageStyles.stat}><Icon d={["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12.5V16a6 3 0 0 0 12 0v-3.5"]} />{profile ? `${profile} Lekta` : "Lekta"}</span>
+      <StatusShortcut dialog="rules" label={profile ? `${profile} Lekta` : "Lekta"}
+        icon={<Icon d={["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12.5V16a6 3 0 0 0 12 0v-3.5"]} />}>
+        {profile ? <><span className={packageStyles.profile}>{profile}</span> Lekta</> : null}
+      </StatusShortcut>
       {said === null ? null : <span className={packageStyles.said} role="status">{said}</span>}
       {announce}
       {scope === null ? null : <span className={packageStyles.scope}>{scope}</span>}

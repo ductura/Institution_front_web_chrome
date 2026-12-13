@@ -941,3 +941,72 @@
   outline: max(2px, calc(2.5px / var(--sheet-fit, 1) / var(--editor-scale, 1))) solid var(--accent) !important;
   outline-offset: 2px;
 }
+
+/* The add button stays visible beside the outline's hover and keyboard tools. */
+:root[data-editor-look] .outline__head:has(> .outline__add) { flex-wrap: wrap; }
+:root[data-editor-look] .outline__head:has(> .outline__add) > h2 {
+  min-inline-size: min-content; white-space: normal; text-align: start;
+}
+:root[data-editor-look] .outline__head > h2 > button.outline__top {
+  white-space: normal; text-align: start; max-inline-size: 100%;
+}
+:root[data-editor-look] .outline__head > button.outline__add {
+  flex: none; display: grid; place-items: center; inline-size: 32px; block-size: 32px;
+  padding: 0; color: var(--ink-2); border-radius: var(--radius-sm);
+}
+@media (pointer: coarse) {
+  :root[data-editor-look] .outline__head > button.outline__add { inline-size: 36px; block-size: 36px; }
+}
+@media (pointer: fine) {
+  :root[data-editor-look] .outline__head:has(> .outline__add) > button.outline__mini { inline-size: 24px; }
+}
+
+/* Use the same inner edge for the faculty, chapter list, sections and settings.
+   The scroll area and the pinned goal remain separate so keyboard focus is never obscured. */
+@media (min-width: 1091px) {
+  :root[data-editor-look] aside:has(> div > [data-rail-scroll]) {
+    --student-rail-pad: clamp(14px, 1.35vw, 25px);
+    background: var(--chrome); border-inline-end-color: var(--rule-2);
+  }
+  :root[data-editor-look] aside:has(> div > [data-rail-scroll])::before { display: none; }
+  :root[data-editor-look] aside [data-rail-scroll] { padding: 0 var(--student-rail-pad) 8px; }
+  :root[data-editor-look] aside [data-rail-faculty] { margin: 0; padding: 7px 3px; }
+  :root[data-editor-look] aside [data-rail-faculty] [data-rail-crest] {
+    border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+    background: color-mix(in srgb, var(--accent) 9%, var(--chrome));
+  }
+  :root[data-editor-look] aside [data-rail-crest]::before { inline-size: 21px; block-size: 21px; }
+  :root[data-editor-look] aside [data-density="airy"] ol.outline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin: 0; }
+  :root[data-editor-look] aside [data-density]:not([data-density="dense"]) .outline__item.l2 > .outline__link {
+    min-block-size: max(42px, var(--target));
+  }
+  :root[data-editor-look] aside .outline__item:has(> [aria-current="location"]) { border-radius: 8px; }
+  :root[data-editor-look] aside .outline__item > .outline__link[aria-current="location"] { background: transparent; }
+  :root[data-editor-look] aside .outline__item > .outline__link > .rt:not(:has([data-chapter-length], [data-fix])) {
+    display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  :root[data-editor-look] aside [data-rail-sections]:has(> [data-rail-group]) { display: flex; flex-direction: column; gap: 3px; }
+  :root[data-editor-look] aside button[data-rail-foot] {
+    padding-inline: calc(var(--student-rail-pad) + 5px); border: 0; border-top: 1px solid transparent;
+    border-radius: 0; background: var(--chrome); box-shadow: none;
+  }
+  :root[data-editor-look] aside button[data-rail-foot]:hover { background: var(--hover); }
+  :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 12px; padding-block: 23px 19px; }
+  :root[data-editor-look] aside [data-rail-foot] [data-foot-words] { font-size: .815rem; }
+  :root[data-editor-look] aside [data-rail-variant] { margin-inline: var(--student-rail-pad); padding: 0 0 0 4px; }
+}
+@media (min-width: 1091px) and (hover: hover) {
+  /* At rest the title can use the space under the two hidden actions. The menu's hit area stays at the end of the row. */
+  :root[data-editor-look] aside .outline__item:not(:hover, :focus-within) > :is(.rst, .outline__more) {
+    position: absolute; inset-inline-end: 0; inset-block: 0; margin-block: auto;
+  }
+}
+@media (min-width: 1091px) and (max-height: 820px) {
+  :root[data-editor-look] aside .outline__head { margin-block: 10px 6px; }
+  :root[data-editor-look] aside [data-density="airy"] .outline__item.l2 > .outline__link {
+    min-block-size: max(35px, var(--target)); padding-block: 6px;
+  }
+  :root[data-editor-look] aside [data-rail-sections] { margin-top: 11px; padding-top: 10px; }
+  :root[data-editor-look] aside [data-rail-sections] > details[data-rail-group] > summary { min-block-size: 33px; padding-block: 6px; }
+  :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 7px; padding-block: 11px 12px; }
+}

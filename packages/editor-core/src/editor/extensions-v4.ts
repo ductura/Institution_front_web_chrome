@@ -556,6 +556,13 @@ export const InlineFormula = Node.create({
 
 /* ------------------------------------------------------------------ marks */
 
+// Render canonical v4 content. Only the host knows whether a work can write
+// underline, so this mark must not opt in to HTML paste or a key binding.
+export const Underline = Mark.create({
+  name: "underline",
+  renderHTML: ({ HTMLAttributes }) => ["u", HTMLAttributes, 0],
+});
+
 export const Sup = Mark.create({
   name: "sup",
   excludes: "sup sub",

@@ -173,6 +173,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     return shell(undefined, <section className="card"><h1>{t.home.welcome}</h1><p className="note">{hostText.noRole}</p></section>);
   }
   const { page } = resolved;
+  // Only a signed-in student's own workspace needs a byline. Keep it in memory.
+  const displayName = signedIn?.roles.includes("student") && screenRoute.startsWith("/student/radni-prostor/")
+    ? signedIn.displayName?.trim() || null : null;
   // VIZ-CSS: the frame of each screen is the prototype's (ljuska-po-ekranu.ts). VIZ-S3 (S: E-7):
   // the student's workspace has `shell: 'none'`: the page is the whole window, with its own top bar and status bar.
   const frameRole = role === "student" || role === "teacher" ? role : null;
@@ -181,13 +184,13 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
-        <StudentToasts><HostContext value={{ base, page, role, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext></StudentToasts>
+        <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext></StudentToasts>
       </EditorSignOutSlot>
     );
   }
   return (
     <PinsProvider storeKey={pinsStore}>
-      {shell(page.current, <HostContext value={{ base, page, role, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+      {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
     </PinsProvider>
   );
 }

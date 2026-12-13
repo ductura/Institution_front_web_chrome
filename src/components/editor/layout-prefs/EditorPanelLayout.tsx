@@ -7,6 +7,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
+import { useLocalSignedOutIfAny } from "../LocalDocument";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import { BelowBarTarget } from "./below-bar";
@@ -74,7 +75,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     changeSides((old) => ({ rail: typeof value === "function" ? value(old.rail) : value }));
   const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) =>
     changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
-  const [selection, setSelection] = useState<PanelGroup | null>("sources");
+  // Undefined follows the layout's default. Null means the icon strip was explicitly closed.
+  const [pickedGroup, setSelection] = useState<PanelGroup | null | undefined>(undefined);
   const [contextView, setContextView] = useState<PanelGroup | null>(null);
   const [focus, setFocus] = useState(false);
   const [belowBar, setBelowBar] = useState<HTMLDivElement | null>(null);
@@ -214,7 +216,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     const next = { ...prefs, [side]: value };
     writePreferences(next);
     setPrefs(next);
-    if (side === "right") { setSelection("sources"); setContextView(null); }
+    if (side === "right") { setSelection(undefined); setContextView(null); }
   };
   const leftLayout = effectiveLayout(prefs.left, phone);
   // STUD-1: the phone's bottom sheet is the package's `#right`: the icon tabs on top, whatever layout the person chose.
@@ -244,6 +246,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
   const sheetOrder: readonly PanelGroup[] = ["comments", "sources", "review", "work", "assistant"];
   const rightGroups = docked && narrowPanel ? [...visibleGroups(prefs.right)].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : visibleGroups(prefs.right);
+  const merged = toolsInHeader && tools != null;
+  const student = merged && leftSections?.workTitle != null;
+  // Mentor is the first student tab on desktop and in the phone sheet. Direct panel requests take priority.
+  const studentTabs = student && (rightLayout === "a" || (docked && narrowPanel));
+  const initialGroup = studentTabs && rightGroups.includes("comments") ? "comments" : "sources";
+  const selection = pickedGroup === undefined ? initialGroup : pickedGroup;
   const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
@@ -275,9 +283,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // ED-PANEL-PREKIDAC: a mirrored pair, one per side, always there. On a wide window it shows or hides the column, on a
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
   // one top bar the pair stands at the ends of the tool row (moved, not doubled); otherwise at the header's ends.
-  const merged = toolsInHeader && tools != null;
-  const student = merged && leftSections?.workTitle != null;
   const faculty = leftSections?.faculty;
+  const author = useLocalSignedOutIfAny() ? null : leftSections?.workAuthor?.trim();
   const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
     aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
@@ -333,16 +340,17 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     </>}>
     <article className={`sheet ${sheet.sheet}${student ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
       {/* PagedSheet reads the direct h1 and supplies its own cover. The continuous screen header
-          uses only this assignment's metadata, outside the editable document and print/export. */}
+          stays outside the editable document and print/export, including its session-only author. */}
       {!student && aboveTitle}
       {student && <div className={manuscript.mast}>
         <Engraving />
-        {faculty?.kind && <span className={manuscript.kind}>{faculty.kind}</span>}
+        <span className={manuscript.kind}>{leftSections?.workKind?.trim() || faculty?.kind?.trim() || t.groups.work}</span>
       </div>}
       <h1 className={sheet.title}>{title}</h1>
       {student && <div className={manuscript.byline}>
+        {author && <span>{author}</span>}
         {faculty?.title && <span>{faculty.title}</span>}
-        {faculty?.program && <span>{faculty.program}</span>}
+        {!author && faculty?.program && <span>{faculty.program}</span>}
       </div>}
       {student && aboveTitle}
       {children}

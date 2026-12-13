@@ -18,7 +18,7 @@
 :root[data-editor-look] [data-panel-scroll] .right-tabs__tab {
   position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   block-size: 100%; min-inline-size: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  color: var(--ink-2); font: 520 11.5px var(--ff-ui); cursor: pointer;
+  color: var(--ink-2); font: 520 .72rem/1.28 var(--ff-ui); cursor: pointer;
 }
 :root[data-editor-look] [data-panel-scroll] .right-tabs__tab:hover { background: none; color: var(--ink); }
 :root[data-editor-look] [data-panel-scroll] .right-tabs__tab[aria-selected="true"] { color: var(--accent); }
@@ -64,7 +64,7 @@
 }
 
 /* Filters. */
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; flex-wrap: wrap; gap: 0 clamp(7px, 1vw, 19px); margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; flex-wrap: wrap; gap: 0 19px; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
   position: relative; display: flex; align-items: center; gap: 5px; block-size: auto; min-block-size: 0; padding: 8px 0 11px; border: 0; border-radius: 0;
   background: none; color: var(--ink-2); font: 500 13.8px var(--ff-ui);
@@ -75,6 +75,10 @@
   content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent);
 }
 
+/* The settings disclosure remains reachable next to all three filters on smaller panels. */
+@container mentor (max-width: 320px) {
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { column-gap: 10px; }
+}
 @container mentor (max-width: 296px) {
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { column-gap: 6px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter { gap: 3px; font-size: 13px; }
@@ -89,11 +93,11 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads ul[class*="list"] { display: flex; flex-direction: column; gap: 13px; padding: 0; margin: 0; list-style: none; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] {
   padding: 15px 16px; background: var(--card); border: 1px solid var(--rule-2); border-radius: 13px; min-inline-size: 0; overflow-wrap: anywhere;
-  --spot: var(--accent);
+  --spot: #e5c487;
   --edit-spot: #a5c8f2; --praise-spot: #99d5bd;
 }
 :root[data-editor-look][data-theme="light"] [data-panel-scroll] .mentor-tab__threads [data-cid] {
-  --edit-spot: #396097; --praise-spot: #2a694d;
+  --spot: #8b621c; --edit-spot: #396097; --praise-spot: #2a694d;
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid][data-comment-kind="sugg"] {
   --spot: var(--edit-spot);
@@ -106,7 +110,7 @@
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] { gap: 8px; color: var(--spot); font-size: 13.4px; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="quote"] {
-  display: block; margin: 12px 0 10px; padding: 0; border: 0; background: none; border-radius: 0; color: var(--ink-2); font: italic 400 16px/1.36 var(--ff-manuscript);
+  display: block; margin: 12px 0 10px; padding: 0; padding-inline-start: 12px; border: 0; border-inline-start: 1px solid currentColor; background: none; border-radius: 0; color: var(--ink-2); font: italic 400 16px/1.36 var(--ff-manuscript);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="body"] { color: var(--ink); font: 440 15.2px/1.51 var(--ff-ui); white-space: pre-wrap; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="actions"] {
@@ -123,8 +127,8 @@
 /* The package's number badge (`.num`), counted by CSS so the card's markup stays as it is; hidden cards are not counted. */
 .mentor-tab__threads ul[class*="list"] { counter-reset: thread; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"]::before {
-  counter-increment: thread; content: counter(thread); display: inline-grid; place-items: center; flex: none; inline-size: 20px; block-size: 20px; padding: 0;
-  border-radius: 50%; background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 11.5px/1 var(--ff-ui);
+  counter-increment: thread; content: counter(thread); display: inline-grid; place-items: center; flex: none; inline-size: 22px; block-size: 22px; padding: 0;
+  border-radius: 50%; background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 .79rem/1 var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid][class*="active"] [class*="meta"]::before {
   background: var(--spot); color: var(--accent-ink);
@@ -134,12 +138,12 @@
 /* Round 3: the card head is number, kind in colour, then "⋯"; the state badges ("otvoreno", "na Vama") have no place in the package. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:nth-of-type(n+2) { display: none; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:first-of-type {
-  padding: 0; border: 0; background: none; border-radius: 0; color: var(--spot); font: 600 14px var(--ff-ui);
+  padding: 0; border: 0; background: none; border-radius: 0; color: var(--spot); font: 500 .84rem/1.28 var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span[data-tone="warn"]:first-of-type { color: var(--warn); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span[data-tone="err"]:first-of-type { color: var(--error, #c0392b); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-card-dots] {
-  display: grid; place-items: center; margin-inline-start: auto; inline-size: 28px; min-block-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 8px;
+  display: grid; place-items: center; margin-inline-start: auto; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px;
   background: none; color: var(--ink-2); font: 700 18px/1 var(--ff-ui); letter-spacing: 1px;
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-card-dots]:hover,
@@ -174,19 +178,19 @@
   border-block-start: 1px solid var(--rule-2); background: var(--chrome);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__step {
-  display: grid; place-items: center; inline-size: 32px; block-size: 32px; min-block-size: 0; padding: 0; border: 1px solid var(--rule-2); border-radius: 6px; background: none; color: var(--ink-2);
+  display: grid; place-items: center; inline-size: 35px; block-size: 36px; min-block-size: 0; padding: 0; border: 1px solid var(--rule-2); border-radius: 8px; background: none; color: var(--ink-2);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__step:enabled:hover { color: var(--accent); background: none; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__step:disabled { opacity: .45; cursor: default; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot > span { margin-inline-start: 3px; color: var(--ink-3); font-size: 13px; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask {
-  margin-inline-start: auto; block-size: 32px; min-block-size: 0; padding: 0 11px; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--well); color: var(--ink); font: 500 13.7px var(--ff-ui);
+  margin-inline-start: auto; min-block-size: 39px; padding: 8px 11px; border: 1px solid var(--rule-2); border-radius: 8px; background: var(--card); color: var(--ink); font: 550 .855rem/1.28 var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask:hover { color: var(--accent); }
 
 /* Round 2: the compact mentor card (package `.person`) and the parts CommentsPanel has that the package has no place for. */
 /* Round 3: heading row, then the person without a frame. */
-.mentor-tab__head { order: -5; display: flex; align-items: center; gap: 6px; color: var(--ink); }
+.mentor-tab__head { order: -5; min-block-size: 36px; display: flex; align-items: center; gap: 6px; color: var(--ink); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab.mentor-tab .mentor-tab__head h3 { flex: 1; margin: 0; font: 600 1.18rem/1.2 var(--ff-ui); text-transform: none; letter-spacing: -.025em; color: var(--ink); }
 /* Round 4: the "⋯" of the Comments card's own parts sits at the right end of the filter row; the plan row has a clipboard icon. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters .mentor-tab__dots { margin-inline-start: auto; align-self: center; margin-block-end: 3px; }
@@ -194,12 +198,13 @@
 [data-panel-content] > h2[data-panel-title][hidden] { display: none !important; }
 [data-context-heading]:has(+ [data-panel-content][data-own-heading]) > b { display: none; }
 .mentor-tab__clip { flex: none; color: var(--accent); }
-/* Round 6: the chapter after the kind in the card head, muted and without a dot; only the Mentor tab shows it. */
+/* Show the chapter beside the kind on the mentor card. */
 [data-card-chapter] { display: none; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > small[data-card-chapter] {
-  display: inline; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, var(--ink-3)); font: 400 13.4px var(--ff-ui);
+  display: inline; flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font: 400 .8rem/1.28 var(--ff-ui);
 }
-.mentor-tab__ask { display: inline-flex; align-items: center; gap: 6px; }
+.mentor-tab [data-card-chapter]::before { content: "· "; }
+.mentor-tab__ask { display: inline-flex; align-items: center; gap: 8px; }
 .mentor-tab__ask svg { flex: none; }
 /* Odgovori and Doradi stand side by side without a frame; the jump row only shows in the card's "⋯" menu. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-jump-row] { display: none; }
@@ -208,13 +213,13 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button[data-act="rework"] {
   inline-size: auto; flex: none; background: none; border: 0; box-shadow: none; outline-offset: 2px; text-decoration: none; padding: 4px 1px; border-radius: 0;
 }
-.mentor-tab__people { color: var(--ink-2); }
+.mentor-tab__people { margin-inline: 8.5px; color: var(--ink-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { order: -4; display: flex; align-items: center; gap: 11px; padding: 14px 0 17px; margin: 0; border: 0; border-radius: 0; background: none; }
 .mentor-tab__avatar { display: grid; place-items: center; flex: none; inline-size: 38px; block-size: 38px; border-radius: 50%; background: linear-gradient(130deg, #f3e5c4, #bea78b); color: #372f23; font: 560 .9rem var(--ff-ui); }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write { display: grid; place-items: center; flex: none; inline-size: 32px; min-block-size: 32px; block-size: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write { display: grid; place-items: center; flex: none; inline-size: 35px; min-block-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__write:hover { color: var(--accent); background: none; }
-.mentor-tab__who { display: grid; min-inline-size: 0; flex: 1; line-height: 1.3; }
-.mentor-tab__who b { font: 600 .91rem var(--ff-ui); }
+.mentor-tab__who { display: grid; min-inline-size: 0; flex: 1; line-height: 1.48; }
+.mentor-tab__who b { font: 600 .91rem/1.48 var(--ff-ui); }
 .mentor-tab__who small { margin: 0; color: var(--ink-2); font-size: .84rem; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots[aria-expanded="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -225,3 +230,27 @@
 /* Kind in the card head starts with a capital as in the package. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:first-of-type { display: inline-block; text-transform: lowercase; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > span:first-of-type::first-letter { text-transform: uppercase; }
+
+
+/* Match the narrower and shorter layouts while keeping room for the live controls. */
+@container mentor (max-width: 296px) {
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 32px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { gap: 5px; padding-inline: 7px; }
+}
+@media (min-width: 761px) and (max-height: 820px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs .right-tabs__panel { padding-block-start: 13px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { padding-block: 6px 11px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] { padding: 12px 14px; }
+}
+@media (max-width: 760px) {
+  :root[data-editor-look] [data-panel-scroll] #right-panel-comments[data-panel-content] {
+    --mentor-pad: 16px;
+    --mentor-bottom: 17px;
+    padding: 12px var(--mentor-pad) var(--mentor-bottom);
+  }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { padding: 10px 0; gap: 9px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] { padding: 13px 15px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 7px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 44px; block-size: 44px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
+}

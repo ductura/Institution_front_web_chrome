@@ -99,6 +99,7 @@ import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { canStep, DEFAULT_ZOOM, saveZoom, snapZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent, zoomToast } from "./text-size";
 import { ToolbarMenuLayer } from "./ToolbarBehaviour";
+import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
@@ -329,6 +330,7 @@ function useEditorSnapshot(editor: Editor | null) {
   const snapshot = () => ({
     ...stateOf(editor),
     numbered: inNumberedList(editor),
+    underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
@@ -366,8 +368,9 @@ function DictationRequest({ toggle }: { toggle?: () => void }) {
 }
 
 /** The student's toolbar, bound to the local document. */
-export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, skeletonProfile, trailingTools, openHelp, openCommands }: {
+export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
+  underlineAvailable?: boolean;
   /** Profile whose sections the "Kostur rada" dialog offers; the general academic work when absent. */
   skeletonProfile?: RuleProfile | null;
   trailingTools?: ReactNode;
@@ -434,6 +437,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
   const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
   const writeOk = live(editor) && state.editable;
+  const showUnderline = hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
+  const onUnderline = useCallback(() => {
+    if (writeOk) toggleUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
+  }, [editor, writeOk, underlineAvailable, confirmedWorkSchemaVersion]);
+  useEffect(() => {
+    if (showUnderline && writeOk && editor) return listenUnderlineKey(editor, onUnderline);
+  }, [editor, showUnderline, writeOk, onUnderline]);
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
@@ -817,7 +827,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   );
   return (
     <>
-      <EditorToolbarHost state={toolbarStateOf(state, state.numbered)} commands={toolbarCommands(editor)} label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
+      <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline }}
+        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}) }}
+        label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
         marker={{ id: "marker", label: addonsMessages.markerTitle, icon: "paragraph", popup: "dialog",
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
           onSelect: () => setMarkerOpen(true) }}

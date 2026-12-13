@@ -13,7 +13,8 @@ import { useContextAlerts } from "./context-alerts";
 import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
-import { MENTOR_MARK, PANEL_ICONS } from "./panel-icons";
+import { PANEL_ICONS } from "./panel-icons";
+import { StudentPanelIcon } from "../../../../packages/app/src/host/editor/right/StudentPanelIcon";
 import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
 
 /**
@@ -120,7 +121,6 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
   const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
   const shown = selection ?? (drawer ? groups[0] : null);
-  const icons = sheet || layout === "a" ? { ...PANEL_ICONS, comments: MENTOR_MARK } : PANEL_ICONS;
   // STUD-4 (student package `renderRight`): the five tabs always stand in the package's order, whatever order the person keeps.
   const tabOrder = TAB_ORDER.filter((id) => groups.includes(id)).concat(groups.filter((id) => !TAB_ORDER.includes(id)));
   const [picked, setPicked] = useState<PanelGroup | null>(null);
@@ -151,7 +151,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
           tabIndex={id === openTab ? 0 : -1} className="right-tabs__tab" data-group={id} onClick={() => chooseTab(id)}
           aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined}>
-          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[id]} /></svg>
+          <StudentPanelIcon name={id} size={19} />
           <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
         </button>)}
       </div>
@@ -181,8 +181,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`}
           aria-selected={openTab === id} aria-controls={`right-panel-${id}`} tabIndex={openTab === id ? 0 : -1}
           aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined} onClick={() => chooseTab(id)}>
-          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[id]} /></svg>
+          <StudentPanelIcon name={id} size={19} />
           <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
         </button>)}
       </div>
@@ -196,7 +195,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         {groups.map((group) => <Button key={group} tone="quiet" aria-pressed={shown === group} title={label(group)}
           onClick={() => onSelect(!drawer && shown === group ? null : group)}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[group]} /></svg>
+            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={PANEL_ICONS[group]} /></svg>
           <span>{t.groups[group]}{badge(group)}</span>
         </Button>)}
       </div>

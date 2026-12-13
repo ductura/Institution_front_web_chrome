@@ -6,8 +6,13 @@ h1,h2,h3,h4{font-family:inherit;line-height:inherit;letter-spacing:normal}
 .brand{color:inherit}
 .tabs{flex-wrap:nowrap;border-bottom:0}
 .tabs button{border:0;min-height:0;padding:0}
-button.row{display:inline-flex;border:0}
-body button.row:not(:hover):not(.current){background:none;box-shadow:none}
+/* The shell decorates .row as a glass card. These are plain menu actions. */
+:is(#app,#modal) button.row{display:inline-flex;position:static;isolation:auto;border:0;border-radius:8px;box-shadow:none}
+body button.row:not(:hover):not(.current){background:none}
+:is(#app,#modal) button.row::before{content:none}
+#head .primary{border-radius:8px}
+#modal select{appearance:auto;min-height:revert}
+#modal .check input[type=checkbox]{margin:revert}
 :root{--left:clamp(236px,18.3vw,292px);--right:clamp(326px,25.2vw,398px);--bar:68px;--pad:clamp(14px,1.35vw,25px);--sky:#aecbf0;--shade:color-mix(in srgb,var(--gold) 9%,var(--panel))}
 [data-theme=light]{--sky:#2b5b95}
 button,a,input,textarea,select{font:inherit;color:inherit}

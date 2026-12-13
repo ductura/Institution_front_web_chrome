@@ -28,8 +28,9 @@ describe("the student package's status bar", () => {
   });
   it("names the faculty profile when the data has one, else only Lekta", () => {
     const withProfile = renderToStaticMarkup(<StatusBar save={null} length={{ words: 3, range: null }} zoom={<b>Z</b>} profile="FPZG" />);
-    expect(withProfile).toContain("FPZG Lekta");
+    expect(withProfile.replace(/<[^>]+>/g, "")).toContain("FPZG Lekta");
     expect(withProfile).not.toContain("·");
-    expect(html).not.toContain("FPZG Lekta");
+    expect(html).not.toContain("FPZG");
+    expect(withProfile).not.toMatch(/data-status-act="(?:rules|stats)"/);
   });
 });

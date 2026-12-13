@@ -14,6 +14,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
 import { insertSkeleton, restoreStashed } from "./left-insert";
@@ -106,7 +107,7 @@ function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: nu
   const openProgress = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
     const section = railSection(body, "progress");
-    if (!section) return;
+    if (!section) { requestRevealSection("progress"); return; }
     openRailSection(section, true);
     section.scrollIntoView?.({ block: "nearest" });
   };

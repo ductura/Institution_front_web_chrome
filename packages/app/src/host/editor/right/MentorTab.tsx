@@ -7,6 +7,7 @@ import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { commentsHr } from "../comments/messages.hr";
 import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
+import { StudentPanelIcon } from "./StudentPanelIcon";
 import "./right-panel.css";
 
 type Show = "open" | "solved" | "all";
@@ -86,25 +87,25 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
         (the state of the work, "Riješi redom", new comment, scope, the turn chips), which the package has no place for. */}
     <div className="mentor-tab__head">
       <h3>{m.heading}</h3>
-      <svg className="mentor-tab__people" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M3 19c.7-3.2 3-4.8 6-4.8s5.3 1.6 6 4.8" /><path d="M16 5.2a3.1 3.1 0 010 5.8M18 14.6c1.7.6 2.7 2 3 4.4" /></svg>
+      <StudentPanelIcon name="people" className="mentor-tab__people" />
     </div>
     {/* The package's `.person`: no frame; the mentor's name is not in the data, so the card names the role. */}
     <div className="mentor-tab__person">
       <span className="mentor-tab__avatar" aria-hidden="true">{m.initials}</span>
       <span className="mentor-tab__who"><b>{m.name}</b><small>{m.card}</small></span>
       <button type="button" className="mentor-tab__write" aria-label={m.ask} title={m.ask} onClick={() => askComment("")}>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l1.2-4.2L16.5 4.5a2 2 0 012.8 0l.2.2a2 2 0 010 2.8L8.2 18.8z" /><path d="M14.5 6.5l3 3" /></svg>
+        <StudentPanelIcon name="write" />
       </button>
     </div>
     {onOpenPlan && <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} aria-label={m.planOpen}>
-      <svg className="mentor-tab__clip" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4.5h6V3H9zM8.5 11h7M8.5 15h5" /></svg>
+      <StudentPanelIcon name="plan" className="mentor-tab__clip" />
       <span>{m.plan}</span><b>{counts.open}</b>
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 6l6 6-6 6" /></svg>
+      <StudentPanelIcon name="go" size={16} />
     </button>}
     <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
       {filters.map(([id, label, n]) => <button key={id} type="button" className="mentor-tab__filter" aria-pressed={show === id} onClick={() => setShow(id)}>{label}<small>{n}</small></button>)}
       <button type="button" className="mentor-tab__dots" aria-expanded={more} aria-label={m.more} title={m.more} onClick={() => setMore((on) => !on)}>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="19" cy="12" r="1.7" /></svg>
+        <StudentPanelIcon name="more" size={16} />
       </button>
     </div>
     {chrome ? <div className="mentor-tab__chrome">{chrome}</div> : null}
@@ -112,14 +113,14 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
     <div className="mentor-tab__threads" onClick={onThreadClick}>{children}</div>
     <div className="mentor-tab__foot">
       <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 15l6-6 6 6" /></svg>
+        <StudentPanelIcon name="prev" />
       </button>
       <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.next} onClick={() => requestCommentStep(1)}>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+        <StudentPanelIcon name="next" />
       </button>
-      <span>{m.topics(total)}</span>
+      <span>{m.topics(visible)}</span>
       <button type="button" className="mentor-tab__ask" onClick={() => askComment("")}>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>{m.ask}
+        <StudentPanelIcon name="ask" />{m.ask}
       </button>
     </div>
   </div>;

@@ -14,7 +14,7 @@ const local = vi.hoisted(() => ({ editor: null as unknown, target: undefined as 
 vi.mock("../LocalDocument", () => ({ useLocalEditor: () => local.editor }));
 vi.mock("../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => ({ get: () => local.target }) }));
 import { onChapterMenuRequest } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
-import { barPercent, LeftPanel } from "./LeftPanel";
+import { barPercent, insertChapter, LeftPanel } from "./LeftPanel";
 import { assistHr } from "../../../../packages/app/src/host/editor/assist/messages.hr";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { layoutPrefsHr } from "./messages.hr";
@@ -79,6 +79,28 @@ const twoChapters = () => {
   root = createRoot(host);
   return host;
 };
+
+it("adds a chapter before the chosen heading, keeping old IDs and minting IDs for both new blocks", () => {
+  twoChapters();
+  const editor = local.editor as Editor;
+  const second = editor.state.doc.child(2).attrs.nodeId as string;
+  expect(insertChapter(editor, "  ", 2, second)).toBe(false);
+  expect(insertChapter(editor, "Novo", 2, "gone")).toBe(false);
+  expect(insertChapter(editor, "  Novo  ", 2, second)).toBe(true);
+  const { doc, selection } = editor.state;
+  expect(doc.child(2).textContent).toBe("Novo");
+  expect(doc.child(2).attrs.level).toBe(2);
+  expect(doc.child(3).type.name).toBe("paragraph");
+  expect(selection.$from.parent).toBe(doc.child(3));
+  expect(doc.child(4).attrs.nodeId).toBe(second);
+  const ids = [doc.child(2).attrs.nodeId, doc.child(3).attrs.nodeId, second];
+  expect(ids.every((id) => typeof id === "string" && id.length > 0)).toBe(true);
+  expect(new Set(ids).size).toBe(3);
+  expect(insertChapter(editor, "Podnaslov", 3, "end")).toBe(true);
+  expect(editor.state.doc.child(5).attrs.level).toBe(3);
+  editor.setEditable(false);
+  expect(insertChapter(editor, "Još", 2, "end")).toBe(false);
+});
 
 // ED-CIJELI §2.1 (layout B, prototype `.rbdet`): the chapter's details stand once, in a row under the chapter's own row.
 it("layout b: the chapter's details are one row right under the active chapter's row", () => {

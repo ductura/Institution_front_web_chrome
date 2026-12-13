@@ -170,6 +170,24 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
     await expect(page.getByRole("menuitem", { name: /^Komentar/ })).toBeVisible();
   });
+  test("1440: adding a chapter from the outline is one undoable edit", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page);
+    const rail = page.locator('aside[aria-label="Struktura rada"]');
+    const name = "Izmišljena analiza gradskih vrtova";
+    const heading = editor.locator("h2", { hasText: name });
+    const entry = rail.locator(".outline__link", { hasText: name });
+    await rail.getByRole("button", { name: "Dodaj poglavlje", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Dodaj poglavlje" });
+    await dialog.getByRole("textbox", { name: "Naslov" }).fill(name);
+    await dialog.getByRole("button", { name: "Dodaj", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(heading).toHaveText(name);
+    await expect(entry).toBeVisible();
+    await editor.press("Control+z");
+    await expect(heading).toHaveCount(0);
+    await expect(entry).toHaveCount(0);
+  });
   test("1440: block style is one select, as the prototype", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
@@ -374,6 +392,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(tabs).toHaveCount(5);
     const names = (await tabs.evaluateAll((all) => all.map((t) => (t.textContent ?? "").trim())));
     expect(names).toEqual(["Mentor", "Izvori", "Pregled", "Rad", "Pomoćnik"]);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("[data-mentor-tab]")).toBeVisible();
 
     // The active tab has an accent underline drawn by its pseudo-element.
     const look = await tabs.evaluateAll((all) => all.map((t) => {

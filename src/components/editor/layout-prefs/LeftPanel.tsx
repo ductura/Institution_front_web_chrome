@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Details, PanelTabs } from "@ductura/ui";
+import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
@@ -41,6 +41,51 @@ const openSection = (section: HTMLDetailsElement) => {
 const headingKey = (heading: NumberedHeading) => heading.id ?? `pos-${heading.pos}`;
 const headingLabel = (heading: NumberedHeading) => `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`;
 
+/** Re-resolve the destination at submit time. The editor's identity plugin assigns both new block IDs in this edit. */
+export function insertChapter(editor: Editor, title: string, level: 2 | 3, before: string): boolean {
+  const text = title.trim();
+  if (!text || editor.isDestroyed || !editor.isEditable || !editor.view.editable) return false;
+  const { doc } = editor.state;
+  const at = before === "end" ? doc.content.size : numberedHeadings(doc).find((h) => h.level !== 1 && h.id === before)?.pos;
+  if (at === undefined) return false;
+  return editor.chain().insertContentAt(at, [
+    { type: "heading", attrs: { level }, content: [{ type: "text", text }] },
+    { type: "paragraph" },
+  ]).setTextSelection(at + text.length + 3).run();
+}
+
+function NewChapter({ editor, headings, onClose, onAdded }: {
+  editor: Editor;
+  headings: NumberedHeading[];
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const m = leftHr.addChapter;
+  const [title, setTitle] = useState("");
+  const [level, setLevel] = useState<2 | 3>(2);
+  const [before, setBefore] = useState("end");
+  const [error, setError] = useState("");
+  const add = () => {
+    if (!title.trim()) { setError(m.required); return; }
+    if (!insertChapter(editor, title, level, before)) { setError(m.unavailable); return; }
+    onAdded();
+  };
+  return <Dialog open title={m.title} onClose={onClose} actions={<>
+    <Button tone="quiet" onClick={onClose}>{m.cancel}</Button>
+    <Button onClick={add}>{m.add}</Button>
+  </>}>
+    <div className={leftStyles.stack}>
+      <TextField label={m.name} value={title} error={error || undefined} onChange={(e) => { setTitle(e.currentTarget.value); setError(""); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
+      <Select label={m.level} value={String(level)} onChange={(e) => setLevel(e.currentTarget.value === "3" ? 3 : 2)}
+        options={[{ value: "2", label: leftHr.chapter.label }, { value: "3", label: m.subheading }]} />
+      <Select label={m.position} value={before} onChange={(e) => { setBefore(e.currentTarget.value); setError(""); }}
+        options={[{ value: "end", label: m.end }, ...headings.flatMap((heading) => heading.level !== 1 && heading.id
+          ? [{ value: heading.id, label: m.before(headingLabel(heading)) }] : [])]} />
+    </div>
+  </Dialog>;
+}
+
 /** `footer` (ED-37) stands under the sections in every layout, as the prototype's rail footer. */
 export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history" | "chapter" | "footer" | "top" | "thesis", ReactNode>> & {
   // `top` (ED-PROTOTIP-USKLADI) stands above the structure in every layout: the prototype's "Sljedeći korak".
@@ -55,6 +100,9 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
    *  heading of its own (the chapters are level 2 and the title is the assignment's, EDF-3); it goes to the top of the sheet. */
   workTitle?: string | null;
+  /** Screen-only manuscript metadata, independent of the optional institution card. */
+  workAuthor?: string | null;
+  workKind?: string;
   /** ED-37 (P2-6): what a chapter row shows after its title and words (the state dot, "za popraviti"); in every layout. */
   chapterMarks?: (headingId: string, words: number, show: { status: boolean; flags: boolean }) => ReactNode;
 };
@@ -344,6 +392,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // STUD-2 (package `.subhead`): "Sadržaj rada", then quiet icons: the search (it opens "Traži naslov"), ≡ (only the headings),
   // ⧉ (copy the contents) and fold all. Layout c (the phone's cards) keeps the search open, as it has no other way to it.
   const [findOpen, setFindOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const showFind = findOpen || searching || layout === "c";
   const foldName = allFolded ? t.expandAll : t.collapseAll;
   const workTitle = sections.workTitle?.trim() ?? "";
@@ -363,7 +412,19 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
       <CopyTocButton className="outline__mini" label={t.copyToc} title={t.copyToc} />
       {withKids.size > 0 && layout !== "c" && <Button tone="quiet" className="outline__mini" data-head-icon={allFolded ? "unfold" : "fold"}
         aria-label={foldName} title={foldName} onClick={() => foldAll(!allFolded)}><span aria-hidden="true" /></Button>}
+      {editor && !editor.isDestroyed && editor.isEditable && <Button tone="quiet" className="outline__add" aria-haspopup="dialog"
+        aria-label={leftHr.addChapter.title} title={leftHr.addChapter.title} onClick={() => setAdding(true)}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M5 12h14M12 5v14" />
+        </svg>
+      </Button>}
     </div>
+    {adding && editor && <NewChapter editor={editor} headings={data.headings} onClose={() => setAdding(false)} onAdded={() => {
+      setAdding(false);
+      setQuery("");
+      onJump();
+      requestAnimationFrame(() => { if (!editor.isDestroyed) editor.chain().focus().scrollIntoView().run(); });
+    }} />}
     {showFind && sections.railTools?.({ query, onQuery: setQuery })}
   </>;
   const goTop = () => {
@@ -427,7 +488,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
             aria-label={t.foldChapter(heading.title || messagesHr.outline.untitledHeading)} onClick={() => fold(heading)}>
             <span aria-hidden="true">▾</span>
           </Button> : anyOpen && <span className="car" aria-hidden="true" />}
-          <Button tone="quiet" className="outline__link ram" aria-current={heading === data.current ? "location" : undefined}
+          <Button tone="quiet" className="outline__link ram" title={headingLabel(heading)} aria-current={heading === data.current ? "location" : undefined}
             aria-expanded={withKids.has(heading) && !searching ? !isFolded(heading) : undefined}
             onClick={() => { if (withKids.has(heading) && !searching && isFolded(heading)) fold(heading); go(heading); }}>
             <span className="rnum">{heading.number}.</span>

@@ -53,6 +53,7 @@ import {
   Sub,
   Sup,
   Table,
+  Underline,
 } from "./extensions-v4";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
@@ -342,6 +343,7 @@ export const DocumentV4 = DocumentV2.extend({
 export const V4_EXTENSION_NAMES = [
   ...V3_EXTENSION_NAMES,
   "orderedItem",
+  "underline",
   "sup",
   "sub",
   "highlight",
@@ -377,6 +379,7 @@ export function createEditorExtensionsV4(placeholder: string = DEFAULT_PLACEHOLD
     Text,
     Bold,
     Italic,
+    Underline,
     Sup,
     Sub,
     Highlight,
