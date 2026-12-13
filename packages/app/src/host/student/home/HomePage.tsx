@@ -13,6 +13,7 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
+import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
 import { todayLine } from "./format";
 import { useStoredChoice } from "./stored";
@@ -23,30 +24,6 @@ import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../cour
 import { readHomeExtras, serverHistory } from "../courses/read";
 import { coursesWithoutTask, flatRows, ORDERS, type Extras, type Order, type RowKind } from "./model";
 
-const CLOCK_REFRESH_MS = 30_000;
-
-function useHomeClock(): number | null {
-  // Leave the date unset during server rendering and the first browser render.
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const refresh = () => setNow(Date.now());
-    const refreshVisible = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    refresh();
-    const timer = window.setInterval(refreshVisible, CLOCK_REFRESH_MS);
-    document.addEventListener("visibilitychange", refreshVisible);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("pageshow", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshVisible);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("pageshow", refresh);
-    };
-  }, []);
-  return now;
-}
 
 /** DIZ-ZADACI-SREDINA (Daniel 13. 12.): one title, today's date under it. */
 function Hero({ now }: { now: number | null }) {

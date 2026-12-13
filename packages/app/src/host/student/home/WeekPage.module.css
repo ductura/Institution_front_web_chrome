@@ -1,0 +1,34 @@
+/* FUN-MOJ-TJEDAN: the week by day. Calm rows on the shared tokens; today is told by a word and a heavier name, never a stripe. */
+.wrap { width: 100%; max-width: 1052px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
+.hero { display: grid; justify-items: start; gap: 6px; }
+.hero h1 { margin: 0; font: 450 54px/58px var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
+.lead { margin: 0; color: var(--ink-3); font-size: 15px; }
+.state { display: grid; gap: 12px; }
+.desk { display: grid; gap: 16px; min-width: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.weekTitle { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; color: var(--ink); }
+.nav { display: flex; flex-wrap: nowrap; gap: 8px; }
+.navBtn { min-block-size: 36px; padding: 0 12px; white-space: nowrap; border: 1px solid var(--line-2); border-radius: 8px; background: none; color: var(--ink-2); font: 500 13px/1.2 var(--ff-ui); cursor: pointer; }
+.navBtn:not(:disabled):hover { color: var(--ink); background: var(--hover); }
+.navBtn:disabled { opacity: 0.5; cursor: default; }
+.navBtn:focus-visible, .stepLabel input:focus-visible, .taskLink:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+/* The days are calm rows: name and date on the left, deadlines and steps on the right. Words never break in the middle. */
+.days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border-block-start: 1px solid var(--calm-line, var(--rule-2)); }
+.day { display: grid; align-content: start; gap: 6px 20px; min-width: 0; padding: 16px 4px; border-block-end: 1px solid var(--calm-line, var(--rule-2)); }
+.dayHead { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font: 500 15px/1.3 var(--ff-ui); color: var(--ink); }
+.dayDate { color: var(--ink-3); font-size: 13px; font-weight: 450; }
+.day[data-today] .dayName { font-weight: 700; }
+.todayWord { font: 600 12px/1.3 var(--ff-ui); color: var(--ink); }
+.content { display: grid; gap: 10px; min-width: 0; }
+.day[data-empty] { padding-block: 10px; }
+.none { margin: 0; color: var(--ink-3); font-size: 13px; }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.item { display: grid; gap: 2px; min-width: 0; }
+.course { color: var(--ink-3); font-size: 12px; overflow-wrap: break-word; }
+.taskLink { color: var(--ink); font: 550 14px/1.35 var(--ff-ui); overflow-wrap: break-word; }
+.meta { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--ink-2); font-size: 13px; }
+.stepLabel { display: flex; align-items: center; gap: 10px; min-block-size: 32px; font: 450 14px/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; overflow-wrap: break-word; }
+.stepLabel input { inline-size: 18px; block-size: 18px; flex: none; margin: 0; accent-color: var(--ink-2); }
+.stepLabel[data-done] span { color: var(--ink-3); text-decoration: line-through; }
+@media (min-width: 641px) { .day { grid-template-columns: 170px minmax(0, 1fr); align-items: start; } .dayHead { display: grid; gap: 2px; } }
+@media (max-width: 640px) { .hero h1 { font-size: 38px; line-height: 42px; } }
