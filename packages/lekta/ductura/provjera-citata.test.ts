@@ -139,4 +139,14 @@ describe("provjeriCitate (FPZG)", () => {
     expect(vrste("Horvat (2020, 2021) navodi isto.", H20, LIT)).toEqual([]);
     expect(vrste("Tvrdnja (Horvat, 2020, 2021).", LIT)).toEqual(["navod-bez-zapisa"]);
   });
+  it("sklonjeno prezime s lokatorom uz godinu uskladuje se s literaturom", () => {
+    expect(vrste("Prema Horvatu (2021, str. 14), ritam je promjenjiv.", LIT)).toEqual([]);
+    expect(vrste("Prema Horvatu (2021: 14), ritam je promjenjiv.", LIT)).toEqual([]);
+    expect(vrste("Prema Novaku (2021, str. 14), ritam je promjenjiv.", LIT).sort()).toEqual(["navod-bez-zapisa", "zapis-bez-navoda"]);
+  });
+  it("grupirane godine uz vise autora cuvaju sve autore", () => {
+    const HN = "Horvat, I., i Novak, P. (2020). Zajednicki izmisljeni rad. Zagreb: Izmisljena naklada.";
+    const HN21 = "Horvat, I., i Novak, P. (2021). Drugi zajednicki rad. Zagreb: Izmisljena naklada.";
+    expect(vrste("Horvat i Novak (2020, 2021) navode isto.", HN, HN21)).toEqual([]);
+  });
 });

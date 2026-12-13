@@ -77,14 +77,15 @@ function prosiriGrupe(tekst: string): string {
     });
     return promijenjeno ? `(${dijelovi.join("; ")})` : cijela;
   });
-  return uZagradi.replace(new RegExp(`(\\p{Lu}[\\p{L}'\u2019-]{2,})\\s*\\(\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)\\s*\\)`, "gu"), (_c, ime: string, godine: string) =>
+  const IME = "\\p{Lu}[\\p{L}'\u2019-]{2,}";
+  return uZagradi.replace(new RegExp(`(${IME}(?:\\s+(?:i|and|&)\\s+${IME})?)\\s*\\(\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)\\s*\\)`, "gu"), (_c, ime: string, godine: string) =>
     godine.split(",").map((y) => `${ime} (${y.trim()})`).join(", "));
 }
 
 /** Narativni navod sa sklonjenim prezimenom ("Prema Horvatu (2021)") svodi se na prezime iz literature samo uz TOCNO jedno podudaranje. */
 function uskladiPadeze(tekst: string, poznati: Set<string>): string {
   if (poznati.size === 0) return tekst;
-  const narativni = new RegExp(`(?<![\\p{L}\\p{N}])(\\p{Lu}[\\p{L}'\u2019-]{2,}(?:\\s+(?:i|and|&)\\s+\\p{Lu}[\\p{L}'\u2019-]{2,})?)(\\s*\\(${GODINA}\\))`, "gu");
+  const narativni = new RegExp(`(?<![\\p{L}\\p{N}])(\\p{Lu}[\\p{L}'\u2019-]{2,}(?:\\s+(?:i|and|&)\\s+\\p{Lu}[\\p{L}'\u2019-]{2,})?)(\\s*\\(${GODINA}(?:\\s*(?:,\\s*(?:str|p|pp|s)\\.?\\s*|:\\s*)\\d{1,4}(?:\\s*[-\u2013]\\s*\\d{1,4})?)?\\s*\\))`, "gu");
   return tekst.replace(narativni, (_c, autori: string, rep: string) =>
     autori.replace(/\p{Lu}[\p{L}'\u2019-]{2,}/gu, (rijec) => {
       if (poznati.has(normalize(rijec).trim())) return rijec;
