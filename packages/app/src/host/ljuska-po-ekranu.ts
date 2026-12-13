@@ -82,7 +82,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   n("/nastavnik/rad/[id]/reprodukcija", "N-09 Reprodukcija", "none"),
   n("/nastavnik/rad/[id]/usporedba", "N-11 Usporedba verzija", "none"),
   n("/nastavnik/rad/[id]/konzultacije", "N-12 Konzultacije", "none"),
-  n("/nastavnik/rad/[id]/pregled", "NF5-P Pregled rada", "none"),
+  n("/nastavnik/rad/[id]/pregled", "NF5-P Pregled rada", "none", false, true),
   n("/nastavnik/zadatak/[assignmentId]/produljenje", "N-13 Produljenje roka", "side", true),
   n("/nastavnik/zadatak/[assignmentId]/timovi", "Timovi na zadatku", "side"),
   n("/nastavnik/zadatak/[assignmentId]/recenzija", "Recenzija među studentima", "side"),

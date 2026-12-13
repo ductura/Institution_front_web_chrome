@@ -18,6 +18,8 @@ describe("frame per screen (prototype shell: side | none, narrow)", () => {
     expect(withoutShell("/student/radni-prostor/abc/predaja/pregled", "teacher")).toBe(false);
     expect(withoutShell("/student/moji-zadaci", "student")).toBe(false);
     expect(withoutShell("/nastavnik/rad/5", "teacher")).toBe(false);
+    // The submitted-work view is full screen as in the package: no host side rail.
+    expect(withoutShell("/nastavnik/rad/5/pregled", "teacher")).toBe(true);
     expect(withoutShell("/student/radni-prostor/abc", null)).toBe(false);
   });
 

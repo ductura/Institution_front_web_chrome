@@ -38,6 +38,8 @@ export type OkvirShellProps = {
   readonly changes?: ReactNode;
   readonly onOtherView: (id: OtherView) => void;
   readonly liveHref: string;
+  /** Where the logo and "Predani rad" lead: the list. Absent: the brand is not a link. */
+  readonly listHref?: string;
   readonly store?: Store | null;
 };
 
@@ -73,7 +75,7 @@ function Dialog({ label, title, onClose, children, foot }: { label: string; titl
  * views, reading bar, paper with cover and chapters, the rail with the receipt card, contents and read marks, and the
  * bookmark of one paragraph. The other parts of the view plug in through `slots`; what is missing is not drawn.
  */
-export default function OkvirShell({ documentId, version, chapters, state, submission, versions, slots = {}, changes, onOtherView, liveHref, store }: OkvirShellProps) {
+export default function OkvirShell({ documentId, version, chapters, state, submission, versions, slots = {}, changes, onOtherView, liveHref, listHref, store }: OkvirShellProps) {
   const storage = useMemo(() => (store === undefined ? defaultStore() : store), [store]);
   const key = readingKey(documentId, version);
   const [reading, setReading] = useState<Reading>(() => loadReading(storage, key));
@@ -94,7 +96,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   const context: SlotContext = useMemo(() => ({ documentId, version, chapters, currentParagraph: current ?? reading.at, readChapters }), [documentId, version, chapters, current, reading.at, readChapters]);
   const words = totalWords(chapters);
   const readCount = chapters.filter((c) => reading.read.includes(c.id)).length;
-  const sent: readonly SentVersion[] = versions ?? (version === null ? [] : [{ n: version, at: submission.submittedAt }]);
+  const sent: readonly SentVersion[] = versions ?? (version === null ? [] : [{ n: version, at: submission.submittedAt === null ? null : submission.submittedAt.split(" u ")[0]!.replace(/\s?\d{4}\.$/, "") }]);
   const textOf = useCallback((id: string | null): string | null => {
     if (id === null) return null;
     for (const c of chapters) { const p = c.paragraphs.find((q) => q.id === id); if (p) return p.text; }
@@ -156,11 +158,13 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
             );
           })}
         </ol>
-        <div className={styles.progress}>
-          <span role="status"><b>{t.progress(readCount, chapters.length)}</b></span>
+        <div className={styles.progress} title={t.privateNote}>
+          <div className={styles.between}>
+            <span>{t.progressLabel}</span>
+            <b role="status" aria-label={t.progress(readCount, chapters.length)}>{t.progressOf(readCount, chapters.length)}</b>
+          </div>
           <div className={styles.track} aria-hidden="true">{chapters.map((c) => <i key={c.id} data-done={reading.read.includes(c.id) || undefined} />)}</div>
         </div>
-        <p className={`${styles.note} ${styles.progress}`}>{t.privateNote}</p>
       </>
     );
   };
@@ -179,7 +183,13 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
     <div className={styles.frame}>
     <section className={styles.root} aria-label={t.region} data-okvir data-view={view}>
       <header className={styles.mast}>
-        <div className={styles.brand}><span>{t.brandLabel}</span></div>
+        <div className={styles.brand}>
+          {listHref !== undefined
+            ? <a className={styles.brandLink} href={listHref} aria-label={t.backToList} title={t.backToList}><span className={styles.brandName}>{t.brandName}</span></a>
+            : <span className={styles.brandName}>{t.brandName}</span>}
+          <i className={styles.brandSep} aria-hidden="true" />
+          <span className={styles.brandLabel}>{t.brandLabel}</span>
+        </div>
         <nav aria-label={t.mast}>
           <button type="button" className={styles.nav} aria-current={view === "work" ? "page" : undefined} onClick={() => choose("work")}><Glyph name="BookOpen" size={17} />{t.viewWork}</button>
           <button type="button" className={styles.nav} aria-current={view === "compare" ? "page" : undefined} onClick={() => choose("compare")}><Glyph name="Columns2" size={17} />{t.viewCompare}</button>
@@ -192,13 +202,14 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
       </header>
 
       <div className={styles.spread}>
-        <div className={styles.reading}>
+        <main className={styles.reading}>
           {view === "work" && (
             <div className={styles.bar}>
               <p className={styles.metabar}>
                 <Glyph name="LockKeyhole" size={16} />
                 <strong>{t.version(version)}</strong>
-                <span>{t.metaRest(words, chapters.length)}</span>
+                <span>{t.wordsOf(words)}</span>
+                <span className={styles.ext}>{t.chaptersOf(chapters.length)}</span>
               </p>
               <div className={styles.barRow}>
                 <button type="button" className={`${styles.iconBtn} ${styles.markBtn}`} data-act="bookmark" aria-label={t.bookmark} title={t.bookmark}
@@ -215,11 +226,11 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
             {view === "compare" && slots.compare?.(context)}
             {view === "receipt" && (slots.receipt ? slots.receipt(context) : <Receipt submission={submission} version={version} sent={sent} onVersion={(n) => (n === version ? undefined : choose("compare"))} onDeclaration={() => other("izjava")} />)}
           </div>
-        </div>
+        </main>
         <aside className={styles.rail} data-shown={sheet || undefined} aria-label={t.railLabel}>
           <div className={styles.sheetHead}><b>{t.sheetHead}</b><button type="button" className={styles.iconBtn} aria-label={t.sheetClose} onClick={() => setSheet(false)}><Glyph name="X" /></button></div>
           <div className={styles.wide}>
-            {slots.railCard ? slots.railCard(context) : <div className={styles.proof} aria-label={t.proofTitle}>
+            <div className={styles.proof} aria-label={t.proofTitle}>
               <div className={styles.between}>
                 <h2>{t.proofTitle}</h2>
                 <span className={styles.status}><Glyph name="CircleCheck" size={15} />{submission.late ? t.statusLate : t.statusSubmitted}</span>
@@ -234,8 +245,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
                   ))}
                 </div>
               )}
-            </div>}
-            {changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
+            </div>
           </div>
           <div className={styles.sideTabs} role="tablist">
             {railTabs.map((r) => <button key={r.id} type="button" role="tab" aria-selected={rail === r.id} onClick={() => setRail(r.id)}>{r.label}</button>)}
@@ -276,6 +286,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
             <button type="button" className={styles.navrow} onClick={() => choose("receipt")}><Glyph name="FileCheck2" /><span><b>{t.viewReceipt}</b><small>{t.menuReceiptNote}</small></span></button>
             {slots.review?.preview && <button type="button" className={styles.navrow} onClick={() => setLayer("preview")}><Glyph name="Eye" /><span><b>{t.preview}</b><small>{t.menuPreviewNote}</small></span></button>}
             <button type="button" className={styles.navrow} onClick={() => other("izvoz")}><Glyph name="Download" /><span><b>{t.download}</b><small>{t.menuExportNote}</small></span></button>
+            {changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
             <p className={styles.fine}>{t.menuOther}</p>
             {OTHERS.map((m) => <button key={m.id} type="button" className={styles.navrow} onClick={() => other(m.id)}><Glyph name={m.icon} /><span><b>{m.label}</b></span></button>)}
             <a className={styles.navrow} href={liveHref}><Glyph name="Maximize" /><span><b>{t.moreLive}</b><small>{t.menuLiveNote}</small></span></a>
@@ -356,9 +367,7 @@ function Paper({ chapters, state, submission, reading, flash, slots, context, on
               })}
               <div className={styles.end}>
                 <button type="button" className={styles.endmark} aria-pressed={done} onClick={() => onRead(c.id)}><Glyph name={done ? "CircleCheck" : "Circle"} size={19} />{done ? t.endMarkedRead : t.endMarkRead}</button>
-                {c.index + 1 < chapters.length
-                  ? <button type="button" className={styles.quiet} onClick={() => onNext(c.index)}>{t.endNext}<Glyph name="ArrowRight" size={16} /></button>
-                  : slots.review && <span className={styles.reviewSlot}><ReviewButton done={false} onClick={onReview} /></span>}
+                {c.index + 1 === chapters.length && slots.review && <button type="button" className={styles.endmark} onClick={onReview}><Glyph name="Feather" size={19} />{t.review}</button>}
               </div>
             </section>
           );

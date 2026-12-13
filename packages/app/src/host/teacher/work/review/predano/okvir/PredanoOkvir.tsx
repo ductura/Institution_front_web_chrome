@@ -5,7 +5,9 @@ import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "r
 import type { ListOutcome } from "@/client/comments";
 import type { SessionMark } from "@/client/session-marks";
 import { useLiveView } from "@/components/teacher/LiveText";
+import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { outlineOf } from "../../../../n06/outline-model";
+import { loadVersions, submittedVersions, type N11Port } from "../../../../n11/model";
 import { textBlocksOfDocument } from "../../../../provenance/marked-text";
 import { Margina, MarginParagraph, type MarginBlock, type MarginComment } from "../margina";
 import { chaptersOf, type Chapter } from "./model";
@@ -41,9 +43,13 @@ export function marginComments(read: ListOutcome | null, version: number): reado
  * server sends the submitted bytes, never a later draft), cuts it into chapters and hands it to the shell. The margin
  * (P1) wraps the reading column; its writing is not wired (no server route yet), so it only reads.
  */
-export default function PredanoOkvir({ documentId, session, version, submission, versions, slots, changes, onOtherView, liveHref, readComments }: {
+export default function PredanoOkvir({ documentId, session, version, submission, versions: given, port, slots, changes, onOtherView, liveHref, listHref, readComments }: {
   documentId: string; session: SessionMark | null; version: number | null; submission: Submission; versions?: readonly SentVersion[];
+  /** The N-11 port: with it the card in the right column lists the versions that were really sent. */
+  port?: N11Port;
   slots?: OkvirSlots; changes?: ReactNode; onOtherView: (id: OtherView) => void; liveHref: string;
+  /** Where the logo and "Predani rad" at the top left lead (the list of courses). */
+  listHref?: string;
   /** The conversation threads of the work (the review's own read); absent: the margin shows no comments. */
   readComments?: (documentId: string) => Promise<ListOutcome>;
 }) {
@@ -84,6 +90,19 @@ export default function PredanoOkvir({ documentId, session, version, submission,
     if (readComments) void readComments(documentId).then((next) => { if (live) setRead(next); });
     return () => { live = false; };
   }, [readComments, documentId]);
+  const [loaded, setLoaded] = useState<readonly SentVersion[] | undefined>(undefined);
+  useEffect(() => {
+    if (!port) return;
+    let live = true;
+    void loadVersions(port, documentId).then((next) => {
+      if (!live || next.kind !== "ready") return;
+      // Oldest first, the last three as in the package; the short date has no year.
+      const rows = [...submittedVersions(next.versions)].reverse().slice(-3);
+      setLoaded(rows.map((v) => ({ n: v.revision, at: formatDateTimeHr(v.savedMinute).split(" u ")[0]!.replace(/\s?\d{4}\.$/, "") })));
+    });
+    return () => { live = false; };
+  }, [port, documentId]);
+  const versions = given ?? loaded;
   const blocks = useMemo(() => marginBlocks(chapters), [chapters]);
   const comments = useMemo(() => marginComments(read, version ?? 0), [read, version]);
   const merged: OkvirSlots = useMemo(() => ({
@@ -98,5 +117,5 @@ export default function PredanoOkvir({ documentId, session, version, submission,
   }), [blocks, comments, version, slots, submission.student, submission.title]);
   const unavailable = view.connection === "signedOut" || view.connection === "notFound";
   const state = view.document !== null ? "ready" : view.empty ? "none" : unavailable ? "unavailable" : "loading";
-  return <OkvirShell {...{ documentId, version, chapters, state, submission, versions, slots: merged, changes, onOtherView, liveHref }} />;
+  return <OkvirShell {...{ documentId, version, chapters, state, submission, versions, slots: merged, changes, onOtherView, liveHref, listHref }} />;
 }

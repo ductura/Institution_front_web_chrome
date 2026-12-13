@@ -39,16 +39,25 @@ describe("OkvirShell", () => {
     mount();
     expect(host.textContent).toContain(t.viewWork);
     expect(host.textContent).toContain(t.version(3));
-    expect(host.textContent).toContain(t.metaRest(6, 2));
+    expect(host.textContent).toContain(t.wordsOf(6));
+    expect(host.textContent).toContain(t.chaptersOf(2));
     expect(host.querySelector("h1")?.textContent).toBe("Lokalni mediji");
     expect(host.textContent).toContain("Drugi odlomak rada.");
   });
 
+  it("the logo and Predani rad lead back to the list and are not drawn as a link without one", () => {
+    mount({ listHref: "/nastavnik/moji-kolegiji" });
+    expect(host.querySelector(`a[href="/nastavnik/moji-kolegiji"]`)?.getAttribute("aria-label")).toBe(t.backToList);
+    expect(host.textContent).toContain(t.brandName);
+    mount();
+    expect(host.querySelector(`a[href="/nastavnik/moji-kolegiji"]`)).toBeNull();
+  });
+
   it("marks a chapter read, shows progress and keeps it in the teacher's own store", () => {
     const { m } = mount();
-    expect(host.textContent).toContain(t.progress(0, 2));
+    expect(host.textContent).toContain(t.progressOf(0, 2));
     act(() => button(`${t.markRead}: Prvo poglavlje`).click());
-    expect(host.textContent).toContain(t.progress(1, 2));
+    expect(host.textContent).toContain(t.progressOf(1, 2));
     expect(JSON.parse(m.data.get(readingKey("rad-a", 3))!).read).toEqual(["h1"]);
   });
 
