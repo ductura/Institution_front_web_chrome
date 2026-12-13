@@ -105,4 +105,16 @@ describe("provjeriCitate (FPZG)", () => {
     const o = [{ index: 1, text: "Horvat (2021, str. 14) tvrdi: „Ritam pisanja je promjenjiv i ovisi o temi“." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
     expect(provjeriCitate(redom(o))!.brojevi.doslovniCitatBezStranice).toBe(0);
   });
+
+  const LIT = "Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.";
+  it("lokator drugog navoda ne sakriva doslovni citat bez stranice (isto pojavljivanje teksta)", () => {
+    const o = [{ index: 1, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ Horvat (2021). Drugdje Horvat (2021, str. 14) potvrđuje tvrdnju." }, ...lit(LIT)];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.brojevi.doslovniCitatBezStranice).toBe(1);
+  });
+
+  it("narativni lokator s dva autora prepoznaje stranicu", () => {
+    const o = [{ index: 1, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ Horvat i Novak (2021, str. 14)." }, ...lit("Horvat, I. i Novak, M. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    expect(provjeriCitate(redom(o))!.brojevi.doslovniCitatBezStranice).toBe(0);
+  });
 });

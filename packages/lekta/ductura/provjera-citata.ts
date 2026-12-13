@@ -39,14 +39,17 @@ const PRAVILA: Record<string, CitationSyncRules> = {
 // "Horvat (2021)", pa se lokator uklanja iz kopije teksta koja ide motoru (izvorni tekst se ne mijenja).
 const NARATIVNI_LOKATOR = /(\(\s*(?:18|19|20)\d{2}[a-z]?)\s*(?:,\s*(?:str|p|pp|s)\.?\s*|:\s*)\d{1,4}(?:\s*[-\u2013]\s*\d{1,4})?\s*\)/g;
 
-function imaNarativniLokator(izvor: string | undefined, rawText: string): boolean {
-  if (!izvor) return false;
+/** Uklanja lokator iz kopije za motor i pamti polozaje (u tekstu bez lokatora) zatvorenih zagrada navoda koji ga je imao. */
+function bezLokatora(izvor: string): { tekst: string; zatvorene: number[] } {
+  const zatvorene: number[] = [];
+  let tekst = "";
+  let kraj = 0;
   for (const m of izvor.matchAll(NARATIVNI_LOKATOR)) {
-    const pocetak = izvor.slice(0, m.index).search(/\S+\s*$/);
-    const cijeli = izvor.slice(pocetak < 0 ? m.index : pocetak, m.index! + m[0].length);
-    if (cijeli.replace(NARATIVNI_LOKATOR, "$1)").trim() === rawText.trim()) return true;
+    tekst += izvor.slice(kraj, m.index) + m[1] + ")";
+    zatvorene.push(tekst.length - 1);
+    kraj = m.index! + m[0].length;
   }
-  return false;
+  return { tekst: tekst + izvor.slice(kraj), zatvorene };
 }
 
 export function profilProvjereCitata(profil: string): CitationSyncRules | null {
@@ -59,7 +62,8 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
   if (!pravila) return null;
   // Motori rade nad uzastopnim indeksima 1..n (po redu ulaza); nalazi se na kraju vracaju na dobivene indekse.
   const izvorniIndeks = odlomci.map((o) => o.index);
-  const uMotor = odlomci.map((o, i) => ({ ...o, index: i + 1, text: o.text.replace(NARATIVNI_LOKATOR, "$1)") }));
+  const bez = odlomci.map((o) => bezLokatora(o.text));
+  const uMotor = odlomci.map((o, i) => ({ ...o, index: i + 1, text: bez[i].tekst }));
   const natrag = (i: number) => izvorniIndeks[i - 1] ?? i;
   const struktura = analyzeBibliographyStructure(uMotor, jezik);
   const imaLiteraturu = struktura.startParagraphIndex !== null;
@@ -100,7 +104,9 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
   for (const p of sync.pageIssues) {
     if (dvotocka.test(p.rawText)) continue;
     // Narativni citat s lokatorom izvan godine ima stranicu (lokator je uklonjen samo u kopiji za motor).
-    if (imaNarativniLokator(odlomci[p.paragraphIndex - 1]?.text, p.rawText)) continue;
+    // Lokator se veze uz konkretno pojavljivanje (polozaj navoda), ne uz isti tekst drugdje u odlomku.
+    const navod = sync.citations.find((c) => c.id === p.citationId);
+    if (navod && bez[p.paragraphIndex - 1]?.zatvorene.some((q) => q >= navod.start && q < navod.start + navod.rawText.length)) continue;
     nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: natrag(p.paragraphIndex), tekst: p.rawText, poruka: p.reason });
   }
   nalazi.sort((a, b) => a.odlomak - b.odlomak || a.vrsta.localeCompare(b.vrsta));
