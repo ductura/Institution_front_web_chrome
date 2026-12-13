@@ -275,7 +275,7 @@ export const privacyPage: InfoPageContent = {
       id: "tko-vidi",
       title: "Tko vidi vaš rad",
       blocks: [
-        { kind: "p", text: [{ b: "Vidite što i nastavnik." }, " Prije predaje rad vidite točno onako kako će ga on vidjeti. Svako njegovo otvaranje se zapisuje, a zapis vidite i vi."] },
+        { kind: "p", text: [{ b: "Vidite što i nastavnik." }, " Rad i njegovu reprodukciju vidite kao i nastavnik, a svako otvaranje rada upisuje se u dnevnik pristupa koji vidite. Privatne bilješke nastavnika nisu dio tog prikaza."] },
         { kind: "p", text: "Nastavnik zadatka, mentor i administrator ustanove vide samo ono što im odnos prema radu dopušta." },
         { kind: "p", text: "Ductura prikazuje što je opaženo u uređivaču i ne računa nikakve mjere o studentu. Zaključak donosi čovjek." },
       ],
