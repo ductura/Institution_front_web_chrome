@@ -2,7 +2,8 @@
 // in the storage of Ductura's own origin (the pane is served from it), keyed by the document's address; never
 // written into the document, so a copy of the file sent to someone else carries no token. Only the address,
 // the token and identifiers, and what was sent (time, kind and length): never the text. A document that was
-// never saved has no address and keeps its link only while the pane is open. Storage may be blocked or full:
+// never saved has no address and keeps its link only while the pane is open. A sign-out of Ductura in the same
+// storage removes it (src/client/device-forget.ts: it is no display setting). Storage may be blocked or full:
 // every access is guarded and the pane then works without it.
 
 export type StoredLink = {
