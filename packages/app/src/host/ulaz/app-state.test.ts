@@ -31,4 +31,15 @@ describe("OPER-PREKIDAC: the entry screen reads the switch (platform.app-state.g
     expect(await readAppState(transport(() => json({ state: "paused", message: null, changedAt: null })).options)).toEqual({ kind: "running" });
     expect(await readAppState(transport(() => Promise.reject(new TypeError("offline"))).options)).toEqual({ kind: "running" });
   });
+
+  it("lets the user in when the server does not answer in time", async () => {
+    const started = Date.now();
+    expect(await readAppState(transport(() => new Promise<Response>(() => {})).options, 30)).toEqual({ kind: "running" });
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it("still waits for an answer that comes within the time", async () => {
+    const slow = () => new Promise<Response>((done) => setTimeout(() => done(answerOf("platform.app-state.get", "stopped-with-message")), 20));
+    expect(await readAppState(transport(slow).options, 1000)).toMatchObject({ kind: "stopped" });
+  });
 });
