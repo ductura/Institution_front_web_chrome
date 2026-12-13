@@ -218,12 +218,20 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await openEditor(page, 1912);
 
   const surface = page.locator("[data-student-tools]");
-  // ED-TRAKA-GORE (Daniel 12. 12.): one calm top bar replaces the glass second strip (ED-DIZ 9. 12.): the student's
-  // tools sit inside the one header, square, on one row, between the title and Fokus / Predaja rada.
+  // STUD-0 (Daniel 13. 12., the student package; replaces ED-TRAKA-GORE's tools in the header): the one calm top bar
+  // keeps the mark, the title, Fokus and Predaja rada; the student's tools are one square row of their own above the
+  // sheet, between the side columns, under the bar.
   const bar = page.locator("header[data-one-bar]");
   await expect(bar).toHaveCount(1);
-  await expect(bar.locator("[data-student-tools]")).toHaveCount(1);
+  await expect(bar.locator("[data-student-tools]")).toHaveCount(0);
+  await expect(page.locator("[data-above-sheet] [data-student-tools]")).toHaveCount(1);
   await expect(bar).toHaveCSS("border-radius", "0px");
+  await expect(page.locator("[data-above-sheet]")).toHaveCSS("border-radius", "0px");
+  const barBox = (await bar.boundingBox())!;
+  const rowBox = (await page.locator("[data-above-sheet]").boundingBox())!;
+  const sheetBox = (await page.locator("main .sheet").first().boundingBox())!;
+  expect(rowBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
   const core = surface.getByRole("toolbar");
   expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action")).filter((id) => id !== "more")))
     .toEqual(["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "quote"]);

@@ -1,3 +1,5 @@
+import { ThemeSwitch } from "@ductura/ui";
+
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
 
 import { EDGE_DOWNLOADS_LINK, EDGE_HOME_LINK, EDGE_LINK } from "./edge";
@@ -30,6 +32,8 @@ export function SiteHeader() {
         <a className={styles.section} {...EDGE_DOWNLOADS_LINK}>
           {t.app}
         </a>
+        {/* TEMA-1: the frame's look on every page, here only the moon and the sun beside the sign-in. */}
+        <ThemeSwitch compact />
         <a className={styles.signIn} {...EDGE_LINK}>
           {t.signIn}
         </a>
