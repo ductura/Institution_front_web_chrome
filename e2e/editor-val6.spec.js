@@ -84,7 +84,9 @@ if (process.env.DUCTURA_STOG === '1') {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
         const pinnedPanel = page.getByRole('complementary', { name: PANEL, exact: true });
-        await expect(button(page, RAIL)).toHaveAttribute('aria-expanded', 'false');
+        // STUD-3: the rail stands pinned down to 1090 px (BREAKPOINTS.rail, as in the package), a drawer below it.
+        const railPinned = width > 1090;
+        await expect(button(page, RAIL)).toHaveAttribute('aria-expanded', railPinned ? 'true' : 'false');
         await expect(dialog(page, RAIL)).toBeHidden();
         if (width === 1250) {
           await expect(pinnedPanel).toHaveCSS('width', '340px');
@@ -95,14 +97,16 @@ if (process.env.DUCTURA_STOG === '1') {
         }
         await axe(page);
 
-        const rail = await openDrawer(page, RAIL);
-        await expect(rail).toHaveCSS('position', 'fixed');
-        await expect(rail).toHaveCSS('width', '320px');
-        await expect(rail.getByText(width === 640 ? 'Dvije razine' : 'Popis', { exact: true })).toBeVisible();
-        await axe(page);
-        await page.keyboard.press('Escape');
-        await expect(rail).toBeHidden();
-        await expect(button(page, RAIL)).toBeFocused();
+        if (!railPinned) {
+          const rail = await openDrawer(page, RAIL);
+          await expect(rail).toHaveCSS('position', 'fixed');
+          await expect(rail).toHaveCSS('width', '320px');
+          await expect(rail.getByText(width === 640 ? 'Dvije razine' : 'Popis', { exact: true })).toBeVisible();
+          await axe(page);
+          await page.keyboard.press('Escape');
+          await expect(rail).toBeHidden();
+          await expect(button(page, RAIL)).toBeFocused();
+        }
 
         if (width <= 1050) {
           const panel = await openDrawer(page, PANEL);

@@ -7,6 +7,7 @@ import { keyboardInset, MOBILE_MORE, QUICK_TOOLS, quickBarVisible } from "./quic
 import { canStep, loadZoom, saveZoom, snapZoom, stepZoom, TEXT_ZOOMS, zoomToast, ZOOM_KEY } from "./text-size";
 import { displayShortcut, showDelay, TOOL_DESCRIPTIONS, tipPlace, toolTip } from "./tool-tip";
 import { keyAction } from "./toolbar-keys";
+import { ALWAYS_MORE_ACTIONS, ALWAYS_MORE_ROW } from "./ToolbarBehaviour";
 import { toolbarGroups, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 import { arrangeToolbar, arrangedIds, customisableIds, loadPrefs, moveTool, PREFS_KEY, resetPrefs, sanitizePrefs, savePrefs, setLook, toggleTool } from "./toolbar-prefs";
 
@@ -62,6 +63,19 @@ describe("toolbar preferences (S.tb)", () => {
     expect(loadPrefs(storage)).toEqual({ look: "both", off: ["quote"], order: ["bold"] });
     expect(() => savePrefs(resetPrefs(), { setItem: () => { throw new Error("quota"); } })).not.toThrow();
     expect(loadPrefs({ getItem: () => { throw new Error("blocked"); } })).toEqual(resetPrefs());
+  });
+});
+
+describe("tools that always sit in Više in the one bar (STUD-3, foldAlways)", () => {
+  it("names Komentar, Pronađi, the counters and the marker, and leaves the package tools on the bar", () => {
+    for (const key of ["row:comment", "row:find", "row:counter:words", "row:counter:pages"]) expect(ALWAYS_MORE_ROW(key)).toBe(true);
+    for (const key of ["row:cite", "row:insert", "row:focus", "row:marks", "bold", "undo"]) expect(ALWAYS_MORE_ROW(key)).toBe(false);
+    expect(ALWAYS_MORE_ACTIONS).toEqual(["marker"]);
+  });
+  it("moves a forced action to Više without touching the others", () => {
+    const out = arrangeToolbar(groups, { look: "icons", off: [], order: [] }, ["bold"]);
+    expect(out.more.map((a) => a.id)).toEqual(["bold"]);
+    expect(out.groups.flatMap((g) => g.actions.map((a) => a.id))).toContain("italic");
   });
 });
 

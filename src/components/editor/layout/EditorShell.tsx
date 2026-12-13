@@ -3,7 +3,7 @@
 import { Drawer } from "@ductura/ui";
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
-import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
+import { BREAKPOINTS, PANEL_WIDTHS, RAIL_WIDTHS, loadSettings, sheetFit, type LayoutSettings, DEFAULT_SETTINGS } from "./layout-settings";
 import styles from "./Layout.module.css";
 
 const wideOnServer = () => false;
@@ -43,6 +43,23 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
   header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
 }) {
+  const stage = useRef<HTMLElement>(null);
+  // STUD-3: the sheet keeps its true width (794 px) when the stage has room; a narrower stage draws it scaled down to fit,
+  // like "page width" in Word. Only the view changes, not the document. A phone reflows the text instead.
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const style = getComputedStyle(el);
+      const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const fit = window.innerWidth <= BREAKPOINTS.phone ? 1 : sheetFit(inner);
+      el.style.setProperty("--sheet-fit", String(fit));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => { observer.disconnect(); el.style.removeProperty("--sheet-fit"); };
+  }, []);
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).
   return <div className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
@@ -52,7 +69,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}
     <div className={styles.body}>
       {rail}
-      <main id="sadrzaj" tabIndex={-1} className={styles.stage}>{children}</main>
+      <main id="sadrzaj" ref={stage} tabIndex={-1} className={styles.stage}>{children}</main>
       {panel}
     </div>
     <div className={styles.status}>{status}</div>
@@ -62,7 +79,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
 
 /**
  * Header, tools, rail, sheet area, panel and status bar in the prototype's
- * measures (E§1). Rail and panel become drawers at 1410 and 1160 px; Esc and
+ * measures (E§1). Rail and panel become drawers at 1090 and 1160 px; Esc and
  * the scrim close them. Widths come from the writer's local choice.
  */
 export default function EditorShell({ header, tools = null, rail = null, panel = null, status, children, railLabel, panelLabel, closeLabel }: EditorShellProps) {
