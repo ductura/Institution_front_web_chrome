@@ -177,6 +177,8 @@ export const workFrameMessages = {
   zoomIn: "Povećaj",
   moreTools: "Više mogućnosti",
   moreAbout: "Više o studentu",
+  hint: "Prikaz mentora, označi tekst za komentar.",
+  hintClose: "Zatvori savjet",
   brand: "Ductura",
   saved: "Spremljeno na poslužitelju",
   unplacedLine: (n: number) => `Komentari izvan poglavlja: ${n}`,

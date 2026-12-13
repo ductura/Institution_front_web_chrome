@@ -28,7 +28,7 @@ import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import { textBlocksOfDocument } from "../provenance/marked-text";
 import { wordsOf } from "../n06/facts-model";
-import { chaptersOf, outlineOf } from "../n06/outline-model";
+import { chapterTitleOf, chaptersOf, outlineOf } from "../n06/outline-model";
 import type { ThreadFilter, ThreadStats } from "../n06/MentorFrame";
 import { proposalsPort } from "../proposals/port";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -281,6 +281,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
         </ul>}
         chapters={chapterList} threads={stopped ? null : threadStats}
         comments={stopped ? null : <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed} filter={filter} bare
+          chapterOf={(nodeId) => chapterTitleOf(view.document, outline, nodeId)}
           nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
           draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
           textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}

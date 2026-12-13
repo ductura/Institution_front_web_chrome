@@ -50,6 +50,13 @@ export function chaptersOf(document: unknown, outline: readonly OutlineEntry[], 
   return { chapters, unplaced };
 }
 
+/** NAST-1: the text of the heading a block lies under (the card header shows it); null when the block is before the first heading or unknown. */
+export function chapterTitleOf(document: unknown, outline: readonly OutlineEntry[], blockId: string | null): string | null {
+  if (blockId === null) return null;
+  const owner = chaptersOf(document, outline, [blockId]).chapters.find((c) => c.count !== null);
+  return owner?.text ?? null;
+}
+
 /** The headings of a document, outermost first in reading order; empty headings are left out. */
 export function outlineOf(document: unknown): readonly OutlineEntry[] {
   if (!isRecord(document) || !Array.isArray(document.nodes)) return [];

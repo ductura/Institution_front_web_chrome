@@ -20,7 +20,7 @@ import prototype from "../../editor/shell/Prototip.module.css";
 import "../../editor/shell/prototype-look.css";
 import { Mark } from "../../public/landing/Mark";
 import {
-  IconBook, IconCheck, IconChevronRight, IconChevronsUpDown, IconClipboard, IconCloud, IconComment, IconCompare, IconDoc, IconDown, IconFullscreen, IconHelp, IconMinus, IconMore, IconNote, IconPlus, IconRules,
+  IconClose, IconInfo, IconBook, IconCheck, IconChevronRight, IconChevronsUpDown, IconClipboard, IconCloud, IconComment, IconCompare, IconDoc, IconDown, IconFullscreen, IconHelp, IconMinus, IconMore, IconNote, IconPlus, IconRules,
   IconBars, IconPlay, IconSearch, IconSidebarLeft, IconSidebarRight, IconSpeaker, IconUp, IconVersions, IconView,
 } from "./mentor-icons";
 import type { Link } from "./model";
@@ -55,6 +55,7 @@ type Tab = "comments" | "sources" | "work";
 type Note = "notes" | "instructions" | "rules" | "student" | "display" | "search";
 type Item = { link: Link; href: string };
 
+const HINT_KEY = "ductura.mentor-hint";
 const ZOOMS = [80, 90, 100, 110, 125, 150] as const;
 /** The next zoom value of the ladder up or down from `from`. */
 /** The student package's drawer widths: the outline moves into a drawer at 1200 px and the panel at 920 px. */
@@ -197,6 +198,14 @@ export default function MentorFrame({
   const paper = useRef<HTMLDivElement>(null);
   const comment = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<"card" | "tools" | null>(null);
+  // The floating hint over the paper: shown once per browser session, until it is closed.
+  const [hint, setHint] = useState(() => {
+    try { return window.sessionStorage.getItem(HINT_KEY) === null; } catch { return true; }
+  });
+  const closeHint = () => {
+    setHint(false);
+    try { window.sessionStorage.setItem(HINT_KEY, "1"); } catch { /* the hint then returns next time; harmless */ }
+  };
   useEffect(() => {
     if (menu === null) return;
     const away = (event: PointerEvent) => {
@@ -435,6 +444,12 @@ export default function MentorFrame({
             {sheet}
             <MarkNumbers paper={paper} cards={comment} />
           </div>
+          {hint && (
+            <div className={styles.hintHost}>
+              <p className={styles.hint} role="status"><IconInfo />{text.hint}
+                <button type="button" aria-label={text.hintClose} onClick={closeHint}><IconClose /></button></p>
+            </div>
+          )}
         </div>
         <nav className={styles.bottomNav} aria-label={text.bottomNav}>
           <button type="button" onClick={() => { setSide(true); openDrawer(text.outline); }}><IconSidebarLeft />{text.navContents}</button>

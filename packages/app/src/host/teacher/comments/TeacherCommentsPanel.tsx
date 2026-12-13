@@ -34,7 +34,9 @@ const COMMENT_LIMIT = 2000;
 const c = messagesHr.comments;
 const tt = messagesHr.teacherComments;
 
-function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate, picked, onPick }: {
+function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate, picked, onPick, chapter = null }: {
+  /** The chapter the comment lies under, for the card header. */
+  chapter?: string | null;
   /** The thread the teacher chose (card focus or quote); `onPick` chooses this one. */
   picked: string | null; onPick: (id: string) => void;
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
@@ -70,7 +72,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
   const resolved = thread.state === "resolved";
   return (
     <TeacherCommentCard
-      label={c.number.replace("{n}", String(thread.number))} number={thread.number} kind={thread.kind}
+      label={c.number.replace("{n}", String(thread.number))} number={thread.number} kind={thread.kind} chapter={chapter}
       selected={selectedHere} resolved={resolved} onSelect={() => onPick(thread.id)}
       quote={thread.anchor?.quote ?? null} onQuote={range ? () => onShow(range) : null} quoteLabel={c.showInText}
       readOnly={readOnly} replying={replying} busy={busy}
@@ -265,10 +267,12 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, filter = "all", bare = false, onReload, onDraftDone, onShow,
+  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, filter = "all", bare = false, chapterOf, onReload, onDraftDone, onShow,
 }: {
   /** NAST-1: the panel inside the mentor frame has no title, no note, no hint and no "Uz tekst" switch of its own (the frame has the filters). */
   bare?: boolean;
+  /** NAST-1: the title of the chapter a block lies under; the card header shows it after the kind. Absent: no chapter. */
+  chapterOf?: (nodeId: string | null) => string | null;
   /** NAST-1: the list shows the open threads, the resolved ones or all (the package's filters); all when absent. */
   filter?: "all" | "open" | "resolved";
   documentId: string;
@@ -322,7 +326,7 @@ export default function TeacherCommentsPanel({
     {listed.map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
         onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate}
-        picked={picked} onPick={setPicked} />
+        picked={picked} onPick={setPicked} chapter={chapterOf?.(p.thread.anchor?.nodeId ?? null) ?? null} />
     ))}
     {root && listed.length < kept.length && (
       <p className={styles.muted}>{t.along.rest.replace("{n}", String(kept.length - listed.length))}</p>

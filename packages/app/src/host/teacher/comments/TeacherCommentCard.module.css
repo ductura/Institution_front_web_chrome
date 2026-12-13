@@ -9,7 +9,7 @@
 .card[data-kind="sugg"] .kind { color: #3d62a8; }
 .card[data-kind="must"] .kind { color: #a5412f; }
 .card[data-kind="praise"] .kind { color: #3f7a4f; }
-.chapter { color: var(--ink-2); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter { margin-inline-start: 4px; color: var(--ink-2); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .flag { margin-inline-start: auto; flex: none; display: inline-flex; color: var(--ink-2); }
 .quote { margin: 0; padding: 0; border: 0; background: transparent; text-align: start; font: italic 400 15px/1.4 var(--ff-serif, Georgia, serif); color: var(--ink-2); overflow-wrap: anywhere; }
 .quoteButton { cursor: pointer; }

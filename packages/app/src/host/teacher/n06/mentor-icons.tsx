@@ -8,6 +8,8 @@ function Icon({ children, ...rest }: { children: ReactNode } & Omit<SVGProps<SVG
   );
 }
 
+export const IconClose = () => <Icon><path d="M4 4l8 8M12 4l-8 8" /></Icon>;
+export const IconInfo = () => <Icon><circle cx="8" cy="8" r="5.5" /><path d="M8 7.5v3.2M8 5.3v.1" /></Icon>;
 export const IconSidebarLeft = () => <Icon><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M6 3v10" /></Icon>;
 export const IconSidebarRight = () => <Icon><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="M10 3v10" /></Icon>;
 export const IconSpeaker = () => <Icon><path d="M3 6.5h2l3-2.5v8L5 9.5H3z" /><path d="M10.5 6a2.8 2.8 0 0 1 0 4M12 4.5a5 5 0 0 1 0 7" /></Icon>;
