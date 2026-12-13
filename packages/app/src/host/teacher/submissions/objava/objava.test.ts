@@ -27,8 +27,12 @@ describe("publishPrepared", () => {
     expect((await publishPrepared(callOf((ids) => answer([...ids].reverse())), "a1", ["w1", "w2"])).kind).toBe("nepoznato");
     expect((await publishPrepared(callOf(() => ok({ publications: [{ documentId: "w1", created: true, publication: { publishedAt: "x" } }] })), "a1", ["w1"])).kind).toBe("nepoznato");
   });
-  it("no rubric, bad input and refusals are told apart; a foreign assignment reads as not found", async () => {
-    expect((await publishPrepared(callOf(answer, 0), "a1", ["w1"])).kind).toBe("no-rubric");
+  it("the default rubric (version 0) is published against, not refused", async () => {
+    const call = callOf(answer, 0);
+    expect((await publishPrepared(call, "a1", ["w1"])).kind).toBe("odgovor");
+    expect(call.mock.calls[1]![1]).toMatchObject({ body: { rubricVersion: 0, works: [{ documentId: "w1", feedback: null }] } });
+  });
+  it("bad input and refusals are told apart; a foreign assignment reads as not found", async () => {
     expect((await publishPrepared(callOf(answer), "a1", [])).kind).toBe("greska");
     expect((await publishPrepared(callOf(answer), "a1", ["w1", "w1"])).kind).toBe("greska");
     expect((await publishPrepared(callOf(answer), "a1", Array.from({ length: OBJAVA_MAX + 1 }, (_, i) => `w${i}`))).kind).toBe("greska");
@@ -61,7 +65,6 @@ describe("model", () => {
   });
   it("failure texts exist for every outcome and name no grade or ranking", () => {
     expect(failureText({ kind: "nepoznato" })).toContain("možda nije provedena");
-    expect(failureText({ kind: "no-rubric" })).toBe(objavaMessages.noRubric);
     expect(JSON.stringify(objavaMessages)).not.toMatch(/ocjen|poredak|sumnji|bod/i);
   });
 });

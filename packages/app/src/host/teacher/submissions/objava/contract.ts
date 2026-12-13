@@ -11,7 +11,6 @@ export type ObjavaCall = (
 
 export type ObjavaOutcome =
   | { readonly kind: "odgovor"; readonly published: ReadonlyMap<string, string> }
-  | { readonly kind: "no-rubric" }
   | { readonly kind: "session-expired" }
   | { readonly kind: "greska"; readonly code: "not_found" | "invalid" | "conflict" }
   | { readonly kind: "nepoznato" };
@@ -37,7 +36,6 @@ export async function publishPrepared(call: ObjavaCall, assignmentId: string, do
     if (!rubric.ok) return refusal(rubric.status, rubric.code);
     const version = isRecord(rubric.body) ? rubric.body.version : undefined;
     if (typeof version !== "number" || !Number.isInteger(version)) return UNKNOWN;
-    if (version === 0) return { kind: "no-rubric" };
     const sent = await call("teacher.assessment-publications.post", {
       params: { assignmentId }, query: undefined,
       body: { rubricVersion: version, works: documentIds.map((documentId) => ({ documentId, feedback: null })) },

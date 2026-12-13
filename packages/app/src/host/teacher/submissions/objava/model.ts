@@ -31,7 +31,6 @@ export function stateOf(published: Published, documentId: string | null): string
 
 export function failureText(outcome: Exclude<ObjavaOutcome, { kind: "odgovor" }>): string {
   switch (outcome.kind) {
-    case "no-rubric": return text.noRubric;
     case "session-expired": return text.failed.signedOut;
     case "greska": return text.failed[outcome.code];
     case "nepoznato": return text.failed.unknown;

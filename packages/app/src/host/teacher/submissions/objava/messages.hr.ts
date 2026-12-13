@@ -19,7 +19,6 @@ export const objavaMessages = {
   resultHeading: "Ishod objave",
   summary: (n: number) => (n === 1 ? "Objavljen je 1 rad." : `Objavljeno je radova: ${n}.`),
   line: (name: string, date: string | null) => (date === null ? `${name}: objavljeno` : `${name}: objavljeno ${date}`),
-  noRubric: "Zadatak nema postavljene kriterije, pa nema što objaviti.",
   tooMany: (max: number) => `Odabrano je previše radova. Najviše ${max} odjednom.`,
   failed: {
     not_found: "Objava više nije dostupna za ovaj zadatak.",

@@ -14,7 +14,7 @@ type Form = { level: Level | null; note: string; busy: boolean; message: string 
 
 /**
  * The teacher's level mark per criterion of the assignment's rubric, on one work (WEB-V17-RUBRIC-MARK).
- * Renders nothing when the assignment has no rubric. Never shows a number, a sum, a grade or an order.
+ * Without a rubric only the text for the student can be published. Never shows a number, a sum, a grade or an order.
  */
 export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: string; call: Call; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<MarksRead | null>(null);
@@ -35,7 +35,13 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
   useEffect(() => { void load(); }, [load]);
 
   if (read === null) return <p role="status">{t.loading}</p>;
-  if (read.kind === "none") return null;
+  if (read.kind === "textOnly") {
+    return (
+      <section aria-label={t.heading}>
+        <AssessmentPublication documentId={documentId} call={call} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
+      </section>
+    );
+  }
   if (read.kind === "signedOut") return <p role="status">{t.signedOut}</p>;
   if (read.kind === "notFound") return <LoadAlert body={t.notFound} />;
   if (read.kind === "unavailable") {
