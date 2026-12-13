@@ -82,7 +82,8 @@
   :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 4px !important; }
 }
 @media (pointer: fine) and (min-width: 1051px) {
-  :root[data-editor-look] [data-editor-chrome]:not([class*="top"]) { box-sizing: border-box; block-size: 44px; min-block-size: 0; }
+  /* The outer tools row holds the 44 px row and the find bar under it (STUD-0), so it grows with them. */
+  :root[data-editor-look] [data-editor-chrome]:not([class*="top"], :has(> [data-below-bar])) { box-sizing: border-box; block-size: 44px; min-block-size: 0; }
 }
 
 /* ED-PROTOTIP-USKLADI (3/3): the tools are the prototype's icons (toolbar2.js `IC`, look "i"). The
