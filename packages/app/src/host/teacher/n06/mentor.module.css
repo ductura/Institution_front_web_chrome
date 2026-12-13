@@ -4,7 +4,6 @@
 .logo:hover, .logo:focus-visible { background: var(--hover); }
 .mark { width: 26px; height: 26px; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.title { margin: 0; font: 600 15px/1.3 var(--ff-ui); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
 .views { display: flex; gap: 2px; margin-inline: auto; flex: none; }
 .view {
   display: inline-flex; align-items: center; min-height: 40px; padding: 4px 14px; border-bottom: 2px solid transparent;
@@ -13,8 +12,6 @@
 a.view:hover, a.view:focus-visible { color: var(--ink); }
 .view[aria-current="page"] { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
 .headEnd { display: flex; align-items: center; gap: 8px; flex: none; }
-.stamp { margin: 0; display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--ff-ui); color: var(--ink-2); white-space: nowrap; }
-.stamp[data-s="ok"] { color: var(--synced); }
 .chip, .plan {
   display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 14px; border-radius: 8px;
   font: 600 13px var(--ff-ui); cursor: pointer; white-space: nowrap;
@@ -105,7 +102,7 @@ a.version:hover { background: var(--hover); }
 .markNumbers li { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--accent-soft); color: var(--ink); font: 600 11px/20px var(--ff-ui); text-align: center; }
 .statusRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
 .statusRow > :first-child { flex: 1; min-width: 0; }
-.statusZoom { flex: none; font: 500 12px var(--ff-ui); color: var(--ink-2); }
+.statusZoom { display: inline-flex; align-items: center; gap: 4px; flex: none; font: 500 12px var(--ff-ui); color: var(--ink-2); }
 .field { display: grid; gap: 6px; font: 500 14px var(--ff-ui); }
 .find { display: grid; gap: 10px; }
 .find input { min-height: 36px; padding: 4px 10px; border: 1px solid var(--rule-2); border-radius: 8px; background: transparent; color: var(--ink); font: 400 14px var(--ff-ui); }
@@ -113,6 +110,29 @@ a.version:hover { background: var(--hover); }
 .find a, .find button { display: block; width: 100%; text-align: left; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: 500 14px var(--ff-ui); text-decoration: none; cursor: pointer; }
 .find a:hover, .find button:hover { background: var(--hover); }
 
-/* The host's content column is 880 px wide; the editor frame takes the whole width right of the side rail, as in the package. */
-.bleed { --bleed: calc((100% - (100vw / var(--shell-zoom, 1) - var(--side-w, 0px))) / 2); margin-inline: calc(var(--bleed) + 16px) var(--bleed); }
-@media (max-width: 640px) { .bleed { margin-inline: 0; } .title, .stamp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* The work title sits on the paper, as in the package; the frame has no app side navigation. */
+.titleBlock { padding: 8px 0 18px; margin: 0 0 18px; border-bottom: 1px solid var(--rule-2); display: grid; gap: 6px; }
+.kicker { margin: 0; display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--ff-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.kicker[data-s="ok"] { color: var(--synced); }
+.titleBlock h1 { margin: 0; font: 600 30px/1.2 var(--ff-serif, Georgia, serif); color: var(--ink); overflow-wrap: anywhere; }
+.byline { margin: 0; font: 400 14px var(--ff-ui); color: var(--ink-2); }
+.connection { display: inline-flex; align-items: center; }
+.zoomBox { display: inline-flex; align-items: center; gap: 2px; }
+.zoomValue { min-width: 48px; text-align: center; font: 500 13px var(--ff-ui); color: var(--ink); }
+.menuHost, .cardHost { position: relative; display: inline-flex; flex-direction: column; }
+.cardHost { display: block; }
+.cardName { flex: 1; min-width: 0; }
+.menu {
+  position: absolute; top: 100%; right: 0; z-index: 20; min-width: 240px; max-width: 320px; margin: 4px 0 0; padding: 8px; list-style: none;
+  display: grid; gap: 4px; background: var(--card); border: 1px solid var(--rule-2); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / .18);
+}
+.cardHost .menu { left: 0; right: auto; width: 100%; }
+.menu a, .menuItem {
+  display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--ink); font: 500 13px var(--ff-ui); text-decoration: none; text-align: left; cursor: pointer;
+}
+.menu a:hover, .menuItem:hover { background: var(--hover); }
+.menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.menu p { margin: 0; font: 400 12px var(--ff-ui); color: var(--ink-2); }
+.menuNote { padding: 0 8px; }
+.paneTitle { margin: 0; font: 600 16px var(--ff-ui); color: var(--ink); }

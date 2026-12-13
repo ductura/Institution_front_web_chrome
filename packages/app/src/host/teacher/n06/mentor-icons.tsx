@@ -26,4 +26,6 @@ export const IconDown = () => <Icon><path d="m4 6 4 4 4-4" /></Icon>;
 export const IconBook = () => <Icon><path d="M3 3.5c2-.8 3.8-.6 5 .5 1.2-1.1 3-1.3 5-.5v8.5c-2-.8-3.8-.6-5 .5-1.2-1.1-3-1.3-5-.5z" /><path d="M8 4v8.5" /></Icon>;
 export const IconDoc = () => <Icon><path d="M4 2.5h5l3 3v8H4z" /><path d="M9 2.5v3h3" /></Icon>;
 export const IconCheck = () => <Icon><path d="m3.5 8.5 3 3 6-7" /></Icon>;
+export const IconMinus = () => <Icon><path d="M3.5 8h9" /></Icon>;
+export const IconChevronsUpDown = () => <Icon><path d="m5 6.5 3-3 3 3M5 9.5l3 3 3-3" /></Icon>;
 export const IconPlus = () => <Icon><path d="M8 3.5v9M3.5 8h9" /></Icon>;

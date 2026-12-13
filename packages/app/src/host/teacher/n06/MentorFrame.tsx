@@ -11,6 +11,7 @@ import { Button, Dialog } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import EditorShell from "@/components/editor/layout/EditorShell";
+import { SheetThemeSwitch } from "@/components/shell/SheetFrame";
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { followEditorScale } from "../../editor/shell/editor-scale";
 import { adoptStyle } from "../../editor/shell/adopted-style";
@@ -19,7 +20,7 @@ import prototype from "../../editor/shell/Prototip.module.css";
 import "../../editor/shell/prototype-look.css";
 import { Mark } from "../../public/landing/Mark";
 import {
-  IconBook, IconCheck, IconComment, IconCompare, IconDoc, IconDown, IconFullscreen, IconHelp, IconMore, IconNote, IconPlus, IconRules,
+  IconBook, IconChevronsUpDown, IconCheck, IconComment, IconCompare, IconDoc, IconDown, IconFullscreen, IconHelp, IconMinus, IconMore, IconNote, IconPlus, IconRules,
   IconSearch, IconSidebarLeft, IconSidebarRight, IconSpeaker, IconUp, IconVersions, IconView,
 } from "./mentor-icons";
 import type { Link } from "./model";
@@ -55,6 +56,11 @@ type Note = "notes" | "instructions" | "rules" | "student" | "display" | "search
 type Item = { link: Link; href: string };
 
 const ZOOMS = [80, 90, 100, 110, 125, 150] as const;
+/** The next zoom value of the ladder up or down from `from`. */
+function stepZoom(from: number, by: 1 | -1): number {
+  const at = by > 0 ? ZOOMS.find((z) => z > from) : [...ZOOMS].reverse().find((z) => z < from);
+  return at ?? from;
+}
 
 /** The numbers on the paper's right edge: one per run of comment marks, beside the line it starts on. */
 function MarkNumbers({ paper }: { paper: React.RefObject<HTMLDivElement | null> }) {
@@ -91,8 +97,10 @@ function MarkNumbers({ paper }: { paper: React.RefObject<HTMLDivElement | null> 
 
 export default function MentorFrame({
   backHref, backLabel, title, stamp, stampTone, studentName, views, rows, chapters, unplaced, revision, threads, version, versionHref,
-  work, comments, sources, sheet, status, dialog,
+  work, comments, sources, sheet, status, dialog, connection = null, lastView = null, extraLinks = null,
 }: {
+  /** The connection state (top bar), the last-view lines and the further links (the "..." menu of the toolbar). */
+  connection?: ReactNode; lastView?: ReactNode; extraLinks?: ReactNode;
   backHref: string; backLabel: string; title: string; stamp: string; stampTone: "live" | "ok";
   studentName: string;
   /** All the links of the work (replay, comparison, summary, ...), with their addresses; the frame places them. */
@@ -119,6 +127,17 @@ export default function MentorFrame({
   const [cursor, setCursor] = useState(-1);
   const paper = useRef<HTMLDivElement>(null);
   const comment = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<"card" | "tools" | null>(null);
+  useEffect(() => {
+    if (menu === null) return;
+    const away = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || event.target.closest("[data-menu]") === null) setMenu(null);
+    };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") setMenu(null); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
+  }, [menu]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -189,19 +208,18 @@ export default function MentorFrame({
   };
 
   return (
-    <div className={styles.bleed}>
+    <>
       <EditorShell railLabel={text.outline} panelLabel={text.panelLabel} closeLabel={editorPanelLayoutsHr.close}
         header={
           <div className={styles.header}>
             <a className={styles.logo} href={backHref} aria-label={backLabel}><Mark className={styles.mark} /><span className={styles.hidden}>{backLabel}</span></a>
-            <h1 className={styles.title}>{title}</h1>
             <nav className={styles.views} aria-label={text.linksLabel}>
               <span className={styles.view} aria-current="page">{text.viewReview}</span>
               {compare !== undefined && <a className={styles.view} href={compare.href}>{text.viewCompare}</a>}
               {replay !== undefined && <a className={styles.view} href={replay.href}>{text.viewReplay}</a>}
             </nav>
             <div className={styles.headEnd}>
-              <p className={styles.stamp} data-s={stampTone}><IconCheck />{stamp}</p>
+              {connection !== null && <span className={styles.connection}>{connection}</span>}
               <button type="button" className={styles.chip} onClick={() => setNote("student")}>{text.student}</button>
               <button type="button" className={styles.plan} onClick={showPlan}>{text.planTitle}<b>{revision.count}</b></button>
             </div>
@@ -213,23 +231,46 @@ export default function MentorFrame({
             {versionHref !== null
               ? <a className={styles.version} href={versionHref} aria-label={text.version}>{version === null ? text.versionCurrent : text.versionSent(version)}</a>
               : <span className={styles.version}>{version === null ? text.versionCurrent : text.versionSent(version)}</span>}
-            <select className={styles.zoom} aria-label={text.zoom} value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
-              {ZOOMS.map((z) => <option key={z} value={z}>{text.zoomValue(z)}</option>)}
-            </select>
+            <span className={styles.zoomBox} role="group" aria-label={text.zoom}>
+              <button type="button" className={styles.tool} aria-label={text.zoomOut} disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(stepZoom(zoom, -1))}><IconMinus /></button>
+              <output className={styles.zoomValue}>{text.zoomValue(zoom)}</output>
+              <button type="button" className={styles.tool} aria-label={text.zoomIn} disabled={zoom >= ZOOMS[ZOOMS.length - 1]!} onClick={() => setZoom(stepZoom(zoom, 1))}><IconPlus /></button>
+            </span>
             <button type="button" className={styles.tool} aria-label={reading ? text.readStop : text.readAloud} aria-pressed={reading} disabled={!speech} onClick={read}><IconSpeaker /></button>
             <button type="button" className={styles.toolText} disabled={threads === null} onClick={() => { setTab("comments"); setPanel(true); threads?.onNew(); }}>
               <IconComment />{text.newComment}</button>
-            <button type="button" className={styles.tool} aria-label={text.display} onClick={() => setNote("display")}><IconMore /></button>
             <span className={styles.grow} />
+            <span className={styles.menuHost} data-menu>
+              <button type="button" className={styles.tool} aria-label={text.moreTools} aria-haspopup="true" aria-expanded={menu === "tools"}
+                onClick={() => setMenu((m) => (m === "tools" ? null : "tools"))}><IconMore /></button>
+              {menu === "tools" && (
+                <div className={styles.menu} role="group" aria-label={text.moreTools}>
+                  <SheetThemeSwitch />
+                  <p className={styles.menuNote}>{text.readOnly}</p>
+                  {lastView}
+                  {extraLinks}
+                  <button type="button" className={styles.menuItem} onClick={() => { setMenu(null); setNote("display"); }}><IconView />{text.display}</button>
+                </div>
+              )}
+            </span>
             <button type="button" className={styles.tool} aria-label={text.fullscreen} onClick={fullscreen}><IconFullscreen /></button>
             <button type="button" className={styles.tool} aria-label={text.rightPanel} aria-pressed={panel} onClick={() => setPanel((v) => !v)}><IconSidebarRight /></button>
           </div>
         }
         rail={!side ? null :
           <div className={styles.rail}>
-            <div className={styles.studentCard}>
-              <span className={styles.avatar} aria-hidden="true">{(studentName.trim()[0] ?? "S").toUpperCase()}</span>
-              <span><b>{studentName}</b><small>{text.studentKind}</small></span>
+            <div className={styles.cardHost} data-menu>
+              <div className={styles.studentCard}>
+                <span className={styles.avatar} aria-hidden="true">{(studentName.trim()[0] ?? "S").toUpperCase()}</span>
+                <span className={styles.cardName}><b>{studentName}</b><small>{text.studentKind}</small></span>
+                <button type="button" className={styles.tool} aria-label={text.moreAbout} aria-haspopup="true" aria-expanded={menu === "card"}
+                  onClick={() => setMenu((m) => (m === "card" ? null : "card"))}><IconChevronsUpDown /></button>
+              </div>
+              {menu === "card" && others.length > 0 && (
+                <ul className={styles.menu} aria-label={text.moreViews}>
+                  {others.map(({ link, href }) => <li key={link.key}><a href={href}>{link.label}</a></li>)}
+                </ul>
+              )}
             </div>
             <nav className={styles.chapters} aria-label={text.outline}>
               <h2>{text.chaptersTitle}</h2>
@@ -255,11 +296,6 @@ export default function MentorFrame({
               <li><button type="button" onClick={() => setNote("rules")}><IconRules />{text.taskRules}</button></li>
               {compare !== undefined && <li><a href={compare.href} title={compare.link.label}><IconCompare />{text.compareVersions}</a></li>}
             </ul>
-            {others.length > 0 && (
-              <ul className={styles.rows} aria-label={text.moreViews}>
-                {others.map(({ link, href }) => <li key={link.key}><a href={href}>{link.label}</a></li>)}
-              </ul>
-            )}
             <ul className={`${styles.rows} ${styles.bottom}`}>
               <li><button type="button" onClick={() => setNote("display")}><IconView />{text.display}</button></li>
             </ul>
@@ -273,6 +309,7 @@ export default function MentorFrame({
               ))}
             </div>
             <div role="tabpanel" id="mentor-panel-comments" aria-labelledby="mentor-tab-comments" hidden={tab !== "comments"} className={styles.pane}>
+              <h2 className={styles.paneTitle}>{text.tabComments}</h2>
               <section id="plan-dorade" className={styles.planCard} aria-label={text.planTitle}>
                 <h2>{text.planTitle}<b>{revision.count}</b></h2>
                 {revision.count === 0 && <p className={styles.muted}>{text.planEmpty}</p>}
@@ -306,9 +343,18 @@ export default function MentorFrame({
               {sources === null ? <p className={styles.muted}>{text.sourcesEmpty}</p> : <div className={styles.cards} data-work-below>{sources}</div>}
             </div>
           </div>}
-        status={<div className={styles.statusRow}>{status}<span className={styles.statusZoom}>{text.zoomValue(zoom)}</span></div>}>
+        status={<div className={styles.statusRow}>{status}<span className={styles.statusZoom}>
+          <button type="button" className={styles.tool} aria-label={text.zoomOut} disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(stepZoom(zoom, -1))}><IconMinus /></button>
+          {text.zoomValue(zoom)}
+          <button type="button" className={styles.tool} aria-label={text.zoomIn} disabled={zoom >= ZOOMS[ZOOMS.length - 1]!} onClick={() => setZoom(stepZoom(zoom, 1))}><IconPlus /></button>
+        </span></div>}>
         <div className={styles.stage}>
           <div className={styles.paper} ref={paper} style={{ zoom: zoom / 100 }}>
+            <header className={styles.titleBlock}>
+              <p className={styles.kicker} data-s={stampTone}><IconCheck />{stamp}</p>
+              <h1>{title}</h1>
+              <p className={styles.byline}>{studentName}</p>
+            </header>
             {sheet}
             <MarkNumbers paper={paper} />
           </div>
@@ -344,6 +390,6 @@ export default function MentorFrame({
           )}
         </Dialog>
       </EditorShell>
-    </div>
+    </>
   );
 }

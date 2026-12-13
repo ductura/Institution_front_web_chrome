@@ -16,7 +16,7 @@ export type Chapter = OutlineEntry & { readonly number: string; readonly count: 
  * to the nearest heading at or before it; one before the first heading (or not in the text) is counted in `unplaced` only.
  * Pure; the comments are the ones the page already holds.
  */
-export function chaptersOf(document: unknown, outline: readonly OutlineEntry[], blockIds: readonly string[]): { chapters: readonly Chapter[]; unplaced: number } {
+export function chaptersOf(document: unknown, outline: readonly OutlineEntry[], blockIds: readonly (string | null)[]): { chapters: readonly Chapter[]; unplaced: number } {
   const order: string[] = [];
   if (isRecord(document) && Array.isArray(document.nodes)) {
     const walk = (nodes: readonly unknown[]): void => {
@@ -33,7 +33,7 @@ export function chaptersOf(document: unknown, outline: readonly OutlineEntry[], 
   const counts = new Map<string, number>();
   let unplaced = 0;
   for (const id of blockIds) {
-    const at = position.get(id);
+    const at = id === null ? undefined : position.get(id); // a comment without an anchor is counted in the total only
     let owner = -1;
     if (at !== undefined) starts.forEach((s, i) => { if (s >= 0 && s <= at) owner = i; });
     const entry = owner < 0 ? undefined : outline[owner];

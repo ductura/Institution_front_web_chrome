@@ -167,4 +167,8 @@ export const workFrameMessages = {
   fullscreen: "Cijeli zaslon",
   markers: "Oznake komentara",
   zoomValue: (n: number): string => `${n} %`,
+  zoomOut: "Smanji",
+  zoomIn: "Povećaj",
+  moreTools: "Više mogućnosti",
+  moreAbout: "Više o studentu",
 } as const;

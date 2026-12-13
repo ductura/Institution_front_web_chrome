@@ -13,7 +13,7 @@ import { RoundButton } from "./RoundButton";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
 import { anchorForSelection, commentBlocks, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
-import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
+import LiveText, { LiveTextStatus, liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import RecordLimits from "@/components/teacher/RecordLimits";
 import { selectedRange, selectInBlock } from "@/components/teacher/selection";
@@ -236,7 +236,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   // NAST-1: the chapters with their comment counts, and the package's open/resolved filter of the comment list.
   const [filter, setFilter] = useState<ThreadFilter>("all");
   const chapterList = useMemo(
-    () => chaptersOf(stopped ? null : view.document, outline, placed.flatMap((p) => (p.thread.anchor ? [p.thread.anchor.nodeId] : []))),
+    () => chaptersOf(stopped ? null : view.document, outline, placed.map((p) => p.thread.anchor?.nodeId ?? null)),
     [stopped, view.document, outline, placed],
   );
   const resolvedCount = placed.filter((p) => p.thread.state === "resolved").length;
@@ -263,19 +263,25 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} showAge
+              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell withoutNote
                 renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
-          {!stopped && <ul className={linkStyles.links}>
-            <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
-            <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
-            {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
-            <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
-          </ul>}
         </>}
+        connection={<span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
+          <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span>}
+        lastView={<>
+          <LiveTextStatus view={view} showAge />
+          {!stopped && view.document !== null && <p>{view.submitted ? t.liveView.submittedNote : t.liveView.note}</p>}
+        </>}
+        extraLinks={stopped ? null : <ul className={linkStyles.links}>
+          <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
+          <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
+          {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
+          <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
+        </ul>}
         chapters={chapterList} threads={stopped ? null : threadStats}
-        comments={stopped ? null : <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed} filter={filter}
+        comments={stopped ? null : <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed} filter={filter} bare
           nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
           draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
           textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}

@@ -269,8 +269,10 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, filter = "all", onReload, onDraftDone, onShow,
+  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, filter = "all", bare = false, onReload, onDraftDone, onShow,
 }: {
+  /** NAST-1: the panel inside the mentor frame has no title, no note, no hint and no "Uz tekst" switch of its own (the frame has the filters). */
+  bare?: boolean;
   /** NAST-1: the list shows the open threads, the resolved ones or all (the package's filters); all when absent. */
   filter?: "all" | "open" | "resolved";
   documentId: string;
@@ -331,15 +333,15 @@ export default function TeacherCommentsPanel({
 
   const titleId = useId();
   return (
-    <section className={styles.comments} aria-labelledby={titleId}>
-      <h2 id={titleId}>{t.title}</h2>
-      <p className={styles.muted}>{t.note}</p>
+    <section className={styles.comments} aria-labelledby={bare ? undefined : titleId} aria-label={bare ? t.title : undefined}>
+      {!bare && <h2 id={titleId}>{t.title}</h2>}
+      {!bare && <p className={styles.muted}>{t.note}</p>}
       {!readOnly && outcome?.kind === "ok" && (draft ? (
         <NewComment key={documentId}
           documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
           onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
-      ) : <p className={styles.muted}>{t.hint}</p>)}
-      {canAlong && (
+      ) : bare ? null : <p className={styles.muted}>{t.hint}</p>)}
+      {canAlong && !bare && (
         <div className={styles.actions} data-along>
           {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
           <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}

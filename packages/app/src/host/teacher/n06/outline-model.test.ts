@@ -33,6 +33,13 @@ describe("structure of the work (PRIKAZ-RADA-GRAF)", () => {
     expect(unplaced).toBe(2);
   });
 
+  it("counts a comment without an anchor in the unplaced total, under no chapter", () => {
+    const doc = { nodes: [{ id: "h1", type: "heading", level: 1, children: [text("Uvod")] }, { id: "p1", type: "paragraph", children: [text("Tekst.")] }] };
+    const { chapters, unplaced } = chaptersOf(doc, outlineOf(doc), ["p1", null, null]);
+    expect(chapters.map((c) => c.count)).toEqual([1]);
+    expect(unplaced).toBe(2);
+  });
+
   it("gives nothing for a document it cannot read", () => {
     expect(outlineOf(null)).toEqual([]);
     expect(outlineOf({ nodes: "x" })).toEqual([]);
