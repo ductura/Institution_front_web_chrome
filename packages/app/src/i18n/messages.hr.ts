@@ -96,6 +96,7 @@ export const pageLabelsHr = {
   operatorSettings: "Postavke",
   operatorGuide: "Upute",
   appSwitch: "Prekidač aplikacije",
+  infrastructurePermission: "Dopuštenje „infrastruktura”",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
   courseOpenings: "Otvoreni kolegiji",

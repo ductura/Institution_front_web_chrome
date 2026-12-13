@@ -104,6 +104,7 @@ export const pageLabelsEn = {
   operatorSettings: "Settings",
   operatorGuide: "Guide",
   appSwitch: "Application switch",
+  infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
   courseOpenings: "Opened courses",
