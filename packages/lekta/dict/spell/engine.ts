@@ -95,6 +95,25 @@ export class Speller implements SpellEngine {
     this.indexFolded(w, [flags], !list);
   }
 
+  private stripGroups: Map<string, [string, Affix[]][]> | undefined;
+
+  /** Suffix rules that add `ending`, grouped by the letters they strip. */
+  private sfxByStrip(ending: string): [string, Affix[]][] | undefined {
+    if (!this.stripGroups) {
+      this.stripGroups = new Map();
+      for (const [add, rules] of this.aff.sfx) {
+        const map = new Map<string, Affix[]>();
+        for (const r of rules) {
+          const list = map.get(r.strip);
+          if (list) list.push(r);
+          else map.set(r.strip, [r]);
+        }
+        this.stripGroups.set(add, [...map]);
+      }
+    }
+    return this.stripGroups.get(ending);
+  }
+
   /** True when some root accepted by `ok` produces `word` (as is, or through affixes). */
   produces(word: string, roots: Roots, ok: RootFilter): boolean {
     const hit = (stem: string, need: (f: Flags) => boolean) => {
@@ -102,19 +121,24 @@ export class Speller implements SpellEngine {
       return !!list && list.some((f) => need(f) && ok(f));
     };
     if (hit(word, () => true)) return true;
-    const { sfx, pfx, maxSfx, maxPfx, fullstrip } = this.aff;
+    const { pfx, maxSfx, maxPfx, fullstrip } = this.aff;
     const min = fullstrip ? 0 : 1;
     const suffixed = (w: string, pre: Affix | undefined): boolean => {
       for (let k = Math.min(maxSfx, w.length - min); k >= 0; k--) {
-        const rules = sfx.get(w.slice(w.length - k));
-        if (!rules) continue;
+        const groups = this.sfxByStrip(w.slice(w.length - k));
+        if (!groups) continue;
         const stem = w.slice(0, w.length - k);
-        for (const r of rules) {
-          if (pre && !r.cross) continue;
-          const base = stem + r.strip;
-          if (!conditionMatches(r.cond, base, false)) continue;
-          if (pre && !conditionMatches(pre.cond, base, true)) continue;
-          if (hit(base, (f) => f.has(r.flag) && (!pre || f.has(pre.flag)))) return true;
+        // Rules that strip the same letters share one base: look its root up once.
+        for (const [strip, rules] of groups) {
+          const base = stem + strip;
+          const list = roots(base);
+          if (!list) continue;
+          for (const r of rules) {
+            if (pre && !r.cross) continue;
+            if (!conditionMatches(r.cond, base, false)) continue;
+            if (pre && !conditionMatches(pre.cond, base, true)) continue;
+            if (list.some((f) => f.has(r.flag) && (!pre || f.has(pre.flag)) && ok(f))) return true;
+          }
         }
       }
       return false;
@@ -220,31 +244,60 @@ export class Speller implements SpellEngine {
     }
   }
 
+  private ruleIndex: { sfx: Map<string, Affix[]>; pfx: Map<string, Affix[]> } | undefined;
+  private readonly rulesFor = new WeakMap<Flags, { sfx: Affix[]; pfx: Affix[] }>();
+
+  /** The suffix and prefix rules a flag set can use, in the order of the .aff file. */
+  private rulesOf(flags: Flags): { sfx: Affix[]; pfx: Affix[] } {
+    let hit = this.rulesFor.get(flags);
+    if (hit) return hit;
+    if (!this.ruleIndex) {
+      const byFlag = (table: ReadonlyMap<string, readonly Affix[]>) => {
+        const map = new Map<string, Affix[]>();
+        for (const rules of table.values()) {
+          for (const r of rules) {
+            const list = map.get(r.flag);
+            if (list) list.push(r);
+            else map.set(r.flag, [r]);
+          }
+        }
+        return map;
+      };
+      this.ruleIndex = { sfx: byFlag(this.aff.sfx), pfx: byFlag(this.aff.pfx) };
+    }
+    const pick = (table: ReadonlyMap<string, readonly Affix[]>, byFlag: Map<string, Affix[]>) => {
+      const own = new Set<Affix>();
+      for (const f of flags) for (const r of byFlag.get(f) ?? []) own.add(r);
+      if (own.size === 0) return [];
+      // Keep the file order, so results do not depend on the order of the flags.
+      const out: Affix[] = [];
+      for (const rules of table.values()) for (const r of rules) if (own.has(r)) out.push(r);
+      return out;
+    };
+    hit = { sfx: pick(this.aff.sfx, this.ruleIndex.sfx), pfx: pick(this.aff.pfx, this.ruleIndex.pfx) };
+    this.rulesFor.set(flags, hit);
+    return hit;
+  }
+
   /** Every form a root produces through its affix flags (used by tests and suggestions). */
   expand(root: string, flags: Flags): string[] {
     const out = [root];
-    const forms = (base: string, prefixes: readonly Affix[]) => {
-      for (const rules of this.aff.sfx.values()) {
-        for (const r of rules) {
-          if (!flags.has(r.flag) || !base.endsWith(r.strip) || !conditionMatches(r.cond, base, false)) continue;
-          const stem = base.slice(0, base.length - r.strip.length);
-          if (!stem && !this.aff.fullstrip) continue;
-          out.push(stem + r.add);
-          for (const p of prefixes) if (r.cross && p.cross) out.push(p.add + base.slice(p.strip.length, base.length - r.strip.length) + r.add);
-        }
-      }
-    };
+    const rules = this.rulesOf(flags);
     const prefixes: Affix[] = [];
-    for (const rules of this.aff.pfx.values()) {
-      for (const p of rules) {
-        if (!flags.has(p.flag) || !root.startsWith(p.strip) || !conditionMatches(p.cond, root, true)) continue;
-        const rest = root.slice(p.strip.length);
-        if (!rest && !this.aff.fullstrip) continue;
-        out.push(p.add + rest);
-        prefixes.push(p);
-      }
+    for (const p of rules.pfx) {
+      if (!root.startsWith(p.strip) || !conditionMatches(p.cond, root, true)) continue;
+      const rest = root.slice(p.strip.length);
+      if (!rest && !this.aff.fullstrip) continue;
+      out.push(p.add + rest);
+      prefixes.push(p);
     }
-    forms(root, prefixes);
+    for (const r of rules.sfx) {
+      if (!root.endsWith(r.strip) || !conditionMatches(r.cond, root, false)) continue;
+      const stem = root.slice(0, root.length - r.strip.length);
+      if (!stem && !this.aff.fullstrip) continue;
+      out.push(stem + r.add);
+      for (const p of prefixes) if (r.cross && p.cross) out.push(p.add + root.slice(p.strip.length, root.length - r.strip.length) + r.add);
+    }
     return out;
   }
 }

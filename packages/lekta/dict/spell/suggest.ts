@@ -15,45 +15,78 @@ const SPARE = 5;
 /** Letters that writers commonly confuse in Croatian (diacritics typed without marks). */
 const CLOSE: Record<string, string> = { c: "čć", č: "cć", ć: "cč", s: "š", š: "s", z: "ž", ž: "z", d: "đ", đ: "d" };
 
-const costTables = new WeakMap<readonly string[], Map<number, number>>();
+/** Letter codes below this get a flat lookup table; rarer letters fall back to the map. */
+const FLAT = 0x180;
+const COSTS = [1, 0.4, 0.8];
+
+interface CostTable {
+  readonly flat: Uint8Array;
+  readonly rest: Map<number, number>;
+}
+
+const costTables = new WeakMap<readonly string[], CostTable>();
 
 /** Costs below 1 for letter pairs: diacritic look-alikes 0.4, keyboard neighbours 0.8. */
-function costTable(keys: readonly string[]): Map<number, number> {
+function costTable(keys: readonly string[]): CostTable {
   let table = costTables.get(keys);
   if (table) return table;
-  table = new Map();
-  const pair = (x: string, y: string) => (x.codePointAt(0)! << 16) | y.codePointAt(0)!;
+  const flat = new Uint8Array(FLAT * FLAT);
+  const rest = new Map<number, number>();
+  const set = (x: string, y: string, cost: number) => {
+    const a = x.codePointAt(0)!;
+    const b = y.codePointAt(0)!;
+    if (a < FLAT && b < FLAT) flat[a * FLAT + b] = COSTS.indexOf(cost);
+    else rest.set((a << 16) | b, cost);
+  };
   for (const row of keys) {
     for (let i = 0; i + 1 < row.length; i++) {
-      table.set(pair(row[i]!, row[i + 1]!), 0.8);
-      table.set(pair(row[i + 1]!, row[i]!), 0.8);
+      set(row[i]!, row[i + 1]!, 0.8);
+      set(row[i + 1]!, row[i]!, 0.8);
     }
   }
-  for (const [x, ys] of Object.entries(CLOSE)) for (const y of ys) table.set(pair(x, y), 0.4);
+  for (const [x, ys] of Object.entries(CLOSE)) for (const y of ys) set(x, y, 0.4);
+  table = { flat, rest };
   costTables.set(keys, table);
   return table;
 }
 
-/** Optimal-string-alignment distance with cheaper diacritic and keyboard-neighbour swaps. */
-export function distance(a: string, b: string, keys: readonly string[] = []): number {
+function swapCost(table: CostTable, x: number, y: number): number {
+  if (x < FLAT && y < FLAT) return COSTS[table.flat[x * FLAT + y]!]!;
+  return table.rest.get((x << 16) | y) ?? 1;
+}
+
+let rows: [Float64Array, Float64Array, Float64Array] = [new Float64Array(0), new Float64Array(0), new Float64Array(0)];
+
+/**
+ * Optimal-string-alignment distance with cheaper diacritic and keyboard-neighbour swaps.
+ * With `bound`, gives up early and returns Infinity once the distance must exceed it.
+ */
+export function distance(a: string, b: string, keys: readonly string[] = [], bound = Infinity): number {
   const table = costTable(keys);
   const n = a.length;
   const m = b.length;
-  const ac = Array.from({ length: n }, (_, i) => a.charCodeAt(i));
-  const bc = Array.from({ length: m }, (_, j) => b.charCodeAt(j));
-  let prev2 = new Float64Array(m + 1);
-  let prev = Float64Array.from({ length: m + 1 }, (_, j) => j);
-  let cur = new Float64Array(m + 1);
+  // Every insertion or deletion costs 1, so the length gap alone is a lower bound.
+  if (Math.abs(n - m) > bound) return Infinity;
+  if (rows[0].length <= m) rows = [new Float64Array(m + 1), new Float64Array(m + 1), new Float64Array(m + 1)];
+  let [prev2, prev, cur] = rows;
+  for (let j = 0; j <= m; j++) prev[j] = j;
+  let low = 0;
   for (let i = 1; i <= n; i++) {
     cur[0] = i;
-    const x = ac[i - 1]!;
+    let rowLow = i;
+    const x = a.charCodeAt(i - 1);
+    const x2 = i > 1 ? a.charCodeAt(i - 2) : -1;
     for (let j = 1; j <= m; j++) {
-      const y = bc[j - 1]!;
-      const sub = x === y ? 0 : (table.get((x << 16) | y) ?? 1);
+      const y = b.charCodeAt(j - 1);
+      const sub = x === y ? 0 : swapCost(table, x, y);
       let v = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + sub);
-      if (i > 1 && j > 1 && x === bc[j - 2] && ac[i - 2] === y) v = Math.min(v, prev2[j - 2]! + 0.6);
+      if (i > 1 && j > 1 && x === b.charCodeAt(j - 2) && x2 === y) v = Math.min(v, prev2[j - 2]! + 0.6);
       cur[j] = v;
+      if (v < rowLow) rowLow = v;
     }
+    // Later cells build on the last two rows only (transpositions reach back two rows).
+    if (Math.min(rowLow, low) > bound) return Infinity;
+    low = rowLow;
     [prev2, prev, cur] = [prev, cur, prev2];
   }
   return prev[m]!;
@@ -206,7 +239,9 @@ export function suggestFor(sp: Speller, word: string): string[] {
     for (const flags of sp.roots.get(root) ?? []) {
       if (!ok(flags)) continue;
       for (const form of sp.expand(root, flags)) {
-        const d = distance(w, form.toLowerCase(), keys);
+        // Exact distance matters only up to the limit or, once spares are full, the worst spare.
+        const bound = spare.length < SPARE ? Infinity : Math.max(limit, spare[spare.length - 1]![0]);
+        const d = distance(w, form.toLowerCase(), keys, bound);
         if (d <= limit) {
           if (!found.has(form)) offer(form, d + 0.05);
         } else if (spare.length < SPARE || d < spare[spare.length - 1]![0]) {
