@@ -3,7 +3,7 @@
 import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { fetchProcessSummary } from "@/client/process-summary";
@@ -332,16 +332,22 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
   const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
 
+  // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
+  // Stable across steps (it depends on the player only), so the panel's cache of numbers is not cleared on every step.
+  const ordinalAt = useCallback(
+    (index: number, id: string) => ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentAt(index - 1)), id),
+    [player],
+  );
+
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
 
   const ordinal = (id: string) => ordinalIn(nodes, id) ?? ordinalIn(priorNodes, id);
-  // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
-  const ordinalAt = (index: number, id: string) => ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentAt(index - 1)), id);
   const peek = peekAt === n;
   // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
   const repeatChange = (g: ChangeGroup) => {
     seek(g.first);
-    if (g.kind === "paste" || g.kind === "delete" || g.kind === "replace") {
+    // A grouped deletion (several keys in one paragraph) spans a range and plays that whole range, as typing does.
+    if (g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
       setPeekAt(g.first);
       setTimeout(() => setPeekAt((at) => (at === g.first ? null : at)), 1450);
       return;

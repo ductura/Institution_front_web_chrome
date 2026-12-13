@@ -191,7 +191,8 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
 
   const progress = steps.length <= 1 ? 0 : place / (steps.length - 1);
   const pw = Math.min(330, width * 0.9);
-  const legendMarks = legend === null ? [] : railMarks.filter((mark) => mark.kind === legend);
+  // The legend offers what is drawn: with the replay narrowed to one paragraph, only the marks that are on the track.
+  const legendMarks = legend === null ? [] : points.filter((p) => p.mark.kind === legend).map((p) => p.mark);
   const picked = opened === null ? null : packs[opened] ?? null;
   const picker = (items: readonly RailMark[], label: string, key: string, close: () => void) => (
     <div className={styles.picker} role="group" aria-label={label} data-picker={key}>
@@ -206,7 +207,11 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
   );
 
   return (
-    <div ref={rootRef} className={styles.root}>
+    <div ref={rootRef} className={styles.root}
+      onKeyDown={(ev) => {
+        // Escape in an open picker closes the picker only; it does not reach the window's own Escape.
+        if (ev.key === "Escape" && (opened !== null || legend !== null)) { ev.stopPropagation(); setOpened(null); setLegend(null); }
+      }}>
       {steps.length > 0 && (
         <div className={styles.box} style={{ "--progress": `${progress * 100}%` } as CSSProperties}>
           <div className={styles.parts}>
