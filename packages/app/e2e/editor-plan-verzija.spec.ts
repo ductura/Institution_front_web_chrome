@@ -74,9 +74,17 @@ async function open(page: Page, origin: string, state: ReturnType<typeof institu
     const result = fake.answer("student", request.method(), path);
     return result === "hang" ? undefined : route.fulfill(result);
   });
+  // The first-visit guide opens about 700 ms after the sheet is ready and, on a loaded runner, after any fixed wait for
+  // it, when it covers the bar and swallows the next click. Its "seen" flag is kept per account scope
+  // (`ductura:editor-onboarding:v1:<scope>`, seen.ts), which a test cannot know before the page runs, so both devices
+  // start as a student who has already closed it: the flag reads "1" for every scope.
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key: string) {
+      return key.startsWith("ductura:editor-onboarding:v1:") ? "1" : read.call(this, key);
+    };
+  });
   await page.goto(`${origin}/aplikacija/student/radni-prostor/${T1}`);
-  const skip = page.getByRole("button", { name: "Preskoči vodič" });
-  await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
   await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Nacrt rada", exact: true }).click();
   await expect(question(page)).toHaveValue("Početno pitanje");
