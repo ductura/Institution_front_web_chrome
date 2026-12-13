@@ -36,19 +36,27 @@
 
 /* ED-PANEL-POVIJEST: "Spremi točku" stands apart from the list heading under it. */
 .top { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-.topLink {
+.topButton {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  gap: 8px;
+  min-height: 40px;
   padding: 0 14px;
   border: 1px solid var(--rule);
   border-radius: 10px;
+  background: transparent;
   color: inherit;
+  font: inherit;
   font-size: 0.9rem;
+  font-weight: 550;
   text-decoration: none;
+  cursor: pointer;
 }
-.topLink:hover { background: var(--hover); }
-.save {
+.topButton:hover { background: var(--hover); }
+.copyForm { display: grid; justify-items: start; gap: 10px; }
+.copyForm > * { max-width: 100%; }
+.copyInfo { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 0.88rem; opacity: 0.85; }
+.copyInfo > svg { flex: none; margin-top: 2px; }.save {
   display: grid;
   justify-items: start;
   gap: var(--space-2, 8px);

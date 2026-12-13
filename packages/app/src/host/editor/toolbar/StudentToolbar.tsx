@@ -105,7 +105,7 @@ import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
-import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestImportText } from "../import-text/import-text-request";
 import { importHostHr } from "../import/messages.hr";
 import { marksHr } from "../marks/messages.hr";
@@ -451,6 +451,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [paged, setPaged] = useState(false);
   useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
+  useDialogRequest("reading", () => setDialog("reading"));
   const [pageEstimate, setPageEstimate] = useState(false);
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
   const [gutterOn, setGutterOn] = useState(true);
@@ -933,7 +934,19 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)} />}
       <PagedSheet editor={editor} format={pageFormat} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
-      <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} />
+      <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
+        shell, onShell: (v) => setShellTheme(setShell(document.documentElement, localStore, v)),
+        sheet: theme, onSheet: (v) => setSheetTheme(v),
+        zoomPercent: zoomPercent(zoom), canSmaller: canStep(zoom, -1), canLarger: canStep(zoom, 1), onZoom,
+        toggles: [
+          { id: "toc", label: toolbarBehaviourHr.viewToc, checked: sheetToc, onToggle: () => setSheetToc(tocKey, !sheetToc) },
+          { id: "clean", label: toolbarBehaviourHr.viewCleanText, checked: clean, onToggle: toggleClean },
+          { id: "typo", label: toolbarBehaviourHr.viewTypo, checked: typo, onToggle: () => toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff) },
+          { id: "gutter", label: marksHr.gutterToggle, checked: gutterOn, onToggle: () => keepGutter(!gutterOn) },
+          { id: "pageEstimate", label: marksHr.pages.toggle, checked: pageEstimate, onToggle: () => keepPageEstimate(!pageEstimate) },
+          { id: "paged", label: pagedHr.menu, checked: paged, onToggle: () => { keepPaged(!paged); toast(paged ? pagedHr.off : pagedHr.on); } },
+        ],
+      }} />
       {v3.dialog}
       {formula.dialog}
       {code.dialog}

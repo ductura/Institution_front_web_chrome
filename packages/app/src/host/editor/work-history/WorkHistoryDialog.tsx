@@ -15,7 +15,7 @@ import { workHistoryHr as t } from "./messages.hr";
 import { compareWithCurrent, onlyChangedParts, type CurrentComparison } from "./compare-current";
 import { historyRows, type HistoryRow } from "./work-history";
 import rowStyles from "../dialogs-b/DialogsB.module.css";
-import { CHEVRON, FILE_CHECK, Glyph } from "../dialogs-b/Glyph";
+import { CHEVRON, COLUMNS, FILE_CHECK, Glyph, INFO, PLAY_CIRCLE, SAVE } from "../dialogs-b/Glyph";
 import styles from "./WorkHistory.module.css";
 
 type List = { readonly rows: readonly HistoryRow[]; readonly more: boolean } | "failed" | "signedOut" | null;
@@ -44,6 +44,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
   const [shown, setShown] = useState<Shown | null>(null);
   const [compared, setCompared] = useState<Compared | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
+  const [comparing, setComparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveNote, setSaveNote] = useState<{ readonly text: string; readonly ok: boolean } | null>(null);
 
@@ -54,6 +55,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     setShown(null);
     setCompared(null);
     setNaming(null);
+    setComparing(false);
     setSaveNote(null);
     void port.versions(documentId)
       .then((read) => {
@@ -126,11 +128,11 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     setCompared((now) => (now?.row.revision === row.revision ? { row, result } : now));
   };
 
-  const close = <Button tone="secondary" onClick={onClose}>{t.close}</Button>;
-  const actions = list === "failed" ? <>{close}<Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></>
-    : shown !== null ? <>{close}<Button tone="secondary" onClick={() => setShown(null)}>{t.back}</Button></>
-    : compared !== null ? <>{close}<Button tone="secondary" onClick={() => setCompared(null)}>{t.back}</Button></>
-    : <Button onClick={onClose}>{t.close}</Button>;
+  // The header's X closes the dialog; the footer keeps only what is not "close".
+  const actions = list === "failed" ? <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
+    : shown !== null ? <Button tone="secondary" onClick={() => setShown(null)}>{t.back}</Button>
+    : compared !== null ? <><Button tone="secondary" onClick={() => setCompared(null)}>{t.back}</Button><Button tone="quiet" onClick={() => void show(compared.row)}>{t.showText}</Button></>
+    : undefined;
 
   return (
     <Dialog open={open} sheet title={shown !== null ? t.readOnly(shown.row.name) : compared !== null ? t.compareCurrentTitle(compared.row.name) : t.title} onClose={onClose} actions={actions}>
@@ -143,53 +145,52 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
           : (
             <>
               <div className={styles.top}>
-                <Button tone="secondary" onClick={() => document.getElementById("work-history-compare")?.scrollIntoView({ block: "nearest" })}>{t.compareVersions}</Button>
-                <a className={styles.topLink} href={replayHref}>{t.replay}</a>
+                <button type="button" className={styles.topButton} aria-expanded={comparing} onClick={() => setComparing((v) => !v)}>
+                  <Glyph d={COLUMNS} />{t.compareVersions}
+                </button>
+                <a className={styles.topButton} href={replayHref}><Glyph d={PLAY_CIRCLE} />{t.replay}</a>
               </div>
-              {canSave ? (
-                <div className={styles.save} data-save-point>
-                  {naming === null ? <Button tone="secondary" onClick={() => { setNaming(""); setSaveNote(null); }}>{t.saveOpen}</Button> : (
-                    <form onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
-                      <TextField label={t.saveLabel} placeholder={t.savePlaceholder} value={naming} maxLength={80}
-                        onChange={(e) => setNaming(e.target.value)} />
-                      <Button type="submit" disabled={saving || naming.trim().length < 1}>{saving ? t.saving : t.saveOk}</Button>
-                      <Button tone="secondary" disabled={saving} onClick={() => setNaming(null)}>{t.saveCancel}</Button>
-                    </form>
-                  )}
-                  {saveNote !== null ? <p role={saveNote.ok ? "status" : "alert"}>{saveNote.text}</p> : null}
-                </div>
+              {comparing ? (
+                <section className={styles.section} aria-labelledby="work-history-compare">
+                  <h3 id="work-history-compare">{t.compareTitle}</h3>
+                  <VersionComparison mode="with" client={client} documentId={documentId} replayHref={replayHref} />
+                </section>
               ) : null}
               {list.rows.length === 0 ? <p role="status">{t.empty}</p> : (
-                <>
-                  <section className={styles.section} aria-labelledby="work-history-list">
-                    <h3 id="work-history-list">{t.listTitle(list.rows.length)}</h3>
-                    {list.more ? <p data-older-versions>{t.more}</p> : null}
-                    <ul className={styles.list}>
-                      {list.rows.map((row) => (
-                        <li key={row.revision}>
-                          <button type="button" className={rowStyles.row} onClick={() => void show(row)}>
-                            <Glyph d={FILE_CHECK} />
-                            <span className={rowStyles.rowText}><strong>{row.name}</strong><small>{row.day}</small></span>
-                            <Glyph d={CHEVRON} />
-                          </button>
-                          {readCurrent !== undefined ? <Button tone="quiet" onClick={() => void compare(row)}>{t.compareCurrent}</Button> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                  <section className={styles.section} aria-labelledby="work-history-compare">
-                    <h3 id="work-history-compare">{t.compareTitle}</h3>
-                    <VersionComparison mode="with" client={client} documentId={documentId} replayHref={replayHref} />
-                  </section>
-                </>
+                <section className={styles.section} aria-labelledby="work-history-list">
+                  <h3 id="work-history-list">{t.listTitle}</h3>
+                  {list.more ? <p data-older-versions>{t.more}</p> : null}
+                  <ul className={styles.list}>
+                    {list.rows.map((row) => (
+                      <li key={row.revision}>
+                        <button type="button" className={rowStyles.row} onClick={() => void (readCurrent !== undefined ? compare(row) : show(row))}>
+                          <Glyph d={FILE_CHECK} />
+                          <span className={rowStyles.rowText}><strong>{row.name}</strong><small>{row.day}</small></span>
+                          <Glyph d={CHEVRON} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
+              {canSave ? (
+                <section className={styles.section} aria-labelledby="work-history-copies" data-save-point>
+                  <h3 id="work-history-copies">{t.copiesTitle}</h3>
+                  <form className={styles.copyForm} onSubmit={(e) => { e.preventDefault(); void savePoint(); }}>
+                    <TextField label={t.copyLabel} placeholder={t.copyPlaceholder} value={naming ?? ""} maxLength={80}
+                      onChange={(e) => setNaming(e.target.value)} />
+                    <Button type="submit" tone="secondary" disabled={saving || (naming ?? "").trim().length < 1}><Glyph d={SAVE} />{saving ? t.saving : t.copySave}</Button>
+                  </form>
+                  {saveNote !== null ? <p role={saveNote.ok ? "status" : "alert"}>{saveNote.text}</p> : null}
+                  <p className={styles.copyInfo}><Glyph d={INFO} />{t.copyInfo}</p>
+                </section>
+              ) : null}
             </>
           )}
       </div>
     </Dialog>
   );
 }
-
 function CurrentComparisonView({ compared }: { compared: Compared }) {
   const { result } = compared;
   const [onlyChanged, setOnlyChanged] = useState(false);

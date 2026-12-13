@@ -4,7 +4,7 @@
 // reading mode (the controls of WEB-V20-NACIN-CITANJA) and the read-aloud speed. "Zadano" puts all of them back.
 // Everything stays in this browser (localStorage); nothing here reads or writes the document or calls the server.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Button, Dialog, SegmentedControl } from "@ductura/ui";
+import { Button, Checkbox, Dialog, SegmentedControl, Select } from "@ductura/ui";
 
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
 import { ReadingModeControls } from "../reading-mode/ReadingModeControls";
@@ -44,7 +44,21 @@ export function resetReadingSettings(store: ReadingStore): void {
   resetReadAloudRateNow();
 }
 
-export function ReadingSettingsDialog({ open, onClose, store = readingStore() }: { open: boolean; onClose: () => void; store?: ReadingStore }) {
+
+/** The screen settings the toolbar already keeps (theme, sheet, text size, view toggles), offered in the package's layout. */
+export type ReadingViewControls = {
+  readonly shell: "dark" | "light";
+  readonly onShell: (value: "dark" | "light") => void;
+  readonly sheet: "dark" | "light";
+  readonly onSheet: (value: "dark" | "light") => void;
+  readonly zoomPercent: number;
+  readonly canSmaller: boolean;
+  readonly canLarger: boolean;
+  readonly onZoom: (direction: -1 | 1) => void;
+  /** Ticked toggles; absent ones are not offered on this page. */
+  readonly toggles: readonly { readonly id: string; readonly label: string; readonly checked: boolean; readonly onToggle: () => void }[];
+};
+export function ReadingSettingsDialog({ open, onClose, store = readingStore(), view }: { open: boolean; onClose: () => void; store?: ReadingStore; view?: ReadingViewControls }) {
   const prefs = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
   const [resetDone, setResetDone] = useState(false);
@@ -56,12 +70,37 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore() }:
         <Button tone="quiet" disabled={readingSettingsAreDefault(prefs, rate)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</Button>
         <Button onClick={onClose}>{t.done}</Button>
       </>}>
-      <p className={dialogStyles.note}><Glyph d={INFO} />{t.intro}</p>
+      {view !== undefined ? (
+        <>
+          <div className={dialogStyles.pair}>
+            <Select label={t.view.shell} value={view.shell} options={[{ value: "dark", label: t.view.dark }, { value: "light", label: t.view.light }]}
+              onChange={(e) => view.onShell(e.currentTarget.value === "light" ? "light" : "dark")} />
+            <Select label={t.view.sheet} value={view.sheet} options={[{ value: "light", label: t.view.sheetLight }, { value: "dark", label: t.view.sheetDark }]}
+              onChange={(e) => view.onSheet(e.currentTarget.value === "dark" ? "dark" : "light")} />
+            <Select label={t.font.label} value={prefs.font} options={FONT_OPTIONS}
+              onChange={(e) => { if (isStep("font", e.currentTarget.value)) store.set("font", e.currentTarget.value); }} />
+            <div>
+              <h3 className={dialogStyles.fieldTitle}>{t.view.size(view.zoomPercent)}</h3>
+              <div className={dialogStyles.pairInline}>
+                <Button tone="secondary" disabled={!view.canSmaller} onClick={() => view.onZoom(-1)}>{t.view.smaller}</Button>
+                <Button tone="secondary" disabled={!view.canLarger} onClick={() => view.onZoom(1)}>{t.view.larger}</Button>
+              </div>
+            </div>
+          </div>
+          <p>{t.font.help}</p>
+          <div className={dialogStyles.checks}>
+            {view.toggles.map((x) => <Checkbox key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
+          </div>
+        </>
+      ) : (
+        <>
+          <h3 className={dialogStyles.fieldTitle}>{t.font.label}</h3>
+          <SegmentedControl label={t.font.label} options={FONT_OPTIONS} value={prefs.font}
+            onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
+          <p>{t.font.help}</p>
+        </>
+      )}
       <p role="status">{resetDone ? t.resetDone : ""}</p>
-      <h3 className={dialogStyles.fieldTitle}>{t.font.label}</h3>
-      <SegmentedControl label={t.font.label} options={FONT_OPTIONS} value={prefs.font}
-        onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
-      <p>{t.font.help}</p>
       <h3 className={dialogStyles.fieldTitle}>{t.modeTitle}</h3>
       <ReadingModeControls showReset={false} prefs={prefs} onChange={(field, value) => store.set(field, value)} onReset={() => {
         for (const field of ["width", "lineHeight", "letterSpacing", "paragraphGap"] as const) store.set(field, DEFAULT_READING_PREFS[field]);
@@ -70,6 +109,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore() }:
       <SegmentedControl label={t.rate.label} options={RATE_OPTIONS} value={String(rate)}
         onChange={(value) => { const step = chosenRate(value); if (step !== null) setReadAloudRate(step); }} />
       <p>{t.rate.note}</p>
+      <p className={dialogStyles.note}><Glyph d={INFO} />{t.intro}</p>
     </Dialog>
   );
 }

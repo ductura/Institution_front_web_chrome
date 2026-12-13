@@ -72,9 +72,11 @@ describe("WorkHistoryHost", () => {
     expect(el.querySelector("dialog")).toBeNull();
     await ask();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
-    expect(el.textContent).toContain(t.listTitle(3));
+    expect(el.textContent).toContain(t.listTitle);
     expect([...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent))
       .toEqual([`Verzija 3${t.day("2026-11-20T09:15:00.000Z")}`, `Predaja 1${t.day("2026-11-19T10:00:00.000Z")}`, `Verzija 1${t.day("2026-11-18T08:30:00.000Z")}`]);
+    expect(el.textContent).not.toContain(t.compareTitle);
+    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
     expect(el.textContent).toContain(t.compareTitle);
     // Without two sent versions there is nothing to choose: the reason is shown instead of the menu.
     expect(el.textContent).toContain("Za usporedbu su potrebne dvije poslane verzije.");
@@ -127,7 +129,6 @@ describe("WorkHistoryHost", () => {
   describe("Spremi točku", () => {
     const named = (revision: number, name: string): Version => ({ ...version("checkpoint", revision), name }) as Version;
     const typeName = async (el: HTMLElement, value: string) => {
-      await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.saveOpen)!.click(); });
       const input = el.querySelector<HTMLInputElement>("[data-save-point] input")!;
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -186,6 +187,7 @@ describe("WorkHistoryHost", () => {
     }) as unknown as ComparisonApi;
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client }));
     await ask();
+    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
     await settle();
     const selects = [...el.querySelectorAll("[data-work-history] select")];
     expect(selects).toHaveLength(1);
