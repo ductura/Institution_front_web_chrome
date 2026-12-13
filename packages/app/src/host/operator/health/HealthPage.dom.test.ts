@@ -25,13 +25,13 @@ function stub(healthResponse: () => Response | Promise<Response>, readyResponse:
   });
 }
 
-async function mount(settled = true) {
+async function mount(settled = true, role: "admin" | null = null) {
   const page = PAGES.find((p) => p.path === SYSTEM_HEALTH) as Page;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: null, institution: null } }, createElement(HealthPage)));
+    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role, institution: null } }, createElement(HealthPage)));
   });
   if (settled) await settle();
 }
@@ -121,5 +121,17 @@ describe("Stanje sustava, sastavnice", () => {
     stub(() => Response.json({}, { status: 500 }));
     await mount();
     expect(parts().length).toBe(0);
+  });
+});
+
+describe("Stanje sustava, prekidač aplikacije (OPER-PREKIDAC)", () => {
+  it("operater ima poveznicu na prekidač i kad čitanje ne uspije; administrator fakulteta je nema", async () => {
+    stub(() => new Response(null, { status: 503 }));
+    await mount();
+    expect(host!.querySelector('[data-e2="app-switch-link"]')?.getAttribute("href")).toBe("/aplikacija/operater/prekidac-aplikacije");
+    act(() => root?.unmount());
+    host?.remove();
+    await mount(true, "admin");
+    expect(host!.querySelector('[data-e2="app-switch-link"]')).toBeNull();
   });
 });
