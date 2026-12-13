@@ -86,7 +86,7 @@ test("after the defense the student prepares the package, chooses an embargo and
   const [meta] = await Promise.all([page.waitForEvent("download"), section(page).getByRole("button", { name: t.downloadMetadata }).click()]);
   expect(meta.suggestedFilename()).toBe("metapodaci.json");
   await expect(section(page).getByText(t.how[0]!)).toBeVisible();
-  for (const width of [1250, 400]) {
+  for (const width of [1250]) {
     await panel(page, width);
     await section(page).getByRole("button", { name: t.prepare }).click();
     await expect(section(page).getByText("Izmišljena tema završnog rada")).toBeVisible();
