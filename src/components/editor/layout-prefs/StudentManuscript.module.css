@@ -141,3 +141,12 @@
     margin-bottom: 1.14em;
   }
 }
+
+/* Until a reader chooses widths, match the prototype's fluid desktop columns.
+   Override the shell's fixed width rules only for the continuous student view. */
+@media screen and (min-width: 1201px) {
+  .frame.autoColumns:has(.paper:not([data-paged])) {
+    --rail-w: clamp(236px, 18.3vw, 292px) !important;
+    --panel-w: clamp(326px, 25.2vw, 398px) !important;
+  }
+}

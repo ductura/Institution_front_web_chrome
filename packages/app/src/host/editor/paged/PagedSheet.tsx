@@ -99,12 +99,14 @@ export function PagedSheet({ editor, format }: { editor: Editor | null; format: 
       }
       // A narrow window above a phone keeps the pages, drawn smaller as Word's "page width" (Daniel 7. 12.): the type and
       // the margins follow the width, so a line breaks where it breaks on a wide window; the band shrinks with them.
+      // Switching out of continuous view changes both the stage padding and
+      // the sheet zoom. Read the resulting A4 width, including after a resize.
+      sheet.dataset.paged = "";
       const width = sheet.clientWidth;
-      if (!(width > 0)) return;
+      if (!(width > 0)) { plain(); return; }
       const { top, bottom, left, right } = format.margins;
       const px = width / PAGE_WIDTH_CM;
       const g = geometryOf(format, (width * (PAGE_WIDTH_CM - left - right)) / PAGE_WIDTH_CM);
-      sheet.dataset.paged = "";
       const set = (name: (typeof VARS)[number], value: string) => sheet.style.setProperty(name, value);
       set("--pg-w", `${width}px`);
       set("--pg-mt", `${top * px}px`);

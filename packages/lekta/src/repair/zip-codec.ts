@@ -90,7 +90,7 @@ const CRC_TABLE = crc32Table();
 function crc32(data: Uint8Array): number {
   let crc = 0xffffffff;
   for (let i = 0; i < data.length; i++) {
-    crc = CRC_TABLE[(crc ^ data[i]!) & 0xff]! ^ (crc >>> 8);
+    crc = CRC_TABLE[(crc ^ data[i]) & 0xff] ^ (crc >>> 8);
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
@@ -437,9 +437,8 @@ export async function writeZip(entries: ZipEntry[]): Promise<Uint8Array> {
     fileWriter.writeBytes(p.compressed);
   }
 
-  for (const [i, p] of prepared.entries()) {
-    const offset = localOffsets[i];
-    if (offset === undefined) throw new Error("Missing ZIP entry offset");
+  for (let i = 0; i < prepared.length; i++) {
+    const p = prepared[i];
 
     centralDirWriter.writeUint32(CENTRAL_DIR_SIG);
     centralDirWriter.writeUint16(p.versionMadeBy); // version made by
@@ -457,7 +456,7 @@ export async function writeZip(entries: ZipEntry[]): Promise<Uint8Array> {
     centralDirWriter.writeUint16(0); // disk number start
     centralDirWriter.writeUint16(p.internalAttrs); // internal attrs (ocuvani)
     centralDirWriter.writeUint32(p.externalAttrs); // external attrs (ocuvani)
-    centralDirWriter.writeUint32(offset);
+    centralDirWriter.writeUint32(localOffsets[i]);
     centralDirWriter.writeBytes(p.nameBytes);
   }
 

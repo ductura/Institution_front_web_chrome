@@ -936,8 +936,8 @@
   :root[data-editor-look] [data-rail-faculty] { min-block-size: 77px; }
 }
 
-/* Keep the keyboard ring visible when the institution's sheet is scaled down. */
-:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible {
+/* Keep keyboard focus visible on scaled sheets. The editor clears data-writing on Tab. */
+:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror[data-writing]) {
   outline: max(2px, calc(2.5px / var(--sheet-fit, 1) / var(--editor-scale, 1))) solid var(--accent) !important;
   outline-offset: 2px;
 }

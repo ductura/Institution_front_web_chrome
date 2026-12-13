@@ -58,20 +58,29 @@ test.describe("ED-31 on a wide screen", () => {
     await openEditor(page);
     const sheet = page.locator(".manuscript").first();
     const size = () => sheet.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(await size()).toBeCloseTo(16.5, 1);
+    // The prototype scales continuous text with the writing area's content width (2.77cqw).
+    const base = await sheet.evaluate((el) => {
+      const area = el.closest("main")!;
+      const style = getComputedStyle(area);
+      const width = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return Math.min(1.32 * rem, Math.max(1.09 * rem, width * 0.0277));
+    });
+    await expect.poll(size).toBeCloseTo(base, 1);
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Veći tekst (100 %)" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
     await expect(page.getByText("Tekst na zaslonu: 115 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
-    expect(await size()).toBeCloseTo(16.5 * 1.15, 1);
+    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
     await page.reload();
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
+    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Manji tekst" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-text-size", /.*/);
-    expect(await size()).toBeCloseTo(16.5, 1);
+    await expect.poll(size).toBeCloseTo(base, 1);
   });
 
   test("no Brzi alati on a wide screen", async ({ page }) => {

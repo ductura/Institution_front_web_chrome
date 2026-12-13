@@ -115,6 +115,8 @@
 @media (max-width: 640px) {
   /* The empty items after the bar wrap onto a row of their own; the row gap would add 2 px to the bar. */
   :global([data-student-tools]) { row-gap: 0; }
+  /* At 390 px the six 44 px controls and the style selector fit beside the panel toggle without extra gaps. */
+  :global([data-in-bar]) :global([data-student-tools]) { gap: 0; }
   :global([data-student-tools]) > :global([data-tool-sep="leading"]) { display: none; }
   :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-group] {
     gap: 0; padding-inline: 0; margin-inline: 0; border-inline-start: 0;

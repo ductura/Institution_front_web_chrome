@@ -291,7 +291,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
   // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
   // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
-  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame}` : styles.workspace} focus={focus} style={vars}
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars}
     header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}

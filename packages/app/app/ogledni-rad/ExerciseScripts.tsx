@@ -2,7 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useState } from "react";
-import { readZip, writeZip } from "../../../lekta/src/repair/zip-codec";
+import { readZip, writeZip } from "./exercise-archive.js";
 import { downloadBlob } from "../../../../src/components/editor/EarlierDraft";
 
 // Use the same bounded archive reader and local download function as the app.
@@ -25,7 +25,6 @@ export function ExerciseScripts({ assets }: { assets: string }) {
   }, []);
   if (error) return <p role="alert">Ogledni rad nije se učitao. Osvježi stranicu.</p>;
   return <>
-    {modules.map((file) => <link key={file} rel="preload" as="script" href={`${assets}/${file}`} />)}
     {modules.slice(0, step + 1).map((file, i) => <Script key={file} src={`${assets}/${file}`}
       onReady={() => setStep((n) => Math.max(n, i + 1))} onError={() => setError(true)} />)}
   </>;

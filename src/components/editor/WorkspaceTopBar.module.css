@@ -295,6 +295,7 @@
 .one .brand .markIcon { width: 36px; height: 32px; flex: none; }
 .one .tab svg, .one .roleBtn svg { width: 18px; height: 18px; stroke-width: 1.75; }
 @media (min-width: 1201px) {
+  .one .mark.brand { justify-self: start; }
   .bar.one:has(> .center:empty) {
     padding-inline: calc(clamp(14px, 1.35vw, 25px) + 6px) clamp(14px, 1.35vw, 25px);
     grid-template-columns: calc(clamp(236px, 18.3vw, 292px) - 36px) max-content minmax(0, 1fr) max-content;

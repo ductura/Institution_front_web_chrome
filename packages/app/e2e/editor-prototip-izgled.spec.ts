@@ -6,6 +6,8 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
+import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { generatedServer } from "./viz/server";
 import { clickBarTool } from "./fixtures/bar-tool";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c52";
@@ -757,6 +759,9 @@ test("student editor visual evidence", async ({ page }) => {
   await expect(page.locator("[data-ulaz]")).toHaveCount(0);
   await expect(page.locator("#writing h2")).toHaveCount(7);
   await expect(page.locator("#right [data-thread]")).toHaveCount(4);
+  await expect(page.locator("#head .brand")).toHaveCSS("color", "rgb(246, 245, 240)");
+  await expect(page.locator("#left .leftRows .row").first()).toHaveCSS("display", "flex");
+  await expect(page.locator("#right .snippet").first()).toHaveCSS("border-left-width", "2px");
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await page.evaluate(async () => { await document.fonts.ready; await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
@@ -792,7 +797,18 @@ test("student editor visual evidence", async ({ page }) => {
 
 test("student workspace visual evidence and reading mode", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const editor = await open(page);
+  // Use the full student fixture so the comments, reading and save views are exercised together.
+  const server = generatedServer("puno");
+  await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const result = server.answer("student", req.method(), new URL(req.url()).pathname);
+    return result === "hang" ? undefined : route.fulfill(result);
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
   await setTheme(page, "dark");
   await editor.focus();
   await page.keyboard.press("Control+End");

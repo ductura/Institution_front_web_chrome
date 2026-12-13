@@ -2,6 +2,10 @@ import type { Metadata, Viewport } from "next";
 import { ExerciseScripts } from "./ExerciseScripts";
 import { BASE_PATH } from "../../src/bases";
 
+// Like the host, render per request so Next can attach the middleware nonce
+// to the bootstrap scripts. A prerendered document cannot start under strict CSP.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Ogledni diplomski rad · Ductura",
   robots: { index: false, follow: false },

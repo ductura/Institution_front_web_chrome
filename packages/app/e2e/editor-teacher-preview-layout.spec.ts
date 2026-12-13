@@ -78,6 +78,8 @@ for (const width of [1440, 400]) {
       const close = panel.getByRole("button", { name: "Zatvori" });
       const refresh = panel.getByRole("button", { name: "Osvježi sažetak" });
       const sessions = panel.locator("summary").filter({ hasText: "Popis sesija" });
+      await expect(toggle).toBeInViewport();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await toggle.press("Enter");
       await expect(close).toBeFocused();
       await expect(panel).toHaveCSS("width", "380px");
@@ -98,6 +100,7 @@ for (const width of [1440, 400]) {
       await expect(close).toBeFocused();
       await close.press("Enter");
       await expect(panel).toBeHidden();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(toggle).toBeFocused();
       await toggle.press("Enter");
       await expect(close).toBeFocused();
