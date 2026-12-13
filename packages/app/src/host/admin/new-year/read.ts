@@ -41,7 +41,8 @@ export async function openYear(year: string, sourceCourseIds: readonly string[],
   if (result.ok) {
     const asked = new Set(sourceCourseIds.map((id) => id.toLowerCase()));
     const got = result.body.courses.map((c) => c.sourceCourseId.toLowerCase());
-    const same = result.body.academicYear === year && got.length === asked.size && got.every((id) => asked.has(id));
+    const gotSet = new Set(got);
+    const same = result.body.academicYear === year && got.length === asked.size && gotSet.size === asked.size && got.every((id) => asked.has(id));
     return same ? { kind: "opened", opened: got.length } : { kind: "unavailable" };
   }
   switch (result.status) {

@@ -38,6 +38,8 @@ export const newYearMessages = {
   openingsCaption: "Kolegiji koje su nastavnici sami otvorili u akademskoj godini {year}",
   openingsLoading: "Učitavanje otvorenih kolegija…",
   openingsNone: "Nastavnici u godini {year} još nisu otvorili nijedan kolegij.",
+  openingsTruncated: "Poslužitelj vraća najviše 500 otvorenih kolegija za sve godine, pa popis možda nije potpun.",
+  openingsNoneShown: "Među prikazanim kolegijima nema nijednog iz ove godine, ali popis nije potpun.",
   openingsPending: "Neki od njih čekaju odluku. Odluku donosite na stranici „Otvoreni kolegiji”; ovdje je ne treba donijeti.",
   openingsLink: "Otvoreni kolegiji",
   colOpening: "Kolegij",
@@ -52,6 +54,6 @@ export const newYearMessages = {
   forbidden: "Poslužitelj ne dopušta ovu radnju. Godinu može otvoriti samo administrator ustanove.",
   conflict: "Pregled kolegija se u međuvremenu promijenio. Pregled je osvježen; provjerite odabir.",
   invalid: "Poslužitelj nije prihvatio odabir. Provjerite godinu i kolegije i pokušajte ponovno.",
-  failed: "Godina nije otvorena jer poslužitelj trenutačno nije dostupan. Pokušajte ponovno.",
+  failed: "Ishod se nije mogao potvrditi: poslužitelj nije dostupan ili njegov odgovor nije potvrdio sve kolegije, pa je godina možda ipak otvorena. Osvježite stranicu i provjerite pregled prije ponovnog pokušaja.",
   unknownCourse: "(kolegij bez naziva)",
 } as const;

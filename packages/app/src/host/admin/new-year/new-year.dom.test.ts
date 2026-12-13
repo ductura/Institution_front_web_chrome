@@ -129,8 +129,36 @@ describe("Nova akademska godina", () => {
     await act(async () => { box("Prenesi kolegij Izmišljeni seminar").click(); });
     await click("Dalje"); await click("Dalje");
     await click("Otvori godinu");
-    expect(text()).toContain("Godina nije otvorena");
+    expect(text()).toContain("Ishod se nije mogao potvrditi");
     expect(text()).not.toContain("je otvorena:");
+  });
+
+  it("odgovor s ponovljenim ID-em ne potvrđuje sve kolegije", async () => {
+    stub({ open: () => Response.json({ academicYear: "2027/2028", courses: [{ sourceCourseId: A, courseId: O }, { sourceCourseId: A, courseId: O }] }) });
+    await mount();
+    await click("Dalje");
+    await act(async () => { box("Prenesi kolegij Izmišljeni seminar").click(); box("Prenesi kolegij Drugi kolegij").click(); });
+    await click("Dalje"); await click("Dalje");
+    await click("Otvori godinu");
+    expect(text()).toContain("Ishod se nije mogao potvrditi");
+    expect(text()).not.toContain("je otvorena:");
+  });
+
+  it("izbor godina ne raste uz odabir: nudi se samo jedna godina nakon najnovije poznate", async () => {
+    stub({});
+    await mount();
+    const options = () => [...(host!.querySelector("select") as HTMLSelectElement).options].map((o) => o.value).filter(Boolean);
+    expect(options()).toEqual(["2027/2028", "2026/2027", "2025/2026"]);
+  });
+
+  it("skraćen popis otvorenih kolegija se ne prikazuje kao potpun", async () => {
+    stub({ openings: () => Response.json({ courses: [], truncated: true }) });
+    await mount();
+    await click("Dalje");
+    await act(async () => { box("Prenesi kolegij Izmišljeni seminar").click(); });
+    await click("Dalje");
+    expect(text()).toContain("popis možda nije potpun");
+    expect(text()).not.toContain("još nisu otvorili nijedan kolegij");
   });
 
   it("403 i 409 se kažu jasno; 409 vraća na pregled koji se čita ponovno", async () => {

@@ -46,6 +46,7 @@ export default function NewYearPage() {
   const [preview, setPreview] = useState<Load<Preview>>({ kind: "loading" });
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [openings, setOpenings] = useState<Load<readonly Opening[]>>({ kind: "loading" });
+  const [truncated, setTruncated] = useState(false);
   const [stepProblem, setStepProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
@@ -82,7 +83,9 @@ export default function NewYearPage() {
     let active = true;
     setOpenings({ kind: "loading" });
     void readOpenings().then((r) => {
-      if (active) setOpenings(r.kind === "ok" ? { kind: "ok", value: r.value.openings } : { kind: r.kind });
+      if (!active) return;
+      setTruncated(r.kind === "ok" && r.value.truncated);
+      setOpenings(r.kind === "ok" ? { kind: "ok", value: r.value.openings } : { kind: r.kind });
     });
     return () => { active = false; };
   }, [step, attempt]);
@@ -146,7 +149,7 @@ export default function NewYearPage() {
           <h3>{t.yearTitle}</h3>
           <Select
             label={t.yearLabel} placeholder={t.yearPlaceholder} value={year} error={yearProblem ?? undefined}
-            options={yearChoices([...years.value, ...(year !== "" && isAcademicYear(year) ? [year] : [])]).map((y) => ({ value: y, label: y }))}
+            options={yearChoices(years.value).map((y) => ({ value: y, label: y }))}
             onChange={(e) => { setYear(e.target.value); setYearProblem(null); }}
           />
           <Button tone="primary" onClick={toStep2}>{t.next}</Button>
@@ -172,8 +175,9 @@ export default function NewYearPage() {
           <h3>{fill(t.openingsTitle, { year })}</h3>
           {openings.kind === "loading" && <p role="status">{t.openingsLoading}</p>}
           {openings.kind !== "loading" && openings.kind !== "ok" && <Problem kind={openings.kind} onRetry={retry} />}
+          {openings.kind === "ok" && truncated && <p role="status">{t.openingsTruncated}</p>}
           {openings.kind === "ok" && (yearOpenings.length === 0
-            ? <p role="status">{fill(t.openingsNone, { year })}</p>
+            ? <p role="status">{truncated ? t.openingsNoneShown : fill(t.openingsNone, { year })}</p>
             : (
               <>
                 <DataTable
