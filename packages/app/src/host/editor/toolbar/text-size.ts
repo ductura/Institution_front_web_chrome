@@ -31,7 +31,20 @@ export function loadZoom(storage: Pick<Storage, "getItem"> | null = zoomStorage(
   }
 }
 
+// One source for the text size: the toolbar's Prikaz and the status bar's "- 100 % +" both read `zoomNow` through
+// `subscribeZoom` (useSyncExternalStore) and both write through `saveZoom`, which tells every listener.
+let remembered: number | null = null;
+const listeners = new Set<() => void>();
+export function subscribeZoom(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+/** The size now: what was saved in this visit, else what this browser keeps. */
+export const zoomNow = (): number => remembered ?? loadZoom();
+
 export function saveZoom(zoom: number, storage: Pick<Storage, "setItem"> | null = zoomStorage()): void {
+  remembered = snapZoom(zoom);
+  listeners.forEach((listener) => listener());
   try {
     storage?.setItem(ZOOM_KEY, String(snapZoom(zoom)));
   } catch {

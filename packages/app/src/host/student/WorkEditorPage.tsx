@@ -45,6 +45,7 @@ import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/As
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
+import { StatusTools } from "../editor/status/StatusTools";
 import { StatusZoom } from "../editor/status/StatusZoom";
 import { ChapterHints } from "../editor/right/ChapterHints";
 import { UputeGroup } from "../editor/right/UputeGroup";
@@ -156,7 +157,7 @@ function PracticeNote() {
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
-  const { base, institution } = useHost();
+  const { base, institution, institutionSlug } = useHost();
   const router = useRouter();
   const [shown, setShown] = useState<Shown>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -228,7 +229,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           kind: "page",
           node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
-            statusExtra={<StatusExtras />} statusZoom={<StatusZoom />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
+            statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}

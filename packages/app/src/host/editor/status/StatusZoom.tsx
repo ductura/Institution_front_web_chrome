@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { applyZoom } from "../toolbar/StudentToolbar.tsx";
 import { toolbarBehaviourHr as t } from "../toolbar/messages.hr.ts";
-import { canStep, DEFAULT_ZOOM, loadZoom, saveZoom, stepZoom, zoomPercent } from "../toolbar/text-size.ts";
+import { canStep, DEFAULT_ZOOM, saveZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent } from "../toolbar/text-size.ts";
 
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const button: React.CSSProperties = {
@@ -14,12 +14,13 @@ const button: React.CSSProperties = {
 
 /**
  * STUD-3 (package `bottom()`): "− 100 % +" at the right of the status bar. The same text size as "Manji / Veći tekst" in the
- * toolbar's Prikaz (text-size.ts, kept in this browser); the percent button returns it to 100 %.
+ * toolbar's Prikaz: one state (text-size.ts `subscribeZoom`, kept in this browser); the percent button returns it to 100 %.
  */
 export function StatusZoom() {
-  const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
-  useEffect(() => { setZoom(loadZoom()); }, []);
-  const set = (next: number) => { setZoom(next); saveZoom(next); applyZoom(next); };
+  const zoom = useSyncExternalStore(subscribeZoom, zoomNow, () => DEFAULT_ZOOM);
+  // The toolbar applies the size to the page whenever it changes; this keeps it right where the toolbar is not drawn.
+  useEffect(() => { applyZoom(zoom); }, [zoom]);
+  const set = (next: number) => saveZoom(next);
   const step = (direction: -1 | 1) => { const next = stepZoom(zoom, direction); if (next !== zoom) set(next); };
   return (
     <span role="group" aria-label={t.textSizeGroup} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>

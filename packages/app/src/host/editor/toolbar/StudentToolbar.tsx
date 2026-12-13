@@ -93,7 +93,7 @@ import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-c
 import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { MOBILE_MORE } from "./quick-tools";
-import { canStep, DEFAULT_ZOOM, loadZoom, saveZoom, snapZoom, stepZoom, zoomPercent, zoomToast } from "./text-size";
+import { canStep, DEFAULT_ZOOM, saveZoom, snapZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent, zoomToast } from "./text-size";
 import { MobileQuickBar, ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
@@ -480,16 +480,25 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => { setPrefs(loadPrefs()); }, []);
   const onPrefs = (next: ToolbarPrefs) => { setPrefs(next); savePrefs(next); };
   // ED-31: the text size on the screen, kept in this browser (text-size); read after mount like the prefs.
-  const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
-  useEffect(() => { const z = loadZoom(); setZoom(z); applyZoom(z); }, []);
+  // The status bar's "- 100 % +" is the same state (text-size.ts), so both always show one size.
+  const zoom = useSyncExternalStore(subscribeZoom, zoomNow, () => DEFAULT_ZOOM);
+  useEffect(() => { applyZoom(zoom); }, [zoom]);
   const onZoom = (direction: -1 | 1) => {
     const next = stepZoom(zoom, direction);
     if (next === zoom) return;
-    setZoom(next); saveZoom(next); applyZoom(next); toast(zoomToast(next));
+    saveZoom(next); toast(zoomToast(next));
   };
   // ED-44: the app's own light or dark ("Ljuska"); read after mount, as the inline theme script set it.
   const [shell, setShellTheme] = useState<ShellTheme>("dark");
-  useEffect(() => { setShellTheme(currentShell(document.documentElement, localStore)); }, []);
+  // Also follows the status bar's theme icon, which changes `data-theme` on <html> too.
+  useEffect(() => {
+    const root = document.documentElement;
+    const read = () => setShellTheme(currentShell(root, localStore));
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => watch.disconnect();
+  }, []);
   // "Čisti tekst": read after mount, as the shell theme is.
   const [clean, setCleanText] = useState(false);
   useEffect(() => { const on = readClean(document.documentElement, localStore); setCleanText(on); setClean(document.documentElement, localStore, on); }, []);

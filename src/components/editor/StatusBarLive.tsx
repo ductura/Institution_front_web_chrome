@@ -29,8 +29,11 @@ export default function StatusBarLive({
   onRecorded,
   trailing,
   zoom,
+  profile,
   children,
 }: {
+  /** STUD-3: the faculty's short name for the package bar's label; see StatusBar `profile`. */
+  profile?: string | null;
   /** STUD-3: the student package's bar (words, text size at the right, the rest in "..."); see StatusBar `zoom`. */
   zoom?: ReactNode;
   evidence: boolean;
@@ -54,7 +57,7 @@ export default function StatusBarLive({
   const level = saveLevelOf(save, online);
   const said = useLevelAnnouncement(level);
   return (
-    <StatusBar save={save} length={shown} online={online} said={said} trailing={trailing} zoom={zoom}
+    <StatusBar save={save} length={shown} online={online} said={said} trailing={trailing} zoom={zoom} profile={profile}
       afterSave={onRecorded && <button type="button" data-status-act="recorded" title={t.workspace.recordedOpen} aria-haspopup="dialog" onClick={onRecorded}>{t.workspace.recordedOpen}</button>}
       waiting={pending !== null && pending > 0 ? waitingText(pending) : null}>{children}</StatusBar>
   );
