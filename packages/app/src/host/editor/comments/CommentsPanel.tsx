@@ -447,6 +447,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                 {c.kind && <PillTag tone={kindTone(c.kind)}>{t.kinds[c.kind]}</PillTag>}
                 <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>
                 {label && <PillTag tone={isMine(tn, role) ? "me" : "neutral"}>{label}</PillTag>}
+                {/* STUD-4: the Mentor tab's card menu ("⋯"); toggled there (right/MentorTab), hidden everywhere else. */}
+                <button type="button" className={styles.dots} data-card-dots="" aria-haspopup="true" aria-expanded="false" aria-label={t.cardMore}>⋯</button>
               </div>
               {c.general ? <p className={styles.muted}>{t.generalNote}</p> : <p className={styles.quote}>„{c.place.quote}”</p>}
               {!c.general && <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />}
@@ -468,7 +470,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
               )}
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
               <div className={styles.actions}>
-                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" onClick={() => onJump(c.place)}>{t.show}</Button>}
+                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <><Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>
+                  <Button tone="ghost" size="dense" data-act="rework" className={styles.rework} onClick={() => onJump(c.place)}>{t.rework}</Button></>}
               </div>
               {c.also.length > 0 && (
                 <div className={styles.also}>
@@ -489,11 +492,11 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                 </div>
               ) : (
                 <div className={styles.actions}>
-                  {can.reply && <Button tone="ghost" size="dense" onClick={() => { setReplyFor(c.id); setDraft(""); }}>{t.reply}</Button>}
+                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => { setReplyFor(c.id); setDraft(""); }}>{t.reply}</Button>}
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
-                    <Chip key={q} onClick={() => { setReplyFor(c.id); setDraft(quickReply(q)); }}>{t.quick[q]}</Chip>
+                    <Chip key={q} data-act={q} onClick={() => { setReplyFor(c.id); setDraft(quickReply(q)); }}>{t.quick[q]}</Chip>
                   ))}
-                  {can.resolve && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
                   {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
                   {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
                   {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
