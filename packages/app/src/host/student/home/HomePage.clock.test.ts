@@ -39,7 +39,7 @@ function weekButton() {
 }
 
 function nearMidnight() {
-  return host.querySelector("#po-rok-midnight")?.textContent;
+  return host.querySelector("#po-rok-midnight, #po-rok-n-midnight")?.textContent;
 }
 
 describe("the student home clock", () => {
@@ -64,8 +64,10 @@ describe("the student home clock", () => {
 
   it("updates the Zagreb date at midnight and changes the deadline only after it passes", async () => {
     await open();
-    // Daniel 4. 12.: the hero is the greeting alone, with no date; the clock still moves the deadlines.
+    // DIZ-ZADACI-SREDINA: the title comes first and today's date stands under it; the clock still moves the deadlines.
     expect(host.querySelector("h1")?.previousElementSibling).toBeNull();
+    expect(host.querySelector("h1")?.textContent).toBe(t.heading);
+    expect(host.querySelector("h1")?.nextElementSibling?.textContent).toBe("Petak, 20. studenoga 2026.");
     expect(nearMidnight()).not.toContain("Rok je danas");
     expect(nearMidnight()).not.toContain("Rok je prošao");
     expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
@@ -76,14 +78,15 @@ describe("the student home clock", () => {
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
     expect(nearMidnight()).toContain("Rok je prošao (21. 11.)");
-    // STU-TJEDAN-ISTI: a passed deadline leaves „Ovaj tjedan”, and the next one is still beyond the week.
+    // STU-TJEDAN-ISTI: a passed deadline leaves „Idućih 7 dana”, and the next one is still beyond the week.
     expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "0");
+    expect(host.querySelector("h1")?.nextElementSibling?.textContent).toBe("Subota, 21. studenoga 2026.");
   });
 
   it.each(["visibilitychange", "focus", "pageshow"])("refreshes the selected week on %s without waiting for a tick", async (event) => {
     await open();
     act(() => weekButton()?.click());
-    expect(host.querySelector("#po-rok-week")).toBeNull();
+    expect(host.querySelector("#po-rok-week, #po-rok-n-week")).toBeNull();
 
     // A background/frozen tab can return after its timers stopped running.
     vi.setSystemTime(new Date("2026-11-20T23:00:30.001Z"));
@@ -91,7 +94,7 @@ describe("the student home clock", () => {
       const visibility = vi.spyOn(document, "visibilityState", "get");
       visibility.mockReturnValue("hidden");
       act(() => document.dispatchEvent(new Event(event)));
-      expect(host.querySelector("#po-rok-week")).toBeNull();
+      expect(host.querySelector("#po-rok-week, #po-rok-n-week")).toBeNull();
       visibility.mockReturnValue("visible");
       act(() => document.dispatchEvent(new Event(event)));
     } else {
@@ -99,8 +102,8 @@ describe("the student home clock", () => {
     }
 
     // STU-TJEDAN-ISTI: the deadline that came into the week is listed, the one that passed has left it.
-    expect(host.querySelector("#po-rok-week")).not.toBeNull();
+    expect(host.querySelector("#po-rok-week, #po-rok-n-week")).not.toBeNull();
     expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
-    expect(host.querySelector("#po-rok-midnight")).toBeNull();
+    expect(host.querySelector("#po-rok-midnight, #po-rok-n-midnight")).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { fakeTimeMachinePort } from "../../student/time-machine/fake-port";
 import type { VersionText } from "../../student/time-machine/model";
-import { compareWithCurrent } from "./compare-current";
+import { compareWithCurrent, onlyChangedParts } from "./compare-current";
 import { workHistoryHr as t } from "./messages.hr";
 import { WorkHistoryDialog } from "./WorkHistoryDialog";
 
@@ -76,5 +76,35 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
     await act(async () => { buttons(el)[0]!.click(); });
     await settle();
     expect(el.textContent).toContain(t.compareCurrentNoChanges);
+  });
+
+  it("'Samo promijenjeno' hides unchanged paragraphs behind a count; off, nothing changes", async () => {
+    const el = await mount(() => ({ kind: "ready", blocks: [{ kind: "heading", text: "Uvod", level: 1 }, p("Izmišljeni odlomak novog teksta.")] }));
+    await act(async () => { buttons(el)[0]!.click(); });
+    await settle();
+    const shown = el.querySelector("[data-current-comparison='3']")!;
+    const box = shown.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    expect(box.checked).toBe(false);
+    const before = shown.innerHTML;
+    await act(async () => { box.click(); });
+    await act(async () => { box.click(); });
+    expect(shown.innerHTML).toBe(before);
+  });
+});
+
+describe("onlyChangedParts", () => {
+  const sample = compareWithCurrent([p("Isti odlomak."), p("Drugi isti."), p("Stari tekst ovdje."), p("Treći isti.")],
+    [p("Isti odlomak."), p("Drugi isti."), p("Novi tekst ovdje."), p("Treći isti.")]);
+  it("returns the parts untouched when off", () => {
+    expect(onlyChangedParts(sample, false)).toBe(sample.parts);
+  });
+  it("replaces each run of unchanged blocks with a count and keeps removed and added", () => {
+    const parts = onlyChangedParts(sample, true);
+    const text = parts.map((x) => x.text).join("");
+    expect(text).toContain("2 nepromijenjena odlomka");
+    expect(text).toContain("1 nepromijenjeni odlomak");
+    expect(text).not.toContain("Isti odlomak.");
+    expect(parts.some((x) => x.kind === "removed" && x.text.includes("Stari"))).toBe(true);
+    expect(parts.some((x) => x.kind === "added" && x.text.includes("Novi"))).toBe(true);
   });
 });
