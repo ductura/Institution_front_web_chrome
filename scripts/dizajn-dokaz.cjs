@@ -19,7 +19,8 @@ const PODRAZUMIJEVANO = ["/student/moji-zadaci", "/prijava"]; // jedan ekran po 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const BLOKIRA = ["critical", "serious"];
 const TEME = ["dark", "light"];
-const ULOGA_PO_PUTU = (p) => (p.startsWith("/nastavnik") ? "teacher" : p.startsWith("/student") ? "student" : null);
+const ULOGA_PO_PUTU = (p) => (p.startsWith("/nastavnik") ? "teacher" : p.startsWith("/student") ? "student"
+  : p.startsWith("/ustanova") ? "institution_admin" : p.startsWith("/operater") ? "network_engineer" : null);
 
 /** Parsira argumente; vraća {opcije} ili {greska}. */
 function parsirajArgumente(argv) {
@@ -62,6 +63,8 @@ async function pokreni(opcije) {
   const AxeBuilder = require("@axe-core/playwright").default;
   let izvor = "";
   try { izvor = fs.readFileSync(path.join(__dirname, "..", "packages", "app", "src", "host", "ljuska-po-ekranu.ts"), "utf8"); } catch { /* okvir ostaje "?" */ }
+  let nijeNadjen = "";
+  try { nijeNadjen = (/notFoundTitle:\s*"([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "..", "locales", "hr.ts"), "utf8")) || [])[1] || ""; } catch { /* provjera po HTTP statusu ostaje */ }
   fs.mkdirSync(opcije.izlaz, { recursive: true });
   // DIZAJN_DOKAZ_CHROME: putanja do već instaliranog Chromea kad se verzija Playwrighta i preglednika razilaze.
   const preglednik = await chromium.launch(process.env.DIZAJN_DOKAZ_CHROME ? { executablePath: process.env.DIZAJN_DOKAZ_CHROME } : {});
@@ -83,9 +86,11 @@ async function pokreni(opcije) {
               ? json({ code: "unauthenticated" }, 401)
               : json({ role: uloga, displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } })));
             await stranica.route("**/api/v1/profile/interface-locale", (r) => r.fulfill(json({ locale: null })));
-            await stranica.goto(`${opcije.url}/aplikacija${ekran}`);
+            const odgovor = await stranica.goto(`${opcije.url}/aplikacija${ekran}`);
+            if (!odgovor || odgovor.status() >= 400) throw new Error(`ekran ne postoji (HTTP ${odgovor ? odgovor.status() : "-"})`);
             await stranica.waitForLoadState("networkidle");
             await stranica.locator("main").first().waitFor({ state: "visible", timeout: 15000 });
+            if (nijeNadjen && (await stranica.title()).includes(nijeNadjen)) throw new Error("otvorena je stranica „ne postoji”, ne traženi ekran");
             await stranica.locator("html").evaluate((h, t) => h.setAttribute("data-theme", t), tema);
             await stranica.waitForTimeout(400);
             const datoteka = path.join(opcije.izlaz, `${ime(ekran)}-${tema}-${sirina}.png`);
@@ -111,7 +116,7 @@ async function pokreni(opcije) {
   return axe === 0 && pogreske === 0 ? 0 : 1;
 }
 
-module.exports = { parsirajArgumente, okvirEkrana, sazetak, SIRINE };
+module.exports = { ULOGA_PO_PUTU, parsirajArgumente, okvirEkrana, sazetak, SIRINE };
 
 if (require.main === module) {
   const r = parsirajArgumente(process.argv.slice(2));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
-const { parsirajArgumente, okvirEkrana, sazetak, SIRINE } = createRequire(import.meta.url)('../../scripts/dizajn-dokaz.cjs');
+const { parsirajArgumente, okvirEkrana, sazetak, SIRINE, ULOGA_PO_PUTU } = createRequire(import.meta.url)('../../scripts/dizajn-dokaz.cjs');
 const izvor = readFileSync(new URL('../../packages/app/src/host/ljuska-po-ekranu.ts', import.meta.url), 'utf8');
 
 test('širine su 1440, 1250, 1050 i 400', () => assert.deepEqual(SIRINE, [1440, 1250, 1050, 400]));
@@ -30,4 +30,10 @@ test('sažetak je jedan redak i PAD kad ima nalaza', () => {
   const ok = sazetak({ snimke: 8, axe: 0, okviri: ['side', 'none'], pogreske: 0, izlaz: 'x' });
   assert.ok(!ok.includes('\n') && ok.startsWith('DIZAJN-DOKAZ OK'));
   assert.ok(sazetak({ snimke: 8, axe: 2, okviri: ['side'], pogreske: 0, izlaz: 'x' }).includes('PAD'));
+});
+
+test('uloga sesije po putu: admin i operater također imaju sesiju', () => {
+  assert.equal(ULOGA_PO_PUTU('/ustanova/otvoreni-kolegiji'), 'institution_admin');
+  assert.equal(ULOGA_PO_PUTU('/operater/mjerila-pilota'), 'network_engineer');
+  assert.equal(ULOGA_PO_PUTU('/prijava'), null);
 });
