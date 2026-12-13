@@ -28,6 +28,7 @@ import { workFrameMessages as text } from "./messages.hr";
 import type { Chapter } from "./outline-model";
 import { go } from "./WorkOutline";
 import styles from "./mentor.module.css";
+import { WorkMapList, WorkMapRail, type WorkMark } from "./WorkMap";
 
 /** The package look (`prototype-look.css`) for a page that has no ShellView: the same marks the student's shell sets. */
 function useMentorLook(): void {
@@ -52,7 +53,7 @@ export type ThreadStats = {
   readonly onFilter: (filter: ThreadFilter) => void; readonly onNew: () => void;
 };
 type Tab = "comments" | "sources" | "work";
-type Note = "notes" | "instructions" | "rules" | "student" | "display" | "search";
+type Note = "notes" | "instructions" | "rules" | "student" | "display" | "search" | "map";
 type Item = { link: Link; href: string };
 
 const HINT_KEY = "ductura.mentor-hint";
@@ -79,10 +80,14 @@ function stepZoom(from: number, by: 1 | -1): number {
 }
 
 /** The numbers on the paper's right edge: one per run of comment marks, beside the line it starts on. */
-type MarkBadge = { top: number; n: string; kind: string; selected: boolean };
+type MarkBadge = { top: number; n: string; kind: string; selected: boolean; quote: string };
 const squash = (s: string | null | undefined): string => (s ?? "").replace(/\s+/g, " ").trim();
 
-function MarkNumbers({ paper, cards }: { paper: React.RefObject<HTMLDivElement | null>; cards: React.RefObject<HTMLDivElement | null> }) {
+function MarkNumbers({ paper, cards, onMarks }: {
+  paper: React.RefObject<HTMLDivElement | null>; cards: React.RefObject<HTMLDivElement | null>;
+  /** NAST-2: the marks and the paper's height, for the work map; the card's own quote is the text of each. */
+  onMarks?: (marks: readonly WorkMark[], height: number, go: (n: string) => void) => void;
+}) {
   const [badges, setBadges] = useState<readonly MarkBadge[]>([]);
   const measure = useCallback(() => {
     const root = paper.current;
@@ -108,7 +113,7 @@ function MarkNumbers({ paper, cards }: { paper: React.RefObject<HTMLDivElement |
         const flag = selected ? "true" : "false";
         if (m.getAttribute("data-selected") !== flag) m.setAttribute("data-selected", flag);
       });
-      found.push({ top: (first.getBoundingClientRect().top - box.top) / zoom, n: card?.n || String(found.length + 1), kind, selected });
+      found.push({ top: (first.getBoundingClientRect().top - box.top) / zoom, n: card?.n || String(found.length + 1), kind, selected, quote: card?.quote || words });
       first = null; run = [];
     };
     root.querySelectorAll("mark").forEach((mark) => {
@@ -132,7 +137,6 @@ function MarkNumbers({ paper, cards }: { paper: React.RefObject<HTMLDivElement |
     window.addEventListener("resize", measure);
     return () => { watch.disconnect(); watchCards.disconnect(); window.removeEventListener("resize", measure); };
   }, [paper, cards, measure]);
-  if (badges.length === 0) return null;
   const choose = (n: string) => {
     const card = [...(cards.current?.querySelectorAll("article") ?? [])].find((c) => squash(c.querySelector("header > span")?.textContent) === n);
     const quote = card?.querySelector<HTMLElement>("[data-quote]");
@@ -140,6 +144,12 @@ function MarkNumbers({ paper, cards }: { paper: React.RefObject<HTMLDivElement |
     else card?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     card?.scrollIntoView({ block: "nearest" });
   };
+  const goRef = useRef(choose);
+  goRef.current = choose;
+  useEffect(() => {
+    onMarks?.(badges.map((b) => ({ n: b.n, kind: b.kind, top: b.top, quote: b.quote })), paper.current?.offsetHeight ?? 0, (n) => goRef.current(n));
+  }, [badges, onMarks, paper]);
+  if (badges.length === 0) return null;
   return (
     <ol className={styles.markNumbers} aria-label={text.markers}>
       {badges.map((b, i) => (
@@ -199,6 +209,8 @@ export default function MentorFrame({
   const comment = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<"card" | "tools" | null>(null);
   // The floating hint over the paper: shown once per browser session, until it is closed.
+  const [map, setMap] = useState<{ marks: readonly WorkMark[]; height: number; go: (n: string) => void }>({ marks: [], height: 0, go: () => undefined });
+  const onMarks = useCallback((marks: readonly WorkMark[], height: number, go: (n: string) => void) => setMap({ marks, height, go }), []);
   const [hint, setHint] = useState(() => {
     try { return window.sessionStorage.getItem(HINT_KEY) === null; } catch { return true; }
   });
@@ -283,7 +295,7 @@ export default function MentorFrame({
     { id: "work", label: text.tabWork, icon: <IconDoc /> },
   ];
   const noteTitle: Record<Note, string> = {
-    notes: text.mentorNotes, instructions: text.instructions, rules: text.taskRules, student: text.student, display: text.display, search: text.findTool,
+    notes: text.mentorNotes, instructions: text.instructions, rules: text.taskRules, student: text.student, display: text.display, search: text.findTool, map: text.mapTitle,
   };
 
   return (
@@ -334,6 +346,7 @@ export default function MentorFrame({
                   {sessions !== null && <p className={styles.menuNote}>{text.sessionsLine(sessions)}</p>}
                   {lastView}
                   {extraLinks}
+                  <button type="button" className={styles.menuItem} onClick={() => { setMenu(null); setNote("map"); }}><IconBars />{text.mapTitle}</button>
                   <button type="button" className={styles.menuItem} onClick={() => { setMenu(null); setNote("display"); }}><IconView />{text.display}</button>
                 </div>
               )}
@@ -442,8 +455,9 @@ export default function MentorFrame({
         <div className={styles.stage}>
           <div className={styles.paper} ref={paper} style={{ zoom: zoom / 100 }}>
             {sheet}
-            <MarkNumbers paper={paper} cards={comment} />
+            <MarkNumbers paper={paper} cards={comment} onMarks={onMarks} />
           </div>
+          <WorkMapRail marks={map.marks} height={map.height} onGo={map.go} />
           {hint && (
             <div className={styles.hintHost}>
               <p className={styles.hint} role="status"><IconInfo />{text.hint}
@@ -472,6 +486,7 @@ export default function MentorFrame({
               </select>
             </label>
           )}
+          {note === "map" && <WorkMapList marks={map.marks} onGo={(n) => { setNote(null); map.go(n); }} />}
           {note === "search" && (
             <div className={styles.find}>
               <input type="search" aria-label={text.findLabel} placeholder={text.findLabel} value={query} autoFocus onChange={(e) => setQuery(e.target.value)} />

@@ -115,6 +115,21 @@ a.version:hover { background: var(--hover); }
 
 /* The package's canvas: one soft tone under the paper (the toolbar row above it has the same tone). */
 .stage { padding: 16px 24px 48px; min-width: 0; min-height: 100%; box-sizing: border-box; background: transparent; }
+.mapHost { position: sticky; top: 0; height: 0; z-index: 2; pointer-events: none; }
+.mapRail { list-style: none; margin: 0; padding: 0; position: absolute; top: 12px; right: -10px; width: 8px; height: calc(100vh - 240px); max-height: 640px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.mapRail li { position: absolute; left: 0; right: 0; height: 0; }
+.mapRail button { pointer-events: auto; position: absolute; left: -3px; top: -4px; width: 14px; height: 8px; padding: 0; border: 0; border-radius: 3px; cursor: pointer; background: var(--accent, #b7873b); }
+.mapRail button[data-kind="sugg"], .mapList i[data-kind="sugg"] { background: #3d62a8; }
+.mapRail button[data-kind="must"], .mapList i[data-kind="must"] { background: #a5412f; }
+.mapRail button[data-kind="praise"], .mapList i[data-kind="praise"] { background: #3f7a4f; }
+.mapRail button:hover, .mapRail button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.mapList ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mapList li button { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.mapList li button:hover { background: var(--hover); }
+.mapList small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 13px; }
+.mapList i { flex: none; width: 10px; height: 10px; margin-top: 5px; border-radius: 3px; background: var(--accent, #b7873b); }
+.mapLegend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; color: var(--ink-2); font-size: 13px; }
+.mapLegend span { display: inline-flex; align-items: center; gap: 6px; }
 .hintHost { position: sticky; bottom: 12px; height: 0; display: flex; justify-content: center; overflow: visible; z-index: 3; pointer-events: none; }
 .hint { align-self: flex-start; box-sizing: content-box; pointer-events: auto; transform: translateY(-100%); display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 8px 8px 8px 14px; max-width: calc(100% - 16px); border: 1px solid var(--rule-2); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 14%, transparent); font: 400 14px var(--ff-ui); }
 .hint button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; }
