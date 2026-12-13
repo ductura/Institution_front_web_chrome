@@ -8,7 +8,10 @@ import { writingPaceHr as t } from "./messages.hr";
 
 const signIn = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => vi.fn());
+const liveWords = vi.hoisted(() => vi.fn<() => number | null>(() => null));
 vi.mock("@/client/api", () => ({ createApi: () => api, goToSignIn: signIn }));
+// The editor's own (schema-aware) word count, the status bar's; the footer line must read exactly this.
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalWordsIfAny: () => liveWords() }));
 const { WritingPaceCard } = await import("./WritingPaceCard");
 const { WritingPaceLine } = await import("./WritingPaceLine");
 
@@ -22,7 +25,7 @@ const BODY = {
 
 let host: HTMLElement;
 let root: Root;
-beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); signIn.mockReset(); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); signIn.mockReset(); liveWords.mockReset(); liveWords.mockReturnValue(null); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 const mount = async () => { await act(async () => { root.render(h(WritingPaceCard, { assignmentId: A, here: "/student/radni-prostor/x" })); }); };
 
@@ -53,13 +56,22 @@ describe("WritingPaceCard", () => {
   });
   it("a retry in the card reads again in the footer line too, which then shows the pace", async () => {
     api.mockResolvedValue({ ok: false, status: 503, code: "unavailable" });
-    await act(async () => { root.render(h(Fragment, null, h(WritingPaceCard, { assignmentId: A, here: "/x" }), h(WritingPaceLine, { editor: null, assignmentId: A, here: "/x" }))); });
+    await act(async () => { root.render(h(Fragment, null, h(WritingPaceCard, { assignmentId: A, here: "/x" }), h(WritingPaceLine, { assignmentId: A, here: "/x" }))); });
     expect(api).toHaveBeenCalledTimes(2);
     expect(host.querySelector("[data-testid=pace-footer]")).toBeNull();
     api.mockResolvedValue({ ok: true, status: 200, body: BODY });
     await act(async () => { (host.querySelector("[data-testid=pace-state] button, [data-testid=pace-state] a") as HTMLElement).click(); });
     expect(api).toHaveBeenCalledTimes(4);
     expect(host.querySelector("[data-testid=pace-footer]")?.textContent).toContain("Na putu za rok");
+  });
+  it("the footer line counts with the editor's own word count, not its own", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    liveWords.mockReturnValue(1200);
+    await act(async () => { root.render(h(WritingPaceLine, { assignmentId: A, here: "/x" })); });
+    expect(host.querySelector("[data-testid=pace-footer]")?.getAttribute("data-pace-state")).toBe("reached");
+    liveWords.mockReturnValue(400);
+    await act(async () => { root.render(h(WritingPaceLine, { assignmentId: A, here: "/x" })); });
+    expect(host.querySelector("[data-testid=pace-footer]")?.getAttribute("data-pace-state")).toBe("planned");
   });
   it.each([[404, "not_found", t.gone], [403, "forbidden", t.forbidden]])("%i shows its own sentence", async (status, code, text) => {
     api.mockResolvedValue({ ok: false, status, code });

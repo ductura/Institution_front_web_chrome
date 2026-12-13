@@ -8,7 +8,7 @@ describe("the pace is mounted", () => {
   it("WorkEditorPage.tsx mounts the card in the instructions and the line in the footer", () => {
     const source = readFileSync(join(import.meta.dirname, "../../student/WorkEditorPage.tsx"), "utf8");
     expect(source.match(/<WritingPaceCard assignmentId=\{assignmentId\}/g)).toHaveLength(1);
-    expect(source.match(/<WritingPaceLine editor=\{editor\}/g)).toHaveLength(1);
+    expect(source.match(/<WritingPaceLine /g)).toHaveLength(1);
   });
   it("no network primitive, no API URL and no cast past the contract types", () => {
     const FORBIDDEN = /\bfetch\s*\(|XMLHttpRequest|\bWebSocket\b|\bEventSource\b|sendBeacon|\baxios\b|["'`]\/?api\/|as unknown as/;
