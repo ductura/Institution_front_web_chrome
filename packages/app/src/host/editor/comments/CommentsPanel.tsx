@@ -51,7 +51,9 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+  /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
+  chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
   anchorView?: () => AnchorView | null;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
@@ -445,6 +447,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
             <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id} data-resolved={c.resolved ? "" : undefined}>
               <div className={styles.meta}>
                 {c.kind && <PillTag tone={kindTone(c.kind)}>{t.kinds[c.kind]}</PillTag>}
+                {/* STUD-4: only the Mentor tab shows it (right/right-panel.css); a <small>, so the pill rules do not catch it. */}
+                {!c.general && !c.place.lost && chapterOf?.(c.place) ? <small className={styles.muted} data-card-chapter="">{chapterOf(c.place)}</small> : null}
                 <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>
                 {label && <PillTag tone={isMine(tn, role) ? "me" : "neutral"}>{label}</PillTag>}
                 {/* STUD-4: the Mentor tab's card menu ("⋯"); toggled there (right/MentorTab), hidden everywhere else. */}

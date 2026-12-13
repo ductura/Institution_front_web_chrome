@@ -160,6 +160,13 @@
 [data-panel-content] > h2[data-panel-title][hidden] { display: none !important; }
 [data-context-heading]:has(+ [data-panel-content][data-own-heading]) > b { display: none; }
 .mentor-tab__clip { flex: none; color: var(--accent); }
+/* Round 6: the chapter after the kind in the card head, muted and without a dot; only the Mentor tab shows it. */
+[data-card-chapter] { display: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > small[data-card-chapter] {
+  display: inline; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, var(--ink-3)); font: 400 13.4px var(--ff-ui);
+}
+.mentor-tab__ask { display: inline-flex; align-items: center; gap: 6px; }
+.mentor-tab__ask svg { flex: none; }
 /* Odgovori and Doradi stand side by side without a frame; the jump row only shows in the card's "⋯" menu. */
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [data-jump-row] { display: none; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid][data-menu] [data-jump-row] { display: flex; margin: 8px 0 0; padding: 0; border: 0; }

@@ -69,6 +69,13 @@ describe("MentorTab card menu (STUD-4)", () => {
     expect(q("[data-mentor-tab]").hasAttribute("data-more")).toBe(true);
   });
 
+  it("gives the foot's \"Pitaj mentora\" button a leading plus icon", () => {
+    render();
+    const ask = q(".mentor-tab__ask");
+    expect(ask.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(ask.textContent).toBe("Pitaj mentora");
+  });
+
   it("shows the place in the text when the quote is clicked", () => {
     shown.mockClear();
     render();
