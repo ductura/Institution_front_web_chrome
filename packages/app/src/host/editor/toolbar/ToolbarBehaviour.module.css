@@ -94,9 +94,10 @@
 /* The prototype's "Više" (#tbMore) is a `.tb.txt`, not an icon button: 10 px each side, and its block layout sets
    the small ▾ under the three dots (toolbar2.js 79), so it is 38 px wide. */
 :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"] {
-  flex-direction: column; justify-content: center; gap: 0; padding-inline: 10px; line-height: 1;
+  flex-direction: row; align-items: center; justify-content: center; gap: 0; padding-inline: 10px; line-height: 1;
 }
-:global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { margin: 0; line-height: 1; }
+/* STUD-3 (package): the three dots alone, centred on the row's axis like the other icons; the small arrow is dropped. */
+:global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { content: none; }
 /* ED-CIJELI: the prototype's row (toolbar2.js build) at every width: the writing tools, the context button, the
    spacer, the document tools and "Više" last, shown only while a tool is folded or turned off. The wrap and its
    toolbar hand their groups to the row; the DOM order, and so the keys, stay as they were. */
