@@ -27,9 +27,10 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
+export default function WorkFrame({ documentId, current = ALWAYS, liveSubmitted = false, liveEnded = false, resumeReturnedWork, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
   documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
   text: ReactNode; aside: ReactNode;
+  liveSubmitted?: boolean; liveEnded?: boolean; resumeReturnedWork?: (round: number) => void;
   /** The long explanatory cards (summary, origin map, record limits, sources): under the text on a wide screen, after the aside on a narrow one. */
   below?: ReactNode;
   /** PRIKAZ-RADA-WEB: the process summary the page already reads, for the facts column and the bottom bar. */
@@ -45,16 +46,27 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
   const [refresh, setRefresh] = useState(0);
   const onChanged = useCallback(() => setRefresh((n) => n + 1), []);
   const seen = useRef("");
+  const [stale, setStale] = useState(false);
   useEffect(() => {
+    if (liveEnded || !current()) return;
     let live = true;
     const key = `${documentId}:${attempt}`;
-    if (seen.current !== key) { seen.current = key; setRead(null); }
-    void readFrame(documentId).then((next) => { if (live) setRead(next); });
+    const first = seen.current !== key;
+    if (first) { seen.current = key; setRead(null); }
+    void readFrame(documentId).then((next) => {
+      if (!live || !current()) return;
+      // A stale or missing live header alone must never release the submitted snapshot.
+      if (liveSubmitted && next.kind === "ready" && next.facts.state === "nije_predano" && next.facts.revisionDue)
+        resumeReturnedWork?.(next.facts.revisionDue.round);
+      const keep = !first && next.kind === "unavailable";
+      setStale(keep);
+      setRead((prior) => keep && prior?.kind === "ready" ? prior : next);
+    });
     return () => { live = false; };
-  }, [documentId, attempt, refresh]);
+  }, [documentId, current, attempt, refresh, liveEnded, liveSubmitted, resumeReturnedWork]);
 
   // F4-NAS-R12: the assignment's title and kind in the heading; "Rad" until read or when the course list does not name it.
-  const context = useTaskContext(read?.kind === "ready" ? read.facts.assignmentId : null);
+  const context = useTaskContext(!liveEnded && read?.kind === "ready" ? read.facts.assignmentId : null);
   // NAS-R05: the deadline comes from the same teacher.courses.get read, only for an unsubmitted work; an explicit prop wins.
   const courseDeadline = read?.kind === "ready" && read.facts.state === "nije_predano" ? duePassed(context?.dueAt, Date.now()) : null;
   const deadlinePassed = given ?? courseDeadline;
@@ -69,6 +81,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
       <div role="region" aria-label={text.sheetLabel}>{body}</div>
     </div>
   );
+  if (liveEnded) return <WorkPage back={backHref} backLabel={text.backToCourses}>{slots.connection}{body}</WorkPage>;
   if (read === null) return <WorkPage back={backHref} backLabel={text.backToCourses}><Skeleton label={text.loading} /></WorkPage>;
   if (read.kind !== "ready") {
     return (
@@ -92,7 +105,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
       : <a href={appHref(base, href)} rel={rel} className="btn secondary">{label}</a>;
   };
   return (
-    <RevisionSection documentId={documentId} current={current} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
+    <RevisionSection liveFacts={facts} documentId={documentId} current={current} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
       {(rev) => {
         const details = (
           <section className={`panel ${styles.head}`}>
@@ -115,6 +128,8 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
         );
         const banners = <>
           {rev.banner}
+          {stale && <div className="banner"><p role="status">{text.error}</p>
+            <button type="button" className="btn" onClick={onChanged}>{text.retry}</button></div>}
           {gapText !== null && <div className="banner" role="status"><p>{gapText}</p><a href={appHref(base, `${workPath}/sazetak`)}>{text.gapsLink}</a></div>}
           {showNotSubmittedBanner(facts, deadlinePassed) && (
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
@@ -126,7 +141,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
           </WorkPage>
         );
         return <>
-          <StudioFrame {...slots} facts={facts} context={context} outline={outline} summary={summary}
+          <StudioFrame documentId={documentId} {...slots} facts={facts} context={context} outline={outline} summary={summary}
             workHref={appHref(base, workPath)} backHref={backHref} details={details} banners={banners}
             aside={<div className={styles.aside}>{aside}</div>} below={below}
             status={<StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />}

@@ -36,7 +36,7 @@ export type Template = { readonly id: string; readonly text: string; readonly ki
 export type Read =
   | { readonly kind: "ready"; readonly comments: readonly Comment[]; readonly round: number; readonly templates: readonly Template[] }
   | { readonly kind: "signedOut" }
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "forbidden" | "unavailable" };
 export type Write =
   | { readonly kind: "ok"; readonly comment: Comment }
   | { readonly kind: "signedOut" }

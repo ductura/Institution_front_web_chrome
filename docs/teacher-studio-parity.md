@@ -7,11 +7,19 @@ U nastavničkom pregledu odaberi **Studio**. Početna stranica nudi **Novo 31–
 | Gdje | Što se može raditi | Pohrana |
 | --- | --- | --- |
 | Pregled predaje, izbornik **Alati aplikacije** | Dosadašnjih 17 odredišta za predani rad, od toga 15 i prije predaje. I dalje su dostupni komentari, zahtjev za doradu, usporedba, reprodukcija, konzultacije i ocjene. | Postojeći poslužiteljski postupci i ovlasti |
-| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Radionica čuva promjene u memoriji dok je otvoren isti pregled. Izlaskom iz rada ili osvježavanjem stranice gube se lokalni unosi. |
+| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Privatno za nastavnika po radu i verziji, uz [poslužitelj 1.351.0](https://github.com/ductura/Institution_server/pull/1666). Kad spremanje nije dostupno, Studio to prikazuje i unosi ostaju u memoriji otvorenog pregleda. |
 | **Ogledni rad s obje uloge** → **Otvori mentorski pregled** | Izmišljeni diplomski rad, tri verzije, komentari i promjena uloge. Obrana može koristiti dvije kartice istog preglednika. | Lokalno u pregledniku. Učitani PDF dostupan je samo do zatvaranja stranice. |
 | **Otvori nacrt za pisanje** | Odvojena kopija za uređivanje, preslagivanje poglavlja, izmjene teksta, police, tablice i povrat izmjena. U oglednom Studiju može se otvoriti i iz studentskog prikaza. | Lokalne kopije po verziji, odvojene od zaključanih predaja |
 
 Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/index.html`, `/aplikacija/studio60/index.html?studio=home` ili `/aplikacija/studio60/draft.html`. U ogledni dio nemoj unositi podatke stvarnih studenata. Simulacija dviju uloga nema učinka na prijavu ni na studentski editor aplikacije. Radnje „predaj” ili „podijeli” unutar izdvojene radionice ne objavljuju podatke drugoj osobi. Za stvarno slanje i dalje služe alati aplikacije.
+
+## Suradnja na stvarnom radu
+
+- Kad student potvrdi obavijest za zadatak, prijavljeni uređivač može slati prikaz teksta nastavniku koji ima pristup tom radu. Predaja i odjava zaustavljaju slanje. Otvaranje iz lokalne kopije bez potvrde poslužitelja ne uključuje slanje.
+- **Komentar studentu** priprema komentar uz provjereni odlomak. U alatu **41 Smjerovi dorade** oba prijedloga mogu se prenijeti u obrazac. Nastavnik pregledava poruku i sam bira **Dodaj komentar**. Postojeći nacrt ima prednost.
+- U otvorenom radu paneli komentara i dorada traže novosti svakih pet sekundi dok je kartica vidljiva. U slučaju nedostupnosti poslužitelja razmak raste do minute. Studentovo pisanje obrazloženja privremeno zaustavlja osvježavanje dorada. Zvono obavijesti zadržava vlastiti interval.
+- Studio sprema do 256 KiB privatnog stanja po nastavniku i radu, s odvojenim unosima za nacrt i predaje. Zastarjela izmjena iz druge kartice ne prepisuje spremljene podatke. Zvuk i izvorni PDF ostaju u otvorenoj kartici. Kopije uvezene radi čitanja ne uključuju se u spremanje.
+- Ugovor za profile i privatne bilješke generira se naredbom `node scripts/studio-contracts.mjs ../Institution_server` nakon generiranja API-ja u poslužiteljskom projektu. Ukloniti privremeni izvadak kad objavljeni paket uključi ove rute i polja.
 
 ## Vizualna provjera oglednog rada
 
@@ -164,4 +172,6 @@ U prikazu s podacima aplikacije ostaju stvarni datumi i verzije, nazivi dostupni
 - [Studijski testovi](../packages/app/e2e/teacher-studio.spec.ts) prate svih 60 brojeva do 49 prikaza, obranu s dokazom i suprotnim stavom u drugoj kartici, učitani PDF i odvojenost nacrta od ogledne predaje.
 - [Testovi pregleda](../packages/app/e2e/teacher-work.spec.ts) pokrivaju prijelaz u Studio s ovlašteno pročitanim tekstom, povratak na alate aplikacije, fokus tipkovnice i očuvanje neposlanog komentara.
 - U lokalnim provjerama ZIP-a prošlo je 12 skupina. Dvije prilagodbe odnosile su se na odabir polja početnog odlomka i čitanje izvora zvučnog elementa u testnom DOM-u. Odvojeno su u Chromiumu provjereni učitavanje zvuka, spremanje i povratak na označeno mjesto druge stranice PDF-a, preslagivanje te vraćanje sadržaja nacrta.
-- Prijenos između stvarnih korisnika, sinkronizacija s udaljenim poslužiteljem i ocjenjivanje kroz nove lokalne alate nisu obuhvaćeni tim provjerama. Postojeće radnje aplikacije koriste dosadašnji API.
+- [Razgovor na otvorenom radu](../packages/app/e2e/teacher-student-sync.spec.ts) provjerava komentar uz odlomak i odgovor u dva odvojena preglednička konteksta s testnim odgovorima ustanove. Odvojeno je isti slijed provjeren na lokalnom poslužitelju s PostgreSQL-om 17, simulatorom AAI i dva izmišljena računa. Student je primio obavijest, odgovor stigao nastavniku, a druga izmjena teksta pojavila se bez ponovnog učitavanja. Nakon ponovnog otvaranja rada vraćen je i nastavnikov privatni pojam iz Studija.
+- **Povrat cijelog rada** otvara redovitu ponovnu predaju s izjavom, pregledom i potvrdom. **Odgovor na pojedinačni zahtjev za doradu** ostaje odvojen postupak. Novi tekst nakon povratka zamjenjuje posljednju provjerenu predaju tek kad ga uređivač objavi.
+- Ove provjere ne potvrđuju da se svih 60 radnji može razmijeniti između stvarnih korisnika. Ocjenjivanje, obrana i vršnjački pregled iz ogledne radionice ne objavljuju automatski podatke drugoj osobi.

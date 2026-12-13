@@ -229,9 +229,14 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
       if (read.kind === "ready" && frame.variant === "puno") {
+        // Only a fresh answer for this assignment can enable live publishing.
+        // A kept offline frame lets the student keep writing, never grants consent.
+        const noticeAcknowledged = kept === null && read.workState !== "submitted" && assignmentsAnswer.ok &&
+          assignmentsAnswer.body.courses.some((course) => course.assignments.some((row) =>
+            row.id.toLowerCase() === assignmentId && row.noticeFirst === false));
         return setShown({
           kind: "page",
-          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
+          node: <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
             statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />

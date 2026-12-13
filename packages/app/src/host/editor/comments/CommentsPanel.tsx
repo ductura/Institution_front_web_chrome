@@ -5,8 +5,9 @@
 // saved comments. A write shows success only from the server's answer (B-6); a failed write keeps
 // what was typed. The collaborator only reads and comments (INVENTAR §7 t. 5).
 import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { watchReviewUpdates } from "@/components/review-updates";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
@@ -23,12 +24,12 @@ import { CommentsWalk, type WalkState } from "./walk";
 import {
   KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
-  type Comment, type CommentsPort, type Kind, type Place, type Role, type Selection, type Template, type TurnFilter,
+  type Comment, type CommentsPort, type Kind, type Place, type Read, type Role, type Selection, type TurnFilter,
 } from "./model";
 
 export { requestCommentStep } from "./comment-step";
 
-type Load = { kind: "loading" } | { kind: "ready"; comments: readonly Comment[]; round: number; templates: readonly Template[] } | { kind: "unavailable" | "signedOut" };
+type Load = { kind: "loading" } | Read;
 type Dlg = "rounds" | "print" | "templates" | "new" | "changes" | null;
 
 /**
@@ -91,7 +92,15 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const [dlg, setDlg] = useState<Dlg>(null);
   const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null }>({ text: "", kind: "must", save: false, place: null });
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setWriting] = useState(false);
+  const writing = useRef(false);
+  const generation = useRef(0);
+  const setBusy = (value: boolean) => {
+    // A list requested before the write cannot replace the server-confirmed reply.
+    if (value) generation.current++;
+    writing.current = value;
+    setWriting(value);
+  };
   // WEB-F4-EDI-R20: "Prethodni / Sljedeći" walks the comments now shown, in their order.
   const [cursor, setCursor] = useState<string | null>(null);
   // ED-CIJELI D38 ("Uz tekst"): each card is pushed down to the line of its mark in the text.
@@ -147,16 +156,30 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   useEffect(() => { if (dlg !== "new") stopDictation.current?.(); }, [dlg]);
   useEffect(() => () => { stopDictation.current?.(); }, []);
 
-  const read = useCallback(async () => {
+  const [stale, setStale] = useState(false);
+  const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
+  const read = () => updates.current?.refresh();
+  useEffect(() => {
     setLoad({ kind: "loading" });
     if (!port) { setLoad({ kind: "unavailable" }); return; }
-    let result;
-    try { result = await port.read(workId); } catch { result = { kind: "unavailable" as const }; }
-    if (!alive.current) return;
-    setLoad(result);
-    if (result.kind === "signedOut") onSessionEnd?.();
-  }, [port, workId, onSessionEnd]);
-  useEffect(() => { void read(); }, [read]);
+    let started = 0;
+    const subscription = watchReviewUpdates({
+      automatic: role === "student",
+      current: () => alive.current,
+      read: async () => {
+        started = generation.current;
+        return writing.current ? { kind: "writing" as const } : port.read(workId);
+      },
+      receive: (result) => {
+        if (result.kind === "signedOut") onSessionEnd?.();
+        else if (result.kind !== "forbidden" && (started !== generation.current || result.kind === "writing")) return;
+        setStale(result.kind === "unavailable");
+        setLoad((prior) => prior.kind === "ready" && result.kind === "unavailable" ? prior : result);
+      },
+    });
+    updates.current = subscription;
+    return () => { subscription.stop(); updates.current = null; };
+  }, [port, workId, role, onSessionEnd]);
   useEffect(() => {
     if (load.kind !== "ready" || !onLinked) return;
     onLinked(new Set(load.comments.flatMap((c) => (c.suggestion ? [c.suggestion.id] : []))));
@@ -230,7 +253,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     return (
       <div className={styles.root}>
         <p role="alert" className={styles.error}>{load.kind === "signedOut" ? t.signedOut : t.unavailable}</p>
-        {load.kind === "unavailable" && <Button tone="quiet" onClick={() => void read()}>{t.refresh}</Button>}
+        {load.kind !== "signedOut" && <Button tone="quiet" onClick={() => void read()}>{t.refresh}</Button>}
       </div>
     );
   }
@@ -284,6 +307,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   };
 
   const sendReply = async (c: Comment) => {
+    if (!abilities(c, role, submitted).reply) return;
     const body = bodyText(draft);
     if (body === null) return;
     const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
@@ -364,6 +388,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           What the prototype has no place for (new and general comment, the explanation of the card) is in the closed "Više". */}
       <h3 className="visually-hidden">{t.title} ({live.length})</h3>
       <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
+      {stale && <p role="status" className={styles.muted}>{t.stale}</p>}
       {walk === null && toWalk.length > 0 && (
         <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
       )}
@@ -476,10 +501,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                   {c.also.map((a, i) => a.lost ? <i key={i}>{t.alsoGone}</i> : <button key={i} type="button" className={`${styles.quote} ${styles.jump}`} onClick={() => onJump(a)}>„{a.quote}”</button>)}
                 </div>
               )}
-              {replyFor === c.id ? (
+              {replyFor === c.id && can.reply ? (
                 <div>
                   <label className={styles.label}>{t.replyLabel}
-                    <textarea className={styles.field} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus
+                    <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
                       onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReplyFor(null); }} />
                   </label>
                   <div className={styles.actions}>

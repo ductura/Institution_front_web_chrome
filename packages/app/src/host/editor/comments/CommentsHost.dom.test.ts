@@ -7,6 +7,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { REVIEW_REFRESH_MS } from "@/components/review-updates";
 import { newNodeId, type CanonicalDocumentV4, type NodeId } from "@/domain/document";
 import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
@@ -20,7 +21,7 @@ import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
 
 describe("CommentsHost (student)", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
   const mount = async (submitted: boolean) => {
     const route = fakeRoute();
@@ -51,6 +52,79 @@ describe("CommentsHost (student)", () => {
     expect(route.calls[1]!.body).toMatchObject({ body: "Izvor je dodan." });
     expect(host.textContent).toContain("Izvor je dodan.");
     expect(host.textContent).toContain(t.saved);
+  });
+
+  const tick = async (ms = REVIEW_REFRESH_MS) => {
+    await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  };
+
+  it("receives a teacher comment without losing the student's active reply, then sends it to the original thread", async () => {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const { host, route } = await mount(false);
+    await act(async () => { button(host, t.reply)!.click(); });
+    const area = host.querySelector("textarea")!;
+    const original = area.closest("[data-cid]")!.getAttribute("data-cid");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Odgovor na prvi komentar.");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    hidden.mockReturnValue(true);
+    await route.fetchImpl(ORIGIN + "/comments/create", { method: "POST", body: JSON.stringify({ body: "Dodatno pitanje mentora." }) });
+    await tick(2 * REVIEW_REFRESH_MS);
+    expect(route.calls.map((c) => c.action)).toEqual(["list", "create"]);
+    hidden.mockReturnValue(false);
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    expect(host.textContent).toContain("Dodatno pitanje mentora.");
+    expect(host.querySelector("textarea")).toBe(area);
+    expect(area.value).toBe("Odgovor na prvi komentar.");
+    await act(async () => { button(host, t.send)!.click(); });
+    expect(route.calls.filter((c) => c.action === "reply")).toMatchObject([{ body: { threadId: original, body: area.value } }]);
+    expect(host.textContent).toContain("Odgovor na prvi komentar.");
+  });
+
+  it("ignores an older pending list after the server confirms the reply", async () => {
+    vi.useFakeTimers();
+    const { host, route } = await mount(false);
+    let release!: () => void;
+    const gate = new Promise<void>((done) => { release = done; });
+    const delayed: typeof fetch = async (url, init) => {
+      const result = await route.fetchImpl(url, init);
+      await gate;
+      return result;
+    };
+    vi.stubGlobal("fetch", delayed);
+    await tick();
+    expect(route.calls.map((c) => c.action)).toEqual(["list", "list"]);
+    vi.stubGlobal("fetch", route.fetchImpl);
+    await act(async () => { button(host, t.reply)!.click(); });
+    const area = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Izvor je provjeren.");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { button(host, t.send)!.click(); });
+    expect(host.textContent).toContain("Izvor je provjeren.");
+    await act(async () => { release(); });
+    expect(host.textContent).toContain("Izvor je provjeren.");
+  });
+
+  it.each([401, 403])("retains threads on a temporary failure, then removes them and stops polling after %s", async (status) => {
+    vi.useFakeTimers();
+    const { host } = await mount(false);
+    const transport = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal("fetch", transport);
+    await tick();
+    expect(host.textContent).toContain(t.stale);
+    expect(host.textContent).toContain("Tvrdnja traži izvor.");
+    transport.mockResolvedValueOnce(new Response(null, { status }));
+    await tick();
+    expect(transport).toHaveBeenCalledTimes(1);
+    await tick();
+    expect(host.textContent).not.toContain("Tvrdnja traži izvor.");
+    expect(host.textContent).toContain(status === 401 ? t.signedOut : t.unavailable);
+    await tick(4 * REVIEW_REFRESH_MS);
+    expect(transport).toHaveBeenCalledTimes(2);
   });
 
   it("repositions an early comment by node ID across chapters and withholds an uncertain jump", async () => {

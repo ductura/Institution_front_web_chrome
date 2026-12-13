@@ -6,9 +6,12 @@ import { BASE_PATH } from "../../../bases";
 import { elementsById } from "../comments/along-text";
 import type { N11Version } from "../n11/model";
 import type { OutlineEntry } from "./outline-model";
+import { studioSync } from "./studio-sync";
 import styles from "./studio-dialog.module.css";
 
 type Props = {
+  documentId: string;
+  onComment: (id: string, quote: string, body: string) => boolean;
   visible: boolean;
   manuscript: RefObject<HTMLDivElement | null>;
   title?: string;
@@ -43,11 +46,24 @@ export default function StudioWorkspace(props: Props) {
   const [mounted, setMounted] = useState(false);
   const [failed, setFailed] = useState(false);
   const channel = useRef<MessagePort | null>(null);
+  const [sync] = useState(() => studioSync(props.documentId, props.version, (status) => {
+    channel.current?.postMessage({ type: "studio-status", status });
+  }));
   const [example, setExample] = useState(false);
   const sent = useRef(false);
   const { visible, onClose, onTools, manuscript } = props;
 
-  useEffect(() => () => channel.current?.close(), []);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (sync.dirty()) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      channel.current?.close();
+      channel.current = null;
+      window.removeEventListener("beforeunload", warn);
+    };
+  }, [sync]);
   useEffect(() => {
     const modal = dialog.current;
     if (!modal) return;
@@ -64,12 +80,28 @@ export default function StudioWorkspace(props: Props) {
       const target = channel.current;
       if (sent.current || !target) return;
       sent.current = true;
-      target.postMessage(snapshot(props));
-      frame.current?.focus();
+      const input = snapshot(props);
+      void sync.open().then((saved) => {
+        if (target !== channel.current || !sent.current || !modal.open) return;
+        target.postMessage({ ...input, ...saved });
+        frame.current?.focus();
+      });
     };
     const handle = (event: MessageEvent) => {
       const message = event.data;
-      if (message?.type === "studio-close") onClose();
+      if (message?.type === "studio-save" && typeof message.state === "string") {
+        void sync.save(message.state);
+      } else if (message?.type === "studio-retry") {
+        void sync.retry();
+      } else if (message?.type === "studio-comment") {
+        if (typeof message.id !== "string" || typeof message.quote !== "string" ||
+            typeof message.body !== "string" || message.body.length > 2000 ||
+            !props.onComment(message.id, message.quote, message.body)) {
+          channel.current?.postMessage({ type: "studio-moved" });
+        } else {
+          modal.close();
+        }
+      } else if (message?.type === "studio-close") onClose();
       else if (message?.type === "studio-example") setExample(true);
       else if (message?.type === "studio-tools") onTools();
       else if (message?.type === "studio-jump" && typeof message.id === "string" && manuscript.current) {
@@ -99,7 +131,7 @@ export default function StudioWorkspace(props: Props) {
     init();
     const timer = setTimeout(() => { if (!channel.current) setFailed(true); }, 10000);
     return () => { if (channel.current) channel.current.onmessage = null; window.removeEventListener("message", receive); clearTimeout(timer); };
-  }, [props, visible, mounted, manuscript, onClose, onTools]);
+  }, [props, visible, mounted, manuscript, onClose, onTools, sync]);
 
   return <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={onClose}>
     {example && <section className={styles.sample}>

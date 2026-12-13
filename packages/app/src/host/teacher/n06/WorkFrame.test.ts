@@ -30,7 +30,7 @@ import WorkFrame from "./WorkFrame";
 let root: Root | null = null;
 let el: HTMLElement | null = null;
 
-async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null) {
+async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null, resumeReturnedWork?: (round: number) => void) {
   frame.facts = { ...facts, state };
   courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Izmišljeni seminar", workType: "seminar_paper", dueAt });
   el = document.createElement("div");
@@ -39,7 +39,7 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
   await act(async () => {
     root!.render(
       h(HostContext.Provider, { value: { base: "" } as never },
-        h(WorkFrame, { documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
+        h(WorkFrame, { liveSubmitted: !!resumeReturnedWork, resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
     );
   });
   return el;
@@ -79,6 +79,18 @@ describe("WorkFrame heading (F4-NAS-R12)", () => {
 });
 
 describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
+  it("only releases a submitted reader after work status and an active return agree", async () => {
+    const resume = vi.fn();
+    await show(null, "predano", null, resume);
+    frame.facts = { ...facts, state: "predano", revisionDue: { round: 1, dueAt: null } };
+    await act(async () => { frame.onChanged!(); });
+    frame.facts = { ...facts, revisionDue: null };
+    await act(async () => { frame.onChanged!(); });
+    expect(resume).not.toHaveBeenCalled();
+    frame.facts = { ...facts, revisionDue: { round: 2, dueAt: null } };
+    await act(async () => { frame.onChanged!(); });
+    expect(resume).toHaveBeenCalledExactlyOnceWith(2);
+  });
   it("re-reads the facts and shows the new deadline in the sequence without a reload", async () => {
     frame.reads = 0;
     const view = await show(null, "predano");

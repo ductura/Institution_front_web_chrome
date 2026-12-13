@@ -31,15 +31,15 @@ const S = "cccccccc-0000-4000-8000-000000000001";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-const render = async ({ draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined }: {
-  draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
+const render = async ({ missing = false, draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined }: {
+  missing?: boolean; draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
 } = {}) => {
   host ??= document.body.appendChild(document.createElement("div"));
   root ??= createRoot(host);
   await act(async () => {
     root!.render(createElement(TeacherCommentsPanel, {
       documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [], draft, revision: 3,
-      current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
+      locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
     }));
   });
 };
@@ -113,6 +113,19 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
     await send();
     expect(alert()).toBe(t.suggestion.errors.invalid);
     expect(field(t.suggestion.label).value).toBe("drugi navod");
+  });
+
+  it("keeps a draft when a publication removes the quote but blocks sending to that stale location", async () => {
+    await render();
+    await type(t.newLabel, "Precizniji izraz.");
+    await render({ missing: true });
+    expect(form().textContent).toContain(t.missingSelection);
+    expect(submit().disabled).toBe(true);
+    await act(async () => { form().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(calls.revision).not.toHaveBeenCalled();
+    await render({ draft: { ...ANCHOR, quote: "drugi navod" } });
+    expect(field(t.newLabel).value).toBe("Precizniji izraz.");
+    expect(submit().disabled).toBe(false);
   });
 
   it("keeps the written draft when the selection moves to another paragraph, and sends it there", async () => {

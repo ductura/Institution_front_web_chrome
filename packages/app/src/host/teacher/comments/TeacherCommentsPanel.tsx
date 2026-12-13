@@ -118,7 +118,7 @@ function ThreadCard({ placed, chapter, visible, active, onActivate, current, rea
       )}
       {thread.comments.slice(0, 1).map((entry) => (
         <p key={entry.id} className={studio.feedback}>
-          {!entry.isOwn && <span>{entryWho(entry)}</span>}
+          <span className={entry.isOwn ? studio.sr : undefined}>{entryWho(entry)}</span>{" "}
           {entry.body}
         </p>
       ))}
@@ -198,7 +198,8 @@ function ThreadCard({ placed, chapter, visible, active, onActivate, current, rea
  * and `revision` names that text (INT-15). While the revision is not known no
  * comment is sent: the server takes none from a teacher without it.
  */
-function NewComment({ documentId, anchor, revision, current, onDone, insert, bank }: {
+function NewComment({ documentId, anchor, misplaced, revision, current, onDone, insert, bank }: {
+  misplaced: boolean;
   documentId: string; anchor: TextAnchor; revision: number | null; current: () => boolean;
   onDone: (created: boolean) => void; insert: BankInsertion | null; bank: CommentBankPort;
 }) {
@@ -231,7 +232,7 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
     // ED-D-PRIJEDLOG: a proposal alone is a comment too, with the prototype's text. Only blank text
     // counts as no proposal; any other text goes as written, spaces at its ends included.
     const withProposal = proposal.trim() !== "";
-    if (busy || (body.trim() === "" && !withProposal)) return;
+    if (busy || misplaced || (body.trim() === "" && !withProposal)) return;
     if (revision === null) return setError({ outcome: "unavailable", withProposal });
     setBusy(true);
     const outcome = withProposal
@@ -246,7 +247,7 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
     <form className={styles.newComment} onSubmit={(event) => void publish(event)} aria-labelledby={titleId}>
       <h3 id={titleId}>{t.newTitle}</h3>
       <p className={styles.quote}>„{anchor.quote}”</p>
-      {revision === null ? null : <p className={styles.muted}>{revisionLabel(revision)}</p>}
+      {misplaced ? <p role="status">{t.missingSelection}</p> : revision === null ? null : <p className={styles.muted}>{revisionLabel(revision)}</p>}
       <TextArea rows={3} label={t.newLabel} value={body} busy={busy}
         onChange={(event) => setBody(limitBody(event.target.value))} />
       <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
@@ -260,7 +261,7 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
       {bankNote === null ? null
         : bankNote.saved ? <p role="status">{bankNote.text}</p> : <p role="alert" className={styles.error}>{bankNote.text}</p>}
       <div className={styles.actions}>
-        <Button type="submit" busy={busy} disabled={empty}>{busy ? t.newSubmitting : t.newSubmit}</Button>
+        <Button type="submit" busy={busy} disabled={empty || misplaced}>{busy ? t.newSubmitting : t.newSubmit}</Button>
         <Button tone="quiet" disabled={busy} onClick={() => onDone(false)}>{t.cancel}</Button>
       </div>
       {error ? (
@@ -340,7 +341,7 @@ export default function TeacherCommentsPanel({
 }: {
   documentId: string;
   consultationHref?: string;
-  outcome: ListOutcome | null;
+  outcome: (ListOutcome & { stale?: boolean }) | null;
   placed: PlacedThread[];
   nodeOrder: readonly (LiveBlock | { id: string })[];
   draft: TextAnchor | null;
@@ -434,6 +435,7 @@ export default function TeacherCommentsPanel({
     }
   };
 
+  const misplaced = draft !== null && locate?.(draft) === null;
   let list;
   if (outcome === null) list = <p className={styles.muted}>{c.loading}</p>;
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
@@ -447,19 +449,18 @@ export default function TeacherCommentsPanel({
         chapter={p.range ? sections.get(p.range.nodeId) : undefined}
         visible={visibleIds.has(p.thread.id)} active={visible[index]?.thread.id === p.thread.id}
         onActivate={() => setSelectedId(p.thread.id)}
-        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />
+        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={misplaced ? null : draft} locate={locate} />
     ))}
     {root && listed.length < placed.length && (
       <p className={styles.muted}>{t.along.rest.replace("{n}", String(placed.length - listed.length))}</p>
     )}
   </>;
 
-  const titleId = useId();
   return (
-    <section ref={panel} data-studio-comments="" className={studio.panel} aria-labelledby={titleId}>
+    <section ref={panel} data-studio-comments="" className={studio.panel} aria-label={t.title}>
       <div className={studio.top}>
         <div className={studio.head}>
-          <h2 id={titleId}>{c.title}</h2>
+          <h2>{c.title}</h2>
           {consultationHref && <nav aria-label={frame.linksLabel}>
             <a href={consultationHref}><Icon name="people" />{frame.linkConsultations}</a>
           </nav>}
@@ -473,9 +474,10 @@ export default function TeacherCommentsPanel({
         </div>}
       </div>
       <div className={studio.list}>
+        {outcome?.stale && <p role="status">{t.stale}</p>}
         {!readOnly && outcome?.kind === "ok" && (draft ? (
           <NewComment key={documentId}
-            documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
+            documentId={documentId} anchor={draft} misplaced={misplaced} revision={revision} current={current} insert={insert} bank={bank}
             onDone={(created) => { onDraftDone(); if (created) { setFilter("open"); setAlong(false); setToast(t.added); onReload(); } }} />
         ) : null)}
         {list}

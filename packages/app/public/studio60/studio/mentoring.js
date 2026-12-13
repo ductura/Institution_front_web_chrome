@@ -316,12 +316,13 @@ function navEntry(c,key,item,list,label,create){
 }
 const sampleTag=x=>x.example?tag('Ogledni primjer','BookOpen'):'';
 function advice(c){
+  const real=!!D30.host.nativeTools&&!c.imported;
   const a=seed(c),u=ui(c),r=current(c,'advice'),b=focus(c,'advice-new',c.demo?'b':'');
   if(!b&&!r)return noText();
   if(c.teacher&&(u.newAdvice||!r)&&b)return `<div class="d-split"><section class="d-stack">${picker(c,'advice-new',b,'Mjesto za doradu')}${paper(b.text,position(c,b))}</section>
     <aside class="d-card d-stack"><h2>Dva moguća smjera</h2>${line('topic','Odluka pred studentom','','Što treba razriješiti?')}
       ${area('opt-a','Prijedlog A','','Opiši pristup i što student njime dobiva.')}${area('opt-b','Prijedlog B','','Ponudi drugi pristup i njegovo ograničenje.')}
-      ${action('advice-create','Prikaži studentu','Milestone','primary')}${r?action('advice-cancel','Odustani','','quiet'):''}</aside></div>`;
+      ${action('advice-create',real?'Spremi prijedloge':'Prikaži studentu','Milestone','primary')}${r?action('advice-cancel','Odustani','','quiet'):''}</aside></div>`;
   if(!r)return `<section class="d-card d-stack"><h2>Čeka se mentorov prijedlog</h2>${note('Mentor može izdvojiti odlomak i ponuditi dva smjera dorade.')}<div>${switchRole(c)}</div></section>`;
   const chosen=r.choice,live=get(c,r.block);
   const control=navEntry(c,'advice',r,a.advice,'Odluka',b&&c.teacher?action('advice-new','Novi savjeti','Plus'):'');
@@ -329,7 +330,7 @@ function advice(c){
     <div class="d-between"><span class="mn-letter">${i?'B':'A'}</span>${chosen?.index===i?tag('Odabrano','Check'):mini('Prijedlog '+(i?'B':'A'))}</div>${txt(s)}</article>`).join('');
   const question=`<div class="d-stack"><div class="d-between"><h2>${h(r.title)}</h2>${sampleTag(r)}</div>${paper(r.text,r.heading+' · '+r.version)}
     ${!live?note('Izvorni je odlomak uklonjen.'):changed(live.text,r.text)?note('U radu postoji noviji odlomak. Savjeti se odnose na ovu snimku.'):''}</div>`;
-  const result=chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
+  const result=real?`<div class="d-between">${note('Prijedlozi su privatni. Prije slanja pregledaj i potvrdi komentar.')}${live&&!changed(live.text,r.text)?action('advice-comment','Prenesi oba prijedloga u komentar','ArrowRight','primary'):''}</div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
     <div class="d-between">${note('Izbor je povezan s prijedlogom dogovora.')}${action('advice-open','Otvori dogovor','ArrowRight','primary',chosen.link)}</div></section>`:c.teacher?`<div class="d-between">${note('Student bira smjer i obrazlaže izbor.')}${switchRole(c)}</div>`:
     `<section class="d-card d-stack"><h3>Koji smjer želiš predložiti mentoru?</h3>
       ${opt('choice','Moj izbor',{'':'Odaberi smjer',a:'Prijedlog A',b:'Prijedlog B'},'')}
@@ -349,6 +350,13 @@ screen('advice',advice,(c,cmd,id)=>{
     return c.refresh('Student može usporediti oba prijedloga.');
   }
   if(!r)return;
+  if(cmd==='advice-comment'&&c.teacher&&!c.imported&&D30.host.nativeTools){
+    const block=get(c,r.block);
+    if(!block||changed(block.text,r.text))return c.toast('Odlomak se promijenio. Provjeri rad.');
+    const body=[r.title,'A) '+r.options[0],'B) '+r.options[1],'Koji smjer biraš i zašto?'].join('\n');
+    if(body.length>2000)return c.toast('Za komentar skrati prijedloge na ukupno 2000 znakova.');
+    return D30.host.comment(r.block,body);
+  }
   if(cmd==='advice-open'&&r.choice?.link===id){u.agreements=id;u.newAgreement=false;return c.go('agreements')}
   if(!c.teacher&&cmd==='advice-choose'&&!r.choice){
     const v=read(c,'choice'),why=read(c,'why');

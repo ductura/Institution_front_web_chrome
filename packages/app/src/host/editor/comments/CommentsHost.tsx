@@ -7,7 +7,7 @@
 // session ends, here or in another tab, no thread or typed reply stays on screen (F-093). A
 // submitted work is read only. Without an editor (the submitted view) no place is claimed.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
@@ -133,7 +133,7 @@ export function anchorAt(doc: PmNode, place: Place): TextAnchor | null {
 const liveOf = (ref: { readonly current: Editor | null }): Editor | null => (ref.current && !ref.current.isDestroyed ? ref.current : null);
 
 export function CommentsHost(props: { editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
-  return <SessionComments key={props.session?.tag ?? ""} {...props} />;
+  return <SessionComments key={JSON.stringify([props.documentId, props.session?.tag, props.session?.at])} {...props} />;
 }
 
 function SessionComments({ editor, documentId, session, submitted, signedOut = false }: {
@@ -143,7 +143,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const watch = watchSessionEnd(tag === null ? null : { tag, at }, () => setEnded(true));
     watchRef.current = watch;
     return () => { watch.close(); if (watchRef.current === watch) watchRef.current = null; };
@@ -151,7 +151,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   const stopped = ended || signedOut;
   const stoppedRef = useRef(stopped);
   stoppedRef.current = stopped;
-  const current = useCallback(() => !stoppedRef.current && !(watchRef.current?.ended() ?? false), []);
+  const current = useCallback(() => !stoppedRef.current && watchRef.current !== null && !watchRef.current.ended(), []);
 
   const editorRef = useRef(editor);
   editorRef.current = editor;

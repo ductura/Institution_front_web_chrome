@@ -26,10 +26,11 @@ export type StudioSlots = {
   comments?: ReactNode; connection?: ReactNode; changes?: ReactNode;
   readable?: boolean; versions?: readonly N11Version[];
   placed?: readonly PlacedThread[]; selection?: TextAnchor | null;
+  onStudioComment?: (id: string, quote: string, body: string) => boolean;
 };
 
 type Props = StudioSlots & {
-  facts: Facts; context: Context | null; outline: readonly OutlineEntry[]; summary: SummaryOutcome | null;
+  documentId: string; facts: Facts; context: Context | null; outline: readonly OutlineEntry[]; summary: SummaryOutcome | null;
   workHref: string; backHref: string; details: ReactNode; banners: ReactNode; aside: ReactNode;
   below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
 };
@@ -38,8 +39,8 @@ type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools"
 const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
-export default function StudioFrame({ facts, context, outline, summary, workHref, backHref, details, banners,
-  aside, below, status, timeline, children, comments, changes, connection, readable, versions = [], placed = [], selection }: Props) {
+export default function StudioFrame({ documentId, facts, context, outline, summary, workHref, backHref, details, banners,
+  aside, below, status, timeline, children, comments, changes, connection, readable, versions = [], placed = [], selection, onStudioComment }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
@@ -109,6 +110,25 @@ export default function StudioFrame({ facts, context, outline, summary, workHref
     if (narrow) setDrawer("right");
     panel.current?.querySelector("form[aria-labelledby]")?.scrollIntoView?.({ block: "nearest" });
   }, [selection, narrow, preview, focus]);
+
+  const focusComment = useRef(false);
+  useEffect(() => {
+    if (!focusComment.current || dialog !== null || !selection) return;
+    const target = panel.current?.querySelector<HTMLTextAreaElement>('[data-tool="comments"] form[aria-labelledby] textarea');
+    if (!target) return;
+    focusComment.current = false;
+    target.focus();
+  }, [dialog, selection]);
+
+  function openComment(id: string, quote: string, body: string) {
+    if (!onStudioComment?.(id, quote, body)) return false;
+    close();
+    setFocus(false);
+    setPreview(false);
+    if (narrow) setDrawer("right");
+    focusComment.current = true;
+    return true;
+  }
 
   const moveComment = (step: number) => {
     const cards = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-thread-number]") ?? []);
@@ -219,9 +239,9 @@ export default function StudioFrame({ facts, context, outline, summary, workHref
           <button onClick={() => reveal("facts")}>{submitted ? "Predaja i dorada" : "Podaci o radu"} <Icon name="right" /></button>
         </div>
       </Dialog>}
-      {readable && <StudioWorkspace key={workHref + ":" + receipt?.version} visible={dialog === "studio"}
+      {readable && <StudioWorkspace documentId={documentId} key={workHref + ":" + receipt?.version} visible={dialog === "studio"}
         manuscript={manuscript} title={context?.title} version={receipt?.version} versions={versions}
-        selection={selection} outline={outline} paper={paper} onClose={close} onTools={() => setDialog("native")} />}
+        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => setDialog("native")} />}
       {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
         version={receipt?.version} onClose={close} onTool={reveal} />}
     </div>

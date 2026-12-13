@@ -78,7 +78,7 @@ function renderVoice(c){
   </div>
   ${field('dcTranscript','Ručni prijepis ili bilješka','','Upiši poruku uz odlomak…','area','maxlength="1800"')}
   <div class="d-between">${button('sendAudio','Dodaj komentar','MessageSquareText','primary')+button('goInk','Označi rukom','PenLine','quiet')}</div>
-  <p class="d-note">Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.</p>
+  <p class="d-note">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici do izlaska iz pregleda. Spremiti se može samo tekst privatne bilješke.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
  </section>`:none}</div>
  <div class="d-stack dc-rail"><div class="d-between"><h3>Uz ovaj rad</h3><span class="d-tag">${db(c).voice.length}</span></div>${soundCards(c)}</div></div>`
 }

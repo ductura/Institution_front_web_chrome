@@ -50,11 +50,19 @@ const etag = `"${createHash("sha256").update(snapshot).digest("hex")}"`;
 
 async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: readonly unknown[] = []) {
   let access = initial;
+  let studio = { revision: 0, state: "{}", scope: profileBody.journalScope };
   const seen: string[] = [];
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     seen.push(url.pathname);
     switch (url.pathname) {
+      case `/api/v1/teacher/works/${documentId}/studio`:
+        if (route.request().method() === "PUT") {
+          const update = route.request().postDataJSON();
+          if (update.revision !== studio.revision || update.scope !== studio.scope) return route.fulfill({ status: 409, json: { error: "conflict" } });
+          studio = { ...studio, revision: studio.revision + 1, state: update.state };
+        }
+        return route.fulfill({ json: studio });
       case "/api/v1/me": return route.fulfill({ json: profileBody });
       case "/api/v1/teacher/access": return route.fulfill({ status: access,
         json: access === 200 ? { access: "allowed", scope: "a".repeat(64) }
@@ -228,7 +236,10 @@ test("the anchored comment is shown after the server confirms and returns it", a
   // box holds the same text until the answer, so an exact match on the page
   // passed only while it was still there (ZEL-CI-WEB, flaky under load).
   await expect(page.getByRole("form", { name: comments.newTitle })).toHaveCount(0);
-  await expect(page.getByRole("article").getByText(comment)).toBeVisible();
+  const region = page.getByRole("region", { name: comments.title, exact: true });
+  const posted = region.getByRole("article").getByRole("paragraph").filter({ hasText: comment });
+  await expect(posted).toBeVisible();
+  await expect(posted).toHaveText(new RegExp("^" + comments.own + ", "));
   await expect(page.getByRole("article").getByText(comments.revision.replace("{n}", "1"), { exact: true })).toBeVisible();
 });
 
@@ -292,4 +303,78 @@ test("the keyboard reader has a single tab stop and can focus the text", async (
   await region.focus();
   await region.press("Enter");
   await expect(page.getByRole("textbox", { name: "Tekst rada" })).toBeFocused();
+});
+
+test("Studio hands the verified passage to a native comment draft and waits for explicit submission", async ({ page }) => {
+  await fakeServer(page);
+  const sent: unknown[] = [];
+  await page.route("**/api/v1/comments/create", async (route) => {
+    sent.push(route.request().postDataJSON());
+    await route.fulfill({ json: { id: "00000000-0000-4000-8000-000000000001" } });
+  });
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await expect(page.getByText(comments.empty)).toBeVisible();
+  const openDraft = async () => {
+    await page.getByRole("button", { name: "Studio", exact: true }).click();
+    const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    await studio.getByRole("button", { name: "Komentar studentu", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Studio" })).toBeHidden();
+  };
+  const form = page.getByRole("form", { name: comments.newTitle });
+  const input = form.getByRole("textbox", { name: comments.newLabel, exact: true });
+  await openDraft();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(form).toContainText(text);
+  const body = "Koje ste vrtove obuhvatili istraživanjem?";
+  await input.fill(body);
+  await openDraft();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(body);
+  expect(sent).toHaveLength(0);
+  await form.getByRole("button", { name: comments.newSubmit }).click();
+  await expect(form).toBeHidden();
+  expect(sent).toMatchObject([{ documentId, body, anchor: { nodeId: manuscript.nodes[0].id, quote: text }, revision: 1 }]);
+});
+
+test("private glossary survives reopening the work without becoming a student comment", async ({ page }) => {
+  const { seen } = await fakeServer(page);
+  await page.goto(work);
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  async function glossary() {
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Studio", exact: true }).click();
+    await studio.getByRole("searchbox").fill("5");
+    await studio.getByRole("searchbox").press("Enter");
+  }
+  await glossary();
+  await studio.getByRole("button", { name: "Dodaj pojam" }).click();
+  await studio.locator("#ev-term").fill("Gradski vrt");
+  await studio.locator("#ev-def").fill("Privatna nastavnikova definicija.");
+  await studio.getByRole("button", { name: "Spremi pojam" }).click();
+  await expect(studio.locator("[data-sync]")).toHaveText("Spremljeno.");
+  await page.reload();
+  await glossary();
+  await expect(studio.getByText("Privatna nastavnikova definicija.")).toBeVisible();
+  expect(seen).not.toContain("/api/v1/comments/create");
+});
+
+test("the teacher can review both alternatives as a single unsent draft", async ({ page }) => {
+  const { seen } = await fakeServer(page);
+  await page.goto(work);
+  await expect(page.getByText(comments.empty)).toBeVisible();
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  await studio.getByRole("searchbox").fill("41");
+  await studio.getByRole("searchbox").press("Enter");
+  await studio.locator("#mn-topic").fill("Odabir uzorka");
+  await studio.locator("#mn-opt-a").fill("Opiši dva vrta.");
+  await studio.locator("#mn-opt-b").fill("Usporedi četiri vrta.");
+  await studio.getByRole("button", { name: "Spremi prijedloge" }).click();
+  await studio.getByRole("button", { name: "Prenesi oba prijedloga u komentar" }).click();
+  const form = page.getByRole("form", { name: comments.newTitle });
+  await expect(form.getByRole("textbox", { name: comments.newLabel, exact: true })).toHaveValue(
+    "Odabir uzorka\nA) Opiši dva vrta.\nB) Usporedi četiri vrta.\nKoji smjer biraš i zašto?");
+  expect(seen).not.toContain("/api/v1/comments/create");
 });

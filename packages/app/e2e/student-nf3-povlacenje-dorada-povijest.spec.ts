@@ -138,6 +138,9 @@ for (const width of [390, 1280]) {
     test(`PR-16: the request for revision on the steps, with its deadline, comment and a working „Pošalji doradu” (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { revision: REVISION(T1) });
+      // This case exercises an individual revision request. The generated default
+      // is a whole-work return, tested separately through the confirmation step.
+      await page.route("**/api/v1/works/izmisljeni-rad-1/revision-due", route => route.fulfill({ json: { returned: null } }));
       const sends: unknown[] = [];
       await page.route("**/api/v1/revision-send", (route) => { sends.push(route.request().postDataJSON()); return route.fulfill({ json: { round: 2 } }); });
       for (const step of ["izjava", "pregled", "slanje"] as const) {
@@ -226,4 +229,21 @@ test("PRE-R05: withdrawal, the work writable again, a second submission: a new r
   await expect(list.locator("> li").nth(1)).toContainText(/Povučena /);
   expect(calls.filter((c) => c.endsWith("/submission/withdrawal"))).toHaveLength(1);
   await axe(page, info, "ponovna-predaja");
+});
+
+test("a whole-work return opens formal resubmission and cannot send a paragraph response", async ({ page }) => {
+  await student(page, { revision: REVISION(T1) });
+  const calls: string[] = [];
+  page.on("request", (req) => { if (req.url().endsWith("/revision-send")) calls.push(req.method()); });
+  await page.route("**/api/v1/works/izmisljeni-rad-1/revision-due", route => route.fulfill({ json: {
+    returned: { round: 1, revisionDueAt: "2026-12-15T12:00:00.000Z", returnedAt: "2026-11-04T09:00:00.000Z" },
+  } }));
+  const path = `/aplikacija/student/radni-prostor/${T1}/predaja/`;
+  await page.goto(path + "izjava");
+  const block = main(page).locator("section").filter({ has: page.getByRole("heading", { name: "Rad je kod Vas: dorada" }) });
+  await block.getByRole("link", { name: "Otvori predaju dorađenog rada" }).click();
+  await expect(page).toHaveURL(path + "slanje");
+  await expect(block).toContainText("Za novu predaju odaberite");
+  await expect(block.getByRole("button", { name: "Pošalji doradu" })).toHaveCount(0);
+  expect(calls).toEqual([]);
 });

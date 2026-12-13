@@ -13,10 +13,28 @@
   const revision = n => Number.isSafeInteger(n) && n > 0 ? 'V' + n : '';
   // Studio renders IDs in HTML attributes, so never use external IDs in its templates.
   // Stable aliases preserve references across reopens, including reordered paragraphs.
-  const aliases = new Map();
   function alias(id) {
-    if (!aliases.has(id)) aliases.set(id, 'p' + (aliases.size + 1));
-    return aliases.get(id);
+    return 'p' + Array.from(id, char => char.codePointAt(0).toString(16)).join('_');
+  }
+  const labels = {
+    ready: 'Privatno spremanje je uključeno.', saving: 'Spremam…', saved: 'Spremljeno.',
+    offline: 'Spremanje nije dostupno. Bilješke traju do izlaska iz pregleda.',
+    conflict: 'Druga je kartica spremila promjenu. Kopiraj svoje bilješke prije ponovnog učitavanja.',
+    retry: 'Promjene nisu spremljene.', limit: 'Promjene nisu spremljene. Skrati bilješke.',
+    expired: 'Provjeri prijavu. Nove bilješke nisu spremljene.'
+  };
+  let saved = 'offline', hydrated = false;
+  function status() {
+    const label = document.querySelector('[data-sync]');
+    if (!label) return;
+    label.textContent = labels[saved] || labels.offline;
+    document.querySelector('[data-sys=retry]').hidden = saved !== 'retry';
+  }
+  function comment(id, body = '') {
+    const block = model.blocks.find(b => b.id === id);
+    if (!block) return;
+    const quote = (anchor.id === id && anchor.quote) || [...block.text.trimStart()].slice(0,100).join('').trimEnd();
+    post('studio-comment', { id: targets.get(id), quote, body });
   }
 
   let model, anchor, visible = false, exitPending = false;
@@ -76,6 +94,8 @@
     return original !== undefined && exit('studio-jump', { id: original });
   }
   D30.host = Object.freeze({
+    status, comment, retry: () => post('studio-retry'),
+    save: state => post('studio-save', { state }),
     scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
     teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
     jump: block => jump(block.id), goToWord: jump,
@@ -95,6 +115,8 @@
   };
   channel.port1.onmessage = event => {
     const input = event.data;
+    if (input?.type === 'studio-status') { saved = input.status; status(); return; }
+    if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
       visible = false;
       D30.close();
@@ -103,6 +125,11 @@
     if (input?.type !== 'studio-init' ||
         !Array.isArray(input.blocks) || visible) return;
     model = snapshot(input);
+    saved = input.status;
+    if (!hydrated) {
+      Object.assign(D30.memory(model.key), input.notes);
+      hydrated = true;
+    }
     document.documentElement.dataset.theme = input.theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.paper = input.paper === 'dark' ? 'dark' : 'light';
     visible = true;

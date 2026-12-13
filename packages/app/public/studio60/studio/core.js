@@ -114,7 +114,16 @@ function noteDecision(data,teacher,title,detail,block=''){
  if(data.events.length>120)data.events.splice(0,data.events.length-120);
 }
 function saveAt(k,msg){
- if(inReview()){if(msg)toast('Samo u ovom pregledu · '+msg);return true}
+ if(inReview()){
+  if(k!=='ductura.studio30.v1.'+D30.host.scope()){if(msg)toast('Kopija u ovoj sesiji');return true}
+  const doc=mem.get(k);
+  // Uploaded media is temporary. Only the typed notes are private server drafts.
+  const snapshot={...doc};
+  if(doc.creative?.voice) snapshot.creative={...doc.creative,voice:doc.creative.voice
+    .filter(entry=>entry.note).map(({clip,...entry})=>entry)};
+  D30.host.save(JSON.stringify(snapshot));
+  return true
+ }
  try{
   if(k.startsWith('ductura.studio30.v1.p.')){if(msg)toast('Kopija u ovoj sesiji · '+msg);return true}
   const doc=mem.get(k),old=JSON.parse(snapshots.get(k)||'{}'),saved=JSON.parse(localStorage.getItem(k)||'{}');
@@ -226,7 +235,9 @@ function render(y=0,fresh=false){
  if(inReview()){
   for(const control of root.querySelectorAll('[data-do="as-toggle"],[data-do="mn-role"],[data-do="cc-role"],[data-do="cm-role"],[data-do="cm-pair"],[data-do="role"],[data-do="pair"]'))control.hidden=true;
   const intro=shell.querySelector('.d-intro');
-  intro.insertAdjacentHTML('afterbegin','<div class="d-note d-between"><span>Privatna radionica · bilješke traju do izlaska iz pregleda rada. Ništa se ne šalje studentu.</span><button data-sys="example">Ogledni rad s obje uloge</button></div>');
+  intro.insertAdjacentHTML('afterbegin','<div class="d-note d-between"><span>Privatna radionica. Samo poslani komentari idu studentu. <span role="status" data-sync></span></span><button hidden data-sys="retry">Ponovi spremanje</button><button data-sys="comment">Komentar studentu</button><button data-sys="example">Ogledni rad s obje uloge</button></div>');
+  intro.querySelector('[data-sys=comment]').hidden=!!ctx.imported||!ctx.selected;
+  D30.host.status();
  }
  if(!inReview()&&home&&ctx.host==='mentor'&&!ctx.teacher&&!ctx.imported){
   const hero=root.querySelector('.d-hero .d-row');
@@ -254,6 +265,8 @@ function boot(){
   if(sys==='close')return close();
   if(sys==='role')return toggleRole();
   if(sys==='example')return D30.host.example();
+  if(sys==='retry')return D30.host.retry();
+  if(sys==='comment')return D30.host.comment(ctx.selected);
   if(sys==='native')return D30.host.nativeTools();
   if(sys==='release'){mem.delete(storageKey);ui={};return go('home')}
   if(dgo)return go(dgo,el.dataset.dblock?{block:el.dataset.dblock}:el.hasAttribute('data-on-selection')?{block:ctx.selected}:{});
@@ -273,5 +286,5 @@ function boot(){
 function shortcut(){
  return `<button type="button" class="d30-context" data-studio="home" title="Studio uz označeni tekst" aria-label="Studio uz označeni tekst">${icon('Waypoints',17)}<span>Studio</span></button>`
 }
-window.D30={download,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close};
+window.D30={download,toast,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close};
 })();

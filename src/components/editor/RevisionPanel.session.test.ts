@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RevisionListOutcome, RevisionRequest } from "@/client/revision-requests";
 import type { NodeId } from "@/domain/document";
 import { browserCookieJar, endSessionsInCookie } from "@/client/session-marks";
+import { REVIEW_REFRESH_MS } from "@/components/review-updates";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { printAttempts, SESSION_RETRY } from "@/components/session-retry";
 
@@ -172,6 +173,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -246,6 +248,30 @@ describe("RevisionPanel: an answer that lands after the session ended (Codex c.4
 
 const fields = () => all(body, "textarea").map((n) => propsOf(n) as unknown as { value: string; readOnly?: boolean });
 const button = (label: string) => all(body, "button").find((b) => b.textContent === label);
+
+describe("RevisionPanel: live requests", () => {
+  it("shows a new request on an open panel and pauses polling while an explanation is being typed", async () => {
+    vi.useFakeTimers();
+    await answer({ kind: "ok", requests: [] });
+    await act(async () => { await vi.advanceTimersByTimeAsync(REVIEW_REFRESH_MS); });
+    expect(list.calls).toBe(2);
+    await act(async () => { list.resolve!(ok); });
+    expect(body.textContent).toContain(INSTRUCTION);
+    const [field] = all(body, "textarea");
+    await act(async () => { propsOf(field!).onChange!({ target: { value: TYPED } }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(REVIEW_REFRESH_MS * 2); });
+    expect(list.calls).toBe(2);
+    expect(fields()[0]?.value).toBe(TYPED);
+    await act(async () => { propsOf(field!).onChange!({ target: { value: "" } }); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(REVIEW_REFRESH_MS); });
+    expect(list.calls).toBe(3);
+    await act(async () => { list.resolve!({ kind: "signedOut" }); });
+    expect(body.textContent).toContain(t.signedOut);
+    expect(body.textContent).not.toContain(INSTRUCTION);
+    await act(async () => { await vi.advanceTimersByTimeAsync(REVIEW_REFRESH_MS * 2); });
+    expect(list.calls).toBe(3);
+  });
+});
 
 describe("RevisionPanel: a 409 whose list read fails (QA FAIL c.6784961513)", SESSION_RETRY, () => {
   const EXPLANATION = "Tvrdnja se odnosi na primjer iz uvoda.";

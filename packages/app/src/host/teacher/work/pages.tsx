@@ -203,7 +203,7 @@ function KindWorkReview({ documentId, current }: { documentId: string; current: 
 
 function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {
   const rubricCall = useMemo(() => createApi(), []);
-  const { view, current } = useLiveView(documentId, session);
+  const { view, current, resumeReturnedWork } = useLiveView(documentId, session);
   const stopped = liveStopped(view);
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
@@ -226,7 +226,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
     setChecked(null);
   }, [checked]);
   // INT-15: a new comment names the revision of the text on screen.
-  const revision = useShownRevision(documentId, view.hash, view.submitted, current, !stopped && view.document !== null);
+  const revision = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
@@ -245,14 +245,29 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
 
   return (
     <MobileReview>
-      <WorkFrame versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+      <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         placed={placed} selection={draft}
+        onStudioComment={(id, quote, body) => {
+          if (stopped || !current() || !view.document || comments.outcome?.kind !== "ok") return false;
+          // Recheck the passage against the verified work. Never retarget an open draft
+          // or attach a comment to a similar passage elsewhere in the paragraph.
+          const block = textBlocksOfDocument(view.document)?.find((item) => item.id === id);
+          if (!block) return false;
+          const start = draft?.startHint ?? (block.text.length - block.text.trimStart().length);
+          const anchor = anchorForSelection(view.document, id, start, start + quote.length);
+          if (!anchor || anchor.quote !== quote || placeAnchor(view.document, anchor)?.start !== start) return false;
+          if (draft) return draft.nodeId === id && draft.quote === quote &&
+            draft.prefix === anchor.prefix && draft.suffix === anchor.suffix;
+          setDraft(anchor);
+          if (body.trim()) setChecked({ n: 1, text: body });
+          return true;
+        }}
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
         comments={stopped ? null : <TeacherComments consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
-              draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
+              draft={draft} revision={revision} insert={insertion}
               textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
               onDraftDone={() => setDraft(null)}
               onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
@@ -263,12 +278,13 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             ? <>
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
                 <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span></p>}
+              {view.awaitingPublication && <p className="note">{workText.awaitingPublication}</p>}
               <div ref={textRef} onMouseUp={select} onKeyUp={select}><TextElementsView elements={shownElements} /></div>
             </>
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
               {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
+              <LiveText view={view} pendingReturnNote={view.awaitingPublication ? workText.awaitingPublication : undefined} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
                 renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
