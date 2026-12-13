@@ -57,7 +57,11 @@ describe("N-10 SummaryPage", () => {
     const host = await show(fakeN10Port());
     const titles = [...host.querySelectorAll("h2")].map((e) => e.textContent);
     expect(titles).toEqual(["Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
-      "Praznine u zapisu", "Napomene studenta", "Stanje zapisa", "Karta podrijetla"]);
+      "Praznine u zapisu", "Napomene studenta", "Karta podrijetla"]);
+    // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
+    const state = host.querySelector("[data-record-state] section")!;
+    expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
+    expect(state.compareDocumentPosition(host.querySelector("h2")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
     expect(text).toContain("20. 10. 2026. u 18:05");
