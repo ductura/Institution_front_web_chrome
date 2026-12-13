@@ -44,13 +44,13 @@ test("OPER-PREKIDAC: the operator stops the app with a reason and the confirmati
   expect(await serious(page)).toEqual([]);
   await page.getByRole("button", { name: "Zaustavi aplikaciju" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Zaustaviti aplikaciju za sve korisnike?");
+  await expect(dialog).toContainText("Zaustaviti aplikaciju na svim fakultetima?");
   // No reason, nothing sent.
   await dialog.getByRole("button", { name: "Zaustavi aplikaciju" }).click();
   await expect(dialog).toContainText("Upišite razlog promjene.");
   expect(puts).toEqual([]);
   await dialog.getByLabel("Razlog (obavezno)").fill("Planirana nadogradnja baze.");
-  await dialog.getByLabel("Poruka korisnicima (nije obavezno)").fill("Nadogradnja sustava, vraćamo se u 18:00.");
+  await dialog.getByLabel("Poruka na ulaznom ekranu (nije obavezno)").fill("Nadogradnja sustava, vraćamo se u 18:00.");
   expect(await serious(page)).toEqual([]);
   await dialog.getByRole("button", { name: "Zaustavi aplikaciju" }).click();
   await expect(page.getByText("Aplikacija je zaustavljena.")).toBeVisible();
