@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { HostContext, type HostValue } from "../../context";
 import N13Extensions from "./Extensions";
-import { fakeN13Port } from "./fake-port";
+import { FAKE_DATA, fakeN13Port } from "./fake-port";
 import { n13Messages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -161,5 +161,51 @@ describe("N13Extensions late exceptions (NZ-5, variant B)", () => {
     const host = await mount(async () => ({ kind: "ready", exceptions: [] }));
     expect(host.textContent).toContain(t.lateEmpty);
     expect(host.textContent).not.toContain(t.lateUnavailable);
+  });
+});
+
+describe("N13Extensions quick steps (+1 / +3 / +7 days)", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+  const mount = async (port = fakeN13Port()) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port }))); });
+    return host;
+  };
+  const step = (host: HTMLElement, days: number) => [...host.querySelectorAll<HTMLButtonElement>("[data-testid='n13-quick'] button")].find((b) => b.textContent === t.quickStep(days))!;
+  const due = (host: HTMLElement) => host.querySelector<HTMLInputElement>("input[type='datetime-local']")!.value;
+
+  it("offers the three steps, waits for a student when one is needed, and fills the field from the deadline now in force", async () => {
+    const host = await mount();
+    expect([1, 3, 7].map((d) => step(host, d).textContent)).toEqual(["+1 dan", "+3 dana", "+7 dana"]);
+    expect(step(host, 1).disabled).toBe(true);
+    await pick(host, "dora", "Dora Matić");
+    expect(step(host, 1).disabled).toBe(false);
+    expect(host.querySelector("[data-testid='n13-quick']")!.textContent).toContain("14. 11. 2026. u 23:59");
+    await act(async () => { step(host, 3).click(); });
+    expect(due(host)).toBe("2026-11-17T23:59");
+    await act(async () => { step(host, 7).click(); });
+    expect(due(host)).toBe("2026-11-21T23:59");
+  });
+
+  it("works for all students at once and records exactly the filled deadline", async () => {
+    const drafts: { dueAt: string; scope: string }[] = [];
+    const host = await mount(fakeN13Port(undefined, (draft) => { drafts.push(draft); return { kind: "nepoznato" }; }));
+    await act(async () => { host.querySelector<HTMLInputElement>("input[value='all']")!.click(); });
+    await act(async () => { step(host, 1).click(); });
+    expect(due(host)).toBe("2026-11-15T23:59");
+    // the reason is still the teacher's own choice: without it nothing is recorded
+    const save = [...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!;
+    await act(async () => { save.click(); });
+    expect(drafts).toEqual([]);
+    expect(host.textContent).toContain(t.missing);
+  });
+
+  it("says the steps are unavailable when the read gives no deadline", async () => {
+    const host = await mount(fakeN13Port({ kind: "ready", data: { ...FAKE_DATA, context: { task: null, course: null, dueAt: null }, extensions: [] } }));
+    expect(host.querySelector("[data-testid='n13-quick'] button")).toBeNull();
+    expect(host.querySelector("[data-testid='n13-quick']")!.textContent).toBe(t.quickNone);
   });
 });

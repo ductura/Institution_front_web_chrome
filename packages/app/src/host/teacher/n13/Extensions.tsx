@@ -15,7 +15,7 @@ import { whenHr } from "../assignment-facts/model";
 import { assignmentFactsMessages as lateText } from "../assignment-facts/messages.hr";
 import { momentHr } from "../n12/model";
 import type { DeadlineExtension } from "../../../../../../src/client/deadline-extensions";
-import { deadlinePassed, detailText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
+import { currentDeadline, deadlinePassed, QUICK_DAYS, shiftDeadline, detailText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
 import { n13Messages as text } from "./messages.hr";
 import { RequestsInbox } from "./Requests";
 import { changesLists, decisionNote, type RequestsRead } from "./requests-api";
@@ -158,6 +158,9 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   }
   const requestName = (id: string): string => (students ?? []).find((s) => s.studentId === id)?.name ?? text.unnamed;
 
+  const quickBase = data === null ? null : currentDeadline(data.context, data.extensions, effective, studentId);
+  const quickBaseText = quickBase === null ? null : momentHr(quickBase);
+
   const warning = data === null ? null : submissionWarning(effective, studentId, students, data.submissions);
 
   return (
@@ -197,6 +200,19 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             )}
             {warning !== null && <div className="banner" role={warning.tone} data-testid="n13-existing-submission"><p><b>{warning.bold}</b>{warning.rest === null ? null : ` ${warning.rest}`}</p></div>}
             <TextField label={text.due} hint={text.dueHint} type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} />
+            <div className="field-pick" role="group" aria-label={text.quickLabel} data-testid="n13-quick">
+              {quickBase === null || quickBaseText === null ? <p className="meta">{text.quickNone}</p> : (
+                <>
+                  <p className="meta">{text.quickHint(quickBaseText)}</p>
+                  <div className="sb-acts">
+                    {QUICK_DAYS.map((days) => (
+                      <Button key={days} tone="secondary" aria-label={text.quickStepLabel(days, quickBaseText)} disabled={busy || (effective === "one" && studentId === "")}
+                        onClick={() => setDueLocal(shiftDeadline(quickBase, days) ?? "")}>{text.quickStep(days)}</Button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
             <Select
               label={text.reason}
               placeholder={text.reasonPlaceholder}
