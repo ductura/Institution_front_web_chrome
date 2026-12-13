@@ -106,6 +106,7 @@ export const pageLabelsHr = {
   lektaTools: "Lektini alati",
   lektaSources: "Provjera s vlastitim izvorima",
   lektaReport: "Lektin izvještaj o radu",
+  lektaRepair: "Lektin popravak oblika rada",
   milestoneTemplate: "Predložak etapa",
   thesisOverview: "Završni i diplomski radovi",
   workTemplate: "Predložak rada",

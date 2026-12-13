@@ -8,6 +8,7 @@ import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
 import { mentorWorkloadMessages } from "./host/admin/mentor-workload/messages.hr.ts";
 import { izvjestajMessages } from "./host/lekta/izvjestaj/messages.hr.ts";
 import { izvoriMessages } from "./host/lekta/izvori/messages.hr.ts";
+import { popravakMessages } from "./host/lekta/popravak/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
 import { interviewMessages } from "./host/teacher/interview/messages.hr.ts";
 import { n10Messages } from "./host/teacher/n10/messages.hr.ts";
@@ -298,6 +299,8 @@ export const PAGES: readonly Page[] = [
   // WEB-LEKTA-IZVORI: the work against the student's own sources, in the browser only; reached from Lekta's tools.
   // WEB-LEKTA-DOCX: the whole Lekta report of a .docx by the rules of the student's faculty, in the browser only; reached from Lekta's tools.
   { path: "/student/lektini-alati/izvjestaj", label: izvjestajMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
+  // WEB-LEKTA-POPRAVAK: the automatic repair of the form of a .docx, in the browser only; reached from Lekta's tools.
+  { path: "/student/lektini-alati/popravak", label: popravakMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   { path: "/student/lektini-alati/izvori", label: izvoriMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
