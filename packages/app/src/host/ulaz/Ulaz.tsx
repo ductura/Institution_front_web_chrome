@@ -3,7 +3,7 @@
 import { EntryScreen, type EntryPhase } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { readAppState } from "./app-state";
+import { readAppState, stopCovers } from "./app-state";
 import { messagesHr as t } from "./messages.hr";
 
 /** How long the 100 % and the fade of EntryScreen.module.css take before the screen leaves the page. */
@@ -24,7 +24,8 @@ export default function Ulaz({ children }: { children: ReactNode }) {
       .catch(() => ({ kind: "running" as const }))
       .then((state) => {
         if (!live) return;
-        if (state.kind === "stopped") {
+        // OPER-PREKIDAC: the switch's own page stays reachable while stopped, so the operator can start the app again.
+        if (state.kind === "stopped" && stopCovers(state, globalThis.location?.pathname ?? "")) {
           setReason(state.reason);
           setPhase("zaustavljeno");
         } else {
