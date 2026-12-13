@@ -72,7 +72,7 @@ export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
   const counted = read !== null && read !== "unavailable" && open.length > 0;
   return (
     <section aria-label={text.title}>
-      <CalmGroup foldable={false} heading={text.title} note={counted ? <span data-testid="n13-requests-count">{text.open(open.length)}</span> : undefined}>
+      <CalmGroup foldable={false} headingLevel={2} heading={text.title} note={counted ? <span data-testid="n13-requests-count">{text.open(open.length)}</span> : undefined}>
         <p className="note">{text.lead}</p>
         {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
           <>

@@ -184,7 +184,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
           )}
           <RequestsInbox read={requests} nameOf={requestName} decide={decide} onRetry={() => setAttempt((n) => n + 1)} disabled={busy} />
           <section aria-label={text.formTitle}>
-            <CalmGroup foldable={false} heading={text.formTitle}>
+            <CalmGroup foldable={false} headingLevel={2} heading={text.formTitle}>
               <fieldset className="plain">
                 <legend>{text.scope}</legend>
                 {canPickOne && (
@@ -214,7 +214,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             </CalmGroup>
           </section>
           <section aria-label={text.listTitle}>
-            <CalmGroup foldable={false} heading={text.listTitle}>
+            <CalmGroup foldable={false} headingLevel={2} heading={text.listTitle}>
               {data.extensions === null ? (
                 <>
                   <p className="note" role="alert">{text.listUnavailable}</p>
@@ -250,7 +250,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
             </CalmGroup>
           </section>
           <section aria-label={text.lateTitle}>
-            <CalmGroup foldable={false} heading={text.lateTitle}>
+            <CalmGroup foldable={false} headingLevel={2} heading={text.lateTitle}>
               {late === null ? <p className="note" role="status">{text.loading}</p> : late === "unavailable" ? (
                 <>
                   <p className="note" role="alert">{text.lateUnavailable}</p>
