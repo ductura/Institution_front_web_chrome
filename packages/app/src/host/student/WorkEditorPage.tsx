@@ -51,6 +51,7 @@ import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
 import { PregledHost } from "../editor/right/PregledHost";
 import { MentorMount } from "../editor/right/MentorMount";
 import { DeclarationHost } from "../editor/right/DeclarationEntry";
+import { AttachmentsCard, SubmittedAttachments } from "../editor/attachments";
 import { SourcesMention } from "../editor/sources-mention/SourcesMention";
 import { LiteratureList } from "../editor/sources-mention/LiteratureList";
 import { StudentBibliographyHost } from "../editor/bibliography/student/StudentBibliographyHost";
@@ -248,6 +249,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
+                {/* WEB-PRILOZI-ISTR: the work's research attachments (data set, questionnaire, code) above "Predaja rada". */}
+                <AttachmentsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
                 <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
@@ -342,6 +345,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}
               {receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
+              {/* WEB-PRILOZI-ISTR: the attachments fixed in the submission, read-only. */}
+              <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} />
             </>}
           >
             {sheetBody(frame.variant, assignmentId, title, () => setAttempt((n) => n + 1), spreadsheet, receipt)}
