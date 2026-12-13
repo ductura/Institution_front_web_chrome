@@ -26,3 +26,8 @@
 .source { display: block; font-weight: normal; }
 .code { margin: 0; }
 .code pre { padding: 0.5rem; background: var(--well); white-space: pre; }
+
+/* NAST-3: the package's filter pills of the changes list. */
+.pills { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.pills button { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.75rem; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--ink-2); font: inherit; font-size: 0.875em; cursor: pointer; }
+.pills button[aria-pressed="true"] { background: var(--well); color: var(--ink); border-color: var(--ink-2); }

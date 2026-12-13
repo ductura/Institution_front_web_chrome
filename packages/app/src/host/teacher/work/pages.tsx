@@ -316,7 +316,11 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
             </WorkFold>
             {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
-            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />
+            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
+              quotes={{
+                open: placed.filter((p) => p.thread.state !== "resolved").map((p) => p.thread.anchor?.quote ?? ""),
+                answered: placed.filter((p) => p.thread.state === "answered").map((p) => p.thread.anchor?.quote ?? ""),
+              }} />
           </>}
         </>}
         below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />

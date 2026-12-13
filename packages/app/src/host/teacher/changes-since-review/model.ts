@@ -167,3 +167,35 @@ export function markMessage(result: ReviewMark): string {
     case "unknown": return text.unknown;
   }
 }
+
+/** NAST-3: the package's filters of the changes list; "Za provjeru" waits for server data (nast2/srv.md). */
+export const CHANGE_PILLS = ["all", "related", "added", "removed", "incoming"] as const;
+export type ChangePill = (typeof CHANGE_PILLS)[number];
+
+const textOf = (item: ChangeItem): string => ("text" in item.block && typeof item.block.text === "string" ? item.block.text : "");
+
+/** The block holds the quoted words of a comment. */
+const hasComment = (item: ChangeItem, quotes: readonly string[]): boolean => {
+  const own = textOf(item);
+  return own !== "" && quotes.some((quote) => quote !== "" && own.includes(quote));
+};
+
+/** The quoted words of the open comments and of the ones the student has answered (thread state "answered"). */
+export type ChangeQuotes = { readonly open: readonly string[]; readonly answered: readonly string[] };
+export const NO_QUOTES: ChangeQuotes = { open: [], answered: [] };
+
+/** A changed block (not an unchanged one) falls under the filter. */
+export function matchesPill(item: ChangeItem, pill: ChangePill, quotes: ChangeQuotes): boolean {
+  if (pill === "all") return true;
+  if (pill === "added") return item.change === "added";
+  if (pill === "removed") return item.change === "removed";
+  if (item.change === "unchanged") return false;
+  return hasComment(item, pill === "incoming" ? quotes.answered : quotes.open);
+}
+
+/** How many changed blocks each filter holds; "all" counts every changed block. */
+export function pillCounts(items: readonly ChangeItem[], quotes: ChangeQuotes): Record<ChangePill, number> {
+  const changed = items.filter((item) => item.change !== "unchanged");
+  const count = (pill: ChangePill) => changed.filter((item) => matchesPill(item, pill, quotes)).length;
+  return { all: changed.length, related: count("related"), added: count("added"), removed: count("removed"), incoming: count("incoming") };
+}

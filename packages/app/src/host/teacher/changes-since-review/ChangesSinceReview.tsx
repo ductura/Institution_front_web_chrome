@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, Tag, TaskCard, TaskCardList } from "@ductura/ui";
 
-import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
+import { NO_QUOTES, changeItems, matchesPill, pillCounts, CHANGE_PILLS, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangePill, type ChangeQuotes, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
 import { ReviewBlockContent } from "./ReviewBlockContent";
 import styles from "./changes.module.css";
+
+const PILL_TEXT = { all: text.pillAll, related: text.pillRelated, added: text.pillAdded, removed: text.pillRemoved, incoming: text.pillIncoming } as const;
 
 const position = ({ position, heading }: ReviewPosition) => `${heading || text.noHeading}, ${text.position} ${position + 1}`;
 
@@ -16,13 +18,18 @@ const position = ({ position, heading }: ReviewPosition) => `${heading || text.n
  * route, and the work counts as reviewed only once the server confirmed it; the list is then read
  * again from the server, never changed on the client's own guess.
  */
-export default function ChangesSinceReview({ documentId, port }: { documentId: string; port: ChangesPort }) {
+export default function ChangesSinceReview({ documentId, port, quotes = NO_QUOTES }: {
+  documentId: string; port: ChangesPort;
+  /** NAST-3: the quoted words of the open and of the answered comments; a block holding one of them counts as "Uz komentare". */
+  quotes?: ChangeQuotes;
+}) {
   const [shown, setShown] = useState(false);
   const [read, setRead] = useState<ChangesRead | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [onlyChanges, setOnlyChanges] = useState(false);
+  const [pill, setPill] = useState<ChangePill>("all");
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
@@ -67,6 +74,7 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
 
   const items = read?.kind === "ready" ? changeItems(read.snapshot) : [];
   const moves = read?.kind === "ready" ? otherMoves(read.snapshot, items) : [];
+  const counts = pillCounts(items, quotes);
 
   return (
     <Card title={text.title} busy={read === null}>
@@ -87,13 +95,20 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
               )}
               {!read.snapshot.changed && read.snapshot.fromRevision !== null && read.snapshot.toRevision !== null && <p>{text.none}</p>}
             </div>
+            <div role="group" aria-label={text.pillsLabel} className={styles.pills}>
+              {CHANGE_PILLS.map((value) => (
+                <button key={value} type="button" aria-pressed={pill === value} onClick={() => setPill(value)}>
+                  {PILL_TEXT[value]} <b>{counts[value]}</b>
+                </button>
+              ))}
+            </div>
             <div role="toolbar" aria-label={text.title} className={styles.tools}>
               <label className={styles.only}><input type="checkbox" checked={onlyChanges} onChange={(e) => setOnlyChanges(e.target.checked)} /> {text.onlyChanges}</label>
               <Button tone="secondary" size="dense" onClick={nextChange}>{text.nextChange}</Button>
             </div>
             {/* DIZ-KARTICE-PROMJENE: each block reads as the work first and its state after it, on the right. */}
             <ol ref={list} className={styles.blocks}>
-              {items.filter((item) => !onlyChanges || item.change !== "unchanged").map((item) => (
+              {items.filter((item) => (!onlyChanges || item.change !== "unchanged") && matchesPill(item, pill, quotes)).map((item) => (
                 <li key={item.key} data-change={item.change} tabIndex={-1}>
                   <div className={styles.content}>
                     {item.change === "movedFrom" && item.move ? <span className={styles.where}>{text.movedToPlace} {position(item.move.to)}.</span>

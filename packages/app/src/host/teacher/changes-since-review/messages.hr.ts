@@ -34,4 +34,10 @@ export const changesMessages = {
   unavailable: "Promjene trenutačno nije moguće dohvatiti.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   retry: "Pokušaj ponovno",
+  pillsLabel: "Filtar promjena",
+  pillAll: "Sve izmjene",
+  pillRelated: "Uz komentare",
+  pillAdded: "Dodano",
+  pillRemoved: "Uklonjeno",
+  pillIncoming: "Odgovori",
 } as const;
