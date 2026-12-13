@@ -86,6 +86,8 @@
   :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"]::after { margin-inline-start: 2px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"] { gap: 0; }
 }
+/* STUD-3 (package): Navod and Umetni are icons at every width, Umetni without an arrow. */
+:global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="insert"])::after { content: none; }
 /* The prototype's "Više" (#tbMore) is a `.tb.txt`, not an icon button: 10 px each side, and its block layout sets
    the small ▾ under the three dots (toolbar2.js 79), so it is 38 px wide. */
 :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"] {
@@ -138,7 +140,7 @@
 @media (min-width: 1400px) {
   /* Not in the look "Ikone" (data-look sits on the wrap, which is display: contents in the row, so the row asks with :has). */
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
-    > :global(:is(button[data-tool="cite"], button[data-tool="comment"], button[data-tool="insert"], [data-tool="insert"] button[aria-haspopup])) {
+    > :global(:is(button[data-tool="comment"])) {
     font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
   }
   /* Umetni's word already ends in its own ▾. */
@@ -148,7 +150,7 @@
    (BAR_FIT_WEIGHT) moves the less needed tools to Više first. Below 641 px they are icons, named by title and aria-label. */
 @media (min-width: 641px) {
   :global(:root[data-editor-look] [data-editor-chrome][data-in-bar] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
-    > :global(:is(button[data-tool="cite"], button[data-tool="comment"])) {
+    > :global(:is(button[data-tool="comment"])) {
     font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
   }
 }

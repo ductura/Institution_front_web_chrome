@@ -68,6 +68,7 @@ export const toolbarBehaviourHr = {
   textSmaller: "Manji tekst",
   textLarger: "Veći tekst",
   textSizeGroup: "Veličina teksta na zaslonu",
+  textSizeReset: "Vrati veličinu teksta na 100 %",
   textSizeToast: (percent: number) => `Tekst na zaslonu: ${percent} %. Izvoz i ispis ostaju po pravilima fakulteta.`,
   contextMenu: "Izbornik za mjesto na kojem je pokazivač",
   contextMenuFooter: "Shift + desni klik otvara izbornik preglednika.",
