@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+
+const { parsirajArgumente, okvirEkrana, sazetak, SIRINE } = createRequire(import.meta.url)('../../scripts/dizajn-dokaz.cjs');
+const izvor = readFileSync(new URL('../../packages/app/src/host/ljuska-po-ekranu.ts', import.meta.url), 'utf8');
+
+test('širine su 1440, 1250, 1050 i 400', () => assert.deepEqual(SIRINE, [1440, 1250, 1050, 400]));
+
+test('zadani ekrani pokrivaju oba okvira ljuske', () => {
+  const { opcije } = parsirajArgumente([]);
+  assert.deepEqual(new Set(opcije.ekrani.map((e) => okvirEkrana(izvor, e))), new Set(['side', 'none']));
+});
+
+test('okvir ekrana s parametrom i nepoznatog puta', () => {
+  assert.equal(okvirEkrana(izvor, '/student/moji-kolegiji/abc-1'), 'side');
+  assert.equal(okvirEkrana(izvor, '/nastavnik/rad/42'), 'none');
+  assert.equal(okvirEkrana(izvor, '/ne-postoji'), '?');
+});
+
+test('loši argumenti se odbijaju', () => {
+  assert.ok(parsirajArgumente(['--ekrani', 'student']).greska);
+  assert.ok(parsirajArgumente(['--teme', 'plava']).greska);
+  assert.ok(parsirajArgumente(['--nesto', 'x']).greska);
+  assert.ok(parsirajArgumente(['--url']).greska);
+});
+
+test('sažetak je jedan redak i PAD kad ima nalaza', () => {
+  const ok = sazetak({ snimke: 8, axe: 0, okviri: ['side', 'none'], pogreske: 0, izlaz: 'x' });
+  assert.ok(!ok.includes('\n') && ok.startsWith('DIZAJN-DOKAZ OK'));
+  assert.ok(sazetak({ snimke: 8, axe: 2, okviri: ['side'], pogreske: 0, izlaz: 'x' }).includes('PAD'));
+});
