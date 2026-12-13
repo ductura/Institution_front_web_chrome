@@ -54,6 +54,9 @@ export function SegmentedControl({ label, options, value, onChange, className, s
       root.setAttribute("data-slide", root.hasAttribute("data-slide") ? "on" : "set");
       root.style.setProperty("--pad-x", `${on.offsetLeft}px`);
       root.style.setProperty("--pad-w", `${on.offsetWidth}px`);
+      // A switch that wraps onto a second row (the notification views on a narrow screen): the pad follows it down.
+      root.style.setProperty("--pad-y", `${on.offsetTop}px`);
+      root.style.setProperty("--pad-h", `${on.offsetHeight}px`);
     };
     place();
     if (typeof ResizeObserver === "undefined") return;

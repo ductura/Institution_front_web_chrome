@@ -3,6 +3,7 @@
 import { PageFrame, PageState } from "@ductura/ui";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { todayLine } from "./student/home/format";
 
 import {
   appHref, MentoredWorks, readMentoredWorks, readTeacherCourses, TeacherCourses,
@@ -125,8 +126,11 @@ function useTeacherCourses(base: Base) {
 export function TeacherCoursesPage() {
   const { base } = useHost();
   const [read, retry] = useTeacherCourses(base);
-  return <TeacherPage title={card.title} lead={card.lead} loading={card.loading} read={read} retry={retry}
-    unavailable={card.unavailable} retryLabel={card.retry} notice={<InterruptedPublish onChecked={retry} />}
+  // DIZ-MIRNO-KOLEGIJI: the calm header, the title with today's date; the date is set after mount so the server page and the first paint agree.
+  const [today, setToday] = useState("");
+  useEffect(() => { setToday(todayLine(Date.now())); }, []);
+  return <TeacherPage align="start" title={card.title} lead={today} loading={card.loading} read={read} retry={retry}
+    unavailable={card.unavailable} retryLabel={card.retry} notice={<><p className="meta">{card.lead}</p><InterruptedPublish onChecked={retry} /></>}
     actions={(courses) => (courses.length > 0 ? <NewCourseLink /> : null)}
     ready={(courses) => <CourseListCards courses={courses} />} />;
 }
