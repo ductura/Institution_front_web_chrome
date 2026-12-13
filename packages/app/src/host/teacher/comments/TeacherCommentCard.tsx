@@ -12,10 +12,10 @@ import styles from "./TeacherCommentCard.module.css";
  * rule and the actions on one row. The reply field opens only after "Odgovori". The data and the actions are the caller's.
  */
 export default function TeacherCommentCard({
-  label, number, kind, chapter = null, stateLabel, selected, resolved, quote, onQuote, quoteLabel, children,
+  label, number, kind, chapter = null, selected, resolved, quote, onQuote, quoteLabel, children,
   readOnly, replying, onReply, onResolve, busy, form, error,
 }: {
-  label: string; number: number; kind: CommentKind | null | undefined; chapter?: string | null; stateLabel: string;
+  label: string; number: number; kind: CommentKind | null | undefined; chapter?: string | null;
   selected: boolean; resolved: boolean;
   /** The quoted passage; with `onQuote` it is a button that shows the passage in the text. */
   quote: string | null; onQuote: (() => void) | null; quoteLabel: string;
@@ -32,7 +32,6 @@ export default function TeacherCommentCard({
         <span className={styles.number} aria-hidden="true">{number}</span>
         {kindLabel !== null && <b className={styles.kind}>{kindLabel}</b>}
         {chapter !== null && <span className={styles.chapter}>{chapter}</span>}
-        <span className={styles.state}>{stateLabel}</span>
         <span className={styles.flag} aria-hidden="true"><IconBookmark /></span>
       </header>
       {quote !== null && quote !== "" && (onQuote === null

@@ -40,7 +40,6 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
   const { thread, range, pending } = placed;
-  const revision = revisionLabel(thread.revision);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [replying, setReplying] = useState(false);
@@ -70,7 +69,6 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
   return (
     <TeacherCommentCard
       label={c.number.replace("{n}", String(thread.number))} number={thread.number} kind={thread.kind}
-      stateLabel={revision === null ? c.state[thread.state] : `${revision}, ${c.state[thread.state]}`}
       selected={selectedHere} resolved={resolved}
       quote={thread.anchor?.quote ?? null} onQuote={range ? () => onShow(range) : null} quoteLabel={c.showInText}
       readOnly={readOnly} replying={replying} busy={busy}
@@ -100,10 +98,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
           selected={selected} locate={locate} onShow={onShow} />
       )}
       {thread.comments.slice(0, 1).map((entry) => (
-        <p key={entry.id} className={styles.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
-          {entry.body}
-        </p>
+        <p key={entry.id} className={styles.reply}>{entry.body}</p>
       ))}
       {/* ED-D-PRIJEDLOG (prototype app.js): the proposed text after the comment, before the replies; the student decides. */}
       {thread.suggestion && thread.anchor && (

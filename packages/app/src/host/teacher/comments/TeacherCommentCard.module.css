@@ -10,13 +10,12 @@
 .card[data-kind="must"] .kind { color: #a5412f; }
 .card[data-kind="praise"] .kind { color: #3f7a4f; }
 .chapter { color: var(--ink-2); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.state { margin-inline-start: auto; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
-.flag { flex: none; display: inline-flex; color: var(--ink-2); }
+.flag { margin-inline-start: auto; flex: none; display: inline-flex; color: var(--ink-2); }
 .quote { margin: 0; padding: 0; border: 0; background: transparent; text-align: start; font: italic 400 15px/1.4 var(--ff-serif, Georgia, serif); color: var(--ink-2); overflow-wrap: anywhere; }
 .quoteButton { cursor: pointer; }
 .quoteButton:hover, .quoteButton:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .body { display: grid; gap: 6px; font: 400 15px/1.45 var(--ff-ui); }
-.body p { margin: 0; overflow-wrap: anywhere; }
+.body p { margin: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
 .actions { display: flex; align-items: center; gap: 18px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--rule-2); }
 .actions button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 2px; border: 0; background: transparent; color: var(--ink); font: 500 14px var(--ff-ui); cursor: pointer; }
 .actions button:hover, .actions button:focus-visible { color: var(--accent, #9a6a1f); }
