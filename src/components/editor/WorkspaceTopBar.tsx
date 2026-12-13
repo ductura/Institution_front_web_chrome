@@ -132,7 +132,7 @@ export function WorkspaceTopBarView({
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
         <span className={styles.lead}>
           <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-            <DucturaMark className={styles.markIcon} />
+            <DucturaMark className={styles.markIcon} /><span className={styles.wordmark} aria-hidden="true">Ductura</span>
           </a>
           <span className={styles.named}>
             <span className={styles.titleRow}>
@@ -144,6 +144,14 @@ export function WorkspaceTopBarView({
         </span>
         <div className={styles.center}>{center}</div>
         <div className={styles.group}>
+          {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
+          {saved === null ? null : (
+            <span className={styles.cloud} data-cloud={saved.dot} role="img" aria-label={saved.text} title={saved.text}>
+              <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4.6 12.5h6.8a2.9 2.9 0 0 0 .4-5.77A4 4 0 0 0 4.2 6.4a3.05 3.05 0 0 0 .4 6.1Z" /><path d="m6.4 9.3 1.2 1.2 2.1-2.3" />
+              </svg>
+            </span>
+          )}
           {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
@@ -206,9 +214,12 @@ export function WorkSubmitEntryView({
   // screens, so the visible text is always a part of the name (axe label-content-name-mismatch).
   const whole = t.workspace.submitWork;
   const short = rehearsal.submitShort;
-  const label = whole.startsWith(short)
-    ? <span><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
-    : <><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></>;
+  const names = whole.startsWith(short)
+    ? <span className={styles.fullLabel}><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
+    : <span className={styles.fullLabel}><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></span>;
+  // STUD-1: on a phone the button is the package's "Predaj rad" with the send icon (the name read aloud stays the whole one).
+  const label = <>{names}<span className={styles.phoneLabel} aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2 7 9M14 2l-4.5 12L7 9 2 6.5 14 2Z" /></svg>{rehearsal.submitPhone}</span></>;
   if (readOnly) return null;
   if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</button>;
   if (!online) {

@@ -9,7 +9,6 @@ import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, ty
 
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
 import { toolbarBehaviourHr as t } from "./messages.hr";
-import { quickBarVisible, QUICK_TOOLS, QUICK_MAX_WIDTH, keyboardInset, type QuickTool } from "./quick-tools";
 import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
 import { nextToFold, OPEN_FROM_MORE, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
@@ -216,6 +215,9 @@ export type ToolbarBehaviourProps = {
    * Više by weight, as the prototype's fit() at every width (ED-CIJELI), with the phone's 44 px targets.
    */
   overflowTools?: ReactNode;
+  /** STUD-1: rows that ⋯ shows first on a phone only (the status bar is hidden there): read-only ones have no id. */
+  phoneMore?: { id: string; label: string; readOnly?: boolean }[];
+  onPhoneMore?: (id: string) => void;
 };
 
 /** The row's tools folded into Više, in the row's order. */
@@ -285,6 +287,14 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
       .filter((c): c is HTMLElement => c instanceof HTMLElement && c !== wrap.current && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep")
         && !["fixed", "absolute"].includes(getComputedStyle(c).position))
       .map((c) => c.getBoundingClientRect().top);
+    // STUD-1 (phone, up to 640 px, the student package's mobile.css): the bar keeps Poništi, Ponovi, the style, B, I and Fokus;
+    // everything else is in Više, whatever room is left. Only a phone-wide row does this; wider rows fold by room alone.
+    if (foldRow && window.matchMedia?.("(max-width: 640px)").matches) {
+      const phoneKeeps = ["undo", "redo", "bold", "italic", "row:focus"];
+      const phoneIds = [...onBar, ...rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey)];
+      const out = phoneIds.find((id) => !phoneKeeps.includes(id) && !folded.includes(id));
+      if (out !== undefined) { setFolded([...folded, out]); return; }
+    }
     if (!spansRows(tops)) return;
     // A tool the page hides by itself (the help button on a wide screen) is not on the bar to fold.
     const rowIds = foldRow ? rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey) : [];
@@ -325,7 +335,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 }
 
 /** The toolbar with its tool tips, look, Više, customising and context button. */
-export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools }: ToolbarBehaviourProps) {
+export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools, phoneMore, onPhoneMore }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
@@ -403,7 +413,9 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   // The browser's own title would show beside the tool tip: the name stays in aria-label.
   useEffect(() => { wrap.current?.querySelectorAll("button[title]").forEach((b) => b.removeAttribute("title")); });
 
+  const onPhone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches;
   const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
+    ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly })) : []),
     ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
     // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
     ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
@@ -418,6 +430,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const closeMore = () => setMoreAt(null);
   const selectMore = (id: string) => {
     closeMore();
+    if (id.startsWith("phone:")) return onPhoneMore?.(id.slice(6));
     if (id === "customise") return setCustomising(true);
     if (id === "reading-settings") return setReadingOpen(true);
     const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);
@@ -451,40 +464,6 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   );
 }
 
-/** "Brzi alati": above the keyboard on a phone, while the editor has the focus. */
-export function MobileQuickBar({ editable, focused, dialogOpen = false, canUndo, hide = [], onTool }: {
-  editable: boolean; focused: boolean; dialogOpen?: boolean; canUndo: boolean;
-  /** ED-31: tools the shell's editor has no action for yet. */
-  hide?: readonly QuickTool["id"][];
-  /** `at` is the bottom left of the pressed button, for the menu of "Više". */
-  onTool: (id: QuickTool["id"], at: MenuPoint) => void;
-}) {
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1024 : window.innerWidth));
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const measure = () => {
-      setWidth(window.innerWidth);
-      const v = window.visualViewport;
-      setInset(keyboardInset(window.innerHeight, v ? { height: v.height, offsetTop: v.offsetTop } : null));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("resize", measure);
-    return () => { window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
-  }, []);
-  if (!quickBarVisible({ width, editable, focused, dialogOpen })) return null;
-  return (
-    <div role="toolbar" aria-label={t.quickTools} className={`${styles.quick} ${styles.fixedBottom}`} style={{ ["--keyboard-inset" as string]: `${inset}px` }}
-      // A press in the bar must not take the focus (and the selection) out of the text.
-      onPointerDown={(e) => e.preventDefault()}>
-      {QUICK_TOOLS.filter((q) => !hide.includes(q.id)).map((q) => (
-        <button key={q.id} type="button" aria-label={q.label} disabled={q.id === "undo" && !canUndo}
-          onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); onTool(q.id, { x: b.left, y: b.top }); }}>{q.label}</button>
-      ))}
-    </div>
-  );
-}
-
 /** Manji / Veći tekst: the size is one of five steps; the shell shows the toast once the size is set. */
 export function TextSizeControls({ zoom, onZoom }: { zoom: number; onZoom: (next: number) => void }) {
   return (
@@ -495,4 +474,3 @@ export function TextSizeControls({ zoom, onZoom }: { zoom: number; onZoom: (next
   );
 }
 
-export { QUICK_MAX_WIDTH };

@@ -5,7 +5,7 @@
 // state and commands; nothing here reads or writes the document.
 // WEB-2131: with `behaviour` the toolbar gets tool tips, the look of the buttons, Više, customising and the
 // context button (ToolbarBehaviour.tsx); without it the plain toolbar of WEB-1601 is drawn.
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { EditorOutline, EditorProgress, EditorToolbar, type EditorToolbarAction, type ProgressBlock, type WordRange } from "@ductura/ui";
 
 import type { ContextAction, CursorPlace } from "./context-button";
@@ -13,6 +13,12 @@ import { ToolbarWithBehaviour } from "./ToolbarBehaviour";
 import { currentHeadingId, outlineEntries, progressWords, toolbarGroups, type HeadingInput, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 import type { ToolbarPrefs } from "./toolbar-prefs";
 import { toolbarGlyph } from "./ToolbarGlyph";
+import { toolbarBehaviourHr } from "./messages.hr";
+
+const PHONE_QUERY = "(max-width: 640px)";
+const phoneSubscribe = (notify: () => void) => { const q = window.matchMedia?.(PHONE_QUERY); q?.addEventListener("change", notify); return () => q?.removeEventListener("change", notify); };
+const phoneNow = () => window.matchMedia?.(PHONE_QUERY).matches ?? false;
+const phoneServer = () => false;
 
 export type ToolbarBehaviourInput = {
   prefs: ToolbarPrefs;
@@ -26,6 +32,8 @@ export type ToolbarBehaviourInput = {
   /** ED-31: context actions the shell's editor cannot run yet. */
   hideContext?: readonly ContextAction[];
   overflowTools?: ReactNode;
+  phoneMore?: { id: string; label: string; readOnly?: boolean }[];
+  onPhoneMore?: (id: string) => void;
 };
 
 export function EditorToolbarHost({ state, commands, behaviour, label, labels, marker, omit }: {
@@ -38,6 +46,7 @@ export function EditorToolbarHost({ state, commands, behaviour, label, labels, m
   /** Action ids the shell's editor cannot do (e.g. the numbered list the V2 schema lacks). */
   omit?: readonly string[];
 }) {
+  const phone = useSyncExternalStore(phoneSubscribe, phoneNow, phoneServer);
   const groups = toolbarGroups(state, commands)
     .map((g) => ({
       ...g,
@@ -47,7 +56,7 @@ export function EditorToolbarHost({ state, commands, behaviour, label, labels, m
           label: labels?.[a.id] ?? a.label,
           visual: marker ? toolbarGlyph(a.id) : a.visual,
         })),
-      choice: g.choice && { ...g.choice, options: g.choice.options.map((o) => (labels?.[o.value] ? { ...o, label: labels[o.value]! } : o)) },
+      choice: g.choice && { ...g.choice, options: g.choice.options.map((o) => (labels?.[o.value] ? { ...o, label: labels[o.value]! } : o)).map((o) => (phone && g.id === "block" && o.value === "paragraph" ? { ...o, label: toolbarBehaviourHr.blockTextPhone } : o)) },
     }))
     .filter((g) => g.actions.length > 0 || g.choice);
   if (!behaviour) return <EditorToolbar groups={groups} label={label} />;

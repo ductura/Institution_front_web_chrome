@@ -60,7 +60,34 @@
 .app.framed > .body > .stage { grid-area: stage; min-width: 0; min-height: 0; }
 .app.framed > .body > .panel { grid-area: panel; }
 .app.framed > .status { grid-area: status; }
+/* STUD-1: on a phone the student package's bottom dock (mobile.css `#dock`) is a row of its own under the status bar. */
+@media (max-width: 760px) {
+  .app.framed {
+    grid-template:
+      "top top top" auto
+      "note note note" auto
+      "rail tools panel" auto
+      "rail stage panel" minmax(0, 1fr)
+      "rail status panel" auto
+      "dock dock dock" auto / auto minmax(0, 1fr) auto;
+  }
+  .app.framed > :global([data-student-dock]) { grid-area: dock; }
+  /* The package has no status bar on a phone; the cloud in the head says "saved", the counts live in the structure drawer. */
+  .app.framed > .status { display: none; }
+}
 .app.framed > .top.top > button[data-side-toggle] { inset-block-start: 34px; }
+/* STUD-1: on a phone the package's head has only the menu on the left; the right panel opens from the dock's cards. */
+@media (max-width: 640px) {
+  .app.framed > .top.top.top.top > button[data-side-toggle="right"], .app.framed > .top.top.top.top > .onlyMid { display: none; }
+}
+.menuGlyph { display: none; }
+/* STUD-1: the package's menu is a plain ≡ on a phone. */
+@media (max-width: 640px) {
+  .tools.tools:has([data-student-tools]) { background: var(--chrome) !important; box-shadow: none !important; border-bottom-color: var(--rule-2); animation: none; }
+  .sideGlyph { display: none !important; }
+  .top button[data-side-toggle="left"]::before { display: none !important; }
+  .menuGlyph { display: block !important; }
+}
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;

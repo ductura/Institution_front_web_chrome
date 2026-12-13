@@ -3,7 +3,6 @@ import type { EditorToolbarGroup } from "@ductura/ui";
 
 import { contextButton, placeFromFlags } from "./context-button";
 import { textMenuEntries } from "./context-menu-model";
-import { keyboardInset, MOBILE_MORE, QUICK_TOOLS, quickBarVisible } from "./quick-tools";
 import { canStep, loadZoom, saveZoom, snapZoom, stepZoom, TEXT_ZOOMS, zoomToast, ZOOM_KEY } from "./text-size";
 import { displayShortcut, showDelay, TOOL_DESCRIPTIONS, tipPlace, toolTip } from "./tool-tip";
 import { keyAction } from "./toolbar-keys";
@@ -141,26 +140,6 @@ describe("text size", () => {
     expect(setItem).toHaveBeenCalledWith(ZOOM_KEY, "1.3");
     expect(loadZoom({ getItem: () => "1.5" })).toBe(1.5);
     expect(loadZoom({ getItem: () => { throw new Error("blocked"); } })).toBe(1);
-  });
-});
-
-describe("quick tools on a phone", () => {
-  it("shows only at 640 px or less, in a work that can be written in, with the focus in the text and no dialog", () => {
-    const base = { width: 600, editable: true, focused: true, dialogOpen: false };
-    expect(quickBarVisible(base)).toBe(true);
-    expect(quickBarVisible({ ...base, width: 641 })).toBe(false);
-    expect(quickBarVisible({ ...base, editable: false })).toBe(false);
-    expect(quickBarVisible({ ...base, focused: false })).toBe(false);
-    expect(quickBarVisible({ ...base, dialogOpen: true })).toBe(false);
-  });
-  it("has the five tools and the phone's Više with everything in one place", () => {
-    expect(QUICK_TOOLS.map((q) => q.label)).toEqual(["Poništi", "Navod", "Komentar", "Za provjeru", "Više"]);
-    expect(MOBILE_MORE.map((m) => m.label)).toEqual(["Umetni", "Uredi", "Posebni znak", "Ponovi", "Podebljano", "Kurziv", "Naredbe"]);
-  });
-  it("measures the keyboard from the visual viewport", () => {
-    expect(keyboardInset(800, { height: 500, offsetTop: 0 })).toBe(300);
-    expect(keyboardInset(800, null)).toBe(0);
-    expect(keyboardInset(800, { height: 900, offsetTop: 0 })).toBe(0);
   });
 });
 

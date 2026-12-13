@@ -24,6 +24,7 @@ import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
+import { DOCK_GROUPS, StudentDock, type DockPart } from "./StudentDock";
 
 const w = messagesHr.workspace;
 const serverSnapshot = () => false;
@@ -31,6 +32,7 @@ const serverSnapshot = () => false;
 const railQuery = atMost(BREAKPOINTS.rail);
 const panelQuery = atMost(BREAKPOINTS.panel);
 const phoneQuery = atMost(BREAKPOINTS.phone);
+const dockQuery = atMost(BREAKPOINTS.grid);
 
 export type EditorPanelLayoutProps = {
   header: ReactNode;
@@ -54,6 +56,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
   const phone = useSyncExternalStore(phoneQuery.subscribe, phoneQuery.snapshot, serverSnapshot);
+  const docked = useSyncExternalStore(dockQuery.subscribe, dockQuery.snapshot, serverSnapshot);
   const [prefs, setPrefs] = useState(DEFAULT_PREFERENCES);
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
@@ -213,7 +216,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     if (side === "right") { setSelection("sources"); setContextView(null); }
   };
   const leftLayout = effectiveLayout(prefs.left, phone);
-  const rightLayout = effectiveLayout(prefs.right, phone);
+  // STUD-1: the phone's bottom sheet is the package's `#right`: the icon tabs on top, whatever layout the person chose.
+  const rightLayout = docked && narrowPanel ? "c" : effectiveLayout(prefs.right, phone);
   const vars = { "--rail-w": `${RAIL_WIDTHS[sizes.rail]}px`, "--panel-w": `${PANEL_WIDTHS[sizes.panel]}px` } as CSSProperties;
   const close = () => setDrawer(null);
   const leftOpen = narrowRail ? drawer === "left" : railVisible;
@@ -227,10 +231,36 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     settings={<PanelSettings side="left" value={prefs.left} onChange={(value) => setSide("left", value)}
       width={sizes.rail} onWidth={pickWidth("rail")} />} />);
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
-  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} groups={visibleGroups(prefs.right)}
+  // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
+  const sheetOrder: readonly PanelGroup[] = ["work", "sources", "review", "comments", "assistant"];
+  const rightGroups = docked && narrowPanel ? [...visibleGroups(prefs.right)].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : visibleGroups(prefs.right);
+  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
+
+  // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.
+  const shownGroups = visibleGroups(prefs.right);
+  const openGroup = rightLayout === "b" ? contextView : selection;
+  const dockActive: DockPart | null = drawer === "left" ? "contents"
+    : drawer === "right" ? (Object.keys(DOCK_GROUPS) as DockPart[]).find((part) => DOCK_GROUPS[part] === openGroup) ?? null
+    : "write";
+  const pickDock = (part: DockPart) => {
+    setFocus(false);
+    if (part === "contents") { setDrawer("left"); return; }
+    const group = DOCK_GROUPS[part];
+    if (!group) {
+      const toText = () => document.querySelector<HTMLElement>('main [contenteditable="true"]')?.focus();
+      // A closing sheet gives the focus back to what opened it, so from the sheet's dock the text takes it after that.
+      if (drawer !== null) setTimeout(toText, 0); else toText();
+      setDrawer(null);
+      return;
+    }
+    setSelection(group);
+    setContextView(group);
+    setDrawer("right");
+  };
+  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} /> : null;
 
   const toolRow = <>
     {tools}
@@ -250,6 +280,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
         onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
         <SideIcon side="left" open={leftOpen} />
+        {/* STUD-1: the phone shows the package's ≡ here (Layout.module.css); the side icon is for the wide window. */}
+        <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" /></svg>
       </Button>
       {header}
       <span className={shell.grow} />
@@ -258,7 +290,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
         <SideIcon side="right" open={rightOpen} />
       </Button>
-    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></> : toolRow} status={status}
+    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></> : toolRow} status={status} dock={dock}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
@@ -268,9 +300,17 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
     <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
-    {narrowRail && <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>{left}</Drawer>}
-    {narrowPanel && <div className={rightLayout === "c" ? styles.bottomDrawer : undefined}>
-      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>{right}</Drawer>
+    {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
+      <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
+        {left}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} inSheet />}
+      </Drawer>
+    </div>}
+    {narrowPanel && <div className={rightLayout === "c" || docked ? styles.bottomDrawer : undefined}>
+      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>
+        {right}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} inSheet />}
+      </Drawer>
     </div>}
     </>}>
     <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
@@ -287,7 +327,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
  */
 function SideIcon({ side, open }: { side: Side; open: boolean }) {
   const x = side === "left" ? 7.25 : 10.75;
-  return <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
     {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
     <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
     <path d={`M${x} 3.25v11.5`} />

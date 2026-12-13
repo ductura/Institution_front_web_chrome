@@ -219,6 +219,65 @@
 }
 @keyframes slidePanelUp { from { transform: translateY(104%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .bottomDrawer > dialog { animation: none; } }
+/* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
+@media (max-width: 760px) {
+  /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */
+  .bottomDrawer > dialog { height: min(calc(64dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  /* The package shortens the sheet (57 of 70) while a conversation is open, so more of the text shows. */
+  .bottomDrawer > dialog:has([data-panel-content] article[data-state][aria-label]) { height: min(calc(57dvh / var(--editor-scale, 1)), 100%); }
+  /* The package's sheet has the close mark at the right of the icon tabs. */
+  :global(:root[data-editor-look]) .bottomDrawer.bottomDrawer > dialog[data-drawer-side="right"] > :first-child { left: auto; right: 0; }
+  /* The package's `.rightTabs`: mark over label, no frame, spread over the row, the open one gold with an underline, a rule below. */
+  /* The row stands still and takes the sheet's own ground; the panel's content scrolls under it. */
+  .bottomDrawer .rightScroll { display: flex; flex-direction: column; overflow: hidden; }
+  .bottomDrawer .rightScroll > [data-panel-content] { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .bottomDrawer .iconStrip.iconStrip { flex: none; margin: 0 44px 0 0; padding: 0 6px 0 14px; gap: 2px; height: 58px; overflow: visible; background: none; border-bottom: 1px solid var(--rule-2); }
+  .bottomDrawer .iconStrip.iconStrip > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 0; min-width: 0; min-height: 44px; height: 100%; padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font-size: 11.5px; font-weight: 520; }
+  .bottomDrawer .iconStrip.iconStrip > button[aria-pressed="true"] { background: none; color: var(--accent); }
+  .bottomDrawer .iconStrip.iconStrip > button[aria-pressed="true"]::after { content: ""; position: absolute; inset: auto 0 -1px 0; height: 2px; border-radius: 4px; background: var(--accent); }
+  .bottomDrawer .iconStrip.iconStrip > button > svg { width: 19px; height: 19px; }
+  /* The panel's settings are not in the tab row: they stand at the right of the panel's own title, under the tabs. */
+  .bottomDrawer .rightSettings.rightSettings { top: 66px; right: 10px; left: auto; }
+  .bottomDrawer .rightContent h2 { padding-right: 44px; }
+  /* The package's left drawer (mobile.css `#left`) hangs under the head and ends on the dock (which it carries on its foot). */
+  .leftSheet > dialog { top: 57px; height: calc(100dvh / var(--editor-scale, 1) - 57px); width: min(350px, 88vw); }
+}
+
+/* STUD-1: the phone's bottom dock (package mobile.css `#dock`): five equal buttons, mark over label, the open one in
+   gold on a shade. Touch targets stay 44 px and more (NF2-P4). */
+.dock {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-height: 59px;
+  box-sizing: border-box;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--chrome);
+  border-top: 1px solid var(--rule-2);
+}
+.dock > button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 46px;
+  min-width: 44px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.dock > button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock > button[aria-current="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.dock > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (min-width: 761px) { .dock { display: none; } }
+/* The sheet's own dock sits on its foot, edge to edge, while the sheet's content scrolls above it. */
+.sheetDock { position: sticky; bottom: 0; z-index: 1; margin: 0; }
 
 /* #732 item 8: 12 px is the floor for interface text, 13 px on a phone (app/globals.css). */
 @media (max-width: 640px) {

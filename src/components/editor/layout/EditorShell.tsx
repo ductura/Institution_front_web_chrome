@@ -39,8 +39,10 @@ export type EditorShellProps = {
   closeLabel: string;
 };
 
-export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, children, controls, className, style, focus }: {
+export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, dock, children, controls, className, style, focus }: {
   header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
+  /** STUD-1: the phone's bottom dock, a grid row of its own under the status bar. */
+  dock?: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
 }) {
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
@@ -56,6 +58,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       {panel}
     </div>
     <div className={styles.status}>{status}</div>
+    {dock}
     {controls}
   </div>;
 }

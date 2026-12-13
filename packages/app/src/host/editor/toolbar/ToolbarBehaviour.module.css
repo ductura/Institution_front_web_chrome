@@ -110,6 +110,9 @@
   :global([data-student-tools]) > .wrap .ctx button { min-height: 44px; height: 44px; }
   /* ED-TRAKA-GORE: in the one top bar the style select cannot fold, so it narrows to leave the title its room. */
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 88px; margin-inline-end: 0; }
+  /* STUD-1: the package's order on a phone: ⋯ first, then Fokus at the end. */
+  :global([data-student-tools]) > .wrap [data-toolbar-group="more"] { order: 2; }
+  :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { order: 3; }
   /* The select and Više sit side by side: no spacer and no group inset between them in the bar. */
   :global([data-in-bar]) :global([data-student-tools]) > :global([data-toolbar-spacer]) { display: none; }
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] [role="group"] { padding-inline: 0; margin-inline: 0; }
@@ -171,17 +174,6 @@
    under them it made the row two lines tall, and the fit folded every tool into Više. Outside the student's row
    (the wrap's display is contents there) the wrap keeps its own line. */
 .wrap { display: flex; align-items: center; }
-.quick {
-  position: fixed; inset-inline: 0; z-index: 36; display: flex; justify-content: space-around; gap: 4px; padding: 4px 6px;
-  background: var(--glass-fill), var(--glass-bar); border-top: 1px solid var(--glass-rim); box-shadow: var(--glass-sheen);
-  /* Glass (25 Nov 2026): the sheet scrolls blurred under the quick bar. */
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
-/* NF2-P4: 44 px targets; the bar is only drawn at phone widths. */
-.quick button { min-width: 44px; min-height: 44px; padding: 0 10px; font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: var(--radius-control); }
-.quick button:disabled { color: var(--ink-3); }
-.quick button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.fixedBottom { bottom: var(--keyboard-inset, 0); }
 .rows { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; }
 .row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
 .rowName { font-size: 14px; }
@@ -189,3 +181,26 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .help { margin: 4px 0 8px; font-size: 13px; color: var(--ink-3); }
 .sizeGroup { display: inline-flex; gap: 2px; }
+
+/* STUD-1 (phone, the student package's `.tb`): "Tekst ⌄" is plain text with a small chevron, no frame (the native select
+   stays for readers and keyboards); the ⋯ is three dots without the arrow under them; the tools sit tight. */
+@media (max-width: 640px) {
+  :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select,
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select {
+    appearance: none; -webkit-appearance: none; border: 0; border-radius: 0; background-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10' fill='none' stroke='%238a8a8a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.5 5 6.5 8 3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 4px center;
+    color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; width: 62px; padding-inline: 6px 18px; margin-inline: 2px;
+  }
+  :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { display: none; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"] { padding-inline: 6px; }
+}
+@media (max-width: 359px) {
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select { width: 56px; padding-inline: 4px 16px; }
+}
+@media (max-width: 640px) {
+  :global([data-student-tools]) > .wrap [role="toolbar"] :is([data-toolbar-action="bold"], [data-toolbar-action="italic"]) svg text {
+    font-family: var(--ff-ui); font-size: 16px; font-weight: 600;
+  }
+  :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="italic"] svg text { font-weight: 500; }
+}

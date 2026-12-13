@@ -95,9 +95,9 @@ import { listenLinkKey } from "./link-key";
 import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
-import { MOBILE_MORE } from "./quick-tools";
+
 import { canStep, DEFAULT_ZOOM, loadZoom, saveZoom, snapZoom, stepZoom, zoomPercent, zoomToast } from "./text-size";
-import { MobileQuickBar, ToolbarMenuLayer } from "./ToolbarBehaviour";
+import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
@@ -125,6 +125,8 @@ import { requestPregledView } from "../right/pregled-view";
 import { useSelectionActions } from "../selection-bubble/selection-actions";
 import { requestSelfNote } from "../status/SelfNoteStatus";
 import { statusHostHr } from "../status/messages.hr";
+import { countTextWords } from "@/lib/i18n/length-line";
+import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph, selectionToQuote } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
@@ -243,15 +245,6 @@ export function runContextAction(editor: Editor | null, id: ContextAction, openC
 }
 
 
-/** The phone keyboard's "Više", with the same menus and actions used on the main toolbar. */
-export function quickMoreItems(s: EditorState): { id: string; label: string; disabled?: boolean }[] {
-  return MOBILE_MORE.map((m) => ({
-    id: m.id,
-    label: m.id === "bold" && s.bold || m.id === "italic" && s.italic ? `✓ ${m.label}` : m.label,
-    disabled: m.id === "redo" && !s.canRedo,
-  }));
-}
-
 /** Manji / Veći tekst in Prikaz: off at the ends of the five steps; Veći shows the size now. */
 export function textSizeItems(zoom: number): { id: "textSmaller" | "textLarger"; label: string; disabled: boolean }[] {
   return [
@@ -266,21 +259,6 @@ export function applyZoom(zoom: number, root: HTMLElement = document.documentEle
   if (z === DEFAULT_ZOOM) { root.removeAttribute("data-text-size"); root.style.removeProperty("--tz"); return; }
   root.setAttribute("data-text-size", String(zoomPercent(z)));
   root.style.setProperty("--tz", String(z));
-}
-
-/** Whether the editor has the focus, read again on its focus and blur (the quick bar shows only then). */
-function useEditorFocused(editor: Editor | null): boolean {
-  const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    const on = () => setFocused(true);
-    const off = () => setFocused(false);
-    setFocused(editor.isFocused);
-    editor.on("focus", on);
-    editor.on("blur", off);
-    return () => { editor.off("focus", on); editor.off("blur", off); };
-  }, [editor]);
-  return focused;
 }
 
 type Item = { id: string; label: string; disabled?: boolean; /** The reason an item is off, shown beside it. */ hint?: string };
@@ -318,15 +296,14 @@ export function withPendingInserts(items: readonly Item[]): MenuRow[] {
 }
 
 /** ED-PROTOTIP-USKLADI: `tool` names the prototype's icon (prototype-look.css); the words stay the button's name. */
-function Menu({ label, tool, items, onSelect, quick }: {
+function Menu({ label, tool, items, onSelect }: {
   label: string; tool: string; items: readonly MenuRow[]; onSelect: (id: string) => void;
-  quick?: { anchor: MenuPoint; close: () => void };
 }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const layer = useContext(ToolbarMenuLayer);
   const entries: MenuEntry[] = items.map((item) => "kind" in item ? item : { kind: "item", ...item });
-  const close = () => { setAnchor(null); quick?.close(); };
-  const menu = <ContextMenu anchor={quick?.anchor ?? anchor} entries={entries} label={label} followAnchor={Boolean(layer && !quick)} onClose={close} onSelect={onSelect} />;
+  const close = () => setAnchor(null);
+  const menu = <ContextMenu anchor={anchor} entries={entries} label={label} followAnchor={Boolean(layer)} onClose={close} onSelect={onSelect} />;
   return (
     <>
       <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
@@ -334,7 +311,7 @@ function Menu({ label, tool, items, onSelect, quick }: {
         // the sheet, which does not hold the button, leaves the menu open.
         // Folded into Više, the menu opens under Više (anchorBox).
         onClick={(e) => { const b = anchorBox(e.currentTarget); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
-      {quick ? createPortal(menu, document.body) : layer ? createPortal(menu, layer) : menu}
+      {layer ? createPortal(menu, layer) : menu}
     </>
   );
 }
@@ -423,7 +400,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     return () => { active = false; };
   }, [dialog, editor, documentId]);
   const [markerOpen, setMarkerOpen] = useState(false);
-  const [quickSubmenu, setQuickSubmenu] = useState<{ id: "insert" | "edit"; anchor: MenuPoint } | null>(null);
   const markerSupported = Boolean(editor && !editor.isDestroyed && editor.schema.marks.highlight);
   const applyMarker = (color: string | null) => {
     setMarkerOpen(false);
@@ -524,8 +500,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
   useSyncExternalStore(subscribeSpelling, spellingVersion, () => 0);
   const spelling = activeSpelling();
-  const focused = useEditorFocused(editor);
-  const [quickMore, setQuickMore] = useState<MenuPoint | null>(null);
   const openCrossReference = v3.openInsert ? () => v3.openInsert?.("crossReference") : undefined;
   // ED-46 (P2-18): "/fusnota" and "/ref" open the same dialogs as Umetni, and only when Umetni would.
   // ED-94: "/fraza" opens Fraze, as Umetni › Fraza does.
@@ -686,7 +660,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       <span data-tool-sep="" aria-hidden="true" />
-      <Menu label={t.toolbar.insert} tool="insert" quick={quickSubmenu?.id === "insert" ? { anchor: quickSubmenu.anchor, close: () => setQuickSubmenu(null) } : undefined}
+      <Menu label={t.toolbar.insert} tool="insert"
         items={[{ kind: "heading", label: t.toolbar.insert }, ...insert]} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "footnote") v3.openInsert?.("footnote");
@@ -715,7 +689,6 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       }} />
       <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}
         renderDictation={(dictation) => <><DictationRequest toggle={dictation?.toggle} /><Menu label="Uredi" tool="convert"
-          quick={quickSubmenu?.id === "edit" ? { anchor: quickSubmenu.anchor, close: () => setQuickSubmenu(null) } : undefined}
           items={[
           ...edit,
           ...(dictation ? [{ id: "dictate", label: dictation.label, hint: "pišite govorom" }] : []),
@@ -840,31 +813,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools,
+          phoneMore: [...(editor && !editor.isDestroyed ? [{ id: "words", label: `${countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " "))} ${pluralHr(countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ")), "riječ", "riječi", "riječi")}`, readOnly: true }] : []), { id: "self-note", label: statusHostHr.selfNote.open, readOnly: !assignmentId }],
+          onPhoneMore: (id) => { if (id === "self-note" && assignmentId) requestSelfNote(assignmentId); },
         }} />
       <Dialog open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
-      <MobileQuickBar editable={writeOk} focused={focused} dialogOpen={dialog !== null || markerOpen} canUndo={state.canUndo}
-        onTool={(id, at) => {
-          if (id === "undo") toolbarCommands(editor).undo();
-          else if (id === "cite" && live(editor)) insertSourceAction(editor, "cite");
-          else if (id === "comment") startComment();
-          else if (id === "hole") insertHole(editor);
-          else if (id === "more") setQuickMore(at);
-        }} />
-      <ContextMenu anchor={quickMore} label={toolbarBehaviourHr.mobileMore} onClose={() => setQuickMore(null)}
-        entries={quickMoreItems(state).map((i): MenuEntry => ({ kind: "item", ...i }))}
-        onSelect={(id) => {
-          if ((id === "insert" || id === "edit") && quickMore) setQuickSubmenu({ id, anchor: quickMore });
-          else if (id === "special") setDialog("characters");
-          else if (id === "commands") openCommands?.();
-          setQuickMore(null);
-          const run = toolbarCommands(editor);
-          if (id === "redo") run.redo();
-          else if (id === "bold") run.toggleBold();
-          else if (id === "italic") run.toggleItalic();
-        }} />
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
       {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
