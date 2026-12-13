@@ -45,6 +45,8 @@ export const workFrameMessages = {
   extensionLink: "Produljenje roka",
   // PRIKAZ-RADA-WEB: the facts column, the seal and the bottom bar, as the teacher view on the public page.
   readOnly: "Samo za čitanje",
+  viewReview: "Pregled",
+  panelLabel: "Kartice rada",
   stampSubmitted: (version: number): string => `Predano, verzija ${version}`,
   stampLive: "U pisanju",
   factsLabel: "Činjenice o radu",

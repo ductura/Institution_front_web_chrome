@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { LockIcon } from "../../public/landing/icons";
+import MentorFrame from "./MentorFrame";
 import { WorkPage } from "../n07/WorkPage";
 import ProcessTimeline from "./ProcessTimeline";
 import StatusBar from "./StatusBar";
@@ -90,46 +91,47 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
     return href === null ? <span aria-disabled="true" className="btn secondary">{label}</span>
       : <a href={appHref(base, href)} rel={rel} className="btn secondary">{label}</a>;
   };
+  const linkList = links(facts, workPath);
+  const hrefOf = (l: { path: string }) => (l.path.startsWith("#") ? l.path : appHref(base, l.path));
+  const viewKeys = ["compare", "replay"];
+  const views = linkList.filter((l) => viewKeys.includes(l.key)).map((link) => ({ link, href: hrefOf(link) }));
+  const rows = linkList.filter((l) => !viewKeys.includes(l.key)).map((link) => ({ link, href: hrefOf(link) }));
   return (
     <RevisionSection documentId={documentId} current={current} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
       {(rev) => (
-        <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
-          <section className={`panel ${styles.head}`}>
-            <div className={styles.titleRow}>
-              <h1>{title}</h1>
-              <p className={styles.stamp} data-s={submitted === null ? "live" : "ok"}>{stamp}</p>
-            </div>
+        <MentorFrame backHref={backHref} backLabel={text.backToCourses} title={title} stamp={stamp} stampTone={submitted === null ? "live" : "ok"}
+          views={views} rows={rows} outline={<WorkOutline entries={outline} />}
+          head={<>
             {isLate(facts) && <p><StateTag state="late" /></p>}
             <p>{stateLine(facts)}</p>
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
               : <ol className="facts" aria-label={text.seqLabel}>{items.map((i) => <li key={i}>{i}</li>)}</ol>}
-            <nav className={styles.links} aria-label={text.linksLabel}>
-              {links(facts, workPath).map((l) => <a key={l.key} href={l.path.startsWith("#") ? l.path : appHref(base, l.path)}>{l.label}</a>)}
-            </nav>
             <div className={styles.acts}>
               {rev.action}
               <nav className={styles.acts} aria-label={text.steps}>{step(facts.previousId, text.prev, "prev")}{step(facts.nextId, text.next, "next")}</nav>
             </div>
-          </section>
-          {rev.banner}
-          {gapText !== null && <div className="banner" role="status"><p>{gapText}</p><a href={appHref(base, `${workPath}/sazetak`)}>{text.gapsLink}</a></div>}
-          {showNotSubmittedBanner(facts, deadlinePassed) && (
-            <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
-          )}
-          {!started ? <p className="note">{text.notStarted}</p> : <>
-            {/* Daniel 9. 12.: the figures and the share only; the curve, the sessions, the facts and the origin map are on "Sažetak procesa". */}
+          </>}
+          banners={<>
+            {rev.banner}
+            {gapText !== null && <div className="banner" role="status"><p>{gapText}</p><a href={appHref(base, `${workPath}/sazetak`)}>{text.gapsLink}</a></div>}
+            {showNotSubmittedBanner(facts, deadlinePassed) && (
+              <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
+            )}
+          </>}
+          process={!started ? <p className="note">{text.notStarted}</p> : (
+            /* Daniel 9. 12.: the figures and the share only; the curve, the sessions, the facts and the origin map are on "Sažetak procesa". */
             <div id="sazetak-procesa">
               <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
                 summaryHref={appHref(base, `${workPath}/sazetak`)} />
             </div>
-            {layout(<>
-              <div className={styles.main}>{sheet}</div>
-              <aside className={styles.aside}>{aside}</aside>
-            </>)}
-            <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />
-          </>}
-          {rev.dialog}
-        </WorkPage>
+          )}
+          sheet={started ? <div className={styles.sheet}>
+            <p className={styles.seal}><LockIcon className={styles.sealIcon} />{text.readOnly}</p>
+            <div role="region" aria-label={text.sheetLabel}>{body}</div>
+          </div> : null}
+          cards={started ? aside : null} below={started ? below : null}
+          status={started ? <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} /> : null}
+          dialog={rev.dialog} />
       )}
     </RevisionSection>
   );

@@ -27,6 +27,9 @@ vi.mock("../n07/WorkPage", () => ({ WorkPage: ({ children }: { children: ReactNo
 
 import WorkFrame from "./WorkFrame";
 
+// jsdom has no matchMedia; the shell asks it for the drawer breakpoints (wide here).
+(window as { matchMedia?: unknown }).matchMedia = () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined });
+
 let root: Root | null = null;
 let el: HTMLElement | null = null;
 
@@ -94,12 +97,12 @@ describe("WorkFrame long cards (below)", () => {
   it("renders them outside the aside, after it in reading order", async () => {
     const view = await show(null, "predano", h("p", null, "ispod"));
     const below = [...view.querySelectorAll("p")].find((p) => p.textContent === "ispod")!;
-    const aside = view.querySelector("aside")!;
+    const aside = view.querySelector("[data-work-aside]")!;
     expect(aside.contains(below)).toBe(false);
     expect(aside.compareDocumentPosition(below) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it("adds no empty wrapper without them", async () => {
-    const aside = (await show(null, "predano")).querySelector("aside")!;
+    const aside = (await show(null, "predano")).querySelector("[data-work-aside]")!;
     expect(aside.nextElementSibling).toBeNull();
   });
 });
