@@ -72,4 +72,37 @@ describe("provjeriCitate (FPZG)", () => {
     const r = provjeriCitate(redom(o))!;
     expect(r.brojevi.zapisBezNavoda).toBe(0);
   });
+
+  it("narativni navod s lokatorom (str. i dvotocka) je citiran i nije zapis bez navoda", () => {
+    for (const lokator of ["2021, str. 14", "2021: 14"]) {
+      const o = [{ index: 1, text: `Kako navodi Horvat (${lokator}), ritam je promjenjiv.` }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+      expect(provjeriCitate(redom(o))!.nalazi).toEqual([]);
+    }
+  });
+
+  it("narativni navod s lokatorom bez zapisa javlja navod-bez-zapisa", () => {
+    const o = [{ index: 1, text: "Kako navodi Novak (2019, str. 3), ritam je promjenjiv." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    const r = provjeriCitate(redom(o))!;
+    expect(r.nalazi.map((n) => n.vrsta).sort()).toEqual(["navod-bez-zapisa", "zapis-bez-navoda"]);
+  });
+
+  it("zadrzava dobivene indekse odlomaka (10, 20, 30)", () => {
+    const ok = [
+      { index: 10, text: "Kako navodi Horvat (2021), ritam je promjenjiv." },
+      { index: 20, text: "Literatura" },
+      { index: 30, text: "Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada." },
+    ];
+    expect(provjeriCitate(ok)!.nalazi).toEqual([]);
+    const lose = [
+      { index: 10, text: "Tvrdnja (Novak, 2019)." },
+      { index: 20, text: "Literatura" },
+      { index: 30, text: "Kovac, M. (2018). Nikad navedeni rad. Split: Izmisljena naklada." },
+    ];
+    expect(provjeriCitate(lose)!.nalazi.map((n) => [n.vrsta, n.odlomak])).toEqual([["navod-bez-zapisa", 10], ["zapis-bez-navoda", 30]]);
+  });
+
+  it("doslovni citat uz narativni navod s lokatorom ne trazi stranicu", () => {
+    const o = [{ index: 1, text: "Horvat (2021, str. 14) tvrdi: „Ritam pisanja je promjenjiv i ovisi o temi“." }, ...lit("Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
+    expect(provjeriCitate(redom(o))!.brojevi.doslovniCitatBezStranice).toBe(0);
+  });
 });

@@ -35,6 +35,20 @@ const PRAVILA: Record<string, CitationSyncRules> = {
   fpzg: { mode: "author-year", requirePageForDirectQuotes: true, pageLabel: "str." },
 };
 
+// Narativni navod s lokatorom izvan godine: "Horvat (2021, str. 14)", "Horvat (2021: 14)". Motor prepoznaje samo
+// "Horvat (2021)", pa se lokator uklanja iz kopije teksta koja ide motoru (izvorni tekst se ne mijenja).
+const NARATIVNI_LOKATOR = /(\(\s*(?:18|19|20)\d{2}[a-z]?)\s*(?:,\s*(?:str|p|pp|s)\.?\s*|:\s*)\d{1,4}(?:\s*[-\u2013]\s*\d{1,4})?\s*\)/g;
+
+function imaNarativniLokator(izvor: string | undefined, rawText: string): boolean {
+  if (!izvor) return false;
+  for (const m of izvor.matchAll(NARATIVNI_LOKATOR)) {
+    const pocetak = izvor.slice(0, m.index).search(/\S+\s*$/);
+    const cijeli = izvor.slice(pocetak < 0 ? m.index : pocetak, m.index! + m[0].length);
+    if (cijeli.replace(NARATIVNI_LOKATOR, "$1)").trim() === rawText.trim()) return true;
+  }
+  return false;
+}
+
 export function profilProvjereCitata(profil: string): CitationSyncRules | null {
   return PRAVILA[profil] ?? null;
 }
@@ -43,9 +57,13 @@ export function profilProvjereCitata(profil: string): CitationSyncRules | null {
 export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg", jezik = "hr"): ProvjeraCitataRezultat | null {
   const pravila = profilProvjereCitata(profil);
   if (!pravila) return null;
-  const struktura = analyzeBibliographyStructure(odlomci, jezik);
+  // Motori rade nad uzastopnim indeksima 1..n (po redu ulaza); nalazi se na kraju vracaju na dobivene indekse.
+  const izvorniIndeks = odlomci.map((o) => o.index);
+  const uMotor = odlomci.map((o, i) => ({ ...o, index: i + 1, text: o.text.replace(NARATIVNI_LOKATOR, "$1)") }));
+  const natrag = (i: number) => izvorniIndeks[i - 1] ?? i;
+  const struktura = analyzeBibliographyStructure(uMotor, jezik);
   const imaLiteraturu = struktura.startParagraphIndex !== null;
-  const sync = analyzeCitationBibliographySync(odlomci, struktura, pravila);
+  const sync = analyzeCitationBibliographySync(uMotor, struktura, pravila);
   const nalazi: ProvjeraCitataNalaz[] = [];
 
   // 1. Navod bez zapisa: samo kad literatura postoji (bez nje je to zasebna provjera "nema literature").
@@ -54,7 +72,7 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
     for (const navod of sync.citations) {
       const status = sync.links.find((l) => l.citationId === navod.id)?.status;
       if (status === "missing" || status === "author-year-mismatch") {
-        nalazi.push({ vrsta: "navod-bez-zapisa", odlomak: navod.paragraphIndex, tekst: navod.rawText, poruka: `Navod ${navod.rawText} nema zapis u popisu literature.` });
+        nalazi.push({ vrsta: "navod-bez-zapisa", odlomak: natrag(navod.paragraphIndex), tekst: navod.rawText, poruka: `Navod ${navod.rawText} nema zapis u popisu literature.` });
       }
     }
   }
@@ -73,7 +91,7 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
     for (const zapis of struktura.entries) {
       // Zapis bez prepoznatog autora i godine motor ne uparuje (ostaje u zasebnoj provjeri potpunosti).
       if (!zapis.authorYearKey || citirani.has(zapis.id)) continue;
-      nalazi.push({ vrsta: "zapis-bez-navoda", odlomak: zapis.paragraphIndices[0], tekst: zapis.rawText, poruka: "Zapis iz popisa literature nema navod u tekstu." });
+      nalazi.push({ vrsta: "zapis-bez-navoda", odlomak: natrag(zapis.paragraphIndices[0]), tekst: zapis.rawText, poruka: "Zapis iz popisa literature nema navod u tekstu." });
     }
   }
   // 3. Doslovni citat bez stranice.
@@ -81,7 +99,9 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
   const dvotocka = /(?:18|19|20)\d{2}[a-z]?\s*:\s*\d{1,4}/;
   for (const p of sync.pageIssues) {
     if (dvotocka.test(p.rawText)) continue;
-    nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: p.paragraphIndex, tekst: p.rawText, poruka: p.reason });
+    // Narativni citat s lokatorom izvan godine ima stranicu (lokator je uklonjen samo u kopiji za motor).
+    if (imaNarativniLokator(odlomci[p.paragraphIndex - 1]?.text, p.rawText)) continue;
+    nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: natrag(p.paragraphIndex), tekst: p.rawText, poruka: p.reason });
   }
   nalazi.sort((a, b) => a.odlomak - b.odlomak || a.vrsta.localeCompare(b.vrsta));
   const broji = (v: ProvjeraCitataVrsta) => nalazi.filter((n) => n.vrsta === v).length;
