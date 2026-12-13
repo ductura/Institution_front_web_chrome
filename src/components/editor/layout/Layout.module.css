@@ -35,6 +35,32 @@
    table's cell bar) brings its own, and the notices hang under it, as they hung under the tools row. */
 .tools:has(> [data-below-bar]) { display: block; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
 .tools > [data-below-bar] > :is([data-find-replace], [data-table-bar], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+/* STUD-0 (Daniel 13. 12., the student package's frame): the top bar is 68 px, the student's tools are their own row
+   above the sheet and the status bar sits under it, both in the middle column; the rail and the panel run from the
+   bar down to the bottom. Every editor with a tools row (Daniel 13. 12.: "na sve"); the DOM and the tab order stay
+   as they were: .body is `display: contents`, so the rail, the stage and the panel are placed on the frame's grid. */
+.app.framed {
+  display: grid;
+  grid-template:
+    "top top top" auto
+    "note note note" auto
+    "rail tools panel" auto
+    "rail stage panel" minmax(0, 1fr)
+    "rail status panel" auto / auto minmax(0, 1fr) auto;
+}
+/* What the frame adds besides its regions (drawers, notices, the focus controls) shares the stage's cell, not a row. */
+.app.framed > * { grid-area: stage; }
+/* A closed drawer leaves its empty wrapper; stretched over the sheet it would take the clicks and the wheel. */
+.app.framed > :empty { display: none; }
+.app.framed > .top { grid-area: top; min-height: 68px; }
+.app.framed > .headerNote { grid-area: note; }
+.app.framed > .tools { grid-area: tools; min-width: 0; }
+.app.framed > .body { display: contents; }
+.app.framed > .body > .rail { grid-area: rail; }
+.app.framed > .body > .stage { grid-area: stage; min-width: 0; min-height: 0; }
+.app.framed > .body > .panel { grid-area: panel; }
+.app.framed > .status { grid-area: status; }
+.app.framed > .top.top > button[data-side-toggle] { inset-block-start: 34px; }
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;
