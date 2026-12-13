@@ -17,6 +17,7 @@ import {
   type Call, type StageVersion, type VersionComparison, type VersionPreview, type VersionsRead,
 } from "./port";
 import type { StageVersionsText } from "./messages.hr";
+import { FileFactsSection } from "./FileFacts";
 
 type Notice = keyof StageVersionsText["notices"];
 type Shared = {
@@ -223,6 +224,7 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
               <p><strong>{t.imported}</strong>, {FORMAT[version.fileFormat]}</p>
               <p>{t.confirmedAt(minuteText(version.confirmedMinute))}</p>
               <p>{version.sharedMinute !== null ? t.sharedAt(minuteText(version.sharedMinute)) : t.notShared}</p>
+              <FileFactsSection call={shared.call} documentId={shared.documentId} versionId={version.versionId} onSessionEnd={shared.sessionEnded} />
               {student && version.sharedMinute === null ? (
                 <>
                   <p>{t.shareNote}</p>
