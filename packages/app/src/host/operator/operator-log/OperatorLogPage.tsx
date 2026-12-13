@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
@@ -70,11 +70,14 @@ export default function OperatorLogPage() {
   const [filter, setFilter] = useState<LogFilter>(NO_FILTER);
   const [at, setAt] = useState(1);
   const [moreFailed, setMoreFailed] = useState(false);
+  // Which read the page is showing: every new period or retry bumps it, so a late answer of an older one is dropped.
+  const generation = useRef(0);
   const problem = periodProblem(draft);
   const change = (next: Partial<LogFilter>) => { setFilter((now) => ({ ...now, ...next })); setAt(1); };
 
   useEffect(() => {
     let active = true;
+    generation.current += 1;
     void readOperatorLog(period).then((result) => { if (active) setView(result); });
     return () => { active = false; };
   }, [period, attempt]);
@@ -82,7 +85,10 @@ export default function OperatorLogPage() {
   async function older(current: Page) {
     if (current.next === null) return;
     setMoreFailed(false);
+    const mine = generation.current;
     const result = await readOperatorLog(period, { after: current.next });
+    if (mine !== generation.current) return;
+    if (result.kind === "denied") { setView({ kind: "denied" }); return; }
     if (result.kind !== "ready") { setMoreFailed(true); return; }
     setView({ kind: "ready", data: { entries: [...current.entries, ...result.data.entries], next: result.data.next } });
   }
@@ -90,7 +96,7 @@ export default function OperatorLogPage() {
   function apply() {
     if (problem !== null) return;
     setView({ kind: "loading" }); setFilter(NO_FILTER); setAt(1); setMoreFailed(false);
-    setPeriod(draft);
+    setPeriod({ ...draft });
   }
 
   return (

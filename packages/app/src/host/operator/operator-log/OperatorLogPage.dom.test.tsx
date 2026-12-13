@@ -95,4 +95,42 @@ describe("Dnevnik radnji operatera, stanja", () => {
     expect(host!.querySelector("table")).toBeNull();
     await audit();
   });
+
+  const click = (label: string) => act(async () => { ([...host!.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement).click(); });
+
+  it("isto razdoblje ponovno čita poslužitelj, ne ostaje u učitavanju", async () => {
+    stub(() => Response.json({ entries: [entry(1)], next: null }));
+    await mount();
+    await click(t.periodApply);
+    await settle();
+    expect(urls).toHaveLength(2);
+    expect(host!.querySelectorAll("tbody tr")).toHaveLength(1);
+  });
+
+  it("odbijanje pri učitavanju starijih uklanja popis", async () => {
+    let calls = 0;
+    stub(() => (++calls === 1 ? Response.json({ entries: [entry(2)], next: 2 }) : Response.json({}, { status: 403 })));
+    await mount();
+    await click(t.more);
+    await settle();
+    expect(host!.textContent).toContain(t.denied);
+    expect(host!.querySelector("table")).toBeNull();
+  });
+
+  it("zakašnjeli odgovor za starije zapise starog razdoblja se odbacuje", async () => {
+    let release: (r: Response) => void = () => {};
+    let calls = 0;
+    stub(() => {
+      calls += 1;
+      if (calls === 1) return Response.json({ entries: [entry(5)], next: 5 });
+      if (calls === 2) return new Promise<Response>((done) => { release = done; });
+      return Response.json({ entries: [entry(9), entry(8)], next: null });
+    });
+    await mount();
+    await click(t.more);
+    await click(t.periodApply);
+    await settle();
+    await act(async () => { release(Response.json({ entries: [entry(1)], next: null })); await new Promise((d) => setTimeout(d, 0)); });
+    expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
+  });
 });
