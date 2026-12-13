@@ -40,20 +40,29 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
   const [report, setReport] = useState<Extract<ImportOutcome, { kind: "done" }>["report"] | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const reading = useRef(0);
+  const [loading, setLoading] = useState(false);
 
   const preview: Preview | null = loaded?.format ? previewFile(loaded.text, loaded.format) : null;
 
   const read = async (file: File | undefined) => {
+    // A new selection drops the previous file at once and makes a late answer of an earlier read worthless.
+    const mine = ++reading.current;
     setReport(null);
-    if (!file) { setLoaded(null); setMessage(null); return; }
+    setLoaded(null);
+    setMessage(null);
+    if (!file) return setLoading(false);
+    setLoading(true);
     try {
       const text = await file.text();
-      if (text.length > MAX_TEXT) { setLoaded(null); return setMessage({ text: t.tooLarge, alert: true }); }
+      if (mine !== reading.current) return;
+      setLoading(false);
+      if (text.length > MAX_TEXT) return setMessage({ text: t.tooLarge, alert: true });
       const format = detectFormat(file.name, text);
       setLoaded({ name: file.name, text, format, detected: format !== null });
-      setMessage(null);
     } catch {
-      setLoaded(null);
+      if (mine !== reading.current) return;
+      setLoading(false);
       setMessage({ text: t.readFailed, alert: true });
     }
   };
@@ -70,7 +79,7 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
     if (input.current) input.current.value = "";
   };
 
-  const canRun = loaded?.format != null && preview?.kind === "ok" && !busy;
+  const canRun = !loading && loaded?.format != null && (preview?.kind === "ok" || preview?.kind === "opaque") && !busy;
   return <div className={styles.stack}>
     <h3>{t.importTitle}</h3>
     <p>{t.importIntro}</p>
@@ -81,6 +90,7 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
       options={FORMATS.map((f) => ({ value: f, label: t.formatNames[f] }))}
       onChange={(e) => { const v = e.currentTarget.value; setLoaded({ ...loaded, format: isFormat(v) ? v : null, detected: false }); }} />}
     {preview?.kind === "empty" && <Notice tone="warn">{t.previewEmpty}</Notice>}
+    {preview?.kind === "opaque" && <Notice tone="warn">{t.previewOpaque(preview.count)}</Notice>}
     {preview?.kind === "unreadable" && <Notice tone="warn">{t.previewUnreadable}</Notice>}
     {preview?.kind === "ok" && <div className={styles.stack}>
       <h4>{t.previewHeading(preview.rows.length)}</h4>

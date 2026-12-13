@@ -68,6 +68,12 @@ it("tells an empty file from an unreadable one", () => {
   expect(parseCslJson('"tekst"')).toBeNull();
 });
 
+it("does not call a file empty only because the preview cannot list its entries", () => {
+  const oneLine = "@book{k1, author = {Kovač, Ana}, title = {Pisanje rada}, year = {2019}, publisher = {Naklada}, address = {Zagreb}}";
+  expect(previewFile(oneLine, "bibtex")).toEqual({ kind: "opaque", count: 1 });
+  expect(previewFile("@comment{nista}", "bibtex")).toEqual({ kind: "empty" });
+});
+
 it("keeps every record of the largest list in the preview (nothing is cut)", () => {
   const list = Array.from({ length: 500 }, (_, i) => ({ type: "book", title: `Naslov ${i}`, author: [{ family: "Autor", given: "Ana" }], issued: { "date-parts": [[2000 + (i % 20)]] } }));
   const p = previewFile(JSON.stringify(list), "csl-json");

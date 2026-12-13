@@ -34,6 +34,8 @@ export type PreviewRow = { readonly title: string; readonly authors: string; rea
 export type Preview =
   | { readonly kind: "ok"; readonly rows: readonly PreviewRow[]; readonly usable: number; readonly problems: number }
   | { readonly kind: "empty" }
+  /** Entries are there but the preview reader cannot list them (e.g. a one-line BibTeX entry): the server still reads the file. */
+  | { readonly kind: "opaque"; readonly count: number }
   | { readonly kind: "unreadable" };
 
 const authorText = (a: Author) => (a.kind === "person" ? [a.family, a.given].filter(Boolean).join(", ") : a.name);
@@ -76,7 +78,12 @@ export function parseCslJson(text: string): RefRecord[] | null {
 export function previewFile(text: string, format: LiteratureFormat): Preview {
   const records = format === "csl-json" ? parseCslJson(text) : parseReferences(text);
   if (records === null) return { kind: "unreadable" };
-  if (records.length === 0) return { kind: "empty" };
+  if (records.length === 0) {
+    // Not recognising a record is not proof of an empty file: say "empty" only when the file has no entry markers at all.
+    const marks = format === "bibtex" ? text.match(/^\s*@(?!comment\b|string\b|preamble\b)\w+\s*[{(]/gim)?.length ?? 0
+      : format === "ris" ? text.match(/^TY\s{1,2}-/gm)?.length ?? 0 : 0;
+    return marks > 0 ? { kind: "opaque", count: marks } : { kind: "empty" };
+  }
   const rows = records.map((r): PreviewRow => ({
     title: r.title ?? "",
     authors: r.authors.map(authorText).join("; "),

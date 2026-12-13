@@ -93,3 +93,24 @@ it("exports as a file and reports an empty list or a missing work honestly", asy
   expect(host.querySelector("[role=alert]")?.textContent).toBe(t.errors.notFound);
   click.mockRestore();
 });
+
+it("imports a one-line BibTeX entry and never the file read before the current one", async () => {
+  const call = vi.fn(async () => ok({ imported: [{}], duplicates: [], rejected: [] })) as unknown as LiteratureCall & ReturnType<typeof vi.fn>;
+  const host = mount(call);
+  const one = "@book{k1, author = {Kovač, Ana}, title = {Pisanje rada}, year = {2019}, publisher = {Naklada}, address = {Zagreb}}";
+  await choose(host, "a.bib", BIB);
+  // File B is chosen while its text is still being read: A must not stay importable.
+  const input = host.querySelector("input[type=file]") as HTMLInputElement;
+  let release: (v: string) => void = () => {};
+  const slow = { name: "b.bib", text: () => new Promise<string>((r) => { release = r; }) } as unknown as File;
+  Object.defineProperty(input, "files", { value: [slow], configurable: true });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(button(host, t.run).disabled).toBe(true);
+  await act(async () => { release(one); });
+  await flush();
+  expect(host.textContent).toContain(t.previewOpaque(1));
+  await act(async () => { button(host, t.run).click(); });
+  await flush();
+  expect(call).toHaveBeenCalledTimes(1);
+  expect(call).toHaveBeenCalledWith("student.work-sources.import.post", expect.objectContaining({ body: { format: "bibtex", text: one } }));
+});
