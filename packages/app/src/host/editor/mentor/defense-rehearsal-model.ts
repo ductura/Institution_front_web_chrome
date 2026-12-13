@@ -13,7 +13,8 @@ export const EMPTY_ENTRY: RehearsalEntry = { answer: "", assumption: "", whatIf:
 export const REHEARSAL_MINUTES = [1, 2, 3] as const;
 
 const MAX_QUESTIONS = 100;
-const MAX_QUESTION = 400;
+/** The longest question key kept; the writing side refuses a longer one so that read and write agree. */
+export const MAX_QUESTION = 5_000;
 const MAX_TEXT = 5_000;
 
 const text = (raw: unknown): string => (typeof raw === "string" ? raw.slice(0, MAX_TEXT) : "");
@@ -25,8 +26,10 @@ export function parseRehearsal(raw: unknown): RehearsalStore {
   const out: Record<string, RehearsalEntry> = Object.create(null) as Record<string, RehearsalEntry>;
   for (const [question, value] of Object.entries(raw).slice(0, MAX_QUESTIONS)) {
     if (typeof value !== "object" || value === null) continue;
+    // A key is never shortened: it must stay the one the answer was written under (a longer key is no entry).
+    if (question.length > MAX_QUESTION) continue;
     const v = value as Record<string, unknown>;
-    out[question.slice(0, MAX_QUESTION)] = { answer: text(v.answer), assumption: text(v.assumption), whatIf: text(v.whatIf) };
+    out[question] = { answer: text(v.answer), assumption: text(v.assumption), whatIf: text(v.whatIf) };
   }
   return out;
 }
@@ -39,6 +42,11 @@ export function rehearsalQuestions(question: string, hypotheses: readonly string
     t.limitsQuestion,
   ];
   return [...new Set(asked)];
+}
+
+/** The derived questions first, then the saved ones that are not derived (the student's own), so they can be picked again. */
+export function rehearsalOptions(derived: readonly string[], store: RehearsalStore): string[] {
+  return [...new Set([...derived, ...Object.keys(store)])];
 }
 
 /** "mm:ss" for the seconds left. */

@@ -126,6 +126,34 @@ describe("ED-113 Kostur za obranu (panel)", () => {
       } finally { vi.useRealTimers(); }
     });
 
+    it("counts from the clock: a blocked page does not leave the display behind", async () => {
+      vi.useFakeTimers();
+      try {
+        await mount();
+        await click(r.start);
+        // The computer slept for five seconds: no check ran, the wall clock moved on; the next check catches up.
+        vi.setSystemTime(Date.now() + 5000);
+        await act(async () => { vi.advanceTimersByTime(250); });
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("00:55");
+      } finally { vi.useRealTimers(); }
+    });
+
+    it("offers a saved question of the student's own again after a reload", async () => {
+      const own = "Moje vlastito pitanje?";
+      localStorage.setItem(storageKey("defense-rehearsal", WORK), JSON.stringify({ [own]: { answer: "Spremljeno.", assumption: "", whatIf: "" } }));
+      await mount();
+      const values = [...document.querySelectorAll("option")].map((o) => o.textContent);
+      expect(values).toContain(own);
+    });
+
+    it("keeps a long question under the same key when it is written and read", async () => {
+      const long = "Dugo pitanje ".repeat(60);
+      localStorage.setItem(storageKey("thread", WORK), JSON.stringify({ question: long, hypotheses: [] }));
+      await mount();
+      await type(r.answer, "Odgovor.");
+      expect(stored()[long.trim()]!.answer).toBe("Odgovor.");
+    });
+
     it("keeps Što ako? apart from the original answer", async () => {
       await mount();
       await type(r.answer, "Izvorno.");

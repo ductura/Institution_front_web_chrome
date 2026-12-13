@@ -15,6 +15,13 @@ describe("parseRehearsal", () => {
   });
 });
 
+describe("parseRehearsal long keys", () => {
+  it("keeps a long question under its full key", () => {
+    const q = "x".repeat(1200);
+    expect(parseRehearsal({ [q]: { answer: "a" } })[q]!.answer).toBe("a");
+  });
+});
+
 describe("rehearsalQuestions and clock", () => {
   it("lists the work's question, one per hypothesis and the limits, without duplicates", () => {
     expect(rehearsalQuestions(" Q? ", ["H1"])).toHaveLength(3);
