@@ -1,10 +1,12 @@
-// WEB-KOSTUR-RADA: the full skeleton of a new work from the rule profile: cover, summary and abstract, key words,
-// chapters, literature and declaration. Only headings and bracketed hints go in; nothing leaves the browser.
+// WEB-KOSTUR-RADA: the full skeleton of a new work from the rule profile: declaration, cover data, summary and abstract,
+// key words, chapters and literature. Only headings and bracketed hints go in; nothing leaves the browser.
 // Applied to an empty work only, in one transaction, never over text the student wrote.
 import type { Editor } from "@tiptap/core";
 import type { Node } from "@tiptap/pm/model";
 
 import { asAppChange } from "@/components/editor/origin/origin-tracker";
+
+import { workPartsMessages } from "@/components/editor/parts/messages.hr";
 
 import { DEFAULT_PROFILE_ID, profileById, unitById, type RuleProfile } from "../rules/profiles";
 import { kindText } from "../rules/rules-model";
@@ -41,8 +43,12 @@ export function skeletonParts(profile: RuleProfile | null): SkeletonPart[] {
   const unit = p ? unitById(p.unitId) : null;
   const h2 = (text: string, key: string): SkeletonPart => ({ type: "heading", level: 2, text, key });
   const para = (text: string): SkeletonPart => ({ type: "paragraph", text });
+  // "Dijelovi rada" reads the declaration only as the level-2 heading with its own title straight after the level-1 title,
+  // so it goes there; the cover data follows it under its own heading.
   const parts: SkeletonPart[] = [
     { type: "heading", level: 1, text: t.hints.title, key: "cover" },
+    h2(workPartsMessages.declaration, "declaration"), para(t.hints.declaration),
+    h2(t.parts.cover, "cover-data"),
     para(t.hints.institution(unit?.name ?? "Naziv ustanove")),
     para(t.hints.kind(p ? kindText(p) : "Vrsta rada")),
     para(t.hints.author), para(t.hints.mentor), para(t.hints.date),
@@ -54,7 +60,7 @@ export function skeletonParts(profile: RuleProfile | null): SkeletonPart[] {
     { type: "pageBreak" },
   ];
   for (const title of chapterTitles(p)) parts.push(h2(title, `chapter:${normal(title)}`), para(t.hints.chapter(title)));
-  parts.push(h2(t.parts.literature, "literature"), para(t.hints.literature), { type: "pageBreak" }, h2(t.parts.declaration, "declaration"), para(t.hints.declaration));
+  parts.push(h2(t.parts.literature, "literature"), para(t.hints.literature));
   return parts;
 }
 

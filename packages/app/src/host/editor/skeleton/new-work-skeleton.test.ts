@@ -42,9 +42,10 @@ describe("skeletonParts", () => {
     for (const profile of PROFILES) {
       const heads = skeletonHeadings(profile);
       expect(heads[0]).toBe("[Naslov rada]");
-      expect(heads.slice(1, 5)).toEqual(["Sažetak", "Ključne riječi", "Abstract", "Key words"]);
-      expect(heads.slice(-2)).toEqual(["Literatura", "Izjava"]);
-      expect(heads.indexOf("Uvod")).toBeGreaterThan(4);
+      expect(heads.slice(1, 3)).toEqual(["Izjava o samostalnoj izradi rada", "Naslovnica"]);
+      expect(heads.slice(3, 7)).toEqual(["Sažetak", "Ključne riječi", "Abstract", "Key words"]);
+      expect(heads.at(-1)).toBe("Literatura");
+      expect(heads.indexOf("Uvod")).toBeGreaterThan(6);
       expect(heads.indexOf("Zaključak")).toBeLessThan(heads.indexOf("Literatura"));
     }
   });
@@ -93,5 +94,15 @@ describe("applyNewWorkSkeleton", () => {
   it("is available on a missing editor (the dialog opens only with one)", () => {
     expect(newWorkSkeletonAvailability(null)).toEqual({ enabled: true });
     expect(applyNewWorkSkeleton(null, full)).toBeNull();
+  });
+});
+
+describe("declaration and the parts dialog", () => {
+  it("is where Dijelovi rada reads it: level 2, own title, straight after the level 1 title", async () => {
+    const { workPartPositions } = await import("@/components/editor/parts/work-parts-document");
+    const e = v4();
+    applyNewWorkSkeleton(e, full);
+    expect(workPartPositions(e.state.doc).declaration).toBeDefined();
+    expect(workPartPositions(e.state.doc).declaration!.from).toBe(e.state.doc.firstChild!.nodeSize);
   });
 });

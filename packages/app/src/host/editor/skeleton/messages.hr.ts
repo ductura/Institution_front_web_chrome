@@ -3,7 +3,7 @@
 export const newWorkSkeletonMessages = {
   menu: "Kostur novog rada…",
   title: "Kostur novog rada",
-  intro: "Novi rad možete započeti kosturom prema profilu fakulteta: naslovnica, sažetak i abstract, ključne riječi, poglavlja, literatura i izjava. Umeću se naslovi i upute u uglatim zagradama; tekst pišete sami.",
+  intro: "Novi rad možete započeti kosturom prema profilu fakulteta: izjava, naslovnica, sažetak i abstract, ključne riječi, poglavlja i literatura. Umeću se naslovi i upute u uglatim zagradama; tekst pišete sami.",
   profileLine: (label: string) => `Profil: ${label}`,
   partsHeading: "Dijelovi koji će se umetnuti",
   confirm: "Umetni kostur",
@@ -12,7 +12,7 @@ export const newWorkSkeletonMessages = {
   readOnly: "Rad se ne može uređivati.",
   applyError: "Kostur nije umetnut jer se rad u međuvremenu promijenio. Pokušajte ponovno.",
   done: "Kostur je umetnut. Zamijenite upute u uglatim zagradama svojim tekstom.",
-  parts: { cover: "Naslovnica", abstractHr: "Sažetak", abstractEn: "Abstract", keywordsHr: "Ključne riječi", keywordsEn: "Key words", literature: "Literatura", declaration: "Izjava" },
+  parts: { cover: "Naslovnica", abstractHr: "Sažetak", abstractEn: "Abstract", keywordsHr: "Ključne riječi", keywordsEn: "Key words", literature: "Literatura" },
   hints: {
     title: "[Naslov rada]",
     institution: (name: string) => `[${name}]`,
