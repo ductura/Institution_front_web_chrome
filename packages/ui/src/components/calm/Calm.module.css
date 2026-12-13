@@ -1,0 +1,177 @@
+/* DIZ-MIRNO-0 (Daniel 13. 12.): the calm page of "Moji zadaci" as shared parts for the whole app.
+   A page is ordinary and calm: rows on hairlines, filters with their counts, groups that fold.
+   The highlighted surface is optional, for a page that truly has one most important thing.
+   The colours stay local to these parts (tokens.css follows prototype.css); no inline style (CSP style-src 'self'). */
+
+@property --calm-n {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+.filters, .group, .rows, .highlight {
+  --calm-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The quiet gold of the chosen view. */
+  --calm-gold: #dec18a;
+  --calm-gold-wash: rgb(228 191 119 / 0.11);
+  --calm-gold-rim: rgb(222 193 138 / 0.18);
+  --calm-line: rgb(255 255 255 / 0.1);
+  --calm-line-2: rgb(255 255 255 / 0.145);
+  --calm-capsule: rgb(255 255 255 / 0.03);
+}
+:global(:root[data-theme="light"]) :is(.filters, .group, .rows, .highlight) {
+  --calm-gold: #76551e;
+  --calm-gold-wash: rgb(149 109 32 / 0.086);
+  --calm-gold-rim: rgb(149 109 32 / 0.2);
+  --calm-line: rgb(52 50 32 / 0.125);
+  --calm-line-2: rgb(52 50 32 / 0.18);
+  --calm-capsule: rgb(52 50 32 / 0.05);
+}
+
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* Filters: our sliding switch, each view with its count; the chosen one in the page's gold.
+   On a phone the switch scrolls sideways inside itself instead of widening the page (WCAG 1.4.10). */
+/* The padding (taken back by the margin) leaves room for the focus ring, which the scroll box would otherwise cut at its edges. */
+.filters { max-inline-size: calc(100% + 8px); padding: 4px; margin: -4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.filters > span[aria-hidden="true"] { background: var(--calm-gold-wash); box-shadow: inset 0 0 0 1px var(--calm-gold-rim); }
+.filters > button[aria-pressed="true"], .filters > button[aria-pressed="true"] .num { color: var(--calm-gold); }
+.num {
+  display: inline-block;
+  margin-inline-start: 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  counter-reset: calm-n var(--calm-n);
+  transition: --calm-n 0.4s var(--calm-ease);
+}
+.num::after { content: counter(calm-n); }
+
+/* A group: a head (chevron when it folds, name, count, a quiet note, a hairline running on), then its rows. */
+.group { display: grid; margin-block-start: 28px; min-width: 0; }
+.head { display: flex; align-items: center; gap: 10px; min-block-size: 32px; margin-block-end: 4px; border-radius: 8px; }
+summary.head { cursor: pointer; list-style: none; }
+summary.head::-webkit-details-marker { display: none; }
+summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 4px; }
+.chev { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate 0.2s var(--calm-ease); }
+.group[open] > .head .chev { rotate: 0deg; }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font: 550 15px/1.3 var(--ff-ui); color: var(--ink-2); }
+.count { display: inline-grid; place-items: center; min-inline-size: 22px; padding: 2px 6px; border-radius: 6px; background: var(--calm-capsule); font: 550 12px/1.2 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.note { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); }
+.rule { flex: 1 1 40px; block-size: 1px; background: var(--calm-line); }
+
+/* Rows on hairlines: an optional lead (a date leaf, an icon), the title over its line, an optional
+   right column (a time over its day), then the actions; the details open under the row. */
+.rows { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; }
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "body actions" "details details";
+  column-gap: 18px;
+  align-items: center;
+  min-width: 0;
+  padding: 17px 4px;
+  border-block-end: 1px solid var(--calm-line);
+  transition: background 0.2s var(--calm-ease);
+  animation: calm-rise 0.26s var(--calm-ease) both;
+}
+.row:hover { background: var(--hover); }
+.row[data-lead] { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "lead body actions" "details details details"; }
+.row[data-trail] { grid-template-columns: minmax(0, 1fr) 80px auto; grid-template-areas: "body trail actions" "details details details"; }
+.row[data-lead][data-trail] { grid-template-columns: 52px minmax(0, 1fr) 80px auto; grid-template-areas: "lead body trail actions" "details details details details"; }
+.rows[data-dense] > .row { padding-block: 13px; }
+@keyframes calm-rise { from { opacity: 0; transform: translateY(10px); } }
+.row:nth-child(2) { animation-delay: 35ms; }
+.row:nth-child(3) { animation-delay: 70ms; }
+.row:nth-child(4) { animation-delay: 105ms; }
+.row:nth-child(5) { animation-delay: 140ms; }
+.row:nth-child(6) { animation-delay: 175ms; }
+.row:nth-child(7) { animation-delay: 210ms; }
+.row:nth-child(n + 8) { animation-delay: 245ms; }
+.lead { grid-area: lead; display: grid; place-items: center; }
+.body { grid-area: body; display: grid; gap: 4px; min-width: 0; }
+.title { display: block; margin: 0; font: 500 23px/29px var(--ff-display); letter-spacing: -0.35px; color: var(--ink); overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--ink-3); font-size: 13px; }
+.trail { grid-area: trail; display: grid; justify-items: end; gap: 2px; text-align: end; font-variant-numeric: lining-nums tabular-nums; color: var(--ink-3); font-size: 12px; }
+.trail b { font: 550 14px/1.2 var(--ff-ui); color: var(--ink); }
+.lead b { font: 500 28px/1 var(--ff-display); color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+.actions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 6px; }
+.details { grid-area: details; padding-block-start: 12px; min-width: 0; animation: calm-unfold 0.24s var(--calm-ease) both; }
+@keyframes calm-unfold { from { opacity: 0; transform: translateY(-6px); } }
+
+/* The highlighted surface: one warm step above the page (a lifted bronze-tinted card in the dark theme,
+   a parchment card in the light one). It sets its own ink, so everything inside reads on it. */
+.highlight {
+  --ink: #f3eee2;
+  --ink-2: #cfc8b8;
+  --ink-3: #b3ac9c;
+  --calm-tag: #e3c285;
+  --calm-line-2: rgb(227 194 133 / 0.2);
+  --hover: rgb(243 238 226 / 0.06);
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "body" "actions" "details";
+  gap: 14px 20px;
+  margin-block: 0 8px;
+  padding: 22px 30px 20px;
+  border: 0.8px solid rgb(227 194 133 / 0.24);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(227 194 133 / 0.12), transparent 55%),
+    linear-gradient(112deg, #2e2b25 40%, #37322a);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.28), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  color: var(--ink);
+}
+:global(:root[data-theme="light"]) .highlight {
+  --ink: #26241e;
+  --ink-2: #5b574d;
+  --ink-3: #6b675c;
+  --calm-tag: #7a571d;
+  --calm-line-2: rgb(122 87 29 / 0.18);
+  --hover: rgb(38 36 30 / 0.05);
+  border-color: rgb(122 87 29 / 0.2);
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgb(222 193 138 / 0.28), transparent 55%),
+    linear-gradient(112deg, #f8f3e8 40%, #f1e8d6);
+  box-shadow: 0 10px 30px rgb(80 60 20 / 0.1), inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+.highlight[data-aside] { grid-template-columns: minmax(0, 1fr) 220px; grid-template-areas: "body aside" "actions aside" "details details"; padding-inline-end: 0; }
+/* One soft light passes over the surface when the page opens. */
+.highlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.07) 50%, transparent 65%);
+  translate: -100% 0;
+  pointer-events: none;
+  animation: calm-sheen 1.6s var(--calm-ease) 0.5s 1 both;
+}
+@keyframes calm-sheen { to { translate: 100% 0; } }
+.highlight > .body { gap: 6px; }
+.label { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 11px/1.2 var(--ff-ui); letter-spacing: 1.55px; text-transform: uppercase; color: var(--calm-tag); }
+.label svg { inline-size: 14px; block-size: 14px; }
+.highlight .title { font: 500 30px/35px var(--ff-display); letter-spacing: -0.6px; }
+.highlight .meta { font: 450 14px/1.4 var(--ff-ui); color: var(--ink-2); }
+.highlight > .actions { justify-content: start; gap: 16px; }
+.highlight > .details { padding-block-start: 4px; }
+/* The right column (a large time, a figure), behind a hairline. */
+.aside { grid-area: aside; align-self: stretch; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 4px 14px; text-align: center; border-inline-start: 0.8px solid var(--calm-line-2); font: 550 14px/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; }
+.aside b { font: 400 50px/1 var(--ff-display); letter-spacing: -1.6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .num, .row, .chev { transition: none; }
+  .row, .details { animation: none; }
+  .highlight::before { animation: none; display: none; }
+}
+
+@media (max-width: 640px) {
+  .row, .row[data-trail] { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body trail" "actions actions" "details details"; gap: 8px 12px; align-items: start; padding: 14px 2px; }
+  .row[data-lead], .row[data-lead][data-trail] { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "lead body trail" "lead actions actions" "details details details"; }
+  .actions { justify-content: start; }
+  .title { font-size: 20px; line-height: 26px; }
+  .highlight, .highlight[data-aside] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "aside" "actions" "details"; gap: 16px; padding: 22px 20px; }
+  .highlight .title { font-size: 28px; line-height: 33px; }
+  .aside { justify-items: start; text-align: start; padding: 14px 0 0; border-inline-start: 0; border-block-start: 0.8px solid var(--calm-line-2); }
+}
