@@ -1,0 +1,213 @@
+"use client";
+
+import { Button, Details, Select, TextField } from "@ductura/ui";
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
+import { createSourceNote } from "@/client/source-notebook";
+import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { liveDeps } from "@/components/editor/sources/proofs/proofs-deps";
+import type { PdfPage, PdfPages } from "@/components/editor/sources/proofs/pdf-pages";
+import type { ProofSource } from "@/components/editor/sources/proofs/proof-sources";
+import { insertNotebookCitation } from "../source-notebook/notebook";
+import { announceNotesChanged } from "./notes-changed";
+import { pdfReaderHr as t } from "./messages.hr";
+import { acceptPdf, checkPage, checkSelection, layerBox, noteDraft } from "./reader-model";
+import styles from "./PdfReader.module.css";
+
+/** The page is drawn at this scale (pdf-pages.ts RENDER_SCALE); the canvas is shown at 1/scale of its pixels. */
+const SCALE = 2;
+type Opener = (bytes: ArrayBuffer) => Promise<PdfPages>;
+// pdf.js is loaded only when a PDF is picked (proofs-deps.ts); the document id is not used to open a file.
+const openWithPdfJs: Opener = (bytes) => liveDeps("").openPdf(bytes);
+
+type Props = {
+  documentId: string;
+  editor: NonNullable<ReturnType<typeof useLocalEditor>>;
+  sources: readonly ProofSource[];
+  canInsert: boolean;
+  /** The PDF library, replaced in tests. */
+  open?: Opener;
+};
+
+type Message = "saved" | "inserted" | "savedNotInserted" | "saveFailed" | "invalid" | "signedOut" | "nothingSelected"
+  | "tooLong" | "invalidText" | "needSource" | "invalidPage" | null;
+
+export function PdfReaderHost({ supported, ...props }: Props & { supported: boolean }) {
+  const [open, setOpen] = useState(false);
+  return <Details summary={t.title} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    {open && (!supported ? <p>{t.unavailable}</p>
+      : props.sources.length === 0 ? <p>{t.noSources}</p>
+      : <Reader {...props} />)}
+  </Details>;
+}
+
+function Reader({ documentId, editor, sources, canInsert, open = openWithPdfJs }: Props) {
+  const [pdf, setPdf] = useState<PdfPages | null>(null);
+  const [state, setState] = useState<"idle" | "opening" | "failed" | "notPdf" | "tooBig">("idle");
+  const [n, setN] = useState(1);
+  const [shown, setShown] = useState<{ n: number; page: PdfPage } | null>(null);
+  const [pageFailed, setPageFailed] = useState(false);
+  const [sourceId, setSourceId] = useState(sources.length === 1 ? sources[0]!.id : "");
+  const [citePage, setCitePage] = useState("1");
+  const [message, setMessage] = useState<Message>(null);
+  const [busy, setBusy] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const pdfRef = useRef<PdfPages | null>(null);
+  const request = useRef(0);
+
+  useEffect(() => () => { request.current += 1; void pdfRef.current?.close(); }, []);
+
+  useEffect(() => {
+    if (!pdf) return;
+    let stale = false;
+    setPageFailed(false);
+    pdf.page(n).then((page) => { if (!stale) setShown({ n, page }); }, () => { if (!stale) { setShown(null); setPageFailed(true); } });
+    return () => { stale = true; };
+  }, [pdf, n]);
+
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el || !shown) return;
+    const { picture } = shown.page;
+    el.width = picture.width;
+    el.height = picture.height;
+    const ctx = el.getContext("2d");
+    if (!ctx) return;
+    const all = { x: 0, y: 0, width: picture.width, height: picture.height };
+    picture.draw(ctx, all, all);
+  }, [shown]);
+
+  // The PDF's font is not the interface font: stretch each run to the width the PDF gives it, so a drag over the
+  // visible words selects those words (the same idea as pdf.js's own text layer).
+  useLayoutEffect(() => {
+    const box = layer.current;
+    if (!box || !shown) return;
+    for (const span of Array.from(box.querySelectorAll<HTMLElement>("span[data-width]"))) {
+      const target = Number(span.dataset.width);
+      const natural = span.offsetWidth;
+      span.style.transformOrigin = "0 0";
+      span.style.transform = natural > 0 && target > 0 ? `scaleX(${target / natural})` : "";
+    }
+  }, [shown]);
+
+  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!file) return;
+    const verdict = acceptPdf(file);
+    if (verdict !== "ok") return setState(verdict);
+    const mine = ++request.current;
+    setState("opening");
+    setMessage(null);
+    try {
+      const next = await open(await file.arrayBuffer());
+      // A later pick, a closed PDF or an unmounted reader made this result stale: close it, keep the current one.
+      if (mine !== request.current) { void next.close(); return; }
+      await pdfRef.current?.close();
+      // Closing the old PDF takes a moment; the reader may have been closed or unmounted meanwhile.
+      if (mine !== request.current) { void next.close(); return; }
+      pdfRef.current = next;
+      setPdf(next);
+      setShown(null);
+      setN(1);
+      setCitePage("1");
+      setState("idle");
+    } catch {
+      if (mine === request.current) setState("failed");
+    }
+  };
+
+  const go = (to: number) => {
+    if (!pdf) return;
+    const next = Math.min(pdf.count, Math.max(1, Math.trunc(to) || 1));
+    // Same page: the [pdf, n] effect will not rerun, so keep the rendered page instead of blanking it.
+    if (next !== n) { setN(next); setShown(null); }
+    window.getSelection()?.removeAllRanges();
+    setCitePage(String(next));
+    setMessage(null);
+  };
+  const close = () => { request.current += 1; setState("idle"); void pdfRef.current?.close(); pdfRef.current = null; setPdf(null); setShown(null); setMessage(null); };
+
+  const save = async (insert: boolean) => {
+    if (busy || !current) return;
+    const sel = window.getSelection();
+    const box = layer.current;
+    // Every selected range must lie wholly inside the text layer of the page that is shown.
+    const inside = !!sel && !!box && sel.rangeCount > 0 && Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i))
+      .every((r) => box.contains(r.startContainer) && box.contains(r.endContainer));
+    const selected = inside ? sel.toString() : "";
+    const quote = checkSelection(selected);
+    if (quote.kind !== "ready") return setMessage(quote.kind === "empty" ? "nothingSelected" : quote.kind);
+    if (!sourceId) return setMessage("needSource");
+    const page = checkPage(citePage);
+    if (page.kind === "invalid") return setMessage("invalidPage");
+    setBusy(true);
+    const result = await createSourceNote(documentId, sourceId, noteDraft(quote.quote, citePage));
+    setBusy(false);
+    if (result.kind !== "ok") {
+      return setMessage(result.kind === "signedOut" ? "signedOut" : result.kind === "invalid" ? "invalid" : "saveFailed");
+    }
+    announceNotesChanged();
+    const source = sources.find((s) => s.id === sourceId);
+    const tr = insert && source && canInsert && !editor.isDestroyed && editor.isEditable
+      ? insertNotebookCitation(editor.state, { ...result.note, source }) : null;
+    if (tr) {
+      editor.view.dispatch(tr);
+      editor.commands.focus();
+    }
+    setMessage(!insert ? "saved" : tr ? "inserted" : "savedNotInserted");
+  };
+
+  const current = shown?.n === n;
+  const runs = shown?.page.runs ?? [];
+  const hasText = runs.some((r) => /\p{L}/u.test(r.str));
+  const noPage = checkPage(citePage).kind === "missing";
+
+  return <div className={styles.content}>
+    <p>{t.intro}</p>
+    <label className={styles.file}>
+      <span>{t.pickFile}</span>
+      <input type="file" accept="application/pdf,.pdf" onChange={(e) => void choose(e)} />
+    </label>
+    {state === "opening" && <p role="status">{t.opening}</p>}
+    {(state === "failed" || state === "notPdf" || state === "tooBig") && <p role="alert">{t[state === "failed" ? "openFailed" : state]}</p>}
+    {pdf && <>
+      <Select label={t.source} placeholder={t.sourcePlaceholder} value={sourceId} busy={busy}
+        options={sources.map((s) => ({ value: s.id, label: s.label }))}
+        onChange={(event) => { setSourceId(event.currentTarget.value); setMessage(null); }} />
+      <div className={styles.nav}>
+        <Button tone="quiet" disabled={n <= 1} onClick={() => go(n - 1)} aria-label={t.prev}>‹</Button>
+        <TextField label={t.pdfPage} value={String(n)} inputMode="numeric"
+          onChange={(e) => { const v = Number(e.currentTarget.value); if (Number.isFinite(v) && e.currentTarget.value !== "") go(v); }} />
+        <Button tone="quiet" disabled={n >= pdf.count} onClick={() => go(n + 1)} aria-label={t.next}>›</Button>
+      </div>
+      <p role="status">{t.pageOf(n, pdf.count)}</p>
+      {pageFailed && <p role="alert">{t.pageFailed}</p>}
+      {shown && <div className={styles.scroll}><div className={styles.page} style={{ width: shown.page.picture.width / SCALE, height: shown.page.picture.height / SCALE }}>
+        <canvas ref={canvas} className={styles.canvas} aria-hidden="true" />
+        <div ref={layer} className={styles.layer} data-testid="pdf-text-layer">
+          {runs.map((run, i) => {
+            const box = layerBox(run, SCALE);
+            return <span key={i} className={styles.run}
+              data-width={box.width}
+              style={{ insetInlineStart: box.x, insetBlockStart: box.y, height: box.height, fontSize: box.height }}>{run.str}</span>;
+          })}
+        </div>
+      </div></div>}
+      {shown && !hasText && <p role="status">{t.scanPage}</p>}
+      <TextField label={t.citePage} value={citePage} maxLength={80} onChange={(e) => { setCitePage(e.currentTarget.value); setMessage(null); }} />
+      <small>{t.citePageHint}</small>
+      {noPage && <div>
+        <p role="status">{t.noPage}</p>
+        <Button tone="quiet" onClick={() => requestPanel("review")}>{t.openChecks}</Button>
+      </div>}
+      <div className={styles.actions}>
+        <Button disabled={busy || !current} onClick={() => void save(false)}>{t.saveNote}</Button>
+        <Button disabled={busy || !current || !canInsert || noPage} onClick={() => void save(true)}>{t.insertQuote}</Button>
+        <Button tone="quiet" onClick={close}>{t.close}</Button>
+      </div>
+    </>}
+    {message && <p role={message === "saved" || message === "inserted" ? "status" : "alert"}>{t[message]}</p>}
+  </div>;
+}
