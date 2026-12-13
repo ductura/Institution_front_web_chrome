@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
-import { toggleTheme } from "../../theme/theme";
+import { ThemeSwitch } from "../../theme/ThemeSwitch";
 import { sideShellHr } from "./messages.hr";
 import {
   DRAWER_WIDTH, HINT_DELAY, RAIL_DEFAULT, RAIL_MARKS, RAIL_MAX, RAIL_MIN, badgeText, clampRail, dragWidth, drawerShouldOpen, flipOffset,
@@ -66,7 +66,7 @@ export type SideShellProps = {
   current?: string;
   /** The visible word of the button that opens the navigation up to 640 px ("Izbornik"). */
   menuLabel: string;
-  /** Hint on the drawer's theme row, e.g. "Promijeni svijetlu ili tamnu temu". */
+  /** Hint on the drawer's theme row (TEMA-1 "Okvir"), e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
   /** The words of the rail's handle and its fold button; Croatian when absent. */
   railText?: SideShellRailText;
@@ -109,17 +109,6 @@ export type SideShellProps = {
   frame?: "main" | "div";
   children: ReactNode;
 };
-
-/** Flips the theme on `<html>` itself, so React never holds a copy that could disagree. */
-function flipTheme() {
-  let storage: Storage | undefined;
-  try {
-    storage = window.localStorage;
-  } catch {
-    // Storage blocked: the theme still flips for this page.
-  }
-  toggleTheme(document.documentElement, storage);
-}
 
 function localStore(): Storage | null {
   try {
@@ -205,11 +194,6 @@ export function SideShell({
   const [dragging, setDragging] = useState(false);
   const [flyout, setFlyout] = useState<Flyout | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dark, setDark] = useState(true);
-  // The drawer's theme row reads the page's theme each time the drawer opens.
-  useEffect(() => {
-    if (open) setDark(document.documentElement.getAttribute("data-theme") !== "light");
-  }, [open]);
   const [hint, setHint] = useState(false);
   const [move, setMove] = useState<"widen" | "narrow">("widen");
   const moreItems = items.filter((item) => item.group === "more");
@@ -786,13 +770,8 @@ export function SideShell({
       </div>
     </>
   ) : null;
-  const flipDark = () => {
-    flipTheme();
-    setDark((was) => !was);
-  };
   const toggleMenu = () => {
     hideFlyout();
-    if (!menuOpen) setDark(document.documentElement.getAttribute("data-theme") !== "light");
     setMenuOpen((was) => !was);
   };
   // ArrowDown or ArrowUp on the closed avatar opens the menu on its first or last row.
@@ -904,11 +883,8 @@ export function SideShell({
                           <span>{profile.label}</span>
                         </a>
                       ) : null}
-                      <button type="button" className={styles.izbItem} onClick={flipDark}>
-                        <RailArt name="theme" className={styles.izbArt} />
-                        <span>{railText.theme}</span>
-                        <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
-                      </button>
+                      {/* TEMA-1: the replay prototype's "Okvir" choice, Grafit or Svijetli, in place of the old "Tema: tamna" row. */}
+                      <ThemeSwitch showLabel text={railText} className={styles.izbTheme} />
                       {links.map((link) => (
                         <a key={link.href} className={styles.izbItem} href={link.href}
                           aria-current={current === link.href ? "page" : undefined}>
@@ -946,11 +922,8 @@ export function SideShell({
                     aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
                 ))}
                 {help?.(styles.quiet ?? "")}
-                {/* Daniel 3. 12.: a row like the links above it, named as in the account menu ("Tema: tamna"). */}
-                <button type="button" className={styles.footButton} title={themeLabel} onClick={flipDark}>
-                  <span>{railText.theme}</span>
-                  <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
-                </button>
+                {/* TEMA-1: the same "Okvir" choice as the account menu, in the drawer's theme row. */}
+                <ThemeSwitch showLabel text={railText} title={themeLabel} className={`${styles.footButton} ${styles.footTheme}`} />
                 {account !== undefined ? <div className={styles.account}>{accountIn(undefined, null)}</div> : null}
               </>
             )}

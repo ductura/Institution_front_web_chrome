@@ -39,9 +39,10 @@ test("the toolbar's Traži opens the find row and puts the caret in it", async (
   await clickBarTool(page, "find", /^Traži/u);
   await expect(find).toBeVisible();
   await expect(find.getByRole("searchbox")).toBeFocused();
-  // ED-TRAKA-GORE: the tools are in the one top bar; the find row stands under it, across the whole width.
-  const formatting = (await page.locator("header[data-one-bar]").boundingBox())!;
-  const shell = (await page.locator("header[data-one-bar]").locator("xpath=..").boundingBox())!;
+  // STUD-0 (replaces ED-TRAKA-GORE's tools in the top bar): the tools are their own row above the sheet; the find row
+  // stands under that row, across its whole width (the middle column).
+  const formatting = (await page.locator("[data-above-sheet]").boundingBox())!;
+  const shell = (await page.locator("[data-above-sheet]").locator("xpath=..").boundingBox())!;
   const row = (await page.locator("[data-below-bar] > [data-find-replace]").boundingBox())!;
   const bar = (await find.boundingBox())!;
   expect(row.y).toBeGreaterThanOrEqual(formatting.y + formatting.height - 1);

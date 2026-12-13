@@ -199,8 +199,10 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // ED-TRAKA-GORE: at 1250 px the one top bar folds Popis and Blok-citat into Više; from there they still change the
-    // text, and a tool that is on comes back to the bar, where it shows it and turns off.
+    // STUD-0 (Daniel 13. 12.): the tools have their own row above the sheet, so they fold only on a narrow window; at
+    // 520 px Popis and Blok-citat are in Više. From there they still change the text, and a tool that is on comes back
+    // to the bar, where it shows it and turns off.
+    await page.setViewportSize({ width: 520, height: 900 });
     const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
     for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
       const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });

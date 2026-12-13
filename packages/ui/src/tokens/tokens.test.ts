@@ -298,3 +298,21 @@ describe("workspace breakpoints (design v3 inside the shell, was README §5.1, F
     expect(CSS).not.toMatch(/max-width: 1100px/);
   });
 });
+
+describe("light theme on the sign-in screen and the public home page (TEMA-1)", () => {
+  const ENTRY = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
+  /** The declarations of a rule, comments and blank lines left out. */
+  const decls = (css: string, selector: string) => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const body = css.slice(start + selector.length + 2, css.indexOf("}", start));
+    return body.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((line) => line.trim()).filter(Boolean);
+  };
+
+  it("gives them the same values as every other light page, keeping globals.css as ported", () => {
+    const others = decls(CSS, ':root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))');
+    const pages = decls(ENTRY, ':root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov)');
+    expect(others.length).toBeGreaterThan(30);
+    expect(pages).toEqual(others);
+  });
+});

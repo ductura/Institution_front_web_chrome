@@ -115,6 +115,19 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
     expect(field(t.suggestion.label).value).toBe("drugi navod");
   });
 
+  it("keeps the written draft when the selection moves to another paragraph, and sends it there", async () => {
+    calls.suggestion.mockResolvedValue("ok");
+    const other = { ...ANCHOR, nodeId: "n2" as never, quote: "drugi odlomak", endHint: 13 };
+    await render();
+    await type(t.newLabel, "Pojasnite odabir.");
+    await type(t.suggestion.label, "drugi navod");
+    await render({ draft: other });
+    expect(field(t.newLabel).value).toBe("Pojasnite odabir.");
+    expect(field(t.suggestion.label).value).toBe("drugi navod");
+    await send();
+    expect(calls.suggestion).toHaveBeenCalledWith("d1", "Pojasnite odabir.", other, 3, "drugi navod", expect.any(Function));
+  });
+
   it("a refused comment without a proposal keeps the general message", async () => {
     calls.revision.mockResolvedValue("invalid");
     await render();

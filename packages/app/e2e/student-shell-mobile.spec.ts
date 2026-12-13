@@ -39,7 +39,8 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(page.getByRole("link", { name: "Kako Ductura radi" })).toBeHidden();
   const bar = await page.locator("aside").boundingBox();
   expect(bar?.height).toBeLessThanOrEqual(57);
-  const row = page.getByRole("listitem").filter({ hasText: "Izmišljeni seminar" });
+  // DIZ-ZADACI-SREDINA: the only open task leads as "Sljedeći rok", a region named by its title, with the same one link.
+  const row = page.getByRole("region", { name: "Izmišljeni seminar" });
   await expect(row.getByRole("link")).toHaveCount(1);
   // Besides the one link a row has only its instructions toggle and the pin (Daniel 4. 12.).
   await expect(row.getByRole("button")).toHaveCount(2);

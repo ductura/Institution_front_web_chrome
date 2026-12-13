@@ -7,7 +7,7 @@ import type { MyCourse } from "../read/assignments";
 import { normalizeCode as enrollRule } from "../enrol/enroll";
 import { CODE_MAX, cleanCode } from "../enrol/code";
 import { codeFromQuery } from "../enrol/model";
-import { continueRow, coursesWithoutTask, deadlineTag, sections, enrollRoute, flatRows, kindOf, nearTag, normalizeCode, rowAction, rowRoute, extensionLine, submittedText, type TaskRow } from "./model";
+import { continueRow, coursesWithoutTask, deadlineTag, sections, enrollRoute, flatRows, kindOf, nearTag, nextDeadline, normalizeCode, rowAction, rowRoute, extensionLine, submittedText, type TaskRow } from "./model";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
 const A = { id: "a1", title: "Esej o izmišljenoj temi", dueAt: "2026-11-23T10:00:00Z", noticeFirst: false };
@@ -75,10 +75,28 @@ describe("routes and code", () => {
     expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/student/radni-prostor/a1");
   });
   it("labels the buttons as btn()", () => {
-    expect(rowAction("predano")).toEqual({ label: "Otvori rad", primary: false });
-    expect(rowAction("obavijest")).toEqual({ label: "Pročitaj upute", primary: false });
-    expect(rowAction("rad")).toEqual({ label: "Otvori rad", primary: true });
+    expect(rowAction("predano")).toEqual({ label: "Potvrda", primary: false });
+    expect(rowAction("obavijest")).toEqual({ label: "Pročitaj obavijest", primary: false });
+    expect(rowAction("rad")).toEqual({ label: "Nastavi", primary: true });
     expect(rowAction("zadatak")).toEqual({ label: "Otvori zadatak", primary: true });
+  });
+  it("DIZ-ZADACI-SREDINA: an unknown state promises neither \"Nastavi\" nor \"Potvrda\"", () => {
+    expect(rowAction("rad", true)).toEqual({ label: "Otvori zadatak", primary: true });
+    expect(rowAction("predano", true)).toEqual({ label: "Otvori zadatak", primary: true });
+    expect(rowAction("obavijest", true)).toEqual({ label: "Pročitaj obavijest", primary: false });
+  });
+  it("DIZ-ZADACI-SREDINA: \"Sljedeći rok\" is the nearest deadline still ahead, never a passed or submitted one", () => {
+    const now = Date.parse("2026-12-13T12:00:00Z");
+    const row = (id: string, kind: TaskRow["kind"], dueAt: string, unknown?: boolean) => ({ id, kind, dueAt, unknown } as TaskRow);
+    const rows = [
+      row("late", "rad", "2026-12-12T12:00:00Z", true),
+      row("done", "predano", "2026-12-13T13:00:00Z"),
+      row("far", "zadatak", "2026-12-20T12:00:00Z"),
+      row("near", "obavijest", "2026-12-14T12:00:00Z"),
+      row("bad", "zadatak", "not a date"),
+    ];
+    expect(nextDeadline(rows, now)?.id).toBe("near");
+    expect(nextDeadline([rows[0]!, rows[1]!, rows[4]!], now)).toBeNull();
   });
   it("carries the code to E-5 trimmed and in capitals (R-10)", () => {
     expect(normalizeCode("  ab-12 ")).toBe("AB12");
@@ -198,10 +216,10 @@ describe("STU-R07 one primary button per row", () => {
     expect(rowAction("zadatak")).toEqual({ label: "Otvori zadatak", primary: true });
   });
 
-  it("a started work keeps its own \"Otvori rad\"", () => {
+  it("a started work says \"Nastavi\" (DIZ-ZADACI-SREDINA)", () => {
     const rows = flatRows(COURSES, new Map([["a1", "in_progress"]]));
     expect(rows.find((row) => row.id === "a1")?.kind).toBe("rad");
-    expect(rowAction("rad").label).toBe("Otvori rad");
+    expect(rowAction("rad").label).toBe("Nastavi");
   });
 });
 
