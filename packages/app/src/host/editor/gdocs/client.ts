@@ -27,9 +27,9 @@ function failure(result: { readonly status: number; readonly code?: string }): G
 }
 
 /** Whether the buttons are shown (`enabled`) and whether this student already connected a Google account. */
-export async function readGdocsStatus(api: Api = createApi()): Promise<GdocsStatus> {
+export async function readGdocsStatus(call: Api = createApi()): Promise<GdocsStatus> {
   try {
-    const result = await api("gdocs.status.get", { params: undefined, query: undefined, body: undefined });
+    const result = await call("gdocs.status.get", { params: undefined, query: undefined, body: undefined });
     if (!result.ok) return failure(result);
     const { enabled, connected } = result.body;
     if (typeof enabled !== "boolean" || typeof connected !== "boolean") return { kind: "unavailable" };
@@ -40,9 +40,9 @@ export async function readGdocsStatus(api: Api = createApi()): Promise<GdocsStat
 }
 
 /** Google's consent page; Google returns the browser to `returnPath` (a path of this site). */
-export async function connectGdocs(returnPath: string, api: Api = createApi()): Promise<GdocsConsent> {
+export async function connectGdocs(returnPath: string, call: Api = createApi()): Promise<GdocsConsent> {
   try {
-    const result = await api("gdocs.connect.post", { params: undefined, query: undefined, body: { returnPath } });
+    const result = await call("gdocs.connect.post", { params: undefined, query: undefined, body: { returnPath } });
     if (!result.ok) return failure(result);
     if (!HTTPS.test(result.body.authorizationUrl)) return { kind: "unavailable" };
     return { kind: "consent", authorizationUrl: result.body.authorizationUrl };
@@ -52,9 +52,9 @@ export async function connectGdocs(returnPath: string, api: Api = createApi()): 
 }
 
 /** Sends the work (its last saved revision) to the student's Drive as a new Google document. */
-export async function exportToGdocs(documentId: string, api: Api = createApi()): Promise<GdocsExport> {
+export async function exportToGdocs(documentId: string, call: Api = createApi()): Promise<GdocsExport> {
   try {
-    const result = await api("work.gdocs-export.post", { params: { documentId }, query: undefined, body: {} });
+    const result = await call("work.gdocs-export.post", { params: { documentId }, query: undefined, body: {} });
     if (!result.ok) return failure(result);
     const { documentUrl, revision } = result.body;
     if (!GOOGLE_DOCUMENT.test(documentUrl) || !Number.isInteger(revision)) return { kind: "unavailable" };
