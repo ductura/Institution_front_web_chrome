@@ -26,9 +26,10 @@ class ManifestTest(unittest.TestCase):
     def setUp(self) -> None:
         self.root = ElementTree.fromstring(build_manifest.build(ORIGIN).encode("utf-8"))
 
-    def test_word_task_pane_with_read_only_permission(self) -> None:
+    def test_word_task_pane_with_the_permission_word_run_needs(self) -> None:
         self.assertEqual(self.root.find("o:Hosts/o:Host", NS).get("Name"), "Document")
-        self.assertEqual(self.root.findtext("o:Permissions", namespaces=NS), "ReadDocument")
+        # Office asks ReadWriteDocument for Word.run even for reading; the pane's code only reads (office.ts).
+        self.assertEqual(self.root.findtext("o:Permissions", namespaces=NS), "ReadWriteDocument")
         self.assertEqual(self.root.find("o:Requirements/o:Sets/o:Set", NS).get("Name"), "WordApi")
 
     def test_every_address_is_the_pane_origin(self) -> None:

@@ -28,6 +28,7 @@ describe("the add-in screens are mounted", () => {
     expect(readdirSync(APP)).toContain("dodatak-word");
     const page = readFileSync(join(APP, "dodatak-word/page.tsx"), "utf8");
     expect(page).toContain("<OknoWord />");
-    expect(page).toMatch(/<script src=\{OFFICE_JS\} nonce=\{nonce\} \/>/);
+    // The History API is kept just before Office.js and given back just after it.
+    expect(page).toMatch(/__html: SAVE_HISTORY[^\n]*\n\s*<script src=\{OFFICE_JS\} nonce=\{nonce\} \/>\n\s*<script nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: RESTORE_HISTORY \}\}/);
   });
 });

@@ -62,6 +62,13 @@ const READY_WAIT_MS = 10_000;
  */
 export const OFFICE_JS = "https://appsforoffice.microsoft.com/lib/1/hosted/office.js";
 
+/**
+ * Office.js sets window.history.pushState and replaceState to null when it starts, and Next's router calls them.
+ * The page runs SAVE_HISTORY just before Office.js and RESTORE_HISTORY just after it (both with the page's nonce).
+ */
+export const SAVE_HISTORY = "window.__ducturaHistory={pushState:window.history.pushState,replaceState:window.history.replaceState};";
+export const RESTORE_HISTORY = "if(window.__ducturaHistory){window.history.pushState=window.__ducturaHistory.pushState;window.history.replaceState=window.__ducturaHistory.replaceState;}";
+
 /** The nonce of a page policy (src/middleware.ts sets it on the request), or undefined without one. */
 export function nonceOf(policy: string | null): string | undefined {
   return /'nonce-([A-Za-z0-9+/]{22}==)'/.exec(policy ?? "")?.[1];
@@ -107,13 +114,15 @@ export function documentOf(office: OfficeLike, word: WordLike): LinkedDocument {
 /** Waits for Office.js (loaded by the page) and checks the pane is open in Word. */
 export async function startOffice(wait: number = READY_WAIT_MS): Promise<OfficeStart> {
   const office = globalThis.Office;
-  const word = globalThis.Word;
-  if (office === undefined || word === undefined) return { kind: "notWord" };
+  if (office === undefined) return { kind: "notWord" };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), wait); });
   try {
     const info = await Promise.race([office.onReady(), late]);
     if (info === null || info.host !== office.HostType.Word) return { kind: "notWord" };
+    // Office.js loads Word's own library on its own; it is there only once Office is ready.
+    const word = globalThis.Word;
+    if (word === undefined) return { kind: "notWord" };
     return { kind: "ready", document: documentOf(office, word) };
   } catch {
     return { kind: "notWord" };

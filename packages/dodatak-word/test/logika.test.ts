@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { normaliseCode } from "../src/kod";
-import { documentOf, languageOf, nonceOf, OFFICE_JS, startOffice } from "../src/office";
+import { documentOf, languageOf, nonceOf, OFFICE_JS, RESTORE_HISTORY, SAVE_HISTORY, startOffice } from "../src/office";
 import { MAX_SENT, readKept, STORAGE_KEY, writeKept, type KeyValue } from "../src/pohrana";
 import { pair, sendSnapshot, type Call } from "../src/posluzitelj";
 import { codePoints, MAX_CODE_POINTS, snapshotText } from "../src/snimka";
@@ -150,6 +150,17 @@ describe("the Office adapter", () => {
     globalThis.Office = undefined;
     globalThis.Word = undefined;
   });
+
+  it("looks for Word only once Office is ready, since Office.js loads Word's library on its own", async () => {
+    const word = fakeWord();
+    globalThis.Word = undefined;
+    globalThis.Office = { ...word.office, onReady: async () => { globalThis.Word = word.word; return { host: "Word" }; } };
+    expect(await startOffice(10)).toMatchObject({ kind: "ready" });
+    globalThis.Office = { ...word.office, onReady: async () => ({ host: "Word" }) };
+    globalThis.Word = undefined;
+    expect(await startOffice(10)).toEqual({ kind: "notWord" });
+    globalThis.Office = undefined;
+  });
 });
 
 describe("loading Office.js", () => {
@@ -158,5 +169,17 @@ describe("loading Office.js", () => {
     expect(nonceOf("default-src 'self'; script-src 'self' 'nonce-AAAAAAAAAAAAAAAAAAAAAA==' 'strict-dynamic'")).toBe("AAAAAAAAAAAAAAAAAAAAAA==");
     expect(nonceOf(null)).toBeUndefined();
     expect(nonceOf("script-src 'nonce-kratko'")).toBeUndefined();
+  });
+
+  it("keeps the History API that Office.js nulls and gives it back after it", () => {
+    const pushState = () => undefined;
+    const replaceState = () => undefined;
+    const win = { history: { pushState, replaceState } as { pushState: unknown; replaceState: unknown } };
+    const run = (code: string) => new Function("window", code)(win);
+    run(SAVE_HISTORY);
+    win.history.pushState = null;
+    win.history.replaceState = null;
+    run(RESTORE_HISTORY);
+    expect(win.history).toEqual({ pushState, replaceState });
   });
 });

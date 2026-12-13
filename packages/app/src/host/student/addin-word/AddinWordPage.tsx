@@ -16,6 +16,8 @@ type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
 /** While a code is shown, the link is read again this often, so pairing in Word shows here without a reload. */
 export const WATCH_MS = 5_000;
+/** While a document is linked, the records are read again this often, so new snapshots show without a reload. */
+export const PAIRED_WATCH_MS = 30_000;
 
 type Shown = { readonly code: string; readonly until: string };
 type Opened = { readonly recordId: string; readonly receivedAt: string; readonly read: Read<RecordText> | null };
@@ -51,11 +53,13 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, assignmentId]);
 
+  const linked = view?.kind === "ok" && view.value.link?.state === "paired";
   useEffect(() => {
-    if (shown === null) return undefined;
-    const id = setInterval(() => setAttempt((n) => n + 1), WATCH_MS);
+    const every = shown !== null ? WATCH_MS : linked ? PAIRED_WATCH_MS : null;
+    if (every === null) return undefined;
+    const id = setInterval(() => setAttempt((n) => n + 1), every);
     return () => clearInterval(id);
-  }, [shown]);
+  }, [shown, linked]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const retry = useCallback(() => { setView(null); setAttempt((n) => n + 1); }, []);

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- PROC-DODATAK-WORD: the Office Add-in manifest of the Ductura task pane in Word (sideload for the demo; not
      published to AppSource). scripts/build_manifest.py fills {{origin}} with Ductura's https origin; the pane is
-     served from that origin, so it needs no other domain. Only ReadDocument: the pane reads the body text of the
-     document it is open in and nothing else. -->
+     served from that origin, so it needs no other domain. ReadWriteDocument, because Office asks it for Word's
+     application API (Word.run) even when the code only reads; the pane reads the body text of the document it is
+     open in and writes nothing (src/office.ts is the only place that touches Office.js). -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
            xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
@@ -32,7 +33,7 @@
   <DefaultSettings>
     <SourceLocation DefaultValue="{{origin}}/aplikacija/dodatak-word"/>
   </DefaultSettings>
-  <Permissions>ReadDocument</Permissions>
+  <Permissions>ReadWriteDocument</Permissions>
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
     <Hosts>
       <Host xsi:type="Document">

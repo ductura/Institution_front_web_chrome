@@ -204,6 +204,38 @@ describe("ending the link", () => {
   });
 });
 
+describe("an answer of an ended link", () => {
+  it("never stops the next link from sending", async () => {
+    const fake = fakeWord();
+    const time = manualClock();
+    let release!: () => void;
+    const late = new Promise<void>((resolve) => { release = resolve; });
+    const sent: string[] = [];
+    let n = 0;
+    const linkCall = (token: string) => (async () => {
+      sent.push(token);
+      if (token === "prvi") await late;
+      return { ok: true, status: 201, body: { recordId: `r${++n}`, source: "addin_word", receivedAt: "2026-12-13T10:00:00.000Z" } };
+    }) as unknown as Call;
+    let pairs = 0;
+    const pairingCall = () => (async () => ({ ok: true, status: 200, body: { token: ++pairs === 1 ? "prvi" : "drugi", linkId: "l", assignmentId: "a", source: "addin_word" } })) as unknown as Call;
+    const pane = new Pane({ document: documentOf(fake.office, fake.word), storage: null, pairingCall, linkCall, clock: time.clock });
+    await pane.submitCode("ABCDEFGH");
+    await time.advance(0);
+    expect(sent).toEqual(["prvi"]);
+    await pane.disconnect();
+    await pane.submitCode("ABCDEFGH");
+    await time.advance(0);
+    expect(sent).toEqual(["prvi", "drugi"]);
+    release();
+    await flush();
+    expect(pane.getState().sent.map((e) => e.recordId)).toEqual(["r1"]);
+    fake.change();
+    await time.advance(INTERVAL_MS);
+    expect(sent).toEqual(["prvi", "drugi", "drugi"]);
+  });
+});
+
 describe("reopening", () => {
   it("goes on with the kept link of the same document, and another document is not linked", async () => {
     const storage = memory();

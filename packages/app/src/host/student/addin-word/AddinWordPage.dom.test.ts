@@ -10,7 +10,7 @@ import { addinWordText as t } from "./messages.hr";
 const signIn = vi.hoisted(() => vi.fn());
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("@/client/api", () => ({ createApi: vi.fn(), goToSignIn: signIn }));
-const { default: AddinWordPage, WATCH_MS } = await import("./AddinWordPage");
+const { default: AddinWordPage, PAIRED_WATCH_MS, WATCH_MS } = await import("./AddinWordPage");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.open = true; };
@@ -110,6 +110,18 @@ describe("Poveži dokument iz Worda", () => {
     expect(host.querySelector("[data-testid=addin-code]")).toBeNull();
     expect(stateText()).toContain("programa Word");
     expect(host.textContent).toContain(t.sourceWord);
+  });
+
+  it("while a document is linked, reads the records again so new snapshots show without a reload", async () => {
+    vi.useFakeTimers();
+    let records = [RECORD];
+    const { call } = apiOf({ "student.addin-link.get": () => ok({ link: PAIRED, records, recordCount: records.length }) });
+    await render(call);
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
+    records = [{ ...RECORD, recordId: "r2" }, RECORD];
+    await act(async () => { vi.advanceTimersByTime(PAIRED_WATCH_MS); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(2);
   });
 
   it("says a paired link refuses a new code (409), a failure, and never shows a code then", async () => {

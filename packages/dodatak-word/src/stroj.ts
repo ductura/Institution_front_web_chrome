@@ -61,7 +61,8 @@ export class Pane {
   private dirty = true;
   private lastText: string | null = null;
   private lastSentAt = Number.NEGATIVE_INFINITY;
-  private sending = false;
+  /** The generation whose snapshot is on its way; an answer of an ended link never blocks the next one. */
+  private sending: number | null = null;
   /** Bumped on every pairing and ending, so an answer of an older link changes nothing. */
   private generation = 0;
 
@@ -137,13 +138,13 @@ export class Pane {
 
   /** One turn: read the body when it may have changed, and send it when it did. */
   async tick(): Promise<void> {
-    if (this.link === null || this.sending) return;
+    if (this.link === null || this.sending === this.generation) return;
     if (this.watched && !this.dirty) { this.schedule(INTERVAL_MS); return; }
     const gap = this.lastSentAt + MIN_GAP_MS - this.clock.now();
     if (gap > 0) { this.schedule(gap); return; }
     const generation = this.generation;
     const link = this.link;
-    this.sending = true;
+    this.sending = generation;
     try {
       this.dirty = false;
       let body: string;
@@ -190,7 +191,7 @@ export class Pane {
         this.schedule(RETRY_MS);
       }
     } finally {
-      this.sending = false;
+      if (this.sending === generation) this.sending = null;
     }
   }
 

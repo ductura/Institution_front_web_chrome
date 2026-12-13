@@ -14,6 +14,8 @@ const LINK_ID = "6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d01";
 const recordIdOf = (n: number) => `7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e${String(n).padStart(2, "0")}`;
 const TEXT = "Izmišljeni seminar o kompostiranju.\rDrugi odlomak.";
 
+const OFFICE_JS_STAND_IN = "window.history.pushState = null; window.history.replaceState = null; window.__officeLoaded = true;";
+
 /** The fake Office.js and Word, installed before the page's own scripts. */
 function fakeOffice(text: string) {
   const handlers = new Set<() => void>();
@@ -86,8 +88,9 @@ async function install(page: Page, state: State) {
     state.records.unshift(record);
     return route.fulfill({ status: 201, json: { recordId: record.recordId, source: "addin_word", receivedAt: record.receivedAt } });
   });
-  // Office.js itself never loads in the test: the fake above stands in for it.
-  await page.route("https://appsforoffice.microsoft.com/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
+  // Office.js itself never loads in the test: the fake above stands in for it. Like the real one, the stand-in
+  // nulls the History API that Next's router calls, so the page must give it back.
+  await page.route("https://appsforoffice.microsoft.com/**", (route) => route.fulfill({ contentType: "text/javascript", body: OFFICE_JS_STAND_IN }));
 }
 
 test("pairs a Word document by code, records a snapshot with the token, and the student sees it; ending stops sending", async ({ page, context }) => {
@@ -111,6 +114,8 @@ test("pairs a Word document by code, records a snapshot with the token, and the 
   expect(response?.headers()["content-security-policy"]).toMatch(/frame-ancestors 'self' https:\/\/\*\.officeapps\.live\.com/);
   await expect(pane.getByRole("heading", { name: "Ductura", level: 1 })).toBeVisible();
   await expect(pane.getByTestId("recording-sign")).toHaveCount(0);
+  // The stand-in of Office.js ran and the History API is back for Next's router.
+  expect(await pane.evaluate(() => [(window as unknown as { __officeLoaded?: boolean }).__officeLoaded, typeof history.pushState, typeof history.replaceState])).toEqual([true, "function", "function"]);
 
   // A mistyped code never leaves the pane.
   await pane.getByLabel("Kod iz Ducture").fill("K7M3");
