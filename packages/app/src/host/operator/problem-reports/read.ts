@@ -1,3 +1,4 @@
+import { problemReportsMessages as t } from "./messages.hr";
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 const LIST = "support.problem-reports.get";
@@ -35,3 +36,24 @@ export async function setReportStatus(reference: string, status: ReportStatus, o
   }
   return { kind: "unavailable" };
 }
+
+const OPEN_INCIDENT = "ops.incidents.post";
+export type EscalateResult = { kind: "opened"; incidentId: string } | { kind: "denied" | "unavailable" };
+
+/**
+ * Escalates one report into an incident (state "investigating"). Only the reference and the category go
+ * into the incident's note: the student's own description never leaves the report (PRODUCT §5).
+ */
+export async function escalateReport(reference: string, categoryLabel: string, options?: ApiOptions): Promise<EscalateResult> {
+  try {
+    const note = incidentNote(reference, categoryLabel);
+    const answer = await createApi(options)(OPEN_INCIDENT, { params: undefined, query: undefined, body: { institutionId: null, alarmId: null, state: "investigating", note, publicMessage: null } });
+    if (answer.ok) return { kind: "opened", incidentId: answer.body.incidentId };
+    if (answer.status === 401 || answer.status === 403) return { kind: "denied" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+  return { kind: "unavailable" };
+}
+
+const incidentNote = (reference: string, category: string) => t.incidentNote.replace("{reference}", reference).replace("{category}", category);

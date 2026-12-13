@@ -12,6 +12,9 @@ const ci = Boolean(process.env.CI);
 // when the app is built (src/rewrites.ts), so the CI step Build sets the same.
 const institutionServer = "http://127.0.0.1:9";
 const start = `pnpm exec next start --hostname 127.0.0.1 -p ${port}`;
+// Local only: E2E_SKIP_BUILD=1 reuses the build already in .next instead of
+// building again (about 10 min). CI never reads it: the step Build has built.
+const skipBuild = !ci && process.env.E2E_SKIP_BUILD === "1";
 export default defineConfig({
   // e2e: the flows; tests/mobile: the 360 px view of the main screens (WEB-1806).
   testDir: ".",
@@ -43,14 +46,15 @@ export default defineConfig({
   },
   webServer: {
     // In CI the step Build has built the app (with the same server URL), so
-    // the server only starts it; locally the build stays in the command.
-    command: ci ? start : `pnpm run build && ${start}`,
+    // the server only starts it; locally the build stays in the command, unless
+    // E2E_SKIP_BUILD=1 says the build is current (it must exist, see docs/ci).
+    command: ci || skipBuild ? start : `pnpm run build && ${start}`,
     env: { INSTITUTION_SERVER_URL: institutionServer, OIDC_ISSUER: ISSUER },
     url: `http://127.0.0.1:${port}/aplikacija/`,
     reuseExistingServer: !ci,
     // Locally the command builds the app first, which takes longer than the
     // default 60 s; in CI it only starts the built app, so CI keeps 60 s.
-    timeout: ci ? 60_000 : 600_000,
+    timeout: ci || skipBuild ? 60_000 : 600_000,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
