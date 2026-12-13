@@ -2,6 +2,12 @@
    measures, spacing, type sizes and breakpoints (1180, 980, 850, 620, 370 and the paper container queries).
    Left out on purpose: the ink print on the cover and every coloured left bar. Colours come from our tokens; the
    package value is the fallback. */
+/* Outer frame: the named container the breakpoints below measure (the width of the shell, not of the viewport). */
+.frame {
+  container-type: inline-size; container-name: okvir;
+  margin-inline: calc(var(--space-6, 24px) * -1); margin-block-end: calc(var(--space-9, 56px) * -1);
+}
+.mastTools { display: contents; }
 .root {
   --o-bg: var(--ground, #191a1a); --o-panel: var(--chrome, #222323); --o-panel2: var(--raised, #262726);
   --o-raised: var(--raised, #2c2d2c); --o-hover: var(--hover, #343532); --o-card: var(--raised, #292a29);
@@ -16,7 +22,6 @@
   --reading-size: 1;
   box-sizing: border-box; display: grid; grid-template-rows: 72px minmax(0, 1fr);
   block-size: calc(100dvh - var(--okvir-offset, 0px)); min-block-size: 480px; overflow: hidden;
-  margin-inline: calc(var(--space-6, 24px) * -1); margin-block-end: calc(var(--space-9, 56px) * -1);
   inline-size: auto; max-inline-size: none;
   background: var(--o-bg); color: var(--o-text); font-size: 1rem; line-height: 1.45; position: relative;
 }
@@ -63,7 +68,7 @@
 .nav[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--o-gold); border-radius: 5px 5px 0 0; }
 .actions { gap: 16px; }
 .mainact { min-height: 40px; padding-inline: 18px; font-size: 0.945rem; border-radius: 9px; }
-.actions > .phone { display: none; }
+.mastTools button:last-child { display: none; }
 .moreWrap { position: relative; }
 .menu {
   position: absolute; z-index: 8; right: 0; top: calc(100% + 6px); min-width: 230px; display: grid; gap: 2px; padding: 6px;
@@ -174,7 +179,7 @@
 .tocrow:hover { background: var(--o-panel2); }
 .tocrow[data-current] { color: var(--o-gold); background: var(--o-selection); }
 .chlink { flex: 1; min-width: 0; justify-content: flex-start; align-self: stretch; text-align: left; font-size: 1rem; gap: 13px; color: var(--o-sub); letter-spacing: -0.01em; }
-.num { color: var(--o-muted); font: 500 0.9rem var(--ui, system-ui, sans-serif); font-variant-numeric: tabular-nums; min-width: 22px; }
+.num { color: var(--o-muted); font: 500 0.9rem var(--ui, system-ui, sans-serif); font-variant-numeric: tabular-nums; min-width: 22px; display: inline-flex; align-items: center; }
 .tocrow[data-current] .num, .tocrow[data-current] .chlink { color: var(--o-gold); font-weight: 570; }
 .check { width: 36px; height: 36px; color: var(--o-muted); opacity: 0.65; }
 .check[aria-pressed="true"] { color: var(--o-gold); opacity: 1; }
@@ -236,7 +241,7 @@
 .returnSpot { position: fixed; left: calc((100vw - var(--fw)) / 2 + 23px); bottom: 21px; z-index: 4; }
 .returnSpot button { box-shadow: 0 6px 25px #0002; }
 
-@media (min-width: 981px) and (max-height: 810px) {
+@container okvir (min-width: 981px) { @media (max-height: 810px) {
   .rail { gap: 13px; padding: 17px 0 9px; }
   .proof { padding: 15px 20px; }
   .timeline { margin-top: 13px; }
@@ -244,13 +249,13 @@
   .last { padding-top: 7px; }
   .tocrow { min-height: 37px; }
   .toc { gap: 1px; }
-}
-@media (max-width: 1180px) {
+} }
+@container okvir (max-width: 1180px) {
   .root { --fw: 96cqw; --edge: 1.65cqw; --rp: 308px; }
   .brandSep, .brandLabel { display: none; }
   .sideTabs button { font-size: 0.91rem; padding: 0 1px; gap: 5px; }
 }
-@media (max-width: 980px) {
+@container okvir (max-width: 980px) {
   .root { grid-template-rows: 62px minmax(0, 1fr) auto; }
   .spread { display: block; width: min(94cqw, 850px); height: 100%; margin: auto; }
   .reading { height: 100%; }
@@ -274,19 +279,20 @@
   .sideTabs button { font-size: 0.98rem; }
   .returnSpot { bottom: calc(71px + env(safe-area-inset-bottom)); left: 16px; }
 }
-@media (max-width: 850px) {
+@container okvir (max-width: 850px) {
   .mast nav { display: none; }
-  .actions > .phone { display: inline-flex; }
+  .mastTools button:last-child { display: inline-flex; }
+  .mastTools button:first-child { display: none; }
   .mast { padding-inline: 3cqw; }
   .actions { gap: 8px; }
 }
-@media (max-width: 620px) {
+@container okvir (max-width: 620px) {
   .root { grid-template-rows: 57px minmax(0, 1fr) auto; }
   .brandName { font-size: 1.48rem; }
   .mast { padding: 0 11px 0 16px; gap: 6px; }
   .actions { gap: 4px; }
   .mainact { font-size: 0.895rem; padding: 0 12px; gap: 6px; min-height: 36px; }
-  .actions > .iconBtn:not(.phone) { display: none; }
+  .actions > .iconBtn { display: none; }
   .spread { width: 100%; }
   .flow, .cover, .sheet { border-radius: 0; }
   .bar { padding: 0 9px 0 18px; min-height: 44px; }
@@ -306,7 +312,7 @@
   .alt { padding: 29px 22px 45px; }
   .details .pair { display: grid; gap: 3px; }
 }
-@media (max-width: 370px) {
+@container okvir (max-width: 370px) {
   .mainact { font-size: 0.83rem; padding: 0 9px; }
   .actions { gap: 1px; }
   .brandName { font-size: 1.32rem; }

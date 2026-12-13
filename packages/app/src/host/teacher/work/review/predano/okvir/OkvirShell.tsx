@@ -7,6 +7,7 @@ import { Glyph, type GlyphName } from "./icons";
 import { okvirMessages as t } from "./messages.hr";
 import styles from "./okvir.module.css";
 import { Downloads, MastActions, MoreTools, PocketBar, type PocketPanel } from "../alati";
+import { ReviewButton } from "../osvrt";
 import type { OkvirSlots, SlotContext } from "./slots";
 
 export type Submission = {
@@ -146,12 +147,11 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
             return (
               <li key={c.id} className={styles.tocrow} data-current={currentChapter === c.index || undefined} data-read={done || undefined}>
                 <button type="button" className={styles.chlink} aria-label={t.mapOpen(c.title)} onClick={() => { setView("work"); jump(c.id); }}>
-                  <span className={styles.num}>{c.index + 1}</span>
+                  <span className={styles.num}>{bookmarkChapter === c.index ? <Glyph name="BookmarkCheck" size={15} /> : String(c.index + 1).padStart(2, "0")}</span>
                   <span>{c.title}</span>
-                  {bookmarkChapter === c.index && <Glyph name="BookmarkCheck" size={16} />}
                 </button>
                 <button type="button" className={styles.check} aria-pressed={done} aria-label={done ? `${t.markUnread}: ${c.title}` : `${t.markRead}: ${c.title}`}
-                  onClick={() => update(toggleRead(reading, chapters, c.id))}><Glyph name={done ? "CircleCheck" : "Circle"} size={20} /></button>
+                  onClick={() => update(toggleRead(reading, chapters, c.id))}><Glyph name={done ? "CircleCheck" : "Circle"} size={17} /></button>
               </li>
             );
           })}
@@ -176,6 +176,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   const hereText = textOf(here);
 
   return (
+    <div className={styles.frame}>
     <section className={styles.root} aria-label={t.region} data-okvir data-view={view}>
       <header className={styles.mast}>
         <div className={styles.brand}><span>{t.brandLabel}</span></div>
@@ -185,8 +186,8 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
           <button type="button" className={styles.nav} aria-current={view === "receipt" ? "page" : undefined} onClick={() => choose("receipt")}><Glyph name="FileCheck2" size={17} />{t.viewReceipt}</button>
         </nav>
         <div className={styles.actions}>
-          <MastActions onDownloads={() => setLayer("downloads")} onMore={() => setLayer("more")} />
-          {slots.review && <button type="button" className={`${styles.primary} ${styles.mainact}`} onClick={() => setLayer("review")}><Glyph name="Feather" size={17} />{t.review}</button>}
+          <span className={styles.mastTools}><MastActions onDownloads={() => setLayer("downloads")} onMore={() => setLayer("more")} /></span>
+          {slots.review && <ReviewButton done={false} onClick={() => setLayer("review")} />}
         </div>
       </header>
 
@@ -307,6 +308,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
         </Dialog>
       )}
     </section>
+    </div>
   );
 }
 
@@ -356,7 +358,7 @@ function Paper({ chapters, state, submission, reading, flash, slots, context, on
                 <button type="button" className={styles.endmark} aria-pressed={done} onClick={() => onRead(c.id)}><Glyph name={done ? "CircleCheck" : "Circle"} size={19} />{done ? t.endMarkedRead : t.endMarkRead}</button>
                 {c.index + 1 < chapters.length
                   ? <button type="button" className={styles.quiet} onClick={() => onNext(c.index)}>{t.endNext}<Glyph name="ArrowRight" size={16} /></button>
-                  : slots.review && <button type="button" className={styles.primary} onClick={onReview}><Glyph name="Feather" size={17} />{t.review}</button>}
+                  : slots.review && <ReviewButton done={false} onClick={onReview} />}
               </div>
             </section>
           );
