@@ -43,6 +43,7 @@ export const okvirMessages = {
   privateNote: "Oznake čitanja vidiš samo ti, na ovom uređaju. Student ih nikad ne vidi i ne ulaze u osvrt.",
   bookmark: "Mjesto za nastavak",
   bookmarkSet: "Zapamti ovo mjesto",
+  bookmarkMove: "Premjesti oznaku ovdje",
   bookmarkClear: "Ukloni oznaku mjesta",
   bookmarkResume: "Nastavi čitati s oznake",
   bookmarkNone: "Nema oznake mjesta",

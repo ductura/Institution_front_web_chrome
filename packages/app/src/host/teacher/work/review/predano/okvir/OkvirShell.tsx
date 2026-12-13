@@ -70,17 +70,26 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   const readCount = chapters.filter((c) => reading.read.includes(c.id)).length;
   const percent = chapters.length === 0 ? 0 : Math.round((readCount / chapters.length) * 100);
 
+  const firstParagraphOf = useCallback((id: string): string => chapters.find((c) => c.id === id)?.paragraphs[0]?.id ?? id, [chapters]);
   const jump = useCallback((paragraphId: string) => {
     const box = scroller.current;
     const target = box?.querySelector<HTMLElement>(`[data-paragraph="${CSS.escape(paragraphId)}"], [data-chapter="${CSS.escape(paragraphId)}"]`);
     if (box === null || !target) return;
     setBack(box.scrollTop);
     target.scrollIntoView?.({ block: "start" });
-    setCurrent(paragraphId);
+    setCurrent(firstParagraphOf(paragraphId));
     setFlash(paragraphId);
     window.setTimeout(() => setFlash((f) => (f === paragraphId ? null : f)), 1600);
     setSheet(false);
-  }, []);
+  }, [firstParagraphOf]);
+  const onScroll = () => {
+    const box = scroller.current;
+    if (box === null) return;
+    const top = box.getBoundingClientRect().top;
+    const first = [...box.querySelectorAll<HTMLElement>("[data-paragraph]")].find((el) => el.getBoundingClientRect().bottom > top + 4);
+    const id = first?.dataset.paragraph;
+    if (id) setCurrent(id);
+  };
   const goBack = () => { if (back !== null && scroller.current) { scroller.current.scrollTop = back; setBack(null); } };
   const resume = () => { if (reading.at !== null) jump(reading.at); };
   const mark = (paragraphId: string) => update(placeBookmark(reading, paragraphId));
@@ -164,7 +173,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
         <div className={styles.bar}>
           <p className={styles.meta}>{t.meta(version, words, chapters.length)}</p>
           <div className={styles.barTools}>
-            <button type="button" className={styles.ghost} onClick={markHere} disabled={chapters.length === 0}>{reading.at === null ? t.bookmarkSet : t.bookmarkClear}</button>
+            <button type="button" className={styles.ghost} onClick={markHere} disabled={chapters.length === 0}>{reading.at === null ? t.bookmarkSet : reading.at === (current ?? reading.at) ? t.bookmarkClear : t.bookmarkMove}</button>
             {reading.at !== null && <button type="button" className={styles.ghost} onClick={resume}>{t.bookmarkResume}</button>}
             {slots.tools?.(context)}
           </div>
@@ -173,7 +182,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
       {view === "work" && changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
 
       <div className={styles.body}>
-        <div className={styles.scroll} ref={scroller} tabIndex={-1}>
+        <div className={styles.scroll} ref={scroller} tabIndex={-1} onScroll={onScroll}>
           {view === "work" && <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onNext: (i: number) => { const n = chapters[i + 1]; if (n) jump(n.id); } }} />}
           {view === "compare" && slots.compare?.(context)}
           {view === "receipt" && (slots.receipt ? slots.receipt(context) : <ReceiptCard submission={submission} version={version} onDeclaration={() => onOtherView("izjava")} />)}
@@ -181,8 +190,8 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
         <aside className={styles.rail} data-shown={sheet || undefined} aria-label={t.railLabel}>
           <div className={styles.railTabs} role="tablist">
             {railTabs.map((r) => <button key={r.id} type="button" role="tab" aria-selected={rail === r.id} onClick={() => setRail(r.id)}>{r.label}</button>)}
-            <button type="button" className={styles.sheetClose} onClick={() => setSheet(false)}>{t.sheetClose}</button>
           </div>
+          <button type="button" className={styles.sheetClose} onClick={() => setSheet(false)}>{t.sheetClose}</button>
           <div className={styles.railBody}>{pane(rail)}</div>
         </aside>
         {sheet && <div className={styles.veil} onClick={() => setSheet(false)} aria-hidden="true" />}

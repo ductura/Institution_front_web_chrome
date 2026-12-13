@@ -53,7 +53,7 @@ const NOW = (): Date => new Date();
 /**
  * "Pregled rada" (WEB-NUZ-PG; NF-5 PG-1, PG-4, PG-10; prototype screen `pregled`): one place for one work. The
  * header names the course, the assignment, the kind of work, the deadline and the state of the submission; below
- * it the views of the work are tabs. The open tab is kept in the address, so "Prethodni/Sljedeći rad" open the
+ * it the views of the work are tabs. A submitted work opens its first tab in the submitted-work view (predano/okvir), whose strip "Od zadnjeg pregleda" is the existing component and may mark the review state; the shell itself keeps the teacher's reading marks only on this device. The open tab is kept in the address, so "Prethodni/Sljedeći rad" open the
  * other work on the same tab. Read only: nothing here writes, and no mark goes into a grade (the grade is in Merlin and Studomat).
  */
 export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, rhythmCall, eventLogCall, declarationPort, extras = realExtras, exportDeps, session = null, slots }: {

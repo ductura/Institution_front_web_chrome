@@ -99,7 +99,7 @@
 .railTabs [role="tab"] { position: relative; border: 0; background: none; color: var(--o-ink2); padding: 0 2px; }
 .railTabs [role="tab"][aria-selected="true"] { color: var(--o-accent); }
 .railTabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--o-accent); }
-.sheetClose { display: none; margin-left: auto; border: 0; background: none; }
+.sheetClose { display: none; align-self: flex-end; margin: 6px 16px 0; min-height: 36px; border: 0; background: none; }
 .railBody { min-height: 0; overflow: auto; padding: 16px; }
 .railTitle { margin: 0 0 4px; font-size: 1rem; font-weight: 600; }
 .progress { margin: 0 0 6px; color: var(--o-ink3); font-size: 0.875rem; }
