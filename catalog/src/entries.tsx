@@ -43,6 +43,7 @@ import { taskCardEntries } from "./task-card";
 import { themeSwitchEntries } from "./theme-switch";
 import { chartEntries } from "./charts";
 import { rowSectionActionEntries } from "./row-section-action";
+import { calmEntries } from "./calm";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
 import { coverCardEntries } from "./cover-card";
@@ -321,6 +322,7 @@ export const ENTRIES = {
   ...themeSwitchEntries,
   ...chartEntries,
   ...rowSectionActionEntries,
+  ...calmEntries,
   ...submissionStepEntries,
   ...formPartsEntries,
   ...provenanceShareEntries,
