@@ -60,6 +60,13 @@
   flex: none;
 }
 
+/* TEMA-1: the frame switch beside the way back. */
+.topNav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 .back {
   display: inline-flex;
   align-items: center;
@@ -289,12 +296,12 @@
   display: none !important;
 }
 
-/* The sign-in keeps its dark look until the light theme reaches it (globals.css), so the colour logo follows the same condition. */
-:root[data-theme="light"]:not(:has(#prijava-kartica)) .logoDark {
+/* The light frame (TEMA-1) reaches the sign-in too, so the colour logo follows the theme. */
+:root[data-theme="light"] .logoDark {
   display: none !important;
 }
 
-:root[data-theme="light"]:not(:has(#prijava-kartica)) .logoLight {
+:root[data-theme="light"] .logoLight {
   display: block !important;
 }
 
