@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+// NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" downloads only bytes under the server's fingerprint and says the
+// export is no submission and nije dokaz autorstva; the file check below it is the browser's own, on the picked file.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import EvidenceExport from "./EvidenceExport";
+import ExportFileCheck from "./ExportFileCheck";
+import ReceiptLogCheck from "./ReceiptLogCheck";
+import type { ExportCheck } from "./export-check";
+import type { Transport } from "./export-download";
+import { exportFixture } from "./export.fixture";
+import { sha256Hex } from "./log-crypto";
+import { evidenceExportText as t, exportCheckText as c } from "./messages.hr";
+
+const signIn = vi.fn();
+vi.mock("../../../../../../src/client/api", async (actual) => ({ ...(await actual<object>()), goToSignIn: (...args: unknown[]) => signIn(...args) }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; signIn.mockReset(); });
+
+function mount(element: ReturnType<typeof createElement>) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root!.render(element));
+  return host;
+}
+
+const startButton = (el: HTMLElement) => [...el.querySelectorAll("button")].find((b) => b.textContent?.includes(t.start) || b.textContent?.includes(t.retry))!;
+const result = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-testid=evidence-export-result]")!;
+const checkResult = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-testid=export-check-result]")!;
+
+async function settle(times = 6) {
+  for (let i = 0; i < times; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+}
+
+async function zipTransport(sha?: string) {
+  const { zip } = await exportFixture();
+  const named = sha ?? await sha256Hex(zip);
+  const transport: Transport = vi.fn(async () => new Response(zip.slice(), { status: 200, headers: { "content-type": "application/zip", "x-content-sha256": named } }));
+  return { zip, transport, named };
+}
+
+async function pick(el: HTMLElement, bytes: Uint8Array) {
+  const input = el.querySelector<HTMLInputElement>("input[type=file]")!;
+  const file = new File([bytes as Uint8Array<ArrayBuffer>], "evidencija-rada.zip", { type: "application/zip" });
+  Object.defineProperty(input, "files", { configurable: true, value: [file] });
+  await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await settle();
+}
+
+describe("EvidenceExport", () => {
+  it("says before anything is asked that the export is no submission and nije dokaz autorstva", () => {
+    const transport = vi.fn() as unknown as Transport;
+    const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport }));
+    expect(el.textContent).toContain(t.notSubmission);
+    expect(el.textContent).toContain(t.notProof);
+    expect(el.textContent).toContain("nije dokaz autorstva");
+    expect(transport).not.toHaveBeenCalled();
+    // PRODUCT §5 rule 2: no share or summary figure anywhere on it.
+    expect(el.textContent).not.toMatch(/%/);
+  });
+
+  it("downloads the ZIP under its name and shows the fingerprint the bytes have", async () => {
+    const { zip, transport, named } = await zipTransport();
+    const save = vi.fn();
+    const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport, save }));
+    await act(async () => { startButton(el).click(); });
+    await settle();
+    expect(save).toHaveBeenCalledTimes(1);
+    const [blob, name] = save.mock.calls[0]! as [Blob, string];
+    expect(name).toBe("evidencija-rada.zip");
+    expect(blob.type).toBe("application/zip");
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(zip);
+    expect(result(el).getAttribute("role")).toBe("status");
+    expect(result(el).textContent).toContain(t.done);
+    expect(result(el).textContent?.replace(/\s/g, "")).toContain(named);
+  });
+
+  it("saves nothing when the bytes are not the ones the server named, and says so as an alert", async () => {
+    const { transport } = await zipTransport("0".repeat(64));
+    const save = vi.fn();
+    const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport, save }));
+    await act(async () => { startButton(el).click(); });
+    await settle();
+    expect(save).not.toHaveBeenCalled();
+    expect(result(el).getAttribute("role")).toBe("alert");
+    expect(result(el).textContent).toContain(t.mismatch);
+    expect(startButton(el).textContent).toContain(t.retry);
+  });
+
+  it("goes to sign-in on 401 and says not-found for another's work", async () => {
+    const save = vi.fn();
+    const expired: Transport = async () => new Response(null, { status: 401 });
+    const el = mount(createElement(EvidenceExport, { documentId: "rad-1", here: "/aplikacija/x", transport: expired, save }));
+    await act(async () => { startButton(el).click(); });
+    await settle();
+    expect(signIn).toHaveBeenCalledWith("/aplikacija/x");
+    act(() => root?.unmount());
+    const foreign: Transport = async () => new Response(null, { status: 404 });
+    const other = mount(createElement(EvidenceExport, { documentId: "rad-2", transport: foreign, save }));
+    await act(async () => { startButton(other).click(); });
+    await settle();
+    expect(result(other).textContent).toContain(t.notFound);
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe("ExportFileCheck", () => {
+  it("checks the picked file in the browser and shows its fingerprint", async () => {
+    const { zip } = await exportFixture();
+    const el = mount(createElement(ExportFileCheck, {}));
+    await pick(el, zip);
+    expect(checkResult(el).getAttribute("data-kind")).toBe("verified");
+    expect(checkResult(el).textContent).toContain(c.verified(2));
+    expect(checkResult(el).textContent).toContain(c.scope);
+    expect(checkResult(el).querySelector("[data-tone=ok]")).not.toBeNull();
+    expect(checkResult(el).textContent?.replace(/\s/g, "")).toContain(await sha256Hex(zip));
+  });
+
+  it("says a broken file as an alert with the next step", async () => {
+    const { zip } = await exportFixture({ breakSignature: true });
+    const el = mount(createElement(ExportFileCheck, {}));
+    await pick(el, zip);
+    expect(checkResult(el).getAttribute("role")).toBe("alert");
+    expect(checkResult(el).textContent).toContain(c.receipt);
+    expect(checkResult(el).textContent).toContain(c.problemNext);
+  });
+
+  it("says a file that is no export, and a check that cannot run", async () => {
+    const el = mount(createElement(ExportFileCheck, {}));
+    await pick(el, new TextEncoder().encode("nije izvoz"));
+    expect(checkResult(el).textContent).toBe(c.notExport);
+    act(() => root?.unmount());
+    const failing = mount(createElement(ExportFileCheck, { check: async (): Promise<ExportCheck> => { throw new Error("x"); } }));
+    await pick(failing, new Uint8Array([1]));
+    expect(checkResult(failing).textContent).toBe(c.unreadable);
+  });
+
+  it("is on the receipt page next to the receipt check (ReceiptLogCheck)", async () => {
+    const exportCheck = vi.fn(async (): Promise<ExportCheck> => ({ kind: "notExport" }));
+    const el = mount(createElement(ReceiptLogCheck, { receipt: {}, check: vi.fn(), exportCheck }));
+    expect(el.textContent).toContain(c.title);
+    await pick(el, new Uint8Array([1, 2]));
+    expect(exportCheck).toHaveBeenCalledWith(new Uint8Array([1, 2]));
+    expect(checkResult(el).textContent).toBe(c.notExport);
+  });
+});
