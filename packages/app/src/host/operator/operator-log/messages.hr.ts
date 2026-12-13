@@ -18,7 +18,7 @@ export const operatorLogMessages = {
   when: "Vrijeme",
   action: "Radnja",
   actor: "Izvršio",
-  subject: "Predmet",
+  subject: "Na što se odnosi",
   shown: "Prikazano {from} do {to} od {total} učitanih zapisa.",
   paging: "Stranice dnevnika",
   previous: "Prethodna",
@@ -59,7 +59,7 @@ export const operatorLogMessages = {
     operator: "operater",
   },
   subjects: {
-    none: "bez predmeta",
+    none: "bez oznake",
     account: "račun",
     session: "sesija",
     institution: "ustanova",
