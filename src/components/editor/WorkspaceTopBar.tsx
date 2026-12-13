@@ -164,10 +164,13 @@ export function WorkspaceTopBarView({
         <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
           <DucturaMark className={styles.markIcon} />
         </a>
-        {subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
       </span>
+      {/* Daniel 13. 12. (every editor alike): the mark alone on the left, the work's name with its line under it in the middle. */}
       <span className={styles.heading}>
-        <span className={styles.title} title={title ?? undefined}>{title ?? t.workspace.title}</span>
+        <span className={styles.stack}>
+          <span className={styles.title} title={title ?? undefined}>{title ?? t.workspace.title}</span>
+          {subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
+        </span>
         {saved === null ? null : <span className={styles.saved} data-save-dot={saved.dot} title={saved.text} aria-hidden="true"><span className={styles.savedDot} /><span className={styles.savedText} data-label={saved.text} /></span>}
       </span>
       {/* Prototype nf2.js header(): Povijest, Prečaci, the sheet's colour and "Predaja rada", 8 px apart. The sheet switch names

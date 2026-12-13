@@ -41,6 +41,7 @@ export { Timeline, type TimelineProps } from "./components/timeline/Timeline";
 export { ToastRegion, useToasts, type ToastRegionProps } from "./components/Toast";
 export { MAX_TOASTS, TOAST_TIMEOUT_MS, type ToastItem, type ToastTone } from "./components/toast-queue";
 export { readTheme, saveTheme, THEME_KEY, themeOf, toggleTheme, type ShellTheme } from "./theme/theme";
+export { ThemeSwitch, type ThemeSwitchProps, type ThemeSwitchText } from "./theme/ThemeSwitch";
 export {
   applyDisplay, browserStorage, CONTRASTS, DEFAULT_DISPLAY, DISPLAY_KEY, MOTIONS, onDisplayChange, parseDisplay, readDisplay,
   reducedMotion, saveDisplay, SPACINGS, TEXT_SIZES, textScale, type DisplayPrefs,
