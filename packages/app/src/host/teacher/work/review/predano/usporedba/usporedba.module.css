@@ -1,0 +1,46 @@
+/* P3: "Usporedba" and "Od zadnjeg pregleda", ported from the package's reader.css (.fr-alt, .fr-legend, .fr-differ,
+   .fr-option, .fr-endmark) and style.css (.x-pills, .pair-box, .x-li). The custom properties are the shell's (P0);
+   the fallbacks are the package's light paper. No coloured left edge, no ornamental dot. */
+.sheet { padding: clamp(28px, 5.1vw, 68px) clamp(26px, 5.3vw, 74px); background: var(--paper, #fbf8f1); color: var(--ink, #2a2825); border-radius: 8px; container-type: inline-size; overflow-wrap: anywhere; min-height: 100%; }
+.eyebrow { display: flex; align-items: center; gap: 13px; font-size: clamp(0.75rem, 1.42cqw, 0.87rem); color: var(--paperaccent, #8a5a2b); letter-spacing: 0.155em; font-weight: 650; text-transform: uppercase; line-height: 1.28; }
+.eyebrow em { width: 32px; height: 1.5px; background: var(--etched, #c9955b); }
+.title { margin: 20px 0 25px; font: 490 clamp(2rem, 6.7cqw, 3.3rem) / 1.07 var(--serif, Georgia, serif); letter-spacing: -0.045em; color: var(--ink, #2a2825); }
+.row { display: flex; align-items: center; gap: 10px; }
+.wrap { flex-wrap: wrap; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.92rem; color: var(--ink2, #625339); }
+.option { border: 1px solid var(--linepaper, #d5c6a9); display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 13px; border-radius: 8px; font-size: 0.94rem; background: transparent; color: inherit; cursor: pointer; font-family: inherit; text-decoration: none; }
+.option:hover, .option[aria-pressed="true"] { color: var(--paperaccent, #8a5a2b); background: color-mix(in srgb, var(--etched, #c9955b), transparent 82%); border-color: var(--etched, #c9955b); }
+.legend { display: flex; flex-wrap: wrap; gap: 19px; border-bottom: 1px solid var(--linepaper, #d5c6a9); padding: 24px 0 15px; margin-bottom: 12px; font-size: 0.92rem; color: var(--ink2, #625339); }
+.words { margin: 0 0 8px; font-size: 0.92rem; color: var(--ink2, #625339); }
+.chapter h2 { margin: 28px 0 0; font: 500 clamp(1.6rem, 4.7cqw, 2rem) / 1.16 var(--serif, Georgia, serif); letter-spacing: -0.035em; color: var(--ink, #2a2825); }
+.differ { margin-top: 22px; border-bottom: 1px solid var(--linepaper, #d5c6a9); padding: 0 0 16px; }
+.differ p { margin: 0; font: 400 calc(clamp(1.25rem, 2.38cqw, 1.54rem) * var(--reading-size, 1)) / 1.61 var(--serif, Georgia, serif); letter-spacing: -0.009em; white-space: pre-line; }
+.sheet del, .sheet ins { color: inherit; background: #d4796730; border-radius: 2px; text-decoration-color: #c5877c; }
+.sheet ins { background: #61a68535; text-decoration: underline; text-decoration-color: #729e88; text-underline-offset: 0.2em; }
+.endmark { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--ink2, #625339); font-size: 0.92rem; padding: 7px 5px 7px 0; background: transparent; border: 0; cursor: pointer; font-family: inherit; }
+.endmark:hover, .endmark[aria-pressed="true"] { color: var(--paperaccent, #8a5a2b); }
+.caption { color: var(--muted, #7a6f5c); font-size: 0.92rem; line-height: 1.46; }
+.state { padding: 24px 0; }
+
+.btn { min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line2, #d5c6a9); background: transparent; color: inherit; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.btn[disabled] { opacity: 0.45; cursor: default; }
+.primary { background: var(--gold, #b8863b); color: var(--onGold, #1d1a14); border-color: var(--gold, #b8863b); }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pills button { min-height: 36px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line2, #d5c6a9); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.pills button[aria-pressed="true"] { border-color: var(--gold, #b8863b); color: var(--gold, #b8863b); }
+.step { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stepbtns { display: flex; align-items: center; gap: 6px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pair section { border: 1px solid var(--line2, #d5c6a9); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.pair b { display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--muted, #7a6f5c); }
+.pair p { margin: 0; white-space: pre-line; line-height: 1.55; }
+.list { display: grid; gap: 6px; }
+.list button { text-align: left; display: grid; gap: 2px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line, #e4dac6); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.list button[aria-current="true"] { border-color: var(--gold, #b8863b); }
+.list small { color: var(--muted, #7a6f5c); }
+.fine { color: var(--muted, #7a6f5c); font-size: 0.92rem; }
+@media (max-width: 640px) {
+  .sheet { padding: 29px 22px 45px; }
+  .legend { gap: 9px; font-size: 0.88rem; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
+}
