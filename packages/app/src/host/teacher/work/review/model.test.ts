@@ -76,12 +76,24 @@ describe("WEB-NUZ-PG PG-4: not available apart from an error", () => {
   });
 
   it("puts „nije dokaz autorstva” next to every share", () => {
-    expect(matchShareLine(4)).toBe("Udio teksta koji se podudara: 4 % teksta ove verzije, nije dokaz autorstva");
+    expect(matchShareLine(4)).toBe("Udio teksta koji se podudara: 4 % svih zabilježenih unosa u radu, nije dokaz autorstva");
+    expect(matchShareLine(4, { characters: 120, basis: { characters: 3000, changes: 30 } }))
+      .toBe("Udio teksta koji se podudara: 4 % svih zabilježenih unosa u radu, 120 od 3\u00a0000 znakova, nije dokaz autorstva");
     expect(matchShareLine(0)).toBeNull();
   });
 
   it("names faculty rules in words", () => {
     expect(ruleLines([{ origin: "imported_file", state: "for_review" }, { origin: "typed", state: "in_line" }]))
       .toEqual(["Uvezeno iz datoteke: za pregled", "Tipkano u Ducturi: u skladu"]);
+  });
+
+  it("NF-NAS-6B: puts X and Y beside the label when the server sends them", () => {
+    expect(ruleLines([
+      { origin: "imported_file", state: "exceeded", measuredPercent: 24.5, thresholdPercent: 20 },
+      { origin: "typed", state: "in_line" },
+    ])).toEqual([
+      "Uvezeno iz datoteke: prekoračeno, izmjereno 24,5 % prema pravilu 20 %, nije dokaz autorstva",
+      "Tipkano u Ducturi: u skladu",
+    ]);
   });
 });
