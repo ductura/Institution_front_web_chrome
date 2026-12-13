@@ -164,4 +164,15 @@ describe("provjeriCitate (FPZG)", () => {
     const HN21 = "Horvat, I., i Novak, P. (2021). Drugi zajednicki rad. Zagreb: Izmisljena naklada.";
     expect(vrste("Horvat i Novak (2020, 2021) navode isto.", HN, HN21)).toEqual([]);
   });
+
+  it("puni zavrsni navod istog izvora s lokatorom ne daje nalaz, a bez lokatora ili drugi izvor daje", () => {
+    const zapis = "Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.";
+    const brojiNalaze = (tekst: string) =>
+      provjeriCitate(redom([{ index: 1, text: tekst }, ...lit(zapis)]))!.brojevi.doslovniCitatBezStranice;
+    const citat = "Horvat (2021) pi\u0161e \u201eRitam pisanja je promjenjiv i ovisi o temi\u201c";
+    expect(brojiNalaze(`${citat} (Horvat, 2021, str. 14).`)).toBe(0);
+    expect(brojiNalaze(`${citat} (Horvat, 2021: 14).`)).toBe(0);
+    expect(brojiNalaze(`${citat} (Horvat, 2021).`)).toBe(1);
+    expect(brojiNalaze(`${citat} (Novak, 2019, str. 14).`)).toBe(1);
+  });
 });

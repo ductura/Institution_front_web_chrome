@@ -107,6 +107,18 @@ function uskladiPadeze(tekst: string, poznati: Set<string>): string {
 const CITAT_IZA = /^[^.„"“”()]{0,80}?[:,]?\s*[„"“]([^„"“”]{8,}?)[“”"]/u;
 const LOKATOR_IZA = /^\s*[.,;]?\s*\(\s*(?:(?:str|p|pp|s)\.?\s*)?\d{1,4}(?:\s*[-\u2013]\s*\d{1,4})?\s*\)/iu;
 
+// Puni zavrsni navod istog izvora s lokatorom: "(Horvat, 2021, str. 14)", "(Horvat, 2021: 14)", "(Horvat 2021, pp. 3-5)".
+const PUNI_NAVOD_IZA = /^\s*[.,;]?\s*\(\s*([^()]*?)\s*(?:,\s*(?:str|p|pp|s)\.?\s*|:\s*)\d{1,4}(?:\s*[-\u2013]\s*\d{1,4})?\s*\)/iu;
+
+/** Ima li tekst iza citata lokator: samostalni broj stranice ili puni navod koji sadrzi godinu navoda (isti izvor). */
+function imaLokatorIza(iza: string, godina: string | null): boolean {
+  if (LOKATOR_IZA.test(iza)) return true;
+  const puni = PUNI_NAVOD_IZA.exec(iza);
+  if (!puni) return false;
+  const g = /(?:18|19|20)\d{2}[a-z]?/u.exec(puni[1])?.[0];
+  return g !== undefined && (godina === null || g === godina);
+}
+
 export function profilProvjereCitata(profil: string): CitationSyncRules | null {
   return PRAVILA[profil] ?? null;
 }
@@ -183,7 +195,15 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
     const iza = tekst.slice(navod.end);
     const citat = CITAT_IZA.exec(iza);
     if (!citat || citat[1].trim().split(/\s+/).length < 3) continue;
-    if (LOKATOR_IZA.test(iza.slice(citat[0].length))) continue;
+    // Zavrsni navod bez lokatora motor vec javlja kao nalaz; isti citat se ne javlja drugi put.
+    const krajCitata = navod.end + citat[0].length;
+    const vecPrijavljen = sync.pageIssues.some((p) => {
+      const c = sync.citations.find((x) => x.id === p.citationId);
+      return c !== undefined && c.paragraphIndex === navod.paragraphIndex && c.start >= navod.end && c.start <= krajCitata + 3;
+    });
+    if (vecPrijavljen) continue;
+    const godinaNavoda = /(?:18|19|20)\d{2}[a-z]?/u.exec(navod.rawText)?.[0] ?? null;
+    if (imaLokatorIza(iza.slice(citat[0].length), godinaNavoda)) continue;
     nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: natrag(navod.paragraphIndex), tekst: navod.rawText, poruka: "Doslovni citat uz navod nema broj stranice." });
   }
   nalazi.sort((a, b) => a.odlomak - b.odlomak || a.vrsta.localeCompare(b.vrsta));
