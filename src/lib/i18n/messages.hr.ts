@@ -63,7 +63,7 @@ export const editorPanelLayoutsHr = {
       c: "Prvo samo poglavlja; klik otvara poglavlje s opcijama i potpoglavljima.",
     },
     right: {
-      a: "Kartice u jednom redu: Izvori, Komentari, Pregled, Mentor i predaja, Asistent.",
+      a: "Kartice u jednom redu: Mentor, Izvori, Pregled, Rad, Pomoćnik.",
       b: "Bez kartica. Panel prati poglavlje u kojem pišete; ostalo se otvara po potrebi.",
       c: "Uska traka s ikonama. Panel se otvori na klik i zatvori kad ne treba, pa tekst ima više mjesta.",
     },
@@ -92,8 +92,21 @@ export const editorPanelLayoutsHr = {
   foldChapter: (title: string) => `Sklopi ili rasklopi potpoglavlja: ${title}`,
   /** The "…" on a chapter row (prototype rail.js `rmore`): opens the chapter's "Više radnji" menu in the sheet below the list. */
   chapterActions: (title: string) => `Radnje za poglavlje: ${title}`,
-  groups: { sources: "Izvori", comments: "Komentari", review: "Pregled", work: "Mentor", assistant: "Asistent" },
-  workFull: "Mentor i predaja",
+  groups: { sources: "Izvori", comments: "Mentor", review: "Pregled", work: "Rad", assistant: "Pomoćnik" },
+  workFull: "Rad i predaja",
+  /** STUD-4: the Mentor tab's plan row, filters and foot (student package `commentsPane`). */
+  mentorTab: {
+    plan: "Plan dorade",
+    planOpen: "Otvori plan dorade",
+    filters: "Prikaz komentara",
+    open: "Otvoreno",
+    solved: "Riješeno",
+    all: "Sve",
+    prev: "Prethodni komentar",
+    next: "Sljedeći komentar",
+    ask: "Pitaj mentora",
+    topics: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "tema" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "teme" : "tema"}`,
+  },
   emptyGroup: "Ovdje još nema sadržaja.",
   wholeWork: "Cijeli rad",
   writingIn: "Pišete u poglavlju",

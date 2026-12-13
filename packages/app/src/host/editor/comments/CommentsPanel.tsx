@@ -442,7 +442,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
-            <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id}>
+            <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id} data-resolved={c.resolved ? "" : undefined}>
               <div className={styles.meta}>
                 {c.kind && <PillTag tone={kindTone(c.kind)}>{t.kinds[c.kind]}</PillTag>}
                 <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>

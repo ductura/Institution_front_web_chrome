@@ -1,0 +1,108 @@
+/*
+ * STUD-4 (student package editor.css `.rightTabs`, `.rightScroll`, `.person`, `.planBox`, `.filters`, `.thread`, `.panelFoot`):
+ * the right panel in the package's measures. Global, because the markup of the cards is other writers' (comments/CommentsPanel,
+ * MentorMount) and is reached by attribute and class-part selectors. Only the look; every control keeps its name and behaviour.
+ * Deviations Daniel asked for: no coloured left bar on the quote, no dots as decoration.
+ */
+
+/* Tabs: icon above the word, 65 px, the open one in gold with a 2 px line. */
+:root[data-editor-look] [data-panel-scroll] .right-tabs__list {
+  display: flex; justify-content: space-between; gap: 5px; block-size: 65px; padding: 0 44px 0 14px; /* room for the settings button, the package's close slot */
+  border-block-end: 1px solid var(--rule-2); background: var(--chrome);
+}
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab {
+  position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  block-size: 100%; min-inline-size: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--ink-2); font: 520 11.5px var(--ff-ui); cursor: pointer;
+}
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab:hover { background: none; color: var(--ink); }
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab[aria-selected="true"] { color: var(--accent); }
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab[aria-selected="true"]::after {
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent);
+}
+:root[data-editor-look] [data-panel-scroll] .right-tabs__tab .panel-tabs__count { margin-inline-start: 4px; font-size: 11px; color: inherit; }
+:root[data-editor-look] [data-panel-scroll] .right-tabs__panel { padding: 19px 16px 24px; }
+:root[data-editor-look] [data-panel-scroll] .right-tabs__panel[hidden] { display: none; }
+
+/* Order as in the package: the mentor card, the plan row, the filters, then the threads. The card and the comments share one
+   wrapper (they come from two hosts), so it dissolves and the pieces are ordered here. */
+.mentor-tab { display: flex; flex-direction: column; }
+.mentor-tab__threads { display: contents; }
+.mentor-tab__threads > :not([data-comments-root]) { order: -3; }
+.mentor-tab__plan { order: -2; }
+.mentor-tab__filters { order: -1; }
+.mentor-tab__foot { order: 9; }
+
+/* Plan row. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan {
+  display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; block-size: auto; margin-block: 12px 0; padding: 9px 13px;
+  background: var(--well); border: 1px solid color-mix(in srgb, var(--accent) 27%, var(--rule-2)); border-radius: 8px;
+  color: var(--accent); font: 500 14.5px var(--ff-ui); text-align: start;
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan span { margin-inline-end: auto; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__plan b,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters small {
+  min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 12.4px var(--ff-ui);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+/* Filters. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; gap: 19px; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
+  position: relative; display: flex; align-items: center; gap: 5px; block-size: auto; min-block-size: 0; padding: 8px 0 11px; border: 0; border-radius: 0;
+  background: none; color: var(--ink-2); font: 500 13.8px var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter:hover,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"] { background: none; color: var(--accent); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent);
+}
+
+/* The filter shows or hides cards by the state the card reports (data-resolved). */
+.mentor-tab[data-show="open"] [data-cid][data-resolved],
+.mentor-tab[data-show="solved"] [data-cid]:not([data-resolved]) { display: none; }
+
+/* Thread cards: the Comments card's own cards in the package's `.thread`. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads ul[class*="list"] { display: flex; flex-direction: column; gap: 13px; padding: 0; margin: 0; list-style: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] {
+  padding: 15px 16px; background: var(--card); border: 1px solid var(--rule-2); border-radius: 13px; min-inline-size: 0; overflow-wrap: anywhere;
+  --spot: var(--accent);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid][class*="active"] {
+  border-color: color-mix(in srgb, var(--spot) 56%, var(--rule-2)); background: color-mix(in srgb, var(--spot) 7%, var(--chrome));
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] { gap: 8px; color: var(--spot); font-size: 13.4px; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="quote"] {
+  display: block; margin: 12px 0 10px; padding: 0; border: 0; color: var(--ink-2); font: italic 400 16px/1.36 var(--ff-manuscript);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="body"] { color: var(--ink); font: 440 15.2px/1.51 var(--ff-ui); white-space: pre-wrap; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="actions"] {
+  display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 12px; padding-block-start: 7px; border-block-start: 1px solid var(--rule-2);
+}
+/* Doubled attribute: prototype-look.css sets every panel button to 28 px with a hairline at a higher specificity. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button { min-block-size: 30px; block-size: auto; padding: 4px 1px; border: 0; background: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab] [data-cid] [class*="actions"] button:hover { background: none; color: var(--accent); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="also"] { margin-block-start: 8px; color: var(--accent); font-size: 12.8px; }
+
+/* The package's number badge (`.num`), counted by CSS so the card's markup stays as it is; hidden cards are not counted. */
+.mentor-tab__threads ul[class*="list"] { counter-reset: thread; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"]::before {
+  counter-increment: thread; content: counter(thread); display: inline-grid; place-items: center; min-inline-size: 22px; block-size: 22px; padding-inline: 4px;
+  border-radius: 6px; background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 12px var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] { display: flex; align-items: center; flex-wrap: wrap; }
+
+/* Foot: arrows, count, "Pitaj mentora". */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot {
+  position: sticky; inset-block-end: 0; display: flex; align-items: center; gap: 5px; margin: 14px -16px -24px; padding: 13px 16px;
+  border-block-start: 1px solid var(--rule-2); background: var(--chrome);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__step {
+  display: grid; place-items: center; inline-size: 32px; block-size: 32px; min-block-size: 0; padding: 0; border: 1px solid var(--rule-2); border-radius: 6px; background: none; color: var(--ink-2);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__step:hover { color: var(--accent); background: none; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__foot > span { margin-inline-start: 3px; color: var(--ink-3); font-size: 13px; }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__ask {
+  margin-inline-start: auto; block-size: 32px; min-block-size: 0; padding: 0 11px; border: 1px solid var(--rule-2); border-radius: 6px; background: var(--well); color: var(--ink); font: 500 13.7px var(--ff-ui);
+}
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__ask:hover { color: var(--accent); }

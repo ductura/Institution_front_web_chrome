@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, Details, PanelTabs, TabCount } from "@ductura/ui";
+import { Button, Details, TabCount } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useState } from "react";
 
 import { currentHeading, numberedHeadings } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -14,6 +14,9 @@ import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, f
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 import { PANEL_ICONS as icons } from "./panel-icons";
+import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
+
+const TAB_ORDER: readonly PanelGroup[] = ["comments", "sources", "review", "work", "assistant"];
 
 export type { PanelGroup };
 /** `footer` (ED-77): the host's row at the foot of the panel, as the prototype's `#pfoot`; not in the icon strip (c). */
@@ -94,13 +97,39 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
   const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
   const shown = selection ?? (drawer ? groups[0] : null);
+  // STUD-4 (student package `renderRight`): the five tabs always stand in the package's order, whatever order the person keeps.
+  const tabOrder = TAB_ORDER.filter((id) => groups.includes(id)).concat(groups.filter((id) => !TAB_ORDER.includes(id)));
+  const [picked, setPicked] = useState<PanelGroup | null>(null);
+  const openTab = tabOrder.includes(selection ?? picked ?? tabOrder[0]!) ? (selection ?? picked ?? tabOrder[0]!) : tabOrder[0]!;
+  const chooseTab = (id: PanelGroup) => { setPicked(id); onSelect(id); };
+  const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = tabOrder.indexOf(openTab);
+    const next = event.key === "ArrowRight" ? (at + 1) % tabOrder.length : event.key === "ArrowLeft" ? (at - 1 + tabOrder.length) % tabOrder.length
+      : event.key === "Home" ? 0 : event.key === "End" ? tabOrder.length - 1 : null;
+    const id = next === null ? undefined : tabOrder[next];
+    if (id === undefined) return;
+    event.preventDefault();
+    chooseTab(id);
+    document.getElementById(`right-tab-${id}`)?.focus();
+  };
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
   const view = (group: PanelGroup) => <div className={styles.rightContent} data-panel-content=""><h2 data-panel-title="">{label(group)}</h2>{content(group)}</div>;
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>
     <div className={styles.rightScroll} data-panel-scroll="">
     <div className={styles.rightSettings}>{settings}</div>
-    {layout === "a" && <PanelTabs label={messagesHr.workspace.panelTabs} selected={selection ?? undefined} onChange={(id) => onSelect(id as PanelGroup)}
-      tabs={groups.map((id) => ({ id, label: t.groups[id], content: content(id), count: count(id) }))} />}
+    {layout === "a" && <div className="panel-tabs right-tabs" data-right-tabs="">
+      <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>
+        {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
+          tabIndex={id === openTab ? 0 : -1} className="right-tabs__tab" data-group={id} onClick={() => chooseTab(id)}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[id]} /></svg>
+          <span>{t.groups[id]}{badge(id)}</span>
+        </button>)}
+      </div>
+      {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
+      {tabOrder.map((id) => <div key={id} role="tabpanel" id={`right-panel-${id}`} aria-labelledby={`right-tab-${id}`} className="panel-tabs__panel right-tabs__panel" hidden={id !== openTab}>
+        {id === "comments" ? <MentorTab onOpenPlan={() => chooseTab(tabOrder.includes("work") ? "work" : id)}>{content(id)}</MentorTab> : content(id)}
+      </div>)}
+    </div>}
     {layout === "b" && <>
       <div className={`${styles.panelHeading} ${styles.contextHeading}`} data-context-heading="">
         {selection ? <>

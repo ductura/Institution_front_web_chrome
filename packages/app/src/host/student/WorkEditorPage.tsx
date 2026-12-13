@@ -238,11 +238,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
                 upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
                   task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>} />} />,
-              // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
-              work: ({ editor, assignmentId: id, documentId, submitted }) => <>
-                <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
-                  replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)}
-                  onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
+              // STUD-4: the round's actions are the "Rad" tab; the Mentor card moved to the "Mentor" tab (comments) below.
+              work: ({ documentId, submitted }) => <>
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
@@ -251,8 +248,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
-              comments: ({ editor, documentId, session, submitted, signedOut }) =>
-                <CommentsHost editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
+              // WEB-NUZ-MENTOR-1 (MK-1) moved here by STUD-4: the whole Mentor card above the threads in the "Mentor" tab.
+              comments: ({ editor, assignmentId: id, documentId, session, submitted, signedOut }) => <>
+                <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
+                  replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)}
+                  onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
+                <CommentsHost editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />
+              </>,
               hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).

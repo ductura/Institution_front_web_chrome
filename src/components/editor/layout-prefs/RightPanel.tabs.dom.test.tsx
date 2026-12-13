@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+// STUD-4: the right panel's five tabs in the student package's order, the arrow keys, and the Mentor tab's filter and foot.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { RightPanel } from "./RightPanel";
+
+vi.mock("../LocalDocument", () => ({ useLocalEditor: () => null }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+const host = document.createElement("div");
+document.body.append(host);
+afterEach(() => { act(() => root?.unmount()); root = null; host.replaceChildren(); });
+
+const cards = <ul className="list">
+  <li data-cid="a">Otvorena</li>
+  <li data-cid="b" data-resolved="">Riješena</li>
+</ul>;
+const render = (selection: string | null = null) => {
+  const picked: Array<string | null> = [];
+  root = createRoot(host);
+  act(() => root!.render(<RightPanel layout="a" drawer={false} settings={null} selection={selection as never} onSelect={(g) => { picked.push(g); }}
+    groups={["sources", "comments", "review", "work", "assistant"]}
+    sections={{ comments: cards, sources: <p>Izvori</p>, review: <p>Pregled</p>, work: <p>Rad</p>, assistant: <p>Pomoćnik</p> }} />));
+  return picked;
+};
+const tabs = () => [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
+
+describe("RightPanel tabs (STUD-4)", () => {
+  it("shows Mentor, Izvori, Pregled, Rad and Pomoćnik in that order whatever order the groups come in", () => {
+    render();
+    expect(tabs().map((tab) => tab.textContent?.replace(/\d+$/, ""))).toEqual(["Mentor", "Izvori", "Pregled", "Rad", "Pomoćnik"]);
+    expect(tabs()[0]!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("moves with the arrow keys and tells the page", () => {
+    const picked = render();
+    act(() => { tabs()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
+    expect(picked).toEqual(["sources"]);
+    expect(tabs()[1]!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps every panel mounted and hides the closed ones", () => {
+    render();
+    const panels = [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    expect(panels).toHaveLength(5);
+    expect(panels.filter((panel) => !panel.hidden)).toHaveLength(1);
+  });
+
+  it("filters the cards of the Mentor tab by state and counts them", () => {
+    render();
+    const filter = (name: string) => [...host.querySelectorAll<HTMLButtonElement>(".mentor-tab__filter")].find((button) => button.textContent?.startsWith(name))!;
+    expect(host.querySelector("[data-mentor-tab]")!.getAttribute("data-show")).toBe("open");
+    expect(filter("Otvoreno").textContent).toBe("Otvoreno1");
+    expect(filter("Riješeno").textContent).toBe("Riješeno1");
+    expect(filter("Sve").textContent).toBe("Sve2");
+    act(() => filter("Riješeno").click());
+    expect(host.querySelector("[data-mentor-tab]")!.getAttribute("data-show")).toBe("solved");
+    expect(filter("Riješeno").getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector(".mentor-tab__foot")!.textContent).toContain("2 teme");
+  });
+});
