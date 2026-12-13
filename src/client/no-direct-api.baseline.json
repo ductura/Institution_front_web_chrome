@@ -190,13 +190,9 @@
   "import node:crypto",
   "import vitest"
  ],
- "packages/id-compat/index.js": [
-  "import nanoid",
-  "import nanoid"
- ],
  "src/components/editor/spelling/engine.ts": [
   "fetch",
-  "import hunspell-asm"
+  "import @ductura/lekta/spell"
  ],
  "src/components/editor/sources/proofs/pdf-pages.ts": [
   "import pdfjs-dist",
