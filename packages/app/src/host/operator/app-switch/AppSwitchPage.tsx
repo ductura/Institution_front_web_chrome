@@ -1,7 +1,7 @@
 "use client";
 
 import { ActionRow, Button, Card, DataTable, Dialog, KeyValueList, Notice, PageFrame, StatusMark, TextArea, type DataTableColumn } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
@@ -59,17 +59,27 @@ export default function AppSwitchPage({ source = serverSwitchSource }: { source?
   // A read again after an answer that failed: what is shown may be old, so the page says so and offers a read.
   const [stale, setStale] = useState(false);
 
+  // Every read and every change takes the next turn; an answer counts only while its turn is the newest, so a read
+  // that a later change or read overtook (stop, then start before the first read is back) never shows an old state.
+  const turn = useRef(0);
+
   useEffect(() => {
     let active = true;
-    void source.read().then((result) => { if (active) setView(result); }, () => { if (active) setView({ kind: "unavailable" }); });
+    const mine = ++turn.current;
+    const current = () => active && turn.current === mine;
+    void source.read().then((result) => { if (current()) setView(result); }, () => { if (current()) setView({ kind: "unavailable" }); });
     return () => { active = false; };
   }, [source, attempt]);
 
   // After an answer the switch is read again in place; a failed re-read keeps what is shown and says it may be old.
   const reread = useCallback(() => {
+    const mine = ++turn.current;
     void source.read().then(
-      (result) => { if (result.kind === "ready") { setView(result); setStale(false); } else setStale(true); },
-      () => setStale(true),
+      (result) => {
+        if (turn.current !== mine) return;
+        if (result.kind === "ready") { setView(result); setStale(false); } else setStale(true);
+      },
+      () => { if (turn.current === mine) setStale(true); },
     );
   }, [source]);
 
@@ -86,6 +96,8 @@ export default function AppSwitchPage({ source = serverSwitchSource }: { source?
       return;
     }
     setFieldErrors({});
+    // A read still on its way began before this change: its answer is old now.
+    turn.current += 1;
     setSaving(true);
     setSaveError(undefined);
     const answer = await source.flip(checked.request).catch(() => ({ kind: "unconfirmed" as const }));

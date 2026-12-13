@@ -11,6 +11,7 @@ import AppSwitchPage from "./AppSwitchPage";
 import { bodyOf } from "./fixtures";
 import { appSwitchMessages as t } from "./messages.hr";
 import type { SwitchAnswer, SwitchData, SwitchRead, SwitchRequest, SwitchSource } from "./read";
+import { applyChange } from "./view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -146,6 +147,50 @@ describe("Prekidač aplikacije (OPER-PREKIDAC)", () => {
     expect(text()).toContain(t.stale);
     await click(buttonNamed(t.reread));
     expect(from.value.read).toHaveBeenCalledTimes(3);
+    expect(text()).not.toContain(t.stale);
+  });
+
+  it("drops a read that a later change overtook: stop, then start before the first read is back, stays running", async () => {
+    const started = { ...STOPPED(), changeId: STOPPED().changeId + 1, state: "running" as const, message: null };
+    const afterStop = applyChange(EMPTY(), STOPPED());
+    const afterStart = applyChange(afterStop, started);
+    // The first read answers at once; the reads after each change wait until the test lets them go.
+    const pending: ((result: SwitchRead) => void)[] = [];
+    let reads = 0;
+    const flips: SwitchAnswer[] = [{ kind: "confirmed", change: STOPPED() }, { kind: "confirmed", change: started }];
+    const from: SwitchSource = {
+      read: vi.fn(() => (reads++ === 0 ? Promise.resolve<SwitchRead>({ kind: "ready", data: EMPTY() }) : new Promise<SwitchRead>((done) => { pending.push(done); }))),
+      flip: vi.fn(async () => flips.shift()!),
+    };
+    await mount(from);
+    await click(buttonNamed(t.actions.stop));
+    await type(area("app-switch-reason"), "Planirana nadogradnja baze.");
+    await click(confirmButton());
+    await click(buttonNamed(t.actions.start));
+    await type(area("app-switch-reason"), "Nadogradnja gotova.");
+    await click(confirmButton());
+    expect(pending).toHaveLength(2);
+    // The newer read comes back first, the older one after it: the older one must not win.
+    await act(async () => { pending[1]!({ kind: "ready", data: afterStart }); });
+    await settle();
+    await act(async () => { pending[0]!({ kind: "ready", data: afterStop }); });
+    await settle();
+    expect(host!.querySelector('[data-e2="app-switch-state"]')?.getAttribute("data-state")).toBe("running");
+    expect(buttonNamed(t.actions.stop)).toBeDefined();
+    expect(text()).not.toContain(t.stale);
+    // An overtaken read that fails does not call the view old either.
+    flips.push({ kind: "confirmed", change: STOPPED() }, { kind: "confirmed", change: started });
+    await click(buttonNamed(t.actions.stop));
+    await type(area("app-switch-reason"), "Druga nadogradnja.");
+    await click(confirmButton());
+    await click(buttonNamed(t.actions.start));
+    await type(area("app-switch-reason"), "Druga nadogradnja gotova.");
+    await click(confirmButton());
+    expect(pending).toHaveLength(4);
+    await act(async () => { pending[3]!({ kind: "ready", data: afterStart }); });
+    await act(async () => { pending[2]!({ kind: "unavailable" }); });
+    await settle();
+    expect(host!.querySelector('[data-e2="app-switch-state"]')?.getAttribute("data-state")).toBe("running");
     expect(text()).not.toContain(t.stale);
   });
 
