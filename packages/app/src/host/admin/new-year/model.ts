@@ -9,7 +9,7 @@ export type PreviewCourse = {
   readonly aiPolicy: "prohibited" | "partially_allowed" | "encouraged";
   readonly holderId: string | null;
   readonly groups: readonly string[];
-  readonly action: Action;
+  readonly outcome: Action;
   readonly courseId: string | null;
 };
 
@@ -35,7 +35,7 @@ export function yearChoices(known: readonly string[]): readonly string[] {
 }
 
 /** Only a course the server would create can be carried over. */
-export const transferable = (courses: readonly PreviewCourse[]): readonly PreviewCourse[] => courses.filter((c) => c.action === "create");
+export const transferable = (courses: readonly PreviewCourse[]): readonly PreviewCourse[] => courses.filter((c) => c.outcome === "create");
 
 /** The ids to send: the chosen ones that are still transferable, in the list's order. */
 export function chosenIds(courses: readonly PreviewCourse[], chosen: ReadonlySet<string>): readonly string[] {

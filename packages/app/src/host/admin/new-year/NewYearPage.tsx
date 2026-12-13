@@ -119,7 +119,7 @@ export default function NewYearPage() {
   const columns: DataTableColumn<PreviewCourse>[] = [
     {
       id: "choose", header: t.colChoose,
-      cell: (c) => c.action !== "create" ? null : (
+      cell: (c) => c.outcome !== "create" ? null : (
         <Checkbox
           label={fill(t.chooseFor, { name: nameOf(c) })} checked={chosen.has(c.sourceCourseId)}
           onChange={(e) => {
@@ -133,7 +133,7 @@ export default function NewYearPage() {
     { id: "name", header: t.colName, cell: nameOf, rowHeader: true },
     { id: "ai", header: t.colAiPolicy, cell: (c) => t.aiPolicy[c.aiPolicy] },
     { id: "groups", header: t.colGroups, cell: (c) => (c.groups.length === 0 ? t.noGroups : c.groups.join(", ")) },
-    { id: "action", header: t.colAction, cell: (c) => t.action[c.action] },
+    { id: "action", header: t.colAction, cell: (c) => t.action[c.outcome] },
   ];
   const yearOpenings = openings.kind === "ok" ? openingsOfYear(openings.value, year) : [];
 

@@ -19,7 +19,7 @@ export async function readPreview(year: string, options: ApiOptions = {}): Promi
   }
   if (!result.ok) return { kind: failed(result.status) };
   if (result.body.academicYear !== year) return { kind: "unavailable" };
-  return { kind: "ok", value: { sourceYear: result.body.sourceYear, courses: result.body.courses } };
+  return { kind: "ok", value: { sourceYear: result.body.sourceYear, courses: result.body.courses.map(({ action, ...rest }) => ({ ...rest, outcome: action })) } };
 }
 
 export type OpenOutcome =
