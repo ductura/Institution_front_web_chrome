@@ -171,10 +171,12 @@ export function GdocsHost({ documentId, call, here }: Props) {
   );
   const importActions = preview
     ? <>
-      <Button tone="quiet" onClick={close}>{t.cancel}</Button>
+      <Button tone="quiet" disabled={busy} onClick={close}>{t.cancel}</Button>
       <Button busy={busy} disabled={busy} onClick={() => void confirm()}>{busy ? t.import.confirming : t.import.confirm}</Button>
     </>
     : <Button tone="quiet" onClick={close}>{t.close}</Button>;
+  /** While the confirmation request is pending the dialog cannot be dismissed: closing would discard its answer. */
+  const confirming = busy && preview !== null;
 
   const exportBody = !connected ? connectBlock : exported ? (
     <div role="status">
@@ -198,7 +200,7 @@ export function GdocsHost({ documentId, call, here }: Props) {
         <Button tone="quiet" onClick={show("export")}>{t.exportButton}</Button>
       </div>
       {open === "import" && (
-        <Dialog open title={t.import.title} onClose={close} actions={importActions}>
+        <Dialog open title={t.import.title} onClose={confirming ? () => undefined : close} actions={importActions}>
           <p>{t.import.note}</p>
           {importBody}
           <p role="alert">{message}</p>

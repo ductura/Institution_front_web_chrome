@@ -145,6 +145,32 @@ describe("GdocsHost", () => {
     expect(document.body.querySelector("[role=alert]")?.textContent).toContain("promijenio");
   });
 
+  it("cannot be dismissed while the confirmation is pending, and still inserts the text when it answers", async () => {
+    let release: (value: unknown) => void = () => undefined;
+    const pending = new Promise((resolve) => { release = resolve; });
+    const answers: Record<string, unknown> = {
+      "gdocs.status.get": status(true, true),
+      "work.cloud-imports.versions.get": VERSIONS,
+      "work.cloud-imports.versions.post": PREVIEW,
+    };
+    const api = (async (id: string) => (id === "work.imports.confirm.post" ? pending : answers[id])) as never;
+    act(() => root.render(h(GdocsHost, { documentId: D, call: api })));
+    await settle();
+    await click("Uvezi iz Google Docsa");
+    await type(REF);
+    await click("Prikaži verzije");
+    await click("Pregledaj");
+    await act(async () => button("Potvrdi uvoz")!.click());
+    expect(button("Odustani")?.disabled).toBe(true);
+    const dialog = document.body.querySelector("dialog")!;
+    await act(async () => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); dialog.dispatchEvent(new Event("close")); });
+    await settle();
+    expect(document.body.textContent).toContain("Izmišljeni tekst iz Googlea.");
+    await act(async () => { release(ok({ importId: I, eventId: "e1" })); });
+    await settle();
+    expect(insert).toHaveBeenCalledOnce();
+  });
+
   it("refuses a malformed document reference without a request", async () => {
     const calls = await mount({ "gdocs.status.get": status(true, true) });
     await click("Uvezi iz Google Docsa");
