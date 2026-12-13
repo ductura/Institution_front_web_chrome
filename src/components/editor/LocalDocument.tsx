@@ -217,6 +217,11 @@ export function useLocalSignedOut(): boolean {
   return useLocalDocument().phase === "signed-out";
 }
 
+/** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
+export function useLocalSignedOutIfAny(): boolean {
+  return useContext(LocalDocumentContext)?.phase === "signed-out";
+}
+
 /**
  * True once the work in this tab is submitted (DAN-215): closed by its
  * submission, or the server confirmed it while the load stopped in a sticky

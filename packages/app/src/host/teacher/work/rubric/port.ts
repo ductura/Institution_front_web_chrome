@@ -7,8 +7,8 @@ import type { Level, Mark } from "./rubric-marks-model";
 export type Call = ReturnType<typeof createApi>;
 export type MarksRead =
   | { kind: "ready"; rubricVersion: number; currentVersion: number; rubric: Rubric; marks: readonly Mark[] }
-  /** No rubric of the assignment: the private working criteria stay as they are. */
-  | { kind: "none" }
+  /** No custom rubric or no marks yet: only the text for the student can be published, against this version. */
+  | { kind: "textOnly"; rubricVersion: number }
   | { kind: "signedOut" }
   | { kind: "notFound" }
   | { kind: "unavailable" };
@@ -20,7 +20,7 @@ const status = (s: number): { kind: "signedOut" } | { kind: "notFound" } | { kin
   s === 401 ? { kind: "signedOut" } : s === 404 ? { kind: "notFound" } : { kind: "unavailable" };
 
 /**
- * Reads the work (for its assignment), the assignment's rubric and the work's marks. "none" when the assignment has
+ * Reads the work (for its assignment), the assignment's rubric and the work's marks. "textOnly" when the assignment has
  * no rubric (version 0 or no criteria) or the work has no marks. A foreign or unknown work is 404 on every route.
  */
 export async function readRubricMarks(call: Call, documentId: string): Promise<MarksRead> {
@@ -34,7 +34,7 @@ export async function readRubricMarks(call: Call, documentId: string): Promise<M
     ]);
     if (!rubric.ok) return status(rubric.status);
     if (!marks.ok) return status(marks.status);
-    if (rubric.body.version === 0 || rubric.body.criteria.length === 0 || marks.body.rubricVersion === 0) return { kind: "none" };
+    if (rubric.body.version === 0 || rubric.body.criteria.length === 0 || marks.body.rubricVersion === 0) return { kind: "textOnly", rubricVersion: rubric.body.version };
     const criteria: RubricCriterion[] = [];
     for (const c of rubric.body.criteria) {
       const [a, b, d] = c.levels;
