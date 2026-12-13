@@ -108,6 +108,7 @@ export const pageLabelsEn = {
   usageMetrics: "System use",
   profileCoverage: "Lekta profile coverage",
   mentorWorkload: "Mentor workload",
+  workAccess: "Access trail",
   lektaTools: "Lekta tools",
   lektaSources: "Check against your own sources",
   milestoneTemplate: "Milestone template",
