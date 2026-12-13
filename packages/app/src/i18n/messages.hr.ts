@@ -82,6 +82,7 @@ export const pageLabelsHr = {
   receiptCheck: "Provjera potvrde",
   originThresholds: "Pragovi po vrsti podrijetla",
   pilotMetrics: "Mjerila pilota",
+  consumption: "Potrošnja po ustanovi",
   actionLog: "Dnevnik radnji",
   problemReports: "Prijave problema",
   institutionBranding: "Znak ustanove",
