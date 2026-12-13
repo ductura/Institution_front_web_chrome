@@ -121,8 +121,10 @@ function imaLokatorIza(iza: string, godina: string | null, autor: string): boole
   // Zavrsni navod bez autora ("(2021, str. 14)") pripada navodu uz koji stoji.
   const zavrsniAutor = normalize(puni[1].slice(0, g.index)).trim();
   if (zavrsniAutor.replace(/[^\p{L}]/gu, "") === "") return true;
+  // Cijela prezimena, ne podniz: "Horvat" ne smije proci uz "Horvatić".
+  const rijeci = new Set(zavrsniAutor.split(/[^\p{L}\p{N}'\u2019-]+/u).filter(Boolean));
   const prezimena = autor.match(/\p{Lu}[\p{L}'\u2019-]{2,}/gu) ?? [];
-  return prezimena.every((r) => zavrsniAutor.includes(normalize(r).trim()));
+  return prezimena.every((r) => rijeci.has(normalize(r).trim()));
 }
 
 export function profilProvjereCitata(profil: string): CitationSyncRules | null {

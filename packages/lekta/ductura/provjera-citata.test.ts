@@ -185,6 +185,14 @@ describe("provjeriCitate (FPZG)", () => {
     expect(provjeriCitate(isti)!.nalazi).toEqual([]);
   });
 
+  it("zavrsni navod usporedjuje cijela prezimena: Horvatic nije Horvat", () => {
+    const H = "Horvat, I. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.";
+    const citat = "Horvat (2021) pi\u0161e \u201eRitam pisanja je promjenjiv i ovisi o temi\u201c";
+    const brojiNalaze = (tekst: string) => provjeriCitate(redom([{ index: 1, text: tekst }, ...lit(H)]))!.brojevi.doslovniCitatBezStranice;
+    expect(brojiNalaze(`${citat} (Horvati\u0107, 2021, str. 14).`)).toBe(1);
+    expect(brojiNalaze(`${citat} (Horvat, 2021, str. 14).`)).toBe(0);
+  });
+
   it("grupa godina bez zareza iza autora ostaje uz autora i iza tocke-zareza", () => {
     const H = (g: string) => `Horvat, I. (${g}). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.`;
     const oba = redom([{ index: 1, text: "Tvrdnja (Horvat 2020; 2021)." }, ...lit(H("2020"), H("2021"))]);
