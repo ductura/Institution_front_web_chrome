@@ -1,0 +1,5 @@
+/* PROC-DODATAK-WORD: the text of a snapshot keeps its line ends and wraps long words; layout only. */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -1,5 +1,8 @@
 // N-06 "Rad" (WEB-2150, PARITET N-06 br. 10): interface text exactly as in the prototype
 // (Ductura_nastavnik.html, screen "rad") and INVENTAR-nastavnik. Dorada (dd-h) is another task.
+import { pluralHr } from "../../../../../../src/lib/i18n/hr";
+import { groupHr } from "../../../../../../src/lib/i18n/length-line";
+
 export const workFrameMessages = {
   backToCourses: "Natrag na kolegije",
   noName: "Ime studenta nije dostupno",
@@ -95,7 +98,9 @@ export const workFrameMessages = {
   nextSession: "Sljedeća sesija",
   sShareWords: "svih riječi rada",
   sShareMinutes: "ukupnog vremena pisanja",
-  typedIn: "teksta ove verzije natipkano u Ducturi",
+  /** NF-NAS-6B: the basis of the share is all inputs recorded in the work (Ductus#2064 c.7501596642), not one version. */
+  typedIn: "svih zabilježenih unosa u radu natipkano u Ducturi",
+  typedOf: (part: number, basis: number): string => `${groupHr(part)} od ${groupHr(basis)} ${pluralHr(basis, "znaka", "znaka", "znakova")}`,
   // D-317: the numbers are a fact, not a verdict; the note stays visible next to them.
   timelineNote: "Brojke su podatak, ne presuda. Tempo pisanja ovisi o pristupačnosti, jeziku i načinu rada i nije dokaz o korištenju AI-ja.",
   timelineEmpty: "Još nema zabilježenih sesija.",

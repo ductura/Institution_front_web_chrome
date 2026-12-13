@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, Card, DataTable, Tag, PageFrame, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, Select, Tag, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { useHost } from "../../context";
 import { problemReportsMessages as t } from "./messages.hr";
-import { readReports, setReportStatus, type ReportStatus, type ReportsState } from "./read";
+import { categoryOptions, filterReports, NO_FILTER, parseChoice, stateOptions, type ReportFilter } from "./filter";
+import { escalateReport, readReports, setReportStatus, type ReportStatus, type ReportsState } from "./read";
 import { routingFor, viewerOf, type RoutingRow } from "./routing";
 import { reportRows, type ReportRow } from "./view";
 
@@ -26,6 +27,7 @@ export default function ProblemReportsPage() {
   const [view, setView] = useState<ReportsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ReportFilter>(NO_FILTER);
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
@@ -46,6 +48,13 @@ export default function ProblemReportsPage() {
     else say(t.changeFailed);
   }
 
+  async function escalate(row: ReportRow, name: string) {
+    setBusy(row.reference);
+    const result = await escalateReport(row.reference, row.category);
+    setBusy(null);
+    setNotice((result.kind === "opened" ? t.escalated : result.kind === "denied" ? t.escalateDenied : t.escalateFailed).replace("{report}", name));
+  }
+
   const nameOf = (row: ReportRow) => t.reportName.replace("{n}", String(row.n)).replace("{when}", date.format(new Date(row.createdAt)));
   const columns: DataTableColumn<ReportRow>[] = [
     { id: "number", header: t.number, cell: (row) => row.n, rowHeader: true },
@@ -59,14 +68,22 @@ export default function ProblemReportsPage() {
       cell: (row) => {
         const next: ReportStatus = row.status === "received" ? "resolved" : "received";
         return (
-          <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${next === "resolved" ? t.markResolved : t.markReceived}: ${nameOf(row)}`} onClick={() => void change(row.reference, nameOf(row), next)}>
-            {next === "resolved" ? t.markResolved : t.markReceived}
-          </Button>
+          <>
+            <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${next === "resolved" ? t.markResolved : t.markReceived}: ${nameOf(row)}`} onClick={() => void change(row.reference, nameOf(row), next)}>
+              {next === "resolved" ? t.markResolved : t.markReceived}
+            </Button>
+            {row.status === "received" && (
+              <Button size="small" tone="secondary" busy={busy !== null} aria-label={`${t.escalate}: ${nameOf(row)}`} onClick={() => void escalate(row, nameOf(row))}>
+                {t.escalate}
+              </Button>
+            )}
+          </>
         );
       },
     },
   ];
 
+  const shown = new Set(view.kind === "ready" ? filterReports(view.data.reports, filter).map((r) => r.reference) : []);
   return (
     <section className="page" data-role={role ?? undefined} data-nf7="OA-7">
       <PageFrame title={t.title} lede={t.lead}>
@@ -83,7 +100,14 @@ export default function ProblemReportsPage() {
           ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
           : (
             <Card title={t.reportsTitle} level={2}>
-              <DataTable caption={t.table} columns={columns} rows={reportRows(view.data.reports)} rowKey={(row) => row.reference} empty="" />
+              <div role="group" aria-label={t.filtersTitle}>
+                <Select label={t.filterCategory} options={categoryOptions} value={filter.category} onChange={(event) => setFilter({ ...filter, category: parseChoice(event.target.value, categoryOptions) })} />
+                <Select label={t.filterState} options={stateOptions} value={filter.status} onChange={(event) => setFilter({ ...filter, status: parseChoice(event.target.value, stateOptions) })} />
+              </div>
+              <p role="status">{t.filterCount.replace("{shown}", String(shown.size)).replace("{total}", String(view.data.reports.length))}</p>
+              {shown.size === 0
+                ? <Card title={t.filteredEmptyTitle} level={3} center empty={t.filteredEmptyBody} />
+                : <DataTable caption={t.table} columns={columns} rows={reportRows(view.data.reports).filter((row) => shown.has(row.reference))} rowKey={(row) => row.reference} empty="" />}
               {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
               <p>{t.privacy}</p>
             </Card>
