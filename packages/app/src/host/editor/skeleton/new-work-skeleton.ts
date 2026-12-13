@@ -46,7 +46,7 @@ export function skeletonParts(profile: RuleProfile | null): SkeletonPart[] {
   const parts: SkeletonPart[] = [
     { type: "heading", level: 1, text: t.hints.title, key: "cover" },
     h2(workPartsMessages.declaration, "declaration"), para(t.hints.declaration),
-    { type: "pageBreak" },
+    // No page break after the declaration: "Dijelovi rada" refuses to rewrite a section that holds anything but text.
     // The key words are one block "Ključne riječi: a, b, c": that is the form the structure check and the rehearsal read.
     h2(t.parts.abstractHr, "abstractHr"), para(t.hints.abstractHr), para(`${t.parts.keywordsHr}: ${t.hints.keywordsHr}`),
     h2(t.parts.abstractEn, "abstractEn"), para(t.hints.abstractEn), para(`${t.parts.keywordsEn}: ${t.hints.keywordsEn}`),

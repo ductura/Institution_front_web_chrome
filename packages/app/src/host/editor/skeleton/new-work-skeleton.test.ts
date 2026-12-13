@@ -105,6 +105,19 @@ describe("declaration and the parts dialog", () => {
     expect(workPartPositions(e.state.doc).declaration).toBeDefined();
     expect(workPartPositions(e.state.doc).declaration!.from).toBe(e.state.doc.firstChild!.nodeSize);
   });
+  it("can be rewritten through Dijelovi rada (no page break inside the declaration section)", async () => {
+    const { readWorkParts, writeWorkParts } = await import("@/components/editor/parts/work-parts-document");
+    const e = v4();
+    applyNewWorkSkeleton(e, full);
+    const display = { abbreviations: false, romanNumerals: false, endnotes: false, index: false };
+    const value = readWorkParts(e.state.doc, display)!;
+    expect(value.declaration.enabled).toBe(true);
+    const tr = e.state.tr;
+    expect(writeWorkParts(tr, { ...value, declaration: { enabled: true, text: "Moja izjava." } })).toBe(true);
+    e.view.dispatch(tr);
+    expect(readWorkParts(e.state.doc, display)!.declaration.text).toBe("Moja izjava.");
+    expect(e.getJSON().content!.filter((c) => c.type === "pageBreak")).toHaveLength(1);
+  });
 });
 
 describe("what the rest of the editor reads", () => {
