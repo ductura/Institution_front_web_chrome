@@ -116,7 +116,11 @@
   :global([data-student-tools]) { row-gap: 0; }
   :global([data-student-tools]) > :global(button[data-tool]),
   :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 44px; min-height: 44px; height: 44px; }
-  :global([data-student-tools]) > .wrap [role="toolbar"] select { min-height: 44px; height: 44px; width: 110px; margin-inline-end: 4px; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] select {
+    min-height: 44px; height: 44px; width: 110px; margin-inline-end: 4px;
+    /* Round 7 (package `.format`): a quiet word with its arrow, no box, also on the phone. */
+    background: transparent; border-color: transparent; color: var(--ink-2); font-size: .87rem; box-shadow: none;
+  }
   :global([data-student-tools]) > :global([data-counters]) > button { min-width: 44px; min-height: 44px; height: 44px; }
   :global([data-student-tools]) > .wrap .ctx button { min-height: 44px; height: 44px; }
   /* ED-TRAKA-GORE: in the one top bar the style select cannot fold, so it narrows to leave the title its room. */
@@ -146,6 +150,8 @@
     > :global(:is(button[data-tool="comment"])) {
     font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
   }
+  /* Round 7 (package `.t-insert`): Umetni has no arrow after its word; the menu still opens on click. */
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="insert"]) :global([data-menu-caret]) { display: none; }
   /* Umetni's word already ends in its own ▾. */
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"])) > :global(button[data-tool="insert"])::after { content: none; }
 }

@@ -330,7 +330,7 @@ function Menu({ label, tool, items, onSelect, quick }: {
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
         // Folded into Više, the menu opens under Više (anchorBox).
-        onClick={(e) => { const b = anchorBox(e.currentTarget); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label} ▾</Button>
+        onClick={(e) => { const b = anchorBox(e.currentTarget); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label}<span data-menu-caret="" aria-hidden="true"> ▾</span></Button>
       {quick ? createPortal(menu, document.body) : layer ? createPortal(menu, layer) : menu}
     </>
   );

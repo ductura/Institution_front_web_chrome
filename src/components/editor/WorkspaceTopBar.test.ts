@@ -151,7 +151,9 @@ describe("the one top bar", () => {
       createElement(TopBarCenterSlot.Provider, { value: createElement("div", null) },
         createElement(WorkspaceTopBarView, { assignmentId: ID, title: "x", online: true, theme: "light", onTheme: () => {}, before: 2, saved: { text: "Spremljeno na uređaju", dot: "ok" } })),
     );
-    expect(html).toMatch(/Provjera<b[^>]*>2<\/b>/);
+    // Round 7: no visible badge (the package has none); the count is in the tab's name and title.
+    expect(html).not.toMatch(/Provjera<b/);
+    expect(html).toMatch(/<button[^>]*aria-label="Provjera: [^"]*"[^>]*title="Provjera: [^"]*"/);
     expect(html).not.toContain("data-count=");
     expect(html).toMatch(/<a[^>]*aria-label="Predaj rad: [^"]*"[^>]*><svg/);
     expect(html).toContain('aria-label="Spremljeno na uređaju"');

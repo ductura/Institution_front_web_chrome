@@ -159,11 +159,11 @@ export function WorkspaceTopBarView({
         <nav className={styles.tabs} aria-label={MODES.label}>
           <button type="button" className={`${styles.tab} ${styles.tabOn}`} aria-current="page"><Icon name="pen" />{MODES.write}</button>
           <button type="button" className={styles.tab} disabled title={MODES.readSoon}><Icon name="book" />{MODES.read}</button>
-          {/* Package: the count of what is left before the submission sits on this tab, not on the gold button. */}
+          {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
           <button type="button" className={styles.tab} onClick={() => requestPanel("review")}
-            aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
+            aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
+            title={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
             <Icon name="check" />{MODES.check}
-            {before !== null && before > 0 ? <b className={styles.tabCount} aria-hidden="true">{before}</b> : null}
           </button>
         </nav>
         <div className={styles.group}>
