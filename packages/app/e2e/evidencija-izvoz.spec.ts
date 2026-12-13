@@ -8,6 +8,8 @@ import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { evidenceExportText as t, exportCheckText as c } from "../src/host/student/evidence/messages.hr";
 import { exportFixture } from "../src/host/student/evidence/export.fixture";
+import { SCREENS } from "./a11y/screens";
+import { otvori } from "./viz/otvori";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d4a";
@@ -115,6 +117,36 @@ test.describe("NF-S-EVID-IZVOZ-WEB Preuzmi svoju evidenciju", () => {
     await dialog.getByLabel(c.pick).setInputFiles(other);
     await expect(dialog.getByTestId("export-check-result")).toHaveText(c.notExport);
   });
+});
+
+// The provenance page of a submitted work ("puno" scenario) offers the same export and the same file check.
+test("NF-S-EVID-IZVOZ-WEB on Podrijetlo teksta: export and check the downloaded file", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const screen = SCREENS.find((s) => s.name === "student: podrijetlo teksta")!;
+  await otvori(page, screen, "puno");
+  const { zip } = await exportFixture();
+  const real = Buffer.from(await crypto.subtle.digest("SHA-256", zip)).toString("hex");
+  const asked: string[] = [];
+  // Registered after the scenario's server, so it answers first (Playwright matches the latest route first).
+  await page.route("**/api/v1/student/works/*/evidence-export", (route) => {
+    asked.push(route.request().method());
+    return route.fulfill({
+      status: 200, body: Buffer.from(zip),
+      headers: { "content-type": "application/zip", "cache-control": "private, no-store", "x-content-sha256": real },
+    });
+  });
+  const section = page.locator("[data-evidence-export]");
+  await expect(section.getByText(t.notSubmission)).toBeVisible();
+  await expect(section.getByText(t.notProof)).toBeVisible();
+  expect(asked).toEqual([]);
+  const download = page.waitForEvent("download");
+  await section.getByRole("button", { name: t.start }).click();
+  const saved = info.outputPath("evidencija-rada.zip");
+  await (await download).saveAs(saved);
+  expect(asked).toEqual(["GET"]);
+  await expect(section.getByTestId("evidence-export-result")).toContainText(t.done);
+  await section.getByLabel(c.pick).setInputFiles(saved);
+  await expect(section.getByTestId("export-check-result")).toHaveAttribute("data-kind", "verified");
 });
 
 for (const width of [390, 1280]) {
