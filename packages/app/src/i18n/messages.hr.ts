@@ -93,6 +93,7 @@ export const pageLabelsHr = {
   operatorTools: "Alati za dijagnostiku i popravak",
   operatorSettings: "Postavke",
   operatorGuide: "Upute",
+  appSwitch: "Prekidač aplikacije",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
   courseOpenings: "Otvoreni kolegiji",
