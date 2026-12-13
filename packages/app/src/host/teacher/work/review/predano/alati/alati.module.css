@@ -1,0 +1,496 @@
+/*
+ * The reading tools of a submitted work, drawn as in the package "Ductura_Predani_rad" (reader.css): the right-hand
+ * tool row, the dialogs (search, reading settings, downloads, other tools) and the bottom bar of the phone.
+ * The package's colours are kept here under their own names on `.tok`, so nothing shared (tokens, shell) is
+ * touched; `[data-reading-theme="light"]` on any ancestor switches them to the light interface.
+ */
+.tok {
+  --bg: #191a1a;
+  --panel: #222323;
+  --raised: #2c2d2c;
+  --hover: #343532;
+  --card: #292a29;
+  --text: #f6f5f0;
+  --sub: #c4c5c0;
+  --muted: #a9aaa5;
+  --line: #393a38;
+  --line2: #474844;
+  --selection: #3a352c;
+  --gold: #e4c185;
+  --btn: #e8c88e;
+  --btn-text: #282218;
+  --btn-hover: #f2d6a2;
+  --goldborder: #927949;
+  --ring: #e4c185;
+  --ui: "Instrument Sans", system-ui, sans-serif;
+}
+
+:global([data-reading-theme="light"]) .tok {
+  --bg: #eeede8;
+  --panel: #faf9f6;
+  --raised: #fffefa;
+  --hover: #ebe9e1;
+  --card: #fffefa;
+  --text: #22231f;
+  --sub: #4c4e47;
+  --muted: #63645b;
+  --line: #dfded7;
+  --line2: #d4d2c9;
+  --selection: #eee5d3;
+  --gold: #805b20;
+  --btn: #866523;
+  --btn-text: #fff;
+  --btn-hover: #765218;
+  --goldborder: #b1905a;
+  --ring: #805b20;
+}
+
+.btn,
+.iconBtn,
+.primary,
+.secondary,
+.soft {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn:focus-visible,
+.iconBtn:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible,
+.soft:focus-visible,
+.pick:focus-visible,
+.navRow:focus-visible,
+.input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.iconBtn {
+  width: 36px;
+  height: 36px;
+  color: var(--sub);
+  border-radius: 8px;
+}
+
+.iconBtn:hover:not(:disabled),
+.soft:hover,
+.secondary:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.iconBtn[aria-pressed="true"] {
+  color: var(--gold);
+}
+
+.primary,
+.secondary,
+.soft {
+  min-height: 38px;
+  font-size: 0.9rem;
+  font-weight: 550;
+  padding: 0 14px;
+  border-radius: 8px;
+}
+
+.primary {
+  color: var(--btn-text);
+  background: var(--btn);
+  font-weight: 600;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--btn-hover);
+}
+
+.secondary {
+  background: var(--raised);
+  border: 1px solid var(--line2);
+  color: var(--text);
+}
+
+.soft {
+  color: var(--sub);
+}
+
+/* The tool row (the bar's right-hand side) */
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mastActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.phone {
+  display: none;
+}
+
+/* Dialog: .fr-dialog with its top, body and foot */
+.dialog {
+  padding: 0;
+  width: min(532px, 94vw);
+  max-height: 91dvh;
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--ui);
+  box-shadow: 0 20px 70px #0004;
+  overscroll-behavior: contain;
+}
+
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dialog::backdrop {
+  background: #080a0b88;
+  backdrop-filter: blur(4px);
+}
+
+.wide {
+  width: min(580px, 94vw);
+}
+
+.wider {
+  width: min(920px, 94vw);
+}
+
+.top,
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.top {
+  justify-content: space-between;
+  padding: 15px 23px 15px 25px;
+  border-bottom: 1px solid var(--line);
+}
+
+.top h2 {
+  margin: 0;
+  font-size: 1.28rem;
+  letter-spacing: -0.03em;
+}
+
+.body {
+  padding: 22px 25px 26px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.body p {
+  line-height: 1.56;
+  margin: 0;
+}
+
+.foot {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 17px 23px 17px 25px;
+  border-top: 1px solid var(--line);
+}
+
+.fine {
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.46;
+  margin: 0;
+}
+
+.input {
+  width: 100%;
+  display: block;
+  min-width: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line2);
+  background: var(--bg);
+  color: var(--text);
+  font: 400 1rem/1.45 var(--ui);
+  padding: 12px;
+}
+
+.input:focus {
+  border-color: var(--goldborder);
+}
+
+/* Search results */
+.picker {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 9px;
+}
+
+.pick {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  display: grid;
+  gap: 6px;
+  padding: 15px;
+  min-width: 0;
+  white-space: normal;
+  background: var(--card);
+  line-height: 1.42;
+  font: 400 1rem/1.42 var(--ui);
+  overflow-wrap: anywhere;
+}
+
+.pick:hover {
+  background: var(--hover);
+}
+
+.pick strong {
+  font-size: 0.86rem;
+  color: var(--gold);
+}
+
+.pick mark {
+  background: #efd19194;
+  color: var(--text);
+  padding: 0.07em 0;
+  box-decoration-break: clone;
+}
+
+/* Rows of settings and of the menu */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 17px;
+}
+
+.list {
+  gap: 4px;
+}
+
+.list .fine {
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.46;
+  margin: 0;
+}
+
+.types {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.type {
+  appearance: none;
+  background: none;
+  color: inherit;
+  font: 400 0.905rem/1.3 var(--ui);
+  cursor: pointer;
+  flex: 1;
+  min-width: 110px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 8px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  padding: 8px 9px;
+  min-height: 43px;
+}
+
+.type:hover {
+  background: var(--hover);
+}
+
+.type[aria-pressed="true"] {
+  border-color: var(--goldborder);
+  background: var(--selection);
+  color: var(--gold);
+}
+
+.type:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sizeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.navRow {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 16px;
+  width: 100%;
+  padding: 11px;
+  border-radius: 9px;
+  text-decoration: none;
+}
+
+.navRow:hover {
+  background: var(--hover);
+}
+
+.navRow svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.navRow b {
+  display: block;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.navRow small {
+  display: block;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--muted);
+  margin-top: 3px;
+  font-weight: 410;
+}
+/* Bottom bar of the phone */
+.pocket {
+  display: none;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+}
+
+.navItem {
+  appearance: none;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  align-content: center;
+  min-height: 46px;
+  color: var(--sub);
+  font: inherit;
+  font-size: 0.83rem;
+}
+
+.navItem svg {
+  color: var(--gold);
+  height: 20px;
+  width: 20px;
+}
+
+.navItem[aria-pressed="true"] {
+  color: var(--text);
+}
+
+@media (max-width: 980px) {
+  .pocket {
+    display: grid;
+  }
+}
+
+@media (max-width: 850px) {
+  .phone {
+    display: inline-flex;
+  }
+
+  .hideOnPhone {
+    display: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+    margin: auto auto 0;
+  }
+
+  .navRow {
+    min-height: 52px;
+  }
+
+  .type {
+    min-width: 82px;
+    padding: 11px 6px;
+    gap: 4px;
+    font-size: 0.852rem;
+  }
+
+  .type svg {
+    display: none;
+  }
+
+  .body {
+    padding: 18px 19px calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .top,
+  .foot {
+    padding: 11px 15px;
+    gap: 6px;
+  }
+
+  .foot {
+    padding-bottom: calc(13px + env(safe-area-inset-bottom));
+  }
+
+  .top h2 {
+    font-size: 1.16rem;
+  }
+}
+
+@media (max-width: 370px) {
+  .navItem {
+    font-size: 0.765rem;
+  }
+}
+
+@media print {
+  .tools,
+  .mastActions,
+  .pocket,
+  .dialog {
+    display: none !important;
+  }
+}
