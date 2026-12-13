@@ -28,7 +28,7 @@ const button = (text: string) => [...document.querySelectorAll("button")].find((
 describe("NewWorkSkeletonDialog", () => {
   it("lists the parts and inserts nothing until confirmed", async () => {
     await open();
-    expect(document.body.textContent).toContain("Key words");
+    expect(document.body.textContent).toContain("Summary");
     expect(document.body.textContent).toContain("Izjava");
     expect(editor!.state.doc.childCount).toBe(1);
   });

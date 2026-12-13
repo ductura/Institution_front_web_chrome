@@ -42,17 +42,17 @@ describe("skeletonParts", () => {
     for (const profile of PROFILES) {
       const heads = skeletonHeadings(profile);
       expect(heads[0]).toBe("[Naslov rada]");
-      expect(heads.slice(1, 3)).toEqual(["Izjava o samostalnoj izradi rada", "Naslovnica"]);
-      expect(heads.slice(3, 7)).toEqual(["Sažetak", "Ključne riječi", "Abstract", "Key words"]);
+      expect(heads.slice(1, 4)).toEqual(["Izjava o samostalnoj izradi rada", "Sažetak", "Summary"]);
       expect(heads.at(-1)).toBe("Literatura");
-      expect(heads.indexOf("Uvod")).toBeGreaterThan(6);
+      expect(heads.indexOf("Uvod")).toBeGreaterThan(3);
       expect(heads.indexOf("Zaključak")).toBeLessThan(heads.indexOf("Literatura"));
     }
   });
-  it("names the institution and the kind of work on the cover", () => {
+  it("writes the key words as one block the checks and the rehearsal read, and no second cover", () => {
     const text = skeletonParts(full).flatMap((p) => (p.type === "paragraph" ? [p.text] : []));
-    expect(text).toContain("[Fakultet društvenih znanosti Primjer]");
-    expect(text).toContain("[Diplomski rad]");
+    expect(text.filter((x) => /^Ključne riječi: /u.test(x))).toHaveLength(1);
+    expect(text.filter((x) => /^Keywords: /u.test(x))).toHaveLength(1);
+    expect(skeletonHeadings(full)).not.toContain("Naslovnica");
   });
 });
 
@@ -104,5 +104,17 @@ describe("declaration and the parts dialog", () => {
     applyNewWorkSkeleton(e, full);
     expect(workPartPositions(e.state.doc).declaration).toBeDefined();
     expect(workPartPositions(e.state.doc).declaration!.from).toBe(e.state.doc.firstChild!.nodeSize);
+  });
+});
+
+describe("what the rest of the editor reads", () => {
+  it("keeps the English part as Summary for the rehearsal and the key words in the checked form", async () => {
+    const { readRehearsal } = await import("@/components/editor/submission-rehearsal/rehearsal-model");
+    const e = v4();
+    applyNewWorkSkeleton(e, full);
+    const read = readRehearsal(e.state.doc, null);
+    expect(read.summary).toBeDefined();
+    expect(read.abstract).toBeDefined();
+    expect(read.keywords).toBeDefined();
   });
 });
