@@ -114,8 +114,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
         </div>
       )}
       {thread.comments.slice(1).map((entry) => (
-        <p key={entry.id} className={styles.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
+        <p key={entry.id} className={styles.reply} title={entryWho(entry)}>
           {entry.body}
         </p>
       ))}

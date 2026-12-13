@@ -234,7 +234,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
   const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
   // NAST-1: the chapters with their comment counts, and the package's open/resolved filter of the comment list.
-  const [filter, setFilter] = useState<ThreadFilter>("all");
+  const [filter, setFilter] = useState<ThreadFilter>("open");
   const chapterList = useMemo(
     () => chaptersOf(stopped ? null : view.document, outline, placed.map((p) => p.thread.anchor?.nodeId ?? null)),
     [stopped, view.document, outline, placed],

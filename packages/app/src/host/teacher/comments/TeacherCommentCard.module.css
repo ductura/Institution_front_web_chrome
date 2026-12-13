@@ -13,7 +13,8 @@
 .flag { margin-inline-start: auto; flex: none; display: inline-flex; color: var(--ink-2); }
 .quote { margin: 0; padding: 0; border: 0; background: transparent; text-align: start; font: italic 400 15px/1.4 var(--ff-serif, Georgia, serif); color: var(--ink-2); overflow-wrap: anywhere; }
 .quoteButton { cursor: pointer; }
-.quoteButton:hover, .quoteButton:focus-visible { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.quoteButton:hover, .quoteButton:focus-visible { color: var(--ink); text-decoration: none; }
+.quoteButton, .quoteButton * { text-decoration: none; }
 .body { display: grid; gap: 6px; font: 400 15px/1.45 var(--ff-ui); }
 .body p { margin: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
 .actions { display: flex; align-items: center; gap: 18px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--rule-2); }
