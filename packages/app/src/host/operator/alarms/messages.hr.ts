@@ -30,7 +30,7 @@ export const alarmsMessages = {
   },
   kinds: {
     ready_database: "Baza podataka nije spremna",
-    ready_storage: "Pohrana nije spremna",
+    ready_storage: "Spremište datoteka nije spremno",
     ready_queue: "Red poslova nije spreman",
     ready_signing: "Potpisivanje nije spremno",
   },
