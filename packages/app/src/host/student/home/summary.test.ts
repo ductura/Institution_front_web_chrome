@@ -45,6 +45,11 @@ describe("weekSummary (Daniel 4. 12., 1)", () => {
     expect(rows.filter((r) => matchesFilter(r, "week", NOW))).toHaveLength(0);
   });
 
+  it("does not count a passed deadline whose work state is not known (DIZ-ZADACI-STATUS)", () => {
+    expect(weekSummary([row("2026-12-16T22:59:00Z"), { kind: "zadatak" as const, dueAt: "2026-12-01T10:00:00Z", unknown: true as const }], NOW))
+      .toBe("Ovaj tjedan nemate rokova. Sljedeći rok je 16. 12. u 23:59.");
+  });
+
   it("says nothing when nothing is open", () => {
     expect(weekSummary([row("2026-12-09T12:18:00Z", "predano")], NOW)).toBeNull();
     expect(weekSummary([], NOW)).toBeNull();
