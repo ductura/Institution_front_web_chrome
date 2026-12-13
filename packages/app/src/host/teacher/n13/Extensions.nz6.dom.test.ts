@@ -25,11 +25,10 @@ describe("N13Extensions filter (NZ-6)", () => {
     return host;
   };
   const cards = (host: HTMLElement) => [...host.querySelectorAll("[data-testid='n13-extension']")];
-  /** Each card as [student, line, ...the lines behind its chevron], the chevrons opened first. */
+  /** Each row as [student, line, ...the lines under it]. */
   const rows = async (host: HTMLElement) => {
-    await act(async () => { cards(host).forEach((card) => card.querySelector<HTMLButtonElement>("button[aria-expanded='false']")?.click()); });
     return cards(host).map((card) => {
-      const body = card.querySelector(":scope > div")!;
+      const body = card.querySelector(":scope > span:nth-child(2)")!;
       return [body.children[0]!.textContent, body.children[1]!.textContent, ...[...card.querySelectorAll("p")].map((p) => p.textContent)];
     });
   };
@@ -149,7 +148,7 @@ describe("N13Extensions late exceptions (NZ-5, variant B)", () => {
 
   it("lists a recorded exception with the mark „iznimka”, the student and the deadline", async () => {
     const host = await mount(async () => ({ kind: "ready", exceptions: [exception] }));
-    const li = [...host.querySelectorAll("h2")].find((h) => h.textContent === t.lateTitle)!.parentElement!.querySelector("li")!;
+    const li = host.querySelector(`section[aria-label='${t.lateTitle}']`)!.querySelector("li")!;
     expect(li.textContent).toContain("Dora Matić");
     expect(li.textContent).toContain(t.lateMark);
     expect(li.textContent).toContain("Tehnička poteškoća");

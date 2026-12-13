@@ -28,9 +28,9 @@ export function PageHead({ title, lead, actions }: { title: string; lead?: strin
 }
 
 /** The page's heading in the shared frame (PageFrame, 832 px, centred): title, lead, then the actions and the body. */
-export function TeacherFrame({ title, lead, actions, children }: { title: string; lead?: string; actions?: ReactNode; children?: ReactNode }) {
+export function TeacherFrame({ title, lead, actions, children, align }: { title: string; lead?: string; actions?: ReactNode; children?: ReactNode; align?: "center" | "start" }) {
   return (
-    <PageFrame title={title} lede={lead}>
+    <PageFrame title={title} lede={lead} align={align}>
       {actions ? <div className={styles.acts}>{actions}</div> : null}
       {children}
     </PageFrame>

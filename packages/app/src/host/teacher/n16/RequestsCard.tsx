@@ -3,9 +3,9 @@
 // N-16 (VIZ-N3): the card "Zahtjevi za mentorstvo" (`zm-h`) with "Odobri" and "Odbij" (dialog `do-h`) as in
 // docs/prototip/Ductura_nastavnik.html. The decision logic is the unchanged `submitDecision` of
 // src/components/teacher/MentorshipRequests; a note follows only the server's answer (B-6).
-// DIZ-KARTICE-ZAHTJEVI: each request is a card of "Moji zadaci": the student, the type of the work and when it
-// was sent, then "Odobri" and "Odbij".
-import { Button, Dialog, TaskCard, TaskCardList, TextArea } from "@ductura/ui";
+// DIZ-MIRNO-ZAHTJEVI: each request is a calm row: the student, the type of the work and when it was sent, then
+// "Odobri" and "Odbij". No highlighted surface: the page has many other things and the list is short.
+import { Button, CalmGroup, CalmRow, CalmRows, Dialog, TextArea } from "@ductura/ui";
 import { useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -13,7 +13,6 @@ import { REASON_MAX, type Decision, type MentorshipCall, type MentorshipRequest 
 import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
 import { submitDecision, type DecisionNote, type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
-import { courseSlot } from "../../student/home/desk";
 
 const t = messagesHr.mentorshipRequests;
 const workTypes: Record<string, string> = messagesHr.teacher.assignment.workTypes;
@@ -44,30 +43,30 @@ export function RequestsCard({ read, here, call, onDecided }: { read: RequestsRe
 
   if (read.kind === "unavailable") {
     return (
-      <section className="card" aria-labelledby="zm-h">
-        <h2 id="zm-h">{t.title}</h2>
-        <p className="note" role="alert">{t.unavailable}</p>
-        <div className="acts"><a className="btn secondary small" href={here}>{t.retry}</a></div>
+      <section aria-label={t.title}>
+        <CalmGroup foldable={false} heading={t.title}>
+          <p className="note" role="alert">{t.unavailable}</p>
+          <div className="acts"><a className="btn secondary small" href={here}>{t.retry}</a></div>
+        </CalmGroup>
       </section>
     );
   }
   const open = read.requests.filter((request) => !gone.has(request.requestId));
   return (
-    <section className="card" aria-labelledby="zm-h">
-      <h2 id="zm-h">{t.title}</h2>
+    <section aria-label={t.title}>
+      <CalmGroup foldable={false} heading={t.title}>
       {note === null ? null : <p className="note" role={note.tone === "alert" ? "alert" : "status"}>{note.text}</p>}
       {open.length === 0 ? <p className="note">{t.empty}</p> : (
-        <TaskCardList label={t.title}>
+        <CalmRows label={t.title}>
           {open.map((request) => {
             const name = request.studentName ?? t.unnamed;
             const mine = busy?.id === request.requestId;
             const type = workTypes[request.workType] ?? "";
             const sent = t.sentOn.replace("{date}", formatDateTimeHr(request.requestedAt));
-            // Each student in their own hue, as each course on the student's cards.
             return (
-              <TaskCard key={request.requestId} as="li" slot={courseSlot(name)} marks={{ "data-testid": "mentorship-request" }}
-                title={<span className="title">{name}</span>} meta={type === "" ? sent : `${type}, ${sent}`}
-                action={(
+              <CalmRow key={request.requestId} marks={{ "data-testid": "mentorship-request" }}
+                title={name} meta={type === "" ? sent : `${type}, ${sent}`}
+                actions={(
                   <>
                     <Button size="small" busy={mine && busy?.decision === "approve"} disabled={busy !== null && !mine}
                       aria-label={`${t.approve}: ${name}`} onClick={() => void decide(request, "approve")}>
@@ -81,8 +80,9 @@ export function RequestsCard({ read, here, call, onDecided }: { read: RequestsRe
                 )} />
             );
           })}
-        </TaskCardList>
+        </CalmRows>
       )}
+      </CalmGroup>
       <Dialog open={declining !== null} title={t.dialogTitle} onClose={() => { if (busy === null) setDeclining(null); }}
         dismissible={busy === null} error={dialogError ?? undefined}
         actions={(

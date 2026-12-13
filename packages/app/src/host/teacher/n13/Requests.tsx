@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Select, TextArea } from "@ductura/ui";
+import { Button, CalmGroup, CalmRow, CalmRows, Select, TextArea } from "@ductura/ui";
 
 import type { DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { momentHr } from "../n12/model";
@@ -17,6 +17,7 @@ const REASONS = [
 
 export type DecideRequest = (requestId: string, draft: DecisionDraft) => Promise<DecisionOutcome>;
 
+/** One open request as a calm row; the decision form sits under it, so nothing is hidden behind a click. */
 function RequestRow({ request, who, decide, disabled }: {
   request: NonNullable<Exclude<RequestsRead, "unavailable">>[number]; who: string; decide: DecideRequest; disabled: boolean;
 }) {
@@ -40,9 +41,9 @@ function RequestRow({ request, who, decide, disabled }: {
   }
 
   return (
-    <li data-testid="n13-request">
-      <Card level={3} title={`${who}, ${kindText(request)}`}>
-        <p className="meta">{`${text.proposed} ${momentHr(request.proposedAt)}, ${text.askedAt} ${momentHr(request.createdAt)}`}</p>
+    <CalmRow marks={{ "data-testid": "n13-request" }} title={`${who}, ${kindText(request)}`}
+      meta={`${text.proposed} ${momentHr(request.proposedAt)}, ${text.askedAt} ${momentHr(request.createdAt)}`}
+      details={(
         <div role="group" aria-label={text.decideRow(who)}>
           <p className="meta">{text.reasonOf}: {request.reason}</p>
           <p className="meta">{text.proposedHint}</p>
@@ -55,32 +56,35 @@ function RequestRow({ request, who, decide, disabled }: {
             <Button tone="secondary" onClick={() => void send("decline")} busy={busy === "decline"}>{busy === "decline" ? text.deciding : text.decline}</Button>
           </div>
         </div>
-      </Card>
-    </li>
+      )} />
   );
 }
 
-/** The open requests of the assignment; a failed read says so with a button, never "Nema otvorenih zahtjeva". */
+/**
+ * The open requests of the assignment; a failed read says so with a button, never "Nema otvorenih zahtjeva".
+ * DIZ-MIRNO-ZAHTJEVI: the requests wait for the teacher's decision, so they come first on the page as calm rows.
+ * No highlighted surface: each request has its own form, and the group's place and count already say it is first.
+ */
 export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
   read: RequestsRead; nameOf: (studentId: string) => string; decide: DecideRequest; onRetry: () => void; disabled: boolean;
 }) {
   const open = read === null || read === "unavailable" ? [] : openRequests(read);
+  const counted = read !== null && read !== "unavailable" && open.length > 0;
   return (
-    <Card level={2} title={text.title}>
-      <p className="note">{text.lead}</p>
-      {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
-        <>
-          <p className="note" role="alert">{text.unavailable}</p>
-          <div className="sb-acts"><Button tone="secondary" onClick={onRetry}>{t.retry}</Button></div>
-        </>
-      ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
-        <>
-          <p className="meta" data-testid="n13-requests-count">{text.open(open.length)}</p>
-          <ul className="list" aria-label={text.title}>
+    <section aria-label={text.title}>
+      <CalmGroup foldable={false} heading={text.title} note={counted ? <span data-testid="n13-requests-count">{text.open(open.length)}</span> : undefined}>
+        <p className="note">{text.lead}</p>
+        {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
+          <>
+            <p className="note" role="alert">{text.unavailable}</p>
+            <div className="sb-acts"><Button tone="secondary" onClick={onRetry}>{t.retry}</Button></div>
+          </>
+        ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
+          <CalmRows label={text.title}>
             {open.map((r) => <RequestRow key={r.id} request={r} who={nameOf(r.studentId)} decide={decide} disabled={disabled} />)}
-          </ul>
-        </>
-      )}
-    </Card>
+          </CalmRows>
+        )}
+      </CalmGroup>
+    </section>
   );
 }

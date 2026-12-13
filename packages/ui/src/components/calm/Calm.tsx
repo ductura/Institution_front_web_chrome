@@ -125,12 +125,14 @@ export type CalmRowProps = {
   readonly details?: ReactNode;
   /** Extra attributes for the host's own styling (a course hue). */
   readonly className?: string;
+  /** Extra data attributes on the row (a test hook). */
+  readonly marks?: Record<`data-${string}`, string>;
 };
 
 /** One calm row on a hairline. */
-export function CalmRow({ title, meta, lead, trail, actions, details, className }: CalmRowProps) {
+export function CalmRow({ title, meta, lead, trail, actions, details, className, marks }: CalmRowProps) {
   return (
-    <li className={[styles.row, className].filter(Boolean).join(" ")} data-lead={lead === undefined ? undefined : ""} data-trail={trail === undefined ? undefined : ""}>
+    <li {...marks} className={[styles.row, className].filter(Boolean).join(" ")} data-lead={lead === undefined ? undefined : ""} data-trail={trail === undefined ? undefined : ""}>
       {lead === undefined ? null : <span className={styles.lead}>{lead}</span>}
       <span className={styles.body}>
         <span className={styles.title}>{title}</span>
