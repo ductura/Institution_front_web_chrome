@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ukloniDucturaAdaptere } from "./adapteri.ts";
-import { HR_DICT_DATOTEKE, procitajDopune, stvoriHrDictPogon } from "../dict/pogon.ts";
+import { HR_DICT_DATOTEKE, jsProvjeraModul, procitajDopune, stvoriHrDictPogon } from "../dict/pogon.ts";
 
 const DICT = join(import.meta.dirname, "..", "dict");
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
@@ -87,5 +87,41 @@ describe("Lektina pravopisna provjera na pravoj JS provjeri i hr-dict", () => {
     await expect(pogon.ucitajHunspell()).rejects.toThrow("mreza");
     await expect(pogon.ucitajHunspell()).resolves.toBeDefined();
     expect(poziva).toBe(2);
+  });
+});
+
+describe("jsProvjeraModul: provjera se stvara samo nad ucitanim datotekama rjecnika", () => {
+  it("bez ucitane datoteke rjecnika create javlja gresku i ne stvara provjeru", async () => {
+    const aff = await citaj("hr_HR.aff");
+    const dic = await citaj("hr_HR.dic");
+
+    const prazan = jsProvjeraModul();
+    expect(() => prazan.create("/hr_HR.aff", "/hr_HR.dic")).toThrow("Datoteka rjecnika nije ucitana.");
+
+    const samoAff = jsProvjeraModul();
+    const affPutanja = samoAff.mountBuffer(aff, "hr_HR.aff");
+    expect(() => samoAff.create(affPutanja, "/hr_HR.dic")).toThrow("Datoteka rjecnika nije ucitana.");
+
+    const samoDic = jsProvjeraModul();
+    const dicPutanja = samoDic.mountBuffer(dic, "hr_HR.dic");
+    expect(() => samoDic.create("/hr_HR.aff", dicPutanja)).toThrow("Datoteka rjecnika nije ucitana.");
+
+    // Ucitane datoteke pod krivim putanjama isto nisu ucitan rjecnik.
+    const oba = jsProvjeraModul();
+    const a = oba.mountBuffer(aff, "hr_HR.aff");
+    const d = oba.mountBuffer(dic, "hr_HR.dic");
+    expect(() => oba.create("hr_HR.aff", d)).toThrow("Datoteka rjecnika nije ucitana.");
+    expect(() => oba.create(a, "hr_HR.dic")).toThrow("Datoteka rjecnika nije ucitana.");
+  });
+
+  it("s obje ucitane datoteke create daje provjeru, s dopunama", async () => {
+    const modul = jsProvjeraModul(["Ducturaxyz"]);
+    const a = modul.mountBuffer(await citaj("hr_HR.aff"), "hr_HR.aff");
+    const d = modul.mountBuffer(await citaj("hr_HR.dic"), "hr_HR.dic");
+    expect([a, d]).toEqual(["/hr_HR.aff", "/hr_HR.dic"]);
+    const provjera = modul.create(a, d);
+    expect(provjera.spell("kuća")).toBe(true);
+    expect(provjera.spell("Ducturaxyz")).toBe(true);
+    expect(provjera.spell("kućaaa")).toBe(false);
   });
 });
