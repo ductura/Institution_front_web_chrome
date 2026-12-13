@@ -132,7 +132,7 @@ if (process.env.DUCTURA_ETAPE_OBLAK_FIXTURE === '1') test.describe('PROC-DRIVE-W
       if (shots) await page.screenshot({ path: join(shots, `oblak-pregled-${width}.png`), fullPage: true });
       await dialog.getByRole('button', { name: 'Potvrdi označene verzije' }).click();
       await expect(nacrt.getByRole('status')).toHaveText('Verzije su spremljene na poslužitelju.');
-      await expect(nacrt.getByText(/^Uvezeno iz oblaka: OneDrive ili SharePoint, spremljeno/)).toHaveCount(2);
+      await expect(nacrt.getByText(/^Uvezeno iz oblaka: OneDrive ili SharePoint, verzija od/)).toHaveCount(2);
       await expect(page.locator('main')).not.toContainText(FORBIDDEN);
       await axe(page);
       if (shots) await page.screenshot({ path: join(shots, `oblak-popis-${width}.png`), fullPage: true });

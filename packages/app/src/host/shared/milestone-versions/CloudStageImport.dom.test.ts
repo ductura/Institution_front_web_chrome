@@ -184,7 +184,7 @@ describe("CloudStageImport", () => {
   it("each kept version names its source: the provider and its time, or a file", async () => {
     const host = await mount(server({ "work.milestone-versions.get": () => ok({ versions: [kept(V1), kept(V2)] }) }));
     const items = [...host.querySelectorAll("li li")].map((li) => li.textContent!);
-    expect(items[0]).toContain("Uvezeno iz oblaka: Google Drive, spremljeno 7. 12. 2026. 10:00");
+    expect(items[0]).toContain("Uvezeno iz oblaka: Google Drive, verzija od 7. 12. 2026. 10:00");
     expect(items[1]).toContain("Uvezeno iz datoteke");
   });
 
