@@ -44,6 +44,7 @@ import { RulesHost } from "../editor/rules/RulesHost";
 import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/AssistantRules";
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
+import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { ChapterHints } from "../editor/right/ChapterHints";
 import { UputeGroup } from "../editor/right/UputeGroup";
@@ -63,6 +64,8 @@ import { HintsHost } from "../editor/hints/HintsHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
 import { WritingSessionHost } from "../editor/writing-session/WritingSessionHost";
+import { WritingPaceCard } from "../editor/writing-pace/WritingPaceCard";
+import { WritingPaceLine } from "../editor/writing-pace/WritingPaceLine";
 import { CommentCardHost } from "../editor/comments/CommentCard";
 import { ChapterMarks } from "../editor/left/ChapterMarks";
 import { ChapterPanel } from "../editor/left/ChapterPanel";
@@ -239,7 +242,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
                 upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
-                  task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} />
+                  task={<><NoticeInstructions assignmentId={assignmentId} /><WritingPaceCard assignmentId={assignmentId} here={here} /><RubricCard assignmentId={assignmentId} here={here} />
                   {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
                   <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
@@ -275,7 +278,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
               footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
-                : <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} />,
+                : <><WritingPaceLine assignmentId={assignmentId} here={here} />
+                  <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} /></>,
               // ED-71: "Prikaz › Sadržaj na listu" puts the table of contents on the sheet above the text.
               // ED-79: "Dijelovi rada › Popis kratica" puts the list of abbreviations under it.
               sheetTop: ({ editor, scope, documentId }) => <>
@@ -302,6 +306,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <ImportHost documentId={documentId} />
+              {/* WEB-GDOCS: "Uvezi iz Google Docsa" / "Izvezi u Google Docs"; drawn only while gdocs.status.get says it is on. */}
+              <GdocsHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
