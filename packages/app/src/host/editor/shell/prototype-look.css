@@ -769,10 +769,10 @@
 :root[data-editor-look] dialog[data-drawer-side="left"] .outline__head { margin-inline-end: 38px; }
 :root[data-editor-look] dialog[data-drawer-side="left"] [data-rail-variant] { margin-inline-end: 0; }
 
-/* Chapter rows: 42 px, 8 px padding, 10 px gap, .912rem at 460; the number muted; the current row gold on the soft ground at 570. */
+/* Chapter rows: 40 px (STUD-2 round 7), 8 px padding, 10 px gap, .912rem at 460; the number muted; the current row gold on the soft ground at 570. */
 :root[data-editor-look] .outline__item { position: relative; }
 :root[data-editor-look] .outline__item.l2 > .outline__link {
-  min-block-size: max(42px, var(--target)); gap: 10px; padding: 8px; align-items: center; font-size: 0.912rem; font-weight: 460;
+  min-block-size: max(40px, var(--target)); gap: 10px; padding: 8px; align-items: center; font-size: 0.912rem; font-weight: 460;
 }
 :root[data-editor-look] .outline__item.l2 > .outline__link > .rt { font-weight: 460; }
 :root[data-editor-look] .outline__link > .rnum { min-inline-size: 17px; text-align: center; font-size: inherit; color: var(--ink-3); }
@@ -782,10 +782,14 @@
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"],
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rnum { color: var(--accent); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rt { font-weight: 570; }
-/* The end of the row: the open "za popraviti" as a chip (the words stay for screen readers), otherwise the percent as small text. */
+/* The end of the row: the open "za popraviti" as a chip (the words stay for screen readers), otherwise the percent. */
+/* STUD-2 (package `.chapter small.chip`): every row's counter is a chip on a soft ground of its own colour. */
 :root[data-editor-look] .outline__item > .rchip {
-  flex: none; align-self: center; margin-inline: 2px 6px; font-size: 0.78rem; color: var(--ink-3); font-variant-numeric: tabular-nums;
+  flex: none; align-self: center; box-sizing: border-box; min-inline-size: 20px; margin-inline: 2px 6px; padding: 3px 4px; border-radius: 5px;
+  background: color-mix(in srgb, currentColor 8%, transparent); text-align: center; line-height: 1;
+  font-size: 0.78rem; font-weight: 500; color: var(--ink-3); font-variant-numeric: tabular-nums;
 }
+:root[data-editor-look] .outline__item:has(> [aria-current="location"]) > .rchip { color: var(--accent); }
 :root[data-editor-look] .outline__item:has(> .outline__link small[data-fix]) > .rchip { display: none; }
 :root[data-editor-look] .outline__item > .outline__link > .rt:has(small[data-fix]) { display: flex; align-items: center; gap: 8px; }
 :root[data-editor-look] .outline__item > .outline__link > .rt > [data-chapter-marks]:has(small[data-fix]) { display: inline-flex; margin-inline-start: auto; }

@@ -26,7 +26,7 @@ import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
 import { layoutPrefsHr as prefsHr } from "./messages.hr";
 import { onRevealSection } from "./reveal-section";
-import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart } from "./preferences";
+import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart, type SubMode } from "./preferences";
 
 const w = messagesHr.workspace;
 /** The chapter's sheet (facts, role, goal, tasks) stands among the lower parts; the prototype opens it from "⋯" instead. */
@@ -49,7 +49,7 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
   /** STUD-2: the faculty card over the panel (the institution, the course; with `href` a link to the student's works); nothing is drawn without a title. */
-  faculty?: { title: string; program?: string; href?: string } | null;
+  faculty?: { title: string; kind?: string; program?: string; href?: string } | null;
   /** A hook (called on every render, in the same order) giving the number of stashed pieces, for the tab "Odloženo N" of layout b. */
   stashCount?: () => number;
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
@@ -98,9 +98,10 @@ export function activeChapterOf<H extends { level: number; pos: number }>(headin
   return current && headings.findLast(({ level, pos }) => level === 2 && pos <= current.pos);
 }
 
-/** ED-70 "Potpoglavlja": whether the mode alone folds a chapter; "Samo u aktivnom" leaves the active one open. */
-export function foldedBySubs<H>(subs: LeftParts["subs"], chapter: H, active: H | undefined): boolean {
-  return subs === "closed" || (subs === "active" && chapter !== active);
+/** ED-70 "Potpoglavlja": whether the mode alone folds a chapter; "Samo u aktivnom" leaves the active one open. STUD-2: no mode is "closed". */
+export function foldedBySubs<H>(subs: SubMode | undefined, chapter: H, active: H | undefined): boolean {
+  const mode = subs ?? "closed";
+  return mode === "closed" || (mode === "active" && chapter !== active);
 }
 
 type Outline = { headings: NumberedHeading[]; current: NumberedHeading | undefined; words?: readonly number[] };
@@ -331,6 +332,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // (level 1, no number, `.rtitle`), then the chapters and subchapters; level 1 is not repeated among the rows.
   const titles = data.headings.filter(({ level }) => level === 1);
   const searching = query.trim() !== "";
+  const anyOpen = !searching && withKids.size > 0 && !allFolded;
   const rows = visibleHeadings(data.headings.filter(({ level }) => level !== 1), searching ? () => false : isFolded);
   const matching = !searching ? null : new Set(filterHeadings(data.headings.filter(({ level }) => level !== 1).map((heading, index, all) => {
     const parentHeading = heading.level === 3 ? all.slice(0, index).findLast(({ level }) => level === 2) : undefined;
@@ -419,12 +421,15 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           const target = heading.id ? targets.get(heading.id) : undefined;
           // ED-PIKSEL (prototype rail.js `railA`): `.car`, `.ram` with `.rnum` and `.rt` (title, "za popraviti"), `.rst` (the state dot), `.rmore`.
           return <Fragment key={headingKey(heading)}><li data-level={heading.level} className={`outline__item ra l${heading.level}`}>
-          {withKids.has(heading) && !searching ? <Button tone="quiet" className="car" aria-expanded={!isFolded(heading)}
+          {/* STUD-2 (package): a folded chapter has no caret; the chapter's own row opens it. Only an open one shows "▾" to fold it
+              again, and while none is open the rows carry no caret column at all. */}
+          {withKids.has(heading) && !searching && !isFolded(heading) ? <Button tone="quiet" className="car" aria-expanded={true}
             aria-label={t.foldChapter(heading.title || messagesHr.outline.untitledHeading)} onClick={() => fold(heading)}>
-            <span aria-hidden="true">{isFolded(heading) ? "▸" : "▾"}</span>
-          </Button> : <span className="car" aria-hidden="true" />}
+            <span aria-hidden="true">▾</span>
+          </Button> : anyOpen && <span className="car" aria-hidden="true" />}
           <Button tone="quiet" className="outline__link ram" aria-current={heading === data.current ? "location" : undefined}
-            onClick={() => go(heading)}>
+            aria-expanded={withKids.has(heading) && !searching ? !isFolded(heading) : undefined}
+            onClick={() => { if (withKids.has(heading) && !searching && isFolded(heading)) fold(heading); go(heading); }}>
             <span className="rnum">{heading.number}.</span>
             <span className="rt">{heading.title || messagesHr.outline.untitledHeading}
               {row.words && words !== undefined && <ChapterLength words={words} target={target} />}
@@ -461,7 +466,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const faculty = sections.faculty && sections.faculty.title.trim() !== "" ? sections.faculty : null;
   const facultyBody = faculty && <>
     <span data-rail-crest="" aria-hidden="true" />
-    <span><b>{faculty.title}</b>{faculty.program && <small>{faculty.program}</small>}</span>
+    <span><b>{faculty.kind ? leftHr.facultyLine(faculty.title, faculty.kind) : faculty.title}</b>{faculty.program && <small>{faculty.program}</small>}</span>
   </>;
   // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
   const closeView = (event: KeyboardEvent<HTMLDetailsElement>) => {

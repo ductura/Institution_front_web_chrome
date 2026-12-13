@@ -122,19 +122,19 @@ it("moves and hides the right groups, keeps one shown and stores nothing for the
   expect(readPreferences()).toEqual(DEFAULT_PREFERENCES);
 });
 
-// ED-70 "Potpoglavlja": "Rasklopljena" is the default (no key); only the left side keeps the parts.
+// ED-70 "Potpoglavlja": STUD-2 (package) "Sklopljena" is the default (no key); only the left side keeps the parts.
 it("keeps the subchapter mode and reads only valid parts on the left", () => {
   const values = new Map<string, string>();
   vi.stubGlobal("window", { localStorage: { getItem: values.get.bind(values), setItem: values.set.bind(values) } });
-  const closed = withSubs(DEFAULT_PREFERENCES.left, "closed");
-  expect(closed).toEqual({ layout: "a", mobile: "c", subs: "closed" });
-  expect(withSubs(closed, "open")).toEqual(DEFAULT_PREFERENCES.left);
+  const open = withSubs(DEFAULT_PREFERENCES.left, "open");
+  expect(open).toEqual({ layout: "a", mobile: "c", subs: "open" });
+  expect(withSubs(open, "closed")).toEqual(DEFAULT_PREFERENCES.left);
   const left = { ...withPartMoved(withSubs(DEFAULT_PREFERENCES.left, "active"), "stash", -1), hideParts: ["progress" as const] };
   writePreferences({ left, right: DEFAULT_PREFERENCES.right });
   expect(readPreferences().left).toEqual(left);
   values.set(PREFERENCES_KEY, JSON.stringify({
     left: { layout: "a", mobile: "c", order: ["thread", "bogus", "thread", 4], hideParts: ["deadlines", "x"], subs: "half" },
-    right: { layout: "a", mobile: "same", order: ["thread"], hideParts: ["stash"], subs: "closed" },
+    right: { layout: "a", mobile: "same", order: ["thread"], hideParts: ["stash"], subs: "open" },
   }));
   expect(readPreferences()).toEqual({
     left: { layout: "a", mobile: "c", order: ["thread", "figures", "stash", "progress", "deadlines"], hideParts: ["deadlines"] },

@@ -111,8 +111,40 @@ it("draws the faculty card only when it has a title, and a percent chip only on 
   expect(card.querySelector("b")?.textContent).toBe("Izmišljeni fakultet");
   expect(card.querySelector("small")?.textContent).toBe("Kolegij A");
   expect(card.querySelector("[data-rail-switch]")).not.toBeNull();
+  // The package's first line "<faculty> · <kind>" when the work's kind is known; the full name stands alone otherwise.
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ faculty: { title: "Izmišljeni fakultet", kind: "Esej", program: "Kolegij A" } }} />));
+  expect(host.querySelector("[data-rail-faculty] b")?.textContent).toBe("Izmišljeni fakultet · Esej");
+  expect(host.querySelector("[data-rail-faculty] small")?.textContent).toBe("Kolegij A");
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ faculty: { title: "  " } }} />));
   expect(host.querySelector("[data-rail-faculty]")).toBeNull();
+});
+
+// STUD-2 (package): the subchapters start folded and no row carries a caret; the chapter's row opens them, and only then
+// does "▾" stand there to fold them again.
+it("layout a: subchapters start folded, open from the chapter's row and fold back with the caret", () => {
+  const heading = (level: number, text: string, n: number) => ({ type: "heading", attrs: { level, nodeId: `00000000-0000-4000-8000-00000000001${n}` }, content: [{ type: "text", text }] });
+  local.editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [
+    heading(2, "Izmišljeno poglavlje", 1), { type: "paragraph", content: [{ type: "text", text: "Tekst." }] },
+    heading(3, "Izmišljeno potpoglavlje", 2), { type: "paragraph", content: [{ type: "text", text: "Tekst." }] },
+  ] } });
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} />));
+  const titles = () => [...host.querySelectorAll("li.outline__item .rt")].map((title) => title.textContent);
+  const chapter = () => host.querySelector<HTMLButtonElement>("li.l2 > .outline__link")!;
+  expect(titles()).toEqual(["Izmišljeno poglavlje"]);
+  expect(host.querySelectorAll("li .car")).toHaveLength(0);
+  expect(chapter().getAttribute("aria-expanded")).toBe("false");
+  act(() => chapter().click());
+  expect(titles()).toEqual(["Izmišljeno poglavlje", "Izmišljeno potpoglavlje"]);
+  expect(chapter().getAttribute("aria-expanded")).toBe("true");
+  const caret = host.querySelector<HTMLButtonElement>("li.l2 > button.car")!;
+  expect(caret.textContent).toBe("▾");
+  act(() => caret.click());
+  expect(titles()).toEqual(["Izmišljeno poglavlje"]);
+  expect(host.querySelectorAll("li .car")).toHaveLength(0);
 });
 
 // STUD-2 (package `.leftRows` first row, `.preferences` (?)): "Pronađi alat" asks for the palette, the (?) for the shortcut list.
