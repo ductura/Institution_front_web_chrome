@@ -83,7 +83,7 @@ test("search and kind filter narrow the list", async ({ page }) => {
   await page.getByRole("searchbox", { name: "Pretraži banku" }).fill("izvor");
   await expect(page.getByTestId("banka-unos")).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Pretraži banku" }).fill("");
-  await page.getByLabel("Vrsta komentara").selectOption("praise");
+  await page.getByRole("button", { name: /^Pohvala/ }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Pretraži banku" }).fill("nepostojece");
   await expect(page.getByTestId("banka-nema")).toBeVisible();
