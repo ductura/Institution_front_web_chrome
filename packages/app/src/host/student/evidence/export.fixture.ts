@@ -23,6 +23,11 @@ export type ExportFixtureOptions = {
   /** Signs a receipt whose segment hash names another segment (manifest still consistent). */
   readonly unbound?: boolean;
   readonly revoked?: boolean;
+  /**
+   * The starting document the chain package names: "present" puts dokument-0.json in the export, "missing" names it
+   * but leaves the file out of the ZIP and the manifest, "notJcs" puts in bytes that are not their own JCS.
+   */
+  readonly initialDocument?: "present" | "missing" | "notJcs";
 };
 
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
@@ -110,7 +115,10 @@ export async function exportFixture(options: ExportFixtureOptions = {}): Promise
     previous = { hash, receiptId };
   }
   const head = previous === null ? null : { segmentHash: previous.hash, segmentCount: count };
-  files.set("paket.json", jcs({ format: "ductura-evidence-chain-v1", segments: segmentNames, receipts: receiptNames, head, initialDocument: null, merkle: null }));
+  const initialDocument = options.initialDocument === undefined ? null : "dokument-0.json";
+  if (options.initialDocument === "present") files.set("dokument-0.json", jcs({ type: "doc", content: [{ type: "paragraph" }] }));
+  if (options.initialDocument === "notJcs") files.set("dokument-0.json", encoder.encode('{ "type": "doc" }'));
+  files.set("paket.json", jcs({ format: "ductura-evidence-chain-v1", segments: segmentNames, receipts: receiptNames, head, initialDocument, merkle: null }));
   files.set("kljucevi-potvrda.json", jcs(keys));
   files.set("napomene.json", jcs([]));
   files.set("procitaj-me.txt", encoder.encode("Izmišljena obavijest: izvoz nije predaja.\n"));

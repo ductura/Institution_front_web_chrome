@@ -93,6 +93,32 @@ describe("checkEvidenceExport", () => {
     expect(await checkEvidenceExport(rezip(files))).toMatchObject({ kind: "problem", part: "chain" });
   });
 
+  it("verifies an export whose chain package names a starting document that is there", async () => {
+    expect(await checkEvidenceExport((await exportFixture({ initialDocument: "present" })).zip)).toMatchObject({ kind: "verified", segments: 2 });
+  });
+
+  it("finds a starting document the chain package names but the export leaves out, or that is not JCS", async () => {
+    // The manifest is consistent in both: only the starting document is missing or malformed.
+    expect(await checkEvidenceExport((await exportFixture({ initialDocument: "missing" })).zip)).toMatchObject({ kind: "problem", part: "files" });
+    expect(await checkEvidenceExport((await exportFixture({ initialDocument: "notJcs" })).zip)).toMatchObject({ kind: "problem", part: "chain" });
+  });
+
+  it("finds a starting document in the export that the chain package does not name", async () => {
+    const { files } = await exportFixture({ initialDocument: "present" });
+    const chain = JSON.parse(new TextDecoder().decode(files.get("paket.json"))) as { initialDocument: string | null };
+    chain.initialDocument = null;
+    const { canonicalizeJcs } = await import("@/domain/forensics/jcs");
+    files.set("paket.json", encoder.encode(canonicalizeJcs(chain as never)));
+    const manifest = JSON.parse(new TextDecoder().decode(files.get("manifest.json"))) as { files: { name: string; sha256: string; bytes: number }[] };
+    for (const line of manifest.files) {
+      const data = files.get(line.name)!;
+      line.sha256 = await sha256Hex(data);
+      line.bytes = data.byteLength;
+    }
+    files.set("manifest.json", encoder.encode(canonicalizeJcs(manifest as never)));
+    expect(await checkEvidenceExport(rezip(files))).toMatchObject({ kind: "problem", part: "chain" });
+  });
+
   it("says a file that is no export is no export, and a browser without Ed25519 cannot check", async () => {
     expect(await checkEvidenceExport(encoder.encode("PK nije izvoz"))).toEqual({ kind: "notExport" });
     expect(await checkEvidenceExport(storedZip([{ name: "a.json", data: encoder.encode("{}") }]))).toEqual({ kind: "notExport" });

@@ -83,6 +83,10 @@ function readManifest(value: unknown): Manifest | "submission" | null {
   return { documentId, evidencePackageId, head, files: files as Manifest["files"] };
 }
 
+class Stop {
+  constructor(readonly part: ExportProblem) {}
+}
+
 type Chain = { segments: string[]; receipts: string[]; head: Head };
 
 function readChain(value: unknown, files: ReadonlyMap<string, Uint8Array>): Chain | null {
@@ -92,12 +96,15 @@ function readChain(value: unknown, files: ReadonlyMap<string, Uint8Array>): Chai
   if (segments.length > MAX_SEGMENTS || segments.length !== receipts.length) return null;
   if (!segments.every((name, i) => name === segmentFileName(i)) || !receipts.every((name, i) => name === receiptFileName(i))) return null;
   if (initialDocument === null ? files.has(EXPORT_FILES.initialDocument) : initialDocument !== EXPORT_FILES.initialDocument) return null;
+  // A named starting document must be in the export and be its own JCS, as the server's offline check asks
+  // (verify.ts: file_missing, chain_malformed); without it the segments cannot be replayed.
+  if (initialDocument !== null) {
+    const start = files.get(EXPORT_FILES.initialDocument);
+    if (start === undefined) throw new Stop("files");
+    if (parseJcs(start) === undefined) return null;
+  }
   if ((head === null) !== (segments.length === 0) || (head !== null && head.segmentCount !== segments.length)) return null;
   return { segments: segments as string[], receipts: receipts as string[], head };
-}
-
-class Stop {
-  constructor(readonly part: ExportProblem) {}
 }
 
 /** The fields of a receipt that must repeat its segment and the receipt before it. */
