@@ -90,6 +90,7 @@ export const pageLabelsEn = {
   receiptCheck: "Receipt check",
   originThresholds: "Thresholds per origin kind",
   pilotMetrics: "Pilot measures",
+  consumption: "Consumption by institution",
   actionLog: "Log of actions",
   problemReports: "Problem reports",
   institutionBranding: "Institution mark",
