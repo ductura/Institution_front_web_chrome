@@ -42,7 +42,7 @@
 .chip {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: 72px;
   z-index: 40;
   padding: 6px 12px;
   border: 1px solid var(--rule);
