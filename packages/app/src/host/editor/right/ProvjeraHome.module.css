@@ -1,0 +1,20 @@
+/* STUD-5: the package's Provjera panel (entry rows, infoBox). Colours come from the editor's own tokens. */
+.root { margin-block-end: 14px; }
+.head { display: flex; align-items: center; justify-content: space-between; margin-block-end: 12px; }
+.head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.cap { color: var(--ink-2); display: inline-flex; }
+.card { border: 1px solid var(--rule-2); border-radius: 14px; padding: 14px 16px; margin-block-end: 10px; }
+.card b { display: block; font-size: 14px; font-weight: 600; margin-block-end: 4px; }
+.card p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { border-bottom: 1px solid var(--rule-2); }
+.list li:last-child { border-bottom: 0; }
+.row { display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 44px; padding: 12px 4px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.row:hover { background: var(--hover); }
+.state { flex: none; color: var(--ink-muted); }
+.state[data-state="ok"] { color: var(--synced); }
+.state[data-state="open"] { color: var(--ink-2); }
+.text { flex: 1; min-inline-size: 0; }
+.text b { display: block; font-size: 14px; font-weight: 600; }
+.text small { display: block; font-size: 12.5px; color: var(--ink-2); line-height: 1.4; margin-block-start: 2px; }
+.row > svg:last-child { flex: none; color: var(--ink-muted); }
