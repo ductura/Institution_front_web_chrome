@@ -85,6 +85,7 @@ import { SheetPage } from "../editor/sheet/SheetPage";
 import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
+import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
@@ -238,7 +239,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
                 upute={<UputeGroup editor={editor} assignmentId={assignmentId} documentId={documentId} wordRange={wordRange}
-                  task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} /></>} />} />,
+                  task={<><NoticeInstructions assignmentId={assignmentId} /><RubricCard assignmentId={assignmentId} here={here} />
+                  {/* NF-N-OBRAZ-STUD-WEB: what the teacher published for this work (nothing before the publication). */}
+                  <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}

@@ -1,0 +1,60 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Card, RouteLoading } from "@ductura/ui";
+import { createApi, goToSignIn } from "@/client/api";
+
+import { useLocale } from "../../../i18n";
+import { oneDot } from "../../../i18n/date-dot";
+import { LoadAlert } from "../../states/States";
+import { readPublishedAssessment, type AssessmentRead } from "./assessment";
+
+function dateOf(iso: string): string {
+  return new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zagreb" }).format(new Date(iso));
+}
+
+/** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
+export function AssessmentView({ read, retry }: { read: AssessmentRead | null; retry: () => void }) {
+  const { publishedAssessment: t } = useLocale().app;
+  if (read === null || read.kind === "signedOut") return <Card level={2} title={t.heading}><RouteLoading label={t.loading} /></Card>;
+  if (read.kind === "unavailable") {
+    return <Card level={2} title={t.heading}><div data-testid="assessment-state">
+      <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: retry }} /></div></Card>;
+  }
+  if (read.kind === "empty" || read.kind === "notFound") {
+    return <Card level={2} title={t.heading}>
+      <p role="status" data-testid="assessment-state">{read.kind === "empty" ? t.empty : t.gone}</p></Card>;
+  }
+  return <Card level={2} title={t.heading}>
+    <p data-testid="assessment-published">{oneDot(t.published.replace("{date}", dateOf(read.publishedAt)))}</p>
+    {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
+    {read.selections.length > 0 && <ul data-testid="assessment-levels">
+      {read.selections.map((s) => <li key={s.id} data-testid="assessment-level">
+        <strong>{s.title}</strong>
+        <p>{t.levelOf.replace("{n}", String(s.level + 1))}: <b>{s.label}</b>{" "}{s.descriptor === "" ? t.noDescriptor : s.descriptor}</p>
+      </li>)}
+    </ul>}
+    {read.feedback !== null && <section aria-label={t.feedbackHeading}>
+      <h4>{t.feedbackHeading}</h4>
+      <p style={{ whiteSpace: "pre-wrap" }} data-testid="assessment-feedback">{read.feedback}</p>
+    </section>}
+  </Card>;
+}
+
+/** What the teacher published for one work, read once the work is confirmed; signs in again when the session is gone. */
+export function PublishedAssessment({ documentId, here }: { documentId: string; here: string }) {
+  const { exerciseRubricDefaults } = useLocale().app;
+  const [state, setState] = useState<{ documentId: string; read: AssessmentRead } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setState(null);
+    void readPublishedAssessment(createApi(), documentId, exerciseRubricDefaults).then((read) => {
+      if (!live) return;
+      if (read.kind === "signedOut") return goToSignIn(here);
+      setState({ documentId, read });
+    });
+    return () => { live = false; };
+  }, [documentId, here, attempt, exerciseRubricDefaults]);
+  return <AssessmentView read={state?.documentId === documentId ? state.read : null} retry={() => setAttempt((n) => n + 1)} />;
+}

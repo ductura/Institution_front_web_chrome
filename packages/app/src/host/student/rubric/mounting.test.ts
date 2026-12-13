@@ -10,4 +10,11 @@ describe("the rubric card is mounted", () => {
     expect(source).toContain('from "./rubric/RubricCard"');
     expect(source.match(/<RubricCard assignmentId=\{assignmentId\}/g)).toHaveLength(1);
   });
+
+  // NF-N-OBRAZ-STUD-WEB: the published assessment sits in the same "Upute" view, once, with the work's document id.
+  it("WorkEditorPage.tsx mounts PublishedAssessment once, with the work's document", () => {
+    const source = readFileSync(join(import.meta.dirname, "../WorkEditorPage.tsx"), "utf8");
+    expect(source).toContain('from "./rubric/PublishedAssessment"');
+    expect(source.match(/<PublishedAssessment key=\{documentId\} documentId=\{documentId\}/g)).toHaveLength(1);
+  });
 });

@@ -1,0 +1,67 @@
+// @vitest-environment jsdom
+// NF-N-OBRAZ-STUD-WEB: the card in jsdom with a test double for the client. Invented texts only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { publishedAssessmentHr as t } from "./messages.hr";
+
+const signIn = vi.hoisted(() => vi.fn());
+const api = vi.hoisted(() => vi.fn());
+vi.mock("@/client/api", () => ({ createApi: () => api, goToSignIn: signIn }));
+const { PublishedAssessment } = await import("./PublishedAssessment");
+const { LocaleProvider } = await import("../../../i18n/LocaleProvider");
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const LV = [{ label: "Slabo", descriptor: "" }, { label: "Dobro", descriptor: "Jasno." }, { label: "Odlično", descriptor: "Vrlo jasno." }];
+const PUB = {
+  id: "p1", rubricVersion: 2, selectedLevels: [{ criterionId: "t", level: 1 }, { criterionId: "a", level: 2 }], feedback: "Dobar rad.\nNastavite tako.",
+  replaces: null, publishedAt: "2026-12-10T10:00:00.000Z",
+  criteria: [{ id: "t", title: "Tema", levels: LV }, { id: "a", title: "Argument", levels: LV }],
+};
+let host: HTMLElement;
+let root: Root;
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); signIn.mockReset(); });
+afterEach(() => { act(() => root.unmount()); host.remove(); });
+const mount = async () => { await act(async () => { root.render(h(LocaleProvider, null, h(PublishedAssessment, { documentId: "dok-1", here: "/student/x" }))); }); };
+const ok = (publication: unknown) => api.mockResolvedValue({ ok: true, status: 200, body: { publication } });
+
+describe("PublishedAssessment", () => {
+  it("before the publication it says so and shows no level", async () => {
+    ok(null);
+    await mount();
+    expect(host.querySelector("[data-testid=assessment-state]")?.textContent).toBe(t.empty);
+    expect(host.querySelector("[data-testid=assessment-level]")).toBeNull();
+  });
+  it("shows the levels (alphabetical), the explanation and the date of the publication", async () => {
+    ok(PUB);
+    await mount();
+    expect([...host.querySelectorAll("[data-testid=assessment-level] > strong")].map((e) => e.textContent)).toEqual(["Argument", "Tema"]);
+    expect(host.querySelector("[data-testid=assessment-level]")?.textContent).toContain("Razina 3 od 3: Odlično Vrlo jasno.");
+    expect(host.querySelector("[data-testid=assessment-feedback]")?.textContent).toBe(PUB.feedback);
+    expect(host.querySelector("[data-testid=assessment-published]")?.textContent).toMatch(/Objavljeno: 10\. prosinca 2026\./);
+    expect(host.querySelector("[data-testid=assessment-corrected]")).toBeNull();
+    expect(host.textContent).not.toMatch(/\bbod|%|zbroj|\bocjen/i);
+  });
+  it("a correction is marked as one", async () => {
+    ok({ ...PUB, replaces: "p0" });
+    await mount();
+    expect(host.querySelector("[data-testid=assessment-corrected]")?.textContent).toBe(t.corrected);
+  });
+  it("an unavailable read shows an alert whose retry reads again; a 401 goes to sign-in; a 404 reads as gone", async () => {
+    api.mockResolvedValueOnce({ ok: false, status: 503, code: "unavailable" });
+    await mount();
+    expect(host.querySelector("[data-testid=assessment-state] [role=alert]")?.textContent).toBe(t.unavailable);
+    ok(PUB);
+    await act(async () => { (host.querySelector("[data-testid=assessment-state] button") as HTMLButtonElement).click(); });
+    expect(host.querySelectorAll("[data-testid=assessment-level]")).toHaveLength(2);
+    api.mockResolvedValue({ ok: false, status: 401, code: "unauthorized" });
+    await act(async () => { root.unmount(); root = createRoot(host); });
+    await mount();
+    expect(signIn).toHaveBeenCalledWith("/student/x");
+    api.mockResolvedValue({ ok: false, status: 404, code: "not_found" });
+    await act(async () => { root.unmount(); root = createRoot(host); });
+    await mount();
+    expect(host.querySelector("[data-testid=assessment-state]")?.textContent).toBe(t.gone);
+  });
+});
