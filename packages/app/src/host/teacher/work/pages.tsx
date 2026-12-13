@@ -156,7 +156,7 @@ function OpenWork({ documentId, path, view, session }: {
       originHref={workHref} />;
   }
   if (view === "review") {
-    return <ReviewPage key={documentId} documentId={documentId} current={current} />;
+    return <ReviewPage key={documentId} documentId={documentId} current={current} session={session} />;
   }
   if (view === "receipt") {
     // N-07 "Što je student predao" (WEB-2155).

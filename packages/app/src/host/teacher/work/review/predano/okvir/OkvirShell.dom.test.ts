@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+// P0 (okvir): the shell over stand-in chapters. Invented work only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { chaptersOf, readingKey } from "./model";
+import { okvirMessages as t } from "./messages.hr";
+import OkvirShell, { type OkvirShellProps } from "./OkvirShell";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+(globalThis as { CSS?: { escape: (s: string) => string } }).CSS ??= { escape: (s: string) => s };
+
+const CHAPTERS = chaptersOf(
+  [
+    { id: "h1", heading: true, text: "Prvo poglavlje" }, { id: "p1", heading: false, text: "Prvi odlomak rada." },
+    { id: "h2", heading: true, text: "Drugo poglavlje" }, { id: "p2", heading: false, text: "Drugi odlomak rada." },
+  ],
+  [{ id: "h1", level: 1, text: "Prvo poglavlje" }, { id: "h2", level: 1, text: "Drugo poglavlje" }], "Uvod");
+const SUBMISSION = { student: "Student A", course: "Kolegij A", title: "Lokalni mediji", submittedAt: "20. 11. 2026. 10:00", dueAt: "30. 11. 2026. 23:59", late: false };
+
+let host: HTMLElement; let root: Root;
+const memory = () => { const d = new Map<string, string>(); return { data: d, store: { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => void d.set(k, v) } }; };
+
+function mount(over: Partial<OkvirShellProps> = {}) {
+  const m = memory();
+  const onOtherView = vi.fn();
+  act(() => root.render(h(OkvirShell, { documentId: "rad-a", version: 3, chapters: CHAPTERS, state: "ready", submission: SUBMISSION, onOtherView, liveHref: "/x", store: m.store, ...over })));
+  return { m, onOtherView };
+}
+const button = (label: string | RegExp) => [...host.querySelectorAll("button")].find((b) => (typeof label === "string" ? b.textContent === label || b.getAttribute("aria-label") === label : label.test(`${b.textContent} ${b.getAttribute("aria-label")}`)))!;
+
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+afterEach(() => { act(() => root.unmount()); host.remove(); });
+
+describe("OkvirShell", () => {
+  it("shows the mast, the meta line, the cover and the text of every chapter", () => {
+    mount();
+    expect(host.textContent).toContain(t.viewWork);
+    expect(host.textContent).toContain(t.meta(3, 6, 2));
+    expect(host.querySelector("h1")?.textContent).toBe("Lokalni mediji");
+    expect(host.textContent).toContain("Drugi odlomak rada.");
+  });
+
+  it("marks a chapter read, shows progress and keeps it in the teacher's own store", () => {
+    const { m } = mount();
+    expect(host.textContent).toContain(t.progress(0, 2));
+    act(() => button(`${t.markRead}: Prvo poglavlje`).click());
+    expect(host.textContent).toContain(t.progress(1, 2));
+    expect(JSON.parse(m.data.get(readingKey("rad-a", 3))!).read).toEqual(["h1"]);
+  });
+
+  it("remembers the exact paragraph and offers to resume from it", () => {
+    const { m } = mount();
+    act(() => button(t.paragraphMark).click());
+    expect(JSON.parse(m.data.get(readingKey("rad-a", 3))!).at).toBe("p1");
+    expect(host.textContent).toContain(t.bookmarkResume);
+  });
+
+  it("hands Usporedba and the other views to the existing review when no part fills them", () => {
+    const { onOtherView } = mount();
+    act(() => button(t.viewCompare).click());
+    expect(onOtherView).toHaveBeenCalledWith("usporedba");
+    act(() => button(t.moreViews).click());
+    act(() => button(t.moreReplay).click());
+    expect(onOtherView).toHaveBeenCalledWith("reprodukcija");
+  });
+
+  it("shows O predaji inside the shell and never the missing parts", () => {
+    mount();
+    act(() => button(t.viewReceipt).click());
+    expect(host.textContent).toContain(t.receiptTitle);
+    expect(host.textContent).toContain("Student A");
+    expect(host.textContent).not.toContain(t.review);
+  });
+
+  it("draws the slots only when a part supplies them", () => {
+    mount({ slots: { margin: (p) => h("em", { "data-margin": p.id }, "m"), review: { open: (_c, close) => h("button", { onClick: close }, "Zatvori osvrt") }, tools: () => h("i", { "data-tools": "" }) } });
+    expect(host.querySelectorAll("[data-margin]").length).toBe(2);
+    expect(host.querySelector("[data-tools]")).not.toBeNull();
+    act(() => button(t.review).click());
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    act(() => button("Zatvori osvrt").click());
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("says plainly when there is no text", () => {
+    mount({ chapters: [], state: "none" });
+    expect(host.textContent).toContain(t.emptyWork);
+  });
+});

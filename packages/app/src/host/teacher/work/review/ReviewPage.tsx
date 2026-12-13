@@ -4,6 +4,7 @@ import { Card, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/u
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
+import type { SessionMark } from "@/client/session-marks";
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
 import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
 import { appHref } from "@/components/shell/nav";
@@ -19,7 +20,10 @@ import type { RhythmCall } from "../../review/rhythm/read";
 import RhythmSection from "../../review/rhythm/RhythmSection";
 import EventLogSection from "../../review/event-log/EventLogSection";
 import { eventLogReader, type EventLogCall } from "../../review/event-log/read";
+import ChangesSinceReview from "../../changes-since-review/ChangesSinceReview";
+import { teacherDetailChangesPort } from "../../changes-since-review/port";
 import ProcessOverview from "./ProcessOverview";
+import { PredanoOkvir, type OkvirSlots, type OtherView } from "./predano/okvir";
 import { realExtras, type ReviewExtras } from "./extras";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
 import { exportMessages as x } from "./export-messages.hr";
@@ -52,9 +56,11 @@ const NOW = (): Date => new Date();
  * it the views of the work are tabs. The open tab is kept in the address, so "Prethodni/Sljedeći rad" open the
  * other work on the same tab. Read only: nothing here writes, and no mark goes into a grade (the grade is in Merlin and Studomat).
  */
-export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, rhythmCall, eventLogCall, declarationPort, extras = realExtras, exportDeps }: {
+export default function ReviewPage({ documentId, current = ALWAYS, reads: given, matchCall, provenanceCall, rhythmCall, eventLogCall, declarationPort, extras = realExtras, exportDeps, session = null, slots }: {
   documentId: string; current?: () => boolean; reads?: ReviewReads; matchCall?: MatchCall;
   provenanceCall?: ProvenanceCall; rhythmCall?: RhythmCall; eventLogCall?: EventLogCall; declarationPort?: DeclarationPort; extras?: ReviewExtras; exportDeps?: ExportDeps;
+  /** The signed-in teacher session of the work page. With it, a submitted work opens in the submitted-work view. */
+  session?: SessionMark | null; slots?: OkvirSlots;
 }) {
   const { base } = useHost();
   const reads = useMemo(() => given ?? reviewReads(current), [given, current]);
@@ -102,10 +108,20 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   const view = (title: string, body: ReactNode) => <Card level={2} title={title}><div className={stack.stack}>{body}</div></Card>;
   const tabs: readonly PanelTab[] = [
     { id: "tekst", label: t.tabText, content: <div className={stack.cards}>
-      {view(t.tabText, <>
-        <p className="note">{t.textNote}</p>
-        <p><a href={workHref}>{t.textOpen}</a></p>
-      </>)}
+      {submitted && session !== null
+        ? <PredanoOkvir documentId={documentId} session={session} version={header.facts.receipt?.version ?? null} liveHref={workHref} slots={slots}
+            onOtherView={(id: OtherView) => changeTab(id)}
+            submission={{
+              student: header.facts.studentName, course: header.context.course, title: header.context.title,
+              submittedAt: header.facts.receipt ? formatDateTimeHr(header.facts.receipt.submittedAt) : null,
+              dueAt: header.context.dueAt ? formatDateTimeHr(header.context.dueAt) : null,
+              late: header.facts.receipt?.afterDeadline === true,
+            }}
+            changes={<ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />} />
+        : view(t.tabText, <>
+          <p className="note">{t.textNote}</p>
+          <p><a href={workHref}>{t.textOpen}</a></p>
+        </>)}
       <Given documentId={documentId} extras={extras} />
     </div> },
     { id: "sazetak", label: t.tabSummary, content:
@@ -157,7 +173,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
           </div>
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
             grade={header.grade} deps={exportDeps} />
-          <PanelTabs label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
+          <PanelTabs label={t.tabsLabel} tabs={tabs} initial={tab} selected={tab} onChange={changeTab} />
         </PageFrame>
       </div>
     </MobileReview>
