@@ -282,6 +282,10 @@ const REMOVED_AT_SIGN_OUT = [
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
+// `ductura.` literals that name no storage: the manifest format of the evidence export ZIP (NF-S-EVID-IZVOZ-WEB),
+// as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
+const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1"];
+
 const NOT_STORAGE = ["ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -311,7 +315,7 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
         const text = readFileSync(file, "utf8");
         for (const match of text.matchAll(/["'`](ductura\.[A-Za-z0-9._:-]*)/g)) {
           seen++;
-          if (!placed(match[1]!)) unplaced.add(match[1]!);
+          if (!NOT_STORAGE_DOTTED.includes(match[1]!) && !placed(match[1]!)) unplaced.add(match[1]!);
         }
         // The `ductura:` and `ductura-` forms are also event and class names: only files that read
         // or write the storage are checked, and their event names are listed apart.
@@ -325,6 +329,8 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
     expect(seen).toBeGreaterThan(20);
     expect(seenOther).toBeGreaterThan(5);
     expect([...unplaced].sort()).toEqual([]);
+    // An exception names no storage key at all.
+    for (const literal of NOT_STORAGE_DOTTED) expect(placed(literal)).toBe(false);
     for (const note of PERSONAL_NOTES) expect(KEPT_AFTER_SIGN_OUT).not.toContain(note);
   });
 });
