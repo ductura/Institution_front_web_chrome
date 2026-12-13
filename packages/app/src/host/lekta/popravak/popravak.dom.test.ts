@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readZip, writeZip } from "../../../../../lekta/src/repair/zip-codec";
+import { documentXmlOf, docxWithWrongForm } from "../../../../../lekta/ductura/popravak-proba.mjs";
 import PopravakPage from "./PopravakPage";
 import { LEKTA, type Door } from "./model";
 
@@ -13,20 +13,9 @@ import { LEKTA, type Door } from "./model";
 
 // WEB-LEKTA-POPRAVAK: invented text only; the page runs Lekta's real analysis and repair (jsdom has no Worker, so
 // Lekta's own main-thread path runs, with the same result as its worker).
-const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const TEXTS = ["Uvod", "Izmišljeni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Zaključak"];
 const PROFILE = "adu-montaza-diplomski";
-const enc = (s: string) => new TextEncoder().encode(s);
-
-async function docx(name = "rad.docx"): Promise<File> {
-  const p = (t: string) => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;
-  const body = `${p(TEXTS[0]!)}<w:p/><w:p/><w:p/>${p(TEXTS[1]!)}<w:p/><w:p/>${p(TEXTS[2]!)}`;
-  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000"/></w:sectPr></w:body></w:document>`;
-  const ct = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
-  const rels = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
-  const bytes = await writeZip([{ name: "[Content_Types].xml", data: enc(ct) }, { name: "_rels/.rels", data: enc(rels) }, { name: "word/document.xml", data: enc(xml) }]);
-  return new File([bytes], name);
-}
+const docx = () => docxWithWrongForm(TEXTS);
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -104,13 +93,11 @@ describe("Lektin popravak oblika rada", () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]!.name).toBe("rad-popravljeno.docx");
     const repaired = new Uint8Array(await new Response(saved[0]!.blob).arrayBuffer());
-    const entry = (await readZip(repaired)).find((e) => e.name === "word/document.xml")!;
-    const after = new TextDecoder().decode(entry.data);
+    const after = await documentXmlOf(repaired);
     expect(after).not.toContain('w:top="1000"');
     expect([...after.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1])).toEqual(TEXTS.slice(0, 3));
     // The chosen file itself is untouched.
-    const orig = (await readZip(new Uint8Array(await original.arrayBuffer()))).find((e) => e.name === "word/document.xml")!;
-    expect(new TextDecoder().decode(orig.data)).toContain('w:top="1000"');
+    expect(await documentXmlOf(new Uint8Array(await original.arrayBuffer()))).toContain('w:top="1000"');
     expect([sent, stored]).toEqual([0, 0]);
   }, 60_000);
 
