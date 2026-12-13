@@ -114,6 +114,9 @@
    Always one row at every width (Daniel 12. 12.): what the middle has no room for folds into "Više", the editing group last. */
 /* The middle has a floor (the style select, Više and their gap: what cannot fold); the title gives way first, down to the mark. */
 .bar.one { --center-floor: 168px; grid-template-columns: minmax(32px, max-content) minmax(var(--center-floor), 1fr) max-content; grid-template-areas: "lead center group"; grid-template-rows: minmax(48px, auto); align-items: center; gap: 0 16px; }
+/* STUD-0: with the student's tools in their own row above the sheet the middle is empty; it keeps no floor, so the
+   title takes the room up to Fokus and Predaja rada. */
+.bar.one:has(> .center:empty) { --center-floor: 0px; }
 .one > .lead { grid-area: lead; min-width: 0; }
 .one > .group { grid-area: group; }
 .center { grid-area: center; min-width: 0; display: flex; align-items: center; }

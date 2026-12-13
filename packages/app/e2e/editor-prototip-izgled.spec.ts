@@ -53,15 +53,35 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await hiddenFocus(page)).toEqual([]);
   });
 
-  // ED-TRAKA-GORE (Daniel 12. 12.): one top bar, always one row, at every width. Every visible control of the bar (the
-  // mark, the tools, Fokus, Predaja rada, the side toggles) sits on one line; every row tool that is not on the bar is an
-  // item of Više; nothing overflows. At 1440 the editing group is whole and in its order.
-  // Replaces the prototype's one-row and edge checks and the earlier "second row" check.
+  // STUD-0 (Daniel 13. 12., the student package's frame; replaces ED-TRAKA-GORE's one bar with the tools in it): two
+  // rows, each always one row at every width. The top bar (the mark, the title, Fokus, Predaja rada, the side toggles)
+  // is one line of at most the package's 68 px; the student's tools are one line of their own above the sheet. Every
+  // row tool that is not on the tools row is an item of Više; nothing overflows. At 1440 the editing group is whole and
+  // in its order. Replaces the one-bar check (ED-TRAKA-GORE), itself the prototype's one-row and edge checks.
   for (const width of [320, 400, 640, 1050, 1051, 1250, 1280, 1440]) {
-    test(`${width}: the top bar is one row, the rest is in Više`, async ({ page }) => {
+    test(`${width}: the top bar and the tools are one row each, the rest is in Više`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await open(page);
       const chrome = page.locator("[data-editor-chrome]");
+      const oneRow = (root: HTMLElement) => {
+        const out: { name: string; left: number; right: number; center: number }[] = [];
+        for (const el of root.querySelectorAll<HTMLElement>("button, select, a")) {
+          const box = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          if (box.width === 0 || box.height === 0 || el.closest("[role=menu], [role=dialog], [popover]")
+            || style.opacity === "0" || style.clipPath !== "none" || /^Preskoči/.test(el.textContent ?? "")) continue;
+          out.push({ name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "", left: box.left, right: box.right, center: box.top + box.height / 2 });
+        }
+        return { boxes: out.sort((a, b) => a.left - b.left), height: root.getBoundingClientRect().height, top: root.getBoundingClientRect().top };
+      };
+      const tools = await page.locator("[data-above-sheet]").evaluate(oneRow);
+      const toolCenters = tools.boxes.map((b) => b.center);
+      expect(tools.boxes.length, `tools at ${width}`).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...toolCenters) - Math.min(...toolCenters), `tools one row at ${width}`).toBeLessThan(12);
+      for (let i = 1; i < tools.boxes.length; i++) {
+        expect(tools.boxes[i]!.left, `${tools.boxes[i]!.name} after ${tools.boxes[i - 1]!.name} at ${width}`).toBeGreaterThanOrEqual(tools.boxes[i - 1]!.right - 1);
+      }
+      expect(await page.locator("[data-above-sheet]").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `tools cut off at ${width}`).toBe(true);
       // The bar and the side toggles beside it (its parent).
       const { boxes: shown, height } = await page.locator("header[data-one-bar]").evaluate((bar) => {
         const out: { name: string; left: number; right: number; center: number }[] = [];
@@ -76,11 +96,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         return { boxes: out.sort((a, b) => a.left - b.left), height: bar.getBoundingClientRect().height };
       });
       const centers = shown.map((b) => b.center);
-      expect(shown.length).toBeGreaterThan(3);
+      expect(shown.length).toBeGreaterThan(2);
+      expect(tools.top, `tools under the bar at ${width}`).toBeGreaterThanOrEqual(height - 1);
       // Predaja rada carries its count (one thing is left before the submission) and still fits beside the side toggle.
       await expect(page.locator("header[data-one-bar] a[href$='/predaja'] b[aria-hidden='true']:visible")).toHaveCount(1);
       expect(Math.max(...centers) - Math.min(...centers), `one row at ${width}`).toBeLessThan(12);
-      expect(height, `bar height at ${width}`).toBeLessThanOrEqual(56);
+      expect(height, `bar height at ${width}`).toBeLessThanOrEqual(68);
       // Side by side, none over another (a wrapped tool can share a centre line with the row and still overlap it).
       for (let i = 1; i < shown.length; i++) {
         expect(shown[i]!.left, `${shown[i]!.name} after ${shown[i - 1]!.name} at ${width}`).toBeGreaterThanOrEqual(shown[i - 1]!.right - 1);
@@ -238,8 +259,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: one top bar, no view switch or header tools; Prikaz has Kako vidi nastavnik, Povijest rada, Prečaci, the sheet", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // ED-TRAKA-GORE (Daniel 12. 12.): the mark and the title on the left, the editing group in the middle, Fokus and
-    // Predaja rada on the right. Povijest, Prečaci, the sheet's colour and "Kako vidi nastavnik" are in Prikaz.
+    // ED-TRAKA-GORE (Daniel 12. 12.): the mark and the title on the left, Fokus and Predaja rada on the right; since
+    // STUD-0 (13. 12.) the editing group is its own row above the sheet. Povijest, Prečaci, the sheet's colour and "Kako vidi nastavnik" are in Prikaz.
     const header = page.locator("[data-editor-chrome] header").first();
     await expect(header).toHaveAttribute("data-one-bar", "");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all

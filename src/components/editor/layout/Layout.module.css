@@ -35,6 +35,30 @@
    table's cell bar) brings its own, and the notices hang under it, as they hung under the tools row. */
 .tools:has(> [data-below-bar]) { display: block; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
 .tools > [data-below-bar] > :is([data-find-replace], [data-table-bar], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+/* STUD-0 (Daniel 13. 12., the student package's frame): the top bar is 68 px, the student's tools are their own row
+   above the sheet and the status bar sits under it, both in the middle column; the rail and the panel run from the
+   bar down to the bottom. Only the student editor (its tools carry data-above-sheet); the DOM and the tab order stay
+   as they were: .body is `display: contents`, so the rail, the stage and the panel are placed on the frame's grid. */
+.app:has(> .tools [data-above-sheet]) {
+  display: grid;
+  grid-template:
+    "top top top" auto
+    "note note note" auto
+    "rail tools panel" auto
+    "rail stage panel" minmax(0, 1fr)
+    "rail status panel" auto / auto minmax(0, 1fr) auto;
+}
+/* What the frame adds besides its regions (drawers, notices, the focus controls) shares the stage's cell, not a row. */
+.app:has(> .tools [data-above-sheet]) > * { grid-area: stage; }
+.app:has(> .tools [data-above-sheet]) > .top { grid-area: top; min-height: 68px; }
+.app:has(> .tools [data-above-sheet]) > .headerNote { grid-area: note; }
+.app:has(> .tools [data-above-sheet]) > .tools { grid-area: tools; min-width: 0; }
+.app:has(> .tools [data-above-sheet]) > .body { display: contents; }
+.app:has(> .tools [data-above-sheet]) > .body > .rail { grid-area: rail; }
+.app:has(> .tools [data-above-sheet]) > .body > .stage { grid-area: stage; }
+.app:has(> .tools [data-above-sheet]) > .body > .panel { grid-area: panel; }
+.app:has(> .tools [data-above-sheet]) > .status { grid-area: status; }
+.app:has(> .tools [data-above-sheet]) > .top.top > button[data-side-toggle] { inset-block-start: 34px; }
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;
