@@ -246,7 +246,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
       <WorkFrame documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         placed={placed} selection={draft}
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
-          opener={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
+          triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
         comments={stopped ? null : <TeacherComments consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}

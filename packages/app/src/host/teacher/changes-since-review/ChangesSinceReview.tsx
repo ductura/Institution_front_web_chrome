@@ -16,7 +16,7 @@ const position = ({ position, heading }: ReviewPosition) => `${heading || text.n
  * route, and the work counts as reviewed only once the server confirmed it; the list is then read
  * again from the server, never changed on the client's own guess.
  */
-export default function ChangesSinceReview({ documentId, port, opener }: { documentId: string; port: ChangesPort; opener?: ReactNode }) {
+export default function ChangesSinceReview({ documentId, port, triggerContent }: { documentId: string; port: ChangesPort; triggerContent?: ReactNode }) {
   const [shown, setShown] = useState(false);
   const [read, setRead] = useState<ChangesRead | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -63,8 +63,8 @@ export default function ChangesSinceReview({ documentId, port, opener }: { docum
     target.scrollIntoView?.({ block: "center" });
   };
 
-  if (!shown) return opener
-    ? <button type="button" onClick={() => setShown(true)}>{opener}</button>
+  if (!shown) return triggerContent
+    ? <button type="button" onClick={() => setShown(true)}>{triggerContent}</button>
     : <Button onClick={() => setShown(true)}>{text.open}</Button>;
 
   const items = read?.kind === "ready" ? changeItems(read.snapshot) : [];
@@ -72,7 +72,7 @@ export default function ChangesSinceReview({ documentId, port, opener }: { docum
 
   return (
     <Card title={text.title} busy={read === null}>
-      {opener && <Button size="dense" tone="quiet" onClick={() => setShown(false)}>Zatvori pregled promjena</Button>}
+      {triggerContent && <Button size="dense" tone="quiet" onClick={() => setShown(false)}>Zatvori pregled promjena</Button>}
       {read?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p>
         : read?.kind === "unavailable" ? (
           <>
