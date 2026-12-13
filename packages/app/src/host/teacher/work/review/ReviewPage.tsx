@@ -24,6 +24,9 @@ import ChangesSinceReview from "../../changes-since-review/ChangesSinceReview";
 import { teacherDetailChangesPort } from "../../changes-since-review/port";
 import ProcessOverview from "./ProcessOverview";
 import { PredanoOkvir, type OkvirSlots, type OtherView } from "./predano/okvir";
+import { Usporedba } from "./predano/usporedba";
+import { OPredaji } from "./predano/o-predaji";
+import { n11Port } from "../../n11/port";
 import { okvirMessages as ok } from "./predano/okvir/messages.hr";
 import { realExtras, type ReviewExtras } from "./extras";
 import ExportPanel, { type ExportDeps } from "./ExportPanel";
@@ -151,7 +154,12 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     return (
       <MobileReview label={x.region} touch="large">
         <div className={styles.review} data-review-print>
-          <PredanoOkvir documentId={documentId} session={session} version={header.facts.receipt?.version ?? null} liveHref={workHref} slots={slots} readComments={extras.comments}
+          <PredanoOkvir documentId={documentId} session={session} version={header.facts.receipt?.version ?? null} liveHref={workHref} slots={{
+              compare: () => <Usporedba port={n11Port} documentId={documentId} workHref={workHref} replayHref={`${workHref}/reprodukcija`} signInHref={workHref} />,
+              receipt: () => <OPredaji documentId={documentId} workHref={workHref} compareHref={`${workHref}/pregled`} replayHref={`${workHref}/reprodukcija`}
+                port={n11Port} verifyHref={(path) => appHref(base, path)} />,
+              ...slots,
+            }} readComments={extras.comments}
             onOtherView={(id: OtherView) => (id === "izvoz" ? setOther(true) : changeTab(id))}
             submission={{
               student: header.facts.studentName, course: header.context.course, title: header.context.title,
