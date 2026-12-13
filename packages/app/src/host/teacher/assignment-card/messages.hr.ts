@@ -55,6 +55,11 @@ export const assignmentCardMessages = {
   more: "Više za kolegij",
   // Daniel 9. 12.: the compact card of one course on "Moji kolegiji" and its page.
   openCourse: "Otvori kolegij",
+  // DIZ-MIRNO-KOLEGIJI: the views of the calm list, each with its count.
+  viewsLabel: "Prikaz kolegija",
+  viewAll: "Svi",
+  viewSoon: "S rokom",
+  viewQuiet: "Bez roka",
   taskForms: ["zadatak", "zadatka", "zadataka"] as readonly [string, string, string],
   noTasksLine: "bez objavljenih zadataka",
   nextLine: "Sljedeći rok:",
