@@ -5,7 +5,7 @@
 // list below, and the sentences of the work are never touched. The host type-checks stricter than Lekta, so it sees
 // popravak.d.mts instead of this file; popravak.test.ts runs the real functions.
 import { applyFixers } from '../src/repair/apply-fixers.ts';
-import { defaultSelectedItems } from '../src/repair/default-selection.ts';
+import { DEEP_CAPABLE, defaultSelectedItems } from '../src/repair/default-selection.ts';
 import { DOCX_MAX_UPLOAD_BYTES } from '../src/repair/docx-budget.ts';
 import { ensureRepairMapHeavy, repairEntriesFor } from '../src/profiles/profile-runtime-maps.ts';
 import {
@@ -81,6 +81,9 @@ export async function planRepair(file, profileId, options = {}) {
  */
 export async function applyRepair(file, items) {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const requests = items.filter((i) => FORM_FIXERS.includes(i.fixerId)).map((i) => ({ fixerId: i.fixerId, ruleId: i.ruleId, params: i.params }));
+  // Direct formatting overrides the styles, so the fixers that can clear it do (Lekta's own default, DEEP_CAPABLE).
+  const requests = items.filter((i) => FORM_FIXERS.includes(i.fixerId)).map((i) => ({
+    fixerId: i.fixerId, ruleId: i.ruleId, params: DEEP_CAPABLE.has(i.fixerId) ? { ...i.params, deep: true } : i.params,
+  }));
   return applyFixers(bytes, requests);
 }

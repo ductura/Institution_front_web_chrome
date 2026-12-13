@@ -28,6 +28,24 @@ async function documentXml(bytes: Uint8Array): Promise<string> {
 const textsOf = (xml: string) => [...xml.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((m) => m[1]);
 
 describe('popravak', () => {
+  it('clears direct formatting too: a font set on the run itself is repaired, not only the style', async () => {
+    const file = await work();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const entries = await readZip(bytes);
+    const doc = entries.find((e) => e.name === 'word/document.xml')!;
+    const xml = new TextDecoder().decode(doc.data).replace(/<w:r><w:t/g, '<w:r><w:rPr><w:rFonts w:ascii="Comic Sans MS" w:hAnsi="Comic Sans MS"/><w:sz w:val="40"/></w:rPr><w:t');
+    doc.data = new TextEncoder().encode(xml);
+    // The styles part is the backstop deep cleaning needs: a document with a stylesheet, as Word writes it.
+    entries.push({ name: 'word/styles.xml', data: new TextEncoder().encode(`<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults></w:styles>`) });
+    const ct = entries.find((e) => e.name === '[Content_Types].xml')!;
+    ct.data = new TextEncoder().encode(new TextDecoder().decode(ct.data).replace('</Types>', '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'));
+    const direct = new File([await writeZip(entries)], 'rad.docx');
+    const { items } = await planRepair(direct, PROFILE);
+    const result = await applyRepair(direct, items.filter((i) => i.fixerId === 'font-fixer'));
+    expect(items.some((i) => i.fixerId === 'font-fixer')).toBe(true);
+    expect(await documentXml(result.docxBytes)).not.toContain('Comic Sans MS');
+  });
+
   it('offers only form fixers, each with a value from the profile, and nothing for a work that already fits', async () => {
     const { items } = await planRepair(await work(), PROFILE);
     expect(items.length).toBeGreaterThan(0);
