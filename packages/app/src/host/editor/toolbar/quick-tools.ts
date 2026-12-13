@@ -1,9 +1,10 @@
 // WEB-2131: the "Brzi alati" bar above the keyboard on a phone (#mbar) and the "Više" menu of it (menu-mb).
-// It is shown only at 640 px or less, while the editor can be written in and has the focus, with no dialog or
-// palette open. `bottom` is the height of the keyboard from the visual viewport.
+// It is shown only at 760 px or less (STUD-1: the phone layout of the student package, mobile.css), while the editor
+// can be written in and has the focus, with no dialog or palette open; then it takes the place of the bottom dock.
+// `bottom` is the height of the keyboard from the visual viewport.
 import { toolbarBehaviourHr as t } from "./messages.hr";
 
-export const QUICK_MAX_WIDTH = 640;
+export const QUICK_MAX_WIDTH = 760;
 
 export type QuickTool = { id: "undo" | "cite" | "comment" | "hole" | "more"; label: string };
 

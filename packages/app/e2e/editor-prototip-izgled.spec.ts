@@ -610,7 +610,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     if (await footer.count() > 0) {
       const f = (await footer.boundingBox())!;
       expect(f.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
-      expect(f.y + f.height).toBeCloseTo(d.y + d.height, -1);
+      // STUD-1: the student's dock stays under the foot in the sheet, so the foot ends where the dock starts.
+      const dock = drawer.locator('[data-student-dock="sheet"]');
+      const end = (await dock.count()) > 0 ? (await dock.boundingBox())!.y : d.y + d.height;
+      expect(f.y + f.height).toBeCloseTo(end, -1);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

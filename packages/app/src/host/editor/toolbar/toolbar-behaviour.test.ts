@@ -145,10 +145,11 @@ describe("text size", () => {
 });
 
 describe("quick tools on a phone", () => {
-  it("shows only at 640 px or less, in a work that can be written in, with the focus in the text and no dialog", () => {
+  it("shows only at 760 px or less, in a work that can be written in, with the focus in the text and no dialog", () => {
     const base = { width: 600, editable: true, focused: true, dialogOpen: false };
     expect(quickBarVisible(base)).toBe(true);
-    expect(quickBarVisible({ ...base, width: 641 })).toBe(false);
+    expect(quickBarVisible({ ...base, width: 760 })).toBe(true);
+    expect(quickBarVisible({ ...base, width: 761 })).toBe(false);
     expect(quickBarVisible({ ...base, editable: false })).toBe(false);
     expect(quickBarVisible({ ...base, focused: false })).toBe(false);
     expect(quickBarVisible({ ...base, dialogOpen: true })).toBe(false);
