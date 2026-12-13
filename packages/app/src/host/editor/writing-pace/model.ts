@@ -23,16 +23,22 @@ export function dayHr(day: string): string {
 export function paceView(body: PaceBody, liveWords?: number | null): PaceView {
   const pace = body.pace;
   const min = body.scope.wordMin;
-  const now = liveWords ?? body.wordsNow;
   if (pace.status === "no_scope") return { state: "noScope", line: t.noScope, remaining: null };
   if (pace.status === "unavailable") return { state: "unavailable", line: t.unavailable, remaining: null };
-  if (min !== null && now !== null && liveWords !== undefined && liveWords !== null) {
-    const left = Math.max(0, min - now);
+  if (min !== null && liveWords !== undefined && liveWords !== null) {
+    const left = Math.max(0, min - liveWords);
     if (left === 0) return { state: "reached", line: t.reached, remaining: null };
-    if (pace.status === "deadline_passed") return { state: "late", line: t.late(left), remaining: left };
-    if (pace.status === "planned") return { state: "planned", line: t.planned(Math.max(1, Math.ceil(left / pace.daysLeft)), left, pace.daysLeft), remaining: null };
+    // The server's own days left when it planned; otherwise from its two days (a goal reached earlier can be lost again).
+    const passed = pace.status === "deadline_passed" || (pace.status === "reached" && body.today > body.deadlineDay);
+    if (passed) return { state: "late", line: t.late(left), remaining: left };
+    const days = pace.status === "planned" ? pace.daysLeft : Math.max(1, daysBetween(body.today, body.deadlineDay));
+    return { state: "planned", line: t.planned(Math.max(1, Math.ceil(left / days)), left, days), remaining: null };
   }
   if (pace.status === "reached") return { state: "reached", line: t.reached, remaining: null };
   if (pace.status === "deadline_passed") return { state: "late", line: t.late(pace.remainingWords), remaining: pace.remainingWords };
   return { state: "planned", line: t.planned(pace.wordsPerDay, pace.remainingWords, pace.daysLeft), remaining: null };
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }

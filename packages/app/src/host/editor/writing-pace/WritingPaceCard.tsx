@@ -12,10 +12,18 @@ import { dayHr, paceView } from "./model";
 import { writingPaceHr as t } from "./messages.hr";
 import { readPace, type PaceRead } from "./read";
 
+const PACE_RETRY = "ductura:writing-pace-retry";
+
 /** The read of one assignment's pace; `null` while it loads. Signs in again when the session is gone. */
 export function usePaceRead(assignmentId: string, here: string): { read: PaceRead | null; retry: () => void } {
   const [read, setRead] = useState<PaceRead | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // A retry in one view reads again in every view of the same assignment (the card and the footer line).
+  useEffect(() => {
+    const on = (event: Event) => { if ((event as CustomEvent<string>).detail === assignmentId) setAttempt((n) => n + 1); };
+    document.addEventListener(PACE_RETRY, on);
+    return () => document.removeEventListener(PACE_RETRY, on);
+  }, [assignmentId]);
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -26,7 +34,7 @@ export function usePaceRead(assignmentId: string, here: string): { read: PaceRea
     });
     return () => { live = false; };
   }, [assignmentId, here, attempt]);
-  return { read, retry: () => setAttempt((n) => n + 1) };
+  return { read, retry: () => document.dispatchEvent(new CustomEvent(PACE_RETRY, { detail: assignmentId })) };
 }
 
 /** The card over a finished read (`null` while it loads). */

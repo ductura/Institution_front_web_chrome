@@ -19,6 +19,13 @@ describe("paceView", () => {
     expect(paceView(planned, 650).line).toContain("50 riječi dnevno");
     expect(paceView(planned, 1000).state).toBe("reached");
   });
+  it("a goal reached on opening is recomputed when the text falls below it", () => {
+    const reached = { ...base, wordsNow: 1200, pace: { status: "reached" } } as PaceBody;
+    expect(paceView(reached).state).toBe("reached");
+    expect(paceView(reached, 500).state).toBe("planned");
+    expect(paceView(reached, 500).line).toContain("500 riječi u 7 dana");
+    expect(paceView({ ...reached, today: "2026-12-21" } as PaceBody, 500).state).toBe("late");
+  });
   it("after the deadline it counts the missing words, with no mark", () => {
     const late = { ...base, wordsNow: 400, pace: { status: "deadline_passed", remainingWords: 600 } } as PaceBody;
     expect(paceView(late)).toMatchObject({ state: "late", remaining: 600 });
