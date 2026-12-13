@@ -9,7 +9,6 @@ import { Button, ContextMenu, Dialog, EditorToolbar, type EditorToolbarGroup, ty
 
 import { contextButton, type ContextAction, type CursorPlace } from "./context-button";
 import { toolbarBehaviourHr as t } from "./messages.hr";
-import { quickBarVisible, QUICK_TOOLS, QUICK_MAX_WIDTH, keyboardInset, type QuickTool } from "./quick-tools";
 import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
 import { nextToFold, OPEN_FROM_MORE, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
@@ -459,40 +458,6 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   );
 }
 
-/** "Brzi alati": above the keyboard on a phone, while the editor has the focus. */
-export function MobileQuickBar({ editable, focused, dialogOpen = false, canUndo, hide = [], onTool }: {
-  editable: boolean; focused: boolean; dialogOpen?: boolean; canUndo: boolean;
-  /** ED-31: tools the shell's editor has no action for yet. */
-  hide?: readonly QuickTool["id"][];
-  /** `at` is the bottom left of the pressed button, for the menu of "Više". */
-  onTool: (id: QuickTool["id"], at: MenuPoint) => void;
-}) {
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1024 : window.innerWidth));
-  const [inset, setInset] = useState(0);
-  useEffect(() => {
-    const measure = () => {
-      setWidth(window.innerWidth);
-      const v = window.visualViewport;
-      setInset(keyboardInset(window.innerHeight, v ? { height: v.height, offsetTop: v.offsetTop } : null));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("resize", measure);
-    return () => { window.removeEventListener("resize", measure); window.visualViewport?.removeEventListener("resize", measure); };
-  }, []);
-  if (!quickBarVisible({ width, editable, focused, dialogOpen })) return null;
-  return (
-    <div role="toolbar" aria-label={t.quickTools} className={`${styles.quick} ${styles.fixedBottom}`} style={{ ["--keyboard-inset" as string]: `${inset}px` }}
-      // A press in the bar must not take the focus (and the selection) out of the text.
-      onPointerDown={(e) => e.preventDefault()}>
-      {QUICK_TOOLS.filter((q) => !hide.includes(q.id)).map((q) => (
-        <button key={q.id} type="button" aria-label={q.label} disabled={q.id === "undo" && !canUndo}
-          onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); onTool(q.id, { x: b.left, y: b.top }); }}>{q.label}</button>
-      ))}
-    </div>
-  );
-}
-
 /** Manji / Veći tekst: the size is one of five steps; the shell shows the toast once the size is set. */
 export function TextSizeControls({ zoom, onZoom }: { zoom: number; onZoom: (next: number) => void }) {
   return (
@@ -503,4 +468,3 @@ export function TextSizeControls({ zoom, onZoom }: { zoom: number; onZoom: (next
   );
 }
 
-export { QUICK_MAX_WIDTH };

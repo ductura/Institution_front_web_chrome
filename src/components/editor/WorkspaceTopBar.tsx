@@ -132,7 +132,7 @@ export function WorkspaceTopBarView({
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
         <span className={styles.lead}>
           <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-            <DucturaMark className={styles.markIcon} />
+            <DucturaMark className={styles.markIcon} /><span className={styles.wordmark} aria-hidden="true">Ductura</span>
           </a>
           <span className={styles.named}>
             <span className={styles.titleRow}>
@@ -214,9 +214,12 @@ export function WorkSubmitEntryView({
   // screens, so the visible text is always a part of the name (axe label-content-name-mismatch).
   const whole = t.workspace.submitWork;
   const short = rehearsal.submitShort;
-  const label = whole.startsWith(short)
-    ? <span><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
-    : <><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></>;
+  const names = whole.startsWith(short)
+    ? <span className={styles.fullLabel}><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
+    : <span className={styles.fullLabel}><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></span>;
+  // STUD-1: on a phone the button is the package's "Predaj rad" with the send icon (the name read aloud stays the whole one).
+  const label = <>{names}<span className={styles.phoneLabel} aria-hidden="true">
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2 7 9M14 2l-4.5 12L7 9 2 6.5 14 2Z" /></svg>{rehearsal.submitPhone}</span></>;
   if (readOnly) return null;
   if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</button>;
   if (!online) {

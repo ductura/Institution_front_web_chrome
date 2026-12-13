@@ -1,5 +1,5 @@
 // ED-31 (P2-1b): the context button follows the cursor, Prikaz sets the text size on the screen, and a phone
-// gets "Brzi alati" above the keyboard with only the tools this editor has. Invented assignment, invented server.
+// keeps the bottom dock while writing (the old "Brzi alati" bar is gone). Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { clickBarTool } from "./fixtures/bar-tool";

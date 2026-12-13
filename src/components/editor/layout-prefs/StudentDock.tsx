@@ -12,11 +12,12 @@ export type DockPart = "contents" | "sources" | "write" | "mentor" | "check";
 export const DOCK_GROUPS: Readonly<Partial<Record<DockPart, PanelGroup>>> = { sources: "sources", mentor: "work", check: "review" };
 
 const marks: Record<DockPart, string> = {
-  contents: "M4 6h2M9 6h11M4 12h2M9 12h11M4 18h2M9 18h11",
+  contents: "M4 6h2M9 6h11M7 12h2M12 12h8M7 18h2M12 18h8",
   sources: PANEL_ICONS.sources,
   write: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
-  mentor: PANEL_ICONS.work,
-  check: PANEL_ICONS.review,
+  // The package's dock: Mentor is two speech bubbles, Provjera a list with ticks (our own drawing, our stroke).
+  mentor: "M3 4.5h11a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1H8l-3.5 3v-3H3a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1zM18.5 9H20a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-1.5v3L15 17h-4.5",
+  check: "M4 6l1.5 1.5L8 5M11 6h9M4 12l1.5 1.5L8 11M11 12h9M4 18l1.5 1.5L8 17M11 18h9",
 };
 
 /**

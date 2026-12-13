@@ -277,6 +277,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
         aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
         onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
         <SideIcon side="left" open={leftOpen} />
+        {/* STUD-1: the phone shows the package's ≡ here (Layout.module.css); the side icon is for the wide window. */}
+        <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" /></svg>
       </Button>
       {header}
       <span className={shell.grow} />
@@ -322,7 +324,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
  */
 function SideIcon({ side, open }: { side: Side; open: boolean }) {
   const x = side === "left" ? 7.25 : 10.75;
-  return <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
     {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
     <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
     <path d={`M${x} 3.25v11.5`} />

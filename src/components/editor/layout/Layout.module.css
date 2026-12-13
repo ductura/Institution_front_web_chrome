@@ -80,6 +80,13 @@
 @media (max-width: 640px) {
   .app.framed > .top.top.top.top > button[data-side-toggle="right"], .app.framed > .top.top.top.top > .onlyMid { display: none; }
 }
+.menuGlyph { display: none; }
+/* STUD-1: the package's menu is a plain ≡ on a phone. */
+@media (max-width: 640px) {
+  .sideGlyph { display: none !important; }
+  .top button[data-side-toggle="left"]::before { display: none !important; }
+  .menuGlyph { display: block !important; }
+}
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;
