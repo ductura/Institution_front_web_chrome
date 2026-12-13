@@ -17,6 +17,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
@@ -44,6 +45,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
+import { shellHr } from "../shell/messages.hr";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
@@ -392,6 +394,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   openHelp?: (view: EditorHelpView) => void;
   openCommands?: () => void;
 }) {
+  // ED-TRAKA-GORE: inside the one top bar, Fokus stands beside "Predaja rada", not among the tools.
+  const inBar = useContext(TopBarCenterSlot) !== null;
   const editor = useLocalEditor();
   const state = useEditorSnapshot(editor);
   const theme = useSheetTheme();
@@ -662,6 +666,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
+    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; its "Kako vidi nastavnik" is here.
+    { id: "viewTeacher", label: shellHr.teacher },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
     { id: "draftStructure", label: "Nacrt rada" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },
@@ -788,6 +794,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
         else if (id === "viewHistory") requestWorkHistory();
+        else if (id === "viewTeacher") {
+          // The switch's own link (still in the page, out of sight in the one bar) leads there; without one the view is not there yet.
+          const link = document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${shellHr.teacher}"]`);
+          if (link) link.click(); else toast(shellHr.teacherUnavailable);
+        }
         else if (id === "viewShortcuts") requestShortcutList();
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }
         else if (id === "textSmaller" || id === "textLarger") onZoom(id === "textSmaller" ? -1 : 1);
@@ -809,7 +820,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "evidence" && documentId) setDialog("evidence");
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
-      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
+      {/* In the one top bar the bar's own Fokus stands beside Predaja rada; at 640 px and below it gives way to this one,
+          which folds into Više first (ED-TRAKA-GORE, one row at every width). */}
+      <Button tone="quiet" data-tool="focus" data-bar-narrow={inBar ? "" : undefined} title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
         aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}
     </>

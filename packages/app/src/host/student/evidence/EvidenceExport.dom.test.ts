@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" downloads only bytes under the server's fingerprint and says the
 // export is no submission and nije dokaz autorstva; the file check below it is the browser's own, on the picked file.
+import { webcrypto } from "node:crypto";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,6 +18,8 @@ import { evidenceExportText as t, exportCheckText as c } from "./messages.hr";
 const signIn = vi.fn();
 vi.mock("../../../../../../src/client/api", async (actual) => ({ ...(await actual<object>()), goToSignIn: (...args: unknown[]) => signIn(...args) }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// The VM pool's jsdom has no Web Crypto of its own; the browser's is Node's here (the same API).
+if (globalThis.crypto?.subtle === undefined) vi.stubGlobal("crypto", webcrypto);
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;

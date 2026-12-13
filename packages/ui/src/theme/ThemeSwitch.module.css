@@ -1,0 +1,7 @@
+/* TEMA-1: the frame's look, as the replay prototype's "Okvir" group (moon Grafit, sun Svijetli), on the glass switch. */
+.frame { display: inline-flex; align-items: center; gap: 10px; }
+.label { color: var(--ink-3); font: 500 13px / 1.2 var(--ff-ui); }
+.frame button { gap: 6px; }
+.icon { flex: none; }
+/* Only the icons: a round target as wide as it is tall. */
+.frame[data-compact] button { justify-content: center; min-width: 34px; padding: 0 9px; }

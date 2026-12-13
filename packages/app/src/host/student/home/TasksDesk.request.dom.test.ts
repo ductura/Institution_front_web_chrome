@@ -45,6 +45,12 @@ describe("the desk row's request (NF-S-PRODULJ-WEB)", () => {
       document.body.innerHTML = "";
     }
   });
+  it("says the state is not known instead of „not started”, and never late, when the states read failed (DIZ-ZADACI-STATUS)", async () => {
+    const host = await mount({ ...row("zadatak"), dueAt: "2026-11-01T22:59:00.000Z", unknown: true } as TaskRow);
+    expect(host.textContent).toContain("Stanje rada trenutno nije poznato");
+    expect(host.textContent).not.toContain("Rad još nije započet");
+    expect(host.querySelector('[data-tone="late"]')).toBeNull();
+  });
   it("does not offer it for a task already submitted", async () => {
     const host = await mount(row("predano"));
     expect(host.querySelector('[data-testid="produljenje-panel"]')).toBeNull();

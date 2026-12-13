@@ -40,8 +40,10 @@ import { portableRecordEntries } from "./portable-record";
 import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
 import { taskCardEntries } from "./task-card";
+import { themeSwitchEntries } from "./theme-switch";
 import { chartEntries } from "./charts";
 import { rowSectionActionEntries } from "./row-section-action";
+import { calmEntries } from "./calm";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
 import { coverCardEntries } from "./cover-card";
@@ -317,8 +319,10 @@ export const ENTRIES = {
   ...studentDataExportEntries,
   ...practiceBadgeEntries,
   ...taskCardEntries,
+  ...themeSwitchEntries,
   ...chartEntries,
   ...rowSectionActionEntries,
+  ...calmEntries,
   ...submissionStepEntries,
   ...formPartsEntries,
   ...provenanceShareEntries,

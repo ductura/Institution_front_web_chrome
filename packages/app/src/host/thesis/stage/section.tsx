@@ -12,6 +12,7 @@ import type { SectionRead, SectionViewProps, ThesisSectionDef } from "../model";
 import { checkStage, fieldOf, formatDefense, STAGES, stepsOf, type Stage, type StageView } from "./model";
 import { stageHr as t } from "./messages.hr";
 import { readStage, writeStage } from "./read";
+import { RepositorySection } from "./repository";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -80,6 +81,7 @@ export function StageSection({ documentId, role, value, reload, call = defaultCa
         </form>
       ) : <p>{t.studentNote}</p>}
       {note !== null ? <p role={note.tone === "alert" ? "alert" : "status"}>{note.text}</p> : null}
+      {role === "student" && shown.stage === "defended" ? <RepositorySection documentId={documentId} /> : null}
     </div>
   );
 }

@@ -33,3 +33,5 @@
 .banner button:hover { background: var(--hover); }
 .banner button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 640px) { .view > summary { padding: 0 4px; height: 36px; } }
+/* WEB-CSP-INLINE-STIL: the mode wrapper takes no box; a class, as a style attribute in the markup is refused. */
+.mode { display: contents; }

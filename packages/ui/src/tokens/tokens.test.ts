@@ -298,3 +298,50 @@ describe("workspace breakpoints (design v3 inside the shell, was README §5.1, F
     expect(CSS).not.toMatch(/max-width: 1100px/);
   });
 });
+
+describe("light theme on the sign-in screen and the public home page (TEMA-1)", () => {
+  const ENTRY = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
+  /** The declarations of a rule, comments and blank lines left out. */
+  const decls = (css: string, selector: string) => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const body = css.slice(start + selector.length + 2, css.indexOf("}", start));
+    return body.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((line) => line.trim()).filter(Boolean);
+  };
+
+  it("gives them the same values as every other light page, keeping globals.css as ported", () => {
+    const others = decls(CSS, ':root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))');
+    const pages = decls(ENTRY, ':root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov)');
+    expect(others.length).toBeGreaterThan(30);
+    expect(pages).toEqual(others);
+  });
+});
+
+describe("higher contrast on the sign-in screen and the public home page (DIZ-KONTRAST-MORE)", () => {
+  const ENTRY = readFileSync(new URL("./tokens.css", import.meta.url), "utf8");
+  const LAYER = readFileSync(new URL("./prototype.css", import.meta.url), "utf8");
+  const decls = (css: string, selector: string) => {
+    const start = css.indexOf(`${selector} {`);
+    expect(start).toBeGreaterThanOrEqual(0);
+    const body = css.slice(start + selector.length + 2, css.indexOf("}", start));
+    return body.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").map((line) => line.trim()).filter(Boolean);
+  };
+  const PAGES = ":has(#prijava-kartica, #pocetna-naslov)";
+
+  it.each([
+    [':root[data-display-contrast="more"]', 15],
+    [':root[data-theme="light"][data-display-contrast="more"]', 4],
+  ])("repeats %s for them with the same values as every other page", (base, least) => {
+    const others = decls(LAYER, `${base}:not(${PAGES})`);
+    const pages = decls(ENTRY, `${base}${PAGES}`);
+    expect(others.length).toBeGreaterThanOrEqual(least);
+    expect(pages).toEqual(others);
+  });
+
+  it("comes after the light rule of those pages, so it wins at equal specificity", () => {
+    const light = ENTRY.indexOf(`:root[data-theme="light"]${PAGES} {`);
+    const more = ENTRY.indexOf(`:root[data-display-contrast="more"]${PAGES} {`);
+    expect(light).toBeGreaterThanOrEqual(0);
+    expect(more).toBeGreaterThan(light);
+  });
+});
