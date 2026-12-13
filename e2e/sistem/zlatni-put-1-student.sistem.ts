@@ -148,17 +148,18 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
 
   const work = await test.step('Potvrda Izjave i pregled spremljenih odlomaka prije predaje', async () => {
     await dismissGuide(page);
-    // ED-PREDAJA: "Predaja rada" in the top bar (the prototype's header, nf2.js header()) opens the editor's
+    // ED-PREDAJA: "Predaj rad" in the top bar (the prototype's header, nf2.js header()) opens the editor's
     // submission dialog, "Provjera", "Izjava", "Potvrda", over the same steps as /predaja (useSubmit,
     // useDeclarationConfirm). The link is opened from the keyboard, as a keyboard user does.
     // The dialog reads the server's revision when it opens, as step 4 ("slanje") does.
+    const submitLink = page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaj rad', exact: true });
+    await expect(submitLink).toHaveAttribute('href', submissionPath);
+    await submitLink.focus();
+    await expect(submitLink).toBeFocused();
     const [opened] = await Promise.all([
       page.waitForResponse((response) => isPost(response, `${webOrigin}/api/v1/evidence/open`)
         && response.request().postDataJSON()?.assignmentId === assignmentId),
-      (async () => {
-        await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaja rada', exact: true }).focus();
-        await page.keyboard.press('Enter');
-      })(),
+      page.keyboard.press('Enter'),
     ]);
     await expect(page).toHaveURL(workPath);
     await expectHttp200(opened, 'Čitanje spremljene revizije za predaju');
@@ -270,6 +271,10 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
   await test.step('Ponovno otvaranje rada dopušta samo čitanje', async () => {
     await page.goto(workPath);
     await expect(page).toHaveURL(workPath);
+    await expect(page.getByRole('status').filter({ hasText: 'Tekst je zaključan.' }).getByRole('link', { name: 'Otvori potvrdu o predaji' })).toBeVisible();
+    // In the student footer, the full save / lock status lives under the details button.
+    const details = statusBar.getByRole('button', { name: 'Više o stanju rada' });
+    if (await details.isVisible()) await details.click();
     await expect(statusBar.getByText('Rad je predan, tekst je zaključan', { exact: true })).toBeVisible();
     await expect(editor.and(page.locator('[contenteditable="true"], [contenteditable="plaintext-only"]'))).toHaveCount(0);
 
