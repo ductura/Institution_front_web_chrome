@@ -2,9 +2,9 @@
 
 export const SCENARIOS = {
   'vs1-prijava-spremi-osvjezi': 'INT-02 (VS-1, A05/A06)',
-  'zavrsna-predaja-studenta': 'INT-03 (A08 predaja)',
-  'zavrsni-pregled-nastavnika': 'INT-04 (A09 RLS)',
-  'tok-administrator-ustanove': 'INT-05 (A02–A04 administrator)',
+  'zlatni-put-1-student': 'INT-03 (A08 predaja)',
+  'zlatni-put-2-mentor': 'INT-04 (A09 RLS)',
+  'zlatni-put-3-ustanova': 'INT-05 (A02–A04 administrator)',
   'editor-val1': 'INT-13 (WEB-14, WEB-15 editor)',
 };
 
