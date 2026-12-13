@@ -27,6 +27,8 @@ export const OPERATOR_SETTINGS = "/operater/postavke";
 export const OPERATOR_GUIDE = "/operater/upute";
 /** OPER-PREKIDAC: the one switch of the whole system (ops.app-state), for the operator alone. */
 export const APP_SWITCH = "/operater/prekidac-aplikacije";
+/** OPER-INFRA-DODJELA: the operator grants and revokes the permission "infrastruktura" (ops.infrastructure-permissions). */
+export const INFRASTRUCTURE_PERMISSION = "/operater/dopustenje-infrastruktura";
 
 /**
  * Old /operater addresses: the three faculty pages that moved to /ustanova, and the topology, now a section of
