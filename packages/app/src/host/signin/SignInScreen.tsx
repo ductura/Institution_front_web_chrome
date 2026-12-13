@@ -7,6 +7,7 @@ import { ThemeSwitch } from "@ductura/ui";
 import { appHref } from "../../../../../src/components/shell/nav";
 import { messagesFor } from "../../../../../src/lib/i18n/locale";
 import { useLocale } from "../../i18n";
+import { DisplayPrefs } from "../public/DisplayPrefs";
 import { Mark } from "../public/landing/Mark";
 import { SignOutDialogButton } from "../SignOut";
 import s from "./SignIn.module.css";
@@ -227,6 +228,7 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
 
   return (
     <div className={s.screen}>
+      <DisplayPrefs />
       <header className={s.top}>
         {brand(32, false)}
         <nav aria-label={messages.landing.header.nav} className={s.topNav}>
