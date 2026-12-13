@@ -128,12 +128,11 @@ describe("the one top bar", () => {
         createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", context: "Izmišljeni kolegij, Esej", dueAt: DUE, now, online: true, theme: "dark", onTheme: () => {} })),
     );
 
-  it("puts the tools in the middle, Fokus beside Predaja rada, and leaves the view tools to the menus", () => {
+  it("puts the tools in the middle, keeps Fokus out of the bar (package), and leaves the view tools to the menus", () => {
     const html = one(Date.parse("2027-01-01T10:00:00Z"));
     expect(html).toContain("data-one-bar");
     expect(html).toContain('<div data-tools="">alati</div>');
-    expect(html).toContain(`>${t.workspace.focus}</button>`);
-    expect(html.indexOf(t.workspace.focus)).toBeLessThan(html.indexOf("Predaj rad"));
+    expect(html).not.toContain('data-tool-bar="focus"');
     expect(html).toContain("Predaj rad");
     expect(html).not.toContain(t.workspace.sheetThemeLight);
   });

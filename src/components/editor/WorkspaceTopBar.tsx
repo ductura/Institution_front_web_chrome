@@ -11,7 +11,6 @@ import { appHref } from "../shell/nav";
 import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
-import { requestFocusMode } from "./layout-prefs/focus-mode";
 import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
@@ -168,8 +167,7 @@ export function WorkspaceTopBarView({
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
             {saved === null ? null : <span className={styles.savedChip} data-save={saved.dot} title={saved.text}><Icon name="cloud" />{saved.text}</span>}
             <i className={styles.rule} aria-hidden="true" />
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.focusBtn}`} data-tool-bar="focus" title={t.workspace.focusTip}
-              aria-keyshortcuts="Control+Period Meta+Period" onClick={() => requestFocusMode()}>{t.workspace.focus}</button>
+            {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
             <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher}
               onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
