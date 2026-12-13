@@ -66,6 +66,7 @@ import TeacherDirectEdit from "../direct-edit/TeacherDirectEdit";
 import { TEACHER_EDIT_WRITABLE, teacherEditPort } from "../direct-edit/port";
 import { WorkMilestones } from "../work-milestones/WorkMilestones";
 import { RubricMarks } from "./rubric/RubricMarks";
+import { WorkGrade } from "./rubric/WorkGrade";
 import { ExerciseRubricPublication } from "./rubric/ExerciseRubricPublication";
 import TextChecksCard from "./text-checks/TextChecksCard";
 import { teacherWorkMessages as workText } from "./messages.hr";
@@ -193,6 +194,7 @@ function KindWorkReview({ documentId, current }: { documentId: string; current: 
   const call = useMemo(() => createApi(), []);
   return <>
     <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />
+    <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={call} />
     <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} />
   </>;
 }
@@ -291,6 +293,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                 anchor={placeAnchor(view.document, draft) ? draft : null}
                 onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
               <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} />
+              <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
                 documentId={documentId} call={rubricCall} current={current} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
