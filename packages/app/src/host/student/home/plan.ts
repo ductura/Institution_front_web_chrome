@@ -83,10 +83,6 @@ export function addStep(steps: readonly Step[], text: string): Step[] {
   return [...steps, { id: `s${next}`, text: clean, done: false }];
 }
 
-export function setDone(steps: readonly Step[], id: string, done: boolean): Step[] {
-  return steps.map((step) => (step.id === id ? { ...step, done } : step));
-}
-
 /** Sets the day a step is planned for, or clears it with `null` (or anything that is not a real date). */
 export function setDay(steps: readonly Step[], id: string, day: string | null): Step[] {
   return steps.map((step) => {
@@ -94,6 +90,10 @@ export function setDay(steps: readonly Step[], id: string, day: string | null): 
     const { day: _old, ...rest } = step;
     return isPlanDay(day) ? { ...rest, day } : rest;
   });
+}
+
+export function setDone(steps: readonly Step[], id: string, done: boolean): Step[] {
+  return steps.map((step) => (step.id === id ? { ...step, done } : step));
 }
 
 export function removeStep(steps: readonly Step[], id: string): Step[] {

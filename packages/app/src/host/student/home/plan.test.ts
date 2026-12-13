@@ -2,7 +2,7 @@
 // FUN-MOJ-PLAN: the pure logic of a student's own steps and their browser store.
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, parseSteps, progress, removeStep, saveSteps, setDone, setDay, isPlanDay, planKey, PLAN_KEY_PREFIX } from "./plan";
+import { isPlanDay, addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, parseSteps, progress, removeStep, saveSteps, setDay, setDone, planKey, PLAN_KEY_PREFIX } from "./plan";
 import { PERSONAL_NOTES } from "../../../../../../src/client/device-forget.ts";
 
 beforeEach(() => window.localStorage.clear());
