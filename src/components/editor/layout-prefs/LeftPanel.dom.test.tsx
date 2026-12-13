@@ -19,6 +19,7 @@ import { assistHr } from "../../../../packages/app/src/host/editor/assist/messag
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { layoutPrefsHr } from "./messages.hr";
 import { requestRevealSection } from "./reveal-section";
+import { offerDialog } from "../commands/dialog-request";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
@@ -69,7 +70,7 @@ it("names the row parts and the same-as-desktop choice in the prototype's words"
 const twoChapters = () => {
   let n = 0;
   // Ids so the chapter goals (keyed by heading id) can reach the rows.
-  const heading = (level: number, text: string) => ({ type: "heading", attrs: { level, id: `00000000-0000-4000-8000-00000000000${++n}` }, content: [{ type: "text", text }] });
+  const heading = (level: number, text: string) => ({ type: "heading", attrs: { level, nodeId: `00000000-0000-4000-8000-00000000000${++n}` }, content: [{ type: "text", text }] });
   local.editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [
     heading(2, "Prvo izmišljeno poglavlje"), { type: "paragraph", content: [{ type: "text", text: "Dvije riječi." }] }, heading(2, "Drugo izmišljeno poglavlje"),
   ] } });
@@ -120,8 +121,12 @@ it("layout a: \"Pronađi alat\" asks for the palette and the (?) for the shortcu
   const asked: string[] = [];
   const listen = (event: Event) => { asked.push((event as CustomEvent<string>).detail); event.preventDefault(); };
   document.addEventListener("ductura:editor-dialog", listen);
+  // Without a host for the dialogs (a read-only view) the two buttons are not drawn.
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} />));
+  expect(host.querySelector('[data-rail-row="find"], [data-rail-help]')).toBeNull();
+  const withdraw = [offerDialog("palette"), offerDialog("shortcuts")];
   try {
-    act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} />));
+    act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{}} />));
     const find = host.querySelector<HTMLButtonElement>('[data-rail-sections] > button[data-rail-row="find"]')!;
     expect(find.textContent).toBe(`${leftHr.tools.find}${leftHr.tools.findKeys}`);
     expect(host.querySelector("[data-rail-sections]")!.firstElementChild).toBe(find);
@@ -129,8 +134,10 @@ it("layout a: \"Pronađi alat\" asks for the palette and the (?) for the shortcu
     act(() => host.querySelector<HTMLButtonElement>(`[data-rail-variant] button[aria-label="${leftHr.tools.shortcuts}"]`)!.click());
     expect(asked).toEqual(["palette", "shortcuts"]);
   } finally {
+    withdraw.forEach((take) => act(() => take()));
     document.removeEventListener("ductura:editor-dialog", listen);
   }
+  expect(host.querySelector('[data-rail-row="find"], [data-rail-help]')).toBeNull();
 });
 
 // STUD-2 (package `.leftRows`, `.preferences`): in layout a "Što sada" and the thesis are rows under the chapters, and the way of

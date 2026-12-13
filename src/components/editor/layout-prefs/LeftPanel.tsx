@@ -20,7 +20,7 @@ import { progressRatio } from "../../../../packages/app/src/host/editor/left/lef
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
-import { requestDialog } from "../commands/dialog-request";
+import { requestDialog, useDialogOffered } from "../commands/dialog-request";
 import { useLocalEditor } from "../LocalDocument";
 import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
@@ -213,6 +213,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const editor = useLocalEditor();
   const data = useEditorRead(editor, outlineOf, NO_OUTLINE);
   const targets = useChapterTargets(editor !== null);
+  // STUD-2: the find row and the (?) only where a host can open them (not in a read-only view).
+  const canFind = useDialogOffered("palette");
+  const canHelp = useDialogOffered("shortcuts");
   const longest = Math.max(1, ...data.headings.flatMap((heading, index) => (heading.level === 2 ? [data.words?.[index] ?? 0] : [])));
   const wordsByPosition = new Map(data.headings.map((heading, index) => [heading.pos, data.words?.[index]]));
   const label = (heading: NumberedHeading) => {
@@ -448,8 +451,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
             ? accordion.filter(({ id }) => id !== "chapter").map(({ id, label }) => <Button key={id} tone="quiet" className="racc" data-rail-section={id}
               onClick={() => setSubPage(id)}><span>{label}</span><span aria-hidden="true">›</span></Button>)
             : <>
-              {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Pronađi alat" opens the palette, "Što sada" and the thesis are rows too. */}
-              {editor && <Button tone="quiet" className="rtool" data-rail-row="find" aria-keyshortcuts="Control+K" onClick={() => requestDialog("palette")}>
+              {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Pronađi alat" opens the palette (only where a host offers it, not in a read-only view), "Što sada" and the thesis are rows too. */}
+              {editor && canFind && <Button tone="quiet" className="rtool" data-rail-row="find" aria-keyshortcuts="Control+K" onClick={() => requestDialog("palette")}>
                 <span>{leftHr.tools.find}</span><kbd aria-hidden="true">{leftHr.tools.findKeys}</kbd>
               </Button>}
               {sections.top && <Details summary={leftHr.requirements.card} data-rail-section="next">{sections.top}</Details>}
@@ -462,7 +465,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     {sections.footer}
     {/* STUD-2 (package `.preferences`): "Prikaz" closes the column; the way of listing and "Prilagodi panel" live here. */}
     <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}
-      {editor && <Button tone="quiet" className="outline__mini" data-rail-help="" aria-label={leftHr.tools.shortcuts} title={leftHr.tools.shortcuts}
+      {editor && canHelp && <Button tone="quiet" className="outline__mini" data-rail-help="" aria-label={leftHr.tools.shortcuts} title={leftHr.tools.shortcuts}
         aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>
   </>;
 }
