@@ -23,6 +23,8 @@ export const INFRASTRUCTURE = "/operater/infrastruktura";
 export const OPERATOR_SETTINGS = "/operater/postavke";
 /** MI-UPUTE: the network engineer's handbook (text only). */
 export const OPERATOR_GUIDE = "/operater/upute";
+/** OPER-PREKIDAC: the one switch of the whole system (ops.app-state), for the operator alone. */
+export const APP_SWITCH = "/operater/prekidac-aplikacije";
 
 /**
  * Old /operater addresses: the three faculty pages that moved to /ustanova, and the topology, now a section of
