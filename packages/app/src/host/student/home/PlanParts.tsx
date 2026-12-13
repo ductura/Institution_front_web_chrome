@@ -111,7 +111,7 @@ export function HeroPlan({ plan, title, panelId, open, onOpen }: { plan: PlanSta
 export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; taskId: string; focusKey?: number }) {
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  // Each request from the card's plan line moves the focus to the field; opening from "Upute i plan" does not.
+  // Each request from the card's plan line moves the focus to the field; the instructions button only opens the panel.
   useEffect(() => { if (focusKey > 0) input.current?.focus(); }, [focusKey]);
   const full = plan.steps.length >= MAX_STEPS;
   const submit = (event: FormEvent) => {
