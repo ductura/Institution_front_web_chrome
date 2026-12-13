@@ -21,8 +21,9 @@ function InputTraceOn({ editor }: { editor: Editor }) {
       void Promise.all([import("./model"), import("./messages.hr")]).then(([{ createInputTrace }, { inputTraceHr }]) => {
         if (!live || editor.isDestroyed) return;
         const trace = createInputTrace(editor.view.dom, { startedMessage: inputTraceHr.started });
-        Object.defineProperty(window, "trag", { value: trace, configurable: true });
-        off = () => { trace.dispose(); Reflect.deleteProperty(window, "trag"); };
+        const view = editor.view.dom.ownerDocument.defaultView;
+        if (view) Object.defineProperty(view, "trag", { value: trace, configurable: true });
+        off = () => { trace.dispose(); if (view) Object.defineProperty(view, "trag", { value: undefined, configurable: true }); };
       });
       return () => { live = false; off(); };
     }
