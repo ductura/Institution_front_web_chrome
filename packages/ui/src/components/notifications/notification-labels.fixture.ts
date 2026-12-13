@@ -11,7 +11,7 @@ export const labels: NotificationBellLabels = {
   kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo" },
   count: (n) => `${n} obavijesti`, showRest: (n) => `Prikaži još ${n}`, hideRest: "Sakrij",
   dueIn: (days) => (days === 0 ? "Rok je danas" : `Još ${days} dana`), toastClose: "Zatvori",
-  popOut: "Proširi na cijelu stranicu", popIn: "Vrati u bočnu ploču", more: (text) => `Mogućnosti: ${text}`, hideOne: "Sakrij ovu obavijest", snooze: "Podsjeti me sutra ujutro",
+  popOut: "Proširi na cijelu stranicu", popIn: "Vrati u bočnu ploču", more: (text) => `Mogućnosti: ${text}`, hideOne: "Sakrij ovu obavijest", snooze: "Odgodi 1 h",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike", mentorship: "Ne prikazuj mentorstvo",

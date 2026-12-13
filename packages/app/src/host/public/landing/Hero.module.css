@@ -199,6 +199,12 @@
     text-align: left;
   }
 
+  /* The struck and the written word stand on one line (about 8.4 em wide): the title follows the room
+     between the 20 px edges, so from 320 px every word fits (40 px from about 400 px up). */
+  .heading h1 {
+    font-size: min(40px, calc((100vw - 40px) / 8.8));
+  }
+
   .text {
     margin-left: 0;
   }

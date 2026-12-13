@@ -416,7 +416,7 @@ export const hr = {
         },
         beforeWriting: {
           q: "Što student zna prije pisanja?",
-          a: "Prvi ekran svakog zadatka kaže što nastavnik vidi i od kada. Student to pročita prije prve rečenice.",
+          a: "Prvi ekran svakog zadatka kaže što nastavnik vidi i od kada. Student to pročita prije prve rečenice. Nastavnik može pratiti pisanje uživo i poslije reproducirati nastanak rada, pa i tekst koji je student kasnije obrisao; u reprodukciji je takav tekst označen kao obrisan, a istu reprodukciju vidi i student.",
         },
         ai: {
           q: "Mora li student koristiti AI?",
@@ -448,6 +448,13 @@ export const hr = {
       forInstitutions: "Za ustanove",
       app: "Aplikacija",
       signIn: "Prijava",
+      // DIZ-JAVNA-DORADE A: the menu of the narrow header (own block).
+      menuOpen: "Otvori izbornik",
+      menuClose: "Zatvori izbornik",
+      quickNav: "Odjeljci naslovnice",
+      tryEditor: "Isprobajte editor",
+      questions: "Česta pitanja",
+      appearance: "Izgled",
     },
     hero: {
       title: "Rad koji pokazuje kako je nastao.",
@@ -617,6 +624,23 @@ export const hr = {
       ],
       statusSubmitted: "predano danas",
       statusSessions: "{n} sesije",
+      // DIZ-JAVNA-DORADE B (example editor): the demonstration starts and stops on request; Vaš text is asked about before it is overwritten.
+      demo: {
+        group: "Vođeni primjer",
+        run: "Pokreni primjer",
+        stop: "Zaustavi primjer",
+        reset: "Vrati početni tekst",
+        confirmTitle: "Zamijeniti tekst koji ste upisali?",
+        confirmRun: "Primjer piše vlastiti tekst umjesto Vašeg. Vaš tekst u ovom primjeru bit će zamijenjen.",
+        confirmReset: "Početni tekst zamijenit će tekst koji ste upisali u ovom primjeru.",
+        keep: "Zadrži izmjene",
+        overwriteRun: "Zamijeni i pokreni",
+        overwriteReset: "Zamijeni i vrati",
+        started: "Primjer je pokrenut.",
+        stopped: "Primjer je zaustavljen.",
+        restored: "Vraćen je početni tekst.",
+        kept: "Vaše izmjene su zadržane.",
+      },
     },
     // "Kako radi": one thesis through a semester as a chart, the work as it was
     // after each session, and three steps. Synthetic example (howSample.ts).
@@ -740,10 +764,10 @@ export const hr = {
     teacher: {
       eyebrow: "ZA NASTAVNIKE",
       titleStart: "Otvorite rad.",
-      titleEnd: "Student to vidi.",
+      titleEnd: "Student vidi da ste ga otvorili.",
       introStart:
         "Uz predani rad nastavnik ima četiri alata. Nijedan ne donosi presudu ni ne računa mjeru o studentu, a ",
-      introBold: "ono što nastavnik otvori ili napiše vidi i student.",
+      introBold: "student vidi tko je otvorio rad, objavljene komentare i isti sažetak procesa. Privatne bilješke nastavnika nisu dio tog prikaza.",
       tools: {
         map: { name: "Karta podrijetla", hint: "gdje je tekst ušao izvana" },
         summary: { name: "Sažetak procesa", hint: "kada se i kako pisalo" },
@@ -820,11 +844,11 @@ export const hr = {
         headphones: "slušalice",
       },
       panes: [
-        { title: "Samo unutar crte.", body: "Kada ste pisali, kako je tekst rastao i što je zalijepljeno. Ništa izvan uređivača." },
+        { title: "Samo unutar crte.", body: "Kada ste pisali, kako je tekst rastao, što je zalijepljeno i što ste kasnije obrisali. Ništa izvan uređivača." },
         { title: "Ostalo je Vaše.", body: "Kamera, mikrofon, zaslon, druge kartice, glazba i poruke. Ništa od toga ne vidimo." },
         {
           title: "Vidite što i nastavnik.",
-          body: "Prije predaje rad vidite točno onako kako će ga on vidjeti. Svako njegovo otvaranje se zapisuje.",
+          body: "Rad i njegovu reprodukciju vidite kao i nastavnik, a svako otvaranje rada upisuje se u dnevnik pristupa koji vidite. Privatne bilješke nastavnika nisu dio tog prikaza.",
         },
       ],
     },
