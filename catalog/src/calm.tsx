@@ -26,14 +26,14 @@ function Time({ time, day }: { time: string; day: string }) {
   return <><b>{time}</b><span>{day}</span></>;
 }
 
-const open = (label: string, disabled = false) => <Button tone="secondary" onClick={none} disabled={disabled}>{label}</Button>;
+const act = (label: string, disabled = false) => <Button tone="secondary" onClick={none} disabled={disabled}>{label}</Button>;
 
 function Rows({ dense = false }: { dense?: boolean }) {
   return (
     <CalmRows dense={dense}>
-      <CalmRow title="Esej o Marulu" meta={<><span>Hrvatski jezik</span><span>Nije započet</span></>} trail={<Time time="23:59" day="pet 18. 12." />} actions={open("Otvori zadatak")} />
-      <CalmRow title="Seminar o ekologiji" meta={<><span>Biologija</span><span>U tijeku</span></>} trail={<Time time="12:00" day="pon 21. 12." />} actions={open("Nastavi")} />
-      <CalmRow title="Bilješke s predavanja" meta={<><span>Povijest</span><span>Predano 10. 12.</span></>} actions={open("Potvrda")} />
+      <CalmRow title="Esej o Marulu" meta={<><span>Hrvatski jezik</span><span>Nije započet</span></>} trail={<Time time="23:59" day="pet 18. 12." />} actions={act("Otvori zadatak")} />
+      <CalmRow title="Seminar o ekologiji" meta={<><span>Biologija</span><span>U tijeku</span></>} trail={<Time time="12:00" day="pon 21. 12." />} actions={act("Nastavi")} />
+      <CalmRow title="Bilješke s predavanja" meta={<><span>Povijest</span><span>Predano 10. 12.</span></>} actions={act("Potvrda")} />
     </CalmRows>
   );
 }
@@ -56,21 +56,21 @@ export const calmEntries = {
   CalmRows: {
     prazno: () => <CalmRows label="Zadaci (prazno)"><CalmRow title="Nema zadataka" meta="Kad nastavnik objavi zadatak, pojavit će se ovdje." /></CalmRows>,
     učitavanje: () => <CalmRows label="Zadaci (učitavanje)"><CalmRow title="Učitavam zadatke…" /></CalmRows>,
-    greška: () => <CalmRows label="Zadaci (greška)"><CalmRow title="Zadaci se nisu učitali" meta="Pokušaj ponovno za trenutak." actions={open("Pokušaj ponovno")} /></CalmRows>,
+    greška: () => <CalmRows label="Zadaci (greška)"><CalmRow title="Zadaci se nisu učitali" meta="Pokušaj ponovno za trenutak." actions={act("Pokušaj ponovno")} /></CalmRows>,
     puno: () => <Rows dense />,
-    onemogućeno: () => <CalmRows label="Zadaci (samo za čitanje)"><CalmRow title="Esej o Marulu" meta="Hrvatski jezik, zaključano" actions={open("Otvori zadatak", true)} /></CalmRows>,
+    onemogućeno: () => <CalmRows label="Zadaci (samo za čitanje)"><CalmRow title="Esej o Marulu" meta="Hrvatski jezik, zaključano" actions={act("Otvori zadatak", true)} /></CalmRows>,
   } satisfies Entry,
   CalmRow: {
     prazno: () => <CalmRows label="Redak (prazno)"><CalmRow title="Nema bilješki" /></CalmRows>,
     učitavanje: () => <CalmRows label="Redak (učitavanje)"><CalmRow title="Učitavam…" meta="Za trenutak." /></CalmRows>,
-    greška: () => <CalmRows label="Redak (greška)"><CalmRow title="Esej o Marulu" meta={<><span>Hrvatski jezik</span><span>Rok prošao 10. 12.</span></>} actions={open("Nastavi")} /></CalmRows>,
+    greška: () => <CalmRows label="Redak (greška)"><CalmRow title="Esej o Marulu" meta={<><span>Hrvatski jezik</span><span>Rok prošao 10. 12.</span></>} actions={act("Nastavi")} /></CalmRows>,
     puno: () => (
       <CalmRows label="Redak (puno)">
         <CalmRow lead={<b>18</b>} title="Esej o Marulu" meta={<><span>Hrvatski jezik</span><span>U tijeku</span></>} trail={<Time time="23:59" day="pet 18. 12." />}
-          actions={open("Nastavi")} details={<p>Napiši esej od 800 do 1200 riječi o Marulićevoj Juditi.</p>} />
+          actions={act("Nastavi")} details={<p>Napiši esej od 800 do 1200 riječi o Marulićevoj Juditi.</p>} />
       </CalmRows>
     ),
-    onemogućeno: () => <CalmRows label="Redak (samo za čitanje)"><CalmRow title="Esej o Marulu" meta="Zaključano" actions={open("Otvori", true)} /></CalmRows>,
+    onemogućeno: () => <CalmRows label="Redak (samo za čitanje)"><CalmRow title="Esej o Marulu" meta="Zaključano" actions={act("Otvori", true)} /></CalmRows>,
   } satisfies Entry,
   Highlight: {
     prazno: () => <p>Stranica bez jedne najvažnije stvari nema istaknutu plohu.</p>,
@@ -79,7 +79,7 @@ export const calmEntries = {
     puno: () => (
       <Highlight label="Sljedeći rok" title="Esej o Marulu" meta={<><span>Hrvatski jezik</span><span>U tijeku</span></>}
         aside={<><span>Petak, 18. 12.</span><b>23:59</b><span>još 5 dana</span></>}
-        actions={<><Button tone="primary" onClick={none}>Nastavi</Button>{open("Upute")}</>} />
+        actions={<><Button tone="primary" onClick={none}>Nastavi</Button>{act("Upute")}</>} />
     ),
     onemogućeno: () => (
       <Highlight label="Sljedeći rok" title="Esej o Marulu" meta="Predaja zaključana"
