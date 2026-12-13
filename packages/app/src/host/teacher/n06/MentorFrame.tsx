@@ -57,6 +57,9 @@ type Item = { link: Link; href: string };
 
 const ZOOMS = [80, 90, 100, 110, 125, 150] as const;
 /** The next zoom value of the ladder up or down from `from`. */
+/** The student package's drawer widths: the outline moves into a drawer at 1200 px and the panel at 920 px. */
+const PACKAGE_BREAKPOINTS = { rail: 1200, panel: 920 } as const;
+
 function stepZoom(from: number, by: 1 | -1): number {
   const at = by > 0 ? ZOOMS.find((z) => z > from) : [...ZOOMS].reverse().find((z) => z < from);
   return at ?? from;
@@ -223,7 +226,7 @@ export default function MentorFrame({
 
   return (
     <>
-      <EditorShell railLabel={text.outline} panelLabel={text.panelLabel} closeLabel={editorPanelLayoutsHr.close}
+      <EditorShell breakpoints={PACKAGE_BREAKPOINTS} railLabel={text.outline} panelLabel={text.panelLabel} closeLabel={editorPanelLayoutsHr.close}
         header={
           <div className={styles.header}>
             <a className={styles.logo} href={backHref} aria-label={backLabel}><Mark className={styles.mark} /><span className={styles.brand} aria-hidden="true">{text.brand}</span><span className={styles.hidden}>{backLabel}</span></a>
@@ -298,7 +301,7 @@ export default function MentorFrame({
                   {chapters.map((c) => (
                     <li key={c.id} data-level={c.level}>
                       <button type="button" onClick={() => go(c.id)}>
-                        <span className={styles.num}>{c.number}</span><span className={styles.name}>{c.text}</span>
+                        <span className={styles.num}>{c.level <= 1 && !c.number.includes(".") ? `${c.number}.` : c.number}</span><span className={styles.name}>{c.text}</span>
                         {c.count !== null && <span className={styles.count} aria-label={text.chapterComments(c.count)}>{c.count}</span>}
                       </button>
                     </li>
@@ -306,6 +309,7 @@ export default function MentorFrame({
                 </ol>
               )}
               {unplaced > 0 && threads !== null && <p className={styles.muted}>{text.unplacedLine(unplaced)}</p>}
+              <button type="button" className={styles.literature} onClick={() => { setTab("sources"); setPanel(true); }}><IconBook />{text.literature}</button>
             </nav>
             <ul className={styles.rows}>
               <li><button type="button" onClick={() => setNote("search")}><IconSearch />{text.findTool}<kbd>{text.findHint}</kbd></button></li>

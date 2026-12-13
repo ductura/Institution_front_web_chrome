@@ -15,7 +15,10 @@ export const teacherCommentsMessages = {
   replyLabel: "Odgovor",
   replyPlaceholder: "Odgovor na komentar…",
   resolve: "Označi kao riješeno",
+  resolveShort: "Riješi",
   reopen: "Ponovno otvori",
+  /** NAST-1: the kind of a comment, named on its card. */
+  kinds: { must: "Obavezno", sugg: "Prijedlog", q: "Pitanje", praise: "Pohvala" },
   added: "Komentar je dodan. Isti komentar vidi i student.",
   own: "Vi",
   teacher: "Nastavnik",

@@ -39,17 +39,19 @@ a.version:hover { background: var(--hover); }
 .zoom { min-height: 32px; border: 1px solid var(--rule-2); border-radius: 8px; background: transparent; color: var(--ink); font: 500 13px var(--ff-ui); padding: 0 6px; }
 
 .rail { display: grid; gap: 18px; align-content: start; min-width: 0; padding: 12px; }
-.studentCard { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius); background: var(--card); }
-.studentCard b { display: block; font: 600 14px var(--ff-ui); color: var(--ink); }
-.studentCard small { display: block; font: 400 12px var(--ff-ui); color: var(--ink-2); }
-.avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--ink); font: 600 14px var(--ff-ui); }
+.studentCard { display: flex; align-items: center; gap: 12px; padding: 8px 6px 14px; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
+.studentCard b { display: block; font: 600 15px var(--ff-ui); color: var(--ink); }
+.studentCard small { display: block; font: 400 13px var(--ff-ui); color: var(--ink-2); }
+.avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: transparent; border: 1px solid var(--rule-2); color: var(--ink-2); font: 600 15px var(--ff-ui); }
+.literature { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-top: 2px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); font: 500 14px var(--ff-ui); text-align: left; cursor: pointer; }
+.literature:hover, .literature:focus-visible { background: var(--hover); }
 .chapters h2 { margin: 0 0 8px; padding: 0 10px; font: 600 11px var(--ff-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .chapters ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .chapters li[data-level="2"] { padding-left: 14px; }
 .chapters li[data-level="3"] { padding-left: 28px; }
 .chapters button {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; padding: 8px 10px; border: 0; border-radius: 10px;
-  background: transparent; color: var(--ink); font: 500 14px/1.35 var(--ff-ui); cursor: pointer;
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; text-align: left; padding: 8px 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink); font: 400 15px/1.35 var(--ff-ui); cursor: pointer;
 }
 .chapters button:hover, .chapters button:focus-visible { background: var(--hover); color: var(--ink); }
 .num { flex: none; color: var(--ink-2); font-variant-numeric: tabular-nums; }

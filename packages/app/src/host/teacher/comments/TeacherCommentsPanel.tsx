@@ -23,7 +23,8 @@ import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
-import { entryWho, revisionLabel, threadTitle } from "./model";
+import { entryWho, revisionLabel } from "./model";
+import TeacherCommentCard from "./TeacherCommentCard";
 
 /** A bank text to put into the comment being written; `n` grows with every insertion, so the same text can be inserted twice. */
 export type BankInsertion = { readonly n: number; readonly text: string };
@@ -42,7 +43,11 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
   const revision = revisionLabel(thread.revision);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [replying, setReplying] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
+  const selectedHere = selected !== null && thread.anchor !== null
+    && selected.nodeId === thread.anchor.nodeId && selected.quote === thread.anchor.quote
+    && selected.startHint === thread.anchor.startHint;
 
   // The toast is shown only once the server has confirmed (WEB-2164).
   const act = async (run: () => Promise<ReplyOutcome>, toast: boolean) => {
@@ -52,6 +57,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     setBusy(false);
     if (outcome !== "ok") return setError(outcome);
     setDraft("");
+    setReplying(false);
     setError(null);
     if (toast) onToast(t.added);
     onChanged();
@@ -60,13 +66,33 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     if (draft.trim() !== "") void act(() => replyComment(thread.id, draft, current), true);
   };
 
+  const resolved = thread.state === "resolved";
   return (
-    <article className={styles.thread} aria-label={c.number.replace("{n}", String(thread.number))}>
-      <header className={styles.threadHead}>
-        <b>{threadTitle(thread.anchor?.quote ?? null)}</b>
-        {revision === null ? null : <span>{revision}</span>}
-        <span>{c.state[thread.state]}</span>
-      </header>
+    <TeacherCommentCard
+      label={c.number.replace("{n}", String(thread.number))} number={thread.number} kind={thread.kind}
+      stateLabel={revision === null ? c.state[thread.state] : `${revision}, ${c.state[thread.state]}`}
+      selected={selectedHere} resolved={resolved}
+      quote={thread.anchor?.quote ?? null} onQuote={range ? () => onShow(range) : null} quoteLabel={c.showInText}
+      readOnly={readOnly} replying={replying} busy={busy}
+      onReply={() => setReplying((open) => !open)}
+      onResolve={() => void act(() => changeThreadState(thread.id, resolved ? "reopen" : "resolve", current), false)}
+      error={error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
+      form={(
+        <form className={styles.form} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
+          <TextArea rows={2} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
+            value={draft} onChange={(event) => setDraft(limitBody(event.target.value))}
+            onKeyDown={(event) => {
+              if (busy || event.nativeEvent.isComposing) return;
+              const action = replyKeyAction(event.key, event.ctrlKey, event.metaKey);
+              if (action === null) return;
+              event.preventDefault();
+              if (action === "cancel") setDraft("");
+              else send();
+            }} />
+          <Button type="submit" busy={busy} disabled={draft.trim() === ""}>{busy ? t.replying : t.reply}</Button>
+        </form>
+      )}
+    >
       {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
       {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
       {thread.anchor !== null && !pending && !range && (
@@ -96,33 +122,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
           {entry.body}
         </p>
       ))}
-      <div className={styles.actions}>
-        {range && <Button tone="quiet" onClick={() => onShow(range)}>{c.showInText}</Button>}
-        {!readOnly && (thread.state === "resolved" ? (
-          <Button tone="quiet" busy={busy}
-            onClick={() => void act(() => changeThreadState(thread.id, "reopen", current), false)}>{t.reopen}</Button>
-        ) : (
-          <Button tone="quiet" busy={busy}
-            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>{t.resolve}</Button>
-        ))}
-      </div>
-      {!readOnly && thread.state !== "resolved" && (
-        <form className={styles.form} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
-          <TextArea rows={2} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
-            value={draft} onChange={(event) => setDraft(limitBody(event.target.value))}
-            onKeyDown={(event) => {
-              if (busy || event.nativeEvent.isComposing) return;
-              const action = replyKeyAction(event.key, event.ctrlKey, event.metaKey);
-              if (action === null) return;
-              event.preventDefault();
-              if (action === "cancel") setDraft("");
-              else send();
-            }} />
-          <Button type="submit" busy={busy} disabled={draft.trim() === ""}>{busy ? t.replying : t.reply}</Button>
-        </form>
-      )}
-      {error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
-    </article>
+    </TeacherCommentCard>
   );
 }
 

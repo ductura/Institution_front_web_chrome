@@ -145,6 +145,7 @@ export const workFrameMessages = {
   planEmpty: "Nijedna dorada nije zatražena.",
   tabComments: "Komentari",
   tabSources: "Izvori",
+  literature: "Literatura",
   tabWork: "Rad",
   sourcesEmpty: "Izvori se otvaraju kad rad ima popis literature.",
   filterOpen: "Otvoreno",

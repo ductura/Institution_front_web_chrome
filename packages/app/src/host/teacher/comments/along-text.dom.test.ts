@@ -61,7 +61,7 @@ const render = async ({
 const pick = (text: string) =>
   ([...host!.querySelectorAll("[role=group] button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined) ?? null;
 const toggle = () => pick(t.along.button);
-const titles = () => [...host!.querySelectorAll("article header b")].map((b) => b.textContent);
+const titles = () => [...host!.querySelectorAll("article [data-quote]")].map((b) => b.textContent);
 
 beforeEach(() => {
   wide = true;
@@ -130,16 +130,22 @@ it("marks only a lost anchor and retains the comment actions and the jump to a p
   const cards = [...host!.querySelectorAll("article")];
   const button = (card: HTMLElement, label: string) =>
     [...card.querySelectorAll("button")].find((item) => item.textContent === label);
+  // The quoted passage is the button that shows it in the text.
+  const quoteButton = (card: HTMLElement) =>
+    [...card.querySelectorAll("button")].find((item) => item.getAttribute("aria-label")?.startsWith(`${c.showInText}:`));
   expect(cards).toHaveLength(4);
   expect(cards.map((card) => card.textContent?.includes(c.notPlaced))).toEqual([false, false, true, false]);
   for (const card of cards) {
-    expect(button(card, t.resolve)).toBeDefined();
+    expect(button(card, t.resolveShort)).toBeDefined();
+    // The reply field opens only after "Odgovori".
+    expect(card.querySelector("textarea")).toBeNull();
+    await act(async () => { button(card, t.reply)!.click(); });
     expect(card.querySelector("textarea")).not.toBeNull();
   }
   for (const card of cards.slice(0, 3)) {
-    expect(button(card, c.showInText)).toBeUndefined();
+    expect(quoteButton(card)).toBeUndefined();
   }
 
-  await act(async () => { button(cards[3]!, c.showInText)!.click(); });
+  await act(async () => { quoteButton(cards[3]!)!.click(); });
   expect(onShow).toHaveBeenCalledExactlyOnceWith(moved.range);
 });
