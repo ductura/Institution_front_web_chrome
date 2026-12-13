@@ -9,6 +9,11 @@ import { createFreshAssignment, enrolAndStartWork, int03Names } from './svjez-za
 
 describePageOnFailure();
 
+// ZLATNI PUT 1/3 (E2E-ZLATNI-PUT): the student's way, in one test on invented data: sign-in through AAI@EduHr, enrolment
+// and the new work, writing, the server's confirmation of the save, the declaration, the submission and its signed
+// receipt. It is INT-03 and the INT-14 checks, kept whole; the file name starts with 1 because the mentor's path
+// (2) reads the submission this test leaves, and Playwright runs the files in name order.
+
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const RECEIPT_SCHEMA = 'ductus-submission-receipt-v2';
 
@@ -31,7 +36,7 @@ async function expectHttp200(response: Response, operation: string) {
   expect(response.status(), `${operation}: HTTP ${response.status()}${detail ? ` (${detail})` : ''}`).toBe(200);
 }
 
-test('INT-03: student sinkronizira odlomke, potvrdi Izjavu i preda rad', async ({ page, browser }) => {
+test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i potvrda; student sinkronizira odlomke, potvrdi Izjavu i preda rad', async ({ page, browser }) => {
   const runId = randomUUID();
   const unconfirmed = `${UNCONFIRMED_V2} (${runId}).`;
   const heldCommits: Array<{ abort: () => Promise<void> }> = [];
