@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { homeText as t } from "./messages.hr";
-import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDone, type Step } from "./plan";
+import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDay, setDone, type Step } from "./plan";
 import styles from "./TasksDesk.module.css";
 
 export type PlanState = {
@@ -13,6 +13,8 @@ export type PlanState = {
   add: (text: string) => void;
   remove: (id: string) => void;
   toggle: (id: string, done: boolean) => void;
+  /** Plans the step for a day (`YYYY-MM-DD`), or clears the day with null. The deadline never moves. */
+  schedule: (id: string, day: string | null) => void;
   /** Marks the next step done from the card and remembers it for undo. */
   complete: () => void;
   undo: () => void;
@@ -46,6 +48,7 @@ export function usePlan(taskId: string): PlanState {
     add: (text) => { setLast(null); change((saved) => addStep(saved, text)); },
     remove: (id) => { setLast(null); change((saved) => removeStep(saved, id)); },
     toggle: (id, done) => { setLast(null); change((saved) => setDone(saved, id, done)); },
+    schedule: (id, day) => { setLast(null); change((saved) => setDay(saved, id, day)); },
     complete: () => {
       const step = nextStep(loadSteps(taskId));
       if (step === null) return;
@@ -149,6 +152,8 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
                 <input type="checkbox" checked={step.done} onChange={(event) => plan.toggle(step.id, event.target.checked)} />
                 <span>{step.text}</span>
               </label>
+              <input type="date" className={styles.stepDay} value={step.day ?? ""} aria-label={t.plan.dayFor.replace("{text}", step.text)}
+                onChange={(event) => plan.schedule(step.id, event.target.value === "" ? null : event.target.value)} />
               <button type="button" className={styles.stepRemove} aria-label={t.plan.remove.replace("{text}", step.text)}
                 onClick={() => { plan.remove(step.id); input.current?.focus(); }}>
                 <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>

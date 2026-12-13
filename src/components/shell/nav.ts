@@ -70,6 +70,8 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
   ],
   student: [
     { href: "/student/moji-zadaci", label: t.shell.nav.assignments },
+    // FUN-MOJ-TJEDAN: the week by day, the deadlines and the student's own planned steps.
+    { href: "/student/moj-tjedan", label: t.shell.nav.weekPlan },
     // DAN-344 (Archivum S02): the student's own courses, from the same read as /zadaci.
     { href: "/student/moji-kolegiji", label: t.shell.nav.courses },
     // DAN-309 (B2): the student's own works across courses, from app.student_workspace().

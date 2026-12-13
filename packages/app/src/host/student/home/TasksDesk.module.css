@@ -340,3 +340,5 @@
   .skelItem { grid-template-columns: 44px minmax(0, 1fr); }
   .skelAct { display: none; }
 }
+.stepDay { flex: none; min-block-size: 32px; padding: 0 8px; border: 1px solid var(--ink-3); border-radius: 8px; background: transparent; color: var(--ink-2); font: 450 13px/1.2 var(--ff-ui); }
+.stepDay:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }

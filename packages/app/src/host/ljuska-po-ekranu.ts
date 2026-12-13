@@ -37,6 +37,7 @@ const n = (path: string, screen: string, shell: ShellKind, narrow = false, own =
 export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   s("/prijava", "S-01 Prijava", "none", false, true),
   s("/student/moji-zadaci", "S-02 Početna", "side"),
+  s("/student/moj-tjedan", "Moj tjedan", "side"),
   s("/student/moji-kolegiji", "S-03 Moji kolegiji", "side"),
   s("/student/moji-kolegiji/[courseId]", "Stranica kolegija", "side"),
   s("/student/upis-u-kolegij", "S-04 Upis kodom", "side", true),
