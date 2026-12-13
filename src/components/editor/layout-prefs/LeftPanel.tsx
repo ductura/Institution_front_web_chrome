@@ -464,9 +464,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // The foot stays outside the scrolling part (`data-rail-scroll`): the shell's CSS makes it a sibling under the scroll, so it
   // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
   const faculty = sections.faculty && sections.faculty.title.trim() !== "" ? sections.faculty : null;
+  const facultySub = faculty && leftHr.facultySub(faculty.kind, faculty.program);
   const facultyBody = faculty && <>
     <span data-rail-crest="" aria-hidden="true" />
-    <span><b>{faculty.title}</b>{(faculty.kind || faculty.program) && <small>{leftHr.facultySub(faculty.kind, faculty.program)}</small>}</span>
+    <span><b>{faculty.title}</b>{facultySub && <small>{facultySub}</small>}</span>
   </>;
   // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
   const closeView = (event: KeyboardEvent<HTMLDetailsElement>) => {
@@ -480,7 +481,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   return <>
     <div data-rail-scroll="" ref={scroll}>
       {faculty && (faculty.href
-        ? <a data-rail-faculty="" href={faculty.href} aria-label={leftHr.faculty(faculty.title)}>{facultyBody}<span data-rail-switch="" aria-hidden="true" /></a>
+        ? <a data-rail-faculty="" href={faculty.href} aria-label={leftHr.faculty(facultySub ? `${faculty.title} ${facultySub}` : faculty.title)}>{facultyBody}<span data-rail-switch="" aria-hidden="true" /></a>
         : <div data-rail-faculty="">{facultyBody}</div>)}
       {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
         const page = accordion.find(({ id }) => id === subPage)!;

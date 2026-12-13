@@ -107,7 +107,7 @@ it("draws the faculty card only when it has a title, and a percent chip only on 
   expect([...host.querySelectorAll("li .rchip")].map((chip) => chip.textContent)).toEqual(["50%"]);
   const card = host.querySelector<HTMLAnchorElement>("a[data-rail-faculty]")!;
   expect(card.getAttribute("href")).toBe("/aplikacija/student/moji-radovi");
-  expect(card.getAttribute("aria-label")).toBe(leftHr.faculty("Izmišljeni fakultet"));
+  expect(card.getAttribute("aria-label")).toBe(leftHr.faculty("Izmišljeni fakultet Kolegij A"));
   expect(card.querySelector("b")?.textContent).toBe("Izmišljeni fakultet");
   expect(card.querySelector("small")?.textContent).toBe("Kolegij A");
   expect(card.querySelector("[data-rail-switch]")).not.toBeNull();

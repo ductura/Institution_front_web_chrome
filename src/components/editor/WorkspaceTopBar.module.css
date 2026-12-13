@@ -186,7 +186,7 @@
 }
 @media (max-width: 380px) {
   .one .wordmark { font-size: 21px; }
-  .one .phoneLabel svg { display: none; }
+  .one .acts .pri > svg { display: none; }
 }
 @media (max-width: 339px) { .one .wordmark { display: none; } }
 /* 640 px and below: Fokus goes into "Više" (the row's own Fokus tool, ToolbarBehaviour) so the title and deadline keep room. */
@@ -281,7 +281,7 @@
   .bar.one:has(> .center:empty) { column-gap: 2px; }
   .one .acts .roleBtn { display: none; }
   .one .acts .pri { padding: 6px 10px; min-height: 44px; }
-  .one .phoneLabel svg { margin-right: 0; }
+  .one .acts .pri > svg { margin-right: 6px; }
   .one .group, .one .acts { gap: 3px; }
 }
 @media (max-width: 359px) {
