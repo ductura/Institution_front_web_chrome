@@ -1,0 +1,51 @@
+/* P2: the dialogs of the final review, after the package's reader.css (.fr-dialog, .fr-stack, .fr-summarybadge,
+   .fr-proofread, .fr-record, .fr-quote). No coloured left bar: the quote sits on a tinted surface. */
+.wrap { display: contents; }
+.w580 { --dialog-w: 580px; }
+.w920 { --dialog-w: 920px; }
+
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 17px; }
+.between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.badge { display: flex; align-items: center; gap: 14px; padding: 15px; border-radius: 8px; background: var(--card); border: 1px solid var(--rule); }
+.badge svg { color: var(--accent); flex: none; }
+.badge b { display: block; font-size: 1rem; }
+.badge small { display: block; margin-top: 3px; font-size: 0.9rem; line-height: 1.35; color: var(--ink-muted); font-weight: 410; }
+
+.field { display: grid; gap: 8px; font-weight: 550; }
+.field textarea {
+  width: 100%; min-width: 0; resize: vertical; padding: 12px; border-radius: 8px; border: 1px solid var(--rule);
+  background: var(--card); color: var(--ink); font-size: 1rem; line-height: 1.45; font-family: inherit;
+}
+.readonly { width: 100%; min-width: 0; padding: 12px; border-radius: 8px; border: 1px solid var(--rule); background: var(--card); color: var(--ink); font-size: 1rem; line-height: 1.45; font-family: inherit; }
+.field textarea:focus-visible { outline: var(--focus-width, 2px) solid var(--accent); outline-offset: 1px; }
+.fine { color: var(--ink-muted); font-size: 0.92rem; line-height: 1.46; }
+.fine svg { vertical-align: -2px; margin-right: 5px; }
+
+.record { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--rule); border-radius: 11px; background: var(--card); overflow-wrap: anywhere; }
+.record p { margin: 0; font-size: 1rem; line-height: 1.55; white-space: pre-line; }
+.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--accent); }
+.quote {
+  margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--accent-soft); color: var(--ink-2);
+  font: 430 1.1rem/1.36 var(--font-serif, serif); max-height: 145px; overflow: auto; overflow-wrap: anywhere;
+}
+.small { font-size: 0.88rem; color: var(--ink-muted); }
+
+.proofread { padding: 22px; background: var(--paper, var(--card)); color: var(--ink); border-radius: 9px; border: 1px solid var(--rule); }
+.eyebrow { font-size: 0.8rem; letter-spacing: 0.155em; font-weight: 650; text-transform: uppercase; color: var(--accent); }
+.proofread h3 { margin: 13px 0; font: 500 1.72rem/1.1 var(--font-serif, serif); letter-spacing: -0.03em; }
+.proofread span { font-size: 0.9375rem; color: var(--ink-2); }
+.letter { margin: 0; font-size: 1rem; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.h3 { margin: 0; font-size: 1.1rem; }
+
+.sheet { padding: 8px 4px; }
+.sheet details { margin: 12px 0; padding: 12px; border: 1px solid var(--rule); border-radius: 6px; }
+.sheet summary { cursor: pointer; }
+.sheet p { margin: 10px 0; line-height: 1.5; }
+
+.noteEdit { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; border: 0; background: none; color: var(--ink-2); border-radius: 8px; cursor: pointer; }
+.noteEdit:hover { background: var(--accent-soft); color: var(--accent); }
+.link { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 0.92rem; cursor: pointer; padding: 6px 0; }
+.link:hover { color: var(--accent); }
+.mark { display: inline-flex; align-items: center; gap: 8px; }
