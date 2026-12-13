@@ -307,6 +307,8 @@ export type EvidenceReceiptCheck =
  * (verifySignedEvidenceReceiptV2): D = SHA-256(JCS(payload)) recomputed here must be the receipt's digest, the one key
  * of `keys` with the receipt's key id and version must be an Ed25519 receipt key of the receipt's own evidence domain,
  * not revoked and valid at the accepted minute, and it must have signed UTF-8("ductus-evidence-receipt-v2") ‖ LF ‖ D.
+ * As on the server, only `validTo` is compared with `acceptedAt`: `validFrom` bounds the moment of signing, which only
+ * the server knows, and the whole minute `acceptedAt` may lie before it (Institution_server EvidenceDomainKey).
  */
 export async function verifyEvidenceReceiptV2(receipt: unknown, keys: readonly unknown[]): Promise<EvidenceReceiptCheck> {
   const envelope = record(receipt);

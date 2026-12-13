@@ -26,7 +26,7 @@ export const logCheckText = {
 export const evidenceExportText = {
   title: "Vaša evidencija",
   lead: "Možete preuzeti zapis nastajanja ovog rada do zadnje verzije koju je poslužitelj potvrdio, i prije predaje, kad god želite.",
-  notSubmission: "Izvoz nije predaja: rad ostaje nepredan, a ništa se ne šalje nastavniku.",
+  notSubmission: "Izvoz nije predaja i ne mijenja stanje predaje rada. Ništa se ne šalje nastavniku.",
   notProof: "Izvoz nije dokaz autorstva. Otisak i potpisi govore samo da zapis nije mijenjan od primitka.",
   start: "Preuzmi svoju evidenciju",
   retry: "Pokušajte ponovno",

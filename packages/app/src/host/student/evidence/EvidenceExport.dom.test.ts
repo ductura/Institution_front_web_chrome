@@ -64,6 +64,8 @@ describe("EvidenceExport", () => {
     expect(el.textContent).toContain(t.notProof);
     expect(el.textContent).toContain("nije dokaz autorstva");
     expect(transport).not.toHaveBeenCalled();
+    // The same section stands on a submitted work's page: it claims no state of the submission (Codex, #2124).
+    expect(t.notSubmission).not.toMatch(/nepredan|nije predan/u);
     // PRODUCT §5 rule 2: no share or summary figure anywhere on it.
     expect(el.textContent).not.toMatch(/%/);
   });
