@@ -83,6 +83,7 @@
 .menuGlyph { display: none; }
 /* STUD-1: the package's menu is a plain ≡ on a phone. */
 @media (max-width: 640px) {
+  .tools.tools:has([data-student-tools]) { background: var(--chrome) !important; box-shadow: none !important; border-bottom-color: var(--rule-2); animation: none; }
   .sideGlyph { display: none !important; }
   .top button[data-side-toggle="left"]::before { display: none !important; }
   .menuGlyph { display: block !important; }

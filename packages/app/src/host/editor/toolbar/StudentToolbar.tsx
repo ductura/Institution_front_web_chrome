@@ -125,6 +125,8 @@ import { requestPregledView } from "../right/pregled-view";
 import { useSelectionActions } from "../selection-bubble/selection-actions";
 import { requestSelfNote } from "../status/SelfNoteStatus";
 import { statusHostHr } from "../status/messages.hr";
+import { countTextWords } from "@/lib/i18n/length-line";
+import { pluralHr } from "@/lib/i18n/hr";
 import { pregledHr } from "../right/messages.hr";
 import { addParagraphVariant, currentParagraph, keepParagraphVariant, quoteToParagraph, selectionToQuote } from "./paragraph-tools";
 import { goToNextSubmittedChange, jumpToChangedBlock, readSubmittedChanges, type SubmittedChanges } from "./next-submitted-change";
@@ -811,6 +813,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools,
+          phoneMore: [...(editor && !editor.isDestroyed ? [{ id: "words", label: `${countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " "))} ${pluralHr(countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ")), "riječ", "riječi", "riječi")}`, readOnly: true }] : []), { id: "self-note", label: statusHostHr.selfNote.open, readOnly: !assignmentId }],
+          onPhoneMore: (id) => { if (id === "self-note" && assignmentId) requestSelfNote(assignmentId); },
         }} />
       <Dialog open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>
         <MarkerPalette current={state.marker}

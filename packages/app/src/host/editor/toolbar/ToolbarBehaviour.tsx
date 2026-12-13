@@ -215,6 +215,9 @@ export type ToolbarBehaviourProps = {
    * Više by weight, as the prototype's fit() at every width (ED-CIJELI), with the phone's 44 px targets.
    */
   overflowTools?: ReactNode;
+  /** STUD-1: rows that ⋯ shows first on a phone only (the status bar is hidden there): read-only ones have no id. */
+  phoneMore?: { id: string; label: string; readOnly?: boolean }[];
+  onPhoneMore?: (id: string) => void;
 };
 
 /** The row's tools folded into Više, in the row's order. */
@@ -332,7 +335,7 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
 }
 
 /** The toolbar with its tool tips, look, Više, customising and context button. */
-export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools }: ToolbarBehaviourProps) {
+export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], fit = false, label, place = { kind: "text" }, editable, intro = "write", onContextAction, hideContext, overflowTools, phoneMore, onPhoneMore }: ToolbarBehaviourProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [customising, setCustomising] = useState(false);
   const [readingOpen, setReadingOpen] = useState(false);
@@ -410,7 +413,9 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   // The browser's own title would show beside the tool tip: the name stays in aria-label.
   useEffect(() => { wrap.current?.querySelectorAll("button[title]").forEach((b) => b.removeAttribute("title")); });
 
+  const onPhone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches;
   const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
+    ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly })) : []),
     ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),
     // The row's folded tools, in the row's order, under their own names (a menu keeps its "›", as the prototype's Više).
     ...foldedRowTools(wrap.current, rowFolded).map((tool) => ({
@@ -425,6 +430,7 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   const closeMore = () => setMoreAt(null);
   const selectMore = (id: string) => {
     closeMore();
+    if (id.startsWith("phone:")) return onPhoneMore?.(id.slice(6));
     if (id === "customise") return setCustomising(true);
     if (id === "reading-settings") return setReadingOpen(true);
     const rowTool = foldedRowTools(wrap.current, rowFolded).find((tool) => rowToolKey(tool) === id);

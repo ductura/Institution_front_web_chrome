@@ -32,6 +32,8 @@ export type ToolbarBehaviourInput = {
   /** ED-31: context actions the shell's editor cannot run yet. */
   hideContext?: readonly ContextAction[];
   overflowTools?: ReactNode;
+  phoneMore?: { id: string; label: string; readOnly?: boolean }[];
+  onPhoneMore?: (id: string) => void;
 };
 
 export function EditorToolbarHost({ state, commands, behaviour, label, labels, marker, omit }: {
