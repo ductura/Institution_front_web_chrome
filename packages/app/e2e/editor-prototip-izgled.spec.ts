@@ -358,18 +358,18 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await guide.getByRole("heading").first().press("Escape");
       await expect(guide).toBeHidden();
     }
-    // right.js SHORT in the order of DEF.order: Izvori, Komentari, Pregled, Mentor, Asistent; the guide is no tab.
+    // The student package puts Mentor first and uses icons above the labels.
     const list = page.locator("[data-panel-scroll] [role=tablist]");
     await expect(list).toBeVisible();
     const tabs = list.getByRole("tab");
     await expect(tabs).toHaveCount(5);
-    const names = (await tabs.evaluateAll((all) => all.map((t) => (t.firstChild?.textContent ?? "").trim())));
-    expect(names).toEqual(["Izvori", "Komentari", "Pregled", "Mentor", "Asistent"]);
+    const names = (await tabs.evaluateAll((all) => all.map((t) => (t.textContent ?? "").trim())));
+    expect(names).toEqual(["Mentor", "Izvori", "Pregled", "Rad", "Pomoćnik"]);
 
-    // Plain words on the chrome ground, no pill; the open one has the accent line under it and weight 500.
+    // The active tab has an accent underline drawn by its pseudo-element.
     const look = await tabs.evaluateAll((all) => all.map((t) => {
       const s = getComputedStyle(t);
-      return { radius: s.borderTopLeftRadius, height: t.getBoundingClientRect().height, weight: s.fontWeight, line: s.boxShadow, open: t.getAttribute("aria-selected") };
+      return { radius: s.borderTopLeftRadius, height: t.getBoundingClientRect().height, weight: s.fontWeight, line: getComputedStyle(t, "::after").height, open: t.getAttribute("aria-selected") };
     }));
     for (const t of look) {
       expect(t.radius).toBe("0px");
@@ -377,8 +377,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     }
     const shown = look.filter((t) => t.open === "true");
     expect(shown).toHaveLength(1);
-    expect(shown[0]!.weight).toBe("500");
-    expect(shown[0]!.line).not.toBe("none");
+    expect(Number(shown[0]!.weight)).toBeGreaterThanOrEqual(500);
+    expect(shown[0]!.line).toBe("2px");
 
     // Each tab opens its own tabpanel, one at a time, and keeps its name.
     for (let i = 0; i < 5; i++) {
@@ -389,10 +389,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       expect(await page.locator("[data-panel-scroll] [role=tabpanel]").evaluateAll((all) => all.filter((p) => (p as HTMLElement).checkVisibility({ visibilityProperty: true })).length)).toBe(1);
     }
 
-    // The panel's button sits after the last tab and keeps its name.
+    // Panel settings now live inside the Mentor menu.
+    await tabs.first().click();
+    await page.getByRole("button", { name: "Više o komentarima i mentoru" }).click();
     const settings = page.locator("[data-panel-scroll]").getByRole("button", { name: /Prilagodi desni panel/u });
     await expect(settings).toBeVisible();
-    expect((await settings.boundingBox())!.x).toBeGreaterThan((await tabs.last().boundingBox())!.x);
+    await expect(settings).toBeEnabled();
   });
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
@@ -713,10 +715,17 @@ test("student editor visual evidence", async ({ page }) => {
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("Prvi je vrt nastao na zemljištu između dviju zgrada. Stanari su se okupljali subotom, dijelili sjeme i zajedno odlučivali gdje će posaditi voćke.");
   await expect(editor).toContainText("voćke");
+  await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Mentor/u }).click();
+  await expect(page.locator("[data-mentor-tab]")).toBeVisible();
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     if (width === 390) await expect(page.locator('[data-student-dock=""]')).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
+    const paragraph = editor.getByText("Kako zajednički vrt", { exact: false }).last();
+    await paragraph.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(paragraph).toBeInViewport();
     await page.screenshot({ path: `test-results/student-editor-preview/editor-${width}.jpg`, quality: 95, animations: "disabled", caret: "hide" });
+    await expect(page.locator("header[data-one-bar]")).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator("header[data-one-bar]").getByRole("link", { name: /^Predaj rad/ })).toBeInViewport({ ratio: 0.99 });
   }
 });

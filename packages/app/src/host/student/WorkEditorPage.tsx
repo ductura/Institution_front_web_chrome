@@ -255,6 +255,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)}
                   onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
+                {/* Keep Drive actions in the always available work group, inside the viewport. */}
+                <GdocsHost documentId={documentId} />
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
@@ -313,8 +315,6 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />
               <ImportHost documentId={documentId} />
-              {/* WEB-GDOCS: "Uvezi iz Google Docsa" / "Izvezi u Google Docs"; drawn only while gdocs.status.get says it is on. */}
-              <GdocsHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}

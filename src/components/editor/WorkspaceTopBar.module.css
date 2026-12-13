@@ -272,5 +272,18 @@
 @media (max-width: 760px) {
   .bar.one:has(> .center:empty) > .tabs { display: none; }
   .bar.one:has(> .center:empty) { grid-template-columns: max-content minmax(0, 1fr) max-content; grid-template-areas: "lead center group"; column-gap: 12px; }
-  .roleBtn, .rule { display: none; }
+  .one .rule { display: none; }
+}
+
+/* The phone has a teacher-view eye in the slot already. Keep the labelled
+   button at tablet widths, where the slot is collapsed. */
+@media (max-width: 640px) {
+  .bar.one:has(> .center:empty) { column-gap: 2px; }
+  .one .acts .roleBtn { display: none; }
+  .one .acts .pri { padding: 6px 10px; min-height: 44px; }
+  .one .phoneLabel svg { margin-right: 0; }
+  .one .group, .one .acts { gap: 3px; }
+}
+@media (max-width: 359px) {
+  .one .brand .wordmark { display: none; }
 }

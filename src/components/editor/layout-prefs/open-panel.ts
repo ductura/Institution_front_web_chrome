@@ -6,7 +6,7 @@
  * (tab, context view, icon strip), opens the drawer on a narrow screen and
  * leaves focus mode, so the group is really in front of the person.
  */
-import type { PanelGroup } from "./RightPanel";
+import type { PanelGroup } from "./preferences";
 
 export const OPEN_PANEL_EVENT = "ductura:open-panel";
 
