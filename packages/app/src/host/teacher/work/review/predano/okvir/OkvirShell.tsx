@@ -205,7 +205,10 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
           )}
           {view === "work" && changes !== undefined && <div className={styles.since} aria-label={t.since}>{changes}</div>}
           <div className={styles.flow} ref={scroller} tabIndex={-1} onScroll={onScroll}>
-            {view === "work" && <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onRead: (id: string) => update(toggleRead(reading, chapters, id)), onNext: (i: number) => { const n = chapters[i + 1]; if (n) jump(n.id); }, onReview: () => setLayer("review") }} />}
+            {view === "work" && (() => {
+              const paper = <Paper {...{ chapters, state, submission, reading, flash, slots, context, onMark: mark, onRead: (id: string) => update(toggleRead(reading, chapters, id)), onNext: (i: number) => { const n = chapters[i + 1]; if (n) jump(n.id); }, onReview: () => setLayer("review") }} />;
+              return slots.wrap ? slots.wrap(paper, context) : paper;
+            })()}
             {view === "compare" && slots.compare?.(context)}
             {view === "receipt" && (slots.receipt ? slots.receipt(context) : <Receipt submission={submission} version={version} sent={sent} onVersion={(n) => (n === version ? undefined : choose("compare"))} onDeclaration={() => other("izjava")} />)}
           </div>
@@ -323,7 +326,7 @@ function Paper({ chapters, state, submission, reading, flash, slots, context, on
                 const marked = reading.at === p.id;
                 return heading ? <h3 key={p.id} data-paragraph={p.id}>{p.text}</h3> : (
                   <div key={p.id} className={styles.para} data-paragraph={p.id} data-flash={flash === p.id || undefined} data-marked={marked || undefined}>
-                    <p>{p.text}</p>
+                    {slots.paragraph ? slots.paragraph(p, { chapter: c.title, position: c.paragraphs.filter((q) => !c.sub.some((s) => s.id === q.id)).findIndex((q) => q.id === p.id) + 1, section: c.index }, context) : <p>{p.text}</p>}
                     <div className={styles.margin}>
                       <button type="button" className={styles.pin} aria-pressed={marked} aria-label={marked ? t.paragraphMarked : t.paragraphMark} title={marked ? t.paragraphMarked : t.paragraphMark} onClick={() => onMark(p.id)}><Glyph name={marked ? "BookmarkCheck" : "BookmarkPlus"} size={16} /></button>
                       {slots.margin?.(p, context)}

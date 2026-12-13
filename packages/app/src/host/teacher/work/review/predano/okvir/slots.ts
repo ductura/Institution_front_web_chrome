@@ -30,7 +30,15 @@ export type ViewSlot = (context: SlotContext) => ReactNode;
 /** The reading-tools bar (P4: search, appearance, focus); rendered inside the bar under the top bar. */
 export type ToolsSlot = (context: SlotContext) => ReactNode;
 
+/** Wraps the reading column (P1: the provider of the margin, its dialogs and the menu over a selected text). */
+export type WrapSlot = (children: ReactNode, context: SlotContext) => ReactNode;
+
+/** The text of one paragraph with its marks (P1: MarginParagraph); `at` says where the paragraph stands in the work. */
+export type ParagraphSlot = (paragraph: { readonly id: string; readonly text: string }, at: { readonly chapter: string; readonly position: number; readonly section: number }, context: SlotContext) => ReactNode;
+
 export type OkvirSlots = {
+  readonly wrap?: WrapSlot;
+  readonly paragraph?: ParagraphSlot;
   readonly margin?: MarginSlot;
   readonly sidePanels?: SidePanelsSlot;
   readonly review?: ReviewSlot;

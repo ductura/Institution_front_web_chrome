@@ -151,7 +151,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     return (
       <MobileReview label={x.region} touch="large">
         <div className={styles.review} data-review-print>
-          <PredanoOkvir documentId={documentId} session={session} version={header.facts.receipt?.version ?? null} liveHref={workHref} slots={slots}
+          <PredanoOkvir documentId={documentId} session={session} version={header.facts.receipt?.version ?? null} liveHref={workHref} slots={slots} readComments={extras.comments}
             onOtherView={(id: OtherView) => (id === "izvoz" ? setOther(true) : changeTab(id))}
             submission={{
               student: header.facts.studentName, course: header.context.course, title: header.context.title,
