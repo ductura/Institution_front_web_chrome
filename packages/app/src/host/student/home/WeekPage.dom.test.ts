@@ -105,5 +105,9 @@ describe("Moj tjedan", () => {
     expect(css).not.toMatch(/overflow-wrap:\s*anywhere/);
     expect(css).not.toMatch(/word-break:\s*break-all/);
     expect(css).toMatch(/\.nav \{[^}]*flex-wrap: nowrap/);
+    // Calm rows: a hairline between the days, no card box, no background and no coloured stripe.
+    const day = /\.day \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(day).toMatch(/border-block-end/);
+    expect(day).not.toMatch(/background|border-radius|border:|border-left|border-inline-start/);
   });
 });

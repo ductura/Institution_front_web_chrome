@@ -13,14 +13,14 @@
 .navBtn:disabled { opacity: 0.5; cursor: default; }
 .navBtn:focus-visible, .stepLabel input:focus-visible, .taskLink:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 /* The days are calm rows: name and date on the left, deadlines and steps on the right. Words never break in the middle. */
-.days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.day { display: grid; align-content: start; gap: 6px 20px; min-width: 0; padding: 12px 14px; background: var(--card); border: 1px solid var(--rule-2); border-radius: 10px; }
+.days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border-block-start: 1px solid var(--calm-line, var(--rule-2)); }
+.day { display: grid; align-content: start; gap: 6px 20px; min-width: 0; padding: 16px 4px; border-block-end: 1px solid var(--calm-line, var(--rule-2)); }
 .dayHead { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font: 500 15px/1.3 var(--ff-ui); color: var(--ink); }
 .dayDate { color: var(--ink-3); font-size: 13px; font-weight: 450; }
 .day[data-today] .dayName { font-weight: 700; }
 .todayWord { font: 600 12px/1.3 var(--ff-ui); color: var(--ink); }
 .content { display: grid; gap: 10px; min-width: 0; }
-.day[data-empty] { padding-block: 8px; }
+.day[data-empty] { padding-block: 10px; }
 .none { margin: 0; color: var(--ink-3); font-size: 13px; }
 .items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .item { display: grid; gap: 2px; min-width: 0; }
