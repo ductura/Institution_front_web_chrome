@@ -97,7 +97,7 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
         <StudentPanelIcon name="write" />
       </button>
     </div>
-    {onOpenPlan && <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} aria-label={m.planOpen}>
+    {onOpenPlan && <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} title={m.planOpen}>
       <StudentPanelIcon name="plan" className="mentor-tab__clip" />
       <span>{m.plan}</span><b>{counts.open}</b>
       <StudentPanelIcon name="go" size={16} />

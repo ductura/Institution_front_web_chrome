@@ -178,6 +178,34 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await second.close();
   });
 
+  test('Podcrtavanje v4 ostaje na poslužitelju nakon otvaranja bez lokalnog dnevnika', async ({ browser, page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await openWork(page, assignmentId);
+    const text = line('Podcrtani čaj');
+    await writeParagraph(page, text);
+    await selectParagraph(page, text);
+    await tool(page, 'Podcrtano').click();
+    await expect(editorOf(page).locator('u', { hasText: text })).toHaveCount(1);
+    await expect(saveChipOf(page)).toHaveText(SYNCED, { timeout: 20_000 });
+    await page.close();
+
+    const fresh = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1920, height: 1000 } });
+    try {
+      const reopened = await fresh.newPage();
+      await signInDemoStudent(reopened);
+      await openWork(reopened, assignmentId);
+      const marked = editorOf(reopened).locator('u', { hasText: text });
+      await expect(marked).toHaveCount(1);
+      await selectParagraph(reopened, text);
+      await reopened.keyboard.press('ControlOrMeta+u');
+      await expect(marked).toHaveCount(0);
+      await expect(editorOf(reopened)).toContainText(text);
+      await expect(saveChipOf(reopened)).toHaveText(SYNCED, { timeout: 20_000 });
+    } finally {
+      await fresh.close();
+    }
+  });
+
   test('WEB-15: svaki gumb trake mijenja tekst i prati odabir', async ({ page }) => {
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);

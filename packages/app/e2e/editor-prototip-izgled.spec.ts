@@ -493,9 +493,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const read = (e: HTMLElement) => { const c = getComputedStyle(e); return { size: c.fontSize, weight: c.fontWeight, style: c.fontStyle, line: c.lineHeight, top: c.marginTop, bottom: c.marginBottom, left: c.marginLeft, align: c.textAlign, drawn: e.checkVisibility({ visibilityProperty: true }) }; };
       const nodes = [make("p"), make("h2", { "data-chapter-number": "1" }), make("h3", { "data-chapter-number": "1.1" }), make("h1"),
         make("p", { "data-block": "bullet-item" }), make("p", { "data-block": "quote" })];
-      // ED-TECNA-LJESTVICA: the text's 40vh floor is divided by the editor's zoom, so on screen it is still 40vh.
-      const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1;
-      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: Math.round(parseFloat(getComputedStyle(pm).minHeight) * zoom) + "px", p: read(nodes[0]!), h2: read(nodes[1]!), h3: read(nodes[2]!), h1: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
+      // Ductura_Student #writing uses 30vh before the app applies its accessibility zoom.
+      const out = { body: getComputedStyle(pm).fontSize + "/" + getComputedStyle(pm).lineHeight, min: getComputedStyle(pm).minHeight, p: read(nodes[0]!), h2: read(nodes[1]!), h3: read(nodes[2]!), h1: read(nodes[3]!), bullet: read(nodes[4]!), quote: read(nodes[5]!),
         number: getComputedStyle(nodes[1]!, "::before").fontStyle };
       for (const n of nodes) n.remove();
       return out;
@@ -504,7 +503,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const [size, leading] = probe.body.split("/").map(parseFloat);
     expect(size).toBeCloseTo(px, 0);
     expect(leading).toBeCloseTo(px * 1.67, 0);
-    expect(probe.min).toBe("400px");
+    expect(probe.min).toBe("300px");
     expect(probe.p).toMatchObject({ align: "left", drawn: true });
     expect(parseFloat(probe.p.size)).toBeCloseTo(px, 0);
     expect(parseFloat(probe.p.bottom)).toBeCloseTo(px * 1.05, 0);
@@ -856,6 +855,7 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
   await expect(editor).toContainText("voćke");
   await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Mentor/u }).click();
   await expect(page.locator("[data-mentor-tab]")).toBeVisible();
+  await expect(page.locator(".mentor-tab__plan")).toHaveAccessibleName(/Plan dorade\s*2/);
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
     if (width === 390) await expect(page.locator('[data-student-dock=""]')).toBeVisible();

@@ -958,7 +958,13 @@
   :root[data-editor-look] .outline__head > button.outline__add { inline-size: 36px; block-size: 36px; }
 }
 @media (pointer: fine) {
-  :root[data-editor-look] .outline__head:has(> .outline__add) > button.outline__mini { inline-size: 24px; }
+  :root[data-editor-look] .outline__head:has(> .outline__add) { column-gap: 0; }
+  :root[data-editor-look] .outline__head:has(> .outline__add) > button.outline__mini { inline-size: 24px; min-inline-size: 24px; }
+  :root[data-editor-look] .outline__head:has(> .outline__add) > h2 { min-inline-size: 0; }
+  /* Leave the whole title visible while the extra actions are at rest. */
+  :root[data-editor-look] .outline__head:has(> .outline__add):not(:hover, :focus-within, :has([aria-pressed="true"])) > h2 > button.outline__top {
+    white-space: nowrap; justify-content: flex-start;
+  }
 }
 
 /* Use the same inner edge for the faculty, chapter list, sections and settings.
