@@ -47,6 +47,7 @@ export default function MentorFrame({ backHref, backLabel, title, stamp, stampTo
 }) {
   useMentorLook();
   return (
+    <div className={styles.bleed}>
     <EditorShell railLabel={text.outline} panelLabel={text.panelLabel} closeLabel={editorPanelLayoutsHr.close}
       header={
         <div className={styles.header}>
@@ -86,5 +87,6 @@ export default function MentorFrame({ backHref, backLabel, title, stamp, stampTo
       </div>
       {dialog}
     </EditorShell>
+    </div>
   );
 }
