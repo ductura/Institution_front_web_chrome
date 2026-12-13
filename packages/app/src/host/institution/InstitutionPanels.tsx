@@ -16,6 +16,7 @@ import { usageMessages } from "./usage-metrics/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
+import { newYearMessages } from "../admin/new-year/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
@@ -93,6 +94,7 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title },
     { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title },
     { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
+    { path: "/ustanova/nova-godina", label: newYearMessages.title },
     { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
     { path: "/ustanova/koristenje-sustava", label: usageMessages.title },
     { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title },

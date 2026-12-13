@@ -36,6 +36,7 @@ import { interviewMessages as studentInterviewText } from "./host/student/interv
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
+import { newYearMessages } from "./host/admin/new-year/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
@@ -277,6 +278,8 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/postavke-fakulteta/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
   // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-NOVA-GODINA-WEB: the new academic year in four steps, for the administrator; reached from the overview's settings links.
+  { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.
   { path: "/ustanova/koristenje-sustava", label: usageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-MENTOR-OPTEREC: how many mentees and reviews waiting each mentor has; reached from the overview's settings links.
