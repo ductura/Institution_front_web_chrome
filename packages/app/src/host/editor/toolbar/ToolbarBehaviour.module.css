@@ -69,10 +69,13 @@
     background: transparent;
     border-color: transparent;
     border-radius: var(--radius-control);
-    width: 110px;
-    padding-inline: 9px;
+    /* Round 6: the select is as wide as its word, so "Tekst" and its arrow stand together, right after Ponovi. */
+    width: auto;
+    min-width: 62px;
+    field-sizing: content;
+    padding-inline: 9px 4px;
     font-size: .87rem;
-    margin-inline-end: 4px;
+    margin-inline-end: 2px;
   }
   :global([data-student-tools]) > .wrap [role="toolbar"] select:hover { background: var(--hover); color: var(--ink); }
   /* Package `.t-insert` / `.t-cite`: "Umetni" is the plus and the word, no arrow. */
@@ -152,6 +155,19 @@
   :global(:root[data-editor-look] [data-editor-chrome][data-in-bar] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
     > :global(:is(button[data-tool="comment"])) {
     font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
+  }
+}
+/* STUD-3 round 6 (package `@container stage (max-width: 750px)`): Navod and Umetni carry their word where the stage is
+   wide (about 1400 px and more with both panels open) and are icons below it; the package's .t-cite/.t-insert are 9 px
+   each side, .87rem, 5 px between icon and word. */
+@media (min-width: 1400px) {
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
+    > :global(:is(button[data-tool="cite"], button[data-tool="insert"])) {
+    font-size: .87rem; font-weight: 400; gap: 5px; padding-inline: 9px;
+  }
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
+    > :global(:is(button[data-tool="cite"], button[data-tool="insert"])) > :global(span) {
+    font-size: .87rem; font-weight: 400;
   }
 }
 /* ED-DIZ (alatna traka, Daniel 9. 12.): from 1700 px the bar is wider (1640 px) and the counters say what they count, unless the

@@ -453,6 +453,10 @@
 }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]:hover,
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle][aria-expanded="true"] { color: var(--ink); }
+/* STUD-3 round 6 (package `.ib`): no frame or box in the default state, open or closed; only hover and focus show one. */
+:root[data-editor-look] [data-editor-chrome] button[data-side-toggle]:not(:hover, :focus-visible, :active) {
+  background: transparent; border-color: transparent; box-shadow: none;
+}
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle] > svg { display: none; }
 :root[data-editor-look] [data-editor-chrome] button[data-side-toggle]::before {
   content: ""; flex: none; inline-size: 18px; block-size: 18px; background: currentColor;

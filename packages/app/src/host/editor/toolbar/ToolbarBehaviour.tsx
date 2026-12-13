@@ -259,7 +259,7 @@ function hideLoneSeparators(row: HTMLElement, wrap: HTMLElement): void {
 /** The package's row shows only Navod and Umetni of the row tools; Fokus closes it; everything else lives in Više. */
 export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:cite", "row:insert", "row:focus"];
 export const ALWAYS_MORE_ROW = (key: string) => key.startsWith("row:") && !ALWAYS_SHOWN_ROW.includes(key);
-export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker"];
+export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList"];
 
 function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean, context = "", keep: readonly string[] = [], always = false): string[] {
   const [folded, setFolded] = useState<string[]>([]);
