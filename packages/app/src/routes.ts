@@ -40,11 +40,12 @@ import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { APP_SWITCH, INFRASTRUCTURE, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
 import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
+import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
@@ -140,7 +141,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, APP_SWITCH, INFRASTRUCTURE, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
@@ -155,6 +156,11 @@ export const NETWORK_ENGINEER_START = SYSTEM_HEALTH;
 export const OPERATOR_ACCOUNTS: readonly SessionRole[] = ["network_engineer", "institution_admin"];
 /** OPER-PREKIDAC: the switch of the whole application is the operator's alone (Daniel 10. 12.), not a faculty's. */
 export const APP_SWITCH_ACCOUNTS: readonly SessionRole[] = ["network_engineer"];
+/**
+ * OPER-INFRA-DODJELA: the permission "infrastruktura" is granted and revoked by the platform's operator alone (the
+ * server's migration: not the faculty's administrator), so the page opens for the operator's account kind only.
+ */
+export const INFRASTRUCTURE_PERMISSION_ACCOUNTS: readonly SessionRole[] = ["network_engineer"];
 /** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
 export const NO_ACCESS = "/nema-ovlasti?kind=denied";
 /** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
@@ -319,6 +325,9 @@ export const PAGES: readonly Page[] = [
   // OPER-PREKIDAC (Daniel 10. 12.): one switch for the whole system, so the operator alone opens it, not the faculty's
   // administrator (APP_SWITCH_ACCOUNTS); the server still refuses everyone else (403).
   { path: APP_SWITCH, label: appSwitchMessages.title, kind: "pending", roles: [], accounts: APP_SWITCH_ACCOUNTS, current: APP_SWITCH },
+  // OPER-INFRA-DODJELA (Daniel 10. 12.): granting and revoking "infrastruktura", reached from the infrastructure board,
+  // so it marks that item; the operator alone (INFRASTRUCTURE_PERMISSION_ACCOUNTS), the server refuses everyone else (403).
+  { path: INFRASTRUCTURE_PERMISSION, label: infrastructurePermissionMessages.title, kind: "pending", roles: [], accounts: INFRASTRUCTURE_PERMISSION_ACCOUNTS, current: INFRASTRUCTURE },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },
