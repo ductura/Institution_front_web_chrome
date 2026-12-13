@@ -93,7 +93,7 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
       <PartBlock id="pg-match" title={t.matchHeading} part={match} onRetry={retryMatch}>
         {(m) => m.findings === 0 && m.percent <= 0 ? <p>{t.matchNone}</p> : <>
           <p>{t.matchFindings(m.findings)}</p>
-          {matchShareLine(m.percent) !== null && <p>{matchShareLine(m.percent)}</p>}
+          {matchShareLine(m.percent, m.counts) !== null && <p>{matchShareLine(m.percent, m.counts)}</p>}
           <p className="note">{t.matchNote}</p>
         </>}
       </PartBlock>

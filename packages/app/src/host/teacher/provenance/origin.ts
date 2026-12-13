@@ -27,8 +27,15 @@ export type OriginSegment = {
   /** Gaps in ms between inputs inside a burst (P-1 rule 4). Absent when the rhythm is off or not recorded. */
   readonly gapsMs?: readonly number[];
 };
+/**
+ * NF-NAS-6B (API 1.252.0): the one basis of every share, all inputs recorded in the work (not the text of one
+ * version; orchestrator, Ductus#2064 c.7501596642, proposal A). Only the teacher's reader keeps it.
+ */
+export type OriginBasis = { readonly characters: number; readonly changes: number };
 export type OriginComposition = {
   readonly totalCodePoints: number;
+  /** Present when the server sent counts; then `codePoints` of every share are its recorded characters. */
+  readonly basis?: OriginBasis;
   readonly shares: readonly OriginShare[];
   readonly segments: readonly OriginSegment[];
   /** False: the teacher switched the rhythm off; no rhythm is shown, also not in the replay. */

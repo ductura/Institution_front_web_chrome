@@ -1,7 +1,7 @@
 // Pure rules of N-13 "Produljenje roka" (WEB-2162; INVENTAR-nastavnik 3.13, PARITET N-13). The page reads the
 // extensions, the students and (when it can) the task name, course and current deadline through a port in
 // src/client; a part the read does not give is left out or said as unavailable, never guessed. No network call here.
-import { momentHr as formatDateTimeHr } from "../n12/model";
+import { dayHr, momentHr as formatDateTimeHr } from "../n12/model";
 import { EXTENSION_REASONS, type DeadlineExtension, type ExtensionDraft, type ExtensionStudent, type RecordOutcome } from "../../../../../../src/client/deadline-extensions";
 import { n13Messages as text } from "./messages.hr";
 
@@ -105,6 +105,21 @@ export function deadlinePassed(context: N13Context, now: number): boolean {
 export function filterByStudent(extensions: readonly DeadlineExtension[], studentId: string): readonly DeadlineExtension[] {
   if (studentId === "") return extensions;
   return extensions.filter((e) => e.scope === "all" || e.studentId === studentId);
+}
+
+/**
+ * NF-N13-POSTOJECE: the line under "Student" once one is chosen who already has an extension (their own or one for all):
+ * the latest deadline among them. null when no student is chosen, the list could not be read (never "has none") or none applies.
+ */
+export function existingExtensionText(studentId: string, extensions: readonly DeadlineExtension[] | null): string | null {
+  if (studentId === "" || extensions === null) return null;
+  let latest: number | null = null;
+  let latestIso = "";
+  for (const e of filterByStudent(extensions, studentId)) {
+    const ms = Date.parse(e.dueAt);
+    if (Number.isFinite(ms) && (latest === null || ms > latest)) { latest = ms; latestIso = e.dueAt; }
+  }
+  return latest === null ? null : text.existingExtension(dayHr(latestIso));
 }
 
 /** NZ-6: what the student reads about this extension; the reason of another teacher is not ours to repeat. */
