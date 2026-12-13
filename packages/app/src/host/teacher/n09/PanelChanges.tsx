@@ -71,8 +71,8 @@ export function PanelChanges(props: ChangesProps) {
   useEffect(() => {
     const box = boxRef.current;
     if (box === null || manual.current || at < 0 || box.clientHeight === 0) return;
-    const top = windowed ? at * ROW : (cardRef.current?.offsetTop ?? at * ROW);
-    box.scrollTop = Math.max(0, top - (box.clientHeight - ROW) / 2);
+    const rowAt = windowed ? at * ROW : (cardRef.current?.offsetTop ?? at * ROW);
+    box.scrollTop = Math.max(0, rowAt - (box.clientHeight - ROW) / 2);
   }, [at, windowed]);
 
   if (groups.length === 0) return <p className={panel.lead}>{pm.noChanges}</p>;
