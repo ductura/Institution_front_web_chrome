@@ -135,6 +135,22 @@ describe("Alarmi i incidenti: radnje", () => {
     expect(calls.filter((c) => c === "GET /alarms")).toHaveLength(2);
   });
 
+  it("potvrda alarma ne briše započetu bilješku o incidentu", async () => {
+    const other = { ...alarm, alarmId: "00000000-0000-4000-8000-000000000002", kind: "ready_storage" };
+    stub({ ...reads([alarm, other], []), "POST /alarms/acknowledgments": () => Response.json({ alarmId: ID, acknowledgedAt: "2026-12-01T09:30:00.000Z", acknowledgedBy: INC, changed: true }) });
+    await mount();
+    await click(button(t.alarm.openIncident));
+    await type(host!.querySelector("textarea")!, "Započeta bilješka");
+    await click(button(t.alarm.acknowledge));
+    expect(host!.querySelector("textarea")!.value).toBe("Započeta bilješka");
+  });
+
+  it("incident prikazuje vrstu svog alarma", async () => {
+    stub(reads([alarm], [incident]));
+    await mount();
+    expect(host!.querySelector("[data-e2='incident'] h3")!.textContent).toContain(t.kinds.ready_database);
+  });
+
   it("odbijena potvrda (403) se ne prikazuje kao spremljena", async () => {
     stub({ ...reads([alarm], []), "POST /alarms/acknowledgments": () => Response.json({ error: "forbidden" }, { status: 403 }) });
     await mount();

@@ -73,9 +73,10 @@ function IncidentForm({ form, busy, onSubmit, onCancel }: { form: Form; busy: bo
 
 function IncidentItem({ incident, data, busy, onUpdate }: { incident: Incident; data: AlarmsData; busy: boolean; onUpdate: () => void }) {
   const entries = journalOf(incident.incidentId, data.journal);
+  const alarm = data.alarms.find((a) => a.alarmId === incident.alarmId);
   return (
     <li className={styles.item} data-e2="incident" data-incident={incident.incidentId}>
-      <h3>{t.states[incident.state]}</h3>
+      <h3>{alarm === undefined ? t.incidents.noAlarm : t.kinds[alarm.kind]}: {t.states[incident.state]}</h3>
       <p>{incident.institutionId === null ? t.incidents.scopeAll : t.incidents.scopeOne}</p>
       <p className={styles.meta}>{t.incidents.openedAt(when(incident.openedAt))}. {t.incidents.updatedAt(when(incident.updatedAt))}.{incident.resolvedAt !== null && ` ${t.incidents.resolvedAt(when(incident.resolvedAt))}.`}</p>
       <p><strong>{t.incidents.publicMessage}:</strong> {incident.publicMessage ?? t.incidents.noPublicMessage}</p>
@@ -90,7 +91,7 @@ function IncidentItem({ incident, data, busy, onUpdate }: { incident: Incident; 
   );
 }
 
-function Board({ data, busy, run, setForm }: { data: AlarmsData; busy: boolean; run: (job: () => Promise<WriteResult>, done: string, again?: string) => void; setForm: (form: Form) => void }) {
+function Board({ data, busy, run, setForm }: { data: AlarmsData; busy: boolean; run: (job: () => Promise<WriteResult>, done: string, again?: string, closeForm?: boolean) => void; setForm: (form: Form) => void }) {
   const { open, resolved } = sortAlarms(data.alarms);
   const item = (alarm: Alarm) => (
     <AlarmItem key={alarm.alarmId} alarm={alarm} incident={openIncidentOf(alarm.alarmId, data.incidents)} busy={busy}
@@ -133,19 +134,19 @@ export default function AlarmsPage() {
   const retry = () => { setView({ kind: "loading" }); setAttempt((n) => n + 1); };
 
   /** A write is shown as done only after the server confirmed it; the list is then read again. */
-  const run = (job: () => Promise<WriteResult>, done: string, again?: string) => {
+  const run = (job: () => Promise<WriteResult>, done: string, again?: string, closeForm = false) => {
     setBusy(true);
     setMessage(null);
     void job().then((result) => {
       setBusy(false);
       setMessage({ text: statusText(result, done, again), ok: result.kind === "done" });
-      if (result.kind === "done") { setForm(null); setAttempt((n) => n + 1); }
+      if (result.kind === "done") { if (closeForm) setForm(null); setAttempt((n) => n + 1); }
     });
   };
   const submit = (state: IncidentState, note: string, publicMessage: string) => {
     if (form === null) return;
-    if (form.mode === "open") run(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened);
-    else run(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage }), t.status.incidentUpdated);
+    if (form.mode === "open") run(() => openIncident({ alarmId: form.alarmId, state: state === "resolved" ? "investigating" : state, note, publicMessage }), t.status.incidentOpened, undefined, true);
+    else run(() => updateIncident({ incidentId: form.incident.incidentId, state, note, publicMessage }), t.status.incidentUpdated, undefined, true);
   };
 
   return (

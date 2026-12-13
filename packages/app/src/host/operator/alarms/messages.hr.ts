@@ -48,6 +48,7 @@ export const alarmsMessages = {
     scopeOne: "Jedna ustanova",
     update: "Dodaj bilješku ili promijeni stanje",
     journal: "Bilješke",
+    noAlarm: "Bez alarma",
     noJournal: "Nema bilješki.",
   },
   states: {
