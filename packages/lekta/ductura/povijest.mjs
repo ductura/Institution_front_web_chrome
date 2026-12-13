@@ -7,7 +7,7 @@ import { analyzeReport, cancelActiveAnalysis, isAnalysisCancelled, listProfiles 
 import { compareFindingRevisions } from '../src/history/finding-revisions.ts';
 import { documentProgress } from '../src/history/progress.ts';
 import { linkVerdict, storedRevisionFromResult } from '../src/history/revision-snapshot.ts';
-import { ZipReader } from '../src/docx/parser.ts';
+import { ZipReader, parseXml } from '../src/docx/parser.ts';
 import { extractCommentTasks, markAddressed } from '../src/mentor/comment-tasks.ts';
 
 export { analyzeReport, cancelActiveAnalysis, isAnalysisCancelled, listProfiles, compareFindingRevisions, documentProgress, linkVerdict, markAddressed };
@@ -46,5 +46,10 @@ export async function readCommentTasks(file) {
     zip.text('word/document.xml'),
     names.has('word/commentsExtended.xml') ? zip.text('word/commentsExtended.xml') : Promise.resolve(null),
   ]);
+  // The comment extraction reads text with patterns and would call a cut-off file "no comments": a part that is not
+  // well-formed XML is an unreadable file, so the page says so instead.
+  for (const [xml, label] of [[commentsXml, 'comments'], [documentXml, 'document'], [commentsExtendedXml, 'commentsExtended']]) {
+    if (xml) parseXml(xml, label);
+  }
   return extractCommentTasks({ commentsXml, documentXml, commentsExtendedXml });
 }

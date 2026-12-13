@@ -29,6 +29,10 @@ describe('povijest door', () => {
     expect(typeof delta.comparable).toBe('boolean');
     expect(linkVerdict(a.fingerprint, b.fingerprint)).toMatch(/same|weak|different/);
   }, 60_000);
+  it('rejects a comments part that is cut off instead of calling it "no comments"', async () => {
+    const cut = `<w:comments ${W}><w:comment w:id="0"><w:p><w:r><w:t>Prored nije 1,5.</w:t></w:r></w:p>`;
+    await expect(readCommentTasks(await docx(['Uvod'], [{ name: 'word/comments.xml', xml: cut }]))).rejects.toBeTruthy();
+  });
   it('reads Word comments as tasks and says null for a file without comments', async () => {
     expect(await readCommentTasks(await docx(['Uvod']))).toBeNull();
     const comments = `<w:comments ${W}><w:comment w:id="0" w:author="Mentor"><w:p><w:r><w:t>Prored nije 1,5.</w:t></w:r></w:p></w:comment></w:comments>`;
