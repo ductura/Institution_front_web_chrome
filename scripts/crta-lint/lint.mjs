@@ -14,6 +14,7 @@ export const PRESKOCI = new Set(["node_modules", ".next", "dist", "test-results"
 export const NEUTRALNE = [
   /^var\(--rule(-2)?\)$/,
   /^var\(--glass-rim\)$/,
+  /^var\(--line(-2)?\)$/,
   /^currentcolor$/,
   /^transparent$/,
   /^inherit$/,
