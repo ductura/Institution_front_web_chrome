@@ -9,6 +9,7 @@ import { Button, Dialog } from "@ductura/ui";
 
 import { cloudVersions, previewCloudVersion, isFileRef, type CloudVersion } from "../../../../../../src/client/cloud-import.ts";
 import { confirmImport, type ImportPreview } from "../../../../../../src/client/import.ts";
+import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditor, useLocalSignedOut } from "../../../../../../src/components/editor/LocalDocument.tsx";
 
 import { announceImportConfirmed } from "../../shared/document-history/import-confirmed-event";
@@ -71,12 +72,18 @@ export function GdocsHost({ documentId, call, here }: Props) {
     setOpen(null); setConsent(null); setFileRef(""); setVersions(null); setPreview(null); setExported(null); setBusy(false); setMessage(""); setDone("");
   }, [signedOut]);
 
-  if (signedOut || documentId === "" || status === null || status.kind !== "status" || !status.enabled) return null;
-
+  const on = !signedOut && documentId !== "" && status !== null && status.kind === "status" && status.enabled;
   const writable = !!editor && !editor.isDestroyed && editor.isEditable;
+  const show = (next: Open) => () => { latest.current += 1; reset(); setDone(""); setOpen(next); };
+  // The entries live in the editor's own Umetni menu (StudentToolbar); this host only answers them, so nothing is
+  // drawn under the editor frame. The import entry is offered only while the work can be edited.
+  useDialogRequest("gdocsImport", show("import"), on && writable);
+  useDialogRequest("gdocsExport", show("export"), on);
+
+  if (!on || status === null || status.kind !== "status") return null;
+
   const connected = status.connected;
   const reset = () => { setConsent(null); setFileRef(""); setVersions(null); setPreview(null); setExported(null); setBusy(false); setMessage(""); };
-  const show = (next: Open) => () => { latest.current += 1; reset(); setDone(""); setOpen(next); };
   const close = () => { latest.current += 1; reset(); setOpen(null); };
   const fail = (kind: Parameters<typeof failureText>[0]) => {
     setMessage(failureText(kind));
@@ -204,10 +211,6 @@ export function GdocsHost({ documentId, call, here }: Props) {
   return (
     <>
       <span role="status" className="sr-only">{done}</span>
-      <div role="group" aria-label="Google Docs" data-gdocs="">
-        {writable && <Button tone="quiet" onClick={show("import")}>{t.importButton}</Button>}
-        <Button tone="quiet" onClick={show("export")}>{t.exportButton}</Button>
-      </div>
       {open === "import" && (
         <Dialog open title={t.import.title} onClose={confirming ? () => undefined : close} actions={importActions}>
           <p>{t.import.note}</p>

@@ -100,9 +100,10 @@ import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
-import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { dialogOffered, requestDialog, useDialogOffered } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestImportText } from "../import-text/import-text-request";
 import { importHostHr } from "../import/messages.hr";
+import { gdocsHr } from "../gdocs/messages.hr";
 import { marksHr } from "../marks/messages.hr";
 import { keepGutter, readGutter, watchGutter } from "../marks/gutter-pref";
 import { showGutter } from "../marks/marks-model";
@@ -551,6 +552,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (!writeOk || !editor) return;
     return listenCommentKey(editor, () => toast(toolbarBehaviourHr.commentNeedsSelection));
   }, [writeOk, editor, toast]);
+  const gdocsImportOffered = useDialogOffered("gdocsImport");
+  const gdocsExportOffered = useDialogOffered("gdocsExport");
   // ED-127: the link dialog for the selection (or the link at the caret), from Umetni and from Ctrl+Shift+K (ED-T2).
   const startLink = useCallback((on: Editor) => {
     if (linkActive(on)) on.commands.extendMarkRange("link");
@@ -591,6 +594,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
     ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
+    // WEB-GDOCS: shown only while gdocs.status.get says the feature is on (GdocsHost offers the dialogs).
+    ...(gdocsImportOffered ? [{ id: "gdocsImport", label: gdocsHr.importButton, disabled: !writeOk }] : []),
+    ...(gdocsExportOffered ? [{ id: "gdocsExport", label: gdocsHr.exportButton }] : []),
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
     { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4, hint: confirmedWorkSchemaVersion === 4 ? undefined : insertBlocksHr.disabledSchema },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
@@ -700,6 +706,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
         else if (id === "importText" && writeOk) requestImportText();
         else if (id === "importFile" && writeOk) requestDialog("import");
+        else if (id === "gdocsImport" && writeOk) requestDialog("gdocsImport");
+        else if (id === "gdocsExport") requestDialog("gdocsExport");
         else if (id === "variant" && live(editor)) {
           toast(addParagraphVariant(editor) ? "Nova inačica je ispod. Pišite je drukčije pa odaberite bolju." : "Postavite kursor u odlomak s tekstom.");
         }

@@ -3,12 +3,13 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-// WEB-GDOCS: the buttons and dialogs over a fake api and a fake editor. Invented ids and text.
+// WEB-GDOCS: the dialogs (opened as the Umetni menu entries open them) over a fake api and a fake editor. Invented ids and text.
 const editor = vi.hoisted(() => ({ value: null as null | Record<string, unknown>, signedOut: false }));
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", () => ({ useLocalEditor: () => editor.value, useLocalSignedOut: () => editor.signedOut }));
 const insert = vi.hoisted(() => vi.fn(() => true));
 vi.mock("../import/insert-imported", () => ({ insertImported: insert }));
 
+import { dialogOffered, requestDialog } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { GdocsHost } from "./GdocsHost";
 
 const D = "33333333-3333-4333-8333-333333333333";
@@ -44,7 +45,14 @@ async function mount(answers: Record<string, unknown>) {
   await settle();
   return calls;
 }
-async function click(text: string) { await act(async () => button(text)!.click()); await settle(); }
+const ENTRY: Record<string, "gdocsImport" | "gdocsExport"> = { "Uvezi iz Google Docsa": "gdocsImport", "Izvezi u Google Docs": "gdocsExport" };
+/** The two menu entries ask for their dialog; every other text is a button inside a dialog. */
+async function click(text: string) {
+  const entry = ENTRY[text];
+  if (entry) expect(await act(async () => requestDialog(entry))).toBe(true);
+  else await act(async () => button(text)!.click());
+  await settle();
+}
 async function type(value: string) {
   const input = document.body.querySelector<HTMLInputElement>("#gdocs-datoteka")!;
   await act(async () => {
@@ -54,24 +62,27 @@ async function type(value: string) {
 }
 
 describe("GdocsHost", () => {
-  it("draws nothing while the feature is off, and when the status cannot be read", async () => {
+  it("offers nothing while the feature is off, and when the status cannot be read", async () => {
     await mount({ "gdocs.status.get": status(false, false) });
-    expect(button("Uvezi iz Google Docsa")).toBeUndefined();
-    expect(button("Izvezi u Google Docs")).toBeUndefined();
+    expect(dialogOffered("gdocsImport")).toBe(false);
+    expect(dialogOffered("gdocsExport")).toBe(false);
+    expect(all()).toHaveLength(0);
     act(() => root.unmount()); root = createRoot(host);
     await mount({ "gdocs.status.get": { ok: false, status: 503, code: "unavailable" } });
+    expect(dialogOffered("gdocsExport")).toBe(false);
     expect(all()).toHaveLength(0);
   });
 
-  it("shows both buttons when on, and no import button when the work cannot be edited", async () => {
+  it("offers both entries when on and draws no buttons under the editor; no import when the work cannot be edited", async () => {
     await mount({ "gdocs.status.get": status(true, true) });
-    expect(button("Uvezi iz Google Docsa")).toBeDefined();
-    expect(button("Izvezi u Google Docs")).toBeDefined();
+    expect(dialogOffered("gdocsImport")).toBe(true);
+    expect(dialogOffered("gdocsExport")).toBe(true);
+    expect(all()).toHaveLength(0);
     act(() => root.unmount()); root = createRoot(host);
     editor.value = { isDestroyed: false, isEditable: false };
     await mount({ "gdocs.status.get": status(true, true) });
-    expect(button("Uvezi iz Google Docsa")).toBeUndefined();
-    expect(button("Izvezi u Google Docs")).toBeDefined();
+    expect(dialogOffered("gdocsImport")).toBe(false);
+    expect(dialogOffered("gdocsExport")).toBe(true);
   });
 
   it("asks for the consent page when no Google account is connected", async () => {
