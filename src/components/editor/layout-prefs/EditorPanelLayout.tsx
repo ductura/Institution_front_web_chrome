@@ -246,8 +246,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     if (part === "contents") { setDrawer("left"); return; }
     const group = DOCK_GROUPS[part];
     if (!group) {
+      const toText = () => document.querySelector<HTMLElement>('main [contenteditable="true"]')?.focus();
+      // A closing sheet gives the focus back to what opened it, so from the sheet's dock the text takes it after that.
+      if (drawer !== null) setTimeout(toText, 0); else toText();
       setDrawer(null);
-      document.querySelector<HTMLElement>('main [contenteditable="true"]')?.focus();
       return;
     }
     setSelection(group);
@@ -294,7 +296,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
     {narrowRail && <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>{left}</Drawer>}
     {narrowPanel && <div className={rightLayout === "c" || docked ? styles.bottomDrawer : undefined}>
-      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>{right}</Drawer>
+      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>
+        {right}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} inSheet />}
+      </Drawer>
     </div>}
     </>}>
     <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>

@@ -42,12 +42,15 @@ function useWritingInText(): boolean {
  * The phone's bottom dock (STUD-1, student package workspace.js `dock()`): Sadržaj, Izvori, Piši, Mentor, Provjera.
  * Each button opens what the header's two side buttons and the panel's tabs open; nothing is reachable only here.
  * A group switched off in "Prilagodi desni panel" has no button.
+ * `inSheet`: the same dock at the foot of the open bottom sheet (Daniel 13. 12.: it stays in sight, as in the package,
+ * whose sheet ends above the dock). The modal sheet makes the page's dock inert, so the sheet carries its own.
  */
-export function StudentDock({ active, shown, onPick }: {
+export function StudentDock({ active, shown, onPick, inSheet = false }: {
   /** The open part; null while the sheet shows a group without a dock button (Komentari, Asistent). */
   active: DockPart | null;
   shown: readonly PanelGroup[];
   onPick: (part: DockPart) => void;
+  inSheet?: boolean;
 }) {
   const writing = useWritingInText();
   if (writing) return null;
@@ -55,7 +58,8 @@ export function StudentDock({ active, shown, onPick }: {
     const group = DOCK_GROUPS[part];
     return group === undefined || shown.includes(group);
   });
-  return <nav className={styles.dock} aria-label={t.dock.label} data-student-dock="">
+  return <nav className={inSheet ? `${styles.dock} ${styles.sheetDock}` : styles.dock} aria-label={t.dock.label}
+    data-student-dock={inSheet ? "sheet" : ""}>
     {parts.map((part) => <button key={part} type="button" aria-current={part === active ? "true" : undefined}
       data-dock={part} onClick={() => onPick(part)}>
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"

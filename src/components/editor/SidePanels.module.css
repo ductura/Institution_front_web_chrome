@@ -257,6 +257,8 @@
 .dock > button[aria-current="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .dock > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (min-width: 761px) { .dock { display: none; } }
+/* The sheet's own dock sits on its foot, edge to edge, while the sheet's content scrolls above it. */
+.sheetDock { position: sticky; bottom: -12px; z-index: 1; margin: 12px -12px -12px; }
 
 /* #732 item 8: 12 px is the floor for interface text, 13 px on a phone (app/globals.css). */
 @media (max-width: 640px) {

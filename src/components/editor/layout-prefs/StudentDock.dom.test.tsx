@@ -80,6 +80,25 @@ describe("StudentDock (STUD-1)", () => {
     }
   });
 
+  it("stays in sight on the open sheet, where it switches the part without closing first", async () => {
+    width = 400;
+    mount();
+    act(() => part("sources").click());
+    const inSheet = (name: string) => openDialog()!.querySelector<HTMLButtonElement>(`[data-student-dock="sheet"] [data-dock="${name}"]`)!;
+    expect(inSheet("sources").getAttribute("aria-current")).toBe("true");
+    act(() => inSheet("check").click());
+    expect(openDialog()?.querySelector("[data-test-selection]")?.getAttribute("data-test-selection")).toBe("review");
+    expect(inSheet("check").getAttribute("aria-current")).toBe("true");
+    act(() => inSheet("contents").click());
+    expect(openDialog()?.textContent).toContain("Struktura za test");
+    closeSheet();
+    act(() => part("mentor").click());
+    act(() => inSheet("write").click());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(openDialog()).toBeNull();
+    expect(document.activeElement?.getAttribute("contenteditable")).toBe("true");
+  });
+
   it("leaves the screen to the text in focus mode", () => {
     width = 400;
     mount();
