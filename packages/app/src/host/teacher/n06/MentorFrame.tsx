@@ -31,7 +31,7 @@ import styles from "./mentor.module.css";
 
 /** The package look (`prototype-look.css`) for a page that has no ShellView: the same marks the student's shell sets. */
 function useMentorLook(): void {
-  const css = shellCss(DEFAULT_VIEW);
+  const css = `${shellCss(DEFAULT_VIEW)}\n${PACKAGE_WIDTHS}`;
   useLayoutEffect(() => adoptStyle(css).remove, [css]);
   useEffect(() => {
     const clearEditorLook = markEditorLook(document.documentElement);
@@ -59,6 +59,18 @@ const ZOOMS = [80, 90, 100, 110, 125, 150] as const;
 /** The next zoom value of the ladder up or down from `from`. */
 /** The student package's drawer widths: the outline moves into a drawer at 1200 px and the panel at 920 px. */
 const PACKAGE_BREAKPOINTS = { rail: 1200, panel: 920 } as const;
+/** The package's column widths at 1440 px (outline 264, right panel 360), applied only while this view is mounted; later rules win over the shell's defaults. */
+const PACKAGE_WIDTHS = [
+  `@media (min-width: ${PACKAGE_BREAKPOINTS.rail + 1}px) { [style*="--rail-w"] { --rail-w: 264px !important; } }`,
+  `@media (min-width: ${PACKAGE_BREAKPOINTS.panel + 1}px) { [style*="--panel-w"] { --panel-w: 360px !important; } }`,
+].join("\n");
+
+/** Opens the shell's drawer (the narrow-screen button that has this label), unless it is already open or the side is not a drawer. */
+function openDrawer(label: string): void {
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+  const opener = buttons.find((b) => b.getAttribute("aria-label") === label);
+  if (opener !== undefined && opener.getAttribute("aria-expanded") === "false") opener.click();
+}
 
 function stepZoom(from: number, by: 1 | -1): number {
   const at = by > 0 ? ZOOMS.find((z) => z > from) : [...ZOOMS].reverse().find((z) => z < from);
@@ -66,34 +78,74 @@ function stepZoom(from: number, by: 1 | -1): number {
 }
 
 /** The numbers on the paper's right edge: one per run of comment marks, beside the line it starts on. */
-function MarkNumbers({ paper }: { paper: React.RefObject<HTMLDivElement | null> }) {
-  const [tops, setTops] = useState<readonly number[]>([]);
+type MarkBadge = { top: number; n: string; kind: string; selected: boolean };
+const squash = (s: string | null | undefined): string => (s ?? "").replace(/\s+/g, " ").trim();
+
+function MarkNumbers({ paper, cards }: { paper: React.RefObject<HTMLDivElement | null>; cards: React.RefObject<HTMLDivElement | null> }) {
+  const [badges, setBadges] = useState<readonly MarkBadge[]>([]);
   const measure = useCallback(() => {
     const root = paper.current;
     if (root === null) return;
     const box = root.getBoundingClientRect();
     const zoom = box.width > 0 && root.offsetWidth > 0 ? box.width / root.offsetWidth : 1;
-    const found: number[] = [];
+    // The cards say which kind and number each marked passage has: matched by the quoted text, so the marks stay the shared component's.
+    const known = [...(cards.current?.querySelectorAll("article") ?? [])].map((card) => ({
+      quote: squash(card.querySelector("[data-quote]")?.textContent), kind: card.getAttribute("data-kind") ?? "",
+      n: squash(card.querySelector("header > span")?.textContent), selected: card.getAttribute("data-selected") === "true",
+    }));
+    const found: MarkBadge[] = [];
+    let first: Element | null = null;
+    let run: Element[] = [];
+    const close = () => {
+      if (first === null) return;
+      const words = squash(run.map((m) => m.textContent).join(""));
+      const card = known.find((k) => k.quote !== "" && (k.quote === words || words.includes(k.quote) || k.quote.includes(words)));
+      const kind = card?.kind ?? "";
+      const selected = card?.selected ?? false;
+      run.forEach((m) => {
+        if (m.getAttribute("data-kind") !== kind) { if (kind === "") m.removeAttribute("data-kind"); else m.setAttribute("data-kind", kind); }
+        const flag = selected ? "true" : "false";
+        if (m.getAttribute("data-selected") !== flag) m.setAttribute("data-selected", flag);
+      });
+      found.push({ top: (first.getBoundingClientRect().top - box.top) / zoom, n: card?.n || String(found.length + 1), kind, selected });
+      first = null; run = [];
+    };
     root.querySelectorAll("mark").forEach((mark) => {
       const before = mark.previousElementSibling;
-      if (before !== null && before.tagName === "MARK") return;
-      found.push((mark.getBoundingClientRect().top - box.top) / zoom);
+      if (before === null || before.tagName !== "MARK") close();
+      if (first === null) first = mark;
+      run.push(mark);
     });
-    setTops((now) => (now.length === found.length && now.every((t, i) => Math.abs(t - found[i]!) < 1) ? now : found));
-  }, [paper]);
+    close();
+    setBadges((now) => (now.length === found.length && now.every((b, i) => Math.abs(b.top - found[i]!.top) < 1 && b.n === found[i]!.n && b.kind === found[i]!.kind && b.selected === found[i]!.selected) ? now : found));
+  }, [paper, cards]);
   useEffect(() => {
     const root = paper.current;
     if (root === null) return;
     measure();
     const watch = new MutationObserver(measure);
-    watch.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
+    watch.observe(root, { subtree: true, childList: true, characterData: true });
+    const list = cards.current;
+    const watchCards = new MutationObserver(measure);
+    if (list !== null) watchCards.observe(list, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["data-selected", "data-kind"] });
     window.addEventListener("resize", measure);
-    return () => { watch.disconnect(); window.removeEventListener("resize", measure); };
-  }, [paper, measure]);
-  if (tops.length === 0) return null;
+    return () => { watch.disconnect(); watchCards.disconnect(); window.removeEventListener("resize", measure); };
+  }, [paper, cards, measure]);
+  if (badges.length === 0) return null;
+  const choose = (n: string) => {
+    const card = [...(cards.current?.querySelectorAll("article") ?? [])].find((c) => squash(c.querySelector("header > span")?.textContent) === n);
+    const quote = card?.querySelector<HTMLElement>("[data-quote]");
+    if (quote instanceof HTMLButtonElement) quote.click();
+    else card?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: "nearest" });
+  };
   return (
     <ol className={styles.markNumbers} aria-label={text.markers}>
-      {tops.map((top, i) => <li key={i} style={{ top }}>{i + 1}</li>)}
+      {badges.map((b, i) => (
+        <li key={i} style={{ top: b.top }}>
+          <button type="button" data-kind={b.kind || undefined} data-selected={b.selected} aria-label={text.markerOpen(b.n)} onClick={() => choose(b.n)}>{b.n}</button>
+        </li>
+      ))}
     </ol>
   );
 }
@@ -140,6 +192,7 @@ export default function MentorFrame({
   const [reading, setReading] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [active, setActive] = useState<string | null>(null);
   const [cursor, setCursor] = useState(-1);
   const paper = useRef<HTMLDivElement>(null);
   const comment = useRef<HTMLDivElement>(null);
@@ -250,8 +303,8 @@ export default function MentorFrame({
           <div className={styles.tools} aria-label={text.toolsLabel}>
             <button type="button" className={styles.tool} aria-label={text.sidePanel} aria-pressed={side} onClick={() => setSide((v) => !v)}><IconSidebarLeft /></button>
             {versionHref !== null
-              ? <a className={styles.version} href={versionHref} aria-label={text.version}>{version === null ? text.versionCurrent : text.versionSent(version)}</a>
-              : <span className={styles.version}>{version === null ? text.versionCurrent : text.versionSent(version)}</span>}
+              ? <a className={styles.version} href={versionHref} aria-label={text.version}><IconVersions />{version === null ? text.versionCurrent : text.versionSent(version)}<IconDown /></a>
+              : <span className={styles.version}><IconVersions />{version === null ? text.versionCurrent : text.versionSent(version)}<IconDown /></span>}
             <span className={styles.zoomBox} role="group" aria-label={text.zoom}>
               <button type="button" className={styles.tool} aria-label={text.zoomOut} disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(stepZoom(zoom, -1))}><IconMinus /></button>
               <output className={styles.zoomValue}>{text.zoomValue(zoom)}</output>
@@ -268,6 +321,7 @@ export default function MentorFrame({
                 <div className={styles.menu} role="group" aria-label={text.moreTools}>
                   <SheetThemeSwitch />
                   <p className={styles.menuNote}>{text.readOnly}</p>
+                  {unplaced > 0 && threads !== null && <p className={styles.menuNote}>{text.unplacedLine(unplaced)}</p>}
                   {sessions !== null && <p className={styles.menuNote}>{text.sessionsLine(sessions)}</p>}
                   {lastView}
                   {extraLinks}
@@ -300,7 +354,7 @@ export default function MentorFrame({
                 <ol>
                   {chapters.map((c) => (
                     <li key={c.id} data-level={c.level}>
-                      <button type="button" onClick={() => go(c.id)}>
+                      <button type="button" aria-current={(active ?? chapters[0]?.id) === c.id ? "location" : undefined} onClick={() => { setActive(c.id); go(c.id); }}>
                         <span className={styles.num}>{c.level <= 1 && !c.number.includes(".") ? `${c.number}.` : c.number}</span><span className={styles.name}>{c.text}</span>
                         {c.count !== null && <span className={styles.count} aria-label={text.chapterComments(c.count)}>{c.count}</span>}
                       </button>
@@ -308,7 +362,6 @@ export default function MentorFrame({
                   ))}
                 </ol>
               )}
-              {unplaced > 0 && threads !== null && <p className={styles.muted}>{text.unplacedLine(unplaced)}</p>}
               <button type="button" className={styles.literature} onClick={() => { setTab("sources"); setPanel(true); }}><IconBook />{text.literature}</button>
             </nav>
             <ul className={styles.rows}>
@@ -380,9 +433,16 @@ export default function MentorFrame({
         <div className={styles.stage}>
           <div className={styles.paper} ref={paper} style={{ zoom: zoom / 100 }}>
             {sheet}
-            <MarkNumbers paper={paper} />
+            <MarkNumbers paper={paper} cards={comment} />
           </div>
         </div>
+        <nav className={styles.bottomNav} aria-label={text.bottomNav}>
+          <button type="button" onClick={() => { setSide(true); openDrawer(text.outline); }}><IconSidebarLeft />{text.navContents}</button>
+          <button type="button" onClick={() => { setTab("sources"); setPanel(true); openDrawer(text.panelLabel); }}><IconBook />{text.tabSources}</button>
+          <button type="button" disabled={threads === null} onClick={() => { setTab("comments"); setPanel(true); openDrawer(text.panelLabel); threads?.onNew(); }}><IconNote />{text.navNewComment}</button>
+          <button type="button" onClick={() => { setTab("comments"); setPanel(true); openDrawer(text.panelLabel); }}><IconComment />{text.tabComments}</button>
+          <button type="button" onClick={() => { setTab("work"); setPanel(true); openDrawer(text.panelLabel); }}><IconCheck />{text.navCheck}</button>
+        </nav>
         {dialog}
         <Dialog open={note !== null} title={note === null ? "" : noteTitle[note]} onClose={() => { setNote(null); setQuery(""); }}
           actions={<Button onClick={() => { setNote(null); setQuery(""); }}>{text.close}</Button>}>

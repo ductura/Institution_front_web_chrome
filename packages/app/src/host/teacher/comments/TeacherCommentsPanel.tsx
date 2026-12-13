@@ -34,7 +34,9 @@ const COMMENT_LIMIT = 2000;
 const c = messagesHr.comments;
 const tt = messagesHr.teacherComments;
 
-function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate, picked, onPick }: {
+  /** The thread the teacher chose (card focus or quote); `onPick` chooses this one. */
+  picked: string | null; onPick: (id: string) => void;
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
@@ -44,9 +46,9 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
   const [busy, setBusy] = useState(false);
   const [replying, setReplying] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
-  const selectedHere = selected !== null && thread.anchor !== null
+  const selectedHere = picked === thread.id || (selected !== null && thread.anchor !== null
     && selected.nodeId === thread.anchor.nodeId && selected.quote === thread.anchor.quote
-    && selected.startHint === thread.anchor.startHint;
+    && selected.startHint === thread.anchor.startHint);
 
   // The toast is shown only once the server has confirmed (WEB-2164).
   const act = async (run: () => Promise<ReplyOutcome>, toast: boolean) => {
@@ -69,7 +71,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
   return (
     <TeacherCommentCard
       label={c.number.replace("{n}", String(thread.number))} number={thread.number} kind={thread.kind}
-      selected={selectedHere} resolved={resolved}
+      selected={selectedHere} resolved={resolved} onSelect={() => onPick(thread.id)}
       quote={thread.anchor?.quote ?? null} onQuote={range ? () => onShow(range) : null} quoteLabel={c.showInText}
       readOnly={readOnly} replying={replying} busy={busy}
       onReply={() => setReplying((open) => !open)}
@@ -292,6 +294,7 @@ export default function TeacherCommentsPanel({
   onShow: (range: TextRange) => void;
 }) {
   const [toast, setToast] = useState("");
+  const [picked, setPicked] = useState<string | null>(null);
   const [along, setAlong] = useState(false);
   const wide = useNarrow(ALONG_WIDE);
   // Only a text drawn with paragraph ids can be followed; another view of the text has no switch.
@@ -319,7 +322,8 @@ export default function TeacherCommentsPanel({
     {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
     {listed.map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
-        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />
+        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate}
+        picked={picked} onPick={setPicked} />
     ))}
     {root && listed.length < kept.length && (
       <p className={styles.muted}>{t.along.rest.replace("{n}", String(kept.length - listed.length))}</p>

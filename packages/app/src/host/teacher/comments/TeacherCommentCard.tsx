@@ -13,8 +13,10 @@ import styles from "./TeacherCommentCard.module.css";
  */
 export default function TeacherCommentCard({
   label, number, kind, chapter = null, selected, resolved, quote, onQuote, quoteLabel, children,
-  readOnly, replying, onReply, onResolve, busy, form, error,
+  readOnly, replying, onReply, onResolve, busy, form, error, onSelect,
 }: {
+  /** The card was chosen (focus, quote or reply); the panel keeps which card is the chosen one. */
+  onSelect: () => void;
   label: string; number: number; kind: CommentKind | null | undefined; chapter?: string | null;
   selected: boolean; resolved: boolean;
   /** The quoted passage; with `onQuote` it is a button that shows the passage in the text. */
@@ -27,7 +29,7 @@ export default function TeacherCommentCard({
 }) {
   const kindLabel = kind === null || kind === undefined ? null : t.kinds[kind];
   return (
-    <article className={styles.card} aria-label={label} data-selected={selected} data-state={resolved ? "resolved" : "open"} data-kind={kind ?? undefined}>
+    <article className={styles.card} aria-label={label} data-selected={selected} data-state={resolved ? "resolved" : "open"} data-kind={kind ?? undefined} onFocus={onSelect}>
       <header className={styles.head}>
         <span className={styles.number} aria-hidden="true">{number}</span>
         {kindLabel !== null && <b className={styles.kind}>{kindLabel}</b>}
@@ -36,7 +38,7 @@ export default function TeacherCommentCard({
       </header>
       {quote !== null && quote !== "" && (onQuote === null
         ? <p className={styles.quote} data-quote="">{quote}</p>
-        : <button type="button" data-quote="" className={`${styles.quote} ${styles.quoteButton}`} aria-label={`${quoteLabel}: ${quote}`} onClick={onQuote}>{quote}</button>)}
+        : <button type="button" data-quote="" className={`${styles.quote} ${styles.quoteButton}`} aria-label={`${quoteLabel}: ${quote}`} onClick={() => { onSelect(); onQuote(); }}>{quote}</button>)}
       <div className={styles.body}>{children}</div>
       {!readOnly && (
         <div className={styles.actions}>
