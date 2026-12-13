@@ -2,7 +2,7 @@
 // FUN-MOJ-PLAN: the pure logic of a student's own steps and their browser store.
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, parseSteps, progress, removeStep, saveSteps, setDone, planKey, PLAN_KEY_PREFIX } from "./plan";
+import { isPlanDay, addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, parseSteps, progress, removeStep, saveSteps, setDay, setDone, planKey, PLAN_KEY_PREFIX } from "./plan";
 import { PERSONAL_NOTES } from "../../../../../../src/client/device-forget.ts";
 
 beforeEach(() => window.localStorage.clear());
@@ -67,5 +67,37 @@ describe("the steps of Moj plan", () => {
     } finally {
       Storage.prototype.setItem = original;
     }
+  });
+});
+
+describe("the planned day of a step", () => {
+  it("keeps a real date and drops anything else, keeping the step", () => {
+    const raw = JSON.stringify([
+      { id: "s1", text: "a", done: false, day: "2026-12-15" },
+      { id: "s2", text: "b", done: false, day: "2026-02-30" },
+      { id: "s3", text: "c", done: true, day: 5 },
+      { id: "s4", text: "d", done: false },
+    ]);
+    expect(parseSteps(raw)).toEqual([
+      { id: "s1", text: "a", done: false, day: "2026-12-15" },
+      { id: "s2", text: "b", done: false },
+      { id: "s3", text: "c", done: true },
+      { id: "s4", text: "d", done: false },
+    ]);
+  });
+  it("sets and clears a day without touching the other steps", () => {
+    const steps = [{ id: "s1", text: "a", done: false }, { id: "s2", text: "b", done: true }];
+    const planned = setDay(steps, "s1", "2026-12-15");
+    expect(planned).toEqual([{ id: "s1", text: "a", done: false, day: "2026-12-15" }, steps[1]]);
+    expect(setDay(planned, "s1", null)).toEqual(steps);
+    expect(setDay(planned, "s1", "2026-13-01")).toEqual(steps);
+    expect(isPlanDay("2026-12-15")).toBe(true);
+    expect(isPlanDay("15.12.2026")).toBe(false);
+  });
+  it("saves and loads the day, and a toggle keeps it", () => {
+    saveSteps("t1", setDay([{ id: "s1", text: "a", done: false }], "s1", "2026-12-15"));
+    expect(loadSteps("t1")[0]?.day).toBe("2026-12-15");
+    saveSteps("t1", setDone(loadSteps("t1"), "s1", true));
+    expect(loadSteps("t1")).toEqual([{ id: "s1", text: "a", done: true, day: "2026-12-15" }]);
   });
 });
