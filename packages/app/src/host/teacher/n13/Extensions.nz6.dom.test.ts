@@ -208,4 +208,10 @@ describe("N13Extensions quick steps (+1 / +3 / +7 days)", () => {
     expect(host.querySelector("[data-testid='n13-quick'] button")).toBeNull();
     expect(host.querySelector("[data-testid='n13-quick']")!.textContent).toBe(t.quickNone);
   });
+
+  it("hides the steps when the extensions could not be read, instead of using the original deadline", async () => {
+    const host = await mount(fakeN13Port({ kind: "ready", data: { ...FAKE_DATA, extensions: null } }));
+    expect(host.querySelector("[data-testid='n13-quick'] button")).toBeNull();
+    expect(host.querySelector("[data-testid='n13-quick']")!.textContent).toBe(t.quickNone);
+  });
 });

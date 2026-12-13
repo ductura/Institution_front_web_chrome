@@ -50,7 +50,8 @@ describe("N-13 quick steps", () => {
   const ctx = FAKE_DATA.context;
   it("starts from the deadline now in force: the task's own, or the latest extension that reaches the scope", () => {
     expect(currentDeadline(ctx, [], "all", "")).toBe("2026-11-08T22:59:00.000Z");
-    expect(currentDeadline(ctx, null, "one", "s-1")).toBe("2026-11-08T22:59:00.000Z");
+    // unread extensions: no base rather than the original deadline passed off as the one in force
+    expect(currentDeadline(ctx, null, "one", "s-1")).toBeNull();
     expect(currentDeadline(ctx, FAKE_EXTENSIONS, "all", "")).toBe("2026-11-14T22:59:00.000Z");
     // the one student's own extension (12 Nov) is earlier than the one for all (14 Nov): the later one is in force
     expect(currentDeadline(ctx, FAKE_EXTENSIONS, "one", "s-4")).toBe("2026-11-14T22:59:00.000Z");

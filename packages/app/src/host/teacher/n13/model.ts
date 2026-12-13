@@ -143,12 +143,14 @@ export type QuickDays = (typeof QUICK_DAYS)[number];
 /**
  * The deadline that now applies to the chosen scope: the latest of the assignment's own deadline and of the extensions
  * that reach the scope (one student: their own and those for all; all students: those for all). null when the read gives
- * none of them, so the quick steps are then not offered rather than guessed.
+ * none of them, or when the extensions could not be read (null): a base from incomplete data would pass for the deadline
+ * in force, so the quick steps are then not offered rather than guessed.
  */
 export function currentDeadline(
   context: N13Context, extensions: readonly DeadlineExtension[] | null, scope: "one" | "all", studentId: string,
 ): string | null {
-  const instants = [context.dueAt, ...(extensions ?? [])
+  if (extensions === null) return null;
+  const instants = [context.dueAt, ...extensions
     .filter((e) => e.scope === "all" || (scope === "one" && e.studentId === studentId))
     .map((e) => e.dueAt)]
     .filter((v): v is string => v !== null && Number.isFinite(Date.parse(v)));
