@@ -193,7 +193,7 @@ export function omittedTools(editor: Editor | null): "numberedList"[] {
 export const KEPT_TOOLBAR_LABEL = t.toolbar.label;
 
 export const KEPT_LABELS = {
-  heading1: t.toolbar.heading1, heading2: t.toolbar.heading2, heading3: t.toolbar.heading3, quote: t.toolbar.quote,
+  paragraph: t.toolbar.paragraph, heading1: t.toolbar.heading1, heading2: t.toolbar.heading2, heading3: t.toolbar.heading3, quote: t.toolbar.quote,
 } as const;
 
 /** The toolbar's commands over one editor: the copied toolbar's own, checked again at the click. */
