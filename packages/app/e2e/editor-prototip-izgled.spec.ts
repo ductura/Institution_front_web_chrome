@@ -189,6 +189,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // STUD-2 (package `.leftRows`): "Sljedeći korak" is the row "Što sada" under the chapters, once, and opens to the card.
     const nextRow = rail.locator('details[data-rail-section="next"]');
     await expect(nextRow).toHaveCount(1);
+    // STUD-2 (package rows): "Što sada" and the thesis sit in the row "Struktura rada", which opens to them.
+    const structure = rail.locator('[data-rail-sections] > details[data-rail-group="structure"]');
+    await expect(structure.locator("> summary")).toHaveText("Struktura rada");
+    await structure.locator("> summary").click();
     await expect(nextRow.locator("> summary")).toHaveText("Što sada");
     const outlineBox = (await rail.locator("nav .outline").boundingBox())!;
     expect((await nextRow.boundingBox())!.y).toBeGreaterThan(outlineBox.y);
@@ -560,9 +564,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");
-    // STUD-2: the head is a letter-spaced subhead and the chapter rows end in a small percent chip with a 2 px bar along the row's foot.
+    // STUD-2: the head is a letter-spaced subhead; the package's rows have no line under them, so the bar is there only for screen readers.
     await expect(head).toHaveCSS("letter-spacing", /[1-9]/u);
-    await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("height", "2px");
+    await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("height", "1px");
+    await expect(rail.locator("[data-row-bar]").first()).toHaveCSS("clip-path", "inset(50%)");
     await expect(head).toHaveCSS("text-transform", "uppercase");
     // STUD-2: the package's subhead is .72rem at weight 600, and "Prikaz" is the package's 57 px row.
     await expect(head).toHaveCSS("font-size", "11.52px");

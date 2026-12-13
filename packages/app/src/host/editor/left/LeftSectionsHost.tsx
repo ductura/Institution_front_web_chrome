@@ -35,7 +35,6 @@ import {
   progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
-import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { FacultyExamTerms } from "./FacultyExamTerms";
@@ -89,16 +88,24 @@ function useWorkWords(): number {
   return useLocalWordsIfAny() ?? total;
 }
 
+/** A lower part of the left column by its id (layouts a and c draw it as a Details; layout b as a tab, so none is found). */
+const railSection = (body: ParentNode, id: string) =>
+  body.querySelector<HTMLDetailsElement>(`[data-rail-sections] details[data-rail-section="${id}"]`);
+/** STUD-2: a part sits inside one of the package's rows (`data-rail-group`); opening the part opens its row too. */
+function openRailSection(section: HTMLDetailsElement, open: boolean) {
+  section.open = open;
+  const group = section.parentElement?.closest<HTMLDetailsElement>("details[data-rail-group]");
+  if (open && group) group.open = true;
+}
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
 function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: number; max: number } | null; now?: Date }) {
   const total = useWorkWords();
   // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
   const openProgress = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
-      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.progress);
+    const section = railSection(body, "progress");
     if (!section) return;
-    section.open = true;
+    openRailSection(section, true);
     section.scrollIntoView?.({ block: "nearest" });
   };
   // STUD-2 (package `.goal`): the scope as a label with its percent, a thin meter, then the words line as before.
@@ -156,10 +163,9 @@ function RequirementsLine() {
   const ok = states.length - todo;
   const open = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-rail-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
-      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.requirements);
+    const section = railSection(body, "requirements");
     if (!section) return;
-    section.open = !section.open;
+    openRailSection(section, !section.open);
     event.currentTarget.setAttribute("aria-expanded", String(section.open));
     if (section.open) section.scrollIntoView?.({ block: "nearest" });
   };

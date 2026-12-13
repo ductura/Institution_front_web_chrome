@@ -46,7 +46,10 @@ describe("rail footer", () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const host = document.createElement("div");
     host.setAttribute("data-panel-scroll", "");
-    host.innerHTML = `<div data-rail-sections><details><summary>Rokovi</summary></details><details><summary>${editorPanelLayoutsHr.leftSections.progress}</summary></details></div>`;
+    // STUD-2: the parts sit inside the package's row "Struktura rada"; pressing the foot opens "Napredak" and that row.
+    host.innerHTML = `<div data-rail-sections><details data-rail-group="structure"><summary>Struktura rada</summary><div>`
+      + `<details data-rail-section="deadlines"><summary>Rokovi</summary></details>`
+      + `<details data-rail-section="progress"><summary>${editorPanelLayoutsHr.leftSections.progress}</summary></details></div></details></div>`;
     document.body.append(host);
     const mount = document.createElement("div");
     host.append(mount);
@@ -54,9 +57,10 @@ describe("rail footer", () => {
     await act(async () => { root.render(createElement(RailFooter, { range: null, dueAt: null })); });
     const button = mount.querySelector<HTMLButtonElement>("button[data-rail-foot]")!;
     expect(button.textContent).toBe("1 200 riječi");
-    const [other, progress] = Array.from(host.querySelectorAll("details"));
+    const [group, other, progress] = Array.from(host.querySelectorAll("details"));
     await act(async () => { button.click(); });
     expect(progress!.open).toBe(true);
+    expect(group!.open).toBe(true);
     expect(other!.open).toBe(false);
     await act(async () => { root.unmount(); });
     host.remove();

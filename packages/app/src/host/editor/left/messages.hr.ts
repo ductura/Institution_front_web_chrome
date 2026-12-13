@@ -152,6 +152,16 @@ export const leftHr = {
     find: "Pronađi alat",
     findKeys: "Ctrl K",
     shortcuts: "Prečaci",
+    /** The row under the chapters that takes the reader to the list of sources on the sheet. */
+    literature: "Literatura",
+    /** The work's start, from the "Sadržaj rada" head (the work's name stands in the title). */
+    toTop: (title: string) => (title === "" ? "Na početak rada" : `Na početak rada: ${title}`),
+  },
+  /** STUD-2 (package `.leftRows`): the three rows under the chapters that hold every lower part of the column. */
+  groups: {
+    structure: "Struktura rada",
+    notes: "Moje bilješke",
+    history: "Povijest rada",
   },
   /** STUD-2: the faculty card; it opens the student's works. */
   faculty: (title: string) => `${title}, moji radovi`,

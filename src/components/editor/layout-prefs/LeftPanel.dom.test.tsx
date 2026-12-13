@@ -191,14 +191,63 @@ it("layout c: the open chapter and each subchapter have their \"…\", which ope
 });
 
 // ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name stands over the chapters when the text has no level 1 heading.
-it("draws the work's name over the chapters when the text has no level 1 heading, and none without a name", () => {
+it("layout b draws the work's name over the chapters when the text has no level 1 heading, and none without a name", () => {
   const host = twoChapters();
-  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ workTitle: "Izmišljeni naslov rada" }} />));
+  act(() => root!.render(<LeftPanel layout="b" settings={null} onJump={() => undefined} sections={{ workTitle: "Izmišljeni naslov rada" }} />));
   const title = host.querySelector("button.outline__title");
   expect(title?.textContent).toBe("Izmišljeni naslov rada");
   expect(title!.compareDocumentPosition(host.querySelector("ol.outline")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ workTitle: "  " }} />));
+  act(() => root!.render(<LeftPanel layout="b" settings={null} onJump={() => undefined} sections={{ workTitle: "  " }} />));
   expect(host.querySelector("button.outline__title")).toBeNull();
+});
+
+// STUD-2 (package): layout a has no line with the work's name; "Sadržaj rada" itself leads to the start and names it.
+it("layout a: the head \"Sadržaj rada\" leads to the work's start instead of a line with the work's name", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ workTitle: "Izmišljeni naslov rada" }} />));
+  expect(host.querySelector("button.outline__title")).toBeNull();
+  const top = host.querySelector<HTMLButtonElement>(".outline__head > h2 > button.outline__top")!;
+  expect(top.textContent).toBe("Sadržaj rada");
+  // No level 1 heading in the text, so the work's name stands in for it.
+  expect(top.title).toBe(leftHr.tools.toTop("Izmišljeni naslov rada"));
+  expect(leftHr.tools.toTop("")).toBe("Na početak rada");
+});
+
+// STUD-2 (package "Literatura" row): drawn only when the text has a reference list, and it leads there.
+it("layout a: the \"Literatura\" row shows only with a reference list and leads to it", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{}} />));
+  expect(host.querySelector('[data-rail-row="literature"]')).toBeNull();
+  act(() => root!.unmount());
+  const list = document.createElement("section");
+  list.setAttribute("data-sheet-bibliography", "");
+  const scrolled = vi.fn();
+  list.scrollIntoView = scrolled;
+  document.body.append(list);
+  root = createRoot(host);
+  const jumped = vi.fn();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={jumped} sections={{}} />));
+  const row = host.querySelector<HTMLButtonElement>('[data-rail-row="literature"]')!;
+  expect(row.textContent).toBe(leftHr.tools.literature);
+  act(() => row.click());
+  expect(scrolled).toHaveBeenCalled();
+  expect(jumped).toHaveBeenCalled();
+});
+
+// STUD-2 (package rows "Struktura rada", "Moje bilješke", "Povijest rada"): every part keeps its id and lands in one of the three.
+it("layout a: the parts sit under the package's three rows, and a reveal opens the row too", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ top: <p data-next-step="">Izmišljeni korak</p>, thesis: <div data-rail-thesis="">Izmišljena teza</div>, stash: <p>Izmišljena ostava</p> }} />));
+  const group = (id: string) => host.querySelector<HTMLDetailsElement>(`[data-rail-sections] > details[data-rail-group="${id}"]`);
+  expect(group("structure")!.querySelector("summary")?.textContent).toBe(leftHr.groups.structure);
+  expect(group("structure")!.querySelector('[data-rail-section="next"]')).not.toBeNull();
+  expect(group("structure")!.querySelector("[data-rail-thesis]")).not.toBeNull();
+  expect(group("notes")!.querySelector('[data-rail-section="stash"]')).not.toBeNull();
+  expect(group("notes")!.open).toBe(false);
+  act(() => { requestRevealSection("stash"); });
+  expect(group("notes")!.open).toBe(true);
+  expect(group("notes")!.querySelector<HTMLDetailsElement>('[data-rail-section="stash"]')!.open).toBe(true);
 });
 
 // A request to reveal a section (the source notebook asks for "stash") opens its Details in layouts a and c, selects its tab in b.
