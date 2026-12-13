@@ -5,6 +5,7 @@ import type { MatchCall } from "../../../teacher/provenance/contract";
 import type { OriginRead } from "../../../teacher/provenance/origin";
 import ParagraphOrigin from "../../../teacher/paragraph-origin/ParagraphOrigin";
 import type { TextCall } from "../../../teacher/provenance/text-read";
+import EvidenceExport from "../../evidence/EvidenceExport";
 import { OriginView } from "./OriginView";
 
 /**
@@ -14,6 +15,8 @@ import { OriginView } from "./OriginView";
  * The composition list above already names the share, so the section does not repeat it. "Nastanak po odlomcima"
  * (NAST-POVIJEST-NASTANKA) is the teacher's own component, so the student sees the same rows of their work (PRODUCT §5
  * rule 5); like on the teacher's page it is drawn whatever the composition read gave, with its own states.
+ * NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" follows whatever the composition read answered: the export is the
+ * student's own record and does not wait on the composition.
  */
 export function OriginBody({ read, onRetry, documentId, matchCall, textCall }: {
   read: OriginRead | null; onRetry: () => void; documentId: string; matchCall?: MatchCall; textCall?: TextCall;
@@ -23,5 +26,6 @@ export function OriginBody({ read, onRetry, documentId, matchCall, textCall }: {
     <OriginView read={read} onRetry={onRetry} />
     {readOk && <AssistantMatchSection documentId={documentId} call={matchCall} level={2} shareListed panel />}
     <ParagraphOrigin documentId={documentId} textCall={textCall} />
+    <EvidenceExport documentId={documentId} />
   </>;
 }

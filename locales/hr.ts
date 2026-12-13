@@ -85,6 +85,7 @@ export const hr = {
       thesisOverview: "Završni i diplomski radovi",
       pilotMetrics: "Mjerila pilota",
       systemEvents: "Događaji sustava",
+      operatorLog: "Dnevnik radnji operatera",
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",
       infrastructure: "Infrastruktura",

@@ -131,6 +131,7 @@ describe("navFor", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
+      { href: "/operater/dnevnik-operatera", label: "Dnevnik radnji operatera" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava" },
       { href: "/operater/infrastruktura", label: "Infrastruktura" },
@@ -167,6 +168,7 @@ describe("navFor", () => {
       { href: "/ustanova/znak-ustanove", label: "Znak ustanove", group: "more" },
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota", group: "more" },
       { href: "/operater/dogadaji", label: "Događaji sustava", group: "more" },
+      { href: "/operater/dnevnik-operatera", label: "Dnevnik radnji operatera", group: "more" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ", group: "more" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava", group: "more" },
       { href: "/operater/infrastruktura", label: "Infrastruktura", group: "more" },
