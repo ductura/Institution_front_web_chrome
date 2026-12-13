@@ -295,6 +295,7 @@ export const stageVersionsEn: StageVersionsText = {
   compareTo: "Second version",
   compare: "Compare",
   comparing: "Comparing…",
+  onlyChanged: "Only changed",
   compareSame: "Choose two different versions.",
   versionOption: (format: string, when: string) => `${format}, uploaded ${when}`,
   notices: {
