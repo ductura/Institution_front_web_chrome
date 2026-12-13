@@ -42,6 +42,7 @@ import { n12Messages as consultationMessages } from "../n12/messages.hr";
 import WorkFrame from "../n06/WorkFrame";
 import WorkFold from "../n06/WorkFold";
 import ProcessTimeline from "../n06/ProcessTimeline";
+import ParagraphOrigin from "../paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
 import ReplayPage from "../n09/ReplayPage";
 import { useTeacherRead } from "../../pages";
@@ -175,14 +176,17 @@ function OpenWork({ documentId, path, view, session }: {
       fallback={<LiveWork documentId={documentId} workHref={workHref} session={session} />} />} />;
 }
 
-/** N-10 with the whole "Kako je rad nastao" above it and what the record cannot show under the origin map. */
+/**
+ * N-10 with the whole "Kako je rad nastao" above it; under the origin map the paragraph shares of pasted and unconfirmed
+ * input (NAST-POVIJEST-NASTANKA) and what the record cannot show.
+ */
 function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
   return <SummaryPage port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
     header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
-    after={<RecordLimits folded />} />;
+    after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 
 /** The milestone review of a slides or a spreadsheet work; the text work mounts it inside its own page. */

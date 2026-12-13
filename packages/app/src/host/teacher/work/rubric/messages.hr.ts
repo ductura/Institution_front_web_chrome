@@ -1,7 +1,7 @@
 // WEB-V17-RUBRIC-MARK: texts of the teacher's level marks on a work. No number, sum, grade or ranking is named.
 export const rubricMarksHr = {
   heading: "Kriteriji ocjenjivanja",
-  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna. Razine nemaju bodove i ne tvore zbroj.",
+  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna i student je ne vidi. Razine nemaju bodove i ne tvore zbroj.",
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni.",
   retry: "Pokušaj ponovno",
@@ -32,6 +32,36 @@ export const exercisePublicationHr = {
   conflict: "Kriteriji su izmijenjeni. Ponovno ih učitajte prije objave.",
   unavailable: "Objava trenutačno nije dostupna. Pokušajte ponovno.",
   invalid: "Provjerite odabrane razine i tekst povratne informacije.",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.",
+  notFound: "Objava više nije dostupna za ovaj rad.",
+} as const;
+
+/** NF-N-OBRAZ-WEB: publishing the levels and a text to the student. Nothing here is a grade, a sum or a ranking. */
+export const assessmentPublicationHr = {
+  heading: "Objava studentu",
+  help: "Student vidi samo razine koje ovdje označite i tekst koji ovdje upišete. Bilješke uz kriterije ostaju privatne i student ih nikad ne vidi.",
+  levelsLegend: "Razine koje student vidi",
+  showLevel: (title: string, level: string) => `${title}: ${level}`,
+  noMarks: "Nijedan kriterij još nema označenu razinu.",
+  textLabel: "Obrazloženje za studenta",
+  textHint: "Ovaj tekst student vidi nakon objave. Privatna bilješka se ne objavljuje.",
+  tooLong: (max: number) => `Obrazloženje može imati najviše ${max} znakova.`,
+  publish: "Objavi",
+  correct: "Objavi ispravak",
+  published: (date: string) => `Objavljeno ${date}`,
+  publishedNoDate: "Objavljeno",
+  correctionNote: "Ispravak se objavljuje kao nova objava; prethodna objava ostaje u povijesti.",
+  confirmTitle: "Što će student vidjeti",
+  confirmLevels: "Razine",
+  confirmText: "Obrazloženje",
+  confirmNoText: "Bez obrazloženja.",
+  confirmNoLevels: "Bez razina.",
+  confirmSend: "Objavi studentu",
+  cancel: "Odustani",
+  working: "Objava je u tijeku.",
+  conflict: "Kriteriji su u međuvremenu izmijenjeni. Ponovno učitajte kriterije prije objave.",
+  invalid: "Provjerite odabrane razine i tekst obrazloženja.",
+  unavailable: "Objava nije potvrđena na poslužitelju. Pokušajte ponovno.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   notFound: "Objava više nije dostupna za ovaj rad.",
 } as const;

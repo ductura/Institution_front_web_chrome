@@ -80,6 +80,7 @@ import {
 import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { CompositionWatch } from "./origin/composition-watch";
 import { OriginReporter } from "./origin/origin-reporter";
 import { appChange } from "./origin/origin-tracker";
 import LogoutDialog from "./LogoutDialog";
@@ -215,6 +216,11 @@ export function useLocalDocumentId(): string {
  */
 export function useLocalSignedOut(): boolean {
   return useLocalDocument().phase === "signed-out";
+}
+
+/** Like `useLocalSignedOut`, but false outside a provider (for panels that may also stand without an open text). */
+export function useLocalSignedOutIfAny(): boolean {
+  return useContext(LocalDocumentContext)?.phase === "signed-out";
 }
 
 /**
@@ -416,6 +422,8 @@ export function LocalDocumentProvider({
   const originsRef = useRef<OriginReporter | null>(null);
   // Only watches the editor's events (3d-1c, I6); one per provider.
   const [observer] = useState(() => new SourceObserver());
+  // WEB-PODRIJETLO-UNOSA: keeps a trusted IME composition open across its tasks, so its completed text is typed.
+  const [composition] = useState(() => new CompositionWatch());
   const editorRef = useRef<Editor | null>(null);
   const readyRef = useRef(false);
   const dirtyRef = useRef(false);
@@ -466,7 +474,7 @@ export function LocalDocumentProvider({
     // DashEllipsis: " - " becomes " – " and "..." becomes "…" (ED-48).
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
-    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension],
+    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension],
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -495,6 +503,25 @@ export function LocalDocumentProvider({
   }, [sheet]);
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
+
+  // Daniel 12. 12.: writing shows no frame around the text. The focus ring stays while the text was only reached by
+  // Tab (keyboard users must see where focus went); the first click or key other than Tab marks the text as being
+  // written in, and the ring goes until focus leaves it (`data-writing`, editor/shell/prototype-look.css).
+  useEffect(() => {
+    if (!editor) return;
+    const dom = editor.view.dom as HTMLElement;
+    const writing = () => { dom.dataset.writing = ""; };
+    const key = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
+    const left = () => { delete dom.dataset.writing; };
+    dom.addEventListener("pointerdown", writing);
+    dom.addEventListener("keydown", key);
+    dom.addEventListener("focusout", left);
+    return () => {
+      dom.removeEventListener("pointerdown", writing);
+      dom.removeEventListener("keydown", key);
+      dom.removeEventListener("focusout", left);
+    };
+  }, [editor]);
 
   // Daniel 7. 12.: at most 20 ms a letter. ProseMirror dispatches a typed letter inside the browser's input event, so every
   // panel that reads the editor on its events would be drawn before the letter. As transitions they are drawn right after it.
@@ -527,11 +554,11 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source, seen.composing);
+      originsRef.current?.note(all, source, composition.composed(seen));
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
-  }, [editor, observer]);
+  }, [editor, observer, composition]);
 
   useEffect(() => {
     const flush = () => flushRef.current();

@@ -21,7 +21,7 @@ import styles from "@/components/teacher/LiveWorkView.module.css";
 
 import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { useNarrow } from "../work/review/CardTable";
-import { ALONG_WIDE, alongText, bandIn, useScreenTick, viewOf } from "./along-text";
+import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
 import { entryWho, revisionLabel, threadTitle } from "./model";
 
@@ -302,7 +302,8 @@ export default function TeacherCommentsPanel({
   // Read again whenever the text moves on screen; the tick only asks for a new render.
   useScreenTick(alongOn);
   const root = alongOn ? shownText : null;
-  const listed = root ? alongText(placed, (id) => bandIn(root, id), viewOf(root)) : placed;
+  const elements = root ? elementsById(root) : null;
+  const listed = root && elements ? alongText(placed, (id) => bandIn(elements, id), viewOf(root)) : placed;
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), COMMENT_TOAST_MS);
@@ -331,7 +332,7 @@ export default function TeacherCommentsPanel({
       <h2 id={titleId}>{t.title}</h2>
       <p className={styles.muted}>{t.note}</p>
       {!readOnly && outcome?.kind === "ok" && (draft ? (
-        <NewComment key={`${documentId}:${draft.nodeId}:${draft.startHint}:${draft.endHint}:${draft.quote}`}
+        <NewComment key={documentId}
           documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
           onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
       ) : <p className={styles.muted}>{t.hint}</p>)}

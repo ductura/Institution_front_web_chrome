@@ -42,7 +42,8 @@ for (const width of [390, 1280]) {
       await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/pregled(\\?|$)`));
       await expect(page.getByText("Ništa ne blokira predaju.")).toBeVisible();
       await expect(page.getByText(/^Potvrđena 4\. 11\. 2026\. u 11:00\./)).toBeVisible();
-      await expect(page.getByText("1 sesija", { exact: true })).toBeVisible();
+      // WEB-PREDAJA-SAZETO: the sessions are one folded part; its closed line says the count.
+      await expect(page.locator("summary").filter({ hasText: /^Sesije/ })).toContainText("1 sesija");
       await axe(page, info, `pregled-${width}-${theme}`);
       await pressOn(page, "Dalje");
       // E-10: the dialog, then the receipt for what was sent.

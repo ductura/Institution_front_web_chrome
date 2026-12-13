@@ -17,6 +17,29 @@
   --ff-manuscript: "Ductura Editor Serif", Georgia, serif;
 }
 
+/* STUD-0 (Daniel 13. 12.): the frame round the paper in the colours of the student package (Ductura_Studentski_Editor,
+   theme.css): canvas, bars, panels, cards, text and gold. Only the editor; the sheet keeps its own tokens (.sheet in
+   globals.css), so the paper stays like Word's and in the faculty's format. Lines (--rule, --rule-2) keep 3:1. */
+:root[data-editor-look]:not([data-theme="light"]) {
+  --ground: #191a1a;
+  --chrome: #222323;
+  --raised: #2c2d2c;
+  --card: #292a29;
+  --hover: #343532;
+  --selected: #3a352c;
+  --well: #262726;
+  --field: #1f201f;
+  --ink: #f6f5f0;
+  --ink-2: #c4c5c0;
+  --ink-3: #a9aaa5;
+  --ink-muted: #a9aaa5;
+  --accent: #e4c185;
+  --accent-hover: #f2d6a2;
+  --accent-ink: #282218;
+  --accent-soft: #33312c;
+  --error: #f1a794;
+}
+
 /* The prototype's controls are 32 px (--target-dense) where the pointer is fine and the panels are
    beside the sheet; touch screens and drawers keep the 44 px targets. */
 @media (pointer: fine) and (min-width: 1051px) {
@@ -59,7 +82,8 @@
   :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 4px !important; }
 }
 @media (pointer: fine) and (min-width: 1051px) {
-  :root[data-editor-look] [data-editor-chrome]:not([class*="top"]) { box-sizing: border-box; block-size: 44px; min-block-size: 0; }
+  /* The outer tools row holds the 44 px row and the find bar under it (STUD-0), so it grows with them. */
+  :root[data-editor-look] [data-editor-chrome]:not([class*="top"], :has(> [data-below-bar])) { box-sizing: border-box; block-size: 44px; min-block-size: 0; }
 }
 
 /* ED-PROTOTIP-USKLADI (3/3): the tools are the prototype's icons (toolbar2.js `IC`, look "i"). The
@@ -340,6 +364,8 @@
 /* The comment gutter (MarksHost) is placed against the text's box, so the box is its containing block. */
 [data-editor-look] .editor-surface { position: relative; }
 [data-editor-look] .editor-surface .ProseMirror { min-height: calc(40vh / var(--editor-scale, 1)); }
+/* Daniel 12. 12.: no frame around the text while writing; the ring stays only for focus that arrived by Tab (LocalDocument). */
+[data-editor-look] .editor-surface .ProseMirror[data-writing]:focus-visible { outline: none; }
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
@@ -661,6 +687,23 @@
   --ground: #e4e1d9;
   --rule: #85827a;
   --rule-2: #8f8b80;
+  /* STUD-0: the package's light frame (theme.css [data-theme=light]); the canvas stays darker for the Word-like page. */
+  --chrome: #faf9f6;
+  --raised: #fffefa;
+  --card: #fffefa;
+  --hover: #ebe9e1;
+  --selected: #eee5d3;
+  --well: #f6f5f0;
+  --field: #f4f3ef;
+  --ink: #22231f;
+  --ink-2: #4c4e47;
+  --ink-3: #63645b;
+  --ink-muted: #63645b;
+  --accent: #805b20;
+  --accent-hover: #765218;
+  --accent-ink: #ffffff;
+  --accent-soft: #efebe3;
+  --error: #94452e;
 }
 :root[data-theme="light"][data-editor-look] .sheet[data-sheet-theme="light"] { --p-template: #7d7a70; }
 /* Pages like Word's (Daniel 7. 12.): one plain band of canvas between sheets and nothing along their sides. The paged sheet

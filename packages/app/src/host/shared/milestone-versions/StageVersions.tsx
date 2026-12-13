@@ -6,16 +6,20 @@
 // them (the versions sent for review) and compares the same way. The view is the same for both (C-4): each version says
 // "Uvezeno iz datoteke" (C-45), its format and its minutes, nothing else (C-6, C-7, C-8). A comparison is read only on a click.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, DiffView, Select, type DiffPart } from "@ductura/ui";
+import { Button, Checkbox, Dialog, DiffView, Select, type DiffPart } from "@ductura/ui";
 
 import { createApi } from "@/client/api";
+import { unchangedParagraphs } from "../../../../../../src/components/editor/diff/messages.hr.ts";
 import { zagrebWall } from "@/lib/i18n/zagreb";
 import { useLocale } from "../../../i18n";
 import {
   compareVersions, confirmVersion, readVersions, shareVersion, uploadVersion, versionsOf,
   type Call, type StageVersion, type VersionComparison, type VersionPreview, type VersionsRead,
 } from "./port";
+import { CloudStageImport } from "./CloudStageImport";
+import { readCloudSource, type CloudSource } from "./cloud-port";
 import type { StageVersionsText } from "./messages.hr";
+import { FileFactsSection } from "./FileFacts";
 
 type Notice = keyof StageVersionsText["notices"];
 type Shared = {
@@ -40,12 +44,29 @@ export function minuteText(iso: string): string {
   return `${w.day}. ${w.month}. ${w.year}. ${pad(w.hour)}:${pad(w.minute)}`;
 }
 
-/** The comparison's blocks as one text with additions and removals marked; no counts. */
-export function comparisonParts(comparison: VersionComparison): DiffPart[] {
-  return comparison.blocks.map((block, index) => ({
-    kind: block.change === "unchanged" ? "same" : block.change,
-    text: (index === 0 ? "" : "\n\n") + block.text,
-  }));
+/**
+ * The comparison's blocks as one text with additions and removals marked; no counts of changes.
+ * With `onlyChanged` each run of unchanged blocks is replaced by one "N nepromijenjenih odlomaka" line;
+ * removed and added blocks stay as they are, so a deletion and a replacement are still told apart.
+ */
+export function comparisonParts(comparison: VersionComparison, onlyChanged = false): DiffPart[] {
+  if (!onlyChanged) {
+    return comparison.blocks.map((block, index) => ({
+      kind: block.change === "unchanged" ? "same" : block.change,
+      text: (index === 0 ? "" : "\n\n") + block.text,
+    }));
+  }
+  const parts: DiffPart[] = [];
+  const add = (kind: DiffPart["kind"], text: string) => parts.push({ kind, text: (parts.length === 0 ? "" : "\n\n") + text });
+  let hidden = 0;
+  const flush = () => { if (hidden > 0) add("same", unchangedParagraphs(hidden)); hidden = 0; };
+  for (const block of comparison.blocks) {
+    if (block.change === "unchanged") { hidden += 1; continue; }
+    flush();
+    add(block.change, block.text);
+  }
+  flush();
+  return parts;
 }
 
 /** `student` shows the upload and send buttons; the teacher's view leaves them out. */
@@ -130,6 +151,7 @@ function Compare({ shared, versions, Heading }: { shared: Shared; versions: read
   const [from, setFrom] = useState(versions[1]?.versionId ?? "");
   const [to, setTo] = useState(versions[0]?.versionId ?? "");
   const [busy, setBusy] = useState(false);
+  const [onlyChanged, setOnlyChanged] = useState(false);
   const [result, setResult] = useState<{ kind: "ready"; comparison: VersionComparison } | { kind: "message"; text: string } | null>(null);
   const options = versions.map((v) => ({ value: v.versionId, label: t.versionOption(FORMAT[v.fileFormat], minuteText(v.confirmedMinute)) }));
 
@@ -151,9 +173,40 @@ function Compare({ shared, versions, Heading }: { shared: Shared; versions: read
       <Select label={t.compareTo} options={options} value={to} onChange={(e) => { setTo(e.target.value); setResult(null); }} />
       <Button tone="quiet" busy={busy} onClick={() => void run()}>{busy ? t.comparing : t.compare}</Button>
       {result?.kind === "message" ? <p role="status">{result.text}</p> : null}
-      {result?.kind === "ready" ? <DiffView parts={comparisonParts(result.comparison)} /> : null}
+      {result?.kind === "ready" ? (
+        <>
+          <Checkbox label={t.onlyChanged} checked={onlyChanged} onChange={(e) => setOnlyChanged(e.currentTarget.checked)} />
+          <DiffView parts={comparisonParts(result.comparison, onlyChanged)} />
+        </>
+      ) : null}
     </div>
   );
+}
+
+/** Where each kept version came from (C-45): a provider's name and time, or nothing for a version from a file. */
+function useSources(shared: Shared | null, versions: readonly StageVersion[]) {
+  const [sources, setSources] = useState<Readonly<Record<string, CloudSource | "file" | "unknown">>>({});
+  const key = versions.map((v) => v.versionId).join();
+  useEffect(() => {
+    if (shared === null) return;
+    let active = true;
+    for (const v of versions) {
+      void readCloudSource(shared.call, shared.documentId, v.versionId).then((source) => {
+        if (active) setSources((now) => ({ ...now, [v.versionId]: source }));
+      });
+    }
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, shared?.call, shared?.documentId]);
+  return sources;
+}
+
+/** The origin of a kept version; while it is not known (loading or failed) no origin is claimed. */
+function SourceLine({ source, format }: { source: CloudSource | "file" | "unknown" | undefined; format: string }) {
+  const t = useLocale().app.stageVersions;
+  if (source === undefined || source === "unknown") return <p>{source === undefined ? t.cloud.sourceLoading : t.cloud.sourceUnknown}</p>;
+  if (source === "file") return <p><strong>{t.imported}</strong>, {format}</p>;
+  return <p><strong>{t.cloud.sourceLabel(t.cloud.provider[source.provider], minuteText(source.providerSavedAt))}</strong></p>;
 }
 
 /** One stage's versions; renders nothing outside a `WorkVersions`. */
@@ -166,6 +219,8 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
   const t = useLocale().app.stageVersions;
   const [notice, setNotice] = useState<Notice | null>(null);
   const [sharing, setSharing] = useState<string | null>(null);
+  const versions = shared !== null && shared.read?.kind === "ready" ? versionsOf(shared.read.versions, milestoneId) : [];
+  const sources = useSources(shared, versions);
   if (shared === null) return null;
   const { read, student } = shared;
 
@@ -179,7 +234,6 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
     shared.reload();
   };
 
-  const versions = read?.kind === "ready" ? versionsOf(read.versions, milestoneId) : [];
   return (
     <section aria-label={`${t.title}: ${stage}`} data-testid={`stage-versions-${milestoneId}`}>
       <Heading>{t.title}</Heading>
@@ -196,9 +250,10 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
         <ul>
           {versions.map((version) => (
             <li key={version.versionId}>
-              <p><strong>{t.imported}</strong>, {FORMAT[version.fileFormat]}</p>
+              <SourceLine source={sources[version.versionId]} format={FORMAT[version.fileFormat]} />
               <p>{t.confirmedAt(minuteText(version.confirmedMinute))}</p>
               <p>{version.sharedMinute !== null ? t.sharedAt(minuteText(version.sharedMinute)) : t.notShared}</p>
+              <FileFactsSection call={shared.call} documentId={shared.documentId} versionId={version.versionId} onSessionEnd={shared.sessionEnded} />
               {student && version.sharedMinute === null ? (
                 <>
                   <p>{t.shareNote}</p>
@@ -213,6 +268,10 @@ export function StageVersions({ milestoneId, stage, level = 5 }: { milestoneId: 
         </ul>
       ) : null}
       {student && read?.kind === "ready" ? <Upload shared={shared} milestoneId={milestoneId} stage={stage} onNotice={setNotice} /> : null}
+      {student && read?.kind !== "signedOut" && read?.kind !== "unavailable" ? (
+        <CloudStageImport documentId={shared.documentId} milestoneId={milestoneId} stage={stage} call={shared.call}
+          onSessionEnd={shared.sessionEnded} onConfirmed={shared.reload} />
+      ) : null}
       {notice !== null ? <p role={notice === "confirmed" || notice === "shared" ? "status" : "alert"}>{t.notices[notice]}</p> : null}
       {versions.length > 1 ? <Compare key={versions.map((v) => v.versionId).join()} shared={shared} versions={versions} Heading={Heading} /> : null}
     </section>

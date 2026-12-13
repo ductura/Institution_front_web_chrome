@@ -39,20 +39,21 @@ export function inWeek(row: Pick<TaskRow, "kind" | "dueAt">, now: number): boole
 }
 
 /** DIZ-ROK-PROSAO: "Rok prošao": not submitted and the deadline has passed. A deadline that does not parse has not. */
-export function isLate(row: Pick<TaskRow, "kind" | "dueAt">, now: number): boolean {
-  if (row.kind === "predano") return false;
+export function isLate(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, now: number): boolean {
+  // DIZ-ZADACI-STATUS: a work whose state is not known may well be submitted, so it is not called late.
+  if (row.kind === "predano" || row.unknown === true) return false;
   const due = Date.parse(row.dueAt);
   return !Number.isNaN(due) && due < now;
 }
 
-export function matchesFilter(row: Pick<TaskRow, "kind" | "dueAt">, filter: DeskFilter, now: number): boolean {
+export function matchesFilter(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, filter: DeskFilter, now: number): boolean {
   if (filter === "week") return inWeek(row, now);
   if (filter === "late") return isLate(row, now);
   if (filter === "submitted") return row.kind === "predano";
   return true;
 }
 
-export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt">[], now: number): Record<DeskFilter, number> {
+export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unknown">[], now: number): Record<DeskFilter, number> {
   return {
     all: rows.length,
     week: rows.filter((row) => inWeek(row, now)).length,
@@ -69,11 +70,12 @@ export type Urgency = "late" | "near" | "week";
 
 const NEAR_MS = 2 * 86_400_000;
 
-export function urgency(row: Pick<TaskRow, "kind" | "dueAt">, now: number): Urgency | null {
+export function urgency(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, now: number): Urgency | null {
   if (row.kind === "predano") return null;
   const due = Date.parse(row.dueAt);
   if (Number.isNaN(due)) return null;
-  if (due < now) return "late";
+  // DIZ-ZADACI-STATUS: a passed deadline of a work whose state is not known is not coloured as late.
+  if (due < now) return row.unknown === true ? null : "late";
   if (due <= now + NEAR_MS) return "near";
   return due <= now + WEEK_MS ? "week" : null;
 }

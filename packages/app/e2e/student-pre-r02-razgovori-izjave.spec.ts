@@ -79,7 +79,7 @@ for (const width of [390, 1280]) {
       await student(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
-      await expect(main(page).getByText("Razgovori uz izjavu", { exact: true }).first()).toBeVisible();
+      await expect(main(page).getByText("Razgovori", { exact: true }).first()).toBeVisible();
       await expect(main(page).getByText("Razgovora: 2, priloženo: 0. Nastavnik vidi samo priložene razgovore.", { exact: true })).toBeVisible();
       await axe(page, info, `pre-r02-pregled-${width}-${theme}`);
     });

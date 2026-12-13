@@ -65,7 +65,8 @@ test("the student starts the work, refreshes, and the work is there; the row the
 
   // INT-31: a started work no longer offers "Započni rad"; its row opens the same work without a new start.
   await page.goto("/aplikacija/student/moji-zadaci");
-  await page.getByRole("link", { name: "Otvori rad" }).first().click();
+  // DIZ-ZADACI-SREDINA: a started work's row says "Nastavi".
+  await page.getByRole("link", { name: /^Nastavi: / }).first().click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await expect(startButton(page)).toHaveCount(0);
   expect(seen).toEqual({ starts: 1, made: 1 });

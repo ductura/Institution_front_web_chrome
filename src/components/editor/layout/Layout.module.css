@@ -25,6 +25,42 @@
 }
 /* The glass sheen stays under the shadow. */
 @keyframes barLift { from { box-shadow: var(--glass-sheen); } to { box-shadow: var(--glass-sheen), 0 6px 14px -10px rgb(0 0 0 / .45); } }
+/* ED-TRAKA-GORE: one top bar, always one row. With the tools in it, .top takes the bar's height, and the tools have no
+   glass, border or row of their own. */
+.top:has([data-one-bar]) { height: auto; min-height: 48px; }
+.top:has([data-one-bar]) > header { flex: 1; min-width: 0; align-self: stretch; }
+.top .tools[data-in-bar] { flex: 1; min-height: 44px; padding: 0; background: none; border: 0; box-shadow: none; animation: none; z-index: auto; isolation: auto; }
+.top.top:has([data-one-bar]) > button[data-side-toggle] { inset-block-start: 24px; }
+/* The row under the merged bar (below-bar.tsx): no height or glass of its own; what opens there (the find row, the
+   table's cell bar) brings its own, and the notices hang under it, as they hung under the tools row. */
+.tools:has(> [data-below-bar]) { display: block; min-height: 0; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
+.tools > [data-below-bar] > :is([data-find-replace], [data-table-bar], [data-table-bar-off]) { padding-inline: 10px; background: var(--chrome); border-bottom: 1px solid var(--rule-2); }
+/* STUD-0 (Daniel 13. 12., the student package's frame): the top bar is 68 px, the student's tools are their own row
+   above the sheet and the status bar sits under it, both in the middle column; the rail and the panel run from the
+   bar down to the bottom. Every editor with a tools row (Daniel 13. 12.: "na sve"); the DOM and the tab order stay
+   as they were: .body is `display: contents`, so the rail, the stage and the panel are placed on the frame's grid. */
+.app.framed {
+  display: grid;
+  grid-template:
+    "top top top" auto
+    "note note note" auto
+    "rail tools panel" auto
+    "rail stage panel" minmax(0, 1fr)
+    "rail status panel" auto / auto minmax(0, 1fr) auto;
+}
+/* What the frame adds besides its regions (drawers, notices, the focus controls) shares the stage's cell, not a row. */
+.app.framed > * { grid-area: stage; }
+/* A closed drawer leaves its empty wrapper; stretched over the sheet it would take the clicks and the wheel. */
+.app.framed > :empty { display: none; }
+.app.framed > .top { grid-area: top; min-height: 68px; }
+.app.framed > .headerNote { grid-area: note; }
+.app.framed > .tools { grid-area: tools; min-width: 0; }
+.app.framed > .body { display: contents; }
+.app.framed > .body > .rail { grid-area: rail; }
+.app.framed > .body > .stage { grid-area: stage; min-width: 0; min-height: 0; }
+.app.framed > .body > .panel { grid-area: panel; }
+.app.framed > .status { grid-area: status; }
+.app.framed > .top.top > button[data-side-toggle] { inset-block-start: 34px; }
 .tools [data-word-export-status] {
   position: absolute;
   inset-block-start: 100%;
@@ -130,4 +166,12 @@
   .top > header { padding-inline: 6px; }
   .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 54px; }
   .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 54px; }
+}
+
+/* The narrowest phones (320 px): the side buttons stand at the edge so the one bar between them keeps its row. */
+@media (max-width: 359px) {
+  .top > :is(button[data-shell-icon="rail"], .onlyNarrow) { inset-inline-start: 2px; }
+  .top > :is(.onlyMid, button:last-of-type:not([data-shell-icon])) { inset-inline-end: 2px; }
+  .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 48px; }
+  .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 48px; }
 }

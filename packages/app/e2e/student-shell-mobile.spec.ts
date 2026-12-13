@@ -39,11 +39,14 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(page.getByRole("link", { name: "Kako Ductura radi" })).toBeHidden();
   const bar = await page.locator("aside").boundingBox();
   expect(bar?.height).toBeLessThanOrEqual(57);
-  const row = page.getByRole("listitem").filter({ hasText: "Izmišljeni seminar" });
+  // DIZ-ZADACI-SREDINA: the only open task leads as "Sljedeći rok", a region named by its title, with the same one link.
+  const row = page.getByRole("region", { name: "Izmišljeni seminar" });
   await expect(row.getByRole("link")).toHaveCount(1);
-  // Besides the one link a row has only its instructions toggle and the pin (Daniel 4. 12.).
-  await expect(row.getByRole("button")).toHaveCount(2);
-  await expect(row.getByRole("button", { name: /^Upute zadatka/ })).toHaveCount(1);
+  // Besides the one link a row has only its instructions toggle and the pin (Daniel 4. 12.);
+  // the lead card adds the plan line of FUN-MOJ-PLAN (Daniel 13. 12.), with no steps yet "Dodaj korake u plan".
+  await expect(row.getByRole("button")).toHaveCount(3);
+  await expect(row.getByRole("button", { name: /^Upute i plan zadatka/ })).toHaveCount(1);
+  await expect(row.getByRole("button", { name: "Dodaj korake u plan: Izmišljeni seminar" })).toHaveCount(1);
   await menu.click();
   // Inside the open drawer the person sits at the foot and opens the account menu with Odjava.
   await openAccountMenu(page);
