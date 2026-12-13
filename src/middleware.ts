@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
+  ADDIN_PANE_FRAME_ANCESTORS,
+  isAddinPanePath,
   issuerOriginOf,
   newNonce,
   pageContentSecurityPolicy,
@@ -24,6 +26,8 @@ export function middleware(request: NextRequest) {
     nonce: newNonce(),
     development: process.env.NODE_ENV === "development",
     issuerOrigin: issuerOriginOf(process.env.OIDC_ISSUER),
+    // PROC-DODATAK-WORD: only the Word add-in pane may be framed, and only by Office for the web.
+    ...(isAddinPanePath(request.nextUrl.pathname) ? { frameAncestors: ADDIN_PANE_FRAME_ANCESTORS } : {}),
   });
   const headers = new Headers(request.headers);
   headers.set("content-security-policy", policy);

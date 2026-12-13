@@ -3,7 +3,11 @@
 import { BarChart, binned, Button, Card, Gauge, PageFrame, SegmentedControl, StatTile, StatusMark, TimeChart } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
+import { appHref } from "@/components/index";
 import { useHost } from "../../context";
+import { INFRASTRUCTURE_PERMISSION_ACCOUNTS } from "../../../routes";
+import { infrastructurePermissionMessages } from "../infrastructure-permission/messages.hr";
+import { INFRASTRUCTURE_PERMISSION } from "../paths";
 import pageStyles from "../operator-page.module.css";
 import { infrastructureMessages as t } from "./messages.hr";
 import { readInfrastructure, type InfrastructureMetrics, type InfrastructureRange, type InfrastructureState } from "./read";
@@ -102,7 +106,8 @@ function Board({ data }: { data: InfrastructureMetrics }) {
  * the six connections. Every chart has its numbers as a table beside it; nothing here names a machine.
  */
 export function Infrastructure() {
-  const { role } = useHost();
+  const { role, base, accounts = [] } = useHost();
+  const canGrant = INFRASTRUCTURE_PERMISSION_ACCOUNTS.some((kind) => accounts.includes(kind));
   const [range, setRange] = useState<InfrastructureRange>("15m");
   const [view, setView] = useState<InfrastructureState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -142,6 +147,9 @@ export function Infrastructure() {
           </>
         )}
         {view.kind === "ready" && !hostReports(view.data.host) && <Card title={t.cpu} level={2} empty={t.noHost} />}
+        {/* OPER-INFRA-DODJELA: the operator grants the permission; the link follows the account kinds the page admits,
+            not the shell role (an operator who also teaches has role "teacher"). */}
+        {canGrant && <p><a href={appHref(base, INFRASTRUCTURE_PERMISSION)} data-e2="infra-permission-link">{infrastructurePermissionMessages.infrastructureLink}</a></p>}
       </PageFrame>
       {view.kind === "ready" && <Board data={view.data} />}
     </section>

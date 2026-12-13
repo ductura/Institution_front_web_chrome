@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readReports, setReportStatus, type ReportsData } from "./read";
+import { escalateReport, readReports, setReportStatus, type ReportsData } from "./read";
 import { reportRows } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
@@ -47,5 +47,27 @@ describe("prijave problema (NF-7 OA-7)", () => {
     await expect(setReportStatus("PR-00000000A1", "resolved", answer(404))).resolves.toEqual({ kind: "gone" });
     await expect(setReportStatus("PR-00000000A1", "resolved", answer(503))).resolves.toEqual({ kind: "unavailable" });
     await expect(setReportStatus("PR-00000000A1", "resolved", { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("eskalacija prijave u incident", () => {
+  it("otvara incident s oznakom i vrstom, bez opisa studenta", async () => {
+    const seen: { url: string; body: Record<string, unknown> }[] = [];
+    const fetchImpl = async (url: URL | RequestInfo, init?: RequestInit) => {
+      seen.push({ url: new URL(String(url)).pathname, body: JSON.parse(String(init?.body)) });
+      return Response.json({ incidentId: "0b0d7a52-1111-4222-8333-444455556666", institutionId: null, alarmId: null, state: "investigating", publicMessage: null, openedAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-12-01T09:00:00.000Z", resolvedAt: null });
+    };
+    await expect(escalateReport("PR-00000000A1", "Tehnički problem", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "opened", incidentId: "0b0d7a52-1111-4222-8333-444455556666" });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.url).toBe("/api/v1/ops/incidents");
+    expect(seen[0]!.body).toMatchObject({ state: "investigating", publicMessage: null, institutionId: null, alarmId: null });
+    expect(String(seen[0]!.body.note)).toContain("PR-00000000A1");
+    expect(JSON.stringify(seen[0]!.body)).not.toContain("Izmišljen opis");
+  });
+
+  it("401 i 403 su 'nema ovlasti', ostalo i prekid veze 'nedostupno'", async () => {
+    for (const status of [401, 403]) await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => Response.json({}, { status }) })).resolves.toEqual({ kind: "denied" });
+    await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => Response.json({}, { status: 500 }) })).resolves.toEqual({ kind: "unavailable" });
+    await expect(escalateReport("PR-00000000A1", "x", { baseUrl, fetchImpl: async () => { throw new Error("offline"); } })).resolves.toEqual({ kind: "unavailable" });
   });
 });
