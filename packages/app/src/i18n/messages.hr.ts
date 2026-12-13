@@ -97,6 +97,7 @@ export const pageLabelsHr = {
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
   courseOpenings: "Otvoreni kolegiji",
+  newYear: "Nova akademska godina",
   usageMetrics: "Korištenje sustava",
   profileCoverage: "Pokrivenost profila Lekte",
   mentorWorkload: "Opterećenje mentora",
