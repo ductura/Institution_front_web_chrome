@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Card, RouteLoading } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
-import { useLocalWordsIfAny } from "@/components/editor/LocalDocument";
+import { useLocalSignedOutIfAny, useLocalWordsIfAny } from "@/components/editor/LocalDocument";
 
 import { LoadAlert } from "../../states/States";
 import { dayHr, paceView } from "./model";
@@ -18,6 +18,8 @@ const PACE_RETRY = "ductura:writing-pace-retry";
 /** The read of one assignment's pace; `null` while it loads. Signs in again when the session is gone. */
 export function usePaceRead(assignmentId: string, here: string): { read: PaceRead | null; retry: () => void } {
   const [read, setRead] = useState<PaceRead | null>(null);
+  // D-118: once the session ended, here or in another tab, the fetched writing history is dropped and no read is kept.
+  const sessionEnded = useLocalSignedOutIfAny();
   const [attempt, setAttempt] = useState(0);
   // A retry in one view reads again in every view of the same assignment (the card and the footer line).
   useEffect(() => {
@@ -28,14 +30,15 @@ export function usePaceRead(assignmentId: string, here: string): { read: PaceRea
   useEffect(() => {
     let live = true;
     setRead(null);
+    if (sessionEnded) return () => { live = false; };
     void readPace(createApi(), assignmentId).then((r) => {
       if (!live) return;
       if (r.kind === "signedOut") return goToSignIn(here);
       setRead(r);
     });
     return () => { live = false; };
-  }, [assignmentId, here, attempt]);
-  return { read, retry: () => document.dispatchEvent(new CustomEvent(PACE_RETRY, { detail: assignmentId })) };
+  }, [assignmentId, here, attempt, sessionEnded]);
+  return { read: sessionEnded ? null : read, retry: () => document.dispatchEvent(new CustomEvent(PACE_RETRY, { detail: assignmentId })) };
 }
 
 /** The card over a finished read (`null` while it loads). */
@@ -73,7 +76,9 @@ export function WritingPaceView({ read, retry, liveWords }: { read: PaceRead | n
 /** The card of one assignment. */
 export function WritingPaceCard({ assignmentId, here }: { assignmentId: string; here: string }) {
   const { read, retry } = usePaceRead(assignmentId, here);
+  const sessionEnded = useLocalSignedOutIfAny();
   // The editor's own (schema-aware) count, the same source as the footer line; null outside an open text.
   const liveWords = useLocalWordsIfAny();
+  if (sessionEnded) return null; // the session ended: no writing activity stays on the screen
   return <WritingPaceView read={read} retry={retry} liveWords={liveWords} />;
 }

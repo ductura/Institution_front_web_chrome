@@ -11,7 +11,8 @@ const api = vi.hoisted(() => vi.fn());
 const liveWords = vi.hoisted(() => vi.fn<() => number | null>(() => null));
 vi.mock("@/client/api", () => ({ createApi: () => api, goToSignIn: signIn }));
 // The editor's own (schema-aware) word count, the status bar's; the footer line must read exactly this.
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalWordsIfAny: () => liveWords() }));
+const signedOut = vi.hoisted(() => vi.fn<() => boolean>(() => false));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalWordsIfAny: () => liveWords(), useLocalSignedOutIfAny: () => signedOut() }));
 const { WritingPaceCard } = await import("./WritingPaceCard");
 const { WritingPaceLine } = await import("./WritingPaceLine");
 
@@ -25,7 +26,7 @@ const BODY = {
 
 let host: HTMLElement;
 let root: Root;
-beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); signIn.mockReset(); liveWords.mockReset(); liveWords.mockReturnValue(null); });
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); api.mockReset(); signIn.mockReset(); liveWords.mockReset(); liveWords.mockReturnValue(null); signedOut.mockReset(); signedOut.mockReturnValue(false); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
 const mount = async () => { await act(async () => { root.render(h(WritingPaceCard, { assignmentId: A, here: "/student/radni-prostor/x" })); }); };
 
@@ -46,6 +47,17 @@ describe("WritingPaceCard", () => {
     await mount();
     expect(host.querySelector("[data-testid=pace-now]")?.textContent).toBe(t.wordsNow(640));
     expect(host.querySelector("[data-testid=pace-now]")?.textContent).not.toContain("300");
+  });
+  it("hides the writing history when the editor session ends, and keeps no read", async () => {
+    api.mockResolvedValue({ ok: true, status: 200, body: BODY });
+    await mount();
+    expect(host.querySelector("[data-testid=pace-history]")).not.toBeNull();
+    signedOut.mockReturnValue(true);
+    await mount();
+    expect(host.querySelector("[data-testid=pace-history]")).toBeNull();
+    expect(host.textContent).toBe("");
+    await mount(); // no pending read can bring it back
+    expect(host.querySelector("[data-testid=pace-history]")).toBeNull();
   });
   it("after the deadline it says how many words are missing", async () => {
     api.mockResolvedValue({ ok: true, status: 200, body: { ...BODY, pace: { status: "deadline_passed", remainingWords: 700 } } });
