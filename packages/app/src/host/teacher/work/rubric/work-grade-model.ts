@@ -53,7 +53,7 @@ export const buildPut = (form: FormState, current: GradeEntry | null): Built => 
   const pointsChanged = current !== null && current.points !== null && !samePoints(current.points, pts.points);
   if (gradeChanged && reason === "") return { ok: false, error: "reasonNeeded" };
   if (pointsChanged && reason === "") return { ok: false, error: "pointsReasonNeeded" };
-  const points = current === null && pts.points === null ? undefined : pts.points;
+  const points = pts.points === null && (current === null || current.points === null) ? undefined : pts.points;
   return { ok: true, body: { grade: form.grade, reason: reason === "" ? null : reason, publish: form.publish, ...(points === undefined ? {} : { points }) } };
 };
 

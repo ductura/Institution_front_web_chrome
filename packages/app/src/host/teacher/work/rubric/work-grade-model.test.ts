@@ -15,7 +15,7 @@ describe("work grade model", () => {
   });
   it("a changed grade needs a reason; the same grade does not", () => {
     expect(buildPut(form(), entry())).toEqual({ ok: false, error: "reasonNeeded" });
-    expect(buildPut(form({ reason: "  Dorada.  " }), entry())).toEqual({ ok: true, body: { grade: "4", reason: "Dorada.", publish: false, points: null } });
+    expect(buildPut(form({ reason: "  Dorada.  " }), entry())).toEqual({ ok: true, body: { grade: "4", reason: "Dorada.", publish: false } });
     expect(buildPut(form({ grade: "3", publish: true }), entry()).ok).toBe(true);
   });
   it("changed or removed points need a reason", () => {
