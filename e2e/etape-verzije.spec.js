@@ -148,7 +148,8 @@ if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WE
       await expect(page.getByRole('button', { name: /^Učitaj verziju/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Pošalji na pregled/ })).toHaveCount(0);
       await expect(page.getByRole('region', { name: 'Verzije iz datoteke: Literatura' })).toContainText('Za ovu etapu nema verzija poslanih na pregled.');
-      expect(await page.evaluate(() => window.__calls)).toEqual(['work.milestone-versions.get']);
+      // The list and the source of each version (C-45); the teacher writes nothing.
+      expect(await page.evaluate(() => [...new Set(window.__calls)])).toEqual(['work.milestone-versions.get', 'work.milestone-versions.cloud-source.get']);
       await axe(page);
       await nacrt.getByRole('button', { name: 'Usporedi', exact: true }).click();
       await expect(nacrt.locator('ins')).toContainText('Novi odlomak o vlazi i temperaturi.');

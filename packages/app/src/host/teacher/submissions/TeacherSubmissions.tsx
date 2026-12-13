@@ -20,6 +20,10 @@ import V4Blocks from "./v4-view/V4Blocks";
 import { EMPTY, pruneTo, toggle, type Selection, type Subject } from "./skupno/model";
 import type { SkupnoPort } from "./skupno/port";
 import SkupnoBar, { SelectOne } from "./skupno/SkupnoBar";
+import ObjavaBar from "./objava/ObjavaBar";
+import { objavaMessages } from "./objava/messages.hr";
+import { stateOf } from "./objava/model";
+import type { ObjavaPort } from "./objava/port";
 
 /**
  * The submissions of one assignment in its detail (WEB-1502; M7.2): student, revision, time and the
@@ -34,11 +38,13 @@ import SkupnoBar, { SelectOne } from "./skupno/SkupnoBar";
  * and "Objavi komentare" over the selection, after a dialog and with the outcome per student.
  */
 export default function TeacherSubmissions(
-  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno }:
+  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava }:
   {
     port: TeacherSubmissionsPort; assignmentId: string; names?: Readonly<Record<string, string>>;
     history?: HistoryCall; workHref?: (documentId: string) => string; onSignedOut?: () => void;
     skupno?: SkupnoPort;
+    /** NF-N-OBRAZ-WEB: the publication state of each work and "Objavi pripremljeno" over the selection. */
+    objava?: ObjavaPort;
   },
 ) {
   const [list, setList] = useState<ListState>(null);
@@ -58,6 +64,9 @@ export default function TeacherSubmissions(
     key: row.studentId, studentId: row.studentId, name: nameOf(row),
     documentId: read.rows.find((r) => r.studentId === row.studentId && r.documentId !== null)?.documentId ?? null,
   } satisfies Subject])).values()] : [];
+  // Dates the server confirmed on this page (there is no read route for the state of a publication yet).
+  const [published, setPublished] = useState<{ assignmentId: string; dates: ReadonlyMap<string, string> }>({ assignmentId, dates: new Map() });
+  const dates = published.assignmentId === assignmentId ? published.dates : new Map<string, string>();
   const choose = (keys: Selection) => setSelected({ assignmentId, keys: pruneTo(keys, subjects) });
 
   useEffect(() => {
@@ -91,9 +100,12 @@ export default function TeacherSubmissions(
           : (
             <>
             {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} />}
+            {objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
+              onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
             <TaskCardList label={text.caption}>
               {read.rows.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
+                  state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId)}
                   select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
@@ -120,8 +132,8 @@ export default function TeacherSubmissions(
  * the server's "after the deadline" tag on the line under it, opening the version as its one action, and the
  * student's history beside it when the screen has it.
  */
-function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select }: {
-  row: SubmittedRow; student: string; opening: boolean; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
+function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select, state }: {
+  row: SubmittedRow; student: string; opening: boolean; state?: string; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
 }) {
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
@@ -131,6 +143,7 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
         <span>{`${text.revision} ${row.revision}`}</span>
         <span>{`${text.time}: ${submittedAt(row)}`}</span>
         {late === null ? null : <span data-tone="late">{late}</span>}
+        {state === undefined ? null : <span data-testid="objava-state">{`${objavaMessages.stateLabel}: ${state}`}</span>}
         {canOpen(row) ? null : <span>{text.pending}</span>}
       </>}
       action={workHref === undefined && !canOpen(row) ? undefined : (
