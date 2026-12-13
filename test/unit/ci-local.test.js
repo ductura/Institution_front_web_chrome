@@ -40,11 +40,13 @@ test('ci:local: every check step of a needed job is in the plan; only runner set
   const jobs = plan(wf, decide(wf, ['any'], { event: 'workflow_dispatch' }));
   const ui = jobs.find((j) => j.id === 'ui');
   const names = ui.runs.flatMap((r) => r.steps.filter((s) => s.kind === 'check').map((s) => `${r.name} > ${s.name}`));
-  for (const want of ['ui (checks) > Typecheck', 'ui (unit 1/2) > Unit tests, leg 1 of 2', 'ui (unit 2/2) > Unit tests, leg 2 of 2', 'ui (behaviour 3/3) > Behaviour tests', 'ui (axe) > Axe tests of the catalogue (dark shell)', 'ui (axe) > Axe tests of the catalogue (light shell)']) {
+  for (const want of ['ui (checks) > Typecheck', 'ui (unit 1/3) > Unit tests, leg 1 of 3', 'ui (unit 2/3) > Unit tests, leg 2 of 3', 'ui (unit 3/3) > Unit tests, leg 3 of 3', 'ui (behaviour 3/3) > Behaviour tests', 'ui (axe) > Axe tests of the catalogue (dark shell)', 'ui (axe) > Axe tests of the catalogue (light shell)']) {
     assert.ok(names.some((n) => n.startsWith(want)), want);
   }
   // CI-WEB-UNIT-NOGE: each unit leg is its own job and runs only its own leg.
-  assert.ok(!names.some((n) => n.startsWith('ui (unit 1/2) > Unit tests, leg 2') || n.startsWith('ui (unit 2/2) > Unit tests, leg 1')), 'each unit job runs one leg');
+  const legs = names.map((n) => /^ui \(unit (\d)\/3\) > Unit tests, leg (\d) of 3/.exec(n)).filter(Boolean);
+  assert.equal(legs.length, 3, 'one unit step per unit job');
+  assert.ok(legs.every((m) => m[1] === m[2]), 'each unit job runs one leg');
   const setup = jobs.flatMap((j) => j.runs.flatMap((r) => r.steps.filter((s) => s.kind === 'setup').map((s) => s.name)));
   assert.ok(setup.length > 0);
   for (const s of setup) assert.doesNotMatch(s, /\btests?\b|typecheck|lint|axe|\bbuild\b|provjer/i, `${s} is a check, not setup`);

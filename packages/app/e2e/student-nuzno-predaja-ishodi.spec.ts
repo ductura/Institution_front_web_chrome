@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 
 import { axe, setTheme } from "./a11y/check";
+import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -109,12 +110,20 @@ for (const width of [390, 1280]) {
       await student(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
+      // WEB-PREDAJA-SAZETO: the places are one card; its list opens under it.
+      await openWorkFolds(page, ["Mjesta za izvor"]);
       await expect(page.getByRole("link", { name: "Odlomak 1 ([izvor])" })).toBeVisible();
       await expect(page.getByRole("link", { name: "2. Izmišljena analiza, odlomak 1 ([?])" })).toBeVisible();
       // WEB-V17-FORMAT-CHECK: the form check is real now; the invented text is below the invented 100-word minimum.
+      // WEB-PREDAJA-SAZETO: the form check is one card; its list opens under it.
+      await openWorkFolds(page, ["Pravila oblika"]);
       await expect(page.getByText(/Broj riječi: odstupa\. \d+ riječi, najmanje 100\./)).toBeVisible();
       await expect(page.getByText("Savjetodavno: provjera oblika ne zaustavlja predaju.")).toBeVisible();
+      // WEB-PREDAJA-SAZETO: the pastes are one line with their count; the list and its note open under it.
+      await expect(page.locator("summary").filter({ hasText: "Lijepljenje" })).toContainText(/Iznad praga: \d+|Nema lijepljenja iznad praga\./);
+      await openWorkFolds(page, ["Lijepljenje"]);
       await expect(page.getByText(/Možete dodati oznaku podrijetla\. Nije obavezno\./)).toBeVisible();
+      await openAllFolds(page);
       await axe(page, info, `pregled-popisi-${width}-${theme}`);
       const next = page.getByRole("button", { name: "Dalje", exact: true });
       await expect(next).not.toHaveAttribute("aria-disabled", "true");

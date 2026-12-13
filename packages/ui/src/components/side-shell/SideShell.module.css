@@ -1128,11 +1128,24 @@ button.brand {
   height: 22px;
 }
 
-/* The theme's value on the right of its row ("tamna"). */
-.izbValue {
-  margin-left: auto;
-  color: var(--ink-2);
-  font-size: var(--fs-2xs);
+/* TEMA-1: the "Okvir" row of the account menu, its name on the left and Grafit or Svijetli on the right. */
+.izbTheme {
+  display: flex;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--target);
+  padding: var(--space-1h) var(--space-2h);
+}
+
+/* TEMA-1: the drawer's row keeps the place of the old theme button, without its border or hover. */
+.side .foot > .footButton.footTheme.footTheme,
+.side .foot > .footButton.footTheme.footTheme:hover {
+  justify-content: space-between;
+  gap: var(--space-2h);
+  padding: 0 var(--space-2h);
+  border: 0;
+  background: transparent;
 }
 
 /* "Odjava" at the foot of the panel, under a thin line, in coral. */

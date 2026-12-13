@@ -47,7 +47,8 @@ test("one deadline tag for the same rows on /aplikacija/student/moji-zadaci (PAR
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { status: 200, json: COURSES });
   await page.goto("/aplikacija/student/moji-zadaci");
-  const today = page.getByRole("listitem").filter({ hasText: "Esej o izmišljenom gradu" }).last();
+  // DIZ-ZADACI-SREDINA: today's task is the nearest deadline ahead, so it leads as "Sljedeći rok", a region named by its title.
+  const today = page.getByRole("region", { name: "Esej o izmišljenom gradu" });
   const tomorrow = page.getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" }).last();
   await expect(today.getByText("Rok je danas", { exact: true })).toBeVisible();
   await expect(tomorrow.getByText("Rok za 1 dan", { exact: true })).toBeVisible();

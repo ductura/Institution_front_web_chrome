@@ -29,6 +29,7 @@ export const stageVersionsHr = {
   compareTo: "Druga verzija",
   compare: "Usporedi",
   comparing: "Usporedba…",
+  onlyChanged: "Samo promijenjeno",
   compareSame: "Odaberite dvije različite verzije.",
   versionOption: (format: string, when: string) => `${format}, učitano ${when}`,
   facts: {

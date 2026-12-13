@@ -2,6 +2,7 @@
 // "Oblik stranice". It is read only: nothing to type into, nothing sent. Invented assignment, invented server.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 
 const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e72";
@@ -32,7 +33,7 @@ test("PM1-R12A: Prikaz opens the read-only page format, which closes again and p
   await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });
 
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Oblik stranice" }).click();
   const dialog = page.getByRole("dialog").filter({ hasText: "Oblik stranice" });
   await expect(dialog).toBeVisible();
