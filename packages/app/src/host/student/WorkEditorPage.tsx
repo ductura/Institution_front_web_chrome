@@ -44,6 +44,7 @@ import { RulesHost } from "../editor/rules/RulesHost";
 import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/AssistantRules";
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
+import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
 import { ChapterHints } from "../editor/right/ChapterHints";
 import { UputeGroup } from "../editor/right/UputeGroup";
@@ -302,6 +303,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <ImportHost documentId={documentId} />
+              {/* WEB-GDOCS: "Uvezi iz Google Docsa" / "Izvezi u Google Docs"; drawn only while gdocs.status.get says it is on. */}
+              <GdocsHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
