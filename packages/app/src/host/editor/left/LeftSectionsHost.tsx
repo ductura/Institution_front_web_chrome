@@ -77,7 +77,7 @@ function dueLine(dueAt: string | null | undefined, now: Date): string | null {
 
 /** The rail footer (prototype rail.js `foot`): words against the assignment's range, then the days to the deadline. */
 function railFootLine(words: number, range: { min: number; max: number } | null, dueAt: string | null | undefined, now: Date): string {
-  // ED-PIKSEL (prototype rail.js `foot`): "140 / 2 000 riječi", and ", još N dana" only while the deadline has not passed.
+  // ED-PIKSEL (prototype rail.js `foot`): "140 od 2 000 riječi" (STUD-2, the package's `.goal`), and ", još N dana" only while the deadline has not passed.
   const days = dueDaysCount(dueAt, now);
   const scope = t.progress.footer(words, range?.min ?? null, range?.max ?? null);
   return days === null || days < 0 ? scope : `${scope}, ${t.progress.daysLeft(days)}`;

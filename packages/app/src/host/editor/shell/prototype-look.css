@@ -724,14 +724,22 @@
    divider and rows with our own icons, the scope with a 5 px meter at the foot, and "Prikaz" closing the column. Colours are the
    app's own tokens, so both themes follow. */
 :root[data-editor-look] [data-rail-faculty] {
-  display: flex; align-items: center; gap: 12px; min-block-size: 99px; box-sizing: border-box; margin: -14px -10px 0; padding: 16px 16px;
-  border-bottom: 1px solid var(--rule-2);
+  display: flex; align-items: center; gap: 11px; min-block-size: 63px; box-sizing: border-box; margin: -14px -10px 0; padding: 10px 14px 10px 15px;
+  border-bottom: 1px solid var(--rule-2); color: inherit; text-decoration: none;
 }
+:root[data-editor-look] a[data-rail-faculty]:hover { background: var(--hover); }
 :root[data-editor-look] [data-rail-crest] {
-  flex: none; display: grid; place-items: center; inline-size: 42px; block-size: 42px; border-radius: 12px; background: var(--well);
-  color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0.02em; overflow: hidden;
+  flex: none; display: grid; place-items: center; inline-size: 34px; block-size: 34px; border-radius: 9px; background: var(--well);
 }
-:root[data-editor-look] [data-rail-faculty] > span:last-child { min-inline-size: 0; display: grid; gap: 2px; }
+:root[data-editor-look] [data-rail-crest]::before,
+:root[data-editor-look] [data-rail-switch]::before,
+:root[data-editor-look] [data-rail-help] > span {
+  content: ""; display: block; inline-size: 17px; block-size: 17px; background: var(--accent);
+  -webkit-mask: var(--mini-icon, url("./tool-icons/rail-faculty.svg")) center / contain no-repeat; mask: var(--mini-icon, url("./tool-icons/rail-faculty.svg")) center / contain no-repeat;
+}
+:root[data-editor-look] [data-rail-switch] { flex: none; margin-inline-start: auto; --mini-icon: url("./tool-icons/rail-switch.svg"); }
+:root[data-editor-look] [data-rail-switch]::before { inline-size: 16px; block-size: 16px; background: var(--ink-3); }
+:root[data-editor-look] [data-rail-faculty] > span:nth-child(2) { min-inline-size: 0; display: grid; gap: 2px; }
 :root[data-editor-look] [data-rail-faculty] b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-editor-look] [data-rail-faculty] small { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -813,6 +821,18 @@
   font-size: 0.912rem; color: var(--ink-2);
 }
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis > span { font-size: inherit; -webkit-line-clamp: 1; }
+/* "Pronađi alat" (package `.leftRows` first row): the search icon, the label and the key in a quiet frame at the end. */
+:root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"] {
+  display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 39px; margin: 0; padding: 8px; border: 0;
+  border-radius: var(--radius-sm); background: transparent; font-size: 0.912rem; font-weight: 460; color: var(--ink-2); justify-content: flex-start;
+}
+:root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"]::before {
+  content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
+  -webkit-mask: url("./tool-icons/find.svg") center / contain no-repeat; mask: url("./tool-icons/find.svg") center / contain no-repeat;
+}
+:root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"] > kbd {
+  margin-inline-start: auto; padding: 1px 6px; border: 1px solid var(--rule-2); border-radius: 5px; font: 500 11px/1.5 var(--ff-ui, inherit); color: var(--ink-3);
+}
 
 /* The foot (`.goal`): the scope as a label with the gold target and its percent, a 5 px gold meter, then the words. */
 :root[data-editor-look] [data-rail-foot] { flex: none; display: grid; gap: 8px; block-size: auto; padding: 12px 15px 14px; }
@@ -832,7 +852,13 @@
   flex: none; display: flex; align-items: center; gap: 10px; min-block-size: 57px; box-sizing: border-box; margin: 0; padding: 0 12px 0 15px;
   border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: var(--chrome);
 }
-:root[data-editor-look] [data-rail-variant] > span { display: inline-flex; align-items: center; gap: 10px; flex: 1; min-inline-size: 0; }
+:root[data-editor-look] [data-rail-variant] > button[data-rail-help] {
+  flex: none; display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent;
+  --mini-icon: url("./tool-icons/rail-help.svg");
+}
+:root[data-editor-look] [data-rail-variant] > button[data-rail-help] > span { background: var(--ink-3); }
+@media (pointer: coarse) { :root[data-editor-look] [data-rail-variant] > button[data-rail-help] { inline-size: 36px; block-size: 36px; } }
+:root[data-editor-look] [data-rail-variant] > span:first-child { display: inline-flex; align-items: center; gap: 10px; flex: 1; min-inline-size: 0; }
 :root[data-editor-look] [data-rail-variant] > span::before {
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
   -webkit-mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat; mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat;

@@ -20,6 +20,7 @@ import { progressRatio } from "../../../../packages/app/src/host/editor/left/lef
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
+import { requestDialog } from "../commands/dialog-request";
 import { useLocalEditor } from "../LocalDocument";
 import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
@@ -40,8 +41,8 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
-  /** STUD-2: the faculty card over the panel (badge with the abbreviation, the line, the programme); nothing is drawn without it. */
-  faculty?: { abbr: string; title: string; program?: string } | null;
+  /** STUD-2: the faculty card over the panel (the institution, the course; with `href` a link to the student's works); nothing is drawn without a title. */
+  faculty?: { title: string; program?: string; href?: string } | null;
   /** A hook (called on every render, in the same order) giving the number of stashed pieces, for the tab "Odloženo N" of layout b. */
   stashCount?: () => number;
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
@@ -397,8 +398,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
               {row.words && words !== undefined && <ChapterLength words={words} target={target} />}
               {heading.id && row.flags && sections.chapterMarks?.(heading.id, words ?? 0, { status: false, flags: true })}</span>
           </Button>
-          {row.bar && heading.level === 2 && <span className="rchip" aria-hidden="true" data-row-chip="">
-            {barPercent(words ?? 0, target, longest)}%</span>}
+          {/* STUD-2: the percent only against a goal the chapter has; without one, or before the first word counts, the row ends with nothing (never "0%"). */}
+          {row.bar && heading.level === 2 && (target?.min || target?.max) && barPercent(words ?? 0, target, longest) > 0
+            ? <span className="rchip" aria-hidden="true" data-row-chip="">{barPercent(words ?? 0, target, longest)}%</span> : null}
           {heading.id && row.status && <span className="rst">{sections.chapterMarks?.(heading.id, words ?? 0, { status: true, flags: false })}</span>}
           {more(heading)}
           {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
@@ -421,12 +423,16 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
 
   // The foot stays outside the scrolling part (`data-rail-scroll`): the shell's CSS makes it a sibling under the scroll, so it
   // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
+  const faculty = sections.faculty && sections.faculty.title.trim() !== "" ? sections.faculty : null;
+  const facultyBody = faculty && <>
+    <span data-rail-crest="" aria-hidden="true" />
+    <span><b>{faculty.title}</b>{faculty.program && <small>{faculty.program}</small>}</span>
+  </>;
   return <>
     <div data-rail-scroll="" ref={scroll}>
-      {sections.faculty && sections.faculty.abbr.trim() !== "" && <div data-rail-faculty="">
-        <span data-rail-crest="" aria-hidden="true">{sections.faculty.abbr.trim().slice(0, 4)}</span>
-        <span><b>{sections.faculty.title}</b>{sections.faculty.program && <small>{sections.faculty.program}</small>}</span>
-      </div>}
+      {faculty && (faculty.href
+        ? <a data-rail-faculty="" href={faculty.href} aria-label={leftHr.faculty(faculty.title)}>{facultyBody}<span data-rail-switch="" aria-hidden="true" /></a>
+        : <div data-rail-faculty="">{facultyBody}</div>)}
       {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
         const page = accordion.find(({ id }) => id === subPage)!;
         return <div data-rail-subpage={page.id}>
@@ -442,7 +448,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
             ? accordion.filter(({ id }) => id !== "chapter").map(({ id, label }) => <Button key={id} tone="quiet" className="racc" data-rail-section={id}
               onClick={() => setSubPage(id)}><span>{label}</span><span aria-hidden="true">›</span></Button>)
             : <>
-              {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Što sada" and the thesis are rows too. */}
+              {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Pronađi alat" opens the palette, "Što sada" and the thesis are rows too. */}
+              {editor && <Button tone="quiet" className="rtool" data-rail-row="find" aria-keyshortcuts="Control+K" onClick={() => requestDialog("palette")}>
+                <span>{leftHr.tools.find}</span><kbd aria-hidden="true">{leftHr.tools.findKeys}</kbd>
+              </Button>}
               {sections.top && <Details summary={leftHr.requirements.card} data-rail-section="next">{sections.top}</Details>}
               {sections.thesis && <div data-rail-row="thesis">{sections.thesis}</div>}
               {accordion.map(({ id, label, content: section }) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>)}
@@ -452,6 +461,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     </div>
     {sections.footer}
     {/* STUD-2 (package `.preferences`): "Prikaz" closes the column; the way of listing and "Prilagodi panel" live here. */}
-    <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
+    <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}
+      {editor && <Button tone="quiet" className="outline__mini" data-rail-help="" aria-label={leftHr.tools.shortcuts} title={leftHr.tools.shortcuts}
+        aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>
   </>;
 }

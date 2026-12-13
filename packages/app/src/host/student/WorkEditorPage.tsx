@@ -282,6 +282,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             }}
             leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
+              // STUD-2 (package `.asideTitle`): the session's institution and the work's course; no card without the institution.
+              faculty: institution ? { title: institution, program: read.course || undefined, href: appHref(base, "/student/moji-radovi") } : null,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>

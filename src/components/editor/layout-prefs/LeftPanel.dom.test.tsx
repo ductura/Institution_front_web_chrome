@@ -10,8 +10,9 @@ import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
 
 import { createEditorExtensionsV2 } from "@/editor";
 
-const local = vi.hoisted(() => ({ editor: null as unknown }));
+const local = vi.hoisted(() => ({ editor: null as unknown, target: undefined as { min: number | null; max: number | null } | undefined }));
 vi.mock("../LocalDocument", () => ({ useLocalEditor: () => local.editor }));
+vi.mock("../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => ({ get: () => local.target }) }));
 import { onChapterMenuRequest } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
 import { barPercent, LeftPanel } from "./LeftPanel";
 import { assistHr } from "../../../../packages/app/src/host/editor/assist/messages.hr";
@@ -27,6 +28,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   (local.editor as Editor | null)?.destroy();
   local.editor = null;
+  local.target = undefined;
 });
 
 it.each(["a", "c"] as const)("layout %s draws the rail tools, ≡ and the contents copy", (layout) => {
@@ -65,7 +67,9 @@ it("names the row parts and the same-as-desktop choice in the prototype's words"
 });
 
 const twoChapters = () => {
-  const heading = (level: number, text: string) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+  let n = 0;
+  // Ids so the chapter goals (keyed by heading id) can reach the rows.
+  const heading = (level: number, text: string) => ({ type: "heading", attrs: { level, id: `00000000-0000-4000-8000-00000000000${++n}` }, content: [{ type: "text", text }] });
   local.editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), content: { type: "doc", content: [
     heading(2, "Prvo izmišljeno poglavlje"), { type: "paragraph", content: [{ type: "text", text: "Dvije riječi." }] }, heading(2, "Drugo izmišljeno poglavlje"),
   ] } });
@@ -87,17 +91,46 @@ it("layout b: the chapter's details are one row right under the active chapter's
   expect([...host.querySelectorAll("p")].filter((p) => p.textContent === "Izmišljene pojedinosti")).toHaveLength(1);
 });
 
-// STUD-2: the faculty card shows only with data; the rows end in a percent chip; the head reads "Sadržaj rada".
-it("draws the faculty card only when it has data, and a percent chip on chapter rows", () => {
+// STUD-2: the faculty card shows only with a title (the institution, the course, a link to the works); a chapter row ends in a
+// percent chip only against a goal (never "0%"); the head reads "Sadržaj rada".
+it("draws the faculty card only when it has a title, and a percent chip only on chapters with a goal", () => {
   const host = twoChapters();
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} />));
   expect(host.querySelector("[data-rail-faculty]")).toBeNull();
   expect(host.querySelector(".outline__head > h2")?.textContent).toBe("Sadržaj rada");
-  expect(host.querySelectorAll("li .rchip")).toHaveLength(2);
+  expect(host.querySelectorAll("li .rchip")).toHaveLength(0);
+  local.target = { min: 4, max: null };
   act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
-    sections={{ faculty: { abbr: "FPZG", title: "FPZG Diplomski", program: "Ispitni program" } }} />));
-  expect(host.querySelector("[data-rail-faculty] b")?.textContent).toBe("FPZG Diplomski");
-  expect(host.querySelector("[data-rail-crest]")?.textContent).toBe("FPZG");
+    sections={{ faculty: { title: "Izmišljeni fakultet", program: "Kolegij A", href: "/aplikacija/student/moji-radovi" } }} />));
+  // "Dvije riječi." is half of the 4-word goal; the empty second chapter shows no "0%".
+  expect([...host.querySelectorAll("li .rchip")].map((chip) => chip.textContent)).toEqual(["50%"]);
+  const card = host.querySelector<HTMLAnchorElement>("a[data-rail-faculty]")!;
+  expect(card.getAttribute("href")).toBe("/aplikacija/student/moji-radovi");
+  expect(card.getAttribute("aria-label")).toBe(leftHr.faculty("Izmišljeni fakultet"));
+  expect(card.querySelector("b")?.textContent).toBe("Izmišljeni fakultet");
+  expect(card.querySelector("small")?.textContent).toBe("Kolegij A");
+  expect(card.querySelector("[data-rail-switch]")).not.toBeNull();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} sections={{ faculty: { title: "  " } }} />));
+  expect(host.querySelector("[data-rail-faculty]")).toBeNull();
+});
+
+// STUD-2 (package `.leftRows` first row, `.preferences` (?)): "Pronađi alat" asks for the palette, the (?) for the shortcut list.
+it("layout a: \"Pronađi alat\" asks for the palette and the (?) for the shortcut list", () => {
+  const host = twoChapters();
+  const asked: string[] = [];
+  const listen = (event: Event) => { asked.push((event as CustomEvent<string>).detail); event.preventDefault(); };
+  document.addEventListener("ductura:editor-dialog", listen);
+  try {
+    act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined} />));
+    const find = host.querySelector<HTMLButtonElement>('[data-rail-sections] > button[data-rail-row="find"]')!;
+    expect(find.textContent).toBe(`${leftHr.tools.find}${leftHr.tools.findKeys}`);
+    expect(host.querySelector("[data-rail-sections]")!.firstElementChild).toBe(find);
+    act(() => find.click());
+    act(() => host.querySelector<HTMLButtonElement>(`[data-rail-variant] button[aria-label="${leftHr.tools.shortcuts}"]`)!.click());
+    expect(asked).toEqual(["palette", "shortcuts"]);
+  } finally {
+    document.removeEventListener("ductura:editor-dialog", listen);
+  }
 });
 
 // STUD-2 (package `.leftRows`, `.preferences`): in layout a "Što sada" and the thesis are rows under the chapters, and the way of

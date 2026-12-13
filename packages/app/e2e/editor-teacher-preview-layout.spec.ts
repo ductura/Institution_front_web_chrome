@@ -50,8 +50,8 @@ for (const width of [1440, 400]) {
     if (width === 1440) {
       await expect(rail).toBeVisible();
       await expect(panel).toBeVisible();
-      // The default widths are the narrow ones (ED-STUD-LIST-VELICINA: RAIL_WIDTHS.narrow, PANEL_WIDTHS.narrow).
-      expect((await rail.boundingBox())!.width).toBe(248);
+      // The default widths are the narrow ones (ED-STUD-LIST-VELICINA: PANEL_WIDTHS.narrow; STUD-2: the student's rail 263 px).
+      expect((await rail.boundingBox())!.width).toBe(263);
       expect((await panel.boundingBox())!.width).toBe(300);
       // STUD-0 (Daniel 13. 12.): the top bar is 68 px (was 48), so the sheet starts 20 px lower.
       expect(Math.abs((await page.locator("article.sheet").boundingBox())!.y - 140)).toBeLessThanOrEqual(1);

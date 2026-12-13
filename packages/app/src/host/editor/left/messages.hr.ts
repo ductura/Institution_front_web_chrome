@@ -143,10 +143,18 @@ export const leftHr = {
     goalsSum: (n: number) => `Zbroj ciljeva poglavlja: ${spaced(n)}`,
     byChapter: "Po poglavljima",
     footer: (words: number, min: number | null, max: number | null) =>
-      min !== null ? `${spaced(words)} / ${spaced(min)} riječi`
-        : max !== null ? `${spaced(words)} / ${spaced(max)} riječi` : `${spaced(words)} riječi`,
+      min !== null ? `${spaced(words)} od ${spaced(min)} riječi`
+        : max !== null ? `${spaced(words)} od ${spaced(max)} riječi` : `${spaced(words)} riječi`,
     daysLeft: (n: number) => `još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"}`,
   },
+  /** STUD-2 (package `.leftRows`, `.preferences`): the palette row and the shortcut list from the rail. */
+  tools: {
+    find: "Pronađi alat",
+    findKeys: "Ctrl K",
+    shortcuts: "Prečaci",
+  },
+  /** STUD-2: the faculty card; it opens the student's works. */
+  faculty: (title: string) => `${title}, moji radovi`,
   deadlines: {
     submission: "Rok predaje",
     submissionUnavailable: "Rok predaje nije dostupan.",

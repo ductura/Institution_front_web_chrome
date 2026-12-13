@@ -37,9 +37,9 @@ describe("rail footer", () => {
   it("shows the status bar's count of the whole work, headings too, and the chapters' sum only while that is read", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     status.words = 1252;
-    expect(await footText()).toBe("Opseg63 % | 63% | 1 252 / 2 000 riječi");
+    expect(await footText()).toBe("Opseg63 % | 63% | 1 252 od 2 000 riječi");
     status.words = null;
-    expect(await footText()).toBe("Opseg60 % | 60% | 1 200 / 2 000 riječi");
+    expect(await footText()).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");
   });
 
   it("opens the Napredak section when pressed", async () => {
