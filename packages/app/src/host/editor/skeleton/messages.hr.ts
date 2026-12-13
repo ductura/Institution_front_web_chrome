@@ -1,0 +1,31 @@
+// WEB-KOSTUR-RADA: words of the "Kostur novog rada" dialog and of the placeholders it puts into the work (Croatian interface text).
+// The Lekta package is not available yet (Q-11), so the parts come from the invented rule profiles.
+export const newWorkSkeletonMessages = {
+  menu: "Kostur novog rada…",
+  title: "Kostur novog rada",
+  intro: "Novi rad možete započeti kosturom prema profilu fakulteta: naslovnica, sažetak i abstract, ključne riječi, poglavlja, literatura i izjava. Umeću se naslovi i upute u uglatim zagradama; tekst pišete sami.",
+  profileLine: (label: string) => `Profil: ${label}`,
+  partsHeading: "Dijelovi koji će se umetnuti",
+  confirm: "Umetni kostur",
+  cancel: "Odustani",
+  notEmpty: "Kostur se umeće samo u prazan rad.",
+  readOnly: "Rad se ne može uređivati.",
+  applyError: "Kostur nije umetnut jer se rad u međuvremenu promijenio. Pokušajte ponovno.",
+  done: "Kostur je umetnut. Zamijenite upute u uglatim zagradama svojim tekstom.",
+  parts: { cover: "Naslovnica", abstractHr: "Sažetak", abstractEn: "Abstract", keywordsHr: "Ključne riječi", keywordsEn: "Key words", literature: "Literatura", declaration: "Izjava" },
+  hints: {
+    title: "[Naslov rada]",
+    institution: (name: string) => `[${name}]`,
+    kind: (kind: string) => `[${kind}]`,
+    author: "[Ime i prezime autora]",
+    mentor: "[Mentor]",
+    date: "[Mjesto i datum]",
+    abstractHr: "[Sažetak rada na hrvatskom jeziku.]",
+    abstractEn: "[Summary of the work in English.]",
+    keywordsHr: "[ključna riječ, ključna riječ, ključna riječ]",
+    keywordsEn: "[keyword, keyword, keyword]",
+    chapter: (title: string) => `[Tekst poglavlja: ${title}.]`,
+    literature: "[Popis literature prema odabranom stilu navođenja.]",
+    declaration: "[Tekst izjave prema predlošku fakulteta.]",
+  },
+} as const;
