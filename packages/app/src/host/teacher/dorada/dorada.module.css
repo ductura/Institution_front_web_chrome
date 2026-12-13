@@ -1,0 +1,19 @@
+/* NAST-4 plan dorade: grafit and paper, no coloured side bar, no decorative dots. */
+.plan { display: grid; gap: 12px; padding: 14px 16px; min-width: 0; }
+.plan h2, .plan p, .plan ol, .plan ul { margin: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.head h2 { font-size: 19px; }
+.chips { display: flex; gap: 6px; padding: 0; list-style: none; margin-inline-start: auto; }
+.chip { padding: 2px 10px; border: 1px solid var(--rule-2); border-radius: 999px; font: 600 13px var(--ff-ui); color: var(--ink-3); }
+.chip[aria-current="true"] { color: var(--ink); border-color: var(--ink); }
+.items { display: grid; gap: 10px; padding: 0; list-style: none; }
+.item { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--rule-2); border-radius: var(--radius); min-width: 0; overflow-wrap: anywhere; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+.pill { padding: 1px 10px; border: 1px solid var(--rule-2); border-radius: 999px; font: 600 13px var(--ff-ui); white-space: nowrap; }
+.pill[data-state="waiting"] { color: var(--ink); border-color: var(--ink-3); }
+.pill[data-state="accepted"] { color: var(--ink); background: var(--card-2, transparent); }
+.proof { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--rule-2); border-radius: var(--radius); }
+.decision, .ask { display: grid; gap: 8px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.confirm { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.confirmed { font-weight: 600; }

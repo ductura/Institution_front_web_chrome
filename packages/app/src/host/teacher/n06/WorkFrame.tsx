@@ -11,6 +11,7 @@ import StatusBar from "./StatusBar";
 import type { OutlineEntry } from "./outline-model";
 import WorkOutline from "./WorkOutline";
 import { RevisionSection } from "../revision";
+import DoradaPlan from "../dorada/DoradaPlan";
 import styles from "./frame.module.css";
 import { appHref } from "@/components/shell/nav";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
@@ -112,6 +113,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, gaps, deadline
             </div>
           </section>
           {rev.banner}
+          {isSubmitted(facts) && <DoradaPlan documentId={documentId} />}
           {gapText !== null && <div className="banner" role="status"><p>{gapText}</p><a href={appHref(base, `${workPath}/sazetak`)}>{text.gapsLink}</a></div>}
           {showNotSubmittedBanner(facts, deadlinePassed) && (
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
