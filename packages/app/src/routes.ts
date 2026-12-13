@@ -64,6 +64,7 @@ import { qualMaterialsText } from "./host/student/qual-materials/messages.hr";
 import { questionnaireText } from "./host/student/questionnaire/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
+import { addinWordText } from "./host/student/addin-word/messages.hr";
 import { coursePageText } from "./host/student/courses/messages.hr";
 import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
@@ -204,6 +205,8 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/radovi-uz-mentora/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/radovi-uz-mentora" },
   // WEB-V19-GRUPA: the student's team on one assignment, entered from the assignment's notice by a link.
   { path: "/student/zadatak/[id]/moj-tim", label: workTeamText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // PROC-DODATAK-WORD: linking one Word document to the assignment (addin-link-v1), entered from the assignment's notice by a link.
+  { path: "/student/zadatak/[id]/dokument-iz-worda", label: addinWordText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // WEB-V19-RECENZIJA-STUDENT: the student's anonymous peer review of one assignment, entered from the assignment's notice by a link.
   { path: "/student/zadatak/[id]/recenzija-radova", label: peerReviewText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   { path: "/student/zadatak/[id]/recenzija-radova/primljene", label: peerReviewText.received.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },

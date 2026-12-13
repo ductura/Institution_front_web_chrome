@@ -174,6 +174,7 @@ export const hostTextEn = {
   questionnaireExport: "Questionnaire export",
   mentorPracticeJournal: "Students' practice journals",
   workTeam: "My team",
+  addinWord: "Link a document from Word",
   workTeams: "Teams on the assignment",
   teacherPeerReview: "Peer review among students",
   teacherCodeTests: "Tests for the assignment",

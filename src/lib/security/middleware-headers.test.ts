@@ -56,4 +56,13 @@ describe("middleware headers (SIG-CSP-WEB)", () => {
     expect(headers.get("reporting-endpoints")).toBeNull();
     expect(headers.get("content-security-policy-report-only")).toBe("require-trusted-types-for 'script'");
   });
+
+  it("lets Office for the web frame the Word add-in pane and no other page (PROC-DODATAK-WORD)", () => {
+    const pane = run("/aplikacija/dodatak-word").headers.get("content-security-policy") ?? "";
+    expect(pane).toMatch(/frame-ancestors 'self' https:\/\/\*\.officeapps\.live\.com/);
+    expect(pane).toMatch(/script-src [^;]*'nonce-[^']+'/);
+    for (const path of ["/aplikacija", "/aplikacija/student/moji-zadaci", "/aplikacija/dodatak-word/drugo"]) {
+      expect(run(path).headers.get("content-security-policy")).toMatch(/frame-ancestors 'none'$/);
+    }
+  });
 });
