@@ -39,6 +39,11 @@ describe('izvjestaj', () => {
     expect(Array.isArray(report.issues)).toBe(true);
     expect(progress.length).toBeGreaterThan(0);
   }, 60_000);
+  it('does not start reading the file when the caller no longer wants the run once the rules have loaded', async () => {
+    const file = await docx(['Uvod']);
+    const err = await analyzeReport(file, 'fpzg-politologija-zavrsni', { current: () => false }).catch((e) => e);
+    expect(err).toMatchObject({ name: 'AnalysisCancelledError' });
+  }, 60_000);
   it('rejects a file that is not a DOCX', async () => {
     await expect(analyzeReport(new File(['nije docx'], 'rad.docx'), 'fpzg-politologija-zavrsni')).rejects.toBeTruthy();
   }, 60_000);

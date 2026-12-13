@@ -81,10 +81,13 @@ export async function resolveProfile(profileId, workType) {
  * cancellation (see isAnalysisCancelled) when the run was stopped.
  * @param {File} file
  * @param {string} profileId
- * @param {{ workType?: string; onProgress?: (percent: number, text: string) => void }} [options]
+ * @param {{ workType?: string; onProgress?: (percent: number, text: string) => void; current?: () => boolean }} [options]
+ * `current` says whether the caller still wants this run; it is asked once the rules have loaded, so a run stopped while
+ * they loaded never starts reading the file (cancelActiveAnalysis has no worker to stop yet).
  */
 export async function analyzeReport(file, profileId, options = {}) {
   const { profile, workType, citationStyle } = await resolveProfile(profileId, options.workType);
+  if (options.current && !options.current()) throw Object.assign(new Error('Analysis cancelled'), { name: 'AnalysisCancelledError' });
   const settings = { profileId, workType, citationStyle, language: 'hr', strictness: 'standard', methodology: 'auto', selectionIds: {} };
   return analyzeDocxOffThread(file, profile, settings, options.onProgress ?? (() => {}));
 }

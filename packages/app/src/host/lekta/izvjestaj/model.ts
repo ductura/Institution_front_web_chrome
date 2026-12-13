@@ -90,13 +90,13 @@ export type Outcome = { status: "done"; view: View } | { status: "tooLong" | "fa
 /** Lekta, as the page uses it; a test gives its own. Every part runs in this browser. */
 export type Door = {
   profiles: () => ReportProfileInfo[];
-  analyze: (file: File, profileId: string, onProgress: (percent: number, text: string) => void) => Promise<LektaReport>;
+  analyze: (file: File, profileId: string, onProgress: (percent: number, text: string) => void, current?: () => boolean) => Promise<LektaReport>;
   cancel: () => boolean;
   cancelled: (error: unknown) => boolean;
 };
 export const LEKTA: Door = {
   profiles: listProfiles,
-  analyze: (file, profileId, onProgress) => analyzeReport(file, profileId, { onProgress }),
+  analyze: (file, profileId, onProgress, current) => analyzeReport(file, profileId, { onProgress, ...(current ? { current } : {}) }),
   cancel: cancelActiveAnalysis,
   cancelled: isAnalysisCancelled,
 };
@@ -109,7 +109,7 @@ export async function runReport(
   file: File, profileId: string, door: Door = LEKTA, onProgress: (percent: number, text: string) => void = () => {}, current: () => boolean = () => true,
 ): Promise<Outcome | null> {
   try {
-    const report = await door.analyze(file, profileId, (percent, text) => { if (current()) onProgress(percent, text); });
+    const report = await door.analyze(file, profileId, (percent, text) => { if (current()) onProgress(percent, text); }, current);
     return current() ? { status: "done", view: toView(report) } : null;
   } catch (error) {
     if (door.cancelled(error) || !current()) return null;

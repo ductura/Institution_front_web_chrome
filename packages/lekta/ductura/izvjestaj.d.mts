@@ -16,7 +16,7 @@ export interface LektaReport {
 }
 export function listProfiles(): ReportProfileInfo[];
 export function resolveProfile(profileId: string, workType?: string): Promise<{ profile: Record<string, unknown>; workType: string; citationStyle: string }>;
-export function analyzeReport(file: File, profileId: string, options?: { workType?: string; onProgress?: (percent: number, text: string) => void }): Promise<LektaReport>;
+export function analyzeReport(file: File, profileId: string, options?: { workType?: string; onProgress?: (percent: number, text: string) => void; current?: () => boolean }): Promise<LektaReport>;
 /** Stops a running analysis; true when one was running. */
 export function cancelActiveAnalysis(): boolean;
 export function isAnalysisCancelled(e: unknown): boolean;
