@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 
 import { atomLabel, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
@@ -27,8 +27,10 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ node, focus, edit, origins, pasteNow, sources, noteNumbers }: {
+export function SheetBlock({ node, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
   node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
+  /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
+  onOpen?: (id: string) => void; openHint?: string;
   /** When given, a footnote is a raised number in the text (its words stand at the foot of the sheet), by child index. */
   noteNumbers?: ReadonlyMap<number, number>;
 }) {
@@ -53,7 +55,17 @@ export function SheetBlock({ node, focus, edit, origins, pasteNow, sources, note
     );
   });
   const props = { "data-node-id": node.id, className: focus === "on" ? replayStyles.focus : focus === "dim" ? replayStyles.dim : undefined,
-    "data-focus": focus === "off" ? undefined : focus };
+    "data-focus": focus === "off" ? undefined : focus,
+    ...(onOpen === undefined ? {} : {
+      tabIndex: 0, title: openHint, "data-open-paragraph": "",
+      onClick: () => {
+        // A selection made with the mouse is not a click on the paragraph.
+        if (window.getSelection()?.toString() === "") onOpen(node.id);
+      },
+      onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); e.stopPropagation(); onOpen(node.id); }
+      },
+    }) };
   if (node.type === "paragraph" || node.type === "quote") return <p {...props}>{children}</p>;
   if (node.type === "bulletItem") return <li {...props}>{children}</li>;
   // The page has its own h1, so the work's levels 1 to 3 are h2 to h4.

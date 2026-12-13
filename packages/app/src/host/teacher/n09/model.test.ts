@@ -56,6 +56,41 @@ describe("N-09 model", () => {
     expect(keyAction("ArrowRight", div, { ctrl: true })).toBeNull();
   });
 
+  it("maps the prototype's other shortcuts, with Shift only for the marks", () => {
+    const div = { tagName: "DIV" };
+    expect(keyAction("ArrowLeft", div, { shift: true })).toBe("previousMark");
+    expect(keyAction("ArrowRight", div, { shift: true })).toBe("nextMark");
+    expect(keyAction("r", div)).toBe("restart");
+    expect(keyAction("R", div, { shift: true })).toBe("restart");
+    expect(keyAction("/", div)).toBe("search");
+    // A Croatian keyboard types / with Shift.
+    expect(keyAction("/", div, { shift: true })).toBe("search");
+    expect(keyAction("?", div, { shift: true })).toBe("help");
+    expect(keyAction("b", div)).toBe("bookmark");
+    expect(keyAction("f", div)).toBe("textOnly");
+    expect(keyAction("Home", div, { shift: true })).toBeNull();
+    // A button keeps Space and Enter only; the letters are free.
+    expect(keyAction("/", { tagName: "BUTTON" })).toBe("search");
+    expect(keyAction("Enter", { tagName: "BUTTON" })).toBeNull();
+    expect(keyAction("Escape", div)).toBeNull();
+  });
+
+  it("never fires while typing and never with Ctrl, Alt or Meta", () => {
+    for (const tagName of ["INPUT", "TEXTAREA", "SELECT"]) {
+      for (const key of ["/", "?", "b", "f", "r", " ", "Home"]) expect(keyAction(key, { tagName })).toBeNull();
+    }
+    expect(keyAction("b", { tagName: "DIV", isContentEditable: true } as { tagName: string })).toBeNull();
+    for (const mods of [{ ctrl: true }, { alt: true }, { meta: true }]) {
+      for (const key of ["/", "r", "b", "f", "?", "ArrowLeft"]) expect(keyAction(key, { tagName: "DIV" }, mods)).toBeNull();
+    }
+  });
+
+  it("takes Enter only on a paragraph of the sheet", () => {
+    const inParagraph = { tagName: "SPAN", closest: (s: string) => (s === "[data-node-id]" ? {} : null) };
+    expect(keyAction("Enter", inParagraph)).toBe("paragraph");
+    expect(keyAction("Enter", { tagName: "DIV", closest: () => null })).toBeNull();
+    expect(keyAction("Enter", { tagName: "DIV" })).toBeNull();
+  });
   describe("sessions (REPRO-SESIJE-WEB)", () => {
     const at = (index: number, segment: number) => ({ index, segment });
     // Segment 1 has no change (a segment with no step); sessions 1 to 3.
