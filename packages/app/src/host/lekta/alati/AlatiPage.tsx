@@ -4,6 +4,7 @@ import { Button, Card, FieldGrid, Notice, PageFrame, PanelTabs, Select, TextArea
 import { useEffect, useState } from "react";
 
 import { lookUpDoi, type DoiLookup } from "./data";
+import { izvjestajMessages } from "../izvjestaj/messages.hr";
 import { izvoriMessages } from "../izvori/messages.hr";
 import { alatiMessages as t } from "./messages.hr";
 import {
@@ -222,9 +223,10 @@ function CounterTool() {
 }
 
 /** WEB-LEKTA-ALATI: Lekta's tools of the reading, computed in the browser by Lekta's own logic. */
-export default function AlatiPage({ title = t.title, sourcesHref }: { title?: string; sourcesHref?: string }) {
+export default function AlatiPage({ title = t.title, sourcesHref, reportHref }: { title?: string; sourcesHref?: string; reportHref?: string }) {
   return (
     <PageFrame title={title} lede={t.lead}>
+      {reportHref ? <p><a href={reportHref}>{izvjestajMessages.toolsLink}</a></p> : null}
       {sourcesHref ? <p><a href={sourcesHref}>{izvoriMessages.toolsLink}</a></p> : null}
       <PanelTabs label={t.tabsLabel} tabs={[
         { id: "citation", label: t.tabs.citation, content: <CitationTool /> },

@@ -11,8 +11,12 @@ export const originText = {
   kindPastedUnknown: "Zalijepljeno, podrijetlo nepoznato",
   lessThanOne: "manje od 1 %",
   unknownShare: "nepoznato podrijetlo",
-  /** NF-NAS-6: the basis of a share in the teacher's view; the student side does not use it. */
-  ofRevision: "teksta ove verzije",
+  /**
+   * NF-NAS-6B: the basis of a share in the teacher's view, as the server counts it: all inputs recorded in the work,
+   * not the text of one version (Ductus#2064 c.7501596642). The student side does not use it.
+   */
+  ofBasis: "svih zabilježenih unosa u radu",
+  ofCharacters: (part: string, basis: string, unit: string): string => `${part} od ${basis} ${unit}`,
   unknownNotice: "Nepoznato podrijetlo nije prekršaj. Traži objašnjenje, ne sankciju.",
   limits: "Ductura ne otkriva alate izvan sebe. Ovo nije samostalan temelj disciplinskog postupka.",
   genealogyHeading: "Odsječci teksta",
