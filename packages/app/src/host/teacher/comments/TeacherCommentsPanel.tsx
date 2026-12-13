@@ -269,8 +269,10 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
+  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, filter = "all", onReload, onDraftDone, onShow,
 }: {
+  /** NAST-1: the list shows the open threads, the resolved ones or all (the package's filters); all when absent. */
+  filter?: "all" | "open" | "resolved";
   documentId: string;
   outcome: ListOutcome | null;
   placed: PlacedThread[];
@@ -303,7 +305,8 @@ export default function TeacherCommentsPanel({
   useScreenTick(alongOn);
   const root = alongOn ? shownText : null;
   const elements = root ? elementsById(root) : null;
-  const listed = root && elements ? alongText(placed, (id) => bandIn(elements, id), viewOf(root)) : placed;
+  const kept = filter === "all" ? placed : placed.filter((p) => (filter === "resolved") === (p.thread.state === "resolved"));
+  const listed = root && elements ? alongText(kept, (id) => bandIn(elements, id), viewOf(root)) : kept;
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), COMMENT_TOAST_MS);
@@ -314,15 +317,15 @@ export default function TeacherCommentsPanel({
   if (outcome === null) list = <p className={styles.muted}>{c.loading}</p>;
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
   else if (outcome.kind !== "ok") list = <p className={styles.muted} role="status">{c[outcome.kind]}</p>;
-  else if (placed.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
+  else if (kept.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
   else list = <>
     {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
     {listed.map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
         onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />
     ))}
-    {root && listed.length < placed.length && (
-      <p className={styles.muted}>{t.along.rest.replace("{n}", String(placed.length - listed.length))}</p>
+    {root && listed.length < kept.length && (
+      <p className={styles.muted}>{t.along.rest.replace("{n}", String(kept.length - listed.length))}</p>
     )}
   </>;
 

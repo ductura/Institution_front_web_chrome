@@ -35,7 +35,7 @@ let el: HTMLElement | null = null;
 
 async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null) {
   frame.facts = { ...facts, state };
-  courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Izmišljeni seminar", workType: "seminar_paper", dueAt });
+  courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Primjerni seminar", workType: "seminar_paper", dueAt });
   el = document.createElement("div");
   document.body.append(el);
   root = createRoot(el);
@@ -67,7 +67,7 @@ describe("WorkFrame deadline (NAS-R05)", () => {
 describe("WorkFrame heading (F4-NAS-R12)", () => {
   it("names the student, the kind of work and the assignment's title from the course list", async () => {
     const view = await show("2999-01-01T10:00:00.000Z");
-    expect(view.querySelector("h1")?.textContent).toBe("Student A, Seminarski rad „Izmišljeni seminar”");
+    expect(view.querySelector("h1")?.textContent).toBe("Student A, Seminarski rad „Primjerni seminar”");
     expect(courses.read).toHaveBeenCalledTimes(1);
     expect(courses.read).toHaveBeenCalledWith("a1");
   });
@@ -76,7 +76,7 @@ describe("WorkFrame heading (F4-NAS-R12)", () => {
   });
   it("shows no not-submitted banner for a submitted work even after the deadline", async () => {
     const view = await show("2020-01-01T10:00:00.000Z", "predano");
-    expect(view.querySelector("h1")?.textContent).toContain("„Izmišljeni seminar”");
+    expect(view.querySelector("h1")?.textContent).toContain("„Primjerni seminar”");
     expect(view.textContent).not.toContain(text.notSubmittedBanner);
   });
 });

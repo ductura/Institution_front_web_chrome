@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { outlineOf } from "./outline-model";
+import { chaptersOf, outlineOf } from "./outline-model";
 
 const text = (t: string) => ({ type: "text", text: t });
 
@@ -15,6 +15,22 @@ describe("structure of the work (PRIKAZ-RADA-GRAF)", () => {
       ],
     };
     expect(outlineOf(doc)).toEqual([{ id: "h1", level: 1, text: "Uvod" }, { id: "h2", level: 2, text: "Metoda rada" }]);
+  });
+
+  it("numbers the chapters and counts the comments under each heading (NAST-1)", () => {
+    const doc = {
+      nodes: [
+        { id: "p0", type: "paragraph", children: [text("Prije naslova.")] },
+        { id: "h1", type: "heading", level: 1, children: [text("Uvod")] },
+        { id: "p1", type: "paragraph", children: [text("Tekst.")] },
+        { id: "h2", type: "heading", level: 2, children: [text("Cilj")] },
+        { id: "p2", type: "paragraph", children: [text("Tekst.")] },
+        { id: "h3", type: "heading", level: 1, children: [text("Zaključak")] },
+      ],
+    };
+    const { chapters, unplaced } = chaptersOf(doc, outlineOf(doc), ["p1", "p2", "p2", "p0", "nepoznat"]);
+    expect(chapters.map((c) => [c.number, c.count])).toEqual([["1", 1], ["1.1", 2], ["2", null]]);
+    expect(unplaced).toBe(2);
   });
 
   it("gives nothing for a document it cannot read", () => {

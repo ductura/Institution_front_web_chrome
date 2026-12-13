@@ -132,6 +132,8 @@ test('INT-04: nastavnik otvara predaju, pregledava sažetak i komentira, drugi k
 
     await test.step('Pregledaj prikaz učitanog zapisa procesa', async () => {
       // Daniel 9. 12.: the record's state is on "Sažetak procesa" (N-10), linked from the live work's process strip.
+      // NAST-1: the process card is in the "Rad" tab of the right panel.
+      await teacherPage.getByRole('tab', { name: workFrameMessages.tabWork, exact: true }).click();
       await teacherPage.getByRole('link', { name: workFrameMessages.timelineMore, exact: true }).click();
       await expect(teacherPage).toHaveURL(`${workPath}/sazetak`);
       const summary = teacherPage.getByRole('region', { name: n10Messages.title });

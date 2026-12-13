@@ -28,7 +28,8 @@ import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import { textBlocksOfDocument } from "../provenance/marked-text";
 import { wordsOf } from "../n06/facts-model";
-import { outlineOf } from "../n06/outline-model";
+import { chaptersOf, outlineOf } from "../n06/outline-model";
+import type { ThreadFilter, ThreadStats } from "../n06/MentorFrame";
 import { proposalsPort } from "../proposals/port";
 import type { TextAnchor } from "@/domain/collaboration";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -232,6 +233,17 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   }, [stopped, view.document]);
   // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
   const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
+  // NAST-1: the chapters with their comment counts, and the package's open/resolved filter of the comment list.
+  const [filter, setFilter] = useState<ThreadFilter>("all");
+  const chapterList = useMemo(
+    () => chaptersOf(stopped ? null : view.document, outline, placed.flatMap((p) => (p.thread.anchor ? [p.thread.anchor.nodeId] : []))),
+    [stopped, view.document, outline, placed],
+  );
+  const resolvedCount = placed.filter((p) => p.thread.state === "resolved").length;
+  const threadStats: ThreadStats = {
+    open: placed.length - resolvedCount, resolved: resolvedCount, filter, onFilter: setFilter,
+    onNew: () => select(),
+  };
   const select = () => {
     const root = textRef.current;
     const range = root && selectedRange(root, window.getSelection());
@@ -262,6 +274,15 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
+        chapters={chapterList} threads={stopped ? null : threadStats}
+        comments={stopped ? null : <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed} filter={filter}
+          nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
+          draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
+          textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
+          onDraftDone={() => setDraft(null)}
+          onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
+            if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
+          }} />}
         aside={<>
           {!stopped && <>
             <ReadOnlyMentor documentId={documentId} role="teacher" receiptHref={receiptHref} />
@@ -273,14 +294,6 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               mayEditDue={!view.submitted && (view.document !== null || view.empty)} />
             {/* PM2-R04 (M6.4): direct edits. Hidden while the server has no write route (TEACHER_EDIT_WRITABLE=false, TODO(ugovor)): a dead area is not shown. */}
             {TEACHER_EDIT_WRITABLE ? <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable /> : null}
-            <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
-              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
-              draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
-              textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
-              onDraftDone={() => setDraft(null)}
-              onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
-                if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
-              }} />
             {/* ED-130: the text checks; a finding becomes a new comment on its words. */}
             {view.document !== null && <TextChecksCard document={view.document} ready={comments.outcome?.kind === "ok"}
               onComment={(anchor, text) => { setDraft(anchor); setChecked((now) => ({ n: (now?.n ?? 0) + 1, text })); }} />}

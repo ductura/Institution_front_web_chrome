@@ -34,7 +34,7 @@ type Read = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; req
  * mandatory deadline and the doradaBanner with its four states. Success toasts appear only after the server
  * confirmed (B-6); a failure stays as an inline `role="alert"`.
  */
-export type RevisionSlots = { action: ReactNode; banner: ReactNode; dialog: ReactNode };
+export type RevisionSlots = { action: ReactNode; banner: ReactNode; dialog: ReactNode; /** NAST-1: the revision requests the work has, for the "Plan dorade" counter. */ count?: number };
 
 export default function RevisionSection({ documentId, current, port = revisionPort, bank, compareHref, onChanged, children }: {
   documentId: string; current: () => boolean; port?: RevisionPort;
@@ -125,6 +125,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
     </Dialog>
   ) : null;
   return <>{children({
+    count: read.requests.length,
     action: read.submitted ? <Button onClick={() => setOpen(true)}>{t.ask}</Button> : null,
     banner: banners,
     dialog: <>

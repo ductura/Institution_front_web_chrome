@@ -5,7 +5,7 @@ import type { OutlineEntry } from "./outline-model";
 import { workFrameMessages as text } from "./messages.hr";
 import styles from "./outline.module.css";
 
-function go(id: string): void {
+export function go(id: string): void {
   const target = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`);
   if (target === null) return;
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
