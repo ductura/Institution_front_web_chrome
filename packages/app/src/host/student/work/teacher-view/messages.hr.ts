@@ -13,6 +13,7 @@ export const teacherViewText = {
   origin: "Podrijetlo teksta",
   replay: "Reprodukcija Vašeg rada",
   back: "Natrag na rad",
+  panelWork: "Rad",
   loading: "Učitavanje…",
   unavailable: "Pregled se trenutačno ne može učitati.",
   retry: "Pokušaj ponovno",
