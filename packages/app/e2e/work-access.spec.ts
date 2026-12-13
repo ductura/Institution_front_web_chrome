@@ -99,7 +99,7 @@ test("a work of another institution reads as not found, never as an empty trail"
   expect(await serious(page)).toEqual([]);
 });
 
-test("503 offers a new read; 403 says only the administrator sees it", async ({ page }) => {
+test("503 says the trail cannot be read and offers a new read", async ({ page }) => {
   await server(page, "institution_admin", { status: 503, code: "unavailable" });
   await page.goto("/aplikacija/ustanova/trag-pristupa");
   await expect(page.getByText("Trag pristupa trenutačno nije moguće učitati")).toBeVisible();
