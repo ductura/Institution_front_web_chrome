@@ -47,6 +47,12 @@ describe("E-2 rows", () => {
     expect(continueRow(rows)?.id).toBe("a4");
     expect(continueRow(flatRows(COURSES, new Map()))).toBeNull();
   });
+  it("marks a row unknown only when the states read did not answer and the kind is not otherwise known (DIZ-ZADACI-STATUS)", () => {
+    const unknown = flatRows(COURSES, null);
+    expect(unknown.map((r) => [r.id, r.unknown ?? false])).toEqual([["a1", true], ["a2", false], ["a3", true], ["a4", true]]);
+    expect(flatRows(COURSES, new Map()).some((r) => r.unknown === true)).toBe(false);
+    expect("unknown" in flatRows(COURSES, new Map())[0]!).toBe(false);
+  });
 });
 
 describe("deadline tag", () => {
@@ -153,8 +159,13 @@ describe("P-4 urgency and order", () => {
   });
   it("puts a passed deadline into its own first section, Rok prošao (DIZ-ROK-PROSAO), and leaves empty sections out", () => {
     const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
-    const groups = sections(flatRows([{ id: "c", name: "K", assignments: [A, late] }], null), NOW);
+    const groups = sections(flatRows([{ id: "c", name: "K", assignments: [A, late] }], new Map()), NOW);
     expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["prosao", ["x"]], ["uskoro", ["a1"]]]);
+  });
+  it("never puts a row whose state is not known among the passed ones (DIZ-ZADACI-STATUS)", () => {
+    const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
+    const groups = sections(flatRows([{ id: "c", name: "K", assignments: [A, late] }], null), NOW);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["uskoro", ["x", "a1"]]]);
   });
   it("a submitted row with a passed deadline stays in Predano and a broken date stays in Kasnije", () => {
     const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
