@@ -98,7 +98,7 @@ function LogList({ page, filter, onFilter, onReset, moreFailed, onOlder }: {
       </div>
       {matching.length === 0
         ? <Card title={t.noMatchTitle} level={3} empty={t.noMatchBody} />
-        : <DataTable caption={t.table} columns={columns} rows={matching} rowKey={(row) => row.id} empty="" />}
+        : <DataTable caption={t.table} columns={columns} rows={matching} rowKey={(row) => String(row.id)} empty="" />}
       {partial && <p>{t.partNote}</p>}
       {moreFailed && <p role="alert">{t.moreFailed}</p>}
       {partial && <Button tone="secondary" onClick={onOlder}>{t.more}</Button>}

@@ -14,14 +14,14 @@ describe("dnevnik radnji konzole: prikaz", () => {
   it("najnovije prvo, s imenom i ulogom, a sustav kao posao", () => {
     const rows = rowsOf(entries);
     expect(rows.map((r) => r.id)).toEqual([3, 2, 1]);
-    expect(rows[0]).toMatchObject({ actor: "Sustav (sigurnosna kopija)", subject: t.noSubject, person: null });
-    expect(rows[1].actor).toBe("Božo Čorić (mrežni inženjer)");
-    expect(rows[2]).toMatchObject({ action: "Prijava", subject: "Račun" });
+    expect(rows[0]!).toMatchObject({ actor: "Sustav (sigurnosna kopija)", subject: t.noSubject, person: null });
+    expect(rows[1]!.actor).toBe("Božo Čorić (mrežni inženjer)");
+    expect(rows[2]!).toMatchObject({ action: "Prijava", subject: "Račun" });
   });
 
   it("izvršitelj bez imena i uloge nije prazan redak", () => {
-    expect(rowsOf([entry(9, { actorName: null, actorRole: null })])[0].actor).toBe(t.unknownActor);
-    expect(rowsOf([entry(9, { actorName: null })])[0].actor).toBe("operater");
+    expect(rowsOf([entry(9, { actorName: null, actorRole: null })])[0]!.actor).toBe(t.unknownActor);
+    expect(rowsOf([entry(9, { actorName: null })])[0]!.actor).toBe("operater");
   });
 
   it("filtrira po osobi (bez obzira na velika slova i dijakritike), vrsti i predmetu, a svi filteri se zbrajaju", () => {
@@ -46,7 +46,7 @@ describe("dnevnik radnji konzole: prikaz", () => {
   });
 
   it("u retku nema identifikatora, uređaja ni zahtjeva, i nema zbroja po osobi", () => {
-    const row = rowsOf([entry(5, { actorId: "00000000-0000-4000-8000-0000000000aa", deviceLabel: "Uređaj", requestId: "00000000-0000-4000-8000-0000000000bb" })])[0];
+    const row = rowsOf([entry(5, { actorId: "00000000-0000-4000-8000-0000000000aa", deviceLabel: "Uređaj", requestId: "00000000-0000-4000-8000-0000000000bb" })])[0]!;
     expect(JSON.stringify(row)).not.toMatch(/0000000000aa|Uređaj|0000000000bb/);
     expect(Object.keys(row).sort()).toEqual(["action", "actionKey", "actor", "at", "id", "person", "subject", "subjectKey"]);
   });
@@ -64,7 +64,7 @@ describe("razdoblje", () => {
     expect(periodOf("2026-12-13", "2026-12-13", now)!.to).toEqual(now);
   });
   it("loš ili obrnut ulaz je null", () => {
-    for (const [a, b] of [["", "2026-12-05"], ["2026-12-05", "2026-12-01"], ["2026-02-30", "2026-03-01"], ["2026-13-01", "2026-12-01"], ["x", "y"]]) {
+    for (const [a = "", b = ""] of [["", "2026-12-05"], ["2026-12-05", "2026-12-01"], ["2026-02-30", "2026-03-01"], ["2026-13-01", "2026-12-01"], ["x", "y"]]) {
       expect(periodOf(a, b, now)).toBeNull();
     }
   });

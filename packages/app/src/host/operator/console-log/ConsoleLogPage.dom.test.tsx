@@ -110,7 +110,7 @@ describe("ConsoleLogPage", () => {
     await click(t.apply);
     await act(async () => {});
     expect(urls).toHaveLength(2);
-    expect(decodeURIComponent(urls[1])).toContain("from=");
+    expect(decodeURIComponent(urls[1]!)).toContain("from=");
   });
 
   it("starije radnje: gumb učitava iza kursora i dodaje retke; pad pri tome zadržava učitano", async () => {
