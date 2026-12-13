@@ -39,6 +39,8 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     await skipGuide(page);
     // At 400 px the left panel is the drawer „Struktura rada”.
     if (width < 800) await page.getByRole("button", { name: "Struktura rada" }).click();
+    const structure = page.locator('[data-rail-group="structure"] > summary');
+    if (await structure.isVisible()) await structure.click();
     await page.getByText("Rokovi", { exact: true }).first().click();
     const block = page.locator("[data-faculty-exam-terms]");
     await expect(block).toContainText("Zimski ispitni predrok, 18.–22. 1. 2027.");
@@ -61,7 +63,9 @@ test("student: nedostupan odgovor se kaže kao nedostupan, ne kao prazno", async
   await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.getByText("Rokovi", { exact: true }).first().click();
+  const structure = page.locator('[data-rail-group="structure"] > summary');
+    if (await structure.isVisible()) await structure.click();
+    await page.getByText("Rokovi", { exact: true }).first().click();
   await expect(page.locator("[data-faculty-exam-terms]")).toContainText("Ispitni rokovi nisu dostupni.");
   await expect(page.locator("[data-faculty-exam-terms]")).not.toContainText("Nema ispitnog roka");
 });

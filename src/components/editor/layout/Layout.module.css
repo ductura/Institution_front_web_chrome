@@ -213,7 +213,7 @@
   background: var(--chrome); box-shadow: none; animation: none; border-bottom-color: transparent;
   min-height: 58px; padding-inline: clamp(16px, 1.85vw, 32px);
 }
-.app.framed > .status { min-height: 43px; padding-inline: clamp(16px, 1.85vw, 32px); }
+.app.framed > .status { min-height: 43px; overflow: visible; padding-inline: clamp(16px, 1.85vw, 32px); }
 @media (max-height: 820px) and (min-width: 761px) {
   .app.framed > .top:has([data-one-bar]) { min-height: 60px; }
   .app.framed [data-above-sheet]:has([data-student-tools]) { min-height: 51px; }

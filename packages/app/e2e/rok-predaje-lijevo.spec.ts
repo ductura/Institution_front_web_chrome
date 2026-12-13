@@ -32,6 +32,8 @@ test.describe("ED-37 submission deadline in the left panel", () => {
     await page.goto(PATH);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
+    const structure = page.locator('[data-rail-group="structure"] > summary');
+    if (await structure.isVisible()) await structure.click();
     await page.getByText("Rokovi", { exact: true }).first().click();
     const due = page.locator("p[data-due]").filter({ hasText: "Rok predaje" });
     await expect(due).toBeVisible();

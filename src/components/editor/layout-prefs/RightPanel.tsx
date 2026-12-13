@@ -141,14 +141,14 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>
     <div className={styles.rightScroll} data-panel-scroll="">
     {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); it stands in the Mentor tab's "⋯" menu. */}
-    {(layout !== "a" || !groups.includes("comments")) && <div className={styles.rightSettings}>{settings}</div>}
+    {((layout !== "a" && !sheet) || !groups.includes("comments")) && <div className={styles.rightSettings}>{settings}</div>}
     {layout === "a" && <div className="panel-tabs right-tabs" data-right-tabs="">
       <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
           tabIndex={id === openTab ? 0 : -1} className="right-tabs__tab" data-group={id} onClick={() => chooseTab(id)}
           aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined}>
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[id]} /></svg>
-          <span>{t.groups[id]}</span>
+          <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
         </button>)}
       </div>
       {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
@@ -172,7 +172,22 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         </div>
       </div>}
     </>}
-    {layout === "c" && <>
+    {layout === "c" && sheet && <>
+      <div className={styles.iconStrip} role="tablist" aria-label={messagesHr.workspace.panelTabs} onKeyDown={moveTab}>
+        {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`}
+          aria-selected={openTab === id} aria-controls={`right-panel-${id}`} tabIndex={openTab === id ? 0 : -1}
+          aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined} onClick={() => chooseTab(id)}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[id]} /></svg>
+          <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
+        </button>)}
+      </div>
+      {tabOrder.map((id) => <div key={id} id={`right-panel-${id}`} role="tabpanel" aria-labelledby={`right-tab-${id}`}
+        hidden={id !== openTab} data-panel-content="" className={styles.rightContent}>
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={() => chooseTab(tabOrder.includes("work") ? "work" : id)}>{content(id)}</MentorTab> : view(id)}
+      </div>)}
+    </>}
+    {layout === "c" && !sheet && <>
       <div className={styles.iconStrip} role="group" aria-label={messagesHr.workspace.panelTabs}>
         {groups.map((group) => <Button key={group} tone="quiet" aria-pressed={shown === group} title={label(group)}
           onClick={() => onSelect(!drawer && shown === group ? null : group)}>

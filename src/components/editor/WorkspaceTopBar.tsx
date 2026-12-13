@@ -182,7 +182,7 @@ export function WorkspaceTopBarView({
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
-            {saved === null ? null : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text.startsWith("Otvoreno u drugoj kartici") ? "Samo čitanje" : saved.text}</span></span>}
+            {saved === null ? null : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}

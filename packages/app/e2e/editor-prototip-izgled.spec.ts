@@ -708,8 +708,8 @@ test("student editor visual evidence", async ({ page }) => {
   const calls: string[] = [];
   const watch = (req: import("@playwright/test").Request) => { if (req.url().includes("/api/")) calls.push(req.url()); };
   page.on("request", watch);
-  await page.goto("/aplikacija/ogledni-rad/index.html");
-  await expect(page.locator("#paperTitle")).toHaveText("Politička participacija mladih u digitalnom dobu");
+  await page.goto("/aplikacija/ogledni-rad");
+  await expect(page.locator("#paperTitle")).toHaveText("Politička participacija mladih u digitalnom dobu", { timeout: 20_000 });
   await expect(page.locator("#writing h2")).toHaveCount(7);
   await expect(page.locator("#right [data-thread]")).toHaveCount(4);
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
@@ -731,6 +731,12 @@ test("student editor visual evidence", async ({ page }) => {
   await page.keyboard.insertText("Ogledna izmjena čćžšđ.");
   await page.reload();
   await expect(page.locator("#writing")).toContainText("Ogledna izmjena čćžšđ.");
+  await page.locator("#bottom [data-act=export]").click();
+  const download = page.waitForEvent("download");
+  await page.locator("#modal [data-act=docx]").click();
+  const doc = await download;
+  expect(doc.suggestedFilename()).toMatch(/\.docx$/);
+  expect(await doc.failure()).toBeNull();
   await page.locator("#head [data-act=submit]").click();
   await expect(page.locator("#modal")).toContainText("Lokalna simulacija");
   page.off("request", watch);

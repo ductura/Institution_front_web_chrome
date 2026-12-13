@@ -935,3 +935,9 @@
 @media (min-width: 1091px) and (max-height: 820px) {
   :root[data-editor-look] [data-rail-faculty] { min-block-size: 77px; }
 }
+
+/* Keep the keyboard ring visible when the institution's sheet is scaled down. */
+:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible {
+  outline: max(2px, calc(2.5px / var(--sheet-fit, 1) / var(--editor-scale, 1))) solid var(--accent) !important;
+  outline-offset: 2px;
+}

@@ -115,7 +115,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
       {ready && !filtered ? (
         <section aria-labelledby="sample-work-heading">
           <h2 id="sample-work-heading">Ogledni diplomski rad</h2>
-          <a className={own.reset} href={appHref(base, "/ogledni-rad/index.html")} target="_blank" rel="noopener noreferrer">
+          <a className={own.reset} href={appHref(base, "/ogledni-rad")} target="_blank" rel="noopener noreferrer">
             Politička participacija mladih u digitalnom dobu
           </a>
           <p>Isprobaj pisanje, komentare mentora i predaju. Primjer se otvara u novoj kartici. Izmjene ostaju u njoj do zatvaranja i ne šalju se nastavniku.</p>

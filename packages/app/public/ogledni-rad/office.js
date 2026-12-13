@@ -1,8 +1,8 @@
 "use strict";
 const xml=s=>esc(String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,''));
 function download(data,suffix,type,stem=work.name){
- const a=document.createElement('a'),u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));
- a.href=u;a.download=stem.replace(/[^\p{L}\d_ -]/gu,'').trim().slice(0,84)+suffix;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)
+ const name=stem.replace(/[^\p{L}\d_ -]/gu,'').trim().slice(0,84)+suffix;
+ window.ducturaExerciseFiles.downloadBlob(data instanceof Blob?data:new Blob([data],{type}),name);
 }
 function printable(){
  const root=htmlNode(clipboardHTML(work.html));
@@ -27,7 +27,11 @@ function pagePrint(){
 }
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',D='http://schemas.openxmlformats.org/drawingml/2006/',HEADER='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 function buildOffice(root,f){
- const z=new JSZip(),ns=`xmlns:w="${W}" xmlns:r="${R}" xmlns:a="${D}main" xmlns:wp="${D}wordprocessingDrawing" xmlns:pic="${D}picture"`;
+ const z=[],ns=`xmlns:w="${W}" xmlns:r="${R}" xmlns:a="${D}main" xmlns:wp="${D}wordprocessingDrawing" xmlns:pic="${D}picture"`;
+ function part(name,content,options){
+  const data=options?.base64?Uint8Array.from(atob(content),ch=>ch.charCodeAt(0)):new TextEncoder().encode(content);
+  z.push({name,data});
+ }
  const links=[],images=[],notes=[],cm=n=>Math.round(Number(n)*1440/2.54),[t,r,b,l]=f.margins.map(cm);
  function rel(type,path,ext=false){links.push(`<Relationship Id="rId${links.length+1}" Type="${R}/${type}" Target="${xml(path)}"${ext?' TargetMode="External"':''}/>`);return 'rId'+links.length}
  const footer=rel('footer','footer1.xml');rel('styles','styles.xml');
@@ -36,7 +40,7 @@ function buildOffice(root,f){
  const textRun=(s,pr='')=>`<w:r><w:rPr>${pr}</w:rPr><w:t xml:space="preserve">${xml(s).replace(/\n/g,'</w:t><w:br/><w:t xml:space="preserve">')}</w:t></w:r>`;
  function imageRun(n){
   const m=n.src.match(/^data:image\/(jpeg|png);base64,([\s\S]+)$/);if(!m)return textRun(n.alt||'Slika');
-  let i=images.length+1,path='media/slika'+i+'.'+m[1],id=rel('image',path);images.push(path);z.file('word/'+path,m[2],{base64:true});
+  let i=images.length+1,path='media/slika'+i+'.'+m[1],id=rel('image',path);images.push(path);part('word/'+path,m[2],{base64:true});
   const w=n.naturalWidth||+n.getAttribute('width')||640,h=n.naturalHeight||+n.getAttribute('height')||420;
   const ratio=Math.min(9525,(cm(f.paper[0])-r-l)*635/w,(cm(f.paper[1])-t-b-1000)*635/h);
   const size=`cx="${Math.round(w*ratio)}" cy="${Math.round(h*ratio)}"`;
@@ -69,27 +73,28 @@ function buildOffice(root,f){
   return paragraph(run(n),lev,align,n.tagName==='BLOCKQUOTE'?'<w:ind w:left="540" w:right="540"/>':'')
  }
  const body=[...root.childNodes].map(block).join('');
- z.file('word/document.xml',HEADER+`<w:document ${ns}><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="${footer}"/><w:pgSz w:w="${cm(f.paper[0])}" w:h="${cm(f.paper[1])}"/><w:pgMar w:top="${t}" w:right="${r}" w:bottom="${b}" w:left="${l}" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`);
- z.file('word/styles.xml',HEADER+`<w:styles ${ns}><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:rFonts w:ascii="${xml(f.font)}" w:hAnsi="${xml(f.font)}"/><w:sz w:val="${Math.round(f.size*2)}"/><w:lang w:val="hr-HR"/></w:rPr></w:style>${[1,2,3,4].map(i=>`<w:style w:type="paragraph" w:styleId="Heading${i}"><w:name w:val="heading ${i}"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="${i-1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${Math.round(f.size*2)+(5-i)*3}"/></w:rPr></w:style>`).join('')}</w:styles>`);
- z.file('word/footer1.xml',HEADER+`<w:ftr ${ns}>${paragraph('<w:fldSimple w:instr="PAGE"/>',0,'center')}</w:ftr>`);
+ part('word/document.xml',HEADER+`<w:document ${ns}><w:body>${body}<w:sectPr><w:footerReference w:type="default" r:id="${footer}"/><w:pgSz w:w="${cm(f.paper[0])}" w:h="${cm(f.paper[1])}"/><w:pgMar ${["top","right","bottom","left"].map((edge,index)=>`w:${edge}="${[t,r,b,l][index]}"`).join(" ")} w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+ part('word/styles.xml',HEADER+`<w:styles ${ns}><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:rFonts w:ascii="${xml(f.font)}" w:hAnsi="${xml(f.font)}"/><w:sz w:val="${Math.round(f.size*2)}"/><w:lang w:val="hr-HR"/></w:rPr></w:style>${[1,2,3,4].map(i=>`<w:style w:type="paragraph" w:styleId="Heading${i}"><w:name w:val="heading ${i}"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="${i-1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${Math.round(f.size*2)+(5-i)*3}"/></w:rPr></w:style>`).join('')}</w:styles>`);
+ part('word/footer1.xml',HEADER+`<w:ftr ${ns}>${paragraph('<w:fldSimple w:instr="PAGE"/>',0,'center')}</w:ftr>`);
  if(notes.length){
   rel('footnotes','footnotes.xml');
-  z.file('word/footnotes.xml',HEADER+`<w:footnotes ${ns}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>${notes.map((s,i)=>`<w:footnote w:id="${i+1}">${paragraph('<w:r><w:footnoteRef/></w:r>'+textRun(' '+s))}</w:footnote>`).join('')}</w:footnotes>`)
+  part('word/footnotes.xml',HEADER+`<w:footnotes ${ns}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>${notes.map((s,i)=>`<w:footnote w:id="${i+1}">${paragraph('<w:r><w:footnoteRef/></w:r>'+textRun(' '+s))}</w:footnote>`).join('')}</w:footnotes>`)
  }
- z.file('word/_rels/document.xml.rels',rels(links));z.file('_rels/.rels',rels([`<Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/>`]));
+ part('word/_rels/document.xml.rels',rels(links));part('_rels/.rels',rels([`<Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/>`]));
  const parts={document:'document.main',styles:'styles',footer1:'footer',...(notes.length?{footnotes:'footnotes'}:{})};
- z.file('[Content_Types].xml',HEADER+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>'+Object.entries(parts).map(([k,v])=>`<Override PartName="/word/${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${v}+xml"/>`).join('')+'</Types>');
+ part('[Content_Types].xml',HEADER+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>'+Object.entries(parts).map(([k,v])=>`<Override PartName="/word/${k}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${v}+xml"/>`).join('')+'</Types>');
  return z
 }
 async function exportDoc(){
- try{const blob=await buildOffice(printable(),form()).generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});download(blob,'.docx');closeModal(false);toast('Word dokument pripremljen za preuzimanje.')}catch{warn('Izvoz nije uspio. Pokušaj spremiti tekst rada.')}
+ try{const bytes=await window.ducturaExerciseFiles.writeZip(buildOffice(printable(),form()));const blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});download(blob,'.docx');closeModal(false);toast('Word dokument pripremljen za preuzimanje.')}catch{warn('Izvoz nije uspio. Pokušaj spremiti tekst rada.')}
 }
 async function fileText(file){
  if(file.size>5e6)throw Error('Za primjer odaberi datoteku do 5 MB.');
  if(!/\.docx$/i.test(file.name))return file.text();
- const z=await JSZip.loadAsync(await file.arrayBuffer());let entry=z.file('word/document.xml');
- if(!entry||entry._data.uncompressedSize>5e6)throw Error('Nedostupan ili prevelik sadržaj dokumenta.');
- const data=await entry.async('string');if(/<!DOCTYPE/i.test(data))throw Error('Nepodržani XML.');
+ const entries=await window.ducturaExerciseFiles.readZip(new Uint8Array(await file.arrayBuffer()),{maxTotalDecompressed:24000000});
+ const entry=entries.find(item=>item.name==='word/document.xml');
+ if(!entry||entry.data.length>5e6)throw Error('Nedostupan ili prevelik sadržaj dokumenta.');
+ const data=new TextDecoder().decode(entry.data);if(/<!DOCTYPE/i.test(data))throw Error('Nepodržani XML.');
  const d=new DOMParser().parseFromString(data,'application/xml');
  return [...d.getElementsByTagNameNS(W,'p')].map(p=>[...p.getElementsByTagNameNS(W,'t')].map(n=>n.textContent).join('')).join('\n')
 }

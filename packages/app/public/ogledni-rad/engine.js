@@ -74,15 +74,15 @@ function changed(origin='',immediate=false,silent=false){
 }
 function repaint(){
  indexDoc();work.html=ed.innerHTML;
- const top=$('.leftScroll')?.scrollTop||0;renderLeft();if($('.leftScroll'))$('.leftScroll').scrollTop=top;
+ const scrollOffset=$('.leftScroll')?.scrollTop||0;renderLeft();if($('.leftScroll'))$('.leftScroll').scrollTop=scrollOffset;
  bottom();renderRight(true);schedulePins();updateTools()
 }
 function undo(redo=false){
  if(!editable())return;
  const src=redo?ahead:back;if(!src.length)return toast(redo?'Nema izmjena za ponavljanje.':'Nema ranijih izmjena u ovoj sesiji.');
- const id=currentBlock()?.id;const top=scrollBox.scrollTop;
+ const id=currentBlock()?.id;const scrollOffset=scrollBox.scrollTop;
  (redo?back:ahead).push(work.html);ed.innerHTML=src.pop();lastEdit=0;selection=null;
- changed('',true,true);const n=resolve(id);if(ed.contains(n))putRange(atNode(n,true));scrollBox.scrollTop=top
+ changed('',true,true);const n=resolve(id);if(ed.contains(n))putRange(atNode(n,true));scrollBox.scrollTop=scrollOffset
 }
 function execEdit(cmd,value=null,reason=''){
  if(!editable())return toast('Za izmjene otvori pisanje.');
@@ -141,7 +141,7 @@ function schedulePins(){
 }
 function paintPins(){
  let layers={question:[],edit:[],source:[],live:[],find:findings.filter(r=>ed.contains(r.startContainer))},pins=[];
- const top=$('#paper').getBoundingClientRect().top;
+ const scrollOffset=$('#paper').getBoundingClientRect().top;
  if(prefs.marks||mentor)for(const c of work.threads){
   if(c.state==='done'&&selected!==c.id)continue;
   for(let i=0;i<c.anchors.length;i++){
@@ -149,7 +149,7 @@ function paintPins(){
    if(rang instanceof Range)layers[c.id===selected?'live':c.kind==='edit'?'edit':c.kind==='source'?'source':'question'].push(rang);
    if(prefs.gutter||mentor){
     const rect=rang.getClientRects()[0]||rang.getBoundingClientRect();
-    pins.push({top:rect.top-top-9,c})
+    pins.push({top:rect.top-scrollOffset-9,c})
    }
   }
  }
@@ -157,8 +157,8 @@ function paintPins(){
   CSS.highlights.delete(k);if(v.length)CSS.highlights.set(k,new Highlight(...v.slice(0,600)))
  }
  let prev=-80;
- $('#pins').innerHTML=pins.sort((a,b)=>a.top-b.top).map(({top,c})=>{
-  prev=Math.max(top,prev+32);return btn('marker:'+c.id,'<span class="num">'+c.id+'</span>','','pin '+c.kind+(selected===c.id?' active':''),'Komentar '+c.id+' · '+short(c.body,50),'style="top:'+Math.round(prev)+'px"')
+ $('#pins').innerHTML=pins.sort((a,b)=>a.top-b.top).map(({top:pinY,c})=>{
+  prev=Math.max(pinY,prev+32);return btn('marker:'+c.id,'<span class="num">'+c.id+'</span>','','pin '+c.kind+(selected===c.id?' active':''),'Komentar '+c.id+' · '+short(c.body,50),'style="top:'+Math.round(prev)+'px"')
  }).join('')
 }
 function popSelection(){
