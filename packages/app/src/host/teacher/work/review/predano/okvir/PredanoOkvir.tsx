@@ -11,6 +11,7 @@ import { Margina, MarginParagraph, type MarginBlock, type MarginComment } from "
 import { chaptersOf, type Chapter } from "./model";
 import { okvirMessages as t } from "./messages.hr";
 import OkvirShell, { type OtherView, type SentVersion, type Submission } from "./OkvirShell";
+import { ReadingTools, ReviewHost } from "./PredanoTools";
 import type { OkvirSlots } from "./slots";
 
 /** The paragraphs of the chapters in the shape the margin works on. */
@@ -80,8 +81,10 @@ export default function PredanoOkvir({ documentId, session, version, submission,
       return <Margina version={version ?? 0} blocks={blocks} notes={[]} comments={comments} activeSection={at}>{children}</Margina>;
     },
     paragraph: (p, at) => <MarginParagraph block={{ id: p.id, text: p.text, chapter: at.chapter, position: at.position, section: at.section }} />,
+    tools: (context) => <ReadingTools context={context} />,
+    review: { open: (context, close) => <ReviewHost context={context} student={submission.student} title={submission.title} close={close} /> },
     ...slots,
-  }), [blocks, comments, version, slots]);
+  }), [blocks, comments, version, slots, submission.student, submission.title]);
   const unavailable = view.connection === "signedOut" || view.connection === "notFound";
   const state = view.document !== null ? "ready" : view.empty ? "none" : unavailable ? "unavailable" : "loading";
   return <OkvirShell {...{ documentId, version, chapters, state, submission, versions, slots: merged, changes, onOtherView, liveHref }} />;

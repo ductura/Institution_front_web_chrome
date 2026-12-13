@@ -13,6 +13,8 @@ export type SlotContext = {
   readonly chapters: readonly Chapter[];
   /** The paragraph the shell is currently showing at the top, for the margin and the bookmark. */
   readonly currentParagraph: string | null;
+  /** How many chapters the teacher has marked as read (optional so test contexts stay small). */
+  readonly readChapters?: number;
 };
 
 /** Per paragraph, rendered in the margin of the paper (P1: comments and notes pinned to a paragraph). */

@@ -100,7 +100,7 @@ describe("OkvirShell", () => {
   });
 
   it("draws the slots only when a part supplies them", () => {
-    mount({ slots: { margin: (p) => h("em", { "data-margin": p.id }, "m"), review: { open: (_c, close) => h("button", { onClick: close }, "Zatvori osvrt") }, tools: () => h("i", { "data-tools": "" }) } });
+    mount({ slots: { margin: (p) => h("em", { "data-margin": p.id }, "m"), review: { open: (_c, close) => h("div", { role: "dialog" }, h("button", { onClick: close }, "Zatvori osvrt")) }, tools: () => h("i", { "data-tools": "" }) } });
     expect(host.querySelectorAll("[data-margin]").length).toBe(2);
     expect(host.querySelector("[data-tools]")).not.toBeNull();
     act(() => button(t.review).click());

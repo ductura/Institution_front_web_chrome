@@ -88,7 +88,8 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
   useEffect(() => { if (chapters.length > 0) setReading((r) => keepKnown(r, chapters)); }, [chapters]);
   const update = useCallback((next: Reading) => { setReading(next); saveReading(storage, key, next); }, [storage, key]);
 
-  const context: SlotContext = useMemo(() => ({ documentId, version, chapters, currentParagraph: current ?? reading.at }), [documentId, version, chapters, current, reading.at]);
+  const readChapters = chapters.filter((c) => reading.read.includes(c.id)).length;
+  const context: SlotContext = useMemo(() => ({ documentId, version, chapters, currentParagraph: current ?? reading.at, readChapters }), [documentId, version, chapters, current, reading.at, readChapters]);
   const words = totalWords(chapters);
   const readCount = chapters.filter((c) => reading.read.includes(c.id)).length;
   const sent: readonly SentVersion[] = versions ?? (version === null ? [] : [{ n: version, at: submission.submittedAt }]);
@@ -286,7 +287,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
           </div>
         </Dialog>
       )}
-      {layer === "review" && slots.review && <Dialog label={t.review} title={t.review} onClose={close}>{slots.review.open(context, close)}</Dialog>}
+      {layer === "review" && slots.review && slots.review.open(context, close)}
       {layer === "preview" && slots.review?.preview && <Dialog label={t.preview} title={t.preview} onClose={close}>{slots.review.preview(context, close)}</Dialog>}
     </section>
   );
