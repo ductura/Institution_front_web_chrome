@@ -256,7 +256,9 @@ function hideLoneSeparators(row: HTMLElement, wrap: HTMLElement): void {
 }
 
 /** STUD-3 (package toolbar): Komentar, the marker, the counters and Pronađi are not in the package's row; in the one top bar they always live in Više (their shortcuts stay). */
-export const ALWAYS_MORE_ROW = (key: string) => key === "row:comment" || key === "row:find" || key.startsWith("row:counter:");
+/** The package's row shows only Navod and Umetni of the row tools; Fokus closes it; everything else lives in Više. */
+export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:cite", "row:insert", "row:focus"];
+export const ALWAYS_MORE_ROW = (key: string) => key.startsWith("row:") && !ALWAYS_SHOWN_ROW.includes(key);
 export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker"];
 
 function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean, context = "", keep: readonly string[] = [], always = false): string[] {

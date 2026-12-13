@@ -101,6 +101,8 @@
 :global([data-student-tools]) > :global([data-toolbar-spacer]),
 :global([data-student-tools]) > :global([data-toolbar-spacer]) ~ * { order: 2; }
 :global([data-student-tools]) > .wrap [data-toolbar-group="more"] { order: 3; }
+/* STUD-3 (package): Više stands before the full-screen button, which closes the row. */
+:global([data-student-tools]) > :global(button[data-tool="focus"]) { order: 4; }
 :global([data-student-tools]) > .wrap[data-show-more="false"] [data-toolbar-group="more"] { display: none; }
 /* Prototype phone bar (editor.css:306-307) has `.tb` and `.sel` at 40 px; the product's touch targets are 44 × 44
    (NF2-P4, toolbar-targets.spec), so the phone bar keeps 44 here. A difference from the prototype for Daniel to judge. */
