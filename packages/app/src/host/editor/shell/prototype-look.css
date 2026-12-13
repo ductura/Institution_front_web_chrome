@@ -756,6 +756,13 @@
 :root[data-editor-look] .outline__head > button[data-head-icon="find"] { --head-icon: url("./tool-icons/find.svg"); }
 :root[data-editor-look] .outline__head > button[data-head-icon="fold"] { --head-icon: url("./tool-icons/rail-fold.svg"); }
 :root[data-editor-look] .outline__head > button[data-head-icon="unfold"] { --head-icon: url("./tool-icons/rail-unfold.svg"); }
+/* STUD-2 (package `.subhead`): at rest the head shows only its name. The quiet tools come with the pointer over the head
+   or the focus in it, so the keyboard reaches them all; a tool that is on (the search, only the headings) stays. */
+@media (hover: hover) and (pointer: fine) {
+  :root[data-editor-look] [data-rail-scroll] .outline__head > button.outline__mini { opacity: 0; transition: opacity 120ms ease; }
+  :root[data-editor-look] [data-rail-scroll] .outline__head:is(:hover, :focus-within) > button.outline__mini,
+  :root[data-editor-look] [data-rail-scroll] .outline__head > button.outline__mini[aria-pressed="true"] { opacity: 1; }
+}
 @media (pointer: coarse) {
   :root[data-editor-look] .outline__head > button.outline__mini { inline-size: 36px; block-size: 36px; }
 }
@@ -770,7 +777,8 @@
 :root[data-editor-look] .outline__item.l2 > .outline__link > .rt { font-weight: 460; }
 :root[data-editor-look] .outline__link > .rnum { min-inline-size: 17px; text-align: center; font-size: inherit; color: var(--ink-3); }
 :root[data-editor-look] .outline__item > .outline__link > .rt { text-overflow: ellipsis; }
-:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: var(--selected); border-radius: var(--radius-sm); }
+/* Package `--shade`: the gold at 9 % in the panel's ground, softer than the text selection. */
+:root[data-editor-look] .outline__item:has(> [aria-current="location"]) { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); border-radius: var(--radius-sm); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"],
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rnum { color: var(--accent); }
 :root[data-editor-look] .outline__item > .outline__link[aria-current="location"] > .rt { font-weight: 570; }
@@ -884,8 +892,27 @@
 }
 :root[data-editor-look] [data-rail-variant] > button[data-rail-help] > span { background: var(--ink-3); }
 @media (pointer: coarse) { :root[data-editor-look] [data-rail-variant] > button[data-rail-help] { inline-size: 36px; block-size: 36px; } }
-:root[data-editor-look] [data-rail-variant] > span:first-child { display: inline-flex; align-items: center; gap: 10px; flex: 1; min-inline-size: 0; }
-:root[data-editor-look] [data-rail-variant] > span::before {
+/* "Prikaz" is a disclosure: its row is the sliders icon and the word; the way of listing and "Prilagodi panel" open above it. */
+:root[data-editor-look] [data-rail-variant] > details[data-rail-view] { position: relative; flex: 1; min-inline-size: 0; }
+:root[data-editor-look] [data-rail-view] > summary {
+  display: flex; align-items: center; gap: 10px; min-block-size: 36px; padding: 0 6px; margin-inline-start: -6px; border-radius: var(--radius-sm);
+  list-style: none; cursor: pointer; font-size: 0.86rem; font-weight: 500; color: var(--ink-2);
+}
+:root[data-editor-look] [data-rail-view] > summary::-webkit-details-marker { display: none; }
+:root[data-editor-look] [data-rail-view] > summary:hover { background: var(--hover); color: var(--ink); }
+:root[data-editor-look] [data-rail-view] > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:root[data-editor-look] [data-rail-view-menu] {
+  position: absolute; inset-block-end: calc(100% + 8px); inset-inline-start: -6px; z-index: 5; display: grid; gap: 4px; min-inline-size: 200px;
+  padding: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm); background: var(--chrome); box-shadow: 0 10px 28px #0003;
+  font-size: 12px; color: var(--ink-3);
+}
+:root[data-editor-look] [data-rail-view-menu] > span { padding: 2px 6px; font-weight: 500; color: var(--ink-2); }
+:root[data-editor-look] [data-rail-view-menu] > button {
+  inline-size: auto; min-inline-size: 0; block-size: auto; padding: 6px; border: 0; display: block; text-align: start; background: transparent; box-shadow: none;
+  border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; color: var(--ink-2); text-decoration: none;
+}
+:root[data-editor-look] [data-rail-view-menu] > button:hover { background: var(--hover); color: var(--ink); }
+:root[data-editor-look] [data-rail-view] > summary::before {
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
   -webkit-mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat; mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat;
 }

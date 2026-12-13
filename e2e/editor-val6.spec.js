@@ -45,6 +45,9 @@ async function openDrawer(page, name) {
 }
 
 async function selectLayout(page, panel, name, layout) {
+  // STUD-2: on the left the settings sit in the menu that the last row "Prikaz" opens.
+  const view = panel.locator('details[data-rail-view]');
+  if (await view.count() && !(await view.evaluate((d) => d.open))) await view.locator('> summary').click();
   await button(panel, name).click();
   const settings = dialog(page, name);
   const option = settings.getByRole('group', { name: 'Raspored', exact: true })

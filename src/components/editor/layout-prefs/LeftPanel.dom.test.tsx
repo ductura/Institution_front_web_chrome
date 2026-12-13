@@ -156,6 +156,14 @@ it("layout a: \"Što sada\" and the thesis are rows under the chapters, and \"Pr
   expect(variant.closest("[data-rail-scroll]")).toBeNull();
   expect(variant.previousElementSibling?.hasAttribute("data-rail-foot")).toBe(true);
   expect(variant.textContent).toContain("Prilagodi panel");
+  // STUD-2 (package `.preferences`): one row "Prikaz" opens the way of listing and the settings; Escape closes it.
+  const view = variant.querySelector<HTMLDetailsElement>("details[data-rail-view]")!;
+  expect(view.querySelector("summary")?.textContent).toBe(leftHr.tools.view);
+  expect(view.querySelector("[data-rail-view-menu]")?.textContent).toContain("Prilagodi panel");
+  view.open = true;
+  act(() => { view.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  expect(view.open).toBe(false);
+  expect(document.activeElement).toBe(view.querySelector("summary"));
 });
 
 // ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a card says its words against the goal and draws a bar.

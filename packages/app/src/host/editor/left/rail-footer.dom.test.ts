@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
+import { publishSessionGoal } from "../writing-session/session-goal";
 import { RailFooter } from "./LeftSectionsHost";
 
 const status = vi.hoisted(() => ({ words: null as number | null }));
@@ -40,6 +41,21 @@ describe("rail footer", () => {
     expect(await footText()).toBe("Opseg63 % | 63% | 1 252 od 2 000 riječi");
     status.words = null;
     expect(await footText()).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");
+  });
+
+  // STUD-2 (package `.goal`): a writing session with a word goal turns the meter into "Današnji cilj"; without it, "Opseg".
+  it("shows the session's words against its goal as today's goal while a session runs", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    status.words = 1252;
+    publishSessionGoal({ written: 320, goal: 1000 });
+    try {
+      expect(await footText()).toBe("Današnji cilj32 % | 32% | 320 od 1 000 riječi");
+      publishSessionGoal({ written: -5, goal: 0 });
+      expect(await footText()).toBe("Opseg63 % | 63% | 1 252 od 2 000 riječi");
+    } finally {
+      publishSessionGoal(null);
+      status.words = null;
+    }
   });
 
   it("opens the Napredak section when pressed", async () => {

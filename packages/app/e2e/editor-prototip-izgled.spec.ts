@@ -225,6 +225,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const only = rail.getByRole("button", { name: "Samo naslovi", exact: true });
     const copy = rail.getByRole("button", { name: "Stavi sadržaj rada u međuspremnik" });
     await expect(copy).toBeVisible();
+    // STUD-2 (package `.subhead`): at rest the head shows only its name; the tools come with the pointer over it.
+    await expect(copy).toHaveCSS("opacity", "0");
+    await rail.locator(".outline__head").hover();
+    await expect(copy).toHaveCSS("opacity", "1");
     await expect(only).toHaveAttribute("aria-pressed", "false");
     await only.click();
     await expect(only).toHaveAttribute("aria-pressed", "true");
@@ -555,7 +559,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
     const variant = rail.locator("[data-rail-variant]");
     await expect(variant).toHaveCSS("border-top-width", "1px");
-    await expect(variant.locator("> span")).toHaveCSS("font-weight", "500");
+    // STUD-2 (package `.preferences`): one row "Prikaz"; the way of listing and "Prilagodi panel" open from it.
+    const view = variant.locator("details[data-rail-view] > summary");
+    await expect(view).toHaveText("Prikaz");
+    await view.click();
+    await expect(variant.locator("[data-rail-view-menu] > span")).toHaveCSS("font-weight", "500");
     // ED-DIZ (panel): a quiet word button, not a link: no underline, weight 500, at the panel's 12 px.
     const customise = variant.getByRole("button", { name: /Prilagodi/u });
     await expect(customise).toHaveCSS("text-decoration-line", "none");

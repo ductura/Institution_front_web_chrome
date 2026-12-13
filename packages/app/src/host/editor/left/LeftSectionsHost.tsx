@@ -45,6 +45,7 @@ import { momentHr } from "../../student/work/frame";
 import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import { useSessionGoal } from "../writing-session/session-goal";
 import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
 
@@ -109,12 +110,15 @@ function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: nu
     section.scrollIntoView?.({ block: "nearest" });
   };
   // STUD-2 (package `.goal`): the scope as a label with its percent, a thin meter, then the words line as before.
-  const goal = range ? (range.min || range.max) : 0;
-  const percent = goal > 0 ? Math.min(100, Math.round((100 * total) / goal)) : null;
-  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>
-    {percent !== null && <span data-foot-head=""><b>{t.progress.scope}</b><em>{percent} %</em></span>}
+  // With a writing session's word goal running, the meter is "Današnji cilj": the words written in it against the goal.
+  const today = useSessionGoal();
+  const goal = today ? today.goal : range ? (range.min || range.max) : 0;
+  const done = today ? today.written : total;
+  const percent = goal > 0 ? Math.min(100, Math.round((100 * done) / goal)) : null;
+  return <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
+    {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
     {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
-    <small data-foot-words="">{railFootLine(total, range, dueAt, now)}</small>
+    <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
   </button>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);

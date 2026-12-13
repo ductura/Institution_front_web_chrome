@@ -132,6 +132,9 @@ export const leftHr = {
   },
   progress: {
     scope: "Opseg",
+    /** STUD-2 (package `.goal`): while a writing session with a word goal runs. */
+    today: "Današnji cilj",
+    todayWords: (written: number, goal: number) => `${spaced(written)} od ${spaced(goal)} riječi`,
     words: (n: number) => `${n} riječi u radu`,
     session: (n: number) => `Ova sesija: ${n >= 0 ? "+" : ""}${n} riječi`,
     pages: (n: number) => `oko ${n} str.`,
@@ -154,6 +157,8 @@ export const leftHr = {
     shortcuts: "Prečaci",
     /** The row under the chapters that takes the reader to the list of sources on the sheet. */
     literature: "Literatura",
+    /** STUD-2 (package `.preferences`): the column's last row opens the way of listing and "Prilagodi panel". */
+    view: "Prikaz",
     /** The work's start, from the "Sadržaj rada" head (the work's name stands in the title). */
     toTop: (title: string) => (title === "" ? "Na početak rada" : `Na početak rada: ${title}`),
   },

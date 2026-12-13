@@ -2,7 +2,7 @@
 
 import { Button, Details, PanelTabs } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -463,6 +463,15 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     <span data-rail-crest="" aria-hidden="true" />
     <span><b>{faculty.title}</b>{faculty.program && <small>{faculty.program}</small>}</span>
   </>;
+  // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
+  const closeView = (event: KeyboardEvent<HTMLDetailsElement>) => {
+    if (event.key !== "Escape" || !event.currentTarget.open) return;
+    // The settings dialog opened from the menu answers its own Escape (React bubbles it here through the portal).
+    if (event.target instanceof Element && event.target.closest("dialog, [role=\"dialog\"]")) return;
+    event.stopPropagation();
+    event.currentTarget.open = false;
+    event.currentTarget.querySelector("summary")?.focus();
+  };
   return <>
     <div data-rail-scroll="" ref={scroll}>
       {faculty && (faculty.href
@@ -500,7 +509,11 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     </div>
     {sections.footer}
     {/* STUD-2 (package `.preferences`): "Prikaz" closes the column; the way of listing and "Prilagodi panel" live here. */}
-    <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}
+    <div className={styles.panelHeading} data-rail-variant="">
+      <details data-rail-view="" onKeyDown={closeView}>
+        <summary>{leftHr.tools.view}</summary>
+        <div data-rail-view-menu=""><span>{t.variants.left[layout]}</span>{settings}</div>
+      </details>
       {editor && canHelp && <Button tone="quiet" className="outline__mini" data-rail-help="" aria-label={leftHr.tools.shortcuts} title={leftHr.tools.shortcuts}
         aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>
   </>;
