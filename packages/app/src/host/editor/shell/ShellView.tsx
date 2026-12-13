@@ -4,7 +4,7 @@
 // nastavnik" (the teacher's view is a real second user, not a switch of this
 // state: without its route the button says so), "Samo naslovi" with its banner,
 // and the width of the two panels. Nothing here writes to the server.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SegmentedControl } from "@ductura/ui";
 
 import { TopBarButton, TopBarSlot, TopBarToolsSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
@@ -21,6 +21,7 @@ import {
   DEFAULT_VIEW, markEditorLook, readWidths, shellCss, watchWidths, type ShellMode, type ShellView as View,
 } from "./shell-model";
 import { followEditorScale } from "./editor-scale";
+import { adoptStyle } from "./adopted-style";
 
 export type ShellViewProps = {
   /** The topBar the page already has; the view bar goes beside it. */
@@ -40,6 +41,9 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   const view: View = { ...state, outlineOnly: outlineOn };
   // Like before, it lives for this page only: leaving the workspace shows the text again.
   useEffect(() => () => setOutlineOnly(false), []);
+  // WEB-CSP-INLINE-STIL: the view's rules go through the CSSOM; the page policy (style-src 'self') refuses <style>.
+  const css = shellCss(view);
+  useLayoutEffect(() => adoptStyle(css).remove, [css]);
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
   useEffect(() => {
     const clearEditorLook = markEditorLook(document.documentElement);
@@ -66,7 +70,7 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   const teacherLabel = <><span className={styles.wide}>{t.teacher}</span><span className={styles.narrow}>{t.teacherShort}</span></>;
   const slot = (
     <>
-      <div data-shell-mode={mode} style={{ display: "contents" }}>
+      <div data-shell-mode={mode} className={styles.mode}>
         {teacherHref === undefined ? (
           <>
             <span id="shell-teacher-note" className={styles.note}>{t.teacherUnavailable}</span>
@@ -105,7 +109,6 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   // the file import is in Umetni, and the rules are in Prikaz.
   return (
     <>
-      <style>{shellCss(view)}</style>
       <TopBarSlot.Provider value={slot}>
         <TopBarToolsSlot.Provider value={tools}>{children}</TopBarToolsSlot.Provider>
       </TopBarSlot.Provider>
