@@ -156,10 +156,10 @@ export function findUiTextModules(root: string): string[] {
 
 /**
  * The one reading of "dokaz autorstva" the interface may carry: the negation that Ustav v1.6 C-6 asks for next to every
- * share ("nije dokaz autorstva"), as in the work review scan (PG-14). Masked before the dictionary reads the text; the
+ * share ("nije dokaz autorstva", in the plural "nisu dokaz autorstva" for the fixed note of PROC-META-WEB, Ustav v1.13), as in the work review scan (PG-14). Masked before the dictionary reads the text; the
  * dictionary itself is unchanged, so "dokaz autorstva" in any other reading is still found.
  */
-const NOT_PROOF_OF_AUTHORSHIP = /(?<![\p{L}\p{N}])nije dokaz autorstva(?![\p{L}\p{N}])/giu;
+const NOT_PROOF_OF_AUTHORSHIP = /(?<![\p{L}\p{N}])ni(?:je|su) dokaz autorstva(?![\p{L}\p{N}])/giu;
 
 /** Dictionary entries in the interface text of every module on `UI_TEXT_MODULES` below `root`. */
 export function scanUiTextModules(root: string): { files: readonly string[]; findings: readonly UiTextFinding[] } {

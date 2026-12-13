@@ -6,7 +6,7 @@ import { uiMessagesFor, type UiLocale, type UiMessages } from "@ductura/ui";
 
 import { interviewSuggestHr } from "../host/teacher/interview/suggest-messages";
 import { consultHr } from "../host/editor/work/consult/messages.hr";
-import { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
+import { publishedAssessmentHr, publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
 import { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
 import { messagesHr as institutionHr } from "../host/institution/messages.hr";
 import { noticeReadText } from "../host/student/notice/messages.hr";
@@ -16,7 +16,7 @@ import { stageVersionsHr } from "../host/shared/milestone-versions/messages.hr";
 import { hostText } from "../text";
 import {
   accessDeniedEn, exercisePublicationEn, interviewSuggestEn, exerciseRubricDefaultsEn, hostTextEn, institutionEn, noticeReadEn,
-  pageLabelsEn, profileEn, publishedExerciseRubricEn, stageVersionsEn, teacherAiLabelsEn, teacherWorkEn,
+  pageLabelsEn, profileEn, publishedAssessmentEn, publishedExerciseRubricEn, stageVersionsEn, teacherAiLabelsEn, teacherWorkEn,
 } from "./messages.en";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./messages.hr";
 
@@ -36,6 +36,7 @@ export const appMessagesHr = {
   teacherWork: teacherWorkMessages,
   exercisePublication: exercisePublicationHr,
   publishedExerciseRubric: publishedExerciseRubricHr,
+  publishedAssessment: publishedAssessmentHr,
   interviewSuggest: interviewSuggestHr,
   exerciseRubricDefaults: { names: consultHr.criteria.names, assessments: consultHr.criteria.assessments },
   stageVersions: stageVersionsHr,
@@ -52,6 +53,7 @@ export const appMessagesEn = {
   teacherWork: teacherWorkEn,
   exercisePublication: exercisePublicationEn,
   publishedExerciseRubric: publishedExerciseRubricEn,
+  publishedAssessment: publishedAssessmentEn,
   interviewSuggest: interviewSuggestEn,
   exerciseRubricDefaults: exerciseRubricDefaultsEn,
   stageVersions: stageVersionsEn,

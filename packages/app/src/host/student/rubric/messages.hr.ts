@@ -19,3 +19,20 @@ export const publishedExerciseRubricHr = {
   unavailable: "Povratna informacija trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",
 } as const;
+
+// NF-N-OBRAZ-STUD-WEB: the card "Procjena nastavnika" of a regular assignment's work. Invented examples only.
+// It shows what the teacher published, the level and its description per criterion and the explanation; no
+// number, sum or order of the student against others, and no mark before the publication.
+export const publishedAssessmentHr = {
+  heading: "Procjena nastavnika",
+  loading: "Učitavanje procjene…",
+  empty: "Procjena još nije objavljena.",
+  unavailable: "Procjena trenutačno nije dostupna.",
+  retry: "Pokušaj ponovno",
+  gone: "Procjena za ovaj rad nije dostupna.",
+  published: "Objavljeno: {date}.",
+  corrected: "Ovo je ispravak: zamjenjuje ranije objavljenu procjenu.",
+  levelOf: "Razina {n} od 3",
+  noDescriptor: "Bez opisa.",
+  feedbackHeading: "Obrazloženje nastavnika",
+} as const;
