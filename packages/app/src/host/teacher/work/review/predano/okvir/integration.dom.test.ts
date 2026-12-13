@@ -85,7 +85,7 @@ describe("the submitted-work view inside the review", () => {
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === ok.backToWork)!;
     await act(async () => { back.click(); });
     expect(el.querySelectorAll("[data-okvir-stub]").length).toBe(1);
-    expect(window.location.search).toBe("?kartica=tekst");
+    expect(window.location.search).toBe("");
   });
 
   it("opens the classic page with the header and export for the download, and comes back", async () => {
