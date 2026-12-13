@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+// WEB-KOSTUR-RADA: the new-work skeleton has every part of the profile, goes only into an empty work, in one step.
+import { Editor } from "@tiptap/core";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { Transaction } from "@tiptap/pm/state";
+
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
+import { NO_OBSERVATION, sourceOfChange } from "@/editor";
+
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { PROFILES, profileById, type RuleProfile } from "../rules/profiles";
+import { applyNewWorkSkeleton, chapterTitles, isEmptyWork, newWorkSkeletonAvailability, skeletonHeadings, skeletonParts } from "./new-work-skeleton";
+
+const made: Editor[] = [];
+function v4(content: object[] = [{ type: "paragraph" }], editable = true): Editor {
+  const e = new Editor({ element: document.createElement("div"), editable, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), content: { type: "doc", content } });
+  made.push(e);
+  return e;
+}
+afterEach(() => { while (made.length) made.pop()!.destroy(); });
+const base: RuleProfile = { id: "x", unitId: "df", label: "Izmišljeni profil", status: "partial", workType: "seminar", sections: [], manualChecks: [], sources: [] };
+const full = profileById("df-diplomski")!;
+
+describe("chapterTitles", () => {
+  it("gives Uvod, Razrada, Zaključak for a profile without chapters", () => {
+    expect(chapterTitles(base)).toEqual(["Uvod", "Razrada", "Zaključak"]);
+    expect(chapterTitles(null)).toEqual(["Uvod", "Razrada", "Zaključak"]);
+  });
+  it("keeps the profile's chapters, Uvod first and Zaključak last, and drops the parts the skeleton places itself", () => {
+    expect(chapterTitles({ ...base, sections: ["zaključak", "metodologija", "izjava", "sadržaj", "literatura", "sažetak", "ključne riječi", "uvod", "uvod"] }))
+      .toEqual(["Uvod", "Metodologija", "Zaključak"]);
+  });
+  it("adds a missing Uvod and Zaključak", () => {
+    expect(chapterTitles({ ...base, sections: ["rezultati"] })).toEqual(["Uvod", "Rezultati", "Zaključak"]);
+  });
+});
+
+describe("skeletonParts", () => {
+  it("holds every part of the work in order for every invented profile", () => {
+    for (const profile of PROFILES) {
+      const heads = skeletonHeadings(profile);
+      expect(heads[0]).toBe("[Naslov rada]");
+      expect(heads.slice(1, 3)).toEqual(["Izjava o samostalnoj izradi rada", "Naslovnica"]);
+      expect(heads.slice(3, 7)).toEqual(["Sažetak", "Ključne riječi", "Abstract", "Key words"]);
+      expect(heads.at(-1)).toBe("Literatura");
+      expect(heads.indexOf("Uvod")).toBeGreaterThan(6);
+      expect(heads.indexOf("Zaključak")).toBeLessThan(heads.indexOf("Literatura"));
+    }
+  });
+  it("names the institution and the kind of work on the cover", () => {
+    const text = skeletonParts(full).flatMap((p) => (p.type === "paragraph" ? [p.text] : []));
+    expect(text).toContain("[Fakultet društvenih znanosti Primjer]");
+    expect(text).toContain("[Diplomski rad]");
+  });
+});
+
+describe("applyNewWorkSkeleton", () => {
+  it("fills an empty work in one step, as the application's own change", () => {
+    const e = v4();
+    const seen: Transaction[] = [];
+    e.on("transaction", ({ transaction }) => { if (transaction.docChanged) seen.push(transaction); });
+    const n = applyNewWorkSkeleton(e, full);
+    expect(n).toBeGreaterThan(10);
+    expect(seen).toHaveLength(1);
+    expect(originOfChange(seen, sourceOfChange(seen, NO_OBSERVATION))).toBeNull();
+    const types = e.getJSON().content!.map((c) => c.type);
+    expect(types).toContain("pageBreak");
+    expect(e.getJSON().content![0]).toMatchObject({ type: "heading", attrs: { level: 1 } });
+    expect(isEmptyWork(e.state.doc)).toBe(false);
+  });
+  it("refuses a work that has text, even one letter", () => {
+    const e = v4([{ type: "paragraph", content: [{ type: "text", text: "a" }] }]);
+    const before = e.state.doc;
+    expect(applyNewWorkSkeleton(e, full)).toBeNull();
+    expect(e.state.doc).toBe(before);
+    expect(newWorkSkeletonAvailability(e)).toEqual({ enabled: false, reason: "Kostur se umeće samo u prazan rad." });
+  });
+  it("refuses a second run and a read-only work", () => {
+    const e = v4();
+    expect(applyNewWorkSkeleton(e, null)).not.toBeNull();
+    expect(applyNewWorkSkeleton(e, null)).toBeNull();
+    const ro = v4([{ type: "paragraph" }], false);
+    expect(applyNewWorkSkeleton(ro, null)).toBeNull();
+    expect(newWorkSkeletonAvailability(ro).enabled).toBe(false);
+  });
+  it("still works in a v3 work that has no page break", () => {
+    const e = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{ type: "paragraph" }] } });
+    made.push(e);
+    expect(applyNewWorkSkeleton(e, base)).toBeGreaterThan(8);
+    expect(e.getJSON().content!.some((c) => c.type === "pageBreak")).toBe(false);
+  });
+  it("is available on a missing editor (the dialog opens only with one)", () => {
+    expect(newWorkSkeletonAvailability(null)).toEqual({ enabled: true });
+    expect(applyNewWorkSkeleton(null, full)).toBeNull();
+  });
+});
+
+describe("declaration and the parts dialog", () => {
+  it("is where Dijelovi rada reads it: level 2, own title, straight after the level 1 title", async () => {
+    const { workPartPositions } = await import("@/components/editor/parts/work-parts-document");
+    const e = v4();
+    applyNewWorkSkeleton(e, full);
+    expect(workPartPositions(e.state.doc).declaration).toBeDefined();
+    expect(workPartPositions(e.state.doc).declaration!.from).toBe(e.state.doc.firstChild!.nodeSize);
+  });
+});
