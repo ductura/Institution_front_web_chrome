@@ -1,4 +1,4 @@
-// WEB-PRILOZI-ISTR: the research attachments through the shared client only (createApi, /api/v1). Five operations of
+// WEB-PRILOZI-ISTR: the research attachments through the shared client only (createApi). Five operations of
 // the extract: the student's list, upload and new description, the teacher's (mentor's) list, and the file itself.
 // Every answer that is not the contract's is "unavailable", never an empty list.
 import { createApi, type ApiOperationId, type ApiResult, type Input } from "../../../../../../src/client/api.ts";

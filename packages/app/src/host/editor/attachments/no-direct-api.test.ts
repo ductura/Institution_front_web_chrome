@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // WEB-PRILOZI-ISTR: the attachments reach the server only through createApi (port.ts); no file holds a network
 // primitive, an API URL or a cast around the generated client's types.
-const FORBIDDEN = /\bfetch\s*\(|XMLHttpRequest|\bWebSocket\b|\bEventSource\b|sendBeacon|\baxios\b|["'`]\/?api\/|<form\b[^>]*\baction\s*=|as unknown as/;
+const FORBIDDEN = /\bfetch\s*\(|XMLHttpRequest|\bWebSocket\b|\bEventSource\b|sendBeacon|\baxios\b|["'`]\/?api\/|<form\b[^>]*\baction\s*=|as unknown as|\/api\/v1/;
 
 describe("no direct API in the attachments", () => {
   it("source files hold no network primitive and no API URL", () => {
