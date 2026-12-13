@@ -73,7 +73,8 @@ test.describe("ED-06 Izvezi", () => {
     await openExportMenu(page);
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (.tex)"]);
+    // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" closes the list (e2e/evidencija-izvoz.spec.ts).
+    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
     await expect(item(page, "LaTeX (.tex)")).toBeDisabled();
   });
 
