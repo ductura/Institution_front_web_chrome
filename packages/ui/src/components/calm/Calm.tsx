@@ -67,21 +67,24 @@ export type CalmGroupProps = {
   readonly note?: ReactNode;
   /** The group folds under its head (open at first); off for a group that always shows. */
   readonly foldable?: boolean;
+  /** The head's heading level (3 by default); 2 when the group sits right under the page's h1. */
+  readonly headingLevel?: 2 | 3;
   readonly children: ReactNode;
 };
 
 /** A group of rows under a head that runs on as a hairline; it folds by default. */
-export function CalmGroup({ heading, count, countText, note, foldable = true, children }: CalmGroupProps) {
+export function CalmGroup({ heading, count, countText, note, foldable = true, headingLevel = 3, children }: CalmGroupProps) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   const head = (
     <>
       {foldable ? <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg> : null}
-      <h3 className={styles.heading}>
+      <Heading className={styles.heading}>
         {heading}
         {count === undefined ? null : <>
           <span className={styles.count} aria-hidden="true">{count}</span>
           <span className={styles.sr}>{`, ${countText === undefined ? count : countText(count)}`}</span>
         </>}
-      </h3>
+      </Heading>
       {note === undefined ? null : <span className={styles.note}>{note}</span>}
       <span className={styles.rule} aria-hidden="true" />
     </>
