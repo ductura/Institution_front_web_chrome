@@ -245,10 +245,13 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null, onB
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
   };
-  const origins = useMemo(
-    () => new Map((nodes ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], n, nodeText(node))] as const)),
-    [nodes, histories, n],
-  );
+  // "Prije" and "Ponovi" show the revision before change n, so its provenance is read at n - 1 against that revision;
+  // read from the document after n, a paste at a paragraph's start would mark the older typed text as pasted.
+  const peeking = peekAt === n && priorNodes !== null;
+  const origins = useMemo(() => {
+    const [shown, at] = peeking ? [priorNodes, n - 1] : [nodes, n];
+    return new Map((shown ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], at, nodeText(node))] as const));
+  }, [peeking, priorNodes, nodes, histories, n]);
 
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
