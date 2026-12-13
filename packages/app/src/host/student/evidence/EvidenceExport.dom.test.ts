@@ -37,9 +37,16 @@ const startButton = (el: HTMLElement) => [...el.querySelectorAll("button")].find
 const result = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-testid=evidence-export-result]")!;
 const checkResult = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-testid=export-check-result]")!;
 
-async function settle(times = 6) {
-  for (let i = 0; i < times; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+/** Lets the effects and the browser's crypto run until `done` holds (a slow CI runner needs more than a few ticks). */
+async function until(done: () => boolean, timeoutMs = 10_000) {
+  const end = Date.now() + timeoutMs;
+  while (!done()) {
+    if (Date.now() > end) throw new Error("timed out");
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+  }
 }
+
+const downloadSettled = (el: HTMLElement) => !["idle", "loading"].includes(result(el).getAttribute("data-kind") ?? "idle");
 
 async function zipTransport(sha?: string) {
   const { zip } = await exportFixture();
@@ -53,7 +60,7 @@ async function pick(el: HTMLElement, bytes: Uint8Array) {
   const file = new File([bytes as Uint8Array<ArrayBuffer>], "evidencija-rada.zip", { type: "application/zip" });
   Object.defineProperty(input, "files", { configurable: true, value: [file] });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-  await settle();
+  await until(() => (el.querySelector("[data-testid=export-check-result]")?.getAttribute("data-kind") ?? "") !== "");
 }
 
 describe("EvidenceExport", () => {
@@ -75,7 +82,7 @@ describe("EvidenceExport", () => {
     const save = vi.fn();
     const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport, save }));
     await act(async () => { startButton(el).click(); });
-    await settle();
+    await until(() => downloadSettled(el));
     expect(save).toHaveBeenCalledTimes(1);
     const [blob, name] = save.mock.calls[0]! as [Blob, string];
     expect(name).toBe("evidencija-rada.zip");
@@ -91,7 +98,7 @@ describe("EvidenceExport", () => {
     const save = vi.fn();
     const el = mount(createElement(EvidenceExport, { documentId: "rad-1", transport, save }));
     await act(async () => { startButton(el).click(); });
-    await settle();
+    await until(() => downloadSettled(el));
     expect(save).not.toHaveBeenCalled();
     expect(result(el).getAttribute("role")).toBe("alert");
     expect(result(el).textContent).toContain(t.mismatch);
@@ -103,13 +110,13 @@ describe("EvidenceExport", () => {
     const expired: Transport = async () => new Response(null, { status: 401 });
     const el = mount(createElement(EvidenceExport, { documentId: "rad-1", here: "/aplikacija/x", transport: expired, save }));
     await act(async () => { startButton(el).click(); });
-    await settle();
+    await until(() => signIn.mock.calls.length > 0);
     expect(signIn).toHaveBeenCalledWith("/aplikacija/x");
     act(() => root?.unmount());
     const foreign: Transport = async () => new Response(null, { status: 404 });
     const other = mount(createElement(EvidenceExport, { documentId: "rad-2", transport: foreign, save }));
     await act(async () => { startButton(other).click(); });
-    await settle();
+    await until(() => downloadSettled(other));
     expect(result(other).textContent).toContain(t.notFound);
     expect(save).not.toHaveBeenCalled();
   });
