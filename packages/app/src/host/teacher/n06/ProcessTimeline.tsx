@@ -8,9 +8,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { reducedMotion } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
-import { readOrigin } from "../../student/work/origin/read";
 import type { OriginComposition } from "../provenance/origin";
-import { percentText, teacherShareRows } from "../provenance/origin-model";
+import { readTeacherComposition } from "../provenance/composition-read";
+import { percentHr, teacherShareRows } from "../provenance/origin-model";
 import { at, characters, duration } from "../n10/model";
 import { curveOf } from "./curve-model";
 import { workFrameMessages as text } from "./messages.hr";
@@ -53,7 +53,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
   useEffect(() => {
     if (SAMPLE_ON) return;
     let live = true;
-    void readOrigin(documentId).then((r) => { if (live && r.kind === "ready") setComposition(r.composition); });
+    void readTeacherComposition(documentId).then((r) => { if (live && r.kind === "ready") setComposition(r.composition); });
     void readTimelineRhythm(documentId).then((b) => { if (live) setBursts(b); });
     return () => { live = false; };
   }, [documentId]);
@@ -133,7 +133,8 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
           {composition !== null && shares.length > 0 && (
             <section className={styles.share} aria-labelledby="udio-rada">
               <h3 id="udio-rada" className={compact ? "visually-hidden" : undefined}>{text.shareTitle}</h3>
-              {typed !== null && typed.codePoints > 0 && <p className={styles.big}><b>{percentText(typed)}</b><span>{text.typedIn}</span></p>}
+              {typed !== null && typed.codePoints > 0 && <p className={styles.big}><b>{percentHr(typed.percent, typed.codePoints)}</b><span>{text.typedIn}</span></p>}
+              {typed !== null && typed.codePoints > 0 && composition.basis !== undefined && <p className={styles.note}>{text.typedOf(typed.codePoints, composition.basis.characters)}</p>}
               <svg className={styles.shareBar} viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                 {shareSegments(composition).map((s) => <rect key={s.kind} data-kind={s.kind} x={s.from} y={0} width={s.width} height={4} />)}
               </svg>
