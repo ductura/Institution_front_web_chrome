@@ -2,6 +2,7 @@
 
 import { Button, Notice, Select } from "@ductura/ui";
 import { useRef, useState } from "react";
+import { exportText } from "@/components/editor/EarlierDraft";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import {
   detectFormat, exportLiterature, FORMATS, importLiterature, isFormat, MAX_TEXT, previewFile,
@@ -23,16 +24,6 @@ type Props = {
 type Loaded = { name: string; text: string; format: LiteratureFormat | null; detected: boolean };
 
 const sharedCall = () => createApi() as unknown as LiteratureCall;
-
-/** Saves the text as a file through the browser (an anchor to a blob). */
-function download(fileName: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 const failure = (kind: Exclude<ImportOutcome["kind"], "done"> | "notFound") => t.errors[kind];
 
@@ -130,7 +121,7 @@ function ExportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
     setBusy(null);
     if (outcome.kind !== "done") return setMessage({ text: failure(outcome.kind), alert: true });
     if (outcome.count === 0) return setMessage({ text: t.exportEmpty, alert: false });
-    download(outcome.fileName, outcome.text);
+    exportText(outcome.text, outcome.fileName);
     setMessage({ text: t.exported(outcome.count, outcome.fileName), alert: false });
   };
 

@@ -14,7 +14,7 @@ export const literatureIoHr = {
   previewUnreadable: "Datoteka nije ispravna u odabranom obliku.",
   previewHeading: (n: number) => `Pregled: ${n} zapisa`,
   previewSummary: (usable: number, problems: number) =>
-    problems === 0 ? `Svi zapisi izgledaju potpuno (${usable}).` : `${usable} izgleda potpuno, ${problems} će vjerojatno biti odbijeno.`,
+    problems === 0 ? `Svi zapisi izgledaju potpuno (${usable}).` : `${usable} izgleda potpuno, ${problems} poslužitelj neće prihvatiti ako zapis ostane takav.`,
   previewNote: "Pregled je okviran: konačno odlučuje poslužitelj, a odgovor se prikazuje u cijelosti.",
   problem: { missing_title: "nema naslova", missing_author: "nema autora", missing_year: "nema godine" },
   noTitle: "(bez naslova)",

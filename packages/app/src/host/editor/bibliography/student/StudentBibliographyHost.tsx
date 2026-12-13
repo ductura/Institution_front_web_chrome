@@ -135,7 +135,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     jump(list[i % Math.max(1, list.length)]);
   };
 
-  // WEB-LIT-UVOZ: the file import (with a preview) and the export, through the server's list of the assignment.
+  // WEB-LIT-UVOZ: the file import with a preview, and the export, through the server's list of the assignment.
   const fileIo = assignmentId === undefined ? null
     : <Details summary={literatureIoHr.heading}><LiteratureIo assignmentId={assignmentId} editable={editable} /></Details>;
 
