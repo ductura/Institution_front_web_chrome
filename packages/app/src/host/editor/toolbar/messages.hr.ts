@@ -97,6 +97,9 @@ export const toolbarBehaviourHr = {
   exportDocxHint: "kućni stil FPZG",
   exportPrintHint: "A4 po FPZG-u",
   exportLatexHint: "za odsjeke koji ga traže",
+  // NF-S-EVID-IZVOZ-WEB: the student's own evidence, before submission too; the dialog says it is no submission.
+  exportEvidence: "Preuzmi svoju evidenciju",
+  exportEvidenceHint: "nije predaja",
   viewToc: "Sadržaj na listu",
   viewDiff: "Promjene od predaje mentoru",
   viewHistory: "Povijest rada",
