@@ -33,6 +33,8 @@ async function fakeServer(page: Page, me: Me) {
     seen.meCredentials.push(route.request().headers()["cookie"] ?? null);
     await route.fulfill({ status: me.status, contentType: "application/json", body: JSON.stringify(me.body ?? { code: "unauthenticated" }) });
   });
+  // OPER-PREKIDAC: the entry screen reads the switch of the app; it runs here (kept after unrouteAll, which drops the shared defaults).
+  await page.route("**/api/v1/app-state", (route) => route.fulfill({ json: { state: "running", message: null, changedAt: null } }));
   // WEB-NUZ-NF1 (P-1): the shell's bell reads the inbox; it is empty here.
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
@@ -119,12 +121,12 @@ for (const old of ["/app/web/", "/app/chrome/", "/app/web/zadaci", "/app/chrome/
   });
 }
 
-test("a student lands on Vaš studentski prostor with the institution's name, without console errors", async ({ page }) => {
+test("a student lands on Moji zadaci with the institution's name, without console errors", async ({ page }) => {
   const errors = errorsOf(page);
   const seen = await fakeServer(page, { status: 200, body: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: INSTITUTION } } });
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Vaš studentski prostor");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji zadaci");
   await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   expect(seen.me).toBe(1);

@@ -53,7 +53,8 @@ for (const width of [1440, 400]) {
       // The default widths are the narrow ones (ED-STUD-LIST-VELICINA: RAIL_WIDTHS.narrow, PANEL_WIDTHS.narrow).
       expect((await rail.boundingBox())!.width).toBe(248);
       expect((await panel.boundingBox())!.width).toBe(300);
-      expect(Math.abs((await page.locator("article.sheet").boundingBox())!.y - 120)).toBeLessThanOrEqual(1);
+      // STUD-0 (Daniel 13. 12.): the top bar is 68 px (was 48), so the sheet starts 20 px lower.
+      expect(Math.abs((await page.locator("article.sheet").boundingBox())!.y - 140)).toBeLessThanOrEqual(1);
       await chapter.press("Enter");
     } else {
       const toggle = page.getByRole("button", { name: "Struktura rada" });

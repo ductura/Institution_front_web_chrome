@@ -17,6 +17,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
@@ -44,6 +45,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
+import { shellHr } from "../shell/messages.hr";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
@@ -62,6 +64,9 @@ import { pagedHr } from "../paged/messages.hr";
 import { useActiveProfile } from "../areas/skeleton/active-profile";
 import { useSkeletonAvailability } from "../areas/skeleton/use-skeleton-availability";
 import { skeletonMessages } from "../areas/skeleton/messages.hr";
+import { NewWorkSkeletonDialog } from "../skeleton/NewWorkSkeletonDialog";
+import { newWorkSkeletonAvailability } from "../skeleton/new-work-skeleton";
+import { newWorkSkeletonMessages } from "../skeleton/messages.hr";
 import { assignmentIdFromPath, downloadLatex, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
 import { SpeechControls } from "@/components/editor/addons/SpeechControls";
@@ -386,6 +391,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   openHelp?: (view: EditorHelpView) => void;
   openCommands?: () => void;
 }) {
+  // ED-TRAKA-GORE: inside the one top bar, Fokus stands beside "Predaja rada", not among the tools.
+  const inBar = useContext(TopBarCenterSlot) !== null;
   const editor = useLocalEditor();
   const state = useEditorSnapshot(editor);
   const theme = useSheetTheme();
@@ -404,8 +411,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // F4-PM2-R05: Slika, v4 radovi samo; the work is the one in the address.
   const image = useImageHost(editor, confirmedWorkSchemaVersion, typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
+  const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -594,6 +602,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "link", label: linkHr.insert, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
     { id: "unlink", label: linkHr.remove, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
     { id: "workParts", label: workPartsMessages.title, disabled: !writeOk },
+    { id: "newSkeleton", label: newWorkSkeletonMessages.menu, disabled: !writeOk || !newSkeletonState.enabled, hint: newSkeletonState.enabled ? undefined : newSkeletonState.reason },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
     { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
   ]);
@@ -656,6 +665,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
+    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; its "Kako vidi nastavnik" is here.
+    { id: "viewTeacher", label: shellHr.teacher },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
     { id: "draftStructure", label: "Nacrt rada" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },
@@ -688,6 +699,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
+        else if (id === "newSkeleton" && writeOk) setDialog("newSkeleton");
         else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
         else if (id === "phrase" && writeOk) setDialog("phrases");
@@ -782,6 +794,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "spellToggle") { const c = activeSpelling(); if (c) toast(toggleSpelling(c)); }
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
         else if (id === "viewHistory") requestWorkHistory();
+        else if (id === "viewTeacher") {
+          // The switch's own link (still in the page, out of sight in the one bar) leads there; without one the view is not there yet.
+          const link = document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${shellHr.teacher}"]`);
+          if (link) link.click(); else toast(shellHr.teacherUnavailable);
+        }
         else if (id === "viewShortcuts") requestShortcutList();
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }
         else if (id === "textSmaller" || id === "textLarger") onZoom(id === "textSmaller" ? -1 : 1);
@@ -801,7 +818,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
         }} />
       {/* ED-PROTOTIP-USKLADI (5): the prototype's "Fokus" (◎) after Izvezi; Ctrl+. and the palette do the same. */}
-      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
+      {/* In the one top bar the bar's own Fokus stands beside Predaja rada; at 640 px and below it gives way to this one,
+          which folds into Više first (ED-TRAKA-GORE, one row at every width). */}
+      <Button tone="quiet" data-tool="focus" data-bar-narrow={inBar ? "" : undefined} title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
         aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
       {trailingTools}
     </>
@@ -847,6 +866,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "italic") run.toggleItalic();
         }} />
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
+      {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
         <Dialog open title={toolbarBehaviourHr.viewStructure} onClose={() => setDialog(null)}

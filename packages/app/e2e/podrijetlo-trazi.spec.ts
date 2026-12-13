@@ -1,6 +1,7 @@
 // ED-34 (P2-9): "/podrijetlo" (group Rad) in the "/" menu opens the work's provenance page, and the toolbar's
 // "Traži" opens the same "Traži i zamijeni" row as Ctrl+F. Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5d";
@@ -35,16 +36,24 @@ test("the toolbar's Traži opens the find row and puts the caret in it", async (
   await openEditor(page);
   const find = page.getByRole("search", { name: "Traži" });
   await expect(find).toHaveCount(0);
-  await page.getByRole("button", { name: "Traži", exact: true }).click();
+  await clickBarTool(page, "find", /^Traži/u);
   await expect(find).toBeVisible();
   await expect(find.getByRole("searchbox")).toBeFocused();
-  const chrome = page.locator("[data-editor-chrome]:has(> [data-find-replace])");
-  const formatting = (await chrome.locator(":scope > :first-child").boundingBox())!;
-  const shell = (await chrome.boundingBox())!;
+  // STUD-0 (replaces ED-TRAKA-GORE's tools in the top bar): the tools are their own row above the sheet; the find row
+  // stands under that row, across its whole width (the middle column).
+  const formatting = (await page.locator("[data-above-sheet]").boundingBox())!;
+  const shell = (await page.locator("[data-above-sheet]").locator("xpath=..").boundingBox())!;
+  const row = (await page.locator("[data-below-bar] > [data-find-replace]").boundingBox())!;
   const bar = (await find.boundingBox())!;
-  expect(bar.y).toBeGreaterThanOrEqual(formatting.y + formatting.height);
-  expect(bar.x).toBeCloseTo(shell.x, 0);
-  expect(bar.width).toBeCloseTo(shell.width, 0);
+  expect(row.y).toBeGreaterThanOrEqual(formatting.y + formatting.height - 1);
+  expect(row.x).toBeCloseTo(shell.x, 0);
+  expect(row.width).toBeCloseTo(shell.width, 0);
+  expect(bar.x).toBeGreaterThanOrEqual(row.x);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(row.x + row.width + 1);
+  // Ctrl+F while the row is open (under the bar) moves the caret back into it.
+  await page.locator('.ProseMirror[contenteditable="true"]').first().focus();
+  await page.keyboard.press("Control+f");
+  await expect(find.getByRole("searchbox")).toBeFocused();
 });
 
 test("find highlights the results and limits replacement to typed quotes", async ({ page }) => {

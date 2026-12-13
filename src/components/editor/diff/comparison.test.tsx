@@ -62,6 +62,7 @@ it("reads versions and comparisons from a fake server and renders its diff and c
     expect(html).toMatch(/<ins[^>]*>.*Dodano: <\/span>Metvica<\/ins>/i);
     expect(html).toMatch(/<del[^>]*>.*Uklonjeno: <\/span>Kadulja i žalfija<\/del>/i);
     expect(html).not.toContain("U vrtu.");
+    expect(html).toMatch(/\d+ nepromijenjen\S+ odlomak/);
     expect(renderToStaticMarkup(<ComparisonResult comparison={result.value} onlyChanges={false} />)).toContain("U vrtu.");
 
     const count = requests.length;

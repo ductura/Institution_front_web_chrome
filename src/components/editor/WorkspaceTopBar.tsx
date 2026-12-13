@@ -1,15 +1,17 @@
 "use client";
 
-import { createContext, useContext, type MouseEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import { DucturaMark } from "@ductura/ui";
 
 import { useOnline } from "../../client/online-status";
+import { formatDateTimeHr } from "../../lib/i18n/hr";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { appHref } from "../shell/nav";
 import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
+import { requestFocusMode } from "./layout-prefs/focus-mode";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
@@ -24,6 +26,12 @@ export type WorkspaceTopBarProps = {
   readonly title: string | null;
   /** The line under the title ("Uvod u znanstveno pisanje, Esej, rok 30. studenoga 2026. u 23:59"), or null when it is not known. */
   readonly subtitle?: string | null;
+  /** ED-TRAKA-GORE: in the one top bar, the course and kind without the deadline ("Uvod u znanstveno pisanje, Esej"). */
+  readonly context?: string | null;
+  /** ED-TRAKA-GORE: the deadline (ISO) the one top bar shows whole, on its own line. */
+  readonly dueAt?: string | null;
+  /** The moment the deadline is measured against (ms); the clock when absent. For tests. */
+  readonly now?: number;
   /** A work that is read only has no "Predaja rada" (the prototype hides it). */
   readonly readOnly?: boolean;
   /** The work cannot be opened (greška, učitavanje): "Predaja rada" stays but does nothing. */
@@ -52,6 +60,13 @@ export const TopBarToolsSlot = createContext<ReactNode>(null);
 
 /** What the shell puts after "Predaja rada": the app's own layout menu (the prototype has no such control). */
 export const TopBarEndSlot = createContext<ReactNode>(null);
+
+/**
+ * ED-TRAKA-GORE (Daniel 12. 12.): the student's editing tools, given by the workspace layout. With them the bar is the
+ * one calm top bar: the mark and the title with the whole deadline on the left, the tools in the middle, Fokus and
+ * "Predaja rada" on the right. Povijest, Prečaci, the sheet's colour and the view switch are then in the menus.
+ */
+export const TopBarCenterSlot = createContext<ReactNode>(null);
 
 /** ED-DIZ (gornja traka): 16 px line icons beside the bar's words; the word stays, the icon is decoration. */
 const ICONS = {
@@ -96,6 +111,9 @@ export function WorkspaceTopBarView({
   base = "",
   title,
   subtitle = null,
+  context = null,
+  dueAt = null,
+  now,
   readOnly = false,
   inert = false,
   online,
@@ -108,6 +126,36 @@ export function WorkspaceTopBarView({
   const slot = useContext(TopBarSlot);
   const tools = useContext(TopBarToolsSlot);
   const end = useContext(TopBarEndSlot);
+  const center = useContext(TopBarCenterSlot);
+  if (center !== null) {
+    return (
+      <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
+        <span className={styles.lead}>
+          <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
+            <DucturaMark className={styles.markIcon} />
+          </a>
+          <span className={styles.named}>
+            <span className={styles.titleRow}>
+              {/* No save dot beside the title (Daniel 12. 12.): the status line at the foot says how the work is saved. */}
+              <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
+            </span>
+            {dueAt ? <DueLine iso={dueAt} now={now} /> : subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
+          </span>
+        </span>
+        <div className={styles.center}>{center}</div>
+        <div className={styles.group}>
+          {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
+          {slot === null ? null : <span className={styles.slot}>{slot}</span>}
+          <span className={styles.acts}>
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.focusBtn}`} data-tool-bar="focus" title={t.workspace.focusTip}
+              aria-keyshortcuts="Control+Period Meta+Period" onClick={() => requestFocusMode()}>{t.workspace.focus}</button>
+            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
+            {end}
+          </span>
+        </div>
+      </header>
+    );
+  }
   return (
     <header className={styles.bar} aria-label={t.workspace.barLabel}>
       {/* ED-DIZ (gornja traka, Daniel 9. 12.): the mark and the course line on the left, the title in the middle, every
@@ -116,10 +164,13 @@ export function WorkspaceTopBarView({
         <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
           <DucturaMark className={styles.markIcon} />
         </a>
-        {subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
       </span>
+      {/* Daniel 13. 12. (every editor alike): the mark alone on the left, the work's name with its line under it in the middle. */}
       <span className={styles.heading}>
-        <span className={styles.title} title={title ?? undefined}>{title ?? t.workspace.title}</span>
+        <span className={styles.stack}>
+          <span className={styles.title} title={title ?? undefined}>{title ?? t.workspace.title}</span>
+          {subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
+        </span>
         {saved === null ? null : <span className={styles.saved} data-save-dot={saved.dot} title={saved.text} aria-hidden="true"><span className={styles.savedDot} /><span className={styles.savedText} data-label={saved.text} /></span>}
       </span>
       {/* Prototype nf2.js header(): Povijest, Prečaci, the sheet's colour and "Predaja rada", 8 px apart. The sheet switch names
@@ -214,6 +265,53 @@ export default function WorkspaceTopBar({ useBeforeCount = noCount, ...props }: 
  * ED-DIZ: the course line with its deadline's date set apart ("…, rok <b>8. studenoga 2026. u 23:59</b>"); a line
  * without "rok " stays as it is. The whole line is the element's title.
  */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** ED-TRAKA-GORE: how the deadline stands at `now`: passed, less than 24 hours left, or later. */
+export function dueState(iso: string, now: number): "passed" | "soon" | "later" | null {
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return null;
+  if (at <= now) return "passed";
+  return at - now < DAY_MS ? "soon" : "later";
+}
+
+// setTimeout holds at most 2^31 - 1 ms (about 24 days); a later boundary is waited for in steps.
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+/** Renders again when the deadline enters its last 24 hours and when it passes, so an open editor keeps it true. */
+function useDueBoundary(iso: string, fixed: boolean) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (fixed) return;
+    const at = Date.parse(iso);
+    if (Number.isNaN(at)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      const now = Date.now();
+      const next = [at - DAY_MS, at].find((boundary) => boundary > now);
+      if (next === undefined) return;
+      timer = setTimeout(() => { setTick((tick) => tick + 1); arm(); }, Math.min(next - now + 50, MAX_TIMEOUT_MS));
+    };
+    arm();
+    return () => clearTimeout(timer);
+  }, [iso, fixed]);
+}
+
+/** ED-TRAKA-GORE: the whole deadline in one place ("Rok 31. siječnja 2027. u 23:59"), marked once it is near or past. */
+function DueLine({ iso, now }: { iso: string; now?: number }) {
+  useDueBoundary(iso, now !== undefined);
+  const state = dueState(iso, now ?? Date.now());
+  const time = formatDateTimeHr(iso);
+  if (state === null || time === iso) return null;
+  const text = state === "passed" ? t.workspace.duePassed : state === "soon" ? t.workspace.dueSoon : t.workspace.dueLine;
+  const at = text.indexOf("{time}");
+  return (
+    <span className={`${styles.meta} ${styles.dueLine}`} data-due={state} title={text.replace("{time}", time)}>
+      {text.slice(0, at)}<b className={styles.due}>{time}</b>{text.slice(at + "{time}".length)}
+    </span>
+  );
+}
+
 function Deadline({ text }: { text: string }) {
   const at = text.lastIndexOf("rok ");
   if (at < 0) return <>{text}</>;

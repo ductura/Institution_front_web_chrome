@@ -1,4 +1,8 @@
+import { ThemeSwitch } from "@ductura/ui";
+
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr";
+
+import { DisplayPrefs } from "../DisplayPrefs";
 
 import { EDGE_DOWNLOADS_LINK, EDGE_HOME_LINK, EDGE_LINK } from "./edge";
 import { Mark } from "./Mark";
@@ -17,6 +21,7 @@ const SECTIONS = [
 export function SiteHeader() {
   return (
     <header className={styles.header}>
+      <DisplayPrefs />
       <a className={styles.home} {...EDGE_HOME_LINK} aria-label={t.home}>
         <Mark width={32} height={32} />
         {messagesHr.app.name}
@@ -30,6 +35,8 @@ export function SiteHeader() {
         <a className={styles.section} {...EDGE_DOWNLOADS_LINK}>
           {t.app}
         </a>
+        {/* TEMA-1: the frame's look on every page, here only the moon and the sun beside the sign-in. */}
+        <ThemeSwitch compact />
         <a className={styles.signIn} {...EDGE_LINK}>
           {t.signIn}
         </a>

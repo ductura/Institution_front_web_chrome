@@ -2,13 +2,24 @@
 
 import { createContext, useContext } from "react";
 
+import type { SessionRole } from "../../../../src/client/api.ts";
 import type { ShellRole } from "../../../../src/components/index.ts";
 
 import type { Base } from "../bases";
 import type { Page } from "../routes";
 
-/** What the host knows when it shows a page: the base, the page of the path and the session's role and institution (null without a session or a name). */
-export type HostValue = { readonly base: Base; readonly page: Page; readonly role: ShellRole | null; readonly institution: string | null };
+/**
+ * What the host knows when it shows a page: the base, the page of the path and the session's role and institution
+ * (null without a session or a name). `accounts` are the session's account kinds (none when absent): a page that
+ * links to a page kept for some account kinds asks them, not the shell role, which prefers the teacher's.
+ */
+export type HostValue = {
+  readonly base: Base;
+  readonly page: Page;
+  readonly role: ShellRole | null;
+  readonly institution: string | null;
+  readonly accounts?: readonly SessionRole[];
+};
 
 export const HostContext = createContext<HostValue | null>(null);
 

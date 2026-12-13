@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditorState } from "@tiptap/react";
 import { Button, CommandPalette, ShortcutsDialog } from "@ductura/ui";
 
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
+import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
 import { paletteActions } from "./palette";
@@ -27,9 +28,11 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const editable = useEditorState({ editor, selector: ({ editor: current }) => current?.isEditable ?? false });
 
   // Ctrl+F and the toolbar's "Traži" (ED-34): open the row, or move into it when it is already open.
+  // Merged into the one top bar, the row stands under it (BelowBar), outside the toolbar's own parent.
+  const belowBar = useContext(BelowBarTarget);
   const openFind = () => {
     setFinding(true);
-    toolbar.current?.parentElement?.querySelector<HTMLInputElement>("[data-find-replace] input[type='search']")?.focus();
+    (belowBar ?? toolbar.current?.parentElement)?.querySelector<HTMLInputElement>("[data-find-replace] input[type='search']")?.focus();
   };
 
   useEffect(() => {
@@ -88,7 +91,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         </OpenFindContext.Provider></div>
         {typeof children !== "function" ? commandTrigger : null}
       </div>
-      {editor && finding ? <div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div> : null}
+      {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
       <CommandPalette open={!!editor && dialog === "palette"} commands={actions} inputLabel={t.paletteLabel}
         placeholder={t.palettePlaceholder} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
