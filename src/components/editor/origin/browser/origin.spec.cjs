@@ -3,10 +3,19 @@ const { test, expect } = require('@playwright/test');
 // WEB-PODRIJETLO-UNOSA (DAN-1624): the kind of origin of each allowed way of input, with real trusted Chromium
 // input (CDP Input.imeSetComposition and Input.insertText, as an IME and dictation send them). Invented text only.
 
+const fixture = '/__fixture/origin';
 const origin = (page) => page.evaluate(() => window.__origin());
 
+test.beforeEach(async ({ page }) => {
+  await page.route((url) => url.pathname === fixture, (route) => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html lang="hr"><meta charset="utf-8"><title>Izmišljeni list</title><div id="root"></div>
+      <script type="module" src="/src/components/editor/origin/browser/fixture.spec.tsx"></script></html>`,
+  }));
+});
+
 const open = async (page) => {
-  await page.goto('/');
+  await page.goto(fixture);
   await page.getByRole('textbox', { name: 'Tekst rada' }).click();
   return page.context().newCDPSession(page);
 };
