@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { SegmentedControl } from "../segmented/SegmentedControl";
 import styles from "./Calm.module.css";
@@ -162,7 +162,10 @@ export type HighlightProps = {
  * The one highlighted surface of a page: a warm card a step above the page with its own ink. Use it only
  * where the page truly has one most important thing; otherwise leave the page ordinary (Daniel 13. 12.).
  */
-export function Highlight({ label, icon, title, meta, aside, actions, details, id = "mirno-istaknuto" }: HighlightProps) {
+export function Highlight({ label, icon, title, meta, aside, actions, details, id: given }: HighlightProps) {
+  // Each Highlight gets its own id unless one is given, so two on a page never share a heading.
+  const auto = useId();
+  const id = given ?? auto;
   return (
     <section className={styles.highlight} aria-labelledby={id} data-aside={aside === undefined ? undefined : ""}>
       <span className={styles.body}>
