@@ -133,6 +133,22 @@ describe("Prekidač aplikacije (OPER-PREKIDAC)", () => {
     expect(text()).not.toContain(t.saved.running);
   });
 
+  it("shows a confirmed stop even when the read after it fails, and says the view may be old with a read again", async () => {
+    const from = source([{ kind: "ready", data: EMPTY() }, { kind: "unavailable" }, { kind: "ready", data: LOG() }], [{ kind: "confirmed", change: STOPPED() }]);
+    await mount(from.value);
+    await click(buttonNamed(t.actions.stop));
+    await type(area("app-switch-reason"), "Planirana nadogradnja baze.");
+    await click(confirmButton());
+    // The confirmed change is shown: stopped, its reason in the list, and the way to start again.
+    expect(host!.querySelector('[data-e2="app-switch-state"]')?.getAttribute("data-state")).toBe("stopped");
+    expect(text()).toContain(STOPPED().reason);
+    expect(buttonNamed(t.actions.start)).toBeDefined();
+    expect(text()).toContain(t.stale);
+    await click(buttonNamed(t.reread));
+    expect(from.value.read).toHaveBeenCalledTimes(3);
+    expect(text()).not.toContain(t.stale);
+  });
+
   it("shows a refused read as refused and an unavailable one with a retry, never as a running app", async () => {
     await mount(source([{ kind: "forbidden" }]).value);
     expect(text()).toContain(t.forbidden);

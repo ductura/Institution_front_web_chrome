@@ -1,5 +1,5 @@
 import { appSwitchMessages as t } from "./messages.hr";
-import type { AppRunState, SwitchChange, SwitchRequest } from "./read";
+import type { AppRunState, SwitchChange, SwitchData, SwitchRequest } from "./read";
 
 /** The contract's bounds (ops.app-state.put): the reason 1–1000 characters, the message 1–560 or none. */
 export const REASON_MAX = 1000;
@@ -47,4 +47,15 @@ export function changeRows(changes: readonly SwitchChange[]): ChangeRow[] {
     message: change.message ?? t.noMessage,
     actor: change.actorId,
   }));
+}
+
+/** The contract's longest list of changes (ops.app-state.get). */
+const CHANGES_MAX = 50;
+
+/** The switch after a change the server confirmed: that change is the state now and the newest of the changes. */
+export function applyChange(data: SwitchData, change: SwitchChange): SwitchData {
+  return {
+    current: { state: change.state, message: change.message, changedAt: change.changedAt },
+    changes: [change, ...data.changes.filter((one) => one.changeId !== change.changeId)].slice(0, CHANGES_MAX),
+  };
 }

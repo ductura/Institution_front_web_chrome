@@ -1,5 +1,8 @@
 import { createApi, type ApiOptions } from "@/client/api";
 
+import { BASE_PATH } from "../../bases";
+import { APP_SWITCH } from "../operator/paths";
+
 /** Whether the operator lets the app run (DIZ-ULAZ-D; the switch itself is OPER-PREKIDAC, /operater/prekidac-aplikacije). */
 export type AppState = { kind: "running" } | { kind: "stopped"; reason?: string };
 
@@ -33,4 +36,16 @@ async function read(options: ApiOptions | undefined): Promise<AppState> {
   } catch {
     return { kind: "running" };
   }
+}
+
+/**
+ * Whether a stop keeps the page at `pathname` (the browser's, with the base) behind the entry screen. The switch's
+ * own page is the one way back: an operator who reloads it while the app is stopped must still reach the start.
+ * It opens only for the operator (src/routes.ts) and the server refuses everyone else; signing in goes through the
+ * server's route, not a page, so it needs no way through.
+ */
+export function stopCovers(state: AppState, pathname: string): boolean {
+  if (state.kind !== "stopped") return false;
+  const own = pathname.replace(/\/+$/, "");
+  return own !== `${BASE_PATH}${APP_SWITCH}`;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { answerOf, json } from "../operator/app-switch/fixtures";
-import { readAppState } from "./app-state";
+import { readAppState, stopCovers } from "./app-state";
 
 /** A transport that answers with `answer` and records the paths asked. */
 function transport(answer: () => Response | Promise<Response>) {
@@ -41,5 +41,20 @@ describe("OPER-PREKIDAC: the entry screen reads the switch (platform.app-state.g
   it("still waits for an answer that comes within the time", async () => {
     const slow = () => new Promise<Response>((done) => setTimeout(() => done(answerOf("platform.app-state.get", "stopped-with-message")), 20));
     expect(await readAppState(transport(slow).options, 1000)).toMatchObject({ kind: "stopped" });
+  });
+});
+
+describe("OPER-PREKIDAC: what a stop covers", () => {
+  const stopped = { kind: "stopped", reason: "Poruka." } as const;
+  it("covers every page, signed in or not, but the switch's own page", () => {
+    for (const path of ["/aplikacija", "/aplikacija/", "/aplikacija/prijava", "/aplikacija/student/moji-zadaci", "/aplikacija/operater/stanje-sustava", "/aplikacija/operater/prekidac-aplikacije-x", "/operater/prekidac-aplikacije"]) {
+      expect(stopCovers(stopped, path), path).toBe(true);
+    }
+    expect(stopCovers(stopped, "/aplikacija/operater/prekidac-aplikacije")).toBe(false);
+    expect(stopCovers(stopped, "/aplikacija/operater/prekidac-aplikacije/")).toBe(false);
+  });
+
+  it("covers nothing while the app runs", () => {
+    expect(stopCovers({ kind: "running" }, "/aplikacija/student/moji-zadaci")).toBe(false);
   });
 });

@@ -45,5 +45,7 @@ export const appSwitchMessages = {
   forbidden: "Prekidač aplikacije otvara samo operater sustava.",
   unavailable: "Stanje prekidača trenutačno se ne može pročitati.",
   retry: "Pokušaj ponovno",
+  stale: "Stanje se nakon promjene nije moglo ponovno pročitati, pa prikaz možda nije najnoviji.",
+  reread: "Pročitaj stanje ponovno",
   healthLink: "Prekidač aplikacije",
 } as const;

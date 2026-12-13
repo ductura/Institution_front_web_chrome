@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { appSwitchMessages as t } from "./messages.hr";
 import type { SwitchChange } from "./read";
-import { changeRows, checkDraft, MESSAGE_MAX, opposite, REASON_MAX, when } from "./view";
+import { applyChange, changeRows, checkDraft, MESSAGE_MAX, opposite, REASON_MAX, when } from "./view";
 
 describe("OPER-PREKIDAC: the dialog's fields before anything is sent", () => {
   it("requires a reason: empty and blank are refused", () => {
@@ -53,5 +53,22 @@ describe("OPER-PREKIDAC: what the page shows", () => {
     expect(rows.map((row) => row.id)).toEqual(["3", "2", "1"]);
     expect(rows[0]).toMatchObject({ state: t.states.stopped, message: t.noMessage, reason: "Razlog 3" });
     expect(rows[1]?.state).toBe(t.states.running);
+  });
+});
+
+describe("OPER-PREKIDAC: a confirmed change", () => {
+  const change = (changeId: number, state: "running" | "stopped"): SwitchChange => ({
+    changeId, state, message: state === "stopped" ? "Poruka" : null, reason: `Razlog ${changeId}`, changedAt: `2026-12-10T16:${String(changeId).padStart(2, "0")}:00.000Z`,
+    actorId: "0a000000-0000-4000-8000-000000000071", actorInstitutionId: "0a000000-0000-4000-8000-000000000001",
+  });
+
+  it("becomes the state now and the newest change, once, within the contract's 50", () => {
+    const old = Array.from({ length: 50 }, (_, i) => change(50 - i, i % 2 === 0 ? "running" : "stopped"));
+    const data = applyChange({ current: { state: "running", message: null, changedAt: old[0]!.changedAt }, changes: old }, change(51, "stopped"));
+    expect(data.current).toEqual({ state: "stopped", message: "Poruka", changedAt: "2026-12-10T16:51:00.000Z" });
+    expect(data.changes).toHaveLength(50);
+    expect(data.changes[0]?.changeId).toBe(51);
+    const again = applyChange(data, change(51, "stopped"));
+    expect(again.changes.filter((one) => one.changeId === 51)).toHaveLength(1);
   });
 });

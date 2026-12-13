@@ -7,7 +7,7 @@ import { useHost } from "../../context";
 import pageStyles from "../operator-page.module.css";
 import { appSwitchMessages as t } from "./messages.hr";
 import { serverSwitchSource, type AppRunState, type SwitchData, type SwitchSource, type SwitchState } from "./read";
-import { changeRows, checkDraft, MESSAGE_MAX, opposite, REASON_MAX, when, type ChangeRow } from "./view";
+import { applyChange, changeRows, checkDraft, MESSAGE_MAX, opposite, REASON_MAX, when, type ChangeRow } from "./view";
 
 const changeColumns: DataTableColumn<ChangeRow>[] = [
   { id: "changedAt", header: t.columns.changedAt, cell: (row) => row.changedAt, rowHeader: true },
@@ -56,6 +56,8 @@ export default function AppSwitchPage({ source = serverSwitchSource }: { source?
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
   const [done, setDone] = useState<string | undefined>(undefined);
+  // A read again after an answer that failed: what is shown may be old, so the page says so and offers a read.
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -63,9 +65,12 @@ export default function AppSwitchPage({ source = serverSwitchSource }: { source?
     return () => { active = false; };
   }, [source, attempt]);
 
-  // After an answer the switch is read again in place; a failed re-read keeps what is shown.
+  // After an answer the switch is read again in place; a failed re-read keeps what is shown and says it may be old.
   const reread = useCallback(() => {
-    void source.read().then((result) => { if (result.kind === "ready") setView(result); }, () => undefined);
+    void source.read().then(
+      (result) => { if (result.kind === "ready") { setView(result); setStale(false); } else setStale(true); },
+      () => setStale(true),
+    );
   }, [source]);
 
   const retry = () => { setView({ kind: "loading" }); setAttempt((n) => n + 1); };
@@ -86,8 +91,11 @@ export default function AppSwitchPage({ source = serverSwitchSource }: { source?
     const answer = await source.flip(checked.request).catch(() => ({ kind: "unconfirmed" as const }));
     setSaving(false);
     if (answer.kind === "confirmed") {
+      // The confirmed change is the state now, whether or not the read after it succeeds.
+      const change = answer.change;
+      setView((shown) => (shown.kind === "ready" ? { kind: "ready", data: applyChange(shown.data, change) } : shown));
       setTarget(null);
-      setDone(t.saved[answer.change.state]);
+      setDone(t.saved[change.state]);
     } else {
       setSaveError(answer.kind === "refused" ? t.refused[answer.reason] : t.unconfirmed);
     }
@@ -108,6 +116,12 @@ export default function AppSwitchPage({ source = serverSwitchSource }: { source?
         {view.kind === "ready" && (
           <>
             <div role="status" aria-live="polite">{done !== undefined && <Notice>{done}</Notice>}</div>
+            {stale && (
+              <>
+                <Notice tone="warn">{t.stale}</Notice>
+                <Button onClick={reread}>{t.reread}</Button>
+              </>
+            )}
             <Current data={view.data} onAsk={ask} />
             <Card title={t.changesTitle} level={2}>
               <DataTable caption={t.changesTable} columns={changeColumns} rows={changeRows(view.data.changes)} rowKey={(row) => row.id} empty={t.changesEmpty} />

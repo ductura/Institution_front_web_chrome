@@ -86,3 +86,29 @@ test("OPER-PREKIDAC: a stopped app shows the entry screen with the operator's me
   await expect(page.getByText(CHANGE.message)).toBeVisible();
   await expect(page.getByText("Planirana nadogradnja baze.")).toHaveCount(0);
 });
+
+test("OPER-PREKIDAC: while stopped the operator still opens the switch and starts the app again", async ({ page }) => {
+  const puts: unknown[] = [];
+  await page.route("**/api/v1/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/api/v1/app-state")) return route.fulfill({ json: { state: "stopped", message: CHANGE.message, changedAt: CHANGE.changedAt } });
+    if (url.pathname.endsWith("/api/v1/me")) return route.fulfill({ json: ME(["network_engineer"]) });
+    if (url.pathname.endsWith("/api/v1/ops/app-state")) {
+      if (route.request().method() !== "PUT") return route.fulfill({ json: STOPPED });
+      puts.push(route.request().postDataJSON());
+      return route.fulfill({ json: { change: { ...CHANGE, changeId: 3, state: "running", message: null, reason: "Nadogradnja gotova." } } });
+    }
+    return route.fulfill({ status: 404, json: { error: "not_found" } });
+  });
+  await page.goto("/aplikacija/operater/prekidac-aplikacije");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prekidač aplikacije");
+  await expect(page.locator("[data-ulaz]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Pokreni aplikaciju" }).click();
+  await page.getByRole("dialog").getByLabel("Razlog (obavezno)").fill("Nadogradnja gotova.");
+  await page.getByRole("dialog").getByRole("button", { name: "Pokreni aplikaciju" }).click();
+  await expect(page.getByText("Aplikacija ponovno radi.")).toBeVisible();
+  expect(puts).toEqual([{ state: "running", reason: "Nadogradnja gotova." }]);
+  // Every other page stays behind the entry screen.
+  await page.goto("/aplikacija/operater/stanje-sustava");
+  await expect(page.getByText("Ductura je trenutačno zaustavljena")).toBeVisible();
+});
