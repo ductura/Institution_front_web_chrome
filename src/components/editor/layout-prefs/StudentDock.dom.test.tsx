@@ -12,11 +12,16 @@ vi.mock("./RightPanel", () => ({ RightPanel: ({ selection }: { selection: string
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let width = 400;
+const listeners = new Set<() => void>();
+/** A window resize: every media query listener hears the change, as in a browser. */
+const resize = (to: number) => act(() => { width = to; for (const listener of listeners) listener(); });
 beforeAll(() => {
   window.matchMedia = ((query: string) => {
     const max = Number(/max-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity);
-    return { matches: width <= max, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
-      onchange: null, dispatchEvent: () => false };
+    return { get matches() { return width <= max; }, media: query,
+      addEventListener(_: string, listener: () => void) { listeners.add(listener); },
+      removeEventListener(_: string, listener: () => void) { listeners.delete(listener); },
+      addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false };
   }) as typeof window.matchMedia;
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
@@ -84,11 +89,36 @@ describe("StudentDock (STUD-1)", () => {
     expect(dock()).not.toBeNull();
   });
 
-  it("puts the side panel in the bottom sheet on a phone", () => {
+  it("puts the side panel in the bottom sheet on a phone, whatever right layout is chosen", () => {
+    for (const mobile of ["same", "a", "b", "c"]) {
+      localStorage.setItem("ductura.editor.panel-layouts", JSON.stringify({ left: { layout: "a", mobile: "c" }, right: { layout: "b", mobile } }));
+      width = 400;
+      mount();
+      act(() => part("check").click());
+      expect(openDialog()?.parentElement?.className).toMatch(/bottomDrawer/);
+      expect(openDialog()?.querySelector("[data-test-selection]")?.getAttribute("data-test-selection")).toBe("review");
+      act(() => roots.pop()!.unmount());
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("has no button for a group switched off in Prilagodi desni panel", () => {
+    localStorage.setItem("ductura.editor.panel-layouts", JSON.stringify({ left: { layout: "a", mobile: "c" }, right: { layout: "a", mobile: "same", hideGroups: ["sources", "review"] } }));
     width = 400;
     mount();
-    act(() => part("sources").click());
-    expect(openDialog()?.parentElement?.className).toMatch(/bottomDrawer/);
+    expect([...dock()!.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Sadržaj", "Piši", "Mentor"]);
+  });
+
+  it("leaves when the window grows past 760 px and the panel is no longer a bottom sheet", () => {
+    width = 400;
+    mount();
+    expect(dock()).not.toBeNull();
+    resize(900);
+    expect(dock()).toBeNull();
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!.click());
+    expect(openDialog()?.parentElement?.className ?? "").not.toMatch(/bottomDrawer/);
+    resize(400);
+    expect(dock()).not.toBeNull();
   });
 
   it("closes the drawers from Piši, moves the focus into the text and gives way to the quick tools", () => {
