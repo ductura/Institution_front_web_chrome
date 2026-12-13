@@ -22,7 +22,7 @@ beforeAll(() => {
       addEventListener(_: string, listener: () => void) { listeners.add(listener); },
       removeEventListener(_: string, listener: () => void) { listeners.delete(listener); },
       addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false };
-  }) as typeof window.matchMedia;
+  }) as unknown as typeof window.matchMedia;
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 });
