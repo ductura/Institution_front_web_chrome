@@ -1,25 +1,21 @@
 // P4 (alati): the icons are the app's own set, Phosphor (MIT) as already copied in host/public/landing/icons, like P1 (margina).
 // Search and the cross are the Phosphor Light paths of ui SearchField (same set, copied as paths); plus and minus are the
 // plain characters. Where the set has no matching glyph the nearest one stands (deviations, by name):
-//   Download, Printer, FileDown, FileText, BookOpen -> document;  Menu, Ellipsis -> bullet list;
-//   Moon, Sun, SunMoon -> circle-half;  Type -> text-t-slash;  Columns2 -> copy;  FileCheck2 -> check;
-//   Eye -> pen-nib;  Feather, NotebookPen -> pencil;  MessagesSquare, Speech -> conversation (envelope);
-//   ListTree -> path;  LayoutGrid -> chart-bar;  CirclePlay -> clock;  Minimize -> caret down; Maximize -> caret up.
+//   FileText, BookOpen -> document;
+//   Moon, Sun, SunMoon -> circle-half;  FileCheck2 -> check;
+//   Feather, NotebookPen -> pencil;  MessagesSquare, Speech -> conversation (envelope);
+//   ListTree -> path.
+// Drawn locally in the same style (line 1.125 on a 24 box, round caps; Lucide ISC paths as the start) where the set has
+// no glyph of the same meaning: Download, Printer, FileDown, Eye, CirclePlay, Minimize, Maximize, LayoutGrid, Type,
+// Columns2, Menu, Ellipsis.
 // Always decorative: the button that holds one carries the name.
-import type { CSSProperties, ReactElement } from "react";
+import type { ReactElement } from "react";
 import {
-  CaretDownIcon,
   CheckIcon,
-  ClearFormattingIcon,
-  ClockIcon,
-  CommentIcon,
   ConversationIcon,
-  CopyIcon,
   DocumentIcon,
-  BulletListIcon,
   PathIcon,
   PencilIcon,
-  ProcessSummaryIcon,
   SheetThemeIcon,
 } from "../../../../../public/landing/icons";
 
@@ -47,20 +43,34 @@ export function Glyph({ name, size = 18 }: { name: GlyphName; size?: number }): 
     case "Plus": return <span aria-hidden="true">+</span>;
     case "Minus": return <span aria-hidden="true">−</span>;
     case "Check": case "FileCheck2": return <CheckIcon {...p} />;
-    case "Download": case "Printer": case "FileDown": case "FileText": case "BookOpen": return <DocumentIcon {...p} />;
-    case "Menu": case "Ellipsis": return <BulletListIcon {...p} />;
+    case "FileText": case "BookOpen": return <DocumentIcon {...p} />;
     case "Moon": case "Sun": case "SunMoon": return <SheetThemeIcon {...p} />;
-    case "Type": return <ClearFormattingIcon {...p} />;
-    case "Columns2": return <CopyIcon {...p} />;
-    case "Eye": return <CommentIcon {...p} />;
     case "Feather": case "NotebookPen": return <PencilIcon {...p} />;
     case "MessagesSquare": case "Speech": return <ConversationIcon {...p} />;
     case "ListTree": return <PathIcon {...p} />;
-    case "LayoutGrid": return <ProcessSummaryIcon {...p} />;
-    case "CirclePlay": return <ClockIcon {...p} />;
-    case "Minimize": return <CaretDownIcon {...p} />;
-    case "Maximize": return <CaretDownIcon {...p} style={UP} />;
+    default: return <Drawn name={name} size={size} />;
   }
 }
 
-const UP: CSSProperties = { transform: "rotate(180deg)" };
+const DRAWN = {
+  Download: <><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></>,
+  Menu: <><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></>,
+  Ellipsis: <><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></>,
+  Type: <><path d="M12 4v16" /><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2" /><path d="M9 20h6" /></>,
+  Minimize: <><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></>,
+  Maximize: <><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></>,
+  Printer: <><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /><rect x="6" y="14" width="12" height="8" rx="1" /></>,
+  Columns2: <><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" /></>,
+  Eye: <><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></>,
+  LayoutGrid: <><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></>,
+  CirclePlay: <><path d="M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z" /><circle cx="12" cy="12" r="10" /></>,
+  FileDown: <><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M12 18v-6" /><path d="m9 15 3 3 3-3" /></>,
+} as const satisfies Partial<Record<GlyphName, ReactElement>>;
+
+function Drawn({ name, size }: { name: GlyphName; size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.125} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {DRAWN[name as keyof typeof DRAWN]}
+    </svg>
+  );
+}
