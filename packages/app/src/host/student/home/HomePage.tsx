@@ -14,6 +14,7 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { CodeForm } from "./CodeForm";
+import { todayLine } from "./format";
 import { useStoredChoice } from "./stored";
 import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import styles from "./Home.module.css";
@@ -47,10 +48,12 @@ function useHomeClock(): number | null {
   return now;
 }
 
-function Hero() {
+/** DIZ-ZADACI-SREDINA (Daniel 13. 12.): one title, today's date under it. */
+function Hero({ now }: { now: number | null }) {
   return (
     <div className={styles.hero}>
-      <h1>{t.heading} <em>{t.headingEm}</em></h1>
+      <h1>{t.heading}</h1>
+      {now === null ? null : <p className={styles.today}>{todayLine(now)}</p>}
     </div>
   );
 }
@@ -159,7 +162,7 @@ export function HomePage() {
   }
   return (
     <div className={styles.wrap}>
-      <Hero />
+      <Hero now={now} />
       {body}
     </div>
   );

@@ -24,9 +24,10 @@ export const sideShellHr = {
     pinMoveHint: "Alt i strelica gore ili dolje premještaju, tipka Del otkvačuje.",
     pinRemoveHint: "Tipka Del otkvačuje.",
     account: "Račun",
-    theme: "Tema",
-    themeDark: "tamna",
-    themeLight: "svijetla",
+    /** TEMA-1: the frame's look, as the replay prototype's "Okvir" group. */
+    theme: "Okvir",
+    themeDark: "Grafit",
+    themeLight: "Svijetli",
     unread: "nepročitano",
     hint: "Povuci za širinu, dvaput klikni za zadanu",
     markNarrow: "Uska",

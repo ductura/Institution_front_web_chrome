@@ -128,6 +128,8 @@
     radial-gradient(38vw 38vw at 45% 110%, #c8aa6e1a, transparent 70%);
 }
 
+/* TEMA-1: the sign-in and public home page take the light frame too (globals.css). */
+:root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov),
 :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
   --p-typed: #4f7d4e;
   --p-ai: #a8642a;
@@ -150,6 +152,7 @@
  */
 @media (prefers-reduced-transparency: reduce) {
   :root,
+  :root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov),
   :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
     --glass-fill: linear-gradient(transparent, transparent);
     --glass-blur: none;
