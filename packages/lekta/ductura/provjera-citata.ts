@@ -5,6 +5,8 @@
 // provjera FORME navoda: ne ocjenjuje sadrzaj ni je li izvor stvaran ili ispravno prenesen.
 import { analyzeBibliographyStructure } from "../src/analysis/bibliography-structure.ts";
 import { analyzeCitationBibliographySync } from "../src/analysis/citation-bibliography-sync.ts";
+import { croatianSurnameStems } from "../src/citations/author-year.ts";
+import { normalize } from "../src/utils/helpers.ts";
 import type { CitationSyncRules } from "../src/profiles/profile-schema.ts";
 
 export type ProvjeraCitataVrsta = "navod-bez-zapisa" | "zapis-bez-navoda" | "doslovni-citat-bez-stranice";
@@ -52,6 +54,51 @@ function bezLokatora(izvor: string): { tekst: string; zatvorene: number[] } {
   return { tekst: tekst + izvor.slice(kraj), zatvorene };
 }
 
+const GODINA = "(?:18|19|20)\\d{2}[a-z]?";
+
+/** Grupirane godine uz istog autora ("(Horvat, 2020, 2021)", "(Horvat, 2020; 2021)", "Horvat (2020, 2021)") postaju zasebni navodi; motor cita samo prvu godinu. */
+function prosiriGrupe(tekst: string): string {
+  const popis = new RegExp(`^(.*?[^\\d\\s,])\\s*,?\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)\\s*$`, "su");
+  const samoGodina = new RegExp(`^\\s*${GODINA}\\s*$`, "u");
+  const uZagradi = tekst.replace(/\(([^()]*)\)/g, (cijela, unutra: string) => {
+    let autor = "";
+    let promijenjeno = false;
+    const dijelovi = unutra.split(";").map((dio) => {
+      const g = popis.exec(dio.trim());
+      if (g) {
+        autor = g[1].trim();
+        promijenjeno = true;
+        return g[2].split(",").map((y) => `${autor}, ${y.trim()}`).join("; ");
+      }
+      const prefiks = /^(.*?[^\d\s,])\s*,\s*(?:18|19|20)\d{2}/su.exec(dio.trim());
+      if (prefiks) autor = prefiks[1].trim();
+      if (autor && samoGodina.test(dio)) { promijenjeno = true; return `${autor}, ${dio.trim()}`; }
+      return dio;
+    });
+    return promijenjeno ? `(${dijelovi.join("; ")})` : cijela;
+  });
+  return uZagradi.replace(new RegExp(`(\\p{Lu}[\\p{L}'\u2019-]{2,})\\s*\\(\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)\\s*\\)`, "gu"), (_c, ime: string, godine: string) =>
+    godine.split(",").map((y) => `${ime} (${y.trim()})`).join(", "));
+}
+
+/** Narativni navod sa sklonjenim prezimenom ("Prema Horvatu (2021)") svodi se na prezime iz literature samo uz TOCNO jedno podudaranje. */
+function uskladiPadeze(tekst: string, poznati: Set<string>): string {
+  if (poznati.size === 0) return tekst;
+  const narativni = new RegExp(`(?<![\\p{L}\\p{N}])(\\p{Lu}[\\p{L}'\u2019-]{2,}(?:\\s+(?:i|and|&)\\s+\\p{Lu}[\\p{L}'\u2019-]{2,})?)(\\s*\\(${GODINA}\\))`, "gu");
+  return tekst.replace(narativni, (_c, autori: string, rep: string) =>
+    autori.replace(/\p{Lu}[\p{L}'\u2019-]{2,}/gu, (rijec) => {
+      if (poznati.has(normalize(rijec).trim())) return rijec;
+      const pogodci = [...new Set(croatianSurnameStems(rijec).filter((k) => poznati.has(normalize(k).trim())))];
+      if (pogodci.length !== 1) return rijec;
+      const nom = pogodci[0];
+      return nom.charAt(0).toUpperCase() + nom.slice(1);
+    }) + rep);
+}
+
+// Doslovni citat iza narativnog navoda: 'Horvat (2021) tvrdi: „...“' (motor trazi navodnike samo ispred navoda).
+const CITAT_IZA = /^[^.„"“”()]{0,80}?[:,]\s*[„"“]([^„"“”]{8,}?)[“”"]/u;
+const LOKATOR_IZA = /^\s*[.,;]?\s*\(\s*(?:(?:str|p|pp|s)\.?\s*)?\d{1,4}(?:\s*[-\u2013]\s*\d{1,4})?\s*\)/iu;
+
 export function profilProvjereCitata(profil: string): CitationSyncRules | null {
   return PRAVILA[profil] ?? null;
 }
@@ -62,9 +109,19 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
   if (!pravila) return null;
   // Motori rade nad uzastopnim indeksima 1..n (po redu ulaza); nalazi se na kraju vracaju na dobivene indekse.
   const izvorniIndeks = odlomci.map((o) => o.index);
-  const bez = odlomci.map((o) => bezLokatora(o.text));
-  const uMotor = odlomci.map((o, i) => ({ ...o, index: i + 1, text: bez[i].tekst }));
   const natrag = (i: number) => izvorniIndeks[i - 1] ?? i;
+  // Prvi prolaz (samo za popis autora iz literature); tekst navoda se tek zatim prilagodi.
+  const prosireno = odlomci.map((o) => prosiriGrupe(o.text));
+  const prvi = analyzeBibliographyStructure(odlomci.map((o, i) => ({ ...o, index: i + 1, text: prosireno[i] })), jezik);
+  const poznati = new Set<string>();
+  for (const zapis of prvi.entries) {
+    const autor = zapis.authorYearKey?.split("|")[0];
+    if (autor) poznati.add(autor.trim());
+  }
+  const odLiterature = prvi.startParagraphIndex ?? Number.POSITIVE_INFINITY;
+  const prilagodjeno = prosireno.map((t, i) => (i + 1 >= odLiterature ? t : uskladiPadeze(t, poznati)));
+  const bez = prilagodjeno.map((t) => bezLokatora(t));
+  const uMotor = odlomci.map((o, i) => ({ ...o, index: i + 1, text: bez[i].tekst }));
   const struktura = analyzeBibliographyStructure(uMotor, jezik);
   const imaLiteraturu = struktura.startParagraphIndex !== null;
   const sync = analyzeCitationBibliographySync(uMotor, struktura, pravila);
@@ -108,6 +165,18 @@ export function provjeriCitate(odlomci: ProvjeraCitataOdlomak[], profil = "fpzg"
     const navod = sync.citations.find((c) => c.id === p.citationId);
     if (navod && bez[p.paragraphIndex - 1]?.zatvorene.some((q) => q >= navod.start && q < navod.start + navod.rawText.length)) continue;
     nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: natrag(p.paragraphIndex), tekst: p.rawText, poruka: p.reason });
+  }
+  // Doslovni citat iza narativnog navoda bez lokatora (motor ga ne prepoznaje kao citat).
+  const vecJavljeno = new Set(sync.pageIssues.map((p) => p.citationId));
+  for (const navod of sync.citations) {
+    if (navod.form !== "narrative" || navod.locator || vecJavljeno.has(navod.id)) continue;
+    if (bez[navod.paragraphIndex - 1]?.zatvorene.some((q) => q >= navod.start && q < navod.end)) continue;
+    const tekst = bez[navod.paragraphIndex - 1]?.tekst ?? "";
+    const iza = tekst.slice(navod.end);
+    const citat = CITAT_IZA.exec(iza);
+    if (!citat || citat[1].trim().split(/\s+/).length < 3) continue;
+    if (LOKATOR_IZA.test(iza.slice(citat[0].length))) continue;
+    nalazi.push({ vrsta: "doslovni-citat-bez-stranice", odlomak: natrag(navod.paragraphIndex), tekst: navod.rawText, poruka: "Doslovni citat uz navod nema broj stranice." });
   }
   nalazi.sort((a, b) => a.odlomak - b.odlomak || a.vrsta.localeCompare(b.vrsta));
   const broji = (v: ProvjeraCitataVrsta) => nalazi.filter((n) => n.vrsta === v).length;

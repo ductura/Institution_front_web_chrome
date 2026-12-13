@@ -117,4 +117,26 @@ describe("provjeriCitate (FPZG)", () => {
     const o = [{ index: 1, text: "„Ritam pisanja je promjenjiv i ovisi o temi“ Horvat i Novak (2021, str. 14)." }, ...lit("Horvat, I. i Novak, M. (2021). Ritam pisanja u radovima. Zagreb: Izmisljena naklada.")];
     expect(provjeriCitate(redom(o))!.brojevi.doslovniCitatBezStranice).toBe(0);
   });
+
+  const H20 = "Horvat, I. (2020). Prvi izmisljeni rad. Zagreb: Izmisljena naklada.";
+  const vrste = (tekst: string, ...zapisi: string[]) => provjeriCitate(redom([{ index: 1, text: tekst }, ...lit(...zapisi)]))!.nalazi.map((n) => n.vrsta);
+
+  it("sklonjeno prezime u narativnom navodu se uskladuje s literaturom", () => {
+    expect(vrste("Prema Horvatu (2021), ritam je promjenjiv.", LIT)).toEqual([]);
+    expect(vrste("S Horvatom (2021) se slaze i drugi autor.", LIT)).toEqual([]);
+  });
+  it("sklonjeno prezime bez zapisa u literaturi i dalje je navod bez zapisa", () => {
+    expect(vrste("Prema Novaku (2021), ritam je promjenjiv.", LIT).sort()).toEqual(["navod-bez-zapisa", "zapis-bez-navoda"]);
+  });
+  it("doslovni citat iza narativnog navoda trazi stranicu, a s lokatorom prolazi", () => {
+    expect(vrste("Horvat (2021) tvrdi: „Ritam pisanja je promjenjiv i ovisi o temi“.", LIT)).toEqual(["doslovni-citat-bez-stranice"]);
+    expect(vrste("Horvat (2021) tvrdi: „Ritam pisanja je promjenjiv i ovisi o temi“ (str. 14).", LIT)).toEqual([]);
+    expect(vrste("Horvat (2021) tvrdi da je „ritam“ promjenjiv.", LIT)).toEqual([]);
+  });
+  it("grupirane godine uz istog autora ostaju sve ocuvane", () => {
+    expect(vrste("Tvrdnja (Horvat, 2020, 2021).", H20, LIT)).toEqual([]);
+    expect(vrste("Tvrdnja (Horvat, 2020; 2021).", H20, LIT)).toEqual([]);
+    expect(vrste("Horvat (2020, 2021) navodi isto.", H20, LIT)).toEqual([]);
+    expect(vrste("Tvrdnja (Horvat, 2020, 2021).", LIT)).toEqual(["navod-bez-zapisa"]);
+  });
 });
