@@ -133,6 +133,16 @@ describe("provjeriCitate (FPZG)", () => {
     expect(vrste("Horvat (2021) tvrdi: „Ritam pisanja je promjenjiv i ovisi o temi“ (str. 14).", LIT)).toEqual([]);
     expect(vrste("Horvat (2021) tvrdi da je „ritam“ promjenjiv.", LIT)).toEqual([]);
   });
+  it("doslovni citat uklopljen u recenicu (bez dvotocke) trazi stranicu", () => {
+    expect(vrste("Horvat (2021) piše „Ritam pisanja je promjenjiv i ovisi o temi“.", LIT)).toEqual(["doslovni-citat-bez-stranice"]);
+    expect(vrste("Horvat (2021) piše „Ritam pisanja je promjenjiv i ovisi o temi“ (str. 14).", LIT)).toEqual([]);
+  });
+  it("grupirane godine s lokatorom ne stvaraju lazne nalaze", () => {
+    expect(vrste("Tvrdnja (Horvat, 2020, 2021, str. 14).", H20, LIT)).toEqual([]);
+    expect(vrste("Tvrdnja (Horvat, 2020, 2021: 14).", H20, LIT)).toEqual([]);
+    expect(vrste("Horvat (2020, 2021, str. 14) navodi isto.", H20, LIT)).toEqual([]);
+    expect(vrste("Tvrdnja (Horvat, 2020, 2021, str. 14).", LIT)).toEqual(["navod-bez-zapisa"]);
+  });
   it("grupirane godine uz istog autora ostaju sve ocuvane", () => {
     expect(vrste("Tvrdnja (Horvat, 2020, 2021).", H20, LIT)).toEqual([]);
     expect(vrste("Tvrdnja (Horvat, 2020; 2021).", H20, LIT)).toEqual([]);

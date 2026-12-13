@@ -55,10 +55,12 @@ function bezLokatora(izvor: string): { tekst: string; zatvorene: number[] } {
 }
 
 const GODINA = "(?:18|19|20)\\d{2}[a-z]?";
+// Lokator iza zadnje godine u grupi: ", str. 14", ", pp. 3-5", ": 14".
+const LOKATOR_GRUPE = "(?:\\s*(?:,\\s*(?:str|p|pp|s)\\.?\\s*|:\\s*)\\d{1,4}(?:\\s*[-\u2013]\\s*\\d{1,4})?)";
 
 /** Grupirane godine uz istog autora ("(Horvat, 2020, 2021)", "(Horvat, 2020; 2021)", "Horvat (2020, 2021)") postaju zasebni navodi; motor cita samo prvu godinu. */
 function prosiriGrupe(tekst: string): string {
-  const popis = new RegExp(`^(.*?[^\\d\\s,])\\s*,?\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)\\s*$`, "su");
+  const popis = new RegExp(`^(.*?[^\\d\\s,])\\s*,?\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)(${LOKATOR_GRUPE})?\\s*$`, "su");
   const samoGodina = new RegExp(`^\\s*${GODINA}\\s*$`, "u");
   const uZagradi = tekst.replace(/\(([^()]*)\)/g, (cijela, unutra: string) => {
     let autor = "";
@@ -68,7 +70,9 @@ function prosiriGrupe(tekst: string): string {
       if (g) {
         autor = g[1].trim();
         promijenjeno = true;
-        return g[2].split(",").map((y) => `${autor}, ${y.trim()}`).join("; ");
+        // Lokator se cuva uz zadnju godinu grupe.
+        const godine = g[2].split(",").map((y) => y.trim());
+        return godine.map((y, k) => `${autor}, ${y}${k === godine.length - 1 ? (g[3] ?? "") : ""}`).join("; ");
       }
       const prefiks = /^(.*?[^\d\s,])\s*,\s*(?:18|19|20)\d{2}/su.exec(dio.trim());
       if (prefiks) autor = prefiks[1].trim();
@@ -78,8 +82,10 @@ function prosiriGrupe(tekst: string): string {
     return promijenjeno ? `(${dijelovi.join("; ")})` : cijela;
   });
   const IME = "\\p{Lu}[\\p{L}'\u2019-]{2,}";
-  return uZagradi.replace(new RegExp(`(${IME}(?:\\s+(?:i|and|&)\\s+${IME})?)\\s*\\(\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)\\s*\\)`, "gu"), (_c, ime: string, godine: string) =>
-    godine.split(",").map((y) => `${ime} (${y.trim()})`).join(", "));
+  return uZagradi.replace(new RegExp(`(${IME}(?:\\s+(?:i|and|&)\\s+${IME})?)\\s*\\(\\s*(${GODINA}(?:\\s*,\\s*${GODINA})+)(${LOKATOR_GRUPE})?\\s*\\)`, "gu"), (_c, ime: string, godine: string, lokator?: string) => {
+    const popis = godine.split(",").map((y) => y.trim());
+    return popis.map((y, k) => `${ime} (${y}${k === popis.length - 1 ? (lokator ?? "") : ""})`).join(", ");
+  });
 }
 
 /** Narativni navod sa sklonjenim prezimenom ("Prema Horvatu (2021)") svodi se na prezime iz literature samo uz TOCNO jedno podudaranje. */
@@ -96,8 +102,9 @@ function uskladiPadeze(tekst: string, poznati: Set<string>): string {
     }) + rep);
 }
 
-// Doslovni citat iza narativnog navoda: 'Horvat (2021) tvrdi: „...“' (motor trazi navodnike samo ispred navoda).
-const CITAT_IZA = /^[^.„"“”()]{0,80}?[:,]\s*[„"“]([^„"“”]{8,}?)[“”"]/u;
+// Doslovni citat iza narativnog navoda: 'Horvat (2021) tvrdi: „...“' ili uklopljen: 'Horvat (2021) pise „...“'
+// (motor trazi navodnike samo ispred navoda); dvotocka ili zarez nisu obvezni.
+const CITAT_IZA = /^[^.„"“”()]{0,80}?[:,]?\s*[„"“]([^„"“”]{8,}?)[“”"]/u;
 const LOKATOR_IZA = /^\s*[.,;]?\s*\(\s*(?:(?:str|p|pp|s)\.?\s*)?\d{1,4}(?:\s*[-\u2013]\s*\d{1,4})?\s*\)/iu;
 
 export function profilProvjereCitata(profil: string): CitationSyncRules | null {
