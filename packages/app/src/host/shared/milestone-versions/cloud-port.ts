@@ -1,6 +1,7 @@
-// PROC-DRIVE-WEB (PROC-DRIVE-SRV, Ustav C-14, C-45): the history of one stage's file kept in OneDrive / Google Drive.
-// The listing, connecting and withdrawing go through `src/client/cloud-import`; here are the two routes that bring the
-// chosen versions into a stage as previews and name the source of a kept version. Nothing is kept until confirmVersion.
+// PROC-DRIVE-WEB (PROC-DRIVE-SRV, Ustav C-14, C-45): the history of one stage's file kept in OneDrive or Google Drive.
+// Listing, connecting and withdrawing go through the shared cloud client in src/client. Here are the two routes that
+// bring the chosen versions into a stage as previews and name the source of a kept version.
+// Nothing is kept until confirmVersion.
 import type { ApiResult } from "@/client/api";
 import { isFileRef, type CloudProvider } from "../../../../../../src/client/cloud-import";
 import type { Call, PreviewBlock, VersionPreview } from "./port";
