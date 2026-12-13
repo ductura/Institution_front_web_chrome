@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Details, Tag, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, Details, Highlight, Tag, TaskCard, TaskCardList } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -100,6 +100,7 @@ function Sections({ read, anchors }: { read: Extract<N10Read, { kind: "ready" }>
   return (
     <>
       <p className="meta">{text.intro}</p>
+      <RecordState read={read} />
       <Section title={text.periodTitle}>
         {span === null ? <Unavailable /> : (
           <>
@@ -153,11 +154,20 @@ function Sections({ read, anchors }: { read: Extract<N10Read, { kind: "ready" }>
       </Section>
       <NotesSection notes={read.notes} />
       {read.thresholds === undefined ? null : <FacultyRules rows={read.thresholds} />}
-      <Section title={text.stateTitle}>
-        <p data-record-state={summary.recordState}>{hasGaps ? text.stateGaps : text.stateComplete}</p>
-        <p className="meta">{text.stateUnchanged}</p>
-      </Section>
     </>
+  );
+}
+
+/**
+ * DIZ-MIRNO-SAZETAK: the one highlighted surface of this detail page is the state of the record (complete or with
+ * gaps), the single fact a reader needs first. The wording is the data's own: the same two lines as before.
+ */
+function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
+  const { summary } = read;
+  return (
+    <div className={local.state} data-record-state={summary.recordState}>
+      <Highlight label={text.stateTitle} title={summary.gaps.items.length > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
+    </div>
   );
 }
 
