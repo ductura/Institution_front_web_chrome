@@ -43,6 +43,8 @@ export type ChapterNoteSlot = (chapter: Chapter, context: SlotContext) => ReactN
 
 export type OkvirSlots = {
   readonly chapterNote?: ChapterNoteSlot;
+  /** How many open threads the Comments tab shows next to its name. */
+  readonly commentCount?: number;
   readonly wrap?: WrapSlot;
   readonly paragraph?: ParagraphSlot;
   readonly margin?: MarginSlot;

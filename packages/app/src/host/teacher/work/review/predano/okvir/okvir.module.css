@@ -101,6 +101,7 @@
 .metabar strong { font-weight: 550; color: var(--o-text); }
 .metabar svg { color: var(--o-gold); }
 .metabar .quiet { color: var(--o-sub); }
+.tabCount { font-style: normal; font-size: 0.78rem; margin-left: 8px; padding: 1px 6px; border-radius: 6px; background: var(--o-line, rgba(0, 0, 0, 0.06)); color: var(--o-muted); font-variant-numeric: tabular-nums; }
 .barRow { display: flex; align-items: center; gap: 4px; }
 .markBtn { margin-right: 3px; }
 .since { padding: 10px 3px 0; }
@@ -306,7 +307,8 @@
 }
 @container okvir (max-width: 850px) {
   .mast nav { display: none; }
-  .mastTools button:last-child { display: inline-flex; order: 2; }
+  .mastTools { display: flex; order: 2; }
+  .mastTools button:last-child { display: inline-flex; }
   .mastTools button:first-child { display: none; }
   .reviewSlot { order: 1; }
   .mast { padding-inline: 3cqw; }

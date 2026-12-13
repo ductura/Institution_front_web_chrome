@@ -252,7 +252,7 @@ export default function OkvirShell({ documentId, version, chapters, state, submi
             </div>
           </div>
           <div className={styles.sideTabs} role="tablist">
-            {railTabs.map((r) => <button key={r.id} type="button" role="tab" aria-selected={rail === r.id} onClick={() => setRail(r.id)}>{r.label}</button>)}
+            {railTabs.map((r) => <button key={r.id} type="button" role="tab" aria-selected={rail === r.id} onClick={() => setRail(r.id)}>{r.label}{r.id === "comments" && slots.commentCount ? <em className={styles.tabCount}>{slots.commentCount}</em> : null}</button>)}
           </div>
           <div className={styles.sidebody} role="tabpanel">{pane(rail)}</div>
           <div className={styles.last}>
