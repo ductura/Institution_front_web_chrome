@@ -31,7 +31,7 @@ export function PageHead({ title, lead, actions }: { title: string; lead?: strin
 export function TeacherFrame({ title, lead, actions, children, align }: { title: string; lead?: string; actions?: ReactNode; children?: ReactNode; align?: "center" | "start" }) {
   return (
     <PageFrame title={title} lede={lead} align={align}>
-      {actions ? <div className={styles.acts}>{actions}</div> : null}
+      {actions ? <div className={styles.acts} data-align={align === "start" ? "start" : undefined}>{actions}</div> : null}
       {children}
     </PageFrame>
   );

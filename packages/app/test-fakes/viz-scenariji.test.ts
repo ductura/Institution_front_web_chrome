@@ -17,6 +17,17 @@ describe("VIZ scenarios of the fake server", () => {
     expect(() => imeScenarija("nepoznat")).toThrow(/VIZ_SCENARIJ/);
   });
 
+  it("OPER-PREKIDAC: every scenario's app runs, so the entry screen leaves every screen", () => {
+    for (const scenarij of SCENARIJI) {
+      for (const role of [null, "student", "network_engineer"] as const) {
+        const r = generatedServer(scenarij).answer(role, "GET", "/api/v1/app-state");
+        expect(r, `${scenarij} ${role}`).not.toBe("hang");
+        expect((r as Answer).status, `${scenarij} ${role}`).toBe(200);
+        expect(body(r), `${scenarij} ${role}`).toMatchObject({ state: "running" });
+      }
+    }
+  });
+
   it("the date is fixed to the prototype's today, 5. 11. 2026.", () => {
     expect(new Date(FIKSNI_DATUM).toISOString()).toBe("2026-11-05T22:59:00.000Z");
   });

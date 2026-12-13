@@ -51,15 +51,17 @@ describe("the app's own texts", () => {
     for (const [lang, table] of [["hr", appMessagesHr], ["en", appMessagesEn]] as const) {
       for (const text of texts(table)) {
         expect(text.trim(), text).not.toBe("");
-        expect(findForbiddenTerms(text, lang), text).toEqual([]);
+        // The one reading the interface may carry (Ustav C-6, v1.13): the negation, as the UI text scan lets it through.
+        const masked = text.replace(/(?<![\p{L}\p{N}])(?:ni(?:je|su) dokaz autorstva|(?:is|are) not (?:a )?proof of authorship)(?![\p{L}\p{N}])/giu, "ni ·");
+        expect(findForbiddenTerms(masked, lang), text).toEqual([]);
       }
     }
   });
 
   it("are not left in Croatian in the English table", () => {
     const hr = new Set(texts(appMessagesHr));
-    // The language names are each written in their own language, in both tables; "Student" is the same word in both.
-    const same = texts(appMessagesEn).filter((text) => hr.has(text) && !["Hrvatski", "English", "Student"].includes(text));
+    // The language names are each written in their own language, in both tables; "Student" and the product name "Google Drive" are the same in both.
+    const same = texts(appMessagesEn).filter((text) => hr.has(text) && !["Hrvatski", "English", "Student", "Google Drive"].includes(text));
     expect(same).toEqual([]);
   });
 

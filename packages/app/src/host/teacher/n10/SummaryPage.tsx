@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Details, Tag, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, Details, Highlight, Tag, TaskCard, TaskCardList } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -8,7 +8,7 @@ import { Kv, WorkPage, WorkPanel, workPageStyles as styles } from "../n07/WorkPa
 import local from "./SummaryPage.module.css";
 import { useTaskCrumb, type WorkContext } from "../n06/task-context";
 import {
-  assistantAnchor, assistantTransfers, at, characters, charactersGenitive, duration, loadSummary, minutesGenitive, pasteAnchor,
+  assistantAnchor, assistantTransfers, at, characters, charactersGenitive, duration, loadSummary, measuredLine, minutesGenitive, pasteAnchor,
   period, segmentLine, sessionLine, sessionsCount, sessionsGenitive, versionLines, type N10Note, type N10Port, type N10Read, type ThresholdRow,
   type ThresholdState,
 } from "./model";
@@ -78,13 +78,14 @@ const KIND_LABEL: Record<OriginKind, string> = {
 };
 const STATE_LABEL: Record<ThresholdState, string> = { in_line: text.rulesInLine, for_review: text.rulesForReview, exceeded: text.rulesExceeded };
 
-/** P-1 rule 12: one of three labels per kind, in the order of the closed list; no threshold, no number, no ranking. */
+/** P-1 rule 12: one of three labels per kind, in the order of the closed list, no ranking; X and Y beside it when sent (NF-NAS-6B). */
 function FacultyRules({ rows }: { rows: readonly ThresholdRow[] }) {
   return (
     <Section title={text.rulesTitle} observed={false}>
       <p className="note">{text.rulesNotice}</p>
       <TaskCardList label={text.rulesTitle}>{rows.map((row) => (
-        <TaskCard key={row.origin} as="li" marks={{ "data-origin": row.origin }} title={KIND_LABEL[row.origin]} action={<Tag>{STATE_LABEL[row.state]}</Tag>} />
+        <TaskCard key={row.origin} as="li" marks={{ "data-origin": row.origin }} title={KIND_LABEL[row.origin]}
+          meta={measuredLine(row) ?? undefined} action={<Tag>{STATE_LABEL[row.state]}</Tag>} />
       ))}</TaskCardList>
     </Section>
   );
@@ -100,6 +101,7 @@ function Sections({ read, anchors }: { read: Extract<N10Read, { kind: "ready" }>
   return (
     <>
       <p className="meta">{text.intro}</p>
+      <RecordState read={read} />
       <Section title={text.periodTitle}>
         {span === null ? <Unavailable /> : (
           <>
@@ -153,11 +155,20 @@ function Sections({ read, anchors }: { read: Extract<N10Read, { kind: "ready" }>
       </Section>
       <NotesSection notes={read.notes} />
       {read.thresholds === undefined ? null : <FacultyRules rows={read.thresholds} />}
-      <Section title={text.stateTitle}>
-        <p data-record-state={summary.recordState}>{hasGaps ? text.stateGaps : text.stateComplete}</p>
-        <p className="meta">{text.stateUnchanged}</p>
-      </Section>
     </>
+  );
+}
+
+/**
+ * DIZ-MIRNO-SAZETAK: the one highlighted surface of this detail page is the state of the record (complete or with
+ * gaps), the single fact a reader needs first. The wording is the data's own: the same two lines as before.
+ */
+function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
+  const { summary } = read;
+  return (
+    <div className={local.state} data-record-state={summary.recordState}>
+      <Highlight label={text.stateTitle} title={summary.gaps.items.length > 0 ? text.stateGaps : text.stateComplete} meta={text.stateUnchanged} />
+    </div>
   );
 }
 

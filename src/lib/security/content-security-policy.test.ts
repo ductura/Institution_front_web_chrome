@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { THEME_SCRIPT } from "@/components/shell/theme";
 
 import {
+  ADDIN_PANE_FRAME_ANCESTORS,
   API_CONTENT_SECURITY_POLICY,
+  isAddinPanePath,
   issuerOriginOf,
   newNonce,
   REPORT_GROUP,
@@ -140,5 +142,24 @@ describe("reporting and Trusted Types (SIG-CSP-WEB)", () => {
   it("turns the report-only policy on only for the exact value 1", () => {
     expect(reportOnlyEnabled("1")).toBe(true);
     for (const value of [undefined, "", "0", "true", "yes", " 1"]) expect(reportOnlyEnabled(value), String(value)).toBe(false);
+  });
+});
+
+describe("the Word add-in pane (PROC-DODATAK-WORD)", () => {
+  it("lets only Office for the web and this origin frame the pane, everything else unchanged", () => {
+    const plain = pageContentSecurityPolicy({ nonce: NONCE, development: false, issuerOrigin: null });
+    const pane = pageContentSecurityPolicy({ nonce: NONCE, development: false, issuerOrigin: null, frameAncestors: ADDIN_PANE_FRAME_ANCESTORS });
+    expect(pane.replace(/frame-ancestors [^;]*$/, "")).toBe(plain.replace(/frame-ancestors [^;]*$/, ""));
+    expect(pane).toMatch(/frame-ancestors 'self' https:\/\/\*\.officeapps\.live\.com /);
+    for (const source of ADDIN_PANE_FRAME_ANCESTORS) expect(source).toMatch(/^(?:'self'|https:\/\/\*\.[a-z0-9.-]+)$/);
+    expect(ADDIN_PANE_FRAME_ANCESTORS).not.toContain("*");
+    expect(pageContentSecurityPolicy({ nonce: NONCE, development: false, issuerOrigin: null, frameAncestors: [] })).toMatch(/frame-ancestors 'none'$/);
+  });
+
+  it("knows the pane's path only, with or without the base", () => {
+    for (const path of ["/dodatak-word", "/dodatak-word/", "/aplikacija/dodatak-word", "/aplikacija/dodatak-word/"]) expect(isAddinPanePath(path), path).toBe(true);
+    for (const path of ["/", "/aplikacija", "/dodatak-word/x", "/dodatak-wordx", "/student/dodatak-word", "/aplikacija/student/zadatak/a/dokument-iz-worda"]) {
+      expect(isAddinPanePath(path), path).toBe(false);
+    }
   });
 });
