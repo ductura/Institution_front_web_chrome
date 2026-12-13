@@ -133,4 +133,21 @@ describe("Dnevnik radnji operatera, stanja", () => {
     await act(async () => { release(Response.json({ entries: [entry(1)], next: null })); await new Promise((d) => setTimeout(d, 0)); });
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
   });
+  it("dvostruki klik na starije zapise šalje jedan zahtjev i onemogućuje gumb dok traje", async () => {
+    let release: (r: Response) => void = () => {};
+    let calls = 0;
+    stub(() => {
+      calls += 1;
+      if (calls === 1) return Response.json({ entries: [entry(5)], next: 5 });
+      return new Promise<Response>((done) => { release = done; });
+    });
+    await mount();
+    await click(t.more);
+    await click(t.more);
+    expect(calls).toBe(2);
+    const button = Array.from(host!.querySelectorAll("button")).find((b) => b.textContent === t.more);
+    expect(button?.disabled).toBe(true);
+    await act(async () => { release(Response.json({ entries: [entry(4)], next: null })); await new Promise((d) => setTimeout(d, 0)); });
+    expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
+  });
 });

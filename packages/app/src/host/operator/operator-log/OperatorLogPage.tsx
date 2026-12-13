@@ -19,10 +19,10 @@ const columns: DataTableColumn<LogRow>[] = [
 const actionOptions = Object.entries(t.actions).map(([value, label]) => ({ value, label }));
 const problemText = { missing: t.periodMissing, order: t.periodOrder, long: t.periodLong } as const;
 
-type ListProps = { page: Page; filter: LogFilter; at: number; moreFailed: boolean; onFilter: (next: Partial<LogFilter>) => void; onReset: () => void; onAt: (page: number) => void; onOlder: () => void };
+type ListProps = { page: Page; filter: LogFilter; at: number; moreFailed: boolean; loadingOlder: boolean; onFilter: (next: Partial<LogFilter>) => void; onReset: () => void; onAt: (page: number) => void; onOlder: () => void };
 
 /** Filters (institution, action) and pages over the entries loaded so far. */
-function LogList({ page, filter, at, moreFailed, onFilter, onReset, onAt, onOlder }: ListProps) {
+function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset, onAt, onOlder }: ListProps) {
   const rows = rowsOf(page.entries);
   const matching = filterRows(rows, filter);
   const view = pageOf(matching, at);
@@ -50,7 +50,7 @@ function LogList({ page, filter, at, moreFailed, onFilter, onReset, onAt, onOlde
         )}
       {page.next !== null && <p>{t.partNote}</p>}
       {moreFailed && <p role="alert">{t.moreFailed}</p>}
-      {page.next !== null && <Button type="button" onClick={onOlder}>{t.more}</Button>}
+      {page.next !== null && <Button type="button" disabled={loadingOlder} onClick={onOlder}>{t.more}</Button>}
       <p>{t.privacy}</p>
     </Card>
   );
@@ -70,6 +70,9 @@ export default function OperatorLogPage() {
   const [filter, setFilter] = useState<LogFilter>(NO_FILTER);
   const [at, setAt] = useState(1);
   const [moreFailed, setMoreFailed] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // A read of older entries in flight: a second click (or a click before the button is disabled) starts nothing.
+  const olderBusy = useRef(false);
   // Which read the page is showing: every new period or retry bumps it, so a late answer of an older one is dropped.
   const generation = useRef(0);
   const problem = periodProblem(draft);
@@ -83,10 +86,11 @@ export default function OperatorLogPage() {
   }, [period, attempt]);
 
   async function older(current: Page) {
-    if (current.next === null) return;
+    if (current.next === null || olderBusy.current) return;
+    olderBusy.current = true; setLoadingOlder(true);
     setMoreFailed(false);
     const mine = generation.current;
-    const result = await readOperatorLog(period, { after: current.next });
+    const result = await readOperatorLog(period, { after: current.next }).finally(() => { olderBusy.current = false; setLoadingOlder(false); });
     if (mine !== generation.current) return;
     if (result.kind === "denied") { setView({ kind: "denied" }); return; }
     if (result.kind !== "ready") { setMoreFailed(true); return; }
@@ -120,7 +124,7 @@ export default function OperatorLogPage() {
         )}
         {view.kind === "ready" && (view.data.entries.length === 0
           ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
-          : <LogList page={view.data} filter={filter} at={at} moreFailed={moreFailed} onFilter={change} onReset={() => { setFilter(NO_FILTER); setAt(1); }} onAt={setAt} onOlder={() => void older(view.data)} />)}
+          : <LogList page={view.data} filter={filter} at={at} moreFailed={moreFailed} loadingOlder={loadingOlder} onFilter={change} onReset={() => { setFilter(NO_FILTER); setAt(1); }} onAt={setAt} onOlder={() => void older(view.data)} />)}
       </PageFrame>
     </section>
   );
