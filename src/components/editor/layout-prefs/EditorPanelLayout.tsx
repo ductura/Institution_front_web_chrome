@@ -280,7 +280,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const toolRow = <>
     {merged && !phone && leftToggle}
     {tools}
-    {merged && !phone && rightToggle}
+    {merged && rightToggle}
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
       onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
   </>;

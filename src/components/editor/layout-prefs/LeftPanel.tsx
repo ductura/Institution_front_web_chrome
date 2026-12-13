@@ -481,7 +481,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   return <>
     <div data-rail-scroll="" ref={scroll}>
       {faculty && (faculty.href
-        ? <a data-rail-faculty="" href={faculty.href} aria-label={leftHr.faculty(facultySub ? `${faculty.title} ${facultySub}` : faculty.title)}>{facultyBody}<span data-rail-switch="" aria-hidden="true" /></a>
+        ? <a data-rail-faculty="" href={faculty.href} title={leftHr.faculty(faculty.title)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></a>
         : <div data-rail-faculty="">{facultyBody}</div>)}
       {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
         const page = accordion.find(({ id }) => id === subPage)!;

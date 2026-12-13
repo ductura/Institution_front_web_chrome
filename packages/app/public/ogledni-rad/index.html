@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#222323">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Ogledni diplomski rad · Ductura</title>
+<link rel="icon" href="swallow.svg">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="editor.css">
+<link rel="stylesheet" href="mobile.css">
+<script defer src="vendor/icons.js"></script>
+<script defer src="vendor/jszip.js"></script>
+<script defer src="profiles.js"></script>
+<script defer src="sample.js"></script>
+<script defer src="ornament.js"></script>
+<script defer src="model.js"></script>
+<script defer src="office.js"></script>
+<script defer src="workspace.js"></script>
+<script defer src="faculties.js"></script>
+<script defer src="engine.js"></script>
+<script defer src="review.js"></script>
+<script defer src="tools.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<a id="skip" href="#writing">Prijeđi na tekst rada</a>
+<div id="app">
+<header id="head"></header>
+<div id="desk">
+<aside id="left" aria-label="Sadržaj i alati rada"></aside>
+<main id="stage">
+<div id="tools" role="toolbar" aria-label="Alati za pisanje"></div>
+<div id="scroller" tabindex="-1">
+<article id="paper">
+<div id="mast"></div>
+<div id="writing" role="textbox" aria-multiline="true" aria-label="Tekst rada" contenteditable="true" inputmode="text" spellcheck="true" autocapitalize="sentences"></div>
+<div id="pins"></div>
+<div id="tail"></div>
+</article>
+</div>
+<div id="bottom"></div>
+<div id="bubble" hidden></div>
+</main>
+<button id="veil" aria-label="Zatvori ploču" data-act="hide" tabindex="-1" hidden></button>
+<aside id="right" aria-label="Alati uz tekst"></aside>
+</div>
+<nav id="dock" aria-label="Brzi alati"></nav>
+</div>
+<dialog id="modal" aria-labelledby="modalHeading"></dialog>
+<div id="toast" role="status"></div>
+<div id="printRoot"></div>
+<input type="file" id="importDoc" accept=".docx,.txt,.md" hidden>
+<input type="file" id="uploadImage" accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="uploadBib" accept=".bib,.ris,.csv,.txt" hidden>
+<noscript>Uključi JavaScript za pisanje i lokalno spremanje.</noscript>
+</body></html>

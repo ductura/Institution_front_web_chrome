@@ -17,6 +17,8 @@
 import { useHelpViewRequest } from "./help/help-request";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { ReadingSlot } from "./WorkspaceTopBar";
 
 import { openWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { useOnline } from "@/client/online-status";
@@ -308,6 +310,23 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const useRows = useSupplements ?? noSupplements;
   const supplements = useRows();
   const [printOpen, setPrintOpen] = useState(false);
+  const [reading, setReading] = useState(false);
+  // A temporary ProseMirror veto leaves the provider in charge of the lock, session and submission.
+  // Removing the veto never enables a sheet the provider has made read-only.
+  useEffect(() => {
+    if (!reading || !editor || editor.isDestroyed) return;
+    const key = new PluginKey("studentReading");
+    editor.commands.blur();
+    editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], [role=dialog], [role=menu]")) setReading(false);
+    };
+    document.addEventListener("keydown", leave);
+    return () => {
+      document.removeEventListener("keydown", leave);
+      if (!editor.isDestroyed) editor.unregisterPlugin(key);
+    };
+  }, [editor, reading]);
   const signedOut = useLocalSignedOut();
   const submitted = useLocalSubmitted();
   // ED-06: "Izvezi ▾ → Pregled ispisa" opens this page's print preview.
@@ -341,13 +360,17 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
           event.preventDefault();
           editor.commands.focus();
         }}>Preskoči na tekst rada</a>
-        {topBar ?? <p>{course} / {title}</p>}
+        <ReadingSlot.Provider value={editor && !signedOut ? { active: reading, change: setReading } : null}>
+          {topBar ?? <p>{course} / {title}</p>}
+        </ReadingSlot.Provider>
       </>}
-      tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <div className={helpStyles.toolbar} data-student-tools="">
+      tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
+        {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
+        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={reading}>
         {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
-      </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
+      </div></>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
         {trailingTools}
       </div></EditorCommands>}

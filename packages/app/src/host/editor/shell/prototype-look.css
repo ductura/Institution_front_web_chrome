@@ -924,3 +924,14 @@
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
   -webkit-mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat; mask: url("./tool-icons/rail-sliders.svg") center / contain no-repeat;
 }
+
+/* Student package, desktop rail. Narrow drawers retain their own close button space. */
+@media (min-width: 1091px) {
+  :root[data-editor-look] [data-rail-faculty] { min-block-size: 99px; padding-inline: clamp(14px,1.35vw,25px); }
+  :root[data-editor-look] [data-rail-faculty] [data-rail-crest] { inline-size: 42px; block-size: 42px; border: 1px solid var(--rule-2); border-radius: 12px; }
+  :root[data-editor-look] [data-rail-faculty] b { font-size: 15px; }
+  :root[data-editor-look] [data-rail-faculty] small { font-size: .84rem; }
+}
+@media (min-width: 1091px) and (max-height: 820px) {
+  :root[data-editor-look] [data-rail-faculty] { min-block-size: 77px; }
+}

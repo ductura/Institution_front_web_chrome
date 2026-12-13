@@ -101,7 +101,9 @@ export function TopBarButton({ onClick, title, icon, children }: { onClick: () =
 }
 
 /** STUD-3: the package's mode tabs and the Mentor toggle (its `renderTop`); the words are the package's. */
-const MODES = { label: "Način rada", write: "Pisanje", read: "Čitanje", readSoon: "Pogled za čitanje još nije dostupan", check: "Provjera", mentor: "Mentor", submit: "Predaj rad", teacher: "Kako vidi nastavnik" } as const;
+export const ReadingSlot = createContext<{ active: boolean; change: (active: boolean) => void } | null>(null);
+
+const MODES = { label: "Način rada", write: "Pisanje", read: "Čitanje", check: "Provjera", mentor: "Mentor", submit: "Predaj rad", teacher: "Kako vidi nastavnik" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
@@ -136,13 +138,14 @@ export function WorkspaceTopBarView({
   const tools = useContext(TopBarToolsSlot);
   const end = useContext(TopBarEndSlot);
   const center = useContext(TopBarCenterSlot);
+  const reading = useContext(ReadingSlot);
   if (center !== null) {
     return (
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
         <span className={styles.lead}>
-          {/* STUD-3 (package `.logoArea` + `.brand`): our mark and the word "Ductura" in the serif face; the link keeps its name. */}
+          {/* STUD-3 (package `.logoArea` + `.brand`): the swallow and the word "Ductura" in the serif face; the link keeps its name. */}
           <a className={`${styles.mark} ${styles.brand}`} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-            <DucturaMark className={styles.markIcon} />
+            <svg aria-hidden="true" className={styles.markIcon} viewBox="0 0 52 46"><path fill="#f3d9a1" d="M1 4C13 6 24 11 32 19L38 15Q42 11 46 14L52 15L46 17Q44 21 38 24L28 30L8 45L17 29L4 33L22 22Z"/><path fill="#cdab69" d="M1 4L32 19L22 22Z M22 22L39 19L17 29L4 33Z"/><path fill="#ac8647" d="M17 29L27 27L8 45Z"/><path fill="#e1be7a" d="M21 13L15 0Q31 10 34 17L32 18Z"/></svg>
             <span className={`${styles.brandWord} ${styles.wordmark}`} aria-hidden="true">Ductura</span>
           </a>
           <span className={styles.named}>
@@ -154,13 +157,13 @@ export function WorkspaceTopBarView({
           </span>
         </span>
         <div className={styles.center}>{center}</div>
-        {/* STUD-3 (package `nav.tabs`): the three modes. Pisanje is where we are; Provjera opens the right panel's review tab;
-            Čitanje has no reading view of ours yet, so it stays visible and says so. Hidden in the teacher's view (the slot leads back). */}
         <nav className={styles.tabs} aria-label={MODES.label}>
-          <button type="button" className={`${styles.tab} ${styles.tabOn}`} aria-current="page"><Icon name="pen" />{MODES.write}</button>
-          <button type="button" className={styles.tab} disabled title={MODES.readSoon}><Icon name="book" />{MODES.read}</button>
+          <button type="button" className={reading?.active ? styles.tab : `${styles.tab} ${styles.tabOn}`}
+            onClick={() => reading?.change(false)} aria-current={reading?.active ? undefined : "page"}><Icon name="pen" />{MODES.write}</button>
+          <button type="button" className={reading?.active ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+            disabled={!reading} onClick={() => reading?.change(true)} aria-current={reading?.active ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
           {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
-          <button type="button" className={styles.tab} onClick={() => requestPanel("review")}
+          <button type="button" className={styles.tab} onClick={() => { reading?.change(false); requestPanel("review"); }}
             aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
             title={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
             <Icon name="check" />{MODES.check}
@@ -179,7 +182,7 @@ export function WorkspaceTopBarView({
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
-            {saved === null ? null : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
+            {saved === null ? null : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text.startsWith("Otvoreno u drugoj kartici") ? "Samo čitanje" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}

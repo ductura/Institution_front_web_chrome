@@ -704,6 +704,38 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 // Capture only the fake course above. No production session or real work.
 test("student editor visual evidence", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // This is the packaged exercise, served by the application, with no course or real submission.
+  const calls: string[] = [];
+  const watch = (req: import("@playwright/test").Request) => { if (req.url().includes("/api/")) calls.push(req.url()); };
+  page.on("request", watch);
+  await page.goto("/aplikacija/ogledni-rad/index.html");
+  await expect(page.locator("#paperTitle")).toHaveText("Politička participacija mladih u digitalnom dobu");
+  await expect(page.locator("#writing h2")).toHaveCount(7);
+  await expect(page.locator("#right [data-thread]")).toHaveCount(4);
+  for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(async () => { await document.fonts.ready; await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
+    await expect(page.locator("#head [data-act=submit]")).toBeInViewport({ ratio: 0.99 });
+    await page.screenshot({ path: `test-results/student-editor-preview/diplomski-${width}.jpg`, quality: 95, animations: "disabled", caret: "hide" });
+  }
+  await page.locator('#dock [data-act="right:mentor"]').click();
+  await expect(page.locator("#right [data-thread]").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('[data-act="mode:read"]').first().click();
+  await expect(page.locator("#writing")).toHaveAttribute("contenteditable", "false");
+  await page.locator('[data-act="mode:write"]').first().click();
+  await page.locator("#writing").focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Ogledna izmjena čćžšđ.");
+  await page.reload();
+  await expect(page.locator("#writing")).toContainText("Ogledna izmjena čćžšđ.");
+  await page.locator("#head [data-act=submit]").click();
+  await expect(page.locator("#modal")).toContainText("Lokalna simulacija");
+  page.off("request", watch);
+  expect(calls).toEqual([]);
+
   const editor = await open(page);
   await setTheme(page, "dark");
   await editor.focus();
@@ -728,4 +760,11 @@ test("student editor visual evidence", async ({ page }) => {
     await expect(page.locator("header[data-one-bar]")).toBeInViewport({ ratio: 0.99 });
     await expect(page.locator("header[data-one-bar]").getByRole("link", { name: /^Predaj rad/ })).toBeInViewport({ ratio: 0.99 });
   }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const modes = page.getByRole("navigation", { name: "Način rada" });
+  await modes.getByRole("button", { name: "Čitanje" }).click();
+  await expect(page.locator(".editor-surface .ProseMirror").first()).toHaveAttribute("contenteditable", "false");
+  await modes.getByRole("button", { name: "Pisanje" }).click();
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  await expect(editor).toContainText("voćke");
 });

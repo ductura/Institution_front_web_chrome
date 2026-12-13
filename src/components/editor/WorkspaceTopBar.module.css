@@ -287,3 +287,16 @@
 @media (max-width: 359px) {
   .one .brand .wordmark { display: none; }
 }
+
+.one .brand .markIcon { width: 36px; height: 32px; flex: none; }
+.one .tab svg, .one .roleBtn svg { width: 18px; height: 18px; stroke-width: 1.75; }
+@media (min-width: 1201px) {
+  .bar.one:has(> .center:empty) {
+    padding-inline: calc(clamp(14px, 1.35vw, 25px) + 6px) clamp(14px, 1.35vw, 25px);
+    grid-template-columns: calc(clamp(236px, 18.3vw, 292px) - 36px) max-content minmax(0, 1fr) max-content;
+  }
+}
+@media (max-width: 760px) {
+  .one .brand .markIcon { width: 27px; height: 29px; }
+  .one .acts .pri { padding: 8px 11px; font-size: .86rem; }
+}

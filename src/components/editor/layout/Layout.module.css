@@ -206,3 +206,22 @@
   .top:has(> :is(button[data-shell-icon="rail"], .onlyNarrow)) > header { padding-inline-start: 48px; }
   .top:has(> :is(.onlyMid, button:last-of-type:not([data-shell-icon]))) > header { padding-inline-end: 48px; }
 }
+/* The editing tools stay mounted while reading so open work and tool preferences survive. */
+.app.framed [data-student-tools][hidden] { display: none; }
+.app.framed .resume { background: none; border: 0; color: var(--accent); min-height: 40px; font: inherit; cursor: pointer; }
+.app.framed [data-above-sheet]:has([data-student-tools]) {
+  background: var(--chrome); box-shadow: none; animation: none; border-bottom-color: transparent;
+  min-height: 58px; padding-inline: clamp(16px, 1.85vw, 32px);
+}
+.app.framed > .status { min-height: 43px; padding-inline: clamp(16px, 1.85vw, 32px); }
+@media (max-height: 820px) and (min-width: 761px) {
+  .app.framed > .top:has([data-one-bar]) { min-height: 60px; }
+  .app.framed [data-above-sheet]:has([data-student-tools]) { min-height: 51px; }
+}
+@media (max-width: 760px) {
+  .app.framed > .top:has([data-one-bar]) { min-height: 57px; }
+  .app.framed > .top.top:has([data-one-bar]) > button[data-side-toggle] { inset-block-start: 28px; }
+  .app.framed [data-above-sheet]:has([data-student-tools]) { min-height: 45px; padding-inline: 5px; }
+  .app.framed [data-above-sheet] button[data-side-toggle="right"] { width: 44px; height: 44px; padding: 0; }
+  .app.framed [data-above-sheet] button[data-side-toggle="right"] .sideGlyph { display: block !important; }
+}
