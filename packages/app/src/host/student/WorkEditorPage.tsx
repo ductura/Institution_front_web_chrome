@@ -9,7 +9,7 @@
 // progress mounts EditorPageWork, which opens the journal and evidence
 // (B-8); no save state is claimed while no journal is open.
 import { notFound, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
 import { appHref } from "../../../../../src/components/index.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
@@ -85,9 +85,7 @@ import { StartWork } from "./start-work/StartWork";
 import { startWorkText } from "./start-work/messages.hr";
 import { readTemplate } from "./start-work/template-port";
 import { startContentFor } from "./start-work/template";
-import { SlidesWork } from "../slides/editor/SlidesWork";
 import { workKindOf } from "../slides/editor/work-kind";
-import { SheetPage } from "../editor/sheet/SheetPage";
 import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
 import { StudentGrade } from "./rubric/StudentGrade";
@@ -161,6 +159,10 @@ export function isPracticeAssignment(assignments: { readonly ok?: boolean; reado
 function PracticeNote() {
   return <div data-practice-note=""><PracticeBadge practice /> <span>{studentHostHr.student.practiceNote}</span></div>;
 }
+
+// A text work does not need the grid or slide editor bundles.
+const SheetPage = lazy(() => import("../editor/sheet/SheetPage").then(m => ({ default: m.SheetPage })));
+const SlidesWork = lazy(() => import("../slides/editor/SlidesWork").then(m => ({ default: m.SlidesWork })));
 
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
@@ -388,16 +390,15 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     };
   }, [assignmentId, base, attempt, institution, institutionSlug, displayName]);
   if (shown.kind === "notFound") notFound();
-  if (shown.kind === "loading") {
+  const opening = (
     // E-7 `ucitavanje`: the frame with a disabled "Predaja rada" and the card of grey bars.
-    return (
-      <EditorPage course={null} title={null} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={null} inert />}
-        stand={<LoadingCard />} status={<FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={workText.loading} />} />}>
-        {null}
-      </EditorPage>
-    );
-  }
-  return <>{shown.node}</>;
+    <EditorPage course={null} title={null} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={null} inert />}
+      stand={<LoadingCard />} status={<FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={workText.loading} />} />}>
+      {null}
+    </EditorPage>
+  );
+  if (shown.kind === "loading") return opening;
+  return <Suspense fallback={opening}>{shown.node}</Suspense>;
 }
 
 /** V18-22-R02 (V20-11, V20-14): the list of literature in the institution's style, under the sources of the work. */

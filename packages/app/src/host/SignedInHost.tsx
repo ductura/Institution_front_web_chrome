@@ -83,7 +83,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const bar = barFor(screenRoute, role, signedIn?.roles ?? []);
 
   // WEB-POSTAVKE-PROFIL: the person's own state and picture, shown at the avatar of the shell.
-  const face = useOwnFace(signedIn !== null);
+  const frameRole = role === "student" || role === "teacher" ? role : null;
+  const standalone = withoutShell(screenRoute, frameRole);
+  const face = useOwnFace(signedIn !== null && !standalone);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
@@ -179,8 +181,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     ? signedIn.displayName?.trim() || null : null;
   // VIZ-CSS: the frame of each screen is the prototype's (ljuska-po-ekranu.ts). VIZ-S3 (S: E-7):
   // the student's workspace has `shell: 'none'`: the page is the whole window, with its own top bar and status bar.
-  const frameRole = role === "student" || role === "teacher" ? role : null;
-  if (withoutShell(screenRoute, frameRole)) {
+  if (standalone) {
     return (
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
