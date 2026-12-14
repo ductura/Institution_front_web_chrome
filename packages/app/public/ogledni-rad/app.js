@@ -129,8 +129,17 @@ function startVoice(){
 document.addEventListener('pointerdown',e=>{
  const button=e.target.closest('button');
  if(!modal.open&&button)captureRange();
- if(button&&button.closest('#tools,#bubble,#dock')&&document.activeElement===ed&&button.dataset.act!=='keyboard')e.preventDefault()
+ if(button&&button.closest('#tools,#bubble,#dock')&&document.activeElement===ed)e.preventDefault()
 });
+// Finish a deliberate tap before iOS synthesizes a click on the rebuilt dock.
+$('#dock').addEventListener('touchend',e=>{
+ const button=e.target.closest('#dock [data-act="keyboard"]');
+ if(!button||!e.cancelable||e.touches.length||e.changedTouches.length!==1)return;
+ const {clientX,clientY}=e.changedTouches[0];
+ if(!button.contains(document.elementFromPoint(clientX,clientY)))return;
+ e.preventDefault();
+ run('keyboard')
+},{passive:false});
 document.addEventListener('click',e=>{
  if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)closeModal();return}
  const b=e.target.closest('[data-act]');if(!b||ed.contains(b))return;
