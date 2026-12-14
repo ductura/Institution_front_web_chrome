@@ -17,7 +17,7 @@ import { flatRows, rowRoute, type TaskRow } from "./model";
 import { homeText as t } from "./messages.hr";
 import { isTemporaryPlan, loadSteps, PLAN_KEY_PREFIX, saveSteps, setDone, type Step } from "./plan";
 import { TasksSkeleton } from "./TasksDesk";
-import { addDays, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
 import { SegmentedControl } from "@ductura/ui";
 import monthStyle from "./month.module.css";
 import styles from "./WeekPage.module.css";
@@ -172,7 +172,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
   toggle: (taskId: string, stepId: string, done: boolean) => void;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
-  // Arrow keys may preview another month without changing the saved selection.
+  // Navigation keys may preview another month without changing the saved selection.
   const [cursor, setCursor] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const cursorDay = cursor ?? selected;
@@ -217,6 +217,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
           return (
             <button key={day} type="button" aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
               aria-label={`${weekdayName(day)}, ${longDay(day)} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
+              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown Escape"
               aria-controls="month-agenda" tabIndex={day === cursorDay ? 0 : -1}
               onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(day); }}
               onFocus={() => setCursor(day)}
@@ -226,15 +227,23 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
                 }
               }}
               onKeyDown={event => {
-                if (event.key === "Escape") {
-                  setPreview(null);
-                  setCursor(selected);
+                if (event.altKey || event.metaKey || event.ctrlKey || (event.shiftKey && !arrowStep.has(event.key))) return;
+                let target: string;
+                switch (event.key) {
+                  case "Escape": target = selected; break;
+                  case "Home": target = weekStart(day); break;
+                  case "End": target = addDays(weekStart(day), 6); break;
+                  case "PageUp": target = adjacentMonth(day, -1); break;
+                  case "PageDown": target = adjacentMonth(day, 1); break;
+                  default: {
+                    const step = arrowStep.get(event.key);
+                    if (step === undefined) return;
+                    target = addDays(day, step);
+                  }
                 }
-                const step = arrowStep.get(event.key);
-                if (step === undefined || event.altKey || event.metaKey || event.ctrlKey) return;
                 event.preventDefault();
                 setPreview(null);
-                setCursor(addDays(day, step));
+                setCursor(target);
               }}
               onClick={() => choose(day)}>
               <span className={monthStyle.date}>

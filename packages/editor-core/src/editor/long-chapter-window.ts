@@ -135,6 +135,7 @@ function controllerFor(view: EditorView): Controller | null {
   if (!supportsPlaceholders()) return null;
   const existing = controllers.get(view);
   if (existing) return existing;
+  let pending: ReturnType<typeof setTimeout> | undefined;
   const c: Controller = {
     elements: new Map(), visible: new Set(), observer: null, resizer: null, width: 0, attempts: 0, start: () => {},
     flush() {
@@ -151,6 +152,7 @@ function controllerFor(view: EditorView): Controller | null {
       if (hi >= 0) dispatchViewport(view, { lo, hi });
     },
     destroy() {
+      if (pending !== undefined) clearTimeout(pending);
       c.observer?.disconnect();
       c.resizer?.disconnect();
       window.removeEventListener("beforeprint", onBeforePrint);
@@ -166,7 +168,13 @@ function controllerFor(view: EditorView): Controller | null {
   c.start = () => {
     if (c.observer || view.isDestroyed) return;
     if (!view.dom.isConnected) {
-      if (c.attempts++ < 200) setTimeout(c.start, 50);
+      // All paragraphs arrive in one mount. Count retries per editor, not per paragraph.
+      if (pending === undefined && c.attempts++ < 200) {
+        pending = setTimeout(() => {
+          pending = undefined;
+          c.start();
+        }, 50);
+      }
       return;
     }
     c.observer = new IntersectionObserver((entries) => {
@@ -281,6 +289,9 @@ function paragraphView(label: string) {
     // undefined: ProseMirror draws the paragraph itself (nested paragraphs, no observer).
     const drawnByProseMirror = undefined as unknown as NodeView;
     if (!supportsPlaceholders()) return drawnByProseMirror;
+    // nearBlocks decorates only top-level blocks. On initial open every long chapter
+    // paragraph in that set can skip resolving its position through preceding siblings.
+    if (decorations.some(isRealizedDecoration)) return new RealBlockView(node, view, getPos);
     const pos = getPos();
     if (pos === undefined || pos > view.state.doc.content.size) return drawnByProseMirror;
     if (view.state.doc.resolve(pos).depth !== 0) return drawnByProseMirror;

@@ -161,3 +161,74 @@ it("clears a failed search without resetting filters or grouping and restores fo
     host.remove();
   }
 });
+
+it.each([false, true])("changes only visible groups and remembers each grouping separately (search %s)", async searching => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const draw = (items: string[]) => act(async () => root.render(h(Grouped<string>, {
+    items, label: "Po kolegiju", scope: "subset", by: id => id,
+    alternative: { label: "Po statusu", by: id => id },
+    initialQuery: searching ? "ana" : "", search: () => "Ana",
+    children: rows => h("p", null, rows.join("")),
+  })));
+  const switchMode = (mode: string) => act(async () => {
+    const select = host.querySelector("select")!;
+    select.value = mode;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const toggleAll = () => act(async () => host.querySelector<HTMLButtonElement>("select + button")!.click());
+  const open = () => Array.from(host.querySelectorAll("button[aria-expanded=true] strong"), e => e.textContent);
+  try {
+    await draw(["A", "B"]);
+    await act(async () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    await draw(["B"]);
+    await toggleAll();
+    await draw(["A", "B"]);
+    expect(open()).toEqual(searching ? [] : ["A", "B"]);
+    await draw(["B"]);
+    await toggleAll();
+    await draw(["A", "B"]);
+    expect(open()).toEqual(searching ? ["B"] : ["A"]);
+    await switchMode("secondary");
+    expect(open()).toEqual(searching ? ["A", "B"] : []);
+    await toggleAll();
+    await switchMode("flat");
+    await switchMode("primary");
+    expect(open()).toEqual(searching ? ["B"] : ["A"]);
+  } finally {
+    await act(async () => root.unmount());
+    localStorage.removeItem("ductura.group.subset");
+  }
+});
+
+it("keeps the corrected Focus position when a filtered list grows and offers local first/last keys", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const draw = (items: string[]) => act(async () => root.render(h(AppearanceProvider, {
+    children: h(Grouped<string>, {
+      items, scope: "focus-filter", label: "Po statusu", by: id => id,
+      children: rows => h("p", null, rows.join("")),
+    }),
+  })));
+  const next = () => host.querySelector<HTMLButtonElement>('[aria-label="Sljedeće"]')!;
+  localStorage.setItem("ductura.appearance.v1", JSON.stringify({ look: "Focus" }));
+  try {
+    await draw(["A", "B", "C"]);
+    await act(async () => { next().click(); });
+    await act(async () => next().click());
+    expect(host.querySelector("p")?.textContent).toBe("C");
+    await draw(["A"]);
+    await draw(["A", "B", "C"]);
+    expect(host.querySelector("p")?.textContent).toBe("A");
+    next().focus();
+    for (const [key, expected] of [["End", "C"], ["Home", "A"]] as const) {
+      await act(async () => { next().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+      expect(host.querySelector("p")?.textContent).toBe(expected);
+      expect(document.activeElement).toBe(next());
+    }
+  } finally {
+    await act(async () => root.unmount());
+    localStorage.removeItem("ductura.appearance.v1");
+    host.remove();
+  }
+});

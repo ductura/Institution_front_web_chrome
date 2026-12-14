@@ -1,9 +1,15 @@
 // FUN-MOJ-TJEDAN: weeks start on Monday, in Zagreb time, and summer time never moves a day.
 import { describe, expect, it } from "vitest";
 
-import { addDays, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { addDays, adjacentMonth, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
 
 describe("the weeks of Moj tjedan", () => {
+  it("clamps monthly jumps at leap days and crosses years without wrapping dates", () => {
+    expect(adjacentMonth("2028-01-31", 1)).toBe("2028-02-29");
+    expect(adjacentMonth("2028-03-30", -1)).toBe("2028-02-29");
+    expect(adjacentMonth("2027-03-31", -1)).toBe("2027-02-28");
+    expect(adjacentMonth("2027-01-01", -1)).toBe("2026-12-01");
+  });
   it("starts on Monday whatever day it is asked for, Sunday included", () => {
     expect(weekStart("2026-12-13")).toBe("2026-12-07"); // Sunday
     expect(weekStart("2026-12-14")).toBe("2026-12-14"); // Monday

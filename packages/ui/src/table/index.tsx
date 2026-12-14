@@ -9,6 +9,17 @@ import { useHiddenColumns } from "./columns";
 import { nextSort, sortRows, type SortKey, type SortState } from "./sort";
 import styles from "./table.module.css";
 
+// An inline picker shifts rows when it collapses. Wait for click so the
+// pointer's original target receives its action before the layout changes.
+function dismissOutside(picker: HTMLDetailsElement | null) {
+  if (!picker) return;
+  const outside = (event: MouseEvent) => {
+    if (picker.open && !event.composedPath().includes(picker)) picker.open = false;
+  };
+  picker.ownerDocument.addEventListener("click", outside, true);
+  return () => picker.ownerDocument.removeEventListener("click", outside, true);
+}
+
 export type DataTableColumn<R> = {
   id: string;
   header: string;
@@ -177,7 +188,14 @@ export function DataTable<R>({
           {query && searchable && <button type="button" onClick={clearSearch}>{t.clear}</button>}
           {(showCount || searchable) && !loading && <span role="status">{t.count.replace("{count}", String(sorted.length))}</span>}
           {optional.length > 0 && (
-            <details className={styles.picker}>
+            <details className={styles.picker} ref={dismissOutside} onKeyDown={event => {
+              const picker = event.currentTarget;
+              if (!picker.open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              picker.open = false;
+              picker.querySelector("summary")?.focus();
+            }}>
               <summary>{t.columns}</summary>
               <div>
                 {optional.map(c => {
