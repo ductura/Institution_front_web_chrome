@@ -209,7 +209,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
       caption.style.setProperty("--y", String((y / G.ht) * 100));
       const b = document.createElement("b");
       b.textContent = rows[i]!.day;
-      caption.replaceChildren(b, ` · ${text.curveTotal} ${amount(curve.amounts[i]!)}`);
+      caption.replaceChildren(b, `, ${text.curveTotal} ${amount(curve.amounts[i]!)}`);
       const half = Math.min(G.w, caption.offsetWidth) / 2;
       caption.style.setProperty("--x", String(100 * Math.max(half, Math.min(G.w - half, x)) / G.w));
       caption.classList.add(h.shown!);

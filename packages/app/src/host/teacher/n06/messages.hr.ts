@@ -75,7 +75,7 @@ export const workFrameMessages = {
   timeline: "Kako je rad nastao",
   // The curve, as the chart of the public page's "Kako radi".
   curveWords: (n: number): string => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "riječ" : "riječi"}`,
-  curveTotal: "Ukupno",
+  curveTotal: "ukupno",
   curveMinutes: (d: string): string => `${d} pisanja`,
   curveLabel: (n: number): string => `Krivulja rada kroz ${n} ${n % 10 === 1 && n % 100 !== 11 ? "sesiju" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"}. Strelicama birate sesiju, Enter otvara pojedinosti.`,
   curveHint: "Krivulja pokazuje ukupan broj riječi do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
