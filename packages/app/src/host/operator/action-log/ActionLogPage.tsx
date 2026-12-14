@@ -1,5 +1,7 @@
 "use client";
 
+import { useTableVisit } from "../../shared/useTableVisit";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { useAppearance } from "../../settings/display/Appearance";
 import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
@@ -27,8 +29,8 @@ export default function ActionLogPage() {
   const { role } = useHost();
   const [view, setView] = useState<ActionLogState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState<ActionFilter>(NO_FILTER);
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useReturnState<ActionFilter>("institution-actions.filter", NO_FILTER);
+  const [page, setPage] = useReturnState("actions.page", 1);
   const change = (next: Partial<ActionFilter>) => { setFilter((now) => ({ ...now, ...next })); setPage(1); };
   useEffect(() => {
     let active = true;
@@ -69,6 +71,8 @@ const roleOptions = (["institution_admin", "registry_clerk", "operator"] as cons
 
 /** Filters (action, the actor's role, the actor's name) and pages over the entries the server sent. */
 function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, onPage }: ListProps) {
+  useReturnScroll();
+  const tableVisit = useTableVisit("institution-actions");
   const rows = rowsOf(entries);
   const matching = filterRows(rows, filter);
   const view = pageOf(matching, page, useAppearance().look === "Focus" ? 1 : undefined);
@@ -84,7 +88,8 @@ function ActionLogList({ entries, truncated, filter, page, onFilter, onReset, on
         ? <Card title={t.noMatchTitle} level={3} empty={t.noMatchBody} />
         : (
           <>
-            <DataTable caption={t.table} columns={columns} summaryColumn="action" rows={matching} range={{ start: view.from - 1, end: view.to }} rowKey={(row) => row.id} empty="" />
+            <DataTable {...tableVisit} columnPicker={{ scope: "institution-actions", optional: ["actor", "subject"] }}
+              caption={t.table} columns={columns} summaryColumn="action" rows={matching} range={{ start: view.from - 1, end: view.to }} rowKey={(row) => row.id} empty="" />
             <p role="status">{t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(view.total))}</p>
             {view.pages > 1 && (
               <nav aria-label={t.paging}>

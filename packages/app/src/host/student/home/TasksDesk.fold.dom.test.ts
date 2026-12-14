@@ -71,3 +71,46 @@ it("keeps the first task in its group and shows only the heading when folded", a
   expect(group.open).toBe(true);
   expect(group.querySelectorAll("li")).toHaveLength(2);
 });
+
+it("explains an empty week and resets the view without leaving the desk", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root?.render(h(TasksDesk, {
+    rows: [row("zadatak")], now: Date.parse("2098-12-01T10:00:00Z"),
+    base: "/aplikacija", order: "rok", onOrder: vi.fn(),
+  })));
+  const button = (text: string) => [...host.querySelectorAll("button")].find(b => b.textContent?.startsWith(text))!;
+  act(() => button("Idućih 7 dana").click());
+  expect(host.querySelector('p[role="status"]')?.textContent).toContain("nema rokova");
+  act(() => button("Prikaži sve").click());
+  expect(host.querySelector("details")?.textContent).toContain("Probni esej");
+});
+
+it("restores the folded group and instructions only for the same visit", async () => {
+  const { ReturnContext } = await import("../../shared/return-state");
+  const visits = new Map<string, Map<string, unknown>>();
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const render = async (key: string) => act(async () => root?.render(
+    h(ReturnContext.Provider, { value: visits }, h(TasksDesk, {
+      key, rows: [row("zadatak")], now: Date.parse("2098-12-01T10:00:00Z"),
+      base: "/aplikacija", order: "rok", onOrder: vi.fn(),
+    })),
+  ));
+  await render("original");
+  const toggle = () => host.querySelector<HTMLButtonElement>('button[aria-controls^="po-upute-"]')!;
+  act(() => toggle().click());
+  await act(async () => {
+    host.querySelector("summary")!.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+  });
+  await render("restored");
+  expect(host.querySelector("details")?.open).toBe(false);
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  visits.clear();
+  await render("new");
+  expect(host.querySelector("details")?.open).toBe(true);
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+});

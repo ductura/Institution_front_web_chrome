@@ -119,3 +119,30 @@
     min-height: 44px; min-width: 0; max-width: 100%; border: 1px solid var(--rule-2); border-radius: 9px; }
   .mobileSort option { background: Canvas; color: CanvasText; }
 }
+
+/* Keep long tables navigable on wide screens without nesting mobile scroll areas. */
+@container (min-width: 641px) {
+  .wrap .scroll[data-long] { max-height: 68dvh; scroll-padding-block-start: 4rem; }
+  .wrap .scroll[data-long] .table thead th {
+    position: sticky; inset-block-start: 0; z-index: 1;
+    background: var(--chrome, var(--well)); padding-block: 10px;
+  }
+}
+
+.controls, .picker > div {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-2) var(--space-3); font-size: var(--fs-ui);
+}
+.controls { margin-block-end: var(--space-2); color: var(--ink-2); }
+.controls input[type="search"] {
+  flex: 1 1 12rem; min-width: 0; max-width: 26rem; min-height: 44px;
+  background: transparent; color: var(--ink); font: inherit; border: 1px solid var(--rule-2);
+  border-radius: var(--radius); padding-inline: var(--space-3);
+}
+.controls :is(summary, button, label) { cursor: pointer; min-height: 44px; align-content: center; }
+.controls button { font: inherit; color: inherit; border: 0; background: none; padding: 0; text-decoration: underline; }
+.picker { margin-inline-start: auto; }
+.picker[open] { flex-basis: 100%; }
+.picker[open] summary { width: fit-content; margin-inline-start: auto; }
+.picker label { display: flex; align-items: center; gap: var(--space-1); overflow-wrap: anywhere; min-width: 0; }
+.controls :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }

@@ -75,3 +75,11 @@ describe("STU-PRETRAGA search index", () => {
     expect(searchIndex({ courses: [], notifications: [] }, NOW).commands).toEqual([]);
   });
 });
+
+it("links work results only for an acknowledged draft or a recorded submission", () => {
+  const courses = data.courses.map(c => ({ ...c, assignments: c.assignments.map(a => ({ ...a, noticeFirst: a.id === T2 })) }));
+  const { routes } = searchIndex({ ...data, courses, works: new Map([[T1, "submitted"], [T2, "in_progress"], [T3, "in_progress"]]) }, NOW);
+  expect(routes.get(`work:${T1}`)).toBe(`/student/radni-prostor/${T1}/predaja/potvrda`);
+  expect(routes.has(`work:${T2}`)).toBe(false);
+  expect(routes.get(`work:${T3}`)).toBe(`/student/radni-prostor/${T3}`);
+});

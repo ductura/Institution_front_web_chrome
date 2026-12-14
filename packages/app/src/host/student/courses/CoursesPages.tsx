@@ -8,13 +8,15 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
-import { Button, PageFrame, PageState, PlaceArt, PracticeBadge, Tag, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
+import { Button, PageFrame, PageState, PracticeBadge, Tag, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
 
 import { nextPath, type Base } from "../../../bases";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
+import { ListSkeleton } from "../../states/ListSkeleton";
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
@@ -89,7 +91,7 @@ export function Frame({ title, lede, actions, meta, align, children }: { title: 
 /** The states shared by both pages; null when the read is ready. */
 export function State({ read, retry, here, base, signedOut = t.signedOut }: { read: CoursesRead | null; retry: () => void; here: string; base: string; signedOut?: string }) {
   if (read === null) {
-    return <PageState kind="loading" label={t.loading} />;
+    return <ListSkeleton label={t.loading} />;
 
   }
   if (read.kind === "signedOut") {
@@ -178,6 +180,7 @@ export function EnrollLink({ base }: { base: Base }) {
 function MyCourseCard({ c, states, now, heading }: { c: Course; states: Parameters<typeof CourseSummary>[0]["states"]; now: Date; heading: 2 | 3 }) {
   const { base } = useHost();
   const id = `kolegij-${c.id}`;
+  const [open, onChange] = useReturnState("courses:card:" + c.id, false);
   const next = nextDeadline(c, states, now);
   const days = next === null ? null : daysUntil(next.dueAt, now);
   return (
@@ -186,6 +189,7 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
         slot={courseSlot(c.name)}
         leaf={next === null ? null : leafOf(next.dueAt, days !== null && isNearDays(days) ? "near" : undefined)}
         title={c.name}
+        expansion={{ open, onChange }}
         detailsLabel={`Zadaci · ${c.name}`}
         detailsId={`zadaci-${c.id}`}
         details={c.assignments.length ? (
@@ -218,7 +222,8 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const now = new Date();
   const shown = read !== null && read.kind === "ready";
   const focus = useAppearance().look === "Focus";
-  const [target, setTarget] = useState({ id: "", version: 0 });
+  useReturnScroll(shown);
+  const [target, setTarget] = useReturnState("courses:target", { id: "", version: 0 });
   const groups = shown && !focus ? bySemester(read.courses) : null;
   return (
     <Frame title={home.courses} lede={home.coursesLede} align="start">
