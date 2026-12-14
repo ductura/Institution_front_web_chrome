@@ -108,6 +108,20 @@ export type EvidenceSegmentInput = {
   };
   /** KR-V4-RESOLUTION: the segment keeps the text of this device over a conflict (checked against the row's base). */
   resolution?: EvidenceResolution;
+  /** One isolated restore: the source revision whose label is owed after this segment's verified receipt. */
+  restoreFromRevision?: number;
+};
+
+/**
+ * A restore label owed for one exact segment, stored atomically with that segment in the existing
+ * opaque owner scope. It contains no text. Only `recordAnswer` may fill the confirmed revision from
+ * a verified receipt; the label's matching server answer permits deletion.
+ */
+export type RestoreIntent = {
+  documentId: string;
+  segmentHash: string;
+  fromRevision: number;
+  confirmedRevision: number | null;
 };
 
 /** The time of every step of one segment: local only, kept until logout. */

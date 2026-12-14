@@ -6,20 +6,21 @@ import type { Version } from "../../time-machine/model";
 
 export type RestoreOutcome =
   /**
-   * The server confirmed the restored text with a verified receipt. No revision number: the receipt
+   * The server confirmed the restored text with a verified receipt and recorded its restore label. No revision number: the receipt
    * stays inside the save path, and the version list is no proof of which checkpoint it made.
    */
   | { readonly kind: "saved" }
   | { readonly kind: "stale"; readonly currentRevision: number }
-  /** The text is in the sheet and the device's journal, the server's receipt has not come yet (PIL-D7-OBNOVA). */
-  | { readonly kind: "signedOut" | "unavailable" | "pending" };
+  /** The text is in the sheet; its exact revision or its persistent restore label still awaits confirmation. */
+  | { readonly kind: "pending"; readonly receipt?: () => Promise<"confirmed" | "signedOut" | "waiting"> }
+  | { readonly kind: "signedOut" | "unavailable" | "unchanged" };
 
 export interface RestorePort {
   /** Saves the text of `fromRevision` as a new revision on top of `baseRevision` (the save path). */
   restore(documentId: string, fromRevision: number, baseRevision: number): Promise<RestoreOutcome>;
   /**
-   * After a "pending" restore: waits once more for the server's verified receipt of the sheet. A port
-   * without it leaves the restore marked as waiting for the receipt (INT-21).
+   * Legacy/test ports may expose their pending receipt here. The real port returns one on each pending
+   * outcome so two restores never share another operation's confirmation.
    */
   receipt?(): Promise<"confirmed" | "signedOut" | "waiting">;
 }
@@ -38,7 +39,7 @@ export function confirmRestored(labels: readonly RestoredLabel[], at: number): r
 }
 
 /**
- * Follows a pending restore until the server's receipt comes (INT-21). True only on "confirmed"; a
+ * Follows a pending restore until its receipt and annotation are confirmed (INT-21). True only on "confirmed"; a
  * sign-out, a port without `receipt`, a receipt that throws, or `active` turning false (the page went
  * away) is false, and the label stays "čeka potvrdu". "waiting" asks again: each ask waits on its own.
  */

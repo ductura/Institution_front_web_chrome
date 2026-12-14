@@ -24,7 +24,7 @@ export default function RestoreVersion({
   /** ED-17: the history's comparison (`work.compare.get`), for the preview before "Da, vrati". */
   compare?: (from: number, to: number) => Promise<CompareRead>;
   /** A restore is in the sheet, confirmed or waiting for the receipt; the caller keeps its label (INT-21). */
-  onRecorded?: (fromRevision: number, confirmed: boolean) => void;
+  onRecorded?: (fromRevision: number, confirmed: boolean, receipt?: () => Promise<"confirmed" | "signedOut" | "waiting">) => void;
   /** The list is older than the server's head: the caller reads it again (PIL-D7-OBNOVA). */
   onStale?: () => void;
 }) {
@@ -66,7 +66,7 @@ export default function RestoreVersion({
     setFrom(revision);
     if (outcome.kind === "saved" || outcome.kind === "pending") {
       setPicked("");
-      onRecorded?.(revision, outcome.kind === "saved");
+      onRecorded?.(revision, outcome.kind === "saved", outcome.kind === "pending" ? outcome.receipt : undefined);
     }
     if (outcome.kind === "saved") onRestored?.();
     if (outcome.kind === "stale") onStale?.();
@@ -116,6 +116,7 @@ export default function RestoreVersion({
       <div aria-live="polite">
         {busy ? <p role="status">{text.restoring}</p> : null}
         {result?.kind === "saved" ? <p role="status">{text.done(from)}</p> : null}
+        {result?.kind === "unchanged" ? <p role="status">{text.unchanged}</p> : null}
         {result?.kind === "stale" ? <p role="alert">{text.stale}</p> : null}
         {result?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p> : null}
         {/* "pending" is announced by RestoreHost, which also says when the receipt comes (INT-21). */}

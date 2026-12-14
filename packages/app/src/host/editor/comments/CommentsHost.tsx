@@ -18,6 +18,8 @@ import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, type TextAnchor 
 import { anchorRange } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
 import type { HostSectionContext } from "../../../../../../src/components/editor/EditorPageWork.tsx";
+import { useLocalIsolatedEditIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import type { IsolatedEdit } from "../../../../../../src/components/editor/isolated-edit.ts";
 
 import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAcceptance, type ActionOutcome, type Decision, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
@@ -29,7 +31,8 @@ import { commentsHr as t } from "./messages.hr";
 import type { Comment, Place, Selection } from "./model";
 import { readMyChanges } from "./my-changes";
 import { commentsPort } from "./port";
-import { decideProposal, readProposals, type ProposalsRead } from "./suggestions-port";
+import { acceptProposal, rejectProposal, readProposals, type ProposalsRead } from "./suggestions-port";
+import { expectedAcceptance, matchesAcceptance } from "./suggestion-acceptance";
 import { browserSeenStorage, readSeen, writeSeen } from "./seen-store";
 
 type Editor = NonNullable<HostSectionContext["editor"]>;
@@ -48,7 +51,7 @@ type Editor = NonNullable<HostSectionContext["editor"]>;
 export async function decideSuggestion(
   editorRef: { readonly current: Editor | null },
   s: Pick<Suggestion, "id" | "replacement"> & { readonly anchor: Suggestion["anchor"] | null }, decision: Decision, submitted: boolean,
-  current: () => boolean, changed: () => void,
+  current: () => boolean, changed: () => void, isolated: IsolatedEdit | null = null,
 ): Promise<ActionOutcome> {
   if (decision === "withdraw" || submitted || !current()) return "forbidden";
   const editor = liveOf(editorRef);
@@ -58,19 +61,44 @@ export async function decideSuggestion(
     if (!anchor) return "invalid";
     const plan = editor ? planAcceptance(editor.state.doc, { anchor, replacement }) : null;
     if (!editor || !plan) return "invalid";
-    const out = await decideProposal(s.id, "accept");
-    if (out === "ok") {
-      // The student may have kept typing while the server answered: the place is found again in the
-      // text as it is now, never reused from before. Not found any more: the text stays as it is.
-      const now = current() && !editor.isDestroyed ? planAcceptance(editor.state.doc, { anchor, replacement }) : null;
-      if (now) editor.view.dispatch(acceptanceTransaction(editor.state, now, s.id));
-      changed();
-      return now || !current() || editor.isDestroyed ? "ok" : "conflict";
+    if (!isolated) return "unavailable";
+    let accepted = false;
+    let applied = false;
+    try {
+      const result = await isolated.run<ActionOutcome>(async (context) => {
+        if (!current()) return "signedOut";
+        if (!context.current() || context.editor !== editorRef.current) return "conflict";
+        const doc = context.editor.state.doc;
+        const exactPlan = planAcceptance(doc, { anchor, replacement });
+        if (!exactPlan) return "invalid";
+        const tr = acceptanceTransaction(context.editor.state, exactPlan, s.id);
+        const after = context.project(tr);
+        if (!after) return "invalid";
+        const expected = await expectedAcceptance(context.before.document, after, doc, exactPlan, { id: s.id, anchor, replacement });
+        if (!current()) return "signedOut";
+        if (!expected || !context.current()) return "conflict";
+        const out = await acceptProposal(s.id);
+        if (out.kind !== "ok") return out.kind;
+        accepted = true;
+        if (!current()) return "signedOut";
+        // The returned bytes and metadata must describe only the held transaction.
+        // A late answer, a different base or any unrelated edit changes nothing.
+        if (!context.current() || context.editor !== editorRef.current || context.editor.state.doc !== doc ||
+            !matchesAcceptance(out.accepted, expected)) return "conflict";
+        applied = context.apply(tr);
+        return applied ? "ok" : "conflict";
+      }, { publishBefore: true });
+      const out: ActionOutcome = result.kind === "confirmed" || result.kind === "unchanged" ? result.value
+        : result.kind === "pending" ? "pending"
+        : result.kind === "signedOut" ? "signedOut" : result.applied ? "pending" : result.kind;
+      if (accepted || out === "conflict") changed();
+      return out;
+    } catch {
+      if (accepted) changed();
+      return applied ? "pending" : "unavailable";
     }
-    if (out === "conflict") changed();
-    return out;
   }
-  const out = await decideProposal(s.id, "reject");
+  const out = await rejectProposal(s.id);
   if (out === "ok" || out === "conflict") changed();
   return out;
 }
@@ -78,11 +106,13 @@ export async function decideSuggestion(
 /** The message a decision ends with, as the proposal card words it. */
 export function decisionMessage(decision: "accept" | "reject", out: ActionOutcome): string {
   if (out === "ok") return decision === "accept" ? editorSuggestionsHr.toast.accepted : editorSuggestionsHr.toast.rejected;
+  if (out === "pending") return editorSuggestionsHr.toast.pending;
   return out === "invalid" && decision === "accept" ? editorSuggestionsHr.notPlaced : editorSuggestionsHr.errors[out];
 }
 
-function Proposals({ editorRef, documentId, submitted, current, linked }: {
+function Proposals({ editorRef, documentId, submitted, current, linked, isolated }: {
   editorRef: { readonly current: Editor | null }; documentId: string; submitted: boolean; current: () => boolean;
+  isolated: IsolatedEdit | null;
   /** Suggestions already shown with their comment (ED-D-PRIJEDLOG): not repeated here. */
   linked: ReadonlySet<string>;
 }) {
@@ -95,7 +125,7 @@ function Proposals({ editorRef, documentId, submitted, current, linked }: {
   }, [documentId, current]);
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, [load]);
 
-  const decide = (s: Suggestion, decision: Decision) => decideSuggestion(editorRef, s, decision, submitted, current, () => void load());
+  const decide = (s: Suggestion, decision: Decision) => decideSuggestion(editorRef, s, decision, submitted, current, () => void load(), isolated);
 
   if (!loaded) return <p role="status" className={styles.muted}>{t.proposalsLoading}</p>;
   if (read.kind === "signedOut") return null;
@@ -143,6 +173,7 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
   replayHref?: string;
   editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
 }) {
+  const isolated = useLocalIsolatedEditIfAny();
   const [ended, setEnded] = useState(false);
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
@@ -238,10 +269,10 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
     if (!c.suggestion) return decisionMessage(decision, "conflict");
     // Without a place an acceptance asks nothing (decideSuggestion); a rejection still goes to the server.
     const anchor = port.anchorOf(c.place);
-    const out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {});
+    const out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {}, isolated);
     if (out === "signedOut") setEnded(true);
     return decisionMessage(decision, out);
-  }, [port, submitted, current]);
+  }, [port, submitted, current, isolated]);
 
   if (stopped) return <p role="status" className={styles.muted}>{t.signedOut}</p>;
   return (
@@ -255,7 +286,7 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
         <StudentPortfolio documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
       </div>
-      <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} />
+      <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} isolated={isolated} />
     </>
   );
 }

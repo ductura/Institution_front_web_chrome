@@ -23,7 +23,8 @@ import type { QueuedTransaction } from "../../packages/editor-core/src/sync/jour
 import { createDrainRunner, type DrainJournal } from "../../packages/editor-core/src/sync/runner/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "../../packages/editor-core/src/sync/runner/evidence-transport";
 
-import { browserTransport, responseMatches } from "./api";
+import { browserTransport, createApi, responseMatches } from "./api";
+import { postRevisionRestore } from "./revision-restore";
 // SKP-8: the tab's one commit protocol state, shared with the sheet and slides pages.
 import { tabCommitProtocol } from "../../packages/app/src/host/editor/evidence-protocol";
 
@@ -83,6 +84,8 @@ async function declaredNotAccepting(response: Response): Promise<boolean> {
  * counts as unknown, so the drain, and sign-out waiting on it, goes on.
  */
 export const SUBMISSION_CONFIRM_MS = 5_000;
+/** An owed annotation remains in the journal when its endpoint does not answer. */
+export const RESTORE_LABEL_TIMEOUT_MS = 20_000;
 
 export function watchClosedBySubmission(
   fetchImpl: FetchLike,
@@ -183,6 +186,21 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
   return {
     journal: input.journal,
     documentId: input.documentId,
+    recordRestore: async (fromRevision, revision) => {
+      if (!input.current()) return false;
+      const controller = new AbortController();
+      const api = createApi({ fetchImpl: (request, init) => fetchImpl(String(request), { ...init, signal: controller.signal }) });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const result = await Promise.race([
+          postRevisionRestore(input.documentId, fromRevision, revision, api),
+          new Promise<null>((resolve) => {
+            timer = setTimeout(() => { controller.abort(); resolve(null); }, RESTORE_LABEL_TIMEOUT_MS);
+          }),
+        ]);
+        return input.current() && result?.kind === "recorded";
+      } finally { clearTimeout(timer); }
+    },
     open,
     replayer,
     pause,

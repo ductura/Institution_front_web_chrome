@@ -80,6 +80,7 @@ import {
 import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
 import { OriginReporter } from "./origin/origin-reporter";
 import { appChange } from "./origin/origin-tracker";
@@ -127,6 +128,7 @@ type LocalDocumentValue = {
   /** The document this provider holds (the work's id on the server). */
   documentId: string;
   editor: Editor | null;
+  isolatedEdit: IsolatedEdit;
   phase: Phase;
   snapshot: DocumentSnapshot | null;
   words: number;
@@ -199,6 +201,11 @@ export function useLocalEditorIfAny(): Editor | null {
   return useContext(LocalDocumentContext)?.editor ?? null;
 }
 
+/** Special edits use the same held editor and verified save path; unavailable outside its provider. */
+export function useLocalIsolatedEditIfAny(): IsolatedEdit | null {
+  return useContext(LocalDocumentContext)?.isolatedEdit ?? null;
+}
+
 /** The status bar's word count, for the panels that repeat it; null outside a provider or while the journal is read. */
 export function useLocalWordsIfAny(): number | null {
   const value = useContext(LocalDocumentContext);
@@ -256,7 +263,7 @@ export function useLocalUnconfirmed(): { unconfirmed: boolean; now: () => boolea
  * did, the journal would hold ids the editor lacks and a reload would not
  * give the same blocks back, so such a candidate is refused, not written back.
  */
-function sameIds(editor: Editor, doc: SheetDocument): boolean {
+function sameIds(editor: { state: Pick<Editor["state"], "doc"> }, doc: SheetDocument): boolean {
   const { doc: shownDoc } = editor.state;
   if (shownDoc.childCount !== doc.nodes.length) return false;
   let same = true;
@@ -272,7 +279,7 @@ function sameIds(editor: Editor, doc: SheetDocument): boolean {
  * interop; the v1 sheet exactly as before). KR-V4-WEB: a v4 sheet the same
  * way with the v4 interop.
  */
-export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
+export function sheetCandidate(editor: Pick<Editor, "getJSON"> & { state: Pick<Editor["state"], "doc"> }, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
   if (sheet === 4) {
     const candidate = tiptapToCanonicalV4(editor.getJSON());
     if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV4(candidate.doc) !== candidate.doc) return null;
@@ -446,7 +453,7 @@ export function LocalDocumentProvider({
     logoutRef.current ? logoutRef.current.held().catch(() => null) : Promise.resolve(null));
 
   // Builds and proposes the candidate for what the editor holds now.
-  const flushRef = useRef(() => {
+  const flushRef = useRef(async () => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
     const editor = editorRef.current;
@@ -460,11 +467,30 @@ export function LocalDocumentProvider({
     }
     setInvalid(false);
     setWords(candidate.words);
-    void saver.propose(candidate.doc);
+    const saved = saver.propose(candidate.doc);
     // The same candidate the journal takes, v1, v3 or v4 (INT-26, KR-V4-WEB).
     const live = liveOf(candidate.doc);
     if (live) publisherRef.current?.offer(live);
+    await saved;
   });
+
+  const [isolatedEdit] = useState(() => createIsolatedEdit({
+    read: () => {
+      const currentEditor = editorRef.current;
+      const evidence = evidenceRef.current;
+      if (!currentEditor || !evidence || !readyRef.current) return null;
+      const available = () => readyRef.current && editorRef.current === currentEditor &&
+        evidenceRef.current === evidence && saverRef.current === evidence && !currentEditor.isDestroyed;
+      return {
+        editor: currentEditor, evidence, publisher: publisherRef.current,
+        current: () => available() && !heldRef.current,
+        canResumeEditing: available,
+        signedOut: () => phaseRef.current === "signed-out",
+      };
+    },
+    flush: () => flushRef.current(),
+    project: (transaction) => sheetCandidate({ state: { doc: transaction.doc }, getJSON: () => transaction.doc.toJSON() }, sheetRef.current)?.doc ?? null,
+  }));
 
   // The schema and observers belong to the sheet. Saving and recounting words
   // should not rebuild every extension on each render of the provider.
@@ -487,7 +513,7 @@ export function LocalDocumentProvider({
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": t.workspace.documentLabel,
-        "aria-readonly": readyRef.current ? "false" : "true",
+        "aria-readonly": readyRef.current && editorRef.current?.isEditable ? "false" : "true",
         // A read-only text (the work open in another tab) stays reachable from the keyboard, so its
         // sheet can be read and scrolled without a mouse (axe scrollable-region-focusable).
         tabindex: "0",
@@ -852,7 +878,7 @@ export function LocalDocumentProvider({
         };
         // A v3 (or v4) work's journal is read under its verified opening, which only
         // the session holds (PIL-K-SPREMANJE-V3); the v1 read above is unchanged.
-        if ((sheet === 3 || sheet === 4) && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
+        if (evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
         logoutRef.current = locked;
         await new Promise<void>((resolve) => {
           release = resolve;
@@ -1002,7 +1028,7 @@ export function LocalDocumentProvider({
     },
   } : null;
   const value: LocalDocumentValue = {
-    documentId, editor, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;

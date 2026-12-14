@@ -6,7 +6,7 @@ import type { QueuedTransaction, SyncMeta } from "../../packages/editor-core/src
 import { createEvidenceTransport } from "../../packages/editor-core/src/sync/runner/evidence-transport";
 import type { FetchLike, OpenedWork } from "./evidence-ingest";
 import {
-  browserEvidenceSessionDeps, guardedFetch, SignedOutError, watchClosedBySubmission, type BrowserEvidenceInput,
+  browserEvidenceSessionDeps, guardedFetch, RESTORE_LABEL_TIMEOUT_MS, SignedOutError, watchClosedBySubmission, type BrowserEvidenceInput,
 } from "./evidence-session-deps";
 
 
@@ -98,6 +98,84 @@ describe("browserEvidenceSessionDeps: requests only under the tab's sign-in (F-1
     } finally {
       vi.stubGlobal("fetch", original);
     }
+  });
+});
+
+describe("browserEvidenceSessionDeps: exact restore annotations under the same sign-in", () => {
+  const documentId = "11111111-1111-4111-8111-111111111111";
+  const restoreUrl = `${ORIGIN}/api/v1/works/${documentId}/restores`;
+  const restoreDeps = (fetchImpl: FetchLike, current: () => boolean) => browserEvidenceSessionDeps({
+    journal: {} as BrowserEvidenceInput["journal"], documentId, assignmentId: ASSIGNMENT,
+    schemaVersion: 4, current, fetchImpl, source: source as unknown as BrowserEvidenceInput["source"],
+  });
+
+  it("sends no restore annotation once the sign-in ended", async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => Response.json({ outcome: "recorded", revision: 5 }));
+    const built = restoreDeps(fetchImpl, () => false);
+    expect(await built.recordRestore!(2, 5)).toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("does not accept a matching restore response that arrives after the sign-in ended", async () => {
+    let signedIn = true;
+    let respond!: (response: Response) => void;
+    const response = new Promise<Response>((resolve) => { respond = resolve; });
+    const fetchImpl = vi.fn<FetchLike>(() => response);
+    const built = restoreDeps(fetchImpl, () => signedIn);
+    const recording = built.recordRestore!(2, 5);
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce());
+    signedIn = false;
+    respond(Response.json({ outcome: "recorded", revision: 5 }));
+    expect(await recording).toBe(false);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it("accepts the exact restore response while the sign-in remains current and sends only the contracted request", async () => {
+    const fetchImpl = vi.fn<FetchLike>(async () => Response.json({ outcome: "already_recorded", revision: 5 }));
+    const built = restoreDeps(fetchImpl, () => true);
+    expect(built.schemaVersion).toBe(4);
+    expect(await built.recordRestore!(2, 5)).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe(restoreUrl);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ fromRevision: 2, revision: 5 });
+  });
+
+  it("bounds an annotation whose transport ignores abort, then allows the same exact target to retry", async () => {
+    vi.useFakeTimers();
+    try {
+      let respond!: (response: Response) => void;
+      const stalled = new Promise<Response>((resolve) => { respond = resolve; });
+      const fetchImpl = vi.fn<FetchLike>(() => stalled);
+      const built = restoreDeps(fetchImpl, () => true);
+      let answer: boolean | undefined;
+      const recording = built.recordRestore!(2, 5).then((value) => { answer = value; return value; });
+      await vi.advanceTimersByTimeAsync(RESTORE_LABEL_TIMEOUT_MS - 1);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+      expect(answer).toBeUndefined();
+      const firstSignal = fetchImpl.mock.calls[0]![1].signal!;
+      expect(firstSignal.aborted).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await recording).toBe(false);
+      expect(firstSignal.aborted).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+
+      fetchImpl.mockResolvedValueOnce(Response.json({ outcome: "already_recorded", revision: 5 }));
+      expect(await built.recordRestore!(2, 5)).toBe(true);
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+      expect(fetchImpl.mock.calls.map(([url, init]) => ({ url, method: init.method, body: JSON.parse(String(init.body)) })))
+        .toEqual(Array.from({ length: 2 }, () => ({ url: restoreUrl, method: "POST", body: { fromRevision: 2, revision: 5 } })));
+      expect(fetchImpl.mock.calls[1]![1].signal!.aborted).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+
+      // Even if the ignored cancellation eventually produces a valid answer, the expired attempt
+      // stays unsuccessful; only the later exact attempt may release its durable intent.
+      respond(Response.json({ outcome: "recorded", revision: 5 }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(answer).toBe(false);
+    } finally { vi.useRealTimers(); }
   });
 });
 

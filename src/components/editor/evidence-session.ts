@@ -44,12 +44,14 @@ import {
   failureOf, type LoadResult, type SaverFailure, type SaverSnapshot,
 } from "@/lib/journal/local-document-saver";
 import type { DrainRunner } from "@/lib/sync/drain-runner";
+import { canonicalizeJcs } from "../../../packages/editor-core/src/document/forensics/jcs";
+import type { EditBoundary } from "./isolated-edit";
 
 export type EvidenceJournal = Pick<AtomicDexieJournal, "readEvidence" | "startEvidence" | "saveSegment" | "saveUncovered">
   /** PIL-K-V3-OPORAVAK: the way out of a sticky state and its kept copies; without them `adoptServer` and `salvage` do nothing. */
   & Partial<Pick<AtomicDexieJournal, "adoptServerEvidence" | "readSalvage">>
   /** PIL-K-V3-BEZ-MREZE: the stored verified opening; without it a v3 work opens only with the server's answer. */
-  & Partial<Pick<AtomicDexieJournal, "readVerifiedWork">>;
+  & Partial<Pick<AtomicDexieJournal, "readVerifiedWork" | "readRestoreIntents" | "completeRestoreIntent">>;
 
 /**
  * What `adoptServer` did: the journal took the server's version (the session
@@ -137,6 +139,8 @@ export type EvidenceSessionDeps = {
   newId?: () => string;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
+  /** Records only an exact revision whose receipt the journal already verified. */
+  recordRestore?: (fromRevision: number, revision: number) => Promise<boolean>;
 };
 
 /** The session's snapshot; `closedBy` tells the editor to turn read-only (3d-2c2b). */
@@ -238,6 +242,12 @@ export class EvidenceSession {
   private unsaved: BuiltSegment | null = null;
   /** KR-V4-RESOLUTION: the next covered segment keeps the local text over a conflict (`keepLocal`). */
   private resolution: EvidenceResolution | null = null;
+  private restoreFromRevision: number | null = null;
+  private restoreFlight: Promise<void> | null = null;
+  private restoreAgain = false;
+  private restoreTimer: unknown = null;
+  private restoreRetryMs = 1000;
+  private readonly recordedRestores = new Map<string, number>();
   private saving = false;
   /** `adoptServer` runs: no write or drain step starts until the journal answered. */
   private adopting = false;
@@ -250,6 +260,7 @@ export class EvidenceSession {
   private unwatch: () => void = () => {};
   private readonly listeners = new Set<(snapshot: EvidenceSnapshot) => void>();
   private readonly confirmedListeners = new Set<(confirmed: ConfirmedRevision) => void>();
+  private readonly commitListeners = new Set<(receipt: { revision: number; segmentHash: string }) => void>();
   /** PM1-R01: the server revision the load's document is, when nothing was owed at load; else null. */
   private loadedAt: number | null = null;
   private readonly id: string;
@@ -359,12 +370,17 @@ export class EvidenceSession {
     this.profile = this.work?.evidenceProfileId ?? this.deps.storedProfile?.(meta) ?? null;
     this.loadedAt = contents.pending.length === 0 ? snapshot.revision : null;
     this.loaded = true;
+    void this.retryRestores();
     if (this.work?.submitted) {
       // O2 (DAN-289, #756 c.6399602745): a submitted work opens closed, the
       // same as after a 409 `not_accepting`. No recorder, runner, watch or
       // `online` listener starts, so nothing more goes to `/api/evidence/*`;
       // the rows the journal holds stay there, neither sent nor deleted.
       this.closedBy = "submission";
+      // Previously verified restore labels may still be owed; this listener never starts an evidence write.
+      if (this.deps.recordRestore && this.deps.journal.readRestoreIntents) {
+        this.unlisten = this.deps.network.onOnline(() => { void this.retryRestores(); });
+      }
       this.emit();
       return { kind: "ready", document: document.doc };
     }
@@ -377,6 +393,7 @@ export class EvidenceSession {
     const unOnline = this.deps.network.onOnline(() => {
       this.retryOpen();
       this.kick();
+      void this.retryRestores();
     });
     const unOffline = this.deps.network.onOffline?.(() => this.leftOffline()) ?? (() => {});
     this.unlisten = () => { unOnline(); unOffline(); };
@@ -401,6 +418,106 @@ export class EvidenceSession {
   onConfirmed(listener: (confirmed: ConfirmedRevision) => void): () => void {
     this.confirmedListeners.add(listener);
     return () => { this.confirmedListeners.delete(listener); };
+  }
+
+  /** Only the existing drain's verified receipt advances this notification, including when later rows are owed. */
+  onCommitted(listener: (receipt: { revision: number; segmentHash: string }) => void): () => void {
+    this.commitListeners.add(listener);
+    return () => { this.commitListeners.delete(listener); };
+  }
+
+  /** Preserve one isolated edit before an asynchronous local read or write can fail. */
+  sealEditBoundary(): void {
+    this.recorder?.sealSegment();
+  }
+
+  /** The source revision travels atomically with the one covered restore segment. */
+  withRestore(fromRevision: number, baseRevision: number, apply: () => boolean): boolean {
+    if (!Number.isSafeInteger(fromRevision) || fromRevision < 1 || fromRevision > baseRevision ||
+        this.restoreFromRevision !== null || !this.deps.journal.readRestoreIntents || !this.deps.journal.completeRestoreIntent) return false;
+    const recorded = this.recorded;
+    const applied = apply();
+    if (applied && this.recorded > recorded && !this.stopped) this.restoreFromRevision = fromRevision;
+    return applied;
+  }
+
+  /** UI and recovery share this idempotent worker; success belongs to this segment and revision only. */
+  async recordRestore(target: EditBoundary): Promise<boolean> {
+    if (target.segmentHash === null || this.closed || this.paused) return false;
+    await this.retryRestores();
+    return !this.closed && this.recordedRestores.get(target.segmentHash) === target.revision;
+  }
+
+  private clearRestoreTimer(): void {
+    if (this.restoreTimer === null) return;
+    (this.deps.clearTimer ?? ((handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)))(this.restoreTimer);
+    this.restoreTimer = null;
+  }
+
+  private retryRestores(): Promise<void> {
+    if (this.restoreFlight) { this.restoreAgain = true; return this.restoreFlight; }
+    const { journal, recordRestore } = this.deps;
+    if (!this.loaded || !this.work || this.closed || this.paused || !this.deps.network.online() ||
+        !recordRestore || !journal.readRestoreIntents || !journal.completeRestoreIntent) return Promise.resolve();
+    this.clearRestoreTimer();
+    this.restoreFlight = (async () => {
+      let failed = false;
+      try {
+        do {
+          this.restoreAgain = false;
+          const intents = await journal.readRestoreIntents!(this.id, this.verified ?? undefined);
+          for (const intent of intents) {
+            if (this.closed || this.paused || !this.deps.network.online()) return;
+            if (intent.confirmedRevision === null) continue;
+            if (!await recordRestore(intent.fromRevision, intent.confirmedRevision)) { failed = true; break; }
+            if (this.closed || this.paused) return;
+            await journal.completeRestoreIntent!(this.id, intent.segmentHash, intent.confirmedRevision);
+            this.recordedRestores.set(intent.segmentHash, intent.confirmedRevision);
+          }
+        } while (this.restoreAgain && !failed);
+      } catch { failed = true; }
+      if (failed && !this.closed && !this.paused && this.deps.network.online()) {
+        const set = this.deps.setTimer ?? ((run, ms) => setTimeout(run, ms));
+        this.restoreTimer = set(() => { this.restoreTimer = null; void this.retryRestores(); }, this.restoreRetryMs);
+        this.restoreRetryMs = Math.min(this.restoreRetryMs * 2, 30_000);
+      } else if (!failed) this.restoreRetryMs = 1000;
+    })().finally(() => {
+      this.restoreFlight = null;
+      // A receipt can arrive after the final scan but before this promise settles.
+      if (this.restoreAgain && this.restoreTimer === null) void this.retryRestores();
+    });
+    return this.restoreFlight;
+  }
+
+  /** The current document at an acknowledged boundary, or the exact verified opening before the first edit. */
+  async boundary(): Promise<EditBoundary | null> {
+    if (this.ended || this.halted || this.unconfirmed()) return null;
+    const generation = this.gen;
+    const contents = await this.readJournal();
+    const { meta, snapshot, pending } = contents;
+    if (this.ended || this.halted || this.unconfirmed() || generation !== this.gen || pending.length ||
+        !meta?.evidenceHead || !snapshot || meta.localSeq !== this.seq) return null;
+    if (!this.syncedHere && (!this.work || this.work.currentRevision !== snapshot.revision ||
+        this.work.headSegmentHash !== meta.evidenceHead.segmentHash ||
+        decoder.decode(this.work.document) !== canonicalizeJcs(snapshot.document))) return null;
+    if (snapshot.document.schemaVersion === 2) return null;
+    return { document: snapshot.document, revision: snapshot.revision, segmentHash: meta.evidenceHead.segmentHash, localSeq: meta.localSeq };
+  }
+
+  /** Captures precisely one locally saved segment. A stopped/gapped recorder never produces a target. */
+  async isolatedTarget(before: EditBoundary, document: SheetDocument): Promise<EditBoundary | null> {
+    if (this.ended || this.halted || this.stopped || this.failure || this.saving || this.next || this.unsaved ||
+        this.gen !== this.cleanGen || before.revision >= Number.MAX_SAFE_INTEGER) return null;
+    const { meta, snapshot, pending } = await this.readJournal();
+    if (!meta?.evidenceHead || !snapshot || meta.localSeq !== before.localSeq + 1 || meta.localSeq !== this.seq ||
+        pending.length > 1 || canonicalizeJcs(snapshot.document) !== canonicalizeJcs(document)) return null;
+    const row = pending[0]?.tx;
+    const revision = before.revision + 1;
+    if (row && (row.baseRevision !== before.revision || decoder.decode(row.document) !== canonicalizeJcs(document))) return null;
+    if (!row && (!this.syncedHere || snapshot.revision !== revision)) return null;
+    const segmentHash = row?.segmentHash ?? meta.evidenceHead.segmentHash;
+    if (segmentHash === null || segmentHash === before.segmentHash) return null;
+    return { document, revision, segmentHash, localSeq: meta.localSeq };
   }
 
   /** One editor change (`transaction` event); the caller gates it on its ready flag. Returns the source it recorded, if any. */
@@ -462,16 +579,23 @@ export class EvidenceSession {
     }
   }
 
+  /** Local segment construction only; an isolated edit must not wait on a network request to close its boundary. */
+  async locallySettled(): Promise<void> {
+    while (this.flight) await this.flight;
+  }
+
   /** Stops starting drain steps (sign-out dialog); saves still run. */
   pause(): void {
     this.paused = true;
     this.clearTimer();
+    this.clearRestoreTimer();
   }
 
   resume(): void {
     this.paused = false;
     this.startWrites();
     this.kick();
+    void this.retryRestores();
   }
 
   /** The session ended: no timer, listener, recording, save or step from here. */
@@ -479,9 +603,11 @@ export class EvidenceSession {
     this.closed = true;
     this.halted = true;
     this.clearTimer();
+    this.clearRestoreTimer();
     this.unlisten();
     this.unwatch();
     this.compute.close();
+    this.commitListeners.clear();
   }
 
   /** Closed by `close()` or by a submission: nothing more is written. */
@@ -617,12 +743,15 @@ export class EvidenceSession {
       this.unsaved = built;
       // KR-V4-RESOLUTION: the first segment after `keepLocal` holds the kept text; it alone carries the resolution.
       const resolution = this.resolution;
-      const input = resolution === null ? built : { ...built, resolution };
+      const restoreFromRevision = this.restoreFromRevision;
+      const resolved = resolution === null ? built : { ...built, resolution };
+      const input = restoreFromRevision === null ? resolved : { ...resolved, restoreFromRevision };
       const result = this.verified
         ? await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq, this.verified)
         : await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq);
       this.unsaved = null;
       this.resolution = null;
+      this.restoreFromRevision = null;
       this.seq = result.localSeq;
       this.stored = result.meta.state;
       this.syncedHere = false;
@@ -642,6 +771,7 @@ export class EvidenceSession {
     // §4: nothing is written once the session closed.
     if (this.ended) return false;
     this.stopped = reason;
+    this.restoreFromRevision = null;
     const meta = this.verified
       ? await this.deps.journal.saveUncovered(this.id, doc as VersionedDocument, reason, this.now().toISOString(), this.seq, this.verified)
       : await this.deps.journal.saveUncovered(this.id, doc as CanonicalDocument, reason, this.now().toISOString(), this.seq);
@@ -689,7 +819,14 @@ export class EvidenceSession {
       this.manualOnly = result.kind === "needs_retry";
       if (result.kind === "sent" && result.state === "SYNCED") this.syncedHere = true;
       const contents = await this.refresh();
-      if (result.kind === "sent" && result.ackedRevision !== null && contents) this.confirm(result.ackedRevision, contents);
+      if (result.kind === "sent" && result.ackedRevision !== null && contents) {
+        const segmentHash = contents.meta?.evidenceHead?.segmentHash;
+        if (segmentHash) for (const listener of [...this.commitListeners]) {
+          try { listener({ revision: result.ackedRevision, segmentHash }); } catch { /* Observers never affect saving. */ }
+        }
+        this.confirm(result.ackedRevision, contents);
+        void this.retryRestores();
+      }
       if (result.kind === "sent" && contents && contents.pending.length > 0) continue;
       if (result.kind === "waiting" && !this.closed && !this.closedBy) {
         const set = this.deps.setTimer ?? ((run, ms) => setTimeout(run, ms));
@@ -748,6 +885,7 @@ export class EvidenceSession {
       }
       if (fresh) this.verified = fresh;
       this.work = opened.work;
+      void this.retryRestores();
       if (opened.work.submitted) {
         // O2 also when the first open could not be reached (Codex #818
         // r4380722769): close as `load()` does, before any runner exists.
@@ -922,7 +1060,9 @@ export class EvidenceSession {
 
   /** The rows this journal holds for the document, read as the session reads them (sign-out dialog). */
   async heldRows(): Promise<number> {
-    return (await this.readJournal()).pending.length;
+    const pending = (await this.readJournal()).pending.length;
+    const restores = await this.deps.journal.readRestoreIntents?.(this.id, this.verified ?? undefined) ?? [];
+    return pending + restores.filter((intent) => intent.confirmedRevision !== null).length;
   }
 
   private haltLoad(failure: SaverFailure, result: LoadResult<SheetDocument> = { kind: "unavailable" }): LoadResult<SheetDocument> {

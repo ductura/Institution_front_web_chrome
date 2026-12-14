@@ -1,0 +1,274 @@
+import { createHash, randomUUID } from 'node:crypto';
+
+import { expect, test, type Page, type Response } from '@playwright/test';
+
+import { commentsHr } from '../../packages/app/src/host/editor/comments/messages.hr';
+import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
+import { railMessages } from '../../packages/app/src/host/teacher/n09/rail.messages.hr';
+import { createTextAnchor } from '../../packages/editor-core/src/document/collaboration/anchor';
+import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
+import { app, demoTeacherHome, webOrigin } from './stog';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
+import { createFreshAssignment, enrolAndStartWork, postFromPage } from './svjez-zadatak';
+
+describePageOnFailure();
+
+const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const isPost = (response: Response, path: string) => response.url() === `${webOrigin}${path}` && response.request().method() === 'POST';
+const editorOf = (page: Page) => page.getByRole('textbox', { name: 'Tekst rada', exact: true });
+const saved = (page: Page) => expect(page.locator('footer[aria-label="Stanje rada"]').locator('[data-tone]').first())
+  .toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
+
+function waitForCommit(page: Page, text: string, documentId?: string) {
+  return page.waitForResponse((response) => {
+    if ((!isPost(response, '/api/v1/evidence/commit') && !isPost(response, '/api/v1/evidence/commit/v4'))
+      || [202, 426].includes(response.status())) return false;
+    const body = response.request().postDataJSON();
+    return (documentId === undefined || body.documentId === documentId) && typeof body.document === 'string'
+      && Buffer.from(body.document, 'base64').toString('utf8').includes(text);
+  }, { timeout: 30_000 });
+}
+
+async function committed(response: Response) {
+  expect(response.status(), await response.text()).toBe(200);
+  const request = response.request().postDataJSON();
+  const result = await response.json();
+  expect(request.segments).toHaveLength(1);
+  const segmentBytes = Buffer.from(request.segments[0], 'base64');
+  const documentBytes = Buffer.from(request.document, 'base64');
+  const segment = JSON.parse(segmentBytes.toString('utf8'));
+  const documentHash = sha256(documentBytes);
+  const segmentHash = sha256(segmentBytes);
+  expect(JSON.parse(documentBytes.toString('utf8')).schemaVersion).toBe(4);
+  // A v4 document with ordinary edits still uses the canonical v2 evidence schema. Forcing a v4
+  // evidence header would hide the real contract that the suggestion/restore bindings must accept.
+  expect(segment).toMatchObject({
+    evidenceSchema: 'ductus-evidence-segment-v2', documentId: request.documentId,
+    captureContext: { transactionFormat: 'ductus-edit-steps-v4' }, finalDocumentHash: documentHash,
+  });
+  expect(Number.isSafeInteger(result.revision)).toBe(true);
+  expect(result.revision).toBe(request.baseRevision + 1);
+  expect(result).toMatchObject({
+    status: expect.stringMatching(/^(committed|duplicate)$/),
+    receipt: { status: 'signed', signedReceipt: { payload: {
+      documentId: request.documentId, clientTransactionId: request.clientTransactionId,
+      revision: result.revision, segmentHash,
+    } } },
+  });
+  return {
+    documentId: request.documentId as string, document: request.document as string,
+    revision: result.revision as number, documentHash, segmentHash, segment,
+  };
+}
+
+function readReplay(page: Page, documentId: string) {
+  // The actual authenticated page supplies its cookie and Origin, just as the replay reader does.
+  return page.evaluate(async (documentId) => {
+    const response = await fetch('/api/v1/evidence/replay', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'ductus-protocol': '1' },
+      body: JSON.stringify({ documentId, from: 0 }),
+    });
+    return { status: response.status, body: await response.json() };
+  }, documentId);
+}
+
+async function inspectReplay(page: Page, role: 'student' | 'teacher', path: string, before: string, replacement: string, later: string, restoreLabel: string) {
+  await page.goto(path);
+  await expect(page.getByRole('heading', { name: role === 'student' ? 'Reprodukcija Vašeg rada' : replayText.title, exact: true })).toBeVisible();
+  const open = page.getByRole('button', { name: replayText.popOpen, exact: true });
+  await expect(open).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(replayText.error, { exact: true })).toHaveCount(0);
+  await expect(page.getByText(replayText.empty, { exact: true })).toHaveCount(0);
+  await open.click();
+  const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
+  await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();
+
+  // The legend seeks the annotated event through the same controls for both roles. The picker
+  // also works when adjacent marks have been packed together on a narrow rail.
+  for (const [legend, annotation, document] of [
+    [railMessages.legendSuggestion, 'Prihvaćen prijedlog nastavnika', replacement],
+    [railMessages.legendRestore, restoreLabel, before],
+  ] as const) {
+    await player.getByRole('button', { name: legend, exact: true }).click();
+    const mark = player.locator('[data-picker="legend"]').getByRole('button');
+    await expect(mark).toHaveCount(1);
+    await expect(mark).toContainText(annotation);
+    await mark.click();
+    await expect(player.getByRole('document')).toHaveText(document);
+    await expect(player.locator('[data-rp-mobile-row]')).toContainText(annotation);
+  }
+  await player.getByRole('button', { name: replayText.last, exact: true }).click();
+  await expect(player.getByRole('document')).toHaveText(before + later);
+  await expect(player.locator('[data-rp-mobile-row]')).not.toContainText('Prihvaćen prijedlog');
+  await expect(player.locator('[data-rp-mobile-row]')).not.toContainText('Vraćena verzija');
+}
+
+// Real producers, no injected replay pages or forged evidence: the teacher proposes a replacement,
+// the student accepts and restores through the delivered editor, and both roles read those exact
+// signed segments. Each run owns a fresh synthetic work; the shared demo work remains available.
+test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste točne oznake za studenta i nastavnika', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const run = randomUUID().slice(0, 8);
+  const before = `U izmišljenom vrtu raste stablo (${run}).`;
+  const replacement = `U izmišljenom vrtu raste jabuka (${run}).`;
+  const later = ' Student zasebno dodaje opažanje.';
+  const comment = `Predložena izmjena za sintetički rad ${run}.`;
+  const teacherContext = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 1000 } });
+  const studentContext = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 1000 } });
+
+  try {
+    const teacher = await teacherContext.newPage();
+    const student = await studentContext.newPage();
+    await signInThroughPreloader(teacher, 'demo-teacher');
+    await expect(teacher).toHaveURL(`${webOrigin}${demoTeacherHome}`);
+    await expectDemoSession(teacher, 'teacher');
+    const { assignmentId, code } = await createFreshAssignment(teacher, {
+      courseName: `Izmišljeni kolegij reprodukcije ${run}`, title: `Izmišljeni zadatak reprodukcije ${run}`,
+    });
+    await signInDemoStudent(student, 'demo-student-2');
+    const workPath = await enrolAndStartWork(student, code, assignmentId);
+    await dismissGuide(student);
+
+    const original = await test.step('Student zapisuje početnu v4 verziju i dobiva potvrdu spremanja', async () => {
+      await editorOf(student).click();
+      const [response] = await Promise.all([waitForCommit(student, before), student.keyboard.insertText(before)]);
+      const result = await committed(response);
+      await saved(student);
+      await expect(editorOf(student)).toHaveText(before);
+      return result;
+    });
+    const { documentId } = original;
+
+    const proposal = await test.step('Prijavljeni nastavnik stvara stvarni komentar s prijedlogom na toj verziji', async () => {
+      // Creating a suggestion reads live state. Wait for the ordinary publisher, without writing a
+      // snapshot from this test or assuming that the evidence receipt alone means live is current.
+      await expect.poll(async () => {
+        const live = await teacher.request.get(`/api/v1/live/${encodeURIComponent(documentId)}`);
+        return live.status() === 200 ? sha256(await live.body()) : null;
+      }, { timeout: 30_000 }).toBe(original.documentHash);
+      const paragraph = editorOf(student).locator('p[data-node-id]').filter({ hasText: before });
+      const nodeId = await paragraph.getAttribute('data-node-id');
+      if (!isNodeId(nodeId)) throw new Error('Početni odlomak nema valjan identifikator.');
+      expect(await paragraph.innerText()).toBe(before);
+      const anchor = createTextAnchor({ nodeId, nodeText: before, start: 0, end: before.length });
+      const created = await postFromPage(teacher, '/api/v1/comments/create', {
+        documentId, revision: original.revision, body: comment, kind: 'sugg', anchor, suggestion: replacement,
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(200);
+      expect(created.body).toMatchObject({ id: expect.any(String) });
+      const listed = await postFromPage(teacher, '/api/v1/comments/list', { documentId });
+      expect(listed.status).toBe(200);
+      const row = listed.body.comments.find((item: { threadId: string; position: number }) => item.threadId === created.body.id && item.position === 1);
+      expect(row).toMatchObject({
+        authorRole: 'teacher', revision: original.revision, body: comment, anchor,
+        suggestion: { suggestionId: expect.any(String), text: replacement, state: 'pending' },
+      });
+      return { id: row.suggestion.suggestionId as string, threadId: created.body.id as string, anchor };
+    });
+
+    const accepted = await test.step('Student prihvaća prijedlog na kartici komentara, u zasebnom potvrđenom segmentu', async () => {
+      await student.reload();
+      await expect(editorOf(student)).toBeEditable({ timeout: 30_000 });
+      await dismissGuide(student);
+      const card = student.locator('[data-comments-root] [data-cid]').filter({ hasText: comment });
+      await expect(card).toHaveAttribute('data-cid', proposal.threadId);
+      const [answer, response] = await Promise.all([
+        student.waitForResponse((response) => isPost(response, '/api/v1/suggestions/accept')),
+        waitForCommit(student, replacement, documentId),
+        card.getByRole('button', { name: commentsHr.suggestion.accept, exact: true }).click(),
+      ]);
+      expect(answer.status(), await answer.text()).toBe(200);
+      const applied = await answer.json();
+      expect(applied).toMatchObject({
+        suggestionId: proposal.id, state: 'accepted', baseHash: original.documentHash,
+        change: { source: 'teacher-suggestion', suggestionId: proposal.id, nodeId: proposal.anchor.nodeId,
+          start: 0, end: before.length, removed: before, inserted: replacement },
+      });
+      const result = await committed(response);
+      expect(result.revision).toBe(original.revision + 1);
+      expect(result.document).toBe(Buffer.from(applied.text, 'utf8').toString('base64'));
+      expect(result.segment.initialDocumentHash).toBe(original.documentHash);
+      expect(result.segment.events).toHaveLength(1);
+      expect(result.segment.events[0]).toMatchObject({
+        source: 'unattributed', beforeDocumentHash: original.documentHash, afterDocumentHash: result.documentHash,
+      });
+      await saved(student);
+      await expect(editorOf(student)).toHaveText(replacement);
+      await expect(card).toContainText(commentsHr.suggestion.accepted);
+      return result;
+    });
+
+    const restored = await test.step('Student kroz povijest vraća početnu verziju s istim identifikatorima i sadržajem', async () => {
+      // History is read when its host mounts. Reopening also proves the accepted snapshot survived.
+      await student.reload();
+      await expect(editorOf(student)).toBeEditable({ timeout: 30_000 });
+      await dismissGuide(student);
+      await expect(editorOf(student)).toHaveText(replacement);
+      for (const selector of ['details[data-rail-group="history"]', 'details[data-rail-section="history"]']) {
+        const disclosure = student.locator(selector);
+        if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
+      }
+      const restore = student.getByRole('region', { name: 'Vrati raniju verziju', exact: true });
+      await restore.getByLabel('Verzija koju vraćate', { exact: true }).selectOption(String(original.revision));
+      await restore.getByRole('button', { name: 'Vrati ovu verziju', exact: true }).click();
+      const confirmation = restore.getByRole('alertdialog', { name: 'Vratiti ovu verziju?', exact: true });
+      await expect(confirmation).toBeVisible();
+      const [response, annotation] = await Promise.all([
+        waitForCommit(student, before, documentId),
+        student.waitForResponse((response) => isPost(response, `/api/v1/works/${encodeURIComponent(documentId)}/restores`), { timeout: 30_000 }),
+        confirmation.getByRole('button', { name: 'Da, vrati', exact: true }).click(),
+      ]);
+      const result = await committed(response);
+      expect(result.revision).toBe(accepted.revision + 1);
+      expect(result.document).toBe(original.document);
+      expect(result.segment.initialDocumentHash).toBe(accepted.documentHash);
+      expect(result.segment.events).toHaveLength(1);
+      expect(result.segment.events[0]).toMatchObject({
+        source: 'unattributed', beforeDocumentHash: accepted.documentHash, afterDocumentHash: original.documentHash,
+      });
+      expect(annotation.request().postDataJSON()).toEqual({ fromRevision: original.revision, revision: result.revision });
+      expect(annotation.status(), await annotation.text()).toBe(200);
+      expect(await annotation.json()).toEqual({ outcome: expect.stringMatching(/^(recorded|already_recorded)$/), revision: result.revision });
+      await saved(student);
+      await expect(student.locator(`[data-restored-from="${original.revision}"][data-confirmed="true"]`)).toBeVisible();
+      await expect(editorOf(student)).toHaveText(before);
+      return result;
+    });
+
+    const ordinary = await test.step('Kasnije pisanje ostaje zaseban događaj bez oznake vraćanja ili prijedloga', async () => {
+      await editorOf(student).click();
+      await student.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+      const [response] = await Promise.all([waitForCommit(student, later, documentId), student.keyboard.insertText(later)]);
+      const result = await committed(response);
+      expect(result.revision).toBe(restored.revision + 1);
+      expect(result.segment.initialDocumentHash).toBe(restored.documentHash);
+      await saved(student);
+      await expect(editorOf(student)).toHaveText(before + later);
+      return result;
+    });
+
+    await test.step('Obje uloge dobivaju iste oznake uz točne potvrđene segmente i mogu otvoriti svako označeno stanje', async () => {
+      const own = await readReplay(student, documentId);
+      const teachers = await readReplay(teacher, documentId);
+      expect(own.status).toBe(200);
+      expect(teachers.status).toBe(200);
+      expect(teachers.body).toEqual(own.body);
+      expect(own.body).toMatchObject({
+        replayFormat: 'ductus-evidence-replay-v1', next: null, head: { segmentHash: ordinary.segmentHash },
+        restores: { [restored.segmentHash]: { kind: 'restore', revision: restored.revision, restoredFromRevision: original.revision } },
+        suggestions: { [accepted.segmentHash]: {
+          kind: 'accepted_suggestion', suggestionId: proposal.id, authorRole: 'teacher', beforeRevision: original.revision, anchor: proposal.anchor,
+        } },
+      });
+      expect(Object.keys(own.body.restores)).toEqual([restored.segmentHash]);
+      expect(Object.keys(own.body.suggestions)).toEqual([accepted.segmentHash]);
+      expect(own.body.segments.map((value: string) => sha256(Buffer.from(value, 'utf8'))))
+        .toEqual([original.segmentHash, accepted.segmentHash, restored.segmentHash, ordinary.segmentHash]);
+      const restoreLabel = `Vraćena verzija ${original.revision} kao verzija ${restored.revision}`;
+      await inspectReplay(student, 'student', `${workPath}/reprodukcija`, before, replacement, later, restoreLabel);
+      await inspectReplay(teacher, 'teacher', app(`/nastavnik/rad/${encodeURIComponent(documentId)}/reprodukcija`), before, replacement, later, restoreLabel);
+    });
+  } finally {
+    await Promise.all([teacherContext.close(), studentContext.close()]);
+  }
+});
