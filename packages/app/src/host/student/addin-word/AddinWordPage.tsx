@@ -47,6 +47,14 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const [opened, setOpened] = useState<Opened | null>(null);
 
   useEffect(() => {
+    if (stagingHost() && document.hidden) {
+      // No link is known on first mount, so no poller can wake this read.
+      const resume = () => {
+        if (!document.hidden) setAttempt((n) => n + 1);
+      };
+      document.addEventListener("visibilitychange", resume);
+      return () => document.removeEventListener("visibilitychange", resume);
+    }
     const reading = ++generation.current;
     currentRead.current = "reading";
     void readLink(call(), assignmentId).then((result) => {

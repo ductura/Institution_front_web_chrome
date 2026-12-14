@@ -176,6 +176,19 @@ describe("Poveži dokument iz Worda", () => {
       expect(stateText()).toContain("programa Word");
     });
 
+    it("defers the initial read of a hidden staging page until it is visible", async () => {
+      const { calls, call } = apiOf({ "student.addin-link.get": () => ok(EMPTY) });
+      await visibility(true);
+      await render(call);
+      await advance(600_000);
+      expect(calls).toHaveLength(0);
+      await visibility(false);
+      expect(calls).toHaveLength(1);
+      await visibility(true);
+      await visibility(false);
+      expect(calls).toHaveLength(1);
+    });
+
     it("notices pairing in Word after five idle minutes, then lets record polling sleep", async () => {
       const { update, calls } = await issue();
       await advance(300_000);
