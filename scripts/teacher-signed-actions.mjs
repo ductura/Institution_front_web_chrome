@@ -1,3 +1,4 @@
+// Set STUDENT_DIST to the student dist directory to pair the table audit with the same input.
 // Run from the repository root with a local Next build and the original teacher dist.
 // CHROMIUM_PATH=/tmp/chromium node scripts/teacher-signed-actions.mjs /path/to/Nastavnik/dist http://127.0.0.1:9496
 import { createRequire } from "node:module";
@@ -24,18 +25,29 @@ const { documentId, principalId:studentId, assignmentId } = signed.receipt.paylo
 const profile = {...fixture("profile.me.get","teacher-without-name"),roles:["teacher"]};
 const errors = [], results = [];
 const opts = {viewport:{width:Number(process.env.VIEW_WIDTH || 1440),height:900},reducedMotion:"reduce",serviceWorkers:"block",locale:"hr-HR",timezoneId:"Europe/Zagreb"};
-async function open(browser, sample) {
+async function open(browser, sample, root = reference) {
   const page = await browser.newPage(opts);
   page.setDefaultTimeout(7500);
   page.on("pageerror", e => errors.push(e.message));
   await page.clock.setFixedTime(new Date("2026-12-13T10:15:00Z"));
+  // The two sample previews generate independent blind-review codes. Use
+  // repeatable, unique fixture IDs in the local sample pages only.
+  if (comparePreviews) await page.context().addInitScript(studioPath => {
+    if (location.pathname !== studioPath || window !== window.top) return;
+    let counter = 0;
+    crypto.randomUUID = () => {
+      const id = ++counter;
+      const prefix = Math.imul(id, 0x9e3779b1) >>> 0;
+      return prefix.toString(16).padStart(8, "0")+"-0000-4000-8000-"+id.toString(16).padStart(12, "0");
+    };
+  }, prefix+"index.html");
   await page.route("**/*",route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     if (!sample) return route.continue();
     if (!url.pathname.startsWith(prefix)) return route.abort();
-    const path = resolve(reference, url.pathname.slice(prefix.length));
-    assert(path.startsWith(reference + sep));
+    const path = resolve(root, url.pathname.slice(prefix.length));
+    assert(path.startsWith(root + sep));
     return route.fulfill({ path });
   });
   return page;
@@ -407,18 +419,62 @@ try {
     const aliases={"d-send-start":"d-send-from","mn-mm-first":"mn-mm-from","mn-mr-first":"mn-mr-from"};
     const appOnly=new Set(["assessment-info","blind-notice","cc-portfolio-open"]);
     const menuOnly=new Set(["ev-new-table","rg-review-add"]);
+    // Optional source for the audit comparison. Only the original student
+    // can import a table in the ZIP. Leave the private editing steps unpaired.
+    const prepareAudit=async ()=>{
+      const student=await open(browser,true,resolve(process.env.STUDENT_DIST));
+      try {
+        await student.goto(origin+prefix+"index.html?studio=home");
+        await student.locator(".d-role").waitFor();
+        const work=await zip.evaluate(()=>D30.host.read());
+        await student.evaluate(({blocks,chapters})=>{
+          const read=D30.host.read.bind(D30.host);
+          D30.host.read=()=>({...read(),blocks,chapters,demo:false});
+        },work);
+        await go(student,3,actions[2]);
+        const aliases={"ev-new-table":"ev-import","ev-confirm-table":"ev-confirm-import"};
+        for(const step of scenarios[3])await act(student,student,aliases[step]||step,actions);
+        await go(student,28,actions[27]);
+        await act(student,student,"ev-attach",actions);
+        const data=await student.evaluate(()=>{
+          const {sets,links}=D30.memory(D30.host.read().key).research;
+          return {sets,links};
+        });
+        assert.equal(data.sets.length,1);
+        assert.equal(data.links.length,1);
+        assert.equal(data.links[0].token,"38");
+        assert.equal(data.sets[0].rows[0][2],"39");
+        // Only transfer the synthetic table and its anchors. Keep the
+        // teacher's own terms, role, frozen state and controls untouched.
+        await zip.evaluate(({sets,links})=>{
+          const work=D30.host.read(),research=D30.memory(work.key).research;
+          if(!work.teacher||!work.frozen||research.sets.length)throw Error("Unexpected teacher state");
+          Object.assign(research,{sets,links});
+        },data);
+      } finally { await student.close(); }
+    };
     // The sample teacher can present an existing slide, but only the sample
     // student can create it. Replay the same synthetic inputs through the ZIP UI.
     // The private creation steps remain unpaired, regardless of the presentation.
-    const prepareSlides=async source=>{
+    const slideDraft=frame=>frame.locator(".cm-root").evaluate(root=>({
+      source:root.querySelector("#cm-source").value,
+      selection:root.querySelector("#cm-copy mark")?.textContent,
+      theme:root.querySelector("#cm-theme").value,
+      caption:root.querySelector("#cm-caption").value,
+      notes:root.querySelector("#cm-notes").value,
+    }));
+    const prepareSlides=async draft=>{
+      assert(draft.source && draft.selection);
+      assert.equal(draft.notes,scenarios[58][2]["cm-notes"]);
       const role=zip.locator("[data-sys=role]");
       await role.click();
       await expect(role).toHaveText("Student");
       for(const item of scenarios[58].slice(0,4)){
         await act(zip,zip,item,actions);
         if(item==="cm-add"){
-          assert(source);
-          await zip.locator("#cm-source").selectOption(source);
+          await zip.locator("#cm-source").selectOption(draft.source);
+        } else if(typeof item==="object"){
+          assert.deepEqual(await slideDraft(zip),draft);
         }
       }
       await role.click();
@@ -432,16 +488,19 @@ try {
     zip.setDefaultTimeout(1800);
     for(const action of actions){
       await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
-      let blocked=false,slideSource,preparation;
+      let blocked=false,draft58,preparation;
       for(const [index,step] of scenarios[action.n].entries()){
         const j=index+1,record={...action,j,step};
         if(blocked&&action.n===28&&step==="ev-audit"&&await zip.locator("[data-do=ev-audit]").isVisible()){
           // Audit is available without the private attachment on the ZIP side.
           blocked=false;
-          preparation="audit-without-attachment";
+          if(process.env.STUDENT_DIST){
+            await prepareAudit();
+            preparation="student-imported-table";
+          } else preparation="audit-without-attachment";
         }
         if(blocked&&action.n===58&&step==="cm-present"){
-          await prepareSlides(slideSource);
+          await prepareSlides(draft58);
           blocked=false;
           preparation="student-created-slide";
         }
@@ -449,6 +508,12 @@ try {
         const runPrototype=async ()=>{
           if(blocked)return "previous";
           if(appOnly.has(step))return "app";
+          if(action.n===58&&step==="cm-add"){
+            await expect(zip.locator(".d-role")).toHaveText("Nastavnik");
+            await expect(zip.locator("[data-do=cm-add]")).toHaveCount(0);
+            await expect(zip.getByRole("button",{name:"Uredi kao student",exact:true})).toBeVisible();
+            return "different-flow";
+          }
           if(menuOnly.has(step))return "different-flow";
           const other=typeof step==="object" ? Object.fromEntries(
             Object.entries(step).map(([field,value])=>[aliases[field]||field,value])
@@ -465,7 +530,7 @@ try {
         // The reference returns via the role button, the app via a separate dialog.
         // Compare both after the pointer has left those different controls.
         if(step==="preview-role")await Promise.all([app.mouse.move(0,0),zip.mouse.move(0,0)]);
-        if(action.n===58&&step==="cm-add")slideSource=await live.locator("#cm-source").inputValue();
+        if(action.n===58&&typeof step==="object")draft58=await slideDraft(live);
         if(skip){
           record.status=skip;
           record.app=await capture(app,live,action.n+"-"+j+"-app");
@@ -473,7 +538,13 @@ try {
         }else{
           if(preparation){
             for(const f of [live,zip]){
-              if(step==="ev-audit")await expect(f.locator("#d30-title")).toHaveText("Dosljednost rada");
+              if(step==="ev-audit"){
+                await expect(f.locator("#d30-title")).toHaveText("Dosljednost rada");
+                if(preparation==="student-imported-table")await expect(f.locator(".d-content")).toContainText("U tekstu je 38, a u tablici 39.");
+              }
+              if(step==="cm-present"||step==="cm-leave"){
+                await expect(f.locator(".cm-root")).not.toContainText(draft58.notes);
+              }
               if(step==="cm-present")await expect(f.locator("#cm-stage")).toContainText("Uvod");
               if(step==="cm-leave")await expect(f.locator("#cm-stage")).toHaveCount(0);
             }
@@ -491,6 +562,14 @@ try {
             [record.endApp,record.endZip]=await pair("-end");
             record.status=record.endApp===record.endZip?"equal":"different";
           }
+        }
+        if(action.n===58&&step==="cm-leave"){
+          // Check recovery separately, after the two presentation screenshots.
+          await live.locator("[data-sys=teacher]").click();
+          await live.getByRole("button",{name:"Uređivanje i bilješke"}).click();
+          await live.locator("[data-do=cm-edit]").click();
+          assert.deepEqual(await slideDraft(live),draft58);
+          await live.locator("[data-do=cm-cancel]").first().click();
         }
         results.push(record);
         writeFileSync(resolve(out,"steps.json"),JSON.stringify({results,errors},null,2));

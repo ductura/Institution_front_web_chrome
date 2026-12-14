@@ -3,7 +3,8 @@
 .d30 .as-rubric>*{min-width:0}
 .d30 #as-info{margin-bottom:16px}
 .d30 .as-rating-privacy{display:none}
-.d30 .as-lock button{display:inline;min-height:0;padding:0;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
+/* Extend the touch target into the card padding without reflowing the text. */
+.d30 .as-lock button{display:inline;min-height:0;padding:0 0 10px;margin-bottom:-10px;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{display:inline}
 /* Reserve the wider badge before focus so the textarea stays under the fingertip. */
 .d30 .as-signature{display:grid;justify-items:end;align-items:center}
@@ -67,4 +68,9 @@
   .d30 .as-read .as-blind-line,.d30 .as-peer-p{gap:9px;padding:12px 9px;font-size:1.1rem}
   .d30 .as-passage .as-citation{font-size:1.12rem}
   .d30 .as-rail>.d-row{gap:6px}
+}
+@media(max-width:359px){
+ .d30 .d-between:has(#as-comment-info){column-gap:5px}
+ .d30 .as-signature,.d30 .d-between>#as-comment-info{margin-inline-start:auto}
+ .d30 #as-comment-info{padding-inline:4px;gap:3px}
 }

@@ -112,8 +112,12 @@
  .d30 .wt-comment span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.d30 .wt-sheetpile button{transition:none}}
+.d30 .wt-stage .wt-comment{margin-inline-start:auto}
+@media(max-width:640px){
+ .d30 .wt-stage .d-row:has(.wt-comment) .d-btn{min-height:44px}
+}
 @media(max-width:399px){
  .d30 .wt-stage .d-row:has(.wt-comment){gap:6px;align-items:stretch}
- .d30 .wt-stage .d-row:has(.wt-comment) .d-btn{padding-inline:6px;min-height:44px}
+ .d30 .wt-stage .d-row:has(.wt-comment) .d-btn{padding-inline:6px}
  .d30 .wt-stage .d-row:has(.wt-comment) [data-do=publish]{flex:1 1 120px}
 }

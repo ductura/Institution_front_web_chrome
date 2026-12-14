@@ -85,10 +85,21 @@ function publicationHint(c,cmd,fields,message,existing){
   hint.id='mn-publication-'+cmd;hint.className='d-note';
   hint.setAttribute('role','status');
   const elements=fields.map(key=>c.root.querySelector('#mn-'+key)).filter(Boolean);
+  // Keep the confirmation button still when the two notices wrap differently.
+  let line;
+  if(existing){
+    line=document.createElement('span');
+    line.textContent=hint.textContent;
+    hint.replaceChildren(line);
+    hint.dataset.reserve=message;
+  }
   const reveal=()=>{
     if(!hint.isConnected)(control.closest('.mn-advice-draft')||control.parentElement).append(hint);
     if(hint.textContent===message)return;
-    hint.textContent=message;
+    if(line){
+      hint.dataset.reserve=line.textContent;
+      line.textContent=message;
+    }else hint.textContent=message;
   };
   for(const el of [...elements,control]){
     el.setAttribute('aria-description',message);

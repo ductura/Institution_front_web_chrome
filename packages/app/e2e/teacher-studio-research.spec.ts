@@ -254,7 +254,10 @@ test("a private rating opens the student example separately and keeps the real r
   await preview.click();
   await expect(host).toHaveAttribute("data-action", "studio-example");
   await expect(frame.locator("[data-do=as-edit]")).toHaveCount(0);
-  await click("as-round");
+  const nextRound = frame.locator(".as-lock [data-do=as-round]");
+  await expect(nextRound).toBeVisible();
+  expect(await nextRound.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(24);
+  await nextRound.click();
   await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
   await expect(frame.locator("#as-explain")).toHaveValue("");
   await frame.getByText("Prethodne procjene", { exact: false }).click();
@@ -379,7 +382,9 @@ test("passport actions fit on one row on narrow phones", async ({ page }) => {
   await click("add");
   const buttons = frame.locator(".wt-stage .d-row button");
   await expect(buttons).toHaveCount(3);
-  for (const width of [320, 360, 375, 395, 399]) {
+  expect(await buttons.evaluateAll(controls => controls.map(button => button.getAttribute("data-do"))))
+    .toEqual(["publish", "cancel", "prepare-entry"]);
+  for (const width of [320, 360, 370, 371, 375, 390, 391, 395, 399, 400]) {
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => buttons.evaluateAll(async elements => {
       await document.fonts.ready;
@@ -404,7 +409,13 @@ test("the signature notice keeps the blind feedback field in place on a narrow p
     return (el as HTMLTextAreaElement).offsetTop;
   });
   await field.focus();
-  await expect(frame.locator("#as-comment-info")).toBeVisible();
+  const signature = frame.locator("#as-comment-info");
+  await expect(signature).toBeVisible();
+  const heading = frame.locator(".as-blind-start h3");
+  const [label, badge] = await Promise.all([heading.boundingBox(), signature.boundingBox()]);
+  if (!label || !badge) throw new Error("Missing blind feedback header");
+  expect(label.x + label.width).toBeLessThan(badge.x);
+  expect(Math.abs(label.y + label.height / 2 - badge.y - badge.height / 2)).toBeLessThan(1);
   expect(await field.evaluate(el => (el as HTMLTextAreaElement).offsetTop)).toBe(top);
 });
 

@@ -542,7 +542,7 @@ function passport(c){
  ${u.stage?`<section class="d-card d-stack wt-stage"><div class="d-grid">${select('wt-stage','Etapa',phaseLabels,u.stage)+select('wt-linked','Povezani odlomak',paragraphOptions(c),u.entryBlock??find(c,c.selected)?.id??'')}</div>
  ${field('wt-entry',c.privateReview?'Privatni zapis':'Javni zapis',u.entryText,'Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
  ${note(c.privateReview?'Zapis ostaje privatan u Studiju i ulazi u izvoz putovnice. Student ga vidi samo ako mu pošalješ komentar.':'Zapis će biti vidljiv objema ulogama i u izvozu. Izostavi osobne podatke, privatne bilješke i povjerljive sadržaje.')}
- <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+(canPrepare(c)?passportComment('prepare-entry'):'')+button('cancel','Odustani','','quiet')}</div></section>`:''}
+ <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+button('cancel','Odustani','','quiet')+(canPrepare(c)?passportComment('prepare-entry'):'')}</div></section>`:''}
  <div class="d-split wt-timeline"><div class="d-stack">
  ${sections.filter(s=>active==='all'||s.id===active).map(s=>`<section class="wt-track"><div class="wt-node">${icon(s.icon,20)}</div><div class="d-stack">
  <div class="d-between"><h2>${h(s.label)}</h2><span class="d-tag">${s.rows.length}</span></div>

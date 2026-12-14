@@ -150,6 +150,22 @@ test("an unanswered closed round preserves the teacher's private answer and allo
   await expect(field("meaning")).toHaveCount(1);
 });
 
+test("the private interpretation notice keeps the confirmation button still on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 900 });
+  const { frame, field, go } = await review(page);
+  await go(38);
+  const confirm = frame.locator('[data-do="mn-meaning-confirm"]');
+  await confirm.scrollIntoViewIfNeeded();
+  const top = () => confirm.evaluate(async el => {
+    await document.fonts.ready;
+    return (el as HTMLButtonElement).offsetTop;
+  });
+  const before = await top();
+  await field("meaning").focus();
+  await expect(frame.getByText(/Potvrdom spremaš privatno tumačenje/)).toBeVisible();
+  expect(await top()).toBe(before);
+});
+
 test("advice drafts are local to the paragraph and the student example receives no private proposal", async ({ page }) => {
   const { field, click, go } = await review(page);
   await go(41);
