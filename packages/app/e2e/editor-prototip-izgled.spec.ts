@@ -556,7 +556,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
-    expect(bar).toMatchObject({ min: "43px", side: ["14px", "14px"], rowSide: ["32px", "32px"], top: "1px", size: "12px", gap: "10px" });
+    // The approved sample's #stage gutter is 35.52px at 1920 (clamp 16px, 1.85vw, 38px).
+    expect(bar).toMatchObject({ min: "43px", side: ["14px", "14px"], rowSide: ["35.52px", "35.52px"], top: "1px", size: "12px", gap: "10px" });
     expect(bar.height).toBeGreaterThanOrEqual(43);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
