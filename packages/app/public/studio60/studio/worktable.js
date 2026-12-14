@@ -170,7 +170,7 @@ function overview(c){
  const {items,order,original,changed}=orderOf(c),u=state(c),op=c.data.arrange;
  const zoom=u.zoom??1,apply=canChange(c),saved=valid(original,op?.order);
  const fixed=c.chapters.filter(ch=>ch.fixed);
- if(!items.length&&!fixed.length)return empty('Dodaj naslov i tekst za pregled stranica.');
+ if(!items.length&&!fixed.length)return empty(privateDesk(c)?'Pregled stranica bit će dostupan kad student započne rad.':'Dodaj naslov i tekst za pregled stranica.');
  let n=0;
  const set=[...(fixed.length?[{id:'fixed',title:fixed[0].title,parts:fixed,fixed:true}]:[]),...items].map(g=>{
   const pg=pages(g.parts).out;
@@ -251,11 +251,22 @@ function materials(c){
  }
 }
 const makeCard=(c,type,key='')=>({id:c.uid(),type,key,page:1});
+const privateDesk=c=>c.privateReview&&c.teacher&&!c.imported;
 function deskData(c,src){
  const d=local(c);if(d.desk)return d.desk;
  const cards=[],add=(kind,v)=>{if(v)cards.push(makeCard(c,kind,v.key))};
  add('p',src.p.find(x=>x.key===(c.args?.block||c.selected))||src.p[0]);
- add('pdf',src.pdf[0]);cards.push(makeCard(c,'note'));add('table',src.table[0]);add('ref',src.ref[0]);
+ // Prefer the manuscript. Only a table explicitly attached to a current
+ // paragraph may otherwise appear on the teacher's first desk.
+ let table=src.table[0];
+ if(privateDesk(c)){
+  table=src.table.find(t=>t.key.startsWith('b:'));
+  if(!table){
+   const paragraphs=new Set(src.p.map(p=>p.key));
+   table=src.table.find(t=>Array.isArray(t.table.blocks)&&t.table.blocks.some(id=>paragraphs.has(id)));
+  }
+ }
+ add('pdf',src.pdf[0]);cards.push(makeCard(c,'note'));add('table',table);add('ref',src.ref[0]);
  return d.desk={cols:2,cards,notes:{},layouts:[]}
 }
 function deskTable(t){
@@ -289,7 +300,7 @@ function desk(c){
  <div class="d-between"><div class="d-row"><span class="d-tag">${who(c)} · moj stol</span><span class="d-note">Raspored i bilješke spremaju se ovdje.</span></div>
  <div class="wt-controls">${[1,2,3].map(n=>small('cols',n===1?'Jedan stupac':n===2?'Dva stupca':'Tri stupca',['','Square','Columns2','Columns3'][n],attrs(n,'cols')+` aria-pressed="${d.cols===n}"`)).join('')}</div></div>
  <section class="d-card wt-picker">${select('wt-kind','Vrsta kartice',types,type)}
- ${list.length?select('wt-item','Materijal',options,list[0].key):type==='note'?note('Prazna bilješka za ovu ulogu.'):note('U radu još nema materijala te vrste.')}
+ ${list.length?select('wt-item','Materijal',options,list.find(x=>x.key===u.material?.[type])?.key??list[0].key):type==='note'?note('Prazna bilješka za ovu ulogu.'):note('U radu još nema materijala te vrste.')}
  ${add?button('add','Dodaj karticu','Plus','primary'):target[type]?openTool(...target[type]):button('backText','Natrag na rad','ArrowUpRight','soft')}</section>
  <div class="wt-desk" style="--wt-cols:${d.cols}">
  ${d.cards.map((item,i)=>`<article class="wt-card wt-${item.type}card d-card d-stack ${item.wide&&d.cols>1?'wt-wide':''}" data-wt-item="${i}">
@@ -306,9 +317,33 @@ function moveCard(c,d,i,j){
  if(j<0||j>=d.cards.length)return;
  d.cards=moved(d.cards,i,j);c.refresh();q(c,`[data-wt-item="${j}"] .wt-grip`)?.focus({preventScroll:true})
 }
-register('desk',{render:desk,mount(c){
+function watchMaterial(c){
+ q(c,'#wt-item')?.addEventListener('change',e=>{(state(c).material??={})[get(c,'kind')]=e.target.value});
+}
+register('desk',{render:desk,firstText(c,next){
+ // Only replace the missing material picker. Notes, layout drafts and the
+ // teacher's arrangement of cards stay exactly where they are.
+ if(!privateDesk(c)||c.blocks.length||next.key!==c.key||get(c,'kind')!=='p')return false;
+ const back=q(c,'.wt-picker [data-do="backText"]'),message=q(c,'.wt-picker .d-note');
+ if(!back||!message||back===back.ownerDocument.activeElement)return false;
+ const items=paras(next);
+ if(!items.length)return false;
+ c.blocks=next.blocks;
+ const options=Object.fromEntries(items.map((b,i)=>[b.id,(i+1)+'. '+blockLabel(b)]));
+ message.outerHTML=select('wt-item','Materijal',options,items[0].id);
+ back.outerHTML=button('add','Dodaj karticu','Plus','primary');
+ watchMaterial(c);
+ return false
+},mount(c){
  const d=local(c).desk;
  q(c,'#wt-kind')?.addEventListener('change',e=>{state(c).type=e.target.value;c.refresh()});
+ if(privateDesk(c)){
+  const u=state(c),preset=q(c,'#wt-preset');
+  watchMaterial(c);
+  preset.value=u.layoutName||'';
+  preset.oninput=()=>{u.layoutName=preset.value};
+  if(preset.value)q(c,'.wt-presets').open=true;
+ }
  for(const area of c.root.querySelectorAll('[data-note]')){
   area.addEventListener('input',()=>{d.notes[area.dataset.note]=area.value;c.save()})
  }
@@ -331,6 +366,7 @@ register('desk',{render:desk,mount(c){
  if(cmd==='save'){
   const title=get(c,'preset');if(!title)return c.toast('Upiši naziv rasporeda.');
   if(d.layouts.length>=12)return c.toast('Ukloni jedan od 12 spremljenih rasporeda.');
+  delete u.layoutName;
   d.layouts.unshift({title,when:c.now(),cols:d.cols,cards:d.cards.map(k=>({...k}))});c.refresh('Raspored je spremljen.');q(c,'.wt-presets').open=true;return
  }
  const snap=d.layouts[+el.dataset.id];
@@ -343,6 +379,14 @@ register('desk',{render:desk,mount(c){
   d.layouts.splice(+el.dataset.id,1);
   for(const k of Object.keys(d.notes))if(!d.layouts.some(l=>l.cards.some(x=>x.id===k))&&!d.cards.some(v=>v.id===k))delete d.notes[k];
   c.refresh();q(c,'.wt-presets').open=true;return
+ }
+ if(cmd==='wt-go'&&el.dataset.screen==='evidence'&&item?.type==='table'&&privateDesk(c)){
+  const table=s.table.find(t=>t.key===item.key)?.table;
+  if(!table?.id)return c.toast('Ova tablica više nije dostupna.');
+  // A paragraph may be linked to several tables or none at all.
+  c.ui.ev={...c.ui.ev,role:'teacher',sid:table.id,r:undefined,c:undefined,importing:false,remove:false};
+  if(el.dataset.id)c.pick(el.dataset.id);
+  return c.go('evidence');
  }
  if(['pdfNext','pdfPrev','pdfOpen'].includes(cmd)&&item){
   const doc=s.pdf.find(f=>f.key===item.key)?.file;if(!doc)return;
@@ -412,7 +456,7 @@ function template(c){
 }
 const reviewSteps=['Naslov i autor','Redoslijed i sadržaj','Prijelomi i prilozi','Navodi i literatura'];
 function preflight(c){
- if(!c.chapters.length||!c.blocks.some(b=>nice(blockText(b))))return empty('Napiši prvi odlomak za probu predaje.');
+ if(!c.chapters.length||!c.blocks.some(b=>nice(blockText(b))))return empty(privateDesk(c)?'Za probu predaje potreban je barem jedan odlomak u radu.':'Napiši prvi odlomak za probu predaje.');
  const {op,book,page,i,count}=proof(c);
  const bib=book.toc.filter(e=>isBib(e)),sig=signature(c,op),seen=local(c).checks,checks=seen?.sig===sig?seen.done:[];
  const cutoff=Math.max(0,Math.min(i-3,count-7)),thumbs=book.sheets.slice(cutoff,cutoff+7);
@@ -502,6 +546,38 @@ function passportText(c){
  ...(s.rows.length?s.rows.flatMap(r=>['',[r.when,r.role,r.title].filter(Boolean).join(' · '),r.detail||'',
  r.block&&find(c,r.block)?'Poglavlje · '+find(c,r.block).heading:''].filter(Boolean)):[passportGaps(c)[s.id]])])].join('\n')
 }
+function passportComment(record){
+ const label=record?'Radnje zapisa · '+record.title+' · '+(record.index+1):'Radnje nacrta';
+ const action=record?button('prepare-record','Pripremi komentar','MessageSquareText','soft',attrs(record.index,'index')):
+  button('prepare-entry','Pripremi komentar','MessageSquareText','soft');
+ return `<details class="wt-actions" name="passport-actions"><summary class="d-btn" title="${h(label)}" aria-label="${h(label)}">${icon('Ellipsis')}</summary>
+  <div class="d-card d-stack">${action}${note('Prije slanja pregledaj komentar za studenta.')}</div></details>`;
+}
+function mountPassportActions(c){
+ const panel=q(c,'.wt-passport');
+ if(!panel?.querySelector('.wt-actions'))return;
+ const doc=panel.ownerDocument;
+ const dismiss=e=>{
+  const menu=panel.querySelector('.wt-actions[open]');
+  if(menu&&!menu.contains(e.target))menu.open=false;
+ };
+ const escape=e=>{
+  if(e.key!=='Escape')return;
+  const menu=panel.querySelector('.wt-actions[open]');
+  if(!menu)return;
+  e.preventDefault();menu.open=false;menu.querySelector('summary').focus();
+ };
+ panel.addEventListener('keydown',escape);
+ panel.addEventListener('toggle',e=>{
+  if(e.target.matches('.wt-actions[open]'))e.target.querySelector('button').scrollIntoView({block:'nearest'});
+ },true);
+ doc.addEventListener('pointerdown',dismiss,true);
+ doc.addEventListener('focusin',dismiss,true);
+ return ()=>{
+  doc.removeEventListener('pointerdown',dismiss,true);
+  doc.removeEventListener('focusin',dismiss,true);
+ };
+}
 function passport(c){
  const sections=milestones(c),u=state(c),events=c.events||[];
  const active=u.phase||'all';
@@ -516,42 +592,120 @@ function passport(c){
  <svg class="wt-seal" viewBox="0 0 170 170" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="85" cy="85" r="79" stroke-width="1.5"/><circle cx="85" cy="85" r="72" stroke-dasharray="1 4"/>
  ${Array.from({length:12},(_,i)=>`<ellipse cx="85" cy="85" rx="38" ry="64" transform="rotate(${15*i} 85 85)" opacity=".32"/>`).join('')}
  <circle cx="85" cy="85" r="32" fill="#252922"/><path d="M66 74q8 -5 19 1 11 -6 19 -1v25q-8 -5 -19 0 -11 -5 -19 0zM85 75v24" stroke-width="2.1" stroke-linejoin="round"/></g></svg></header>
- ${u.stage?`<section class="d-card d-stack wt-stage"><div class="d-grid">${select('wt-stage','Etapa',phaseLabels,u.stage)+select('wt-linked','Povezani odlomak',paragraphOptions(c),find(c,c.selected)?.id||'')}</div>
- ${field('wt-entry',c.privateReview?'Privatni zapis':'Javni zapis','','Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
+ ${u.stage?`<section class="d-card d-stack wt-stage"><div class="d-grid">${select('wt-stage','Etapa',phaseLabels,u.stage)+select('wt-linked','Povezani odlomak',paragraphOptions(c),u.entryBlock??find(c,c.selected)?.id??'')}</div>
+ ${field('wt-entry',c.privateReview?'Privatni zapis':'Javni zapis',u.entryText,'Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
  ${note(c.privateReview?'Zapis ostaje privatan u Studiju i ulazi u izvoz putovnice. Student ga vidi samo ako mu pošalješ komentar.':'Zapis će biti vidljiv objema ulogama i u izvozu. Izostavi osobne podatke, privatne bilješke i povjerljive sadržaje.')}
- <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+(canPrepare(c)?button('prepare-entry','Pripremi komentar','MessageSquare','soft'):'')+button('cancel','Odustani','','quiet')}</div></section>`:''}
+ <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+button('cancel','Odustani','','quiet')+(canPrepare(c)?passportComment():'')}</div></section>`:''}
  <div class="d-split wt-timeline"><div class="d-stack">
  ${sections.filter(s=>active==='all'||s.id===active).map(s=>`<section class="wt-track"><div class="wt-node">${icon(s.icon,20)}</div><div class="d-stack">
  <div class="d-between"><h2>${h(s.label)}</h2><span class="d-tag">${s.rows.length}</span></div>
  ${s.rows.map(r=>`<article class="d-card d-stack wt-entry">
  <div class="d-between"><strong>${h(r.title)}</strong><small class="d-note">${h([r.when,r.role].filter(Boolean).join(' · '))}</small></div>
  ${r.detail?`<p>${h(r.detail)}</p>`:''}
- ${r.block&&find(c,r.block)?`<div>${jump(r.block,cut(find(c,r.block).heading,40))}${canPrepare(c)&&r.detail&&phaseLabels[r.phase]===r.title?button('prepare-record','Pripremi komentar','MessageSquare','soft',attrs(r.index,'index')):''}</div>`:''}</article>`).join('')||note(passportGaps(c)[s.id])}
+ ${r.block&&find(c,r.block)?`<div>${jump(r.block,cut(find(c,r.block).heading,40))}${canPrepare(c)&&r.detail&&phaseLabels[r.phase]===r.title?passportComment(r):''}</div>`:''}</article>`).join('')||note(passportGaps(c)[s.id])}
  ${s.id!=='version'?`<div>${button('add','Dodaj zapis','Plus','quiet',attrs(s.id))}</div>`:''}</div></section>`).join('')}</div>
  <aside class="d-stack"><section class="d-card d-stack">${select('wt-phase','Prikaži etape',selector,active)}${note(c.privateReview?'Inačice odgovaraju predajama rada. U izvoz ulaze sve etape i privatni zapisi iz putovnice. Provjeri sadržaj prije dijeljenja datoteke.':'Inačice dolaze iz editora. Zajedničke odluke prikazane su po etapama. U izvoz ulaze sve etape bez teksta rada, privatnih bilješki i snimki.')}</section>
  <div class="d-card d-stack"><h3>Dalje u radu</h3>${openTool('preflight','Proba predaje','FileCheck2')+openTool('live','Vježba obrane','GraduationCap')+openTool('agreements','Praćenje dogovora','CheckCheck')}</div>
  ${note('Putovnica je radni pregled. Ne potvrđuje predaju ili uspjeh na obrani.')}</aside></div></div>`
 }
-register('passport',{render:passport,mount(c){
- q(c,'#wt-phase')?.addEventListener('change',e=>{state(c).phase=e.target.value;c.refresh()})
+// Keep each unfinished milestone in this review's UI, never in the export.
+function switchEntry(u,stage){
+ if(u.stage===stage)return;
+ const drafts=u.entryDrafts??={};
+ if(u.stage)drafts[u.stage]={text:u.entryText,block:u.entryBlock};
+ u.stage=stage;
+ u.entryText=drafts[stage]?.text;
+ u.entryBlock=drafts[stage]?.block;
+ delete drafts[stage];
+}
+function clearEntry(u){
+ u.stage='';
+ delete u.entryText;
+ delete u.entryBlock;
+}
+register('passport',{render:passport,firstText(c,next){
+ // Preserve a draft, caret and explicit "Bez poveznice" choice. A new passage
+ // becomes available to link or comment on without publishing anything.
+ if(!privateDesk(c)||c.blocks.length||next.key!==c.key||!paras(next).length)return false;
+ const linked=q(c,'#wt-linked');
+ if(!linked)return true;
+ c.blocks=next.blocks;
+ for(const [id,label] of Object.entries(paragraphOptions(c))){
+  if(!id)continue;
+  const option=linked.ownerDocument.createElement('option');
+  option.value=id;
+  option.textContent=label;
+  linked.append(option);
+ }
+ return false
+},mount(c){
+ // Keep an unfinished entry in this review's UI only, outside records and downloads.
+ const u=state(c);
+ if(c.privateReview&&u.stage){
+  const entry=q(c,'#wt-entry'),linked=q(c,'#wt-linked');
+  u.entryBlock=linked.value;
+  entry.addEventListener('input',()=>{u.entryText=entry.value});
+  linked.addEventListener('change',()=>{u.entryBlock=linked.value});
+  q(c,'#wt-stage').addEventListener('change',e=>{
+   const next=e.target.value;
+   // Reclassify the open draft unless another draft already exists there.
+   if(!u.entryDrafts?.[next]){u.stage=next;return}
+   switchEntry(u,next);c.refresh();q(c,'#wt-stage')?.focus({preventScroll:true})
+  });
+ }
+ q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.refresh();if(c.privateReview)q(c,'#wt-phase')?.focus()});
+ if(canPrepare(c))return mountPassportActions(c)
 },action(c,cmd,el){
  const u=state(c);
- if(cmd==='add'){u.stage=el.dataset.id||'idea';c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});return q(c,'#wt-entry')?.focus({preventScroll:true})}
- if(cmd==='cancel'){u.stage='';return c.refresh()}
+ if(cmd==='add'){
+  if(c.privateReview){
+   u.entryOrigin=el.dataset.id||'';
+   switchEntry(u,u.entryOrigin||u.stage||'idea')
+  }else u.stage=el.dataset.id||'idea';
+  c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});
+  return q(c,'#wt-entry')?.focus({preventScroll:true})
+ }
+ if(cmd==='cancel'){
+  clearEntry(u);c.refresh();
+  if(c.privateReview){
+   const origin=u.entryOrigin&&q(c,`[data-do="add"][data-id="${u.entryOrigin}"]`);
+   (origin||q(c,'.wt-band [data-do="add"]'))?.focus()
+  }
+  return
+ }
  if((cmd==='prepare-entry'||cmd==='prepare-record')&&canPrepare(c)){
+  const menu=el?.closest?.('.wt-actions');
+  if(menu){menu.open=false;menu.querySelector('summary').focus({preventScroll:true})}
   const saved=cmd==='prepare-record';
   const record=saved?c.events[Number(el.dataset.index)]:null;
   if(saved&&(!record||!Object.values(phaseLabels).includes(record.title)))return;
   const detail=saved?record.detail:get(c,'entry'),block=saved?record.block:get(c,'linked');
-  if(!detail)return c.toast('Upiši tekst zapisa.');
-  if(!paras(c).some(b=>b.id===block))return c.toast('Za komentar odaberi povezani odlomak.');
+  if(!detail){
+   if(!saved)q(c,'#wt-entry')?.focus();
+   return c.toast('Upiši tekst zapisa.')
+  }
+  if(!paras(c).some(b=>b.id===block)){
+   if(!saved)q(c,'#wt-linked')?.focus();
+   return c.toast('Za komentar odaberi povezani odlomak.')
+  }
   return c.comment(block,detail)
  }
  if(cmd==='publish'){
   const detail=get(c,'entry'),phase=get(c,'stage'),block=get(c,'linked');
-  if(!detail)return c.toast('Upiši tekst zapisa.');
-  c.record(phaseLabels[phase],detail,block);u.stage='';u.phase=phase;
-  return c.refresh(c.privateReview?'Zapis je dodan u privatnu putovnicu.':'Zapis je dodan u putovnicu obiju uloga.')
+  if(!detail){
+   if(c.privateReview)q(c,'#wt-entry')?.focus();
+   return c.toast('Upiši tekst zapisa.')
+  }
+  const keyboard=c.privateReview&&el.matches?.(':focus-visible');
+  c.record(phaseLabels[phase],detail,block);clearEntry(u);u.phase=phase;
+  c.refresh(c.privateReview?'Zapis je dodan u privatnu putovnicu.':'Zapis je dodan u putovnicu obiju uloga.');
+  // Publishing filters the timeline to this phase and appends the new record.
+  if(keyboard){
+   const entry=c.root.querySelectorAll('.wt-track .wt-entry');
+   const latest=entry.item(entry.length-1);
+   if(latest){latest.tabIndex=-1;latest.focus()}
+  }
+  return
  }
  if(cmd==='export')return download('Ductura-putovnica.txt',passportText(c));
  common(c,cmd,el)

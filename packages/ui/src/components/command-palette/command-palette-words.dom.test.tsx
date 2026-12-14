@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CommandPalette } from "./CommandPalette";
 
@@ -66,4 +66,26 @@ describe("command palette navigation", () => {
     act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Zatvori pretragu"]')!.click());
     expect(events).toEqual(["close"]);
   });
+});
+
+it("fits the whole search dialog to a keyboard resize and pan, then stops observing", () => {
+  const viewport = Object.assign(new EventTarget(), { height: 640, offsetTop: 0, scale: 1 });
+  vi.stubGlobal("visualViewport", viewport);
+  try {
+    show({});
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.style.getPropertyValue("--palette-height")).toBe("640px");
+    viewport.height = 230;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(dialog.style.getPropertyValue("--palette-height")).toBe("230px");
+    viewport.offsetTop = 42;
+    viewport.dispatchEvent(new Event("scroll"));
+    expect(dialog.style.getPropertyValue("--palette-top")).toBe("42px");
+    act(() => root!.render(null));
+    viewport.offsetTop = 0;
+    viewport.dispatchEvent(new Event("scroll"));
+    expect(dialog.style.getPropertyValue("--palette-top")).toBe("42px");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

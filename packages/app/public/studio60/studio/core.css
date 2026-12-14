@@ -90,6 +90,8 @@
 .d30 .d-tray{color:var(--gold);padding:6px 12px;background:var(--shade);border-radius:9px;margin-bottom:16px;font-size:.9rem}
 .d30 .d-path{display:none}
 .d30 .d-toast{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--text);color:var(--panel);border-radius:12px;max-width:90vw;width:max-content;text-align:center;padding:13px 18px;font:520 .92rem/1.4 var(--ui);box-shadow:var(--shadow);pointer-events:none;z-index:10}
+/* Composite the notice shadow independently of the embedded review. */
+.studio-review .d30 .d-toast{transform:translate3d(-50%,0,0)}
 .d30 .d-hero{position:relative;overflow:hidden;isolation:isolate;border-radius:17px;background:linear-gradient(112deg,#fdfbf4 20%,#f2eddf);color:#242522;padding:clamp(25px,3.35vw,50px);display:flex;align-items:center;justify-content:space-between;gap:12px}
 .d30 .d-hero>div:first-child{width:60%;max-width:660px}
 .d30 .d-hero h1{font-size:clamp(2.45rem,4.4vw,4.35rem);font-weight:470;letter-spacing:-.05em;line-height:1.04;margin:17px 0 8px;text-wrap:balance}

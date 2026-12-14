@@ -1765,6 +1765,9 @@
 }
 
 @media (max-width: 640px) {
+  .demo { flex-wrap: wrap; max-width: 100%; }
+  .demoRun, .demoReset, .keep, .overwrite { white-space: normal; overflow-wrap: anywhere; }
+
   .mobileHide,
   .local {
     display: none;

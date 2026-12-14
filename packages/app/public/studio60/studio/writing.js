@@ -54,8 +54,10 @@ function writeState(c){
  if(u.index<0){
   const start=marked?c.anchor.offset+c.quote.length-c.quote.trimStart().length:saved?.id===target.id?(p.offset||0):0;
   u.index=focusIndex(rows,start);
-  if(c.privateReview&&!c.imported)c.pick(target.id);
  }
+ // An automatic reminder belongs to this view. Only an explicit paragraph
+ // change should move the selection that the next tool inherits.
+ if(c.privateReview&&!c.imported)c.selected=target.id;
  u.index=Math.min(rows.length-1,u.index);
  return {u,p,prev,target,rows}
 }
@@ -64,7 +66,7 @@ const option=(cmd,label,text,yes,ic)=>`<button type="button" class="wr-option" d
 register('writing',{
  render(c){
   const {u,p,prev,target,rows}=writeState(c);
-  if(!target)return '<p class="d-empty">Dodaj odlomak za početak rada u fokusu.</p>';
+  if(!target)return `<p class="d-empty">${c.privateReview&&c.teacher&&!c.imported?'Fokus na rečenicu bit će dostupan kad student napiše prvi odlomak.':'Dodaj odlomak za početak rada u fokusu.'}</p>`;
   const all=c.blocks.filter(b=>b.text),i=all.findIndex(b=>b.id===target.id);
   const title=c.teacher?'Nastavak pregleda':'Nastavak pisanja';
   return `<div class="d-split wr-grid"><div class="d-stack">
@@ -76,7 +78,6 @@ register('writing',{
      ${i>=0&&all[i+1]?`<p>${h(excerpt(all[i+1].text,120))}</p>`:''}</div>
     <div class="d-between"><div class="d-row">${button('wr-back','','ChevronLeft','soft','aria-label="Prethodna rečenica" '+(!u.index?'disabled':''))}${button('wr-forward','','ChevronRight','soft','aria-label="Sljedeća rečenica" '+(u.index===rows.length-1?'disabled':''))}</div>
     ${button('wr-focus',c.imported?'Otvori u kopiji':'Otvori u fokusu','Focus','primary')}</div>
-    ${c.privateReview&&!c.imported?button('wr-replay','Reprodukcija odlomka','Play','soft','aria-haspopup="dialog"'):''}
     <div class="d-note">Odaberi rečenicu za nastavak. U radu fokus prati kursor ili dodir. Za izlaz pritisni Esc ili zatvori traku.</div>
    </section>
    <section class="d-card d-stack"><h2>Alati za mobitel</h2>
@@ -240,7 +241,11 @@ function hideWheel(restore=true){
  if(t?.shell){
   t.shell.inert=false;
   wheel.removeAttribute('aria-modal');
-  if(restore)t.shell.querySelector('[data-do=wr-wheel]')?.focus({preventScroll:true})
+  if(t.review){
+    document.documentElement.classList.remove('wr-paper-wheel');
+    t.review();
+    if(restore)D30.close();
+  }else if(restore)t.shell.querySelector('[data-do=wr-wheel]')?.focus({preventScroll:true})
  }
 }
 function showWheel(target,x,y){
@@ -335,5 +340,11 @@ function bootWriting(){
  new MutationObserver(()=>{if(!activeShell())showShelf()}).observe(el('head'),{childList:true});
  showShelf()
 }
+D30.reviewWheel=(id,word,x,y,done)=>{
+ if(prefs().circle===false)return false;
+ document.documentElement.classList.add('wr-paper-wheel');
+ showWheel({id,text:word,fromTool:true,review:done},x,y);
+ return true
+};
 D30.installWriting=bootWriting;
 })();
