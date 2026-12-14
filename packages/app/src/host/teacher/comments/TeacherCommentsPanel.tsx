@@ -7,7 +7,7 @@ import {
 } from "@/client/comments";
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import {
-  BANK_KINDS, insertIntoComment, saveBankEntry, saveEntryMessage, type BankKind, type CommentBankPort,
+  BANK_KINDS, insertIntoComment, saveBankEntry, saveEntryMessage, type BankEntry, type BankKind, type CommentBankPort,
 } from "../comment-bank/model";
 import { commentBankPort } from "../comment-bank/port";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, limitBody, type TextAnchor } from "@/domain/collaboration";
@@ -38,6 +38,8 @@ const c = messagesHr.comments;
 const tt = messagesHr.teacherComments;
 
 const icons = {
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1",
+  pen: "M20 4a5 5 0 0 0-7 0l-8 8-2 9 9-2 8-8a5 5 0 0 0 0-7ZM3 21l11-11M9 15h7",
   close: "M6 6l12 12M6 18 18 6",
   people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M12.5 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a3.7 3.7 0 0 1 0 7.2M18 15a4 4 0 0 1 4 4v2",
   reply: "M20.5 12a8.5 8.5 0 0 1-8.5 8.5 11 11 0 0 1-4.3-.9L3 21l1.4-4.4a9 9 0 0 1-1.1-4.5A8.6 8.6 0 1 1 20.5 12z",
@@ -250,7 +252,24 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
   const [proposal, setProposal] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ outcome: Exclude<SuggestionCommentOutcome, "ok">; withProposal: boolean } | null>(null);
-  const [bankKind, setBankKind] = useState<BankKind>("sugg");
+  const plan = useContext(PlanContext);
+  const [inPlan, setInPlan] = useState(false);
+  const [bankKind, setBankKind] = useState<BankKind>(pick ? "q" : "sugg");
+  const [showBank, setShowBank] = useState(false);
+  const [entries, setEntries] = useState<readonly BankEntry[] | null>(null);
+  const [bankFailed, setBankFailed] = useState(false);
+  const bankVisible = !!pick?.open && showBank;
+  useEffect(() => {
+    if (!bankVisible) return;
+    let active = true;
+    const unavailable = () => { if (active) setBankFailed(true); };
+    void bank.read().then((result) => {
+      if (!active || !current()) return;
+      if (result.kind === "ready") setEntries(result.entries);
+      else unavailable();
+    }).catch(unavailable);
+    return () => { active = false; };
+  }, [bank, bankVisible, current]);
   const [bankNote, setBankNote] = useState<{ text: string; saved: boolean } | null>(null);
   const [bankBusy, setBankBusy] = useState(false);
   const titleId = useId();
@@ -262,6 +281,7 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
     setBankBusy(false);
     if (!current()) return;
     setBankNote({ text: saveEntryMessage(result), saved: result.kind === "saved" });
+    if (result.kind === "saved") setEntries((previous) => previous ? [result.entry, ...previous] : null);
   };
   const publish = async (event: FormEvent) => {
     event.preventDefault();
@@ -271,32 +291,44 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
     if (busy || misplaced || (body.trim() === "" && !withProposal)) return;
     if (revision === null) return setError({ outcome: "unavailable", withProposal });
     setBusy(true);
+    const omit = pick && !inPlan ? plan?.omitCreated : undefined;
+    const creationOptions: [options?: undefined, onCreated?: typeof omit] = omit ? [undefined, omit] : [];
     const outcome = withProposal && anchor
-      ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current)
-      : await createRevisionComment(documentId, body, anchor, revision, current);
+      ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current, ...creationOptions)
+      : await createRevisionComment(documentId, body, anchor, revision, current, ...creationOptions);
     setBusy(false);
     if (outcome === "ok") {
       setBody("");
       setProposal("");
       setPicked(null);
+      setInPlan(false);
       setError(null);
       setBankNote(null);
+      setShowBank(false);
+      if (pick) setBankKind("q");
       return onDone(true);
     }
     setError({ outcome, withProposal });
   };
   if (pick && !pick.open) return null;
   const empty = body.trim() === "" && (!anchor || proposal.trim() === "");
-  const close = () => { if (!busy) onDone(false); };
+  const close = () => { if (!busy) { setShowBank(false); onDone(false); } };
   const paragraphs = pick?.blocks.filter((item): item is LiveBlock =>
     "type" in item && item.type !== "heading" && !!blockText(item).trim()) ?? [];
+  const kindField = <Select label={pick ? bankText.kindFilter : bankText.saveToBankKind} value={bankKind} busy={bankBusy}
+    title={bankText.saveToBankKind}
+    options={BANK_KINDS.map((value) => ({ value, label: bankText.kinds[value] }))}
+    onChange={(event) => setBankKind(event.target.value as BankKind)} />;
+  const saveButton = <Button tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>;
   const form = (
     <form className={studio.composer} onSubmit={(event) => void publish(event)}
       aria-labelledby={pick ? undefined : titleId} aria-label={pick ? t.newTitle : undefined}>
       {pick ? <>
         <button type="button" className={studio.close} aria-label={t.close} onClick={close} disabled={busy}><Icon name="close" /></button>
         <p>{revision !== null && t.version(revision)}{!anchor && revision !== null && ", "}{!anchor && t.wholeWork}</p>
-        {(paragraphs.length > 0 || picked) && <Select label={t.chooseParagraph}
+        {(paragraphs.length > 0 || picked) && <div className={studio.bind}>
+          <span aria-hidden="true"><Icon name="list" />{t.chooseParagraph}</span>
+          <Select label={t.chooseParagraph}
           value={misplaced ? "missing" : picked?.nodeId ?? ""} disabled={busy}
           options={[{ value: "", label: t.wholeWork }, ...(misplaced ? [{ value: "missing", label: c.notPlaced }] : []),
           ...paragraphs.map((block, i) => ({
@@ -313,7 +345,30 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
             const quote = [...nodeText.trim()].slice(0, ANCHOR_QUOTE_MAX).join("").trimEnd();
             const next = createTextAnchor({ nodeId: block.id, nodeText, start, end: start + quote.length });
             setPicked(next);
-          }} />}
+          }} />
+        </div>}
+        <div className={studio.myComments}>
+          <button type="button" aria-expanded={showBank} disabled={busy} onClick={() => {
+            setEntries(null);
+            setBankFailed(false);
+            setShowBank(!showBank);
+          }}><Icon name="pen" />Moji komentari</button>
+          {showBank && <div>
+            {bankFailed ? <p role="alert">{bankText.bankUnavailable}</p>
+              : !entries ? <p role="status">{bankText.bankLoading}</p>
+              : !entries.length ? <p>{bankText.emptyBank}</p>
+              : <ul>{entries.map((item) => <li key={item.id}>
+                <button type="button" disabled={busy} onClick={() => {
+                  setBody((text) => insertIntoComment(text, item.body, COMMENT_LIMIT));
+                  setBankKind(item.kind);
+                  setShowBank(false);
+                  inputRef.current?.focus();
+                }}>{item.body}</button>
+              </li>)}</ul>}
+            {saveButton}
+          </div>}
+        </div>
+        <div className={studio.kind}>{kindField}<Icon name="down" /></div>
       </> : <h3 id={titleId}>{t.newTitle}</h3>}
       {anchor && <blockquote>{anchor.quote}</blockquote>}
       {misplaced ? <p role="status">{t.missingSelection}</p> : pick || revision === null ? null : <p>{revisionLabel(revision)}</p>}
@@ -321,12 +376,11 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
         onChange={(event) => setBody(limitBody(event.target.value))} />
       {anchor && <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
         onChange={(event) => setProposal(limitBody(event.target.value))} />}
-      <div className={studio.bank}>
-        <Select label={bankText.saveToBankKind} value={bankKind} busy={bankBusy}
-          options={BANK_KINDS.map((value) => ({ value, label: bankText.kinds[value] }))}
-          onChange={(event) => setBankKind(event.target.value as BankKind)} />
-        <Button tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>
-      </div>
+      {pick ? plan?.omitCreated && <label className={studio.inPlan}>
+        <input type="checkbox" checked={inPlan} disabled={busy} onChange={(event) => setInPlan(event.target.checked)} />
+        Uvrsti u plan dorade
+      </label>
+        : <div className={studio.bank}>{kindField}{saveButton}</div>}
       {bankNote === null ? null
         : bankNote.saved ? <p role="status">{bankNote.text}</p> : <p role="alert" className={styles.error}>{bankNote.text}</p>}
       {pick && <p>{t.draftNotice}</p>}

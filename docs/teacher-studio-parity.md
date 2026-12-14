@@ -26,11 +26,17 @@ Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/
 | Ulaz na prijavljenom radu | Što se otvara | Učinak potvrde |
 | --- | --- | --- |
 | Broj verzije iznad lista | Popis predaja, tekst ranije predaje ili izbor starije i novije verzije | Usporedba čita razlike s poslužitelja. Pregled ranije predaje prikazuje tekst iz tih razlika. Trenutačna predaja i komentari ostaju nepromijenjeni. |
-| **+ Komentar** ili **Novi komentar** na mobitelu | Obrazac za cijeli rad uz mogućnost odabira odlomka | **Sačuvaj skicu** zadržava neposlani tekst u ovom pregledu. Tek **Dodaj komentar** šalje poruku. |
+| **+ Komentar** ili **Novi komentar** na mobitelu | Obrazac za cijeli rad, odabir odlomka, banka komentara i izbor **Uvrsti u plan dorade** | **Sačuvaj skicu** zadržava neposlani tekst u ovom pregledu. Tek **Dodaj komentar** šalje poruku. Odabir za plan prati ID potvrđene rasprave u otvorenom pregledu. |
 | **Plan dorade** | Poruka, uređivanje i preslagivanje uputa, rok, pregled za studenta | **Pripremi zahtjev** prenosi nacrt u postojeći obrazac za doradu. Za slanje treba potvrditi zahtjev. Plan ostaje u pregledu do izlaska ili promjene predaje. |
 | **Ctrl+K** i **Prikaz rada** | Pretraživanje uz istaknute pogotke i nazive poglavlja, odvojene boje lista i okvira, veličina teksta i čitanje | Odabir rezultata vraća se na odlomak. Postavke ne mijenjaju tekst rada. |
 | **Studio** | Povratak iz izbora oglednog rada u otvoreni alat, privatni krugovi procjene i zbirke mjerila | Osvrt, dogovor mentora, smjerovi dorade i pitanje za obranu mogu pripremiti komentar koji nastavnik pregleda i šalje pod svojim imenom. |
 | **Pisanje i fokus** | Označavanje izabrane rečenice, prethodna i sljedeća rečenica, izlaz tipkom Escape | U oglednom radu ispravljena je pogreška ZIP-a koja je nakon otvaranja fokusa bez kursora vraćala odabir na prvu rečenicu. |
+
+### Razlike pri radu s prijavljenim računom
+
+- U prikazu verzija datum i vrijeme dolaze iz potvrde predaje. Popis s poslužitelja ne sadrži broj riječi po verziji. Otvaranje ranijeg teksta ne premješta komentare s trenutačne predaje.
+- U obrascu **Novi komentar** odabrana vrsta vrijedi za spremanje u banku. Poslužitelj za izravnu objavu prihvaća tekst, verziju, odlomak i mogući prijedlog izmjene. Plan prikazuje vrstu kad je poslužitelj vrati. Izbor za plan može se promijeniti knjižnom oznakom na kartici komentara.
+- Potvrda plana u oglednom radu mijenja samo lokalni prikaz. Na prijavljenom radu nastavnik pregledava upute i rok u postojećem obrascu prije slanja. Nastavnik ne preuzima identitet studenta.
 
 U samostalnom primjeru **Izvor uz tekst** sprema priloženi PDF u lokalnu pohranu preglednika kada je dostupna. Izvornik se otvara u novoj kartici u čitaču aplikacije na označenoj stranici. Moguće ga je preuzeti ili ukloniti. PDF prijavljenog rada ostaje u memoriji kartice. Koristi samo izmišljene podatke u primjeru.
 

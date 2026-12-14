@@ -189,6 +189,17 @@ describe("listComments and replyComment", () => {
     }
   });
 
+  it("returns the created thread to the plan only on a successful write", async () => {
+    const created = vi.fn();
+    const publish = () => createRevisionComment("doc-1", "Općenito.", null, 2, () => true, {}, created);
+    answer(403);
+    expect(await publish()).toBe("forbidden");
+    expect(created).not.toHaveBeenCalled();
+    answer(200, { id: T2 });
+    expect(await publish()).toBe("ok");
+    expect(created).toHaveBeenCalledExactlyOnceWith(T2);
+  });
+
   it("sends no thread without a revision the contract takes", async () => {
     answer(200, { id: T2 });
     for (const revision of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) {

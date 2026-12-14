@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { DiffView } from "@ductura/ui";
 import { goToSignIn } from "@/client/api";
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { formatDateHr, formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
 import { diffRows, loadComparison, submittedVersions, type N11Compare, type N11Version } from "../n11/model";
 import { n11Port } from "../n11/port";
 import { n11Messages as t } from "../n11/messages.hr";
@@ -13,6 +13,12 @@ import { ReviewDialog } from "./ReviewDialogs";
 import s from "./review-dialogs.module.css";
 
 type Pair = { from: number; to: number; compare: boolean };
+
+function SubmissionDate({ at }: { at: string }) {
+  const date = formatDateHr(at);
+  const clock = formatDateTimeHr(at).slice(date.length).trim();
+  return <time dateTime={at}>{date}{clock && <small>{clock}</small>}</time>;
+}
 
 // The comparison contains every block in order. The earlier text excludes all additions.
 // Never replace the live reader or attach comments to the earlier revision.
@@ -69,11 +75,11 @@ export default function VersionsDialog({ receipt, documentId, versions, close, f
       <footer><button onClick={() => setChoose(false)}>Natrag</button>
         <button className={s.primary} disabled={older >= to} onClick={() => setPair({from: older, to, compare: true})}>Usporedi</button></footer>
     </> : <>
-      <p className={s.hint}>Ranije verzije možeš otvoriti za čitanje. Komentari ostaju uz otvoreni rad.</p>
+      <p>Ranije verzije možeš otvoriti za čitanje. Komentari ostaju uz otvoreni rad.</p>
       {list.map(v => <button className={s.versionRow} key={v.revision} aria-current={v.revision === receipt.version}
         onClick={() => v.revision === receipt.version ? close() : setPair({from:v.revision, to:receipt.version, compare:false})}>
-        <b>V{v.revision}</b><span>{formatDateTimeHr(v.savedMinute)}</span>
-        <Icon name={v.revision === receipt.version ? "check" : "right"} size={18} />
+        <b>V{v.revision}</b><SubmissionDate at={v.savedMinute} />
+        {v.revision === receipt.version ? <Icon name="check" size={18} /> : <Icon name="right" size={16} />}
       </button>)}
       <footer><button onClick={facts}>Podaci o radu</button>
         {list.length > 1 && <button className={s.primary} onClick={() => setChoose(true)}>

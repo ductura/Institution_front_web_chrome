@@ -24,7 +24,7 @@ export const teacherCommentsMessages = {
   wholeLabel: "Komentar za studenta",
   chooseParagraph: "Veži uz odlomak",
   keepDraft: "Sačuvaj skicu",
-  draftNotice: "Skica ostaje do izlaska iz pregleda. Dodani komentar vidi i student.",
+  draftNotice: "Vrsta se sprema u banci. Skica ostaje do izlaska iz pregleda. Dodani komentar vidi i student.",
   close: "Zatvori",
   version: (n: number) => `Verzija ${n}`,
   newSubmit: "Dodaj komentar",

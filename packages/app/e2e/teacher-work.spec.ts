@@ -544,3 +544,30 @@ test("whole-work comment draft survives closing the dialog without sending it", 
   await expect(dialog.getByLabel("Komentar za studenta")).toHaveValue("Provjeri naslove u cijelom radu.");
   expect(seen).not.toContain("/api/v1/comments/create");
 });
+
+test("keeping a new comment outside the plan excludes only the confirmed thread", async ({ page }) => {
+  await fakeServer(page);
+  let published = false;
+  const items = ["Opća napomena.", "Provjeri navod."].map((body, index) => {
+    const id = "00000000-0000-4000-8000-00000000000" + (index + 1);
+    return { threadId: id, commentId: id, position: 1, authorRole: "teacher", isOwn: true,
+      body, anchor: null, state: "open", createdWindow: "2026-11-20T12:00:00.000Z", deletedWindow: null, revision: 1 };
+  });
+  await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: published ? items : [] } }));
+  await page.route("**/api/v1/comments/create", route => {
+    published = true;
+    return route.fulfill({ json: { id: items[0]!.threadId } });
+  });
+  await page.goto(work);
+  await page.locator("[data-new-comment]").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Komentar za studenta").fill(items[0]!.body);
+  await expect(dialog.getByLabel("Uvrsti u plan dorade")).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Dodaj komentar" }).click();
+  await page.getByRole("button", { name: /^Plan.*1/ }).click();
+  await expect(dialog.getByLabel("Uputa 1")).toHaveValue(items[1]!.body);
+  await dialog.locator("summary").click();
+  await dialog.locator("details button").click();
+  await expect(dialog.getByLabel("Uputa 1")).toHaveValue(items[0]!.body);
+  await expect(dialog.getByLabel("Uputa 2")).toHaveValue(items[1]!.body);
+});

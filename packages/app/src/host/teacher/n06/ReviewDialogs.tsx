@@ -1,12 +1,14 @@
 "use client";
 
 import { saveTheme, themeOf, type ShellTheme } from "@ductura/ui";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { REVISION_TEXT_MAX } from "@/domain/collaboration/revision-input";
+import { commentBankMessages } from "../comment-bank/messages.hr";
+import { threadKind } from "../comments/model";
 import type { RevisionDraft } from "../revision/RevisionSection";
 import { Icon } from "./StudioIcons";
 import s from "./review-dialogs.module.css";
@@ -65,7 +67,8 @@ export function AppearanceDialog({ close, zoom, reading, toggle }: {
 }
 
 // Keep edited instructions private to this teacher view. A plan is never a submitted request.
-export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, facts, submitted, prepare }: {
+export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, facts, submitted, prepare, manuscript }: {
+  manuscript?: RefObject<HTMLDivElement | null>;
   visible: boolean; close: () => void; chosen: PlacedThread[]; remaining: PlacedThread[];
   toggle: (number: number) => void; follow: (number: number) => void;
   facts: () => void; submitted: boolean; prepare?: (draft: RevisionDraft) => void;
@@ -75,12 +78,36 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
   const [tasks, setTasks] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [due, setDue] = useState("");
-  useEffect(() => { if (!visible) setPreview(false); }, [visible]);
+  const [sections, setSections] = useState<ReadonlyMap<string, string>>(new Map());
+  useEffect(() => {
+    if (!visible) { setPreview(false); return; }
+    const root = manuscript?.current;
+    if (!root) return;
+    const read = () => {
+      const byId = new Map<string, string>();
+      let title = "";
+      for (const block of root.querySelectorAll<HTMLElement>("[data-node-id]")) {
+        if (block.matches("h1,h2,h3,h4,h5,h6")) title = block.textContent?.trim() ?? "";
+        if (title && block.dataset.nodeId) byId.set(block.dataset.nodeId, title);
+      }
+      setSections(byId);
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { subtree: true, childList: true, characterData: true });
+    return () => observer.disconnect();
+  }, [visible, manuscript]);
   if (!visible) return null;
   const rank = ({ thread }: PlacedThread) => order.indexOf(thread.id) < 0 ? order.length : order.indexOf(thread.id);
-  const rows = [...chosen].sort((a, b) => rank(a) - rank(b)).map(({ thread }) => ({
-    ...thread, text: tasks[thread.id] ?? thread.comments[0]?.body ?? "",
-  }));
+  const rows = [...chosen].sort((a, b) => rank(a) - rank(b)).map(({ thread, range }) => {
+    const section = range ? sections.get(range.nodeId) : undefined;
+    const last = thread.comments.at(-1);
+    return {
+      ...thread, text: tasks[thread.id] ?? thread.comments[0]?.body ?? "", category: threadKind(thread),
+      location: section || thread.anchor?.quote.slice(0, 68) || "Općenito",
+      awaiting: thread.state === "answered" && last?.role === "student" && last.body !== null,
+    };
+  });
   function move(i: number, step: number) {
     const next = rows.map((r) => r.id);
     next.splice(i + step, 0, ...next.splice(i, 1));
@@ -91,13 +118,15 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
   return <ReviewDialog wide title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} close={close}>
     {!preview && <p>Izdvoji komentare knjižnom oznakom i složi redoslijed dorade. Uređivanje plana ne mijenja komentare.</p>}
+    {preview && <p>{rows.filter((row) => row.state === "resolved").length} od {rows.length} riješeno
+      {due && <>, rok <time dateTime={due}>{due.split("-").reverse().join(". ")}.</time></>}</p>}
     {preview ? note && <div className={s.note}>{note}</div> :
       <label>Poruka uz plan<textarea rows={2} maxLength={1600} value={note} onChange={(e) => setNote(e.target.value)} /></label>}
     {!rows.length && <div className={s.empty}><Icon name="plan" size={26} /><h3>Odaberi komentare za plan</h3>
       <p>U plan možeš uključiti otvorene komentare.</p></div>}
-    {rows.map((row, i) => <div key={row.id} className={s.task}>
-      <div className={s.row}><strong><b>{row.number}</b>Komentar</strong>
-        {preview ? <small>Za doradu</small> : <div className={s.arrows}>
+    {rows.map((row, i) => <div key={row.id} className={s.task} data-kind={row.category}>
+      <div className={s.row}><strong><b>{row.number}</b>{row.category ? commentBankMessages.kinds[row.category] : "Komentar"}</strong>
+        {preview ? <small>{row.awaiting ? "Čeka pregled" : "Za doradu"}</small> : <div className={s.arrows}>
           <button aria-label="Pomakni stavku gore" disabled={!i} onClick={() => move(i, -1)}><Icon name="up" /></button>
           <button aria-label="Pomakni stavku dolje" disabled={i === rows.length - 1} onClick={() => move(i, 1)}><Icon name="down" /></button>
           <button aria-label="Ukloni iz nacrta" onClick={() => toggle(row.number)}><Icon name="close" /></button>
@@ -106,19 +135,25 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
       {preview ? <div className={s.note}>{row.text}</div> :
         <textarea rows={2} maxLength={2200} aria-label={"Uputa " + (i + 1)} value={row.text}
           onChange={(e) => setTasks({ ...tasks, [row.id]: e.target.value })} />}
-      <button className={s.follow} onClick={() => follow(row.number)}><Icon name="file" size={15} />
-        {row.anchor ? row.anchor.quote.slice(0, 68) : "Općenito"}</button>
+      <div className={s.location}>
+        <button className={s.follow} onClick={() => follow(row.number)} title={row.anchor?.quote}>
+          <Icon name="file" size={15} /><span>{row.revision !== null && <>V{row.revision}, </>}{row.location}</span>
+        </button>
+      </div>
+      {row.awaiting && <div className={s.awaiting}><button className={s.follow} onClick={() => follow(row.number)}>
+        <Icon name="plan" size={15} />Čeka pregled</button></div>}
     </div>)}
     {!preview && remaining.length > 0 && <details><summary>Dodaj iz otvorenih komentara ({remaining.length})</summary>
       {remaining.map(({ thread }) => <button key={thread.id} className={s.jump} onClick={() => toggle(thread.number)}>
         <Icon name="plus" size={17} />{thread.comments[0]?.body?.slice(0, 70) || "Komentar " + thread.number}</button>)}</details>}
-    {preview ? due && <p>Rok za doradu <time dateTime={due}>{due.split("-").reverse().join(". ")}.</time></p> :
-      <label>Rok za doradu<input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>}
-    <p className={s.hint}>{prepare ? "Plan ostaje u ovom pregledu. U zahtjevu provjeri upute i rok prije slanja." :
+    {!preview && <label>Rok za doradu<input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>}
+    <p className={s.hint}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
+      <circle cx="12" cy="12" r="10" /><path d="M12 11v6M12 7v.25" /></svg>{prepare ? "Plan ostaje u ovom pregledu. U zahtjevu provjeri upute i rok prije slanja." :
       "Plan ostaje u ovom pregledu. Zahtjev za doradu dostupan je nakon predaje rada."}</p>
     {tooLong && <p role="status">Za zahtjev skrati upute na najviše {REVISION_TEXT_MAX} znakova.</p>}
     <footer>
-      <button onClick={facts}>{submitted ? "Predaja i dorada" : "Podaci o radu"}</button>
+      {!preview && <button onClick={facts}>{submitted ? "Predaja i dorada" : "Podaci o radu"}</button>}
       <button disabled={!preview && incomplete} onClick={() => setPreview(!preview)}>
         {preview ? "Uredi" : <><Icon name="eye" size={17} />Pregled za studenta</>}
       </button>

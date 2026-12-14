@@ -59,11 +59,15 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const submitted = isSubmitted(facts);
   const receipt = submitted ? facts.receipt : null;
   const open = placed.filter(({ thread }) => thread.state !== "resolved");
-  const [omitted, setOmitted] = useState<readonly number[]>([]);
-  const included = (number: number) => !omitted.includes(number);
-  const plan = open.filter(({ thread }) => included(thread.number));
-  const toggle = (number: number) => setOmitted((list) => list.includes(number)
-    ? list.filter((n) => n !== number) : [...list, number]);
+  const [omitted, setOmitted] = useState<readonly string[]>([]);
+  const byNumber = new Map(open.map(({ thread }) => [thread.number, thread.id]));
+  const included = (number: number) => !omitted.includes(byNumber.get(number) ?? "");
+  const plan = open.filter(({ thread }) => !omitted.includes(thread.id));
+  const omitCreated = (id: string) => setOmitted((list) => list.includes(id) ? list : [...list, id]);
+  const toggle = (number: number) => {
+    const id = byNumber.get(number);
+    if (id) setOmitted((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+  };
   const close = () => setDialog(null);
   const hide = () => setDrawer(null);
 
@@ -218,7 +222,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <div className={s.panel} ref={panel} inert={narrow && drawer !== "right"}>
           <aside aria-label="Alati pregleda">
             {narrow && <button className={s.close} onClick={hide} aria-label="Zatvori ploču"><Icon name="close" /></button>}
-            <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle }}>{comments}</PlanContext.Provider></div>
+            <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>
             <div data-tool="mentor" tabIndex={-1} className={s.mentor}>{aside}</div>
           </aside>
           {below != null && <div data-tool="sources" tabIndex={-1} className={s.sources}>{below}</div>}
@@ -237,7 +241,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
       {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
-      <PlanDialog key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close}
+      <PlanDialog key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
       {readable && <StudioWorkspace documentId={documentId} key={"studio:" + workHref + ":" + receipt?.version} visible={dialog === "studio"}

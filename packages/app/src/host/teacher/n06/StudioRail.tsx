@@ -70,9 +70,10 @@ function SearchDialog({ blocks, outline, jump, close, version }: {
     const at = text.toLocaleLowerCase("hr").indexOf(term);
     if (at < 0) return [];
     const end = at + term.length;
+    const tail = text.slice(end);
     return [{ id, label: <>{chapter && <small>{chapter}</small>}
       <span>{at > 36 && "…"}{text.slice(Math.max(0, at - 36), at)}
-      <mark>{text.slice(at, end)}</mark>{text.slice(end, end + 68)}{text.length > end + 68 && "…"}</span></> }];
+      <mark>{text.slice(at, end)}</mark>{tail.length > 68 ? tail.slice(0, 68).trim() + "…" : tail}</span></> }];
   }) : outline.map((e) => ({ id: e.id, label: <><Icon name="sources" />{e.text}</> }));
   const count = matches.length;
   const noun = new Intl.PluralRules("hr").select(count);
