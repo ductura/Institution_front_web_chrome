@@ -17,6 +17,25 @@ U bočnom izborniku nastavničkog pregleda odaberi **Vježba na oglednom radu**.
 
 Za vježbu u alatu koji već koristiš odaberi **Nastavnik → Ogledni rad s obje uloge → Isprobaj isti alat kao nastavnik**. Poveznica prenosi samo naziv alata. U vježbi koristi izmišljene podatke jer se promjene mogu zadržati u pregledniku. Zatvori karticu vježbe i odaberi **Natrag u Studio** za nastavak rada s neposlanim nacrtom.
 
+### Provjera vježbe otvorene iz nastavničkog pregleda
+
+Pokreni lokalnu aplikaciju i iz korijena repozitorija izvrši sljedeće naredbe uz putanju do neizmijenjenog nastavničkog prototipa.
+
+```sh
+for width in 400 1440; do
+  COMPARE_SIGNED=practice VIEW_WIDTH="$width" REPORT_DIR="viz-out/practice-$width" \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+U Chromiumu je 14. prosinca 2026. provjeren ulazak kroz **Nastavnik → Ogledni rad s obje uloge → Otvori svih 60 radnji** i povratak na pregled. Na svakoj su se širini podudarali svih 60 otvaranja i 145 snimki nakon daljnjih koraka. Ukupno je jednako 410 od 410 parova. Među njima su sva 23 mobilna i 32 računalna koraka iz ranije skupine od 55 razlika, izvedena na oglednim podacima.
+
+Datoteka `practice.json` sadrži broj radnje, korak, SHA-256 obiju snimki i ishod usporedbe teksta i vrijednosti polja. Korak 0 označava otvaranje. Snima se cijeli prozor visine 900 px nakon nestanka prolazne obavijesti. Za radnju 58 student priprema slajd pa nastavnik otvara prikaz. Četrnaest koraka specifičnih za stvarni pregled po širini ostaje u zasebnoj provjeri predaje. Rezultati se djelomično preklapaju s drugim provjerama oglednog rada i ne zbrajaju se s njima.
+
+### Predaja s povezanom tablicom
+
+U odvojenoj provjeri predaje s `COMPARE_SIGNED=steps` i `STUDENT_DIST=../Ductura_Studio_60/Student/dist` podudara se 116 od 141 para na mobitelu i 105 od 141 na računalu. Za još 18 koraka po širini nema usporedivog nastavničkog para. S istim prilogom provjera podataka u koraku 28-2 prikazuje isto upozorenje na obje širine. Privatna tablica iz aplikacije ulazi na radni stol samo kad je nastavnik sam odabere. U prototipu se pojavljuje automatski pa se razlikuju prikazi 51-3 do 51-5 na mobitelu i 51-1 do 51-5 na računalu. To objašnjava zašto ovdje ostaje 61 razlika u odnosu na 55 u mjerenju bez tog priloga.
+
 ## Što je dostupno
 
 U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Otvoreni alat određuje koja je dodatna radnja dostupna u tom izborniku. Glasovna bilješka nudi **Podijeljene snimke**, Dva mentora **Dogovor s drugim nastavnikom**, Vršnjački pregled **Upravljaj recenzijama zadatka**, Portfelj napretka **Otvori podijeljene osvrte**, a Živi izračuni i Podrijetlo grafikona **Podaci i dokazi**. Izbornik također nudi dodavanje odlomka na kartu, označavanje odlomka ili hipoteze, uvoz prve tablice te objašnjenje privatnosti samoprocjene, ovisno o otvorenom alatu. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.

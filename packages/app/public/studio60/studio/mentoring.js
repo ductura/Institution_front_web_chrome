@@ -123,15 +123,14 @@ function publicationHint(c,cmd,fields,message,existing){
     const height=Math.max(box.bottom,info.bottom)-Math.min(box.top,info.top);
     if(height<=scroller.clientHeight)hint.scrollIntoView({block:'nearest'});
   });
-  if(elements.some(el=>el.value))reveal();
+  // An existing explanation must describe the actual submission before the first keystroke.
+  if(existing||elements.some(el=>el.value))reveal();
   if(!line)return;
   return next=>{
     if(next===message)return;
-    const visible=hint.textContent===message;
     message=next;
     for(const el of [...elements,control])el.setAttribute('aria-description',message);
-    if(visible)line.textContent=message;
-    else hint.dataset.reserve=message;
+    line.textContent=message;
   };
 }
 const canSend=(feed,topic)=>feed?.available&&!feed.submitted&&!topic?.closed;

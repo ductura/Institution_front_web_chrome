@@ -11,13 +11,14 @@ const { chromium, expect } = createRequire(resolve("packages/app/package.json"))
 const reference = resolve(process.argv[2]);
 const origin = new URL(process.argv[3]).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(origin).hostname));
+const comparePractice = process.env.COMPARE_SIGNED === "practice";
 const comparePreviews = process.env.COMPARE_SIGNED === "previews";
 const compareSteps = process.env.COMPARE_SIGNED === "steps";
 const diagnostic = compareSteps || process.env.COMPARE_SIGNED === "same-input";
 const compareTables = process.env.COMPARE_SIGNED === "tables";
 const compare = compareTables || comparePreviews || diagnostic || process.env.COMPARE_SIGNED === "1";
 const prefix = "/aplikacija/studio60/";
-const out = resolve(process.env.REPORT_DIR || (comparePreviews ? "viz-out/teacher-previews" : compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
+const out = resolve(process.env.REPORT_DIR || (comparePractice ? "viz-out/teacher-practice" : comparePreviews ? "viz-out/teacher-previews" : compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
 mkdirSync(out, { recursive: true });
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const vectors = JSON.parse(readFileSync("src/client/migration-contract-vectors.generated.json","utf8"));
@@ -32,11 +33,13 @@ async function open(browser, sample, root = reference) {
   page.setDefaultTimeout(7500);
   page.on("pageerror", e => errors.push(e.message));
   await page.clock.setFixedTime(new Date("2026-12-13T10:15:00Z"));
-  // The two sample previews generate independent blind-review codes. Use
+  // The two sample pages generate independent blind-review codes. Use
   // repeatable, unique fixture IDs in the local sample pages only.
-  if (comparePreviews) await page.context().addInitScript(studioPath => {
+  if (comparePractice || comparePreviews) await page.context().addInitScript(studioPath => {
     if (location.pathname !== studioPath || window !== window.top) return;
     let counter = 0;
+    let seed = 127;
+    Math.random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
     crypto.randomUUID = () => {
       const id = ++counter;
       const prefix = Math.imul(id, 0x9e3779b1) >>> 0;
@@ -417,9 +420,65 @@ try {
     });
     return sha(await page.screenshot({path:resolve(out,name+".png"),caret:"hide",animations:"disabled"}));
   };
-  // Optional comparison with the editable original. These are different roles,
-  // so keep the seven checks out of the signed teacher parity totals.
-  if (compareTables) {
+  if (comparePractice) {
+    // Exercise the real entry point. The reference keeps its original data and code.
+    await live.locator("[data-sys=teacher]").click();
+    await live.getByRole("button",{name:"Ogledni rad s obje uloge"}).click();
+    const launch=app.getByRole("link",{name:/Otvori svih 60 radnji/});
+    await expect(launch).toHaveAttribute("href",prefix+"index.html?studio=home");
+    const [practice]=await Promise.all([app.context().waitForEvent("page"),launch.click()]);
+    practice.on("pageerror",e=>errors.push(e.message));
+    await expect(practice.locator(".d-role")).toHaveText("Nastavnik");
+    assert.deepEqual(await practice.evaluate(()=>[window.opener===null,document.referrer,D30.host.read().demo]),[true,"",true]);
+    const pages=[zip,practice];
+    // The sample uses the original field names on the reference side.
+    const aliases={"d-send-start":"d-send-from","mn-mm-first":"mn-mm-from","mn-mr-first":"mn-mr-from"};
+    const compareScreen=async (action,j)=>{
+      const label=action.n+"-"+j;
+      const [a,b]=await Promise.all(pages.map(async (page,i)=>{
+        await page.mouse.move(0,0);
+        await page.locator(".d-toast").waitFor({state:"hidden",timeout:7000});
+        const data=await page.locator(".d-content").evaluate(el=>[el.innerText,...[...el.querySelectorAll("input,textarea,select")].map(x=>[x.value,x.checked])]);
+        return {data,hash:await capture(page,page,label+(i?"-practice":"-zip"))};
+      }));
+      const record={...action,j,reference:a.hash,practice:b.hash,pixels:a.hash===b.hash,state:JSON.stringify(a.data)===JSON.stringify(b.data)};
+      if(!record.pixels||!record.state)console.log("Difference",label,record.pixels,record.state);
+      results.push(record);
+      writeFileSync(resolve(out,"practice.json"),JSON.stringify({results,errors},null,2));
+    };
+    for(const action of actions){
+      const n=action.n;
+      await Promise.all(pages.map(page=>go(page,n,action)));
+      await compareScreen(action,0);
+      // The sample already contains index entries, method sections and advice.
+      const setup={
+        9:"src-add",14:"cc-hint-add",20:"cc-ready-add",21:"cc-ask",25:"cc-pair-add",
+        37:"mn-parts",41:"mn-advice-new",42:"mn-new-proposal",45:"lit-cite-add",
+      }[n];
+      if(setup)await Promise.all(pages.map(page=>act(page,page,setup,actions)));
+      for(const [index,step] of scenarios[n].entries()){
+        // These commands exist only on a real review. Keep their signed checks separate.
+        if(n===3||n===24||n===30||["assessment-info","blind-notice","ev-attach"].includes(step))continue;
+        if(n===58&&(index===0||index===4)){
+          await Promise.all(pages.map(page=>page.locator("[data-sys=role]").click()));
+          for(const page of pages)await expect(page.locator(".d-role")).toHaveText(index?"Nastavnik":"Student");
+        }
+        const original=typeof step==="object"?Object.fromEntries(Object.entries(step).map(([k,v])=>[aliases[k]||k,v])):step;
+        await Promise.all([act(zip,zip,original,actions),act(practice,practice,step,actions)]);
+        await compareScreen(action,index+1);
+      }
+      console.log(n,action.id,results.length);
+    }
+    await practice.close();
+    await app.getByRole("button",{name:"Natrag u Studio"}).click();
+    await expect(live.getByRole("searchbox")).toBeVisible();
+    assert.deepEqual(errors,[]);
+    assert.equal(results.filter(x=>x.j===0).length,60);
+    assert.equal(results.length,205);
+    console.log("Practice",results.length,"matching",results.filter(x=>x.pixels&&x.state).length);
+    assert(results.every(x=>x.pixels&&x.state));
+  } else if (compareTables) {
+    // Keep the seven cross-role checks out of the signed teacher parity totals.
     assert(process.env.STUDENT_DIST,"Set STUDENT_DIST to the original Student/dist");
     const student=await open(browser,true,resolve(process.env.STUDENT_DIST));
     try {

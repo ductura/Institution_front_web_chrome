@@ -230,6 +230,8 @@ test("a submitted work confirms the private interpretation only after saving and
       detail: { available: true, submitted: true, topics: [], rounds: [] },
     }));
   });
+  await expect(field("publication-meaning-confirm")).toContainText("Slanje je zaključano.");
+  await expect(field("meaning")).not.toBeFocused();
   await field("meaning").fill("Nastavnikovo čitanje.");
   await click("meaning-confirm");
   await expect(page.locator("body")).toHaveAttribute("data-notes", /Nastavnikovo čitanje/);
