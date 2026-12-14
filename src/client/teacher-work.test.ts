@@ -26,6 +26,22 @@ describe("teacher work access", () => {
     ]);
   });
 
+  it("accepts the new closed profile without granting access through mentorship eligibility", async () => {
+    const read = (fields: Record<string, unknown>) => {
+      const fetchImpl = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
+        .mockResolvedValueOnce(reply(200, Object.assign({}, profile, fields)));
+      return readTeacherWorkAccess({ baseUrl, fetchImpl });
+    };
+    expect((await read({ mentorshipEligible: false, unit: null })).kind).toBe("ready");
+    expect((await read({ mentorshipEligible: true, unit: { slug: "demo-1", displayName: null } })).kind).toBe("ready");
+    expect((await read({ mentorshipEligible: true, roles: ["student"] })).kind).toBe("notTeacher");
+    for (const invalid of [
+      { mentorshipEligible: "true" }, { unit: { slug: "?", displayName: null } },
+      { unit: { slug: "demo", displayName: null, extra: true } }, { extra: true },
+    ]) expect((await read(invalid)).kind).toBe("unavailable");
+  });
+
   it.each([
     [200, { access: "denied", scope: "a".repeat(64) }, "notTeacher"],
     [401, { error: "unauthorized" }, "signedOut"],

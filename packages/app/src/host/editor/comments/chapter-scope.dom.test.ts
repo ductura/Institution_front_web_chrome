@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { PREFERENCES_KEY } from "@/components/editor/layout-prefs/preferences";
 import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
-import { chapterAt } from "./chapter-scope";
+import { chapterAt, chapterNameAt } from "./chapter-scope";
 import { CommentsPanel, type ChapterScope } from "./CommentsPanel";
 import { fakeCommentsPort } from "./fake-port";
 import type { Comment } from "./model";
@@ -115,6 +115,23 @@ describe("comments in this chapter (ED-97)", () => {
     expect(intro.title).toBe("1. Uvod");
     const method = chapterAt(doc, doc.content.size - 2)!;
     expect(method).toMatchObject({ title: "2. Metoda", from: intro.to, to: doc.content.size });
+    // STUD-4: the card head names the heading a place lies under, without the number; null before the first heading.
+    expect(chapterNameAt(doc, 2)).toBeNull();
+    expect(chapterNameAt(doc, 10)).toBe("Uvod");
+    expect(chapterNameAt(doc, doc.content.size - 2)).toBe("Metoda");
     editor.destroy();
+  });
+
+  it("puts the chapter after the kind in the card head, muted and without a dot (STUD-4)", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(CommentsPanel, { workId: "w", role: "student", port: fakeCommentsPort(), selection: () => null, docSize: () => 100, onJump: () => {}, chapterOf: () => "Uvod" }));
+    });
+    const head = host.querySelector("li[data-cid='c1'] [data-card-chapter]");
+    expect(head?.textContent).toBe("Uvod");
+    expect(head?.textContent).not.toMatch(/[·•]/);
+    expect(host.querySelectorAll("[data-card-chapter]").length).toBeGreaterThan(0);
   });
 });

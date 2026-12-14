@@ -19,6 +19,7 @@ import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json"
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
+import { replayMarkSchemas } from "./replay-marks";
 import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
@@ -272,6 +273,32 @@ function onlyNamed(names: ReadonlySet<string> | null, value: unknown): boolean {
   return names === null || typeof value !== "object" || value === null || Object.keys(value).every((key) => names.has(key));
 }
 
+// Institution_server 5e51ed5, server/contracts/routes/{profile,evidence}.ts.
+// The v4 server adds optional profile fields and replay maps. Remove this supplement when
+// the generated extract catches up. Keep the profile and its unit closed.
+function currentResponseSchema(id: string, schema: Schema): Schema {
+  if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
+  if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
+  if (id !== "profile.me.get") return schema;
+  return {
+    ...schema,
+    properties: {
+      mentorshipEligible: { type: "boolean" },
+      unit: { anyOf: [
+        { type: "null" },
+        {
+          type: "object", additionalProperties: false, required: ["slug", "displayName"],
+          properties: {
+            slug: { type: "string", minLength: 1, maxLength: 120, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            displayName: { anyOf: [{ type: "string" }, { type: "null" }] },
+          },
+        },
+      ] },
+      ...schema.properties,
+    },
+  };
+}
+
 /**
  * True when a success answer is exactly what the contract declares for its
  * status. bodyBytes is the size of the body as received: the generated client
@@ -284,7 +311,8 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
   // A declared non-JSON body (the JPEG proof image, WEB-2133B) is bytes the client does not read.
   const bytes = Object.keys(spec.content ?? {}).some((type) => type !== "application/json");
   if (schema === undefined) return body === undefined && (bytes || bodyBytes === 0);
-  return body !== undefined && matchesSchema(schema, body);
+  const expected = status === 200 ? currentResponseSchema(id, schema) : schema;
+  return body !== undefined && matchesSchema(expected, body);
 }
 
 /**

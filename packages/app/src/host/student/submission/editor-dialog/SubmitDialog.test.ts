@@ -79,25 +79,19 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing; pl
 const dialog = () => document.querySelector("dialog")!;
 const title = () => dialog().querySelector("h2")?.textContent;
 const button = (text: string) => [...dialog().querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
-const current = () => dialog().querySelector('[aria-current="step"]')?.textContent;
 const click = async (el: HTMLElement | undefined | null) => { await act(async () => { el?.click(); }); await settle(); };
 
 describe("the editor's submission dialog (ED-PREDAJA)", () => {
-  it("moves Provjera → Izjava → Natrag, with the step strip, the announcement and the focus", async () => {
+  it("is one wide dialog: the info box, the checks and the declaration stand together, with no step strip", async () => {
     await show(server(CONFIRMED));
     expect(dialog().getAttribute("aria-modal")).toBe("true");
-    expect(title()).toBe(t.checkTitle);
-    expect([...dialog().querySelectorAll("ol li")].map((li) => li.textContent)).toEqual(["1 Provjera", "2 Izjava", "3 Potvrda"]);
-    expect(current()).toBe("1 Provjera");
+    expect(title()).toBe(st.submit);
+    expect(dialog().querySelector('[aria-current="step"]')).toBeNull();
+    expect(dialog().textContent).toContain("Izmišljeni rad");
     expect(dialog().textContent).toContain(t.nothingBlocks);
-    await click(button(t.next));
-    expect(title()).toBe(t.declarationTitle);
-    expect(current()).toBe("2 Izjava");
-    expect(dialog().querySelector('[aria-live="polite"]')?.textContent).toBe("Korak 2 od 3: Izjava");
-    expect(document.activeElement?.textContent).toBe(t.tools);
-    await click(button(t.back));
-    expect(title()).toBe(t.checkTitle);
-    expect(current()).toBe("1 Provjera");
+    expect(dialog().textContent).toContain(t.authorship);
+    expect(button(t.confirmSubmit)).toBeDefined();
+    expect(button(t.next)).toBeUndefined();
   });
 
   it("Odustani and Escape close the dialog", async () => {
@@ -108,22 +102,22 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(view.onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("Dalje holds while a check blocks the submission: no connection, a deadline that takes no submission", async () => {
+  it("Potvrdi predaju holds while a check blocks the submission: no connection, a deadline that takes no submission", async () => {
     net.online = false;
     await show(server(CONFIRMED));
     expect(dialog().textContent).toContain(t.blocked);
     expect(dialog().textContent).toContain(st.offline);
-    expect(button(t.next)?.getAttribute("aria-disabled")).toBe("true");
-    await click(button(t.next));
-    expect(title()).toBe(t.checkTitle);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.submit);
     act(() => root?.unmount());
     root = null;
 
     net.online = true;
     await show(server(CONFIRMED), { timing: { kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" } });
-    expect(button(t.next)?.getAttribute("aria-disabled")).toBe("true");
-    await click(button(t.next));
-    expect(title()).toBe(t.checkTitle);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
   });
 
@@ -132,16 +126,15 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(dialog().textContent).toContain(t.nothingBlocks);
     expect(dialog().textContent).toContain(t.warningsDontBlock);
     expect(dialog().textContent).toContain("Izmišljeno mjesto za provjeru.");
-    expect(button(t.next)?.hasAttribute("aria-disabled")).toBe(false);
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("Predaj rad holds while the declaration is not confirmed, and nothing is sent", async () => {
     await show(server({ ...DRAFT, draft: null }));
-    await click(button(t.next));
-    const submit = button(st.submit);
+    const submit = button(t.confirmSubmit);
     expect(submit?.getAttribute("aria-disabled")).toBe("true");
     await click(submit);
-    expect(title()).toBe(t.declarationTitle);
+    expect(title()).toBe(st.submit);
     expect(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)?.disabled).toBe(true);
     expect(dialog().textContent).toContain(dt.fillFirst);
     expect(submitWork).not.toHaveBeenCalled();
@@ -151,17 +144,15 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     submitWork.mockResolvedValue({ kind: "nepoznato" });
     const s = server({ ...CONFIRMED, state: "confirmed", currentRevision: 3 });
     await show(s);
-    await click(button(t.next));
-    expect(button(st.submit)?.getAttribute("aria-disabled")).toBe("true");
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
     const box = document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)!;
     expect(box.checked).toBe(false);
     await click(box);
     expect(s.puts).toEqual([expect.objectContaining({ confirm: true })]);
     expect(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)?.checked).toBe(true);
-    expect(button(st.submit)?.hasAttribute("aria-disabled")).toBe(false);
-    await click(button(st.submit));
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.confirmSubmit));
     expect(title()).toBe(st.dialogTitle);
-    expect(current()).toBe("3 Potvrda");
     expect(document.activeElement?.textContent).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
     await click(button(st.submit));
@@ -175,14 +166,13 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("a declaration the server already holds goes straight through; Natrag on Potvrda sends nothing", async () => {
     submitWork.mockResolvedValue({ kind: "nepoznato" });
     await show(server(CONFIRMED));
-    await click(button(t.next));
     expect(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)?.checked).toBe(true);
-    await click(button(st.submit));
+    await click(button(t.confirmSubmit));
     expect(title()).toBe(st.dialogTitle);
     await click(button(t.back));
-    expect(title()).toBe(t.declarationTitle);
+    expect(title()).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
-    await click(button(st.submit));
+    await click(button(t.confirmSubmit));
     await click(button(st.submit));
     expect(submitWork).toHaveBeenCalledTimes(1);
   });

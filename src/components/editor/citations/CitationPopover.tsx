@@ -8,6 +8,7 @@ import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { citationRange, insertCitation, validCitationPage, validCitationVia } from "./citation-document";
 import { citedBefore, citedThisSession, recentSources, rememberCited } from "./citation-recent";
 import { citationMessagesHr as t } from "./messages.hr";
+import styles from "./CitationForm.module.css";
 
 export type CitationSource = { id: string; label: string; description?: string };
 type Range = NonNullable<ReturnType<typeof citationRange>>;
@@ -45,7 +46,7 @@ export function CitationPopover({ editor, sources, pending, error, onNewSource }
   </>;
 }
 
-function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onNewSource, viaSupported }: {
+export function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onNewSource, viaSupported }: {
   sources: readonly CitationSource[]; recent: readonly CitationSource[]; pending?: boolean; error?: string;
   onCancel: () => void; onInsert: (source: CitationSource, page: string, via: string) => boolean; onNewSource?: () => void;
   /** Whether the work's schema keeps `via` (v3 on); without it the field is not offered. */
@@ -78,8 +79,6 @@ function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onN
           onChange={(event) => setVia(event.currentTarget.value)} />
         {via.trim() !== "" && <p>{t.viaNote}</p>}
       </>}
-      <Button tone="quiet" onClick={() => setChosen(null)}>{t.chooseAgain}</Button>
-      <Button type="submit" disabled={Boolean(pageError) || Boolean(viaError) || failed}>{t.insert}</Button>
     </> : <>
       {!pending && !error && recent.length > 0 && <section aria-label={t.recent}>
         <h3>{t.recent}</h3>
@@ -96,6 +95,11 @@ function CitationForm({ sources, recent, pending, error, onCancel, onInsert, onN
       <Button tone="quiet" onClick={() => { onCancel(); requestPanel("sources"); }}>{t.openLiterature}</Button>
     </>}
     {failed && <p role="alert">{t.selectionChanged}</p>}
-    <Button tone="quiet" onClick={onCancel}>{t.cancel}</Button>
+    {/* STUD-6 (package `citation()`): the footer row: "Odustani" and, once a source is chosen, "Umetni". */}
+    <div className={styles.footer}>
+      {selected && <Button tone="quiet" onClick={() => setChosen(null)}>{t.chooseAgain}</Button>}
+      <Button tone="secondary" onClick={onCancel}>{t.cancel}</Button>
+      {selected && <Button type="submit" disabled={Boolean(pageError) || Boolean(viaError) || failed}>{t.insertShort}</Button>}
+    </div>
   </form>;
 }

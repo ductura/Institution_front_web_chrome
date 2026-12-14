@@ -23,6 +23,8 @@
 .body { margin: 0; white-space: pre-wrap; }
 .reply { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule-2); font-size: 13px; white-space: pre-wrap; }
 .also { margin-top: 8px; }
+/* STUD-4: the card menu button and the "Doradi" action exist for the Mentor tab only (right/right-panel.css shows them). */
+.dots, .rework { display: none; }
 .sub { font-size: 11.5px; color: var(--ink-3); margin: 8px 0 3px; }
 .actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .muted { color: var(--ink-3); font-size: 12px; margin: 0 0 8px; }

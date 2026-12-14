@@ -18,6 +18,7 @@ import { mentionCommands } from "./mention-commands";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
+import { CiteDialog } from "./CiteDialog";
 import { NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
 import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
 import { addSourceAt,mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
@@ -129,6 +130,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     <ImportTextHost workId={documentId} />
     <HolesBanner />
     {assignmentId ? <ProofMarksHost assignmentId={assignmentId} /> : null}
+    <CiteDialog editor={editor} sources={items} recent={recent} writable={writable}
+      onInserted={(sourceId) => { setRecent(rememberRecent(deviceStore(), documentId, sourceId)); setProblem(null); }}
+      onNewSource={() => setQuick({ author: "" })} />
     <TriggerPopover editor={editor} sources={items} actions={actions} />
     {/* ED-CIJELI: no "Navod" button and no counter inside the sheet (the prototype has none there): Navod is in Umetni and
         "@", the count and "Pokaži" are in the Literatura card (LiteratureList). Only a failed write is said here. */}

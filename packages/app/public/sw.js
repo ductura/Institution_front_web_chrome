@@ -36,10 +36,10 @@ const PRECACHE = Object.freeze([
  */
 const APP_SHELL = BASE;
 /**
- * Paths under the base with a page that is not the host's: the Word add-in's own app, and the build's files. (The
+ * Paths under the base with a page that is not the host's: the Word add-in, the isolated student exercise, and the build's files. (The
  * app's route handlers have no page; a navigation there opens the host, which shows that no such page exists.)
  */
-const NOT_HOST = Object.freeze([BASE + "/dodatak-word", BASE + "/_next"]);
+const NOT_HOST = Object.freeze([BASE + "/dodatak-word", BASE + "/ogledni-rad", BASE + "/_next"]);
 /** Stored with the kept app shell: when it was fetched (ms). */
 const KEPT_AT = "ductura-ljuska-spremljena";
 /** A page opened online fetches the app shell again once the kept one is older than this, so a deploy reaches it. */
