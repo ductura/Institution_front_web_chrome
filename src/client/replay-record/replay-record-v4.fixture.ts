@@ -7,6 +7,7 @@ import { EvidenceRecorder, changeOf } from "../../../packages/editor-core/src/ed
 import { canonicalToTiptapV4 } from "../../../packages/editor-core/src/editor/interop-v4";
 import { createEditorExtensionsV4 } from "../../../packages/editor-core/src/editor/schema";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
+import type { EvidenceSource } from "@/domain/forensics/evidence-segment-v2";
 
 /**
  * Synthetic replay records of a work of document v4: invented ids and filler
@@ -23,11 +24,12 @@ export const V4_START_JCS = REVISION_ZERO_V4_JCS;
 
 /** One event: the transaction made from the document as it stands. */
 export type V4Edit = (state: EditorState) => Transaction;
+export type V4RecordedEdit = V4Edit | { source: EvidenceSource; edit: V4Edit };
 
 const BASE = Date.parse("2026-12-09T10:00:00.000Z");
 
 /** A record of one segment per entry of `plans`: events a second apart, segments a minute apart. */
-export async function buildRecordV4(plans: V4Edit[][]) {
+export async function buildRecordV4(plans: V4RecordedEdit[][], options: { documentId?: string } = {}) {
   let state = EditorState.create({ schema: v4Schema, doc: v4Start });
   const segments: string[] = [];
   const hashes: string[] = [];
@@ -37,15 +39,16 @@ export async function buildRecordV4(plans: V4Edit[][]) {
   for (const [index, events] of plans.entries()) {
     // Each segment from its own recorder, so its events are exactly these.
     const recorder = new EvidenceRecorder(undefined, 4);
-    for (const edit of events) {
+    for (const event of events) {
+      const { edit, source } = typeof event === "function" ? { edit: event, source: "editor" as const } : event;
       const tr = edit(state);
       state = state.apply(tr);
-      recorder.record(changeOf([tr], "editor", at));
+      recorder.record(changeOf([tr], source, at));
       at += 1_000;
       recorder.close();
     }
     const built = await recorder.takeSegment({
-      documentId: V4_DOCUMENT_ID,
+      documentId: options.documentId ?? V4_DOCUMENT_ID,
       sessionId: "sesija-izmisljena-v4",
       segmentId: `segment-v4-${index + 1}`,
       evidenceProfileId: "standard-v1",

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
 import { n09Messages as m } from "./messages.hr";
-import { advance, bigPastes, bigPiece, cutAt, DELETE_MARK_CHARS, historiesOf, markPercent, marksOf, packMarks, playFrom, railMarksOf, excerptOf, REPLACE_MARK_CHARS, sessionPieces, sessionShare } from "./video";
+import { advance, bigPastes, bigPiece, cutAt, DELETE_MARK_CHARS, hasRailKind, historiesOf, markPercent, marksOf, packMarks, playFrom, railMarksOf, excerptOf, REPLACE_MARK_CHARS, sessionPieces, sessionShare } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null, removed: string, inserted: string): ParagraphHistoryEntry =>
@@ -255,6 +255,23 @@ describe("railMarksOf: the three kinds of mark on the rail", () => {
     expect(excerptOf(histories, 3)).toEqual({ removed: "star", inserted: "novo" });
     expect(excerptOf(histories, 1, 3)).toEqual({ removed: "", inserted: "kra…" });
     expect(excerptOf(histories, 99)).toEqual({ removed: "", inserted: "" });
+  });
+
+  it("marks every annotated step, keeps overlap, and does not attribute the neighbouring ordinary edit", () => {
+    const suggestion = { beforeRevision: 7, authorRole: "teacher" as const };
+    const restore = { revision: 8, restoredFromRevision: 3 };
+    const marked = new Map([["a", [
+      change(1, "editor", "", "x", "", "x"),
+      { ...change(2, "editor", "x", "xy", "", "y"), suggestion },
+      { ...change(3, "editor", "xy", "xy", "", ""), suggestion, restore },
+      change(4, "editor", "xy", "xyz", "", "z"),
+    ]]]);
+    const marks = railMarksOf(marked, [{ index: 5, source: "unattributed", restore }]);
+    expect(marks.map((mark) => mark.index)).toEqual([2, 3, 5]);
+    expect(marks[1]).toMatchObject({ restore, suggestion });
+    expect(marks.filter((mark) => hasRailKind(mark, "restore")).map((mark) => mark.index)).toEqual([3, 5]);
+    expect(marks.filter((mark) => hasRailKind(mark, "suggestion")).map((mark) => mark.index)).toEqual([2, 3]);
+    expect(marksOf(marked)).toEqual([]);
   });
 });
 

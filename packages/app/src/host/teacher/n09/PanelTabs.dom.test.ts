@@ -88,7 +88,7 @@ describe("the panel tabs", () => {
 
   it("jumps to a change when its entry is clicked", () => {
     const { onJump } = mount();
-    act(() => document.querySelector<HTMLButtonElement>('button[aria-label^="' + pm.kindType + '"]')!.click());
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-description^="' + pm.kindType + '"]')!.click());
     expect(onJump).toHaveBeenCalledWith(1);
   });
 

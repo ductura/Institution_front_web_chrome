@@ -69,7 +69,7 @@ export function Deck(p: DeckProps) {
           {p.settings && <span className={deck.settings}>{p.settings}</span>}
           <span className={deck.divider} aria-hidden="true" />
           <label className={deck.switch}>
-            <input type="checkbox" role="switch" checked={p.pauseAtMarks} onChange={(e) => p.onPauseAtMarks(e.currentTarget.checked)} />
+            <input type="checkbox" role="switch" aria-label={m.pauseAtMarks} checked={p.pauseAtMarks} onChange={(e) => p.onPauseAtMarks(e.currentTarget.checked)} />
             <span className={deck.track} aria-hidden="true" />
             <span>{m.pauseAtMarks}</span>
           </label>

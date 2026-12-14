@@ -84,9 +84,10 @@ export const sourceLabel = (source: EvidenceSourceV2): string => t.sources[sourc
 
 /** The server names the action, not the person or any quoted text. */
 export function annotationLabel({ restore, suggestion }: ReplayAnnotation = {}): string | null {
-  if (restore) return fill("Vraćena verzija {from} kao verzija {to}", { from: restore.restoredFromRevision, to: restore.revision });
-  if (suggestion) return "Prihvaćen prijedlog nastavnika";
-  return null;
+  const labels = [];
+  if (restore) labels.push(fill("Vraćena verzija {from} kao verzija {to}", { from: restore.restoredFromRevision, to: restore.revision }));
+  if (suggestion) labels.push("Prihvaćen prijedlog nastavnika");
+  return labels.length === 0 ? null : labels.join("; ");
 }
 
 export function changeSourceLabel(change: ReplayAnnotation & { source: EvidenceSourceV2 }): string {

@@ -6,7 +6,6 @@ import "@ductura/ui/editor-fonts.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import { fetchProcessSummary } from "@/client/process-summary";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
@@ -16,6 +15,7 @@ import { LookDialog } from "./Look";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
+import palettes from "./Palette.module.css";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
@@ -28,6 +28,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { replayStart } from "./start";
 import type { ReplayTarget } from "./entry";
 import { useReplayEntry } from "./useReplayEntry";
+import { usePasteThreshold } from "./usePasteThreshold";
 import { n09Messages as m } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
 
@@ -40,7 +41,7 @@ import { Help } from "./Help";
 import { Search } from "./SearchDialog";
 import { buildSearchIndex } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
-import { originsAt } from "./sheet";
+import { originsAt, originsBefore } from "./sheet";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
 import { Rail } from "./Rail";
@@ -124,7 +125,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const [repeatEnd, setRepeatEnd] = useState<number | null>(null);
   const finalNodes = useMemo(() => replayBlocks(player.documentAt(player.total)) ?? [], [player]);
   const nodes = useMemo(() => replayBlocks(player.documentAt(n)), [player, n]);
-  const priorNodes = useMemo(() => (n > 0 ? replayBlocks(player.documentAt(n - 1)) : null), [player, n]);
+  const priorNodes = useMemo(() => (n > 0 ? replayBlocks(player.documentBefore(n)) : null), [player, n]);
   const change = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" && e.change.index === n ? [e.change] : []))[0] ?? null, [player, n]);
   const gaps = useMemo(() => player.entries.flatMap((e) => (e.entry === "gap" ? [e] : [])), [player]);
   const deleted = useMemo(() => deletedParagraphs(
@@ -159,8 +160,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // Pause and jump on the same marks the reader sees (including replacements).
   const markList = useMemo(() => {
     const visible = new Set(steps);
-    return railMarksOf(histories).map((mark) => mark.index).filter((index) => visible.has(index));
-  }, [histories, steps]);
+    return railMarksOf(histories, allChanges).map((mark) => mark.index).filter((index) => visible.has(index));
+  }, [histories, allChanges, steps]);
   const markAt = useMemo(() => new Set(markList), [markList]);
   const laneWords = useMemo(() => new Map(spans.map((s) => [s.number, sessionPieces(histories, gaps, s.first, s.last)] as const)), [spans, histories, gaps]);
   // Daniel 10. 12.: a large paste is set apart in the sessions' words; only its size, no word on it. "Large" is the
@@ -262,12 +263,12 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
   };
-  // "Prije" and "Ponovi" show the revision before change n, so its provenance is read at n - 1 against that revision;
-  // read from the document after n, a paste at a paragraph's start would mark the older typed text as pasted.
+  // "Prije" and "Ponovi" follow only the changes before this one; a resume checkpoint cannot inherit earlier paste marks.
   const peeking = peekAt === n && priorNodes !== null;
   const origins = useMemo(() => {
-    const [shown, at] = peeking ? [priorNodes, n - 1] : [nodes, n];
-    return new Map((shown ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], at, nodeText(node))] as const));
+    const shown = peeking ? priorNodes : nodes;
+    return new Map((shown ?? []).map((node) => [node.id,
+      (peeking ? originsBefore : originsAt)(histories.get(node.id) ?? [], n, nodeText(node))] as const));
   }, [peeking, priorNodes, nodes, histories, n]);
 
   const next = followingStep(steps, n);
@@ -316,11 +317,12 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const legendRef = useRef<HTMLButtonElement>(null);
   const [popEl, setPopEl] = useState<HTMLDivElement | null>(null);
   // How the window is shown (REP-5): frame and text size are kept in this browser; the sheet's paper is the shared sheet theme.
-  const { frame, zoom, setFrame, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
+  const { frame, zoom, palette, setFrame, setZoom, setPalette, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [lookOpen, setLookOpen] = useState(false);
   const [paragraphId, setParagraphId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerButton = useRef<HTMLButtonElement>(null);
+  const drawerFrom = useRef<HTMLButtonElement | null>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (drawerOpen) drawerClose.current?.focus(); }, [drawerOpen]);
   // The drawer becomes a persistent side panel above the mobile breakpoint.
@@ -341,7 +343,9 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   }, [drawerOpen]);
   const closeDrawer = () => {
     setDrawerOpen(false);
-    drawerButton.current?.focus();
+    const from = drawerFrom.current;
+    drawerFrom.current = null;
+    (from?.isConnected ? from : drawerButton.current)?.focus();
   };
   const lookFrom = useRef<HTMLElement | null>(null);
   const paragraphFrom = useRef<HTMLElement | null>(null);
@@ -384,7 +388,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
   // Stable across steps (it depends on the player only), so the panel's cache of numbers is not cleared on every step.
   const ordinalAt = useCallback(
-    (index: number, id: string) => ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentAt(index - 1)), id),
+    (index: number, id: string) => ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentBefore(index)), id),
     [player],
   );
 
@@ -615,9 +619,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const scopeChip = onlySpan ? m.markerLabel(onlySpan.number) : scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
   const previousMark = precedingStep(markList, n);
   const nextMark = followingStep(markList, n);
-  // A resumed record starts from a different checked state. Its predecessor
-  // is not the previous version of this edit.
-  const canPeek = !held && priorNodes !== null && !here.some((gap) => gap.gap === "resumed");
+  // documentBefore is the verified starting state of this step, including a resume checkpoint.
+  const canPeek = !held && priorNodes !== null;
   const showBefore = (on: boolean) => {
     setPlaying(false);
     setPeekAt(on && canPeek ? n : null);
@@ -732,7 +735,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         </div>
   );
   return (
-    <div className={`${replayStyles.player} ${styles.video}`} onKeyDown={onKeyDown}>
+    <div className={`${replayStyles.player} ${styles.video} ${palettes.palette}`} data-palette={palette} data-frame={frame} onKeyDown={onKeyDown}>
       {dialog === "search" && <Search index={searchIndex} ordinalOf={(id) => ordinalIn(finalNodes, id)} onJump={jumpFromSearch} onClose={() => setDialog(null)} />}
       {dialog === "help" && <Help onClose={() => setDialog(null)} />}
       <div className={styles.head}>
@@ -763,8 +766,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           {m.popOpen}
         </button>
       </section>
-      <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window=""
-        data-text-only={textOnly ? "on" : undefined} data-frame={frame}
+      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window=""
+        data-text-only={textOnly ? "on" : undefined} data-frame={frame} data-palette={palette}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
           // While a dialog is open its keys are its own: Home, End and the arrows scroll it and never move the replay behind it.
@@ -788,7 +791,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       <div className={`${panelStyles.main} ${display.main}`}>
       <div className={display.stageWrap}>
       <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
-          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(peeking ? n - 1 : n))} origins={origins}
+          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? player.documentBefore(n) : player.documentAt(n))} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
@@ -804,7 +807,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       )}
       </div>
       <MobileRow buttonRef={drawerButton} annotation={annotation} kind={rowKind} ordinal={shownOrdinal} before={rowBefore}
-        peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={() => setDrawerOpen(true)} />
+        peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
       <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
         <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
@@ -841,7 +844,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
         onRestart={restart} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
-        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} percent={percent}
+        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
           session={hereSession?.number ?? null} onSeek={seek} />}
         foot={(
         <div className={styles.legend}>
@@ -896,7 +899,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           popEl,
         )}
         {lookOpen && popEl !== null && createPortal(
-          <LookDialog frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
+          <LookDialog palette={palette} onPalette={setPalette} frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
           popEl,
         )}
         {paragraphId !== null && popEl !== null && createPortal(
@@ -1010,23 +1013,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
   const { outcome, retry, current } = useReplay(documentId, session);
   const entry = useReplayEntry(workHref, "teacher");
-  // The threshold of a large paste is the faculty's, read from the process summary (the same read N-10 makes; the server
-  // logs it). The replay never waits for it: until it lands, and when it does not, no paste is set apart.
-  const [above, setAbove] = useState<{ id: string; value: number } | null>(null);
-  const replayRead = outcome.kind === "ok";
-  // One read for each work opened: the server logs every read as the teacher's look (PRODUCT §5 rule 17), so reading the
-  // replay again ("Pokušaj ponovno") does not read the summary again. A read that failed may be made once more. An
-  // answer that lands after another work was opened is dropped: `current` speaks only of the session, not of the work.
-  const summaryFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!replayRead || summaryFor.current === documentId) return;
-    summaryFor.current = documentId;
-    void fetchProcessSummary(documentId, current).then((read) => {
-      if (summaryFor.current !== documentId) return;
-      if (read.kind !== "ok") summaryFor.current = null;
-      else if (current()) setAbove({ id: documentId, value: read.summary.pastes.listedAboveCharacters });
-    });
-  }, [documentId, replayRead, current]);
+  const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);
   let body: ReactNode;
@@ -1038,7 +1025,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       : (
         <>
           <N09Player key={JSON.stringify([documentId, entry.target])} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
-            pasteAbove={above !== null && above.id === documentId ? above.value : null} />
+            pasteAbove={pasteAbove} />
           <p className="meta">{m.foot}</p>
         </>
       );

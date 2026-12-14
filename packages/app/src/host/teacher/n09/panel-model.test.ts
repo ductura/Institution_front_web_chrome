@@ -38,6 +38,19 @@ describe("groupChanges", () => {
     expect(groups[2]!.annotation).toContain("prijedlog nastavnika");
   });
 
+  it("keeps overlapping annotations together and leaves adjacent ordinary changes separate", () => {
+    const groups = groupChanges([
+      change(1),
+      { ...change(2), restore: { revision: 8, restoredFromRevision: 3 }, suggestion: { beforeRevision: 7, authorRole: "teacher" } },
+      change(3),
+    ], texts, []);
+    expect(groups.map((g) => [g.first, g.last])).toEqual([[1, 1], [2, 2], [3, 3]]);
+    expect(groups[1]!.annotation).toContain("Vraćena verzija 3 kao verzija 8");
+    expect(groups[1]!.annotation).toContain("Prihvaćen prijedlog nastavnika");
+    expect(groups[0]!.annotation).toBeUndefined();
+    expect(groups[2]!.annotation).toBeUndefined();
+  });
+
   it("merges neighbouring typing and deletions but keeps pastes alone", () => {
     const g = groupChanges(changes, texts, []);
     expect(g.map((x) => [x.first, x.last, x.kind])).toEqual([[1, 2, "type"], [3, 3, "type"], [4, 4, "paste"], [5, 5, "type"], [6, 7, "delete"]]);

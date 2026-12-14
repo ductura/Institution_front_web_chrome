@@ -23,12 +23,12 @@ export function MobileRow({ buttonRef, annotation, kind, ordinal, before, peek, 
   kind: ChangeKind | null; ordinal: number | null;
   /** What the change took out, or what it put in when it took nothing out. */
   peek?: boolean; onPeek?: () => void;
-  before: string; onOpen: () => void;
+  before: string; onOpen: (from: HTMLButtonElement) => void;
 }) {
   const note = kind === null ? d.rowStartNote : shorten(before, 36);
   return (
     <section className={styles.mobileRow} aria-label={d.rowLabel} data-rp-mobile-row="">
-      <button ref={buttonRef} type="button" className={styles.mobileChange} onClick={onOpen}>
+      <button ref={buttonRef} type="button" className={styles.mobileChange} onClick={(event) => onOpen(event.currentTarget)}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
           <path d={kind === null ? START_ICON : ICON[kind]} />
         </svg>
@@ -43,7 +43,7 @@ export function MobileRow({ buttonRef, annotation, kind, ordinal, before, peek, 
           <PanelIcon name="compare" />
         </button>
       )}
-      <button type="button" className={styles.mobileAction} aria-label={d.drawerOpen} title={d.drawerOpen} onClick={onOpen}>
+      <button type="button" className={styles.mobileAction} aria-label={d.drawerOpen} title={d.drawerOpen} onClick={(event) => onOpen(event.currentTarget)}>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
           <path d="M4 5h1M4 12h1M4 19h1M10 5h10M10 12h10M10 19h10" />
         </svg>
