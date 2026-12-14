@@ -41,3 +41,48 @@ it.each(["student", "teacher"] as const)("keeps the %s replay slider, session nu
     act(() => root.unmount());
   }
 });
+
+it.each(["student", "teacher"] as const)("restores the %s replay choice and steps through sessions on the same day", (role) => {
+  const sessions = [8, 10, 12].map(hour => ({
+    from: new Date(Date.UTC(2026, 10, 1, hour)).toISOString(),
+    to: new Date(Date.UTC(2026, 10, 1, hour, 15)).toISOString(),
+  }));
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const original = location.href;
+  try {
+    history.replaceState(null, "", "?sesija=" + encodeURIComponent(sessions[1]!.from) + "#odabrana-sesija");
+    const render = (items: typeof sessions) => act(() => root.render(createElement(SubmittedOverview, {
+      revision: 3, submittedAt: "2026-11-02T11:00:00.000Z", sessions: items, role, replayHref: "/reprodukcija", children: null,
+    })));
+    render([]);
+    render(sessions);
+    const select = host.querySelector("select")!;
+    expect(document.activeElement).toBe(select);
+    expect(select.selectedIndex).toBe(1);
+    expect(select.options[1]!.text).toContain("11:00");
+    const prev = host.querySelector<HTMLButtonElement>('[aria-label="Prethodna sesija"]')!;
+    const next = host.querySelector<HTMLButtonElement>('[aria-label="Sljedeća sesija"]')!;
+    const check = (index: number) => {
+      expect(select.selectedIndex).toBe(index);
+      expect(prev.disabled).toBe(index === 0);
+      expect(next.disabled).toBe(index === 2);
+      expect(host.querySelector('[aria-pressed="true"]')?.getAttribute("aria-label")).toBe("Sesija " + (index + 1) + " od 3");
+      const query = host.querySelector<HTMLAnchorElement>('a[href*="sesija="]')!.search;
+      expect(new URLSearchParams(query).get("sesija")).toBe(sessions[index]!.from);
+    };
+    check(1);
+    act(() => prev.click());
+    check(0);
+    act(() => next.click());
+    act(() => next.click());
+    check(2);
+    render(sessions.slice(0, 1));
+    expect(host.querySelector('[aria-label="Prethodna sesija"]')).toBeNull();
+    expect(select.value).toBe(sessions[0]!.from);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    history.replaceState(null, "", original);
+  }
+});
