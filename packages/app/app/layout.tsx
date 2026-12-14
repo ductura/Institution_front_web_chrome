@@ -3,7 +3,7 @@ import "@ductura/ui/tokens.css";
 import "@ductura/ui/reading-font.css";
 
 import { AppearanceProvider } from "../src/host/settings/display/Appearance";
-import "../src/host/settings/display/appearance.css";
+import "../src/host/settings/display/appearance-settings.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
