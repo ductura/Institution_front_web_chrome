@@ -264,7 +264,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
-        placed={placed} selection={draft}
+        reviewDocument={stopped || comments.outcome?.stale || revision === null ? null : view.document} placed={placed} selection={draft}
         onStudioComment={(id, quote, body, startHint) => {
           if (stopped || !current() || !view.document || comments.outcome?.kind !== "ok") return false;
           // Recheck the passage against the verified work. Never retarget an open draft

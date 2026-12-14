@@ -1,5 +1,7 @@
 "use client";
 
+import type { LiveTextDocument } from "@/components/teacher/comment-place";
+import { ReviewTextProvider } from "../comments/CommentChange";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn } from "../n09/entry";
 import { defenceRound } from "../../defence";
@@ -30,6 +32,7 @@ import s from "./studio.module.css";
 
 export type StudioSlots = {
   comments?: ReactNode; connection?: ReactNode; changes?: ReactNode;
+  reviewDocument?: LiveTextDocument | null;
   readable?: boolean; emptyDraft?: boolean; versions?: readonly N11Version[];
   studioEdition?: number | "live" | null;
   sources?: readonly StudioSource[];
@@ -50,7 +53,7 @@ const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" }
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
 export default function StudioFrame({ documentId, prepareRevision, facts, context, outline, summary, workHref, backHref, details, banners,
-  aside, below, status, timeline, children, comments, changes, connection, readable, emptyDraft, versions = [], sources, studioEdition = "live", shownSubmission, placed = [], selection, onStudioComment }: Props) {
+  aside, below, status, timeline, children, reviewDocument, comments, changes, connection, readable, emptyDraft, versions = [], sources, studioEdition = "live", shownSubmission, placed = [], selection, onStudioComment }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
@@ -188,6 +191,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
   const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
   return (
+    <ReviewTextProvider documentId={documentId} doc={reviewDocument} edition={studioEdition}>
     <div ref={root} className={s.frame} data-focus={reading} data-preview={preview} data-host={host} data-collapsed={collapsed} data-drawer={drawer}>
       <header className={s.header}>
         <div className={s.identity}>
@@ -299,5 +303,6 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
         version={receipt?.version} onClose={close} onTool={reveal} />}
     </div>
+    </ReviewTextProvider>
   );
 }

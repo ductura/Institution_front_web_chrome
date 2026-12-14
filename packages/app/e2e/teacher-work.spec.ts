@@ -940,3 +940,54 @@ test.describe("Touch navigation", () => {
     expect(seen).not.toContain("/api/v1/comments/create");
   });
 });
+
+test("mobile revision plan compares the original paragraph and keeps the reply out of student instructions", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await fakeServer(page);
+  const old = JSON.parse(snapshot);
+  const quote = "Izmišljeni odlomak o školskim vrtovima.";
+  old.nodes[0].children[0].text = quote;
+  const threadId = "00000000-0000-4000-8000-000000000001";
+  const common = { threadId, revision: 1, state: "answered", createdWindow: "2026-11-20T12:00:00.000Z", deletedWindow: null };
+  const reply = "Dodala sam vrstu vrta.";
+  const anchor = { nodeId: old.nodes[0].id, quote, startHint: 0, endHint: quote.length, prefix: "", suffix: "" };
+  await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [
+    { ...common, anchor, position: 1, commentId: threadId, authorRole: "teacher", isOwn: true, body: "Preciziraj vrstu vrta." },
+    { ...common, anchor: null, position: 2, commentId: "00000000-0000-4000-8000-000000000002",
+      authorRole: "student", isOwn: false, body: reply },
+  ] } }));
+  await page.route("**/api/v1/live/*", route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  }));
+  await page.route("**/api/v1/works/*/versions", route => route.fulfill({ json: {
+    versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
+    nextBeforeRevision: null,
+  } }));
+  let reads = 0;
+  await page.route("**/api/v1/works/*/versions/1", route => {
+    reads++;
+    return route.fulfill({ json: { revision: 1, document: canonicalizeJcs(old) } });
+  });
+  await page.goto(work);
+  await page.getByRole("button", { name: /^Plan.*1/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(reply);
+  expect(reads).toBe(0);
+  await dialog.getByRole("button", { name: "Usporedi odlomak" }).click();
+  await expect(dialog.locator("ins")).toContainText("gradskim");
+  await expect(dialog.locator("del")).toContainText("školskim");
+  await expect(dialog.locator("ins")).toBeInViewport();
+  await expect(dialog.getByText("Čeka pregled")).toBeVisible();
+  expect(await dialog.evaluate(el => [el, ...el.querySelectorAll("div")].every(d => d.scrollWidth <= d.clientWidth + 1))).toBe(true);
+  await dialog.getByRole("button", { name: "Pregled za studenta" }).click();
+  await expect(dialog).not.toContainText(reply);
+  await expect(dialog.locator("ins")).toHaveCount(0);
+  expect(reads).toBe(1);
+  await dialog.getByRole("button", { name: "Zatvori", exact: true }).click();
+  await page.getByRole("button", { name: /^Komentari 1$/ }).click();
+  const card = page.locator("[data-thread-number]").filter({ hasText: reply });
+  await card.getByRole("button", { name: "Usporedi odlomak" }).click();
+  await expect(card.locator("ins")).toContainText("gradskim");
+  await expect(card.locator("del")).toContainText("školskim");
+  expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});

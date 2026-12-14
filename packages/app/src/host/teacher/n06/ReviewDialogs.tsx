@@ -8,6 +8,7 @@ import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { REVISION_TEXT_MAX } from "@/domain/collaboration/revision-input";
 import { commentBankMessages } from "../comment-bank/messages.hr";
+import { CommentChange } from "../comments/CommentChange";
 import { threadKind } from "../comments/model";
 import type { RevisionDraft } from "../revision/RevisionSection";
 import { SharedPlan } from "../../shared/revision-plan/SharedPlan";
@@ -145,6 +146,8 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
           <Icon name="file" size={15} /><span>{row.revision !== null && <>V{row.revision}, </>}{row.location}</span>
         </button>
       </div>
+      {!preview && row.awaiting && <div className={s.note}><strong>Odgovor studenta</strong>{"\n"}{row.comments.at(-1)?.body}</div>}
+      {!preview && <CommentChange thread={row} />}
       {row.awaiting && <div className={s.awaiting}><button className={s.follow} onClick={() => follow(row.number)}>
         <Icon name="plan" size={15} />Čeka pregled</button></div>}
     </div>)}
