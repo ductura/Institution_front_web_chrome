@@ -76,6 +76,10 @@ export const n09Messages = {
   stepForward: "Jedna promjena naprijed",
   restart: "Reproduciraj od početka",
   changeOf: (n: number, total: number): string => `Promjena ${n} / ${total}`,
+  scopeChoice: "Odaberi opseg reprodukcije",
+  options: "Postavke reprodukcije",
+  prevMarked: "Prethodna označena promjena",
+  nextMarked: "Sljedeća označena promjena",
   scopeChipWhole: "Cijeli rad",
   scopeChip: (ordinal: number | null): string => (ordinal === null ? "Obrisani odlomak" : `Odlomak ${ordinal}`),
   /** ED-REPRODUKCIJA-VIDEO C: the layout of the replay prototype; the card of a mark and the totals, facts only. */

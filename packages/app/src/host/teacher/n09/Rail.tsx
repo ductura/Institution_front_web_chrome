@@ -10,6 +10,7 @@ import { n09Messages as m } from "./messages.hr";
 import { railMessages as r } from "./rail.messages.hr";
 import type { SessionSpan } from "./model";
 import { excerptOf, markPercent, packMarks, railMarksOf, type Histories, type Pack, type RailMark, type RailMarkKind } from "./video";
+import { railBands } from "./rail-bands";
 import styles from "./Rail.module.css";
 
 type Point = { at: number; index: number; mark: RailMark };
@@ -61,41 +62,42 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
     const at = markPercent(steps, mark.index);
     return at === null ? [] : [{ at: at / 100, index: mark.index, mark }];
   }), [railMarks, steps]);
-  const size = coarse ? 44 : 34;
+  const size = coarse || width <= 900 ? 44 : 34;
   const packs = useMemo<Pack<Point>[]>(() => packMarks(points, width, size + 4), [points, width, size]);
 
   // The track: one paper per session, the words of its changes as short strokes (a miniature of the text, not a measure).
-  const layout = useMemo(() => spans.map((s) => {
-    const firstStep = steps.findIndex((step) => step >= s.first && step <= s.last);
-    return { span: s, from: firstStep < 0 ? null : firstStep };
-  }).filter((x): x is { span: SessionSpan; from: number } => x.from !== null), [spans, steps]);
-
-  const wordsOf = (span: SessionSpan): string[] => {
-    const words: string[] = [];
+  const bands = useMemo(() => railBands(steps, spans), [steps, spans]);
+  const wordLengths = useMemo(() => {
+    const lengths = new Map<number, number[]>();
+    const selected = new Set(steps);
     for (const history of histories.values()) for (const e of history) {
-      if (e.entry === "change" && e.index >= span.first && e.index <= span.last) words.push(...(e.inserted || e.removed).split(/\s+/).filter(Boolean));
+      if (e.entry !== "change" || !selected.has(e.index)) continue;
+      const words = lengths.get(e.index) ?? [];
+      for (const word of (e.inserted || e.removed).split(/\s+/)) if (word) words.push(word.length);
+      lengths.set(e.index, words);
     }
-    return words;
-  };
+    return lengths;
+  }, [steps, histories]);
 
   const track = useMemo(() => {
     const papers: { a: number; length: number }[] = [];
     const strokes: string[] = [];
-    layout.forEach(({ span, from }, i) => {
-      const next = layout[i + 1];
-      const a = (from / last) * width;
-      const end = next === undefined ? width : (next.from / last) * width - 6;
-      const length = Math.max(2, end - a);
+    bands.forEach(({ from, left, right }, i) => {
+      const next = bands[i + 1];
+      const a = left * width;
+      const portion = (right - left) * width;
+      const length = next ? portion - Math.min(6, portion / 5) : portion;
       papers.push({ a, length });
-      const words = wordsOf(span);
+      const words = steps.slice(from, next?.from).flatMap((step) => wordLengths.get(step) ?? []);
+      if (words.length === 0) return;
       const wide = width > 600;
       for (let row = 0; row < 4; row++) {
         let x = a + 7;
         let t = row * Math.ceil(Math.max(1, words.length) / 4);
         let guard = 0;
         while (x < a + length - 8 && guard++ < 300) {
-          const word = words.length === 0 ? "xxxx" : words[t++ % words.length]!;
-          const sizeOf = Math.max(2, Math.min(wide ? 25 : 13, word.length * (wide ? 2.45 : 1.55)));
+          const wordLength = words[t++ % words.length]!;
+          const sizeOf = Math.max(2, Math.min(wide ? 25 : 13, wordLength * (wide ? 2.45 : 1.55)));
           const dx = Math.min(sizeOf, a + length - x - 6);
           if (dx > 1) strokes.push(`M${x.toFixed(1)} ${(6.7 + row * 6.2).toFixed(1)}h${dx.toFixed(1)}`);
           x += dx + (wide ? 4 : 2.6);
@@ -103,14 +105,9 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
       }
     });
     return { papers, d: strokes.join("") };
-    // wordsOf reads histories; layout and width are the other inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, width, last, histories]);
+  }, [bands, width, wordLengths, steps]);
 
-  const labelShort = layout.some(({ from }, i) => {
-    const next = layout[i + 1];
-    return ((next === undefined ? last : next.from) - from) * width / last < SHORT_BELOW_PX;
-  });
+  const labelShort = width < 440 || bands.some(({ left, right }) => (right - left) * width < SHORT_BELOW_PX);
 
   const placeAt = (clientX: number): number => {
     const rect = barRef.current?.getBoundingClientRect();
@@ -125,7 +122,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
     if (pack !== null && pack.entries.length > 1) {
       out.head = r.previewNear(pack.entries.length);
       out.list = pack.entries.map((e) => `${e.index} ${KIND_NAME[e.mark.kind]}`);
-    } else if (change !== undefined && j > 0) {
+    } else if (change !== undefined && !held) {
       out.head = r.previewChange(change);
       Object.assign(out, excerptOf(histories, change));
     }
@@ -215,12 +212,11 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
       {steps.length > 0 && (
         <div className={styles.box} style={{ "--progress": `${progress * 100}%` } as CSSProperties}>
           <div className={styles.parts}>
-            {layout.map(({ span, from }, i) => {
-              const next = layout[i + 1];
-              const to = next === undefined ? last : next.from;
+            {bands.map(({ span, from, left, right }) => {
+              if (span === null) return null;
               return (
                 <button key={span.number} type="button" className={styles.part} aria-current={span.number === session ? "true" : undefined}
-                  style={{ left: `${(from / last) * 100}%`, width: `${((to - from) / last) * 100}%` }} aria-label={r.jumpToSession(span.number)}
+                  style={{ left: `${left * 100}%`, width: `${(right - left) * 100}%` }} aria-label={r.jumpToSession(span.number)}
                   title={r.sessionLabel(span.number)} onClick={() => seekPlace(from)}>
                   {labelShort ? r.sessionShort(span.number) : r.sessionLabel(span.number)}
                 </button>
@@ -274,10 +270,9 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
             )}
             {spans.length > 0 && (
               <datalist id="rp-marks" aria-label={m.markersLabel}>
-                {spans.flatMap((s) => {
-                  const at = steps.findIndex((step) => step >= s.first && step <= s.last);
-                  return at < 0 ? [] : [<option key={s.number} value={at} label={m.markerLabel(s.number)} />];
-                })}
+                {bands.map(({ span, from }) => span === null ? null : (
+                  <option key={span.number} value={from} label={m.markerLabel(span.number)} />
+                ))}
               </datalist>
             )}
           </div>

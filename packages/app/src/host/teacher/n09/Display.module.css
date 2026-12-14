@@ -370,25 +370,6 @@
   }
 }
 
-/* A phone held sideways keeps the sheet and the panel side by side: no drawer, no change row. */
-@media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
-  .aside,
-  .aside[data-open] {
-    position: static;
-    display: contents;
-  }
-
-  .aside[data-open] .drawerClose,
-  .drawerVeil,
-  .mobileRow {
-    display: none;
-  }
-
-  .follow {
-    bottom: 8px;
-  }
-}
-
 @media (forced-colors: active) {
   .choice[aria-pressed="true"] {
     outline: 2px solid Highlight;
@@ -406,7 +387,7 @@
   .mobileChange > svg:first-child { color: var(--rp-accent); }
 }
 
-@media (max-width: 639px) and (max-height: 500px) and (orientation: landscape) {
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
   .main.main {
     grid-template-rows: minmax(0, 1fr) auto;
     min-height: 0;
@@ -414,5 +395,27 @@
     gap: 0;
   }
 
+  .mobileChange { padding: 0 2px; border: 0; background: transparent; }
   .mobileText > small { display: none; }
+  .follow { bottom: 8px; }
+  .aside[data-open] { height: min(94dvh, 500px); }
+}
+
+.mobileAction {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--rp-mid);
+  background: transparent;
+  cursor: pointer;
+}
+.mobileAction svg { width: 20px; height: 20px; }
+.mobileAction:hover, .mobileAction[aria-pressed="true"] { background: var(--rp-raised); color: var(--rp-accent); }
+.mobileAction:focus-visible, .mobileChange:focus-visible { outline: 2px solid var(--rp-accent); }
+@media (max-width: 380px) {
+  .mobileChange > svg:first-child { display: none; }
 }

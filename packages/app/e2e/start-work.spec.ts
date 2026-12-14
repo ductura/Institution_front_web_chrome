@@ -72,6 +72,24 @@ test("the student starts the work, refreshes, and the work is there; the row the
   expect(seen).toEqual({ starts: 1, made: 1 });
 });
 
+test("a new text assignment already shows its own cover and waits for Start on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const seen = await server(page);
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
+  const paper = page.locator("main > article.sheet");
+  await expect(paper.locator(":scope > h1")).toHaveText(TITLE);
+  await expect(paper.locator('svg[viewBox="0 0 405 165"]')).toBeVisible();
+  await expect(paper).toContainText("Izmišljeni fakultet");
+  await expect(startButton(page)).toBeVisible();
+  await expect(paper.locator('[contenteditable="true"]')).toHaveCount(0);
+  await page.screenshot({path: "test-results/editor-roles/new-work-320.jpg", quality: 90, animations: "disabled", caret: "hide"});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(seen).toEqual({ starts: 0, made: 0 });
+  await startButton(page).click();
+  await expect(startButton(page)).toHaveCount(0);
+  expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
 test("a double click makes one work and sends one request", async ({ page }) => {
   const seen = await server(page, { startDelayMs: 400 });
   await openTask(page);

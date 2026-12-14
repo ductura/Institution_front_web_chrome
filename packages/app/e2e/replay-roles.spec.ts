@@ -53,6 +53,11 @@ for (const role of ["student", "teacher"] as const) {
       await expect(dialog).toBeInViewport({ ratio: 0.98 });
       await expect(dialog.getByRole("button", { name: "Pokreni", exact: true }).first()).toBeInViewport();
       await expect(dialog.getByText("Promjena 2 od 3", { exact: true }).first()).toBeAttached();
+      // The SVG is redrawn by ResizeObserver after rotation. Wait for the new tick spacing.
+      await expect.poll(() => dialog.locator("#rl-words").evaluate(node => {
+        const svg = node.closest("svg");
+        return svg !== null && Math.abs(svg.viewBox.baseVal.width - svg.getBoundingClientRect().width) <= 1;
+      })).toBe(true);
       await page.evaluate(async () => {
         await document.fonts.ready;
         await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -61,6 +66,33 @@ for (const role of ["student", "teacher"] as const) {
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     }
     await page.setViewportSize({ width: 320, height: 568 });
+    const options = dialog.getByRole("button", { name: "Postavke reprodukcije", exact: true });
+    await options.tap();
+    const settings = dialog.getByRole("dialog", { name: "Postavke reprodukcije" });
+    await expect(settings.getByRole("checkbox")).toBeInViewport();
+    await page.screenshot({ path: `test-results/editor-roles/postavke-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
+    await settings.getByRole("button", { name: "Zatvori", exact: true }).tap();
+    await expect(settings).toBeHidden();
+    const scope = dialog.getByRole("combobox", { name: "Odaberi opseg reprodukcije" });
+    await expect(scope).toBeInViewport();
+    const paragraph = await scope.locator('option[value^="p:"]').first().getAttribute("value");
+    expect(paragraph).toBeTruthy();
+    await scope.selectOption(paragraph!);
+    await expect(scope).toHaveValue(paragraph!);
+    await scope.selectOption("");
+    const row = dialog.locator("[data-rp-mobile-row]");
+    const compare = row.locator("button[aria-pressed]");
+    await compare.tap();
+    await expect(compare).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: `test-results/editor-roles/usporedba-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
+    await compare.tap();
+    await expect(compare).toHaveAttribute("aria-pressed", "false");
+    await row.getByRole("button", { name: "Otvori tijek pisanja", exact: true }).tap();
+    const close = dialog.getByRole("button", { name: "Zatvori tijek pisanja" });
+    await expect(close).toBeInViewport();
+    await page.screenshot({ path: `test-results/editor-roles/tijek-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
+    await close.tap();
+    await expect(close).toBeHidden();
     await dialog.getByRole("button", { name: "Pokreni", exact: true }).first().tap();
     await expect(dialog.getByText("Promjena 3 od 3", { exact: true }).first()).toBeAttached();
     await dialog.getByRole("button", { name: "Zatvori", exact: true }).first().tap();

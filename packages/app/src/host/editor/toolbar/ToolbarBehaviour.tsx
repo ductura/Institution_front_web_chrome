@@ -427,7 +427,8 @@ export function ToolbarWithBehaviour({ groups, prefs, onPrefs, collapsed = [], f
   // The browser's own title would show beside the tool tip: the name stays in aria-label.
   useEffect(() => { wrap.current?.querySelectorAll("button[title]").forEach((b) => b.removeAttribute("title")); });
 
-  const onPhone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 640px)").matches;
+  // The navigation tabs and status bar are hidden throughout the dock's range.
+  const onPhone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 760px)").matches;
   const moreItems: {id: string; label: string; hint?: string; disabled?: boolean}[] = [
     ...(onPhone ? (phoneMore ?? []).map((m) => ({ id: `phone:${m.id}`, label: m.label, disabled: m.readOnly })) : []),
     ...arranged.more.map((a) => ({ id: a.id, label: a.label, hint: displayShortcut(a.shortcut) ?? undefined, disabled: a.disabled })),

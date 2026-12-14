@@ -17,7 +17,7 @@ import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
-import { TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
+import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
 import type { EditorHelpView } from "@/components/editor/help/EditorHelp";
@@ -379,6 +379,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
 }) {
   // The framed workspace owns the compact toolbar, including Više and Fokus.
   const inBar = useContext(TopBarCenterSlot) !== null;
+  const readingMode = useContext(ReadingSlot);
   const editor = useLocalEditor();
   const state = useEditorSnapshot(editor);
   const theme = useSheetTheme();
@@ -842,8 +843,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
             else runContextAction(editor, id, openCrossReference);
           },
           overflowTools,
-          phoneMore: [...(editor && !editor.isDestroyed ? [{ id: "words", label: `${countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " "))} ${pluralHr(countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ")), "riječ", "riječi", "riječi")}`, readOnly: true }] : []), { id: "self-note", label: statusHostHr.selfNote.open, readOnly: !assignmentId }],
-          onPhoneMore: (id) => { if (id === "self-note" && assignmentId) requestSelfNote(assignmentId); },
+          phoneMore: [
+            ...(readingMode ? [{ id: "reading-view", label: toolbarBehaviourHr.readingView }] : []),
+            ...(editor && !editor.isDestroyed ? [{ id: "words", label: `${countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " "))} ${pluralHr(countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ")), "riječ", "riječi", "riječi")}`, readOnly: true }] : []), { id: "self-note", label: statusHostHr.selfNote.open, readOnly: !assignmentId }],
+          onPhoneMore: (id) => {
+            if (id === "reading-view") readingMode?.change(true);
+            if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
+          },
           foldAlways: inBar,
         }} />
       <Dialog open={markerOpen} title={addonsMessages.markerTitle} onClose={() => setMarkerOpen(false)}>

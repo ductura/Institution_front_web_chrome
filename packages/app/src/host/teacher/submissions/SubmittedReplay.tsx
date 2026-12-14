@@ -5,7 +5,7 @@ import { Button } from "@ductura/ui";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import type { ReplayOutcome } from "@/client/replay";
-import type { SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
+import { loadSubmittedReplay, type SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
 import { submissionsMessages as text } from "./messages.hr";
 
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
@@ -38,7 +38,6 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     watch.current = listener;
     const current = () => run === request.current && !listener.ended();
     if (!current()) return;
-    const { loadSubmittedReplay } = await import("@/client/replay-record/submitted-replay");
     const result = await loadSubmittedReplay(target, current);
     if (current()) setOutcome(result);
   };

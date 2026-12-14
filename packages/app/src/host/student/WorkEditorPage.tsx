@@ -337,6 +337,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             </>} />,
         });
       }
+      // Only a new text work shares the writing view's cover. StartWork still owns the first POST.
+      const preview = read.kind === "ready" && frame.variant === "prazno" && kind === "text" && !spreadsheet
+        ? { kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }
+        : undefined;
       const submission = frame.variant === "predano"
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
         : null;
@@ -351,7 +355,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             course={read.kind === "ready" ? read.course : null}
             title={title}
             topBar={topBar}
-            heading={frame.variant === "predano"}
+            heading={frame.variant === "predano" || preview !== undefined}
+            studentPreview={preview}
             banner={<>{practiceNote}{frame.variant === "predano"
               ? <SubmittedBanner assignmentId={assignmentId} base={base} lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />
               : frame.variant === "greska" ? null : <OfflineBanner />}</>}

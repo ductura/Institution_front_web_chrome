@@ -284,7 +284,11 @@ function render(y=0,fresh=false){
  }
  cleanup=tool.mount?.(ctx);
  scroll.scrollTop=y;
- if(fresh)(shell.querySelector('#d30-title')||shell.querySelector('.d-return')).focus({preventScroll:true});
+ if(fresh){
+  const heading=shell.querySelector('#d30-title');
+  // The hero is hidden when Studio opens on a selected quotation.
+  (heading?.getClientRects().length?heading:shell.querySelector('.d-return')).focus({preventScroll:true});
+ }
 }
 function boot(){
  window.addEventListener?.('storage',receivePair);

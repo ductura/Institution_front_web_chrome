@@ -39,7 +39,7 @@ import {
 import { Help } from "./Help";
 import { Search } from "./SearchDialog";
 import { buildSearchIndex } from "./search";
-import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
+import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, railMarksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
 import { originsAt } from "./sheet";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
@@ -130,6 +130,14 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const deleted = useMemo(() => deletedParagraphs(
     allChanges, new Set(finalNodes.map((node) => node.id)),
   ), [allChanges, finalNodes]);
+  const scopeOptions = useMemo(() => (
+    <>
+      <option value="">{m.scopeChipWhole}</option>
+      {spans.map((s) => <option key={s.number} value={`s:${s.number}`}>{m.lanePlay(s.number)}</option>)}
+      {finalNodes.map((node, i) => <option key={`p:${node.id}`} value={`p:${node.id}`}>{paragraphOption(i + 1, node)}</option>)}
+      {deleted.map((id) => <option key={`p:${id}`} value={`p:${id}`}>{deletedOption(player.paragraphHistory(id))}</option>)}
+    </>
+  ), [spans, finalNodes, deleted, player]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
   const wholeSteps = useMemo(() => playable(stepsOf(player.total, null)), [player]);
   const steps = useMemo(
@@ -148,8 +156,12 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
   const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
-  const markList = useMemo(() => marks.map((mark) => mark.index), [marks]);
-  const markAt = useMemo(() => new Set(marks.map((mark) => mark.index)), [marks]);
+  // Pause and jump on the same marks the reader sees (including replacements).
+  const markList = useMemo(() => {
+    const visible = new Set(steps);
+    return railMarksOf(histories).map((mark) => mark.index).filter((index) => visible.has(index));
+  }, [histories, steps]);
+  const markAt = useMemo(() => new Set(markList), [markList]);
   const laneWords = useMemo(() => new Map(spans.map((s) => [s.number, sessionPieces(histories, gaps, s.first, s.last)] as const)), [spans, histories, gaps]);
   // Daniel 10. 12.: a large paste is set apart in the sessions' words; only its size, no word on it. "Large" is the
   // summary's own line (more characters at once than the faculty's threshold); with no threshold read nothing is set apart.
@@ -285,6 +297,12 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // The card goes with the mark once playback moves on, so "Nastavi" hands the focus to the play button and the keys keep working.
   const playRef = useRef<HTMLButtonElement>(null);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const settingsRef = useRef<HTMLButtonElement>(null);
+  const closeLegend = () => {
+    setLegendOpen(false);
+    (settings ? settingsRef : legendRef).current?.focus();
+  };
   // While the key is open the focus stays in it: "Nastavi" is behind it, and Enter there would play instead of closing.
   useEffect(() => {
     // No open dialog ("Aa", a paragraph's changes, the key) has its focus taken.
@@ -391,6 +409,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
   const choose = (id: string | null) => {
+    setOnly(null);
+    setPeekAt(null);
     setScoped(id);
     if (id === null) return;
     const own = playable(stepsOf(player.total, player.paragraphHistory(id)));
@@ -408,6 +428,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const openHelp = () => { setPlaying(false); setDialog("help"); };
   const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
   const seek = (to: number | null) => {
+    setPeekAt(null);
     setPlaying(false);
     setRepeatEnd(null);
     setStoppedAt(null);
@@ -439,6 +460,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   };
   // A session's own play button (Daniel 10. 12.): that session alone, from its start; pressed again it stops and goes on.
   const playSession = (number: number) => {
+    setPeekAt(null);
     const span = spans.find((s) => s.number === number);
     if (span === undefined) return;
     setStoppedAt(null);
@@ -457,6 +479,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   };
   // The large button plays the whole work: it stops whatever plays, and from a stop it goes on through the work.
   const toggle = () => {
+    setPeekAt(null);
     setStoppedAt(null);
     if (playing) { setPlaying(false); return; }
     // Normal playback replaces a group's "Ponovi": it no longer stops at the group's end.
@@ -469,6 +492,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const prev = precedingStep(steps, n);
   // From the very start again: the whole of what is chosen plays once more from before its first change.
   const restart = () => {
+    setPeekAt(null);
     setStoppedAt(null);
     setRepeatEnd(null);
     setOnly(null);
@@ -511,8 +535,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     showPop(e.target as HTMLElement);
     if (act === "toggle") toggle();
     else if (act === "restart") restart();
-    else if (act === "previousMark") seek(precedingStep(markList.filter((s) => steps.includes(s)), n));
-    else if (act === "nextMark") seek(followingStep(markList.filter((s) => steps.includes(s)), n));
+    else if (act === "previousMark") seek(precedingStep(markList, n));
+    else if (act === "nextMark") seek(followingStep(markList, n));
     else if (act === "previous") seek(prev);
     else if (act === "next") seek(next);
     else if (act === "first") seek(steps[0] ?? null);
@@ -572,7 +596,16 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     move(value);
     if (drawerOpen) closeDrawer();
   };
-  const scopeChip = scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
+  const scopeChip = onlySpan ? m.markerLabel(onlySpan.number) : scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
+  const previousMark = precedingStep(markList, n);
+  const nextMark = followingStep(markList, n);
+  // A resumed record starts from a different checked state. Its predecessor
+  // is not the previous version of this edit.
+  const canPeek = !held && priorNodes !== null && !here.some((gap) => gap.gap === "resumed");
+  const showBefore = (on: boolean) => {
+    setPlaying(false);
+    setPeekAt(on && canPeek ? n : null);
+  };
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   const keysBlock = (
           <p className={styles.keys}>
@@ -725,7 +758,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.altKey && !e.metaKey && !typing) { e.preventDefault(); e.stopPropagation(); (onTextOnly ?? toggleTextOnly)(); return; }
           if (e.key !== "Escape") return;
           // Escape closes the dialog first, then the drawer, then "Samo tekst", and only then the window.
-          if (legendOpen) { setLegendOpen(false); legendRef.current?.focus(); }
+          if (legendOpen) { closeLegend(); }
           else if (lookOpen) closeLook();
           else if (paragraphId !== null) closeParagraph();
           else if (drawerOpen) closeDrawer();
@@ -739,7 +772,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       <div className={`${panelStyles.main} ${display.main}`}>
       <div className={display.stageWrap}>
       <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
-          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
+          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(peeking ? n - 1 : n))} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
@@ -754,19 +787,41 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         </button>
       )}
       </div>
-      <MobileRow buttonRef={drawerButton} annotation={annotation} kind={rowKind} ordinal={shownOrdinal} before={rowBefore} onOpen={() => setDrawerOpen(true)} />
+      <MobileRow buttonRef={drawerButton} annotation={annotation} kind={rowKind} ordinal={shownOrdinal} before={rowBefore}
+        peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={() => setDrawerOpen(true)} />
       <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
         <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
           onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
           current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
           session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
-          peek={peek} onPeek={(on) => setPeekAt(on ? n : null)} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
+          peek={peeking} onPeek={showBefore} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
           onJumpSession={reveal(jumpTo)} onPlaySession={reveal(playSession)} bookmarks={bookmarks} />
         {drawerOpen && <button ref={drawerClose} type="button" className={display.drawerClose} onClick={closeDrawer}>{dm.drawerClose}</button>}
       </div>
       {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
       </div>
       <Deck scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
+        scopePicker={(
+          <select aria-label={m.scopeChoice} data-rp-scope=""
+            value={onlySpan ? `s:${onlySpan.number}` : scoped === null ? "" : `p:${scoped}`}
+            onChange={(e) => {
+              const value = e.currentTarget.value;
+              if (value.startsWith("s:")) { playSession(Number(value.slice(2))); return; }
+              seek(null);
+              choose(value === "" ? null : value.slice(2));
+            }}>
+            {scopeOptions}
+          </select>
+        )}
+        settings={(
+          <button ref={settingsRef} type="button" aria-label={m.options} title={m.options} aria-haspopup="dialog"
+            onClick={() => { setPlaying(false); setSettings(true); setLegendOpen(true); }}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M2 5h4m5 0h11M2 12h12m5 0h3M2 19h6m5 0h9" />
+              <circle cx="8.5" cy="5" r="2.5" /><circle cx="16.5" cy="12" r="2.5" /><circle cx="10.5" cy="19" r="2.5" />
+            </svg>
+          </button>
+        )}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
         onRestart={restart} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
@@ -784,20 +839,32 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
               <span><b>{player.total}</b> {m.totalsChanges(player.total)}</span>
             </p>
           )}
-          <button ref={legendRef} type="button" className={styles.legendOpen} aria-expanded={legendOpen} aria-controls="rp-legend"
-            onClick={() => setLegendOpen((open) => !open)}>
+          <button ref={legendRef} type="button" className={styles.legendOpen} aria-expanded={legendOpen && !settings} aria-controls="rp-legend" aria-label={m.popLegend} title={m.popLegend}
+            onClick={() => { setSettings(false); setLegendOpen(true); }}>
             {m.popLegend}
           </button>
         </div>
         )} />        {legendOpen && popEl !== null && createPortal(
-          <div className={styles.legendVeil} onClick={(e) => { if (e.target === e.currentTarget) { setLegendOpen(false); legendRef.current?.focus(); } }}>
+          <div className={styles.legendVeil} onClick={(e) => { if (e.target === e.currentTarget) { closeLegend(); } }}>
           <section id="rp-legend" data-rp-dialog="" role="dialog" aria-modal="true" className={styles.legendCard} aria-labelledby="rp-legend-title">
             <div className={styles.legendHead}>
-              <h2 id="rp-legend-title" className={styles.sideTitle}>{m.popLegend}</h2>
+              <h2 id="rp-legend-title" className={styles.sideTitle}>{settings ? m.options : m.popLegend}</h2>
               {/* The key takes the focus when it opens, so the keyboard is not left behind the veil. */}
               <button ref={(el) => { if (el !== null && !el.closest("#rp-legend")!.contains(document.activeElement)) el.focus(); }}
-                type="button" className="btn secondary" onClick={() => { setLegendOpen(false); legendRef.current?.focus(); }}>{m.popClose}</button>
+                type="button" className="btn secondary" onClick={() => { closeLegend(); }}>{m.popClose}</button>
             </div>
+            {settings ? (
+              <div className={styles.options}>
+                <label><input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />{m.pauseAtMarks}</label>
+                <button type="button" disabled={previousMark === null} onClick={() => { seek(previousMark); closeLegend(); }}>{m.prevMarked}</button>
+                <button type="button" disabled={nextMark === null} onClick={() => { seek(nextMark); closeLegend(); }}>{m.nextMarked}</button>
+                <button type="button" disabled={steps.length === 0} onClick={() => { restart(); closeLegend(); }}>{m.restart}</button>
+              </div>
+            ) : (
+            <>
+            {spans.length > 0 && (
+              <p>{spans.length} {m.totalsSessions(spans.length)} · {player.total} {m.totalsChanges(player.total)}</p>
+            )}
             <dl className={styles.legendList}>
               <div><dt><i aria-hidden="true" className={styles.keyPaste} /></dt><dd><b>{m.popKeyPaste}</b>{m.popKeyPasteNote}</dd></div>
               <div><dt><i aria-hidden="true" className={styles.keyDelete} /></dt><dd><b>{m.popKeyDelete}</b>{m.popKeyDeleteNote}</dd></div>
@@ -806,6 +873,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
               <div><dt><del className={`${styles.keySample} ${styles.gone}`} aria-hidden="true">{LEGEND_SAMPLE}</del></dt><dd><b>{m.popKeyGone}</b>{m.popKeyGoneNote}</dd></div>
               <div><dt><sup className={styles.noteRef} aria-hidden="true">1</sup></dt><dd><b>{m.popKeyNote}</b>{m.popKeyNoteNote}</dd></div>
             </dl>
+            </>
+            )}
           </section>
           </div>,
           popEl,

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -11,7 +11,8 @@ import { useLocalSignedOutIfAny } from "../LocalDocument";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import { BelowBarTarget } from "./below-bar";
-import { TopBarCenterSlot } from "../WorkspaceTopBar";
+import { StudentMasthead } from "./StudentMasthead";
+import { ReadingSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, STORAGE_KEY,
 } from "../layout/layout-settings";
@@ -55,6 +56,7 @@ export type EditorPanelLayoutProps = {
 
 export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
   const theme = useSheetTheme();
+  const reading = useContext(ReadingSlot);
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
   const phone = useSyncExternalStore(phoneQuery.subscribe, phoneQuery.snapshot, serverSnapshot);
@@ -262,15 +264,16 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const openGroup = rightLayout === "b" ? contextView : selection;
   const dockActive: DockPart | null = drawer === "left" ? "contents"
     : drawer === "right" ? (Object.keys(DOCK_GROUPS) as DockPart[]).find((part) => DOCK_GROUPS[part] === openGroup) ?? null
-    : "write";
+    : reading?.active ? null : "write";
   const pickDock = (part: DockPart) => {
     setFocus(false);
     if (part === "contents") { setDrawer("left"); return; }
     const group = DOCK_GROUPS[part];
     if (!group) {
+      if (reading?.active) reading.change(false);
       const toText = () => document.querySelector<HTMLElement>('main [contenteditable="true"]')?.focus();
       // A closing sheet gives the focus back to what opened it, so from the sheet's dock the text takes it after that.
-      if (drawer !== null) setTimeout(toText, 0); else toText();
+      if (drawer !== null || reading?.active) setTimeout(toText, 0); else toText();
       setDrawer(null);
       return;
     }
@@ -341,18 +344,11 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     <article className={`sheet ${sheet.sheet}${student ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
       {/* PagedSheet reads the direct h1 and supplies its own cover. The continuous screen header
           stays outside the editable document and print/export, including its session-only author. */}
-      {!student && aboveTitle}
-      {student && <div className={manuscript.mast}>
-        <Engraving />
-        <span className={manuscript.kind}>{leftSections?.workKind?.trim() || faculty?.kind?.trim() || t.groups.work}</span>
-      </div>}
-      <h1 className={sheet.title}>{title}</h1>
-      {student && <div className={manuscript.byline}>
-        {author && <span>{author}</span>}
-        {faculty?.title && <span>{faculty.title}</span>}
-        {!author && faculty?.program && <span>{faculty.program}</span>}
-      </div>}
-      {student && aboveTitle}
+      {student ? <>
+        <StudentMasthead title={title} kind={leftSections?.workKind?.trim() || faculty?.kind} author={author}
+          institution={faculty?.title} course={faculty?.program} />
+        {aboveTitle}
+      </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}
     </article>
   </EditorShellFrame></BelowBarTarget.Provider>;
@@ -368,32 +364,5 @@ function SideIcon({ side, open }: { side: Side; open: boolean }) {
     {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
     <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
     <path d={`M${x} 3.25v11.5`} />
-  </svg>;
-}
-
-
-// The original Ductura_Student ornament, drawn once. The paths never enter the editor.
-const waves = Array.from({ length: 34 }, (_, index) => {
-  const t = index / 33;
-  return <path key={index} d={`M-10 ${142 + t * 10}C85 ${112 + t * 77} 135 ${25 + t * 99} 224 ${61 + t * 39}S350 ${14 + t * 144} 434 ${-32 + t * 120}`} />;
-});
-const wing = "M-25 -9 Q-9 -10 0 1 Q9 -10 25 -11 Q9 -6 0 6 Q-9 -5 -25 -9Z";
-
-function Engraving() {
-  const paint = useId();
-  return <svg className={manuscript.engraving} aria-hidden="true" focusable="false" viewBox="0 0 405 165" preserveAspectRatio="xMaxYMin slice">
-    <defs>
-      <linearGradient id={paint}>
-        <stop stopColor="currentColor" stopOpacity="0" />
-        <stop offset=".47" stopColor="currentColor" stopOpacity=".48" />
-        <stop offset="1" stopColor="currentColor" stopOpacity=".96" />
-      </linearGradient>
-    </defs>
-    <g stroke={`url(#${paint})`} strokeWidth=".67" fill="none">{waves}</g>
-    <g fill="currentColor">
-      <path d={wing} transform="translate(295 48) rotate(-15) scale(.65)" />
-      <path d={wing} transform="translate(258 30) rotate(4) scale(.43)" />
-      <path d={wing} transform="translate(316 19) rotate(-4) scale(.32)" />
-    </g>
   </svg>;
 }

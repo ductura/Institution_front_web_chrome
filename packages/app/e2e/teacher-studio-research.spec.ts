@@ -21,6 +21,7 @@ async function openReview(page: Page, version = 1) {
         else {
           document.body.dataset.action = data.type;
           document.body.dataset.preview = data.body;
+          if (data.type === "studio-comment") document.body.dataset.target = data.id;
         }
       };
       window.addEventListener("test-discussion", event => {
@@ -219,6 +220,20 @@ test("sharing one example needs a preview, with replies disabled after submissio
   await expect(frame.locator("[data-as-topic]")).toHaveCount(0);
 });
 
+test("blind review targets its own paragraph without changing the next tool's selection", async ({ page }) => {
+  const { frame, go } = await openReview(page);
+  await go(14);
+  const anchor = frame.locator("#cc-anchor");
+  const original = await anchor.inputValue();
+  await go(13);
+  await frame.locator("[data-do=as-blind-pick]").nth(1).click();
+  await frame.locator("[data-sys=teacher]").click();
+  await frame.locator("[data-sys=comment]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-target", "3");
+  await go(14);
+  await expect(anchor).toHaveValue(original);
+});
+
 test("assessments and examples stay in their edition even when the editor revision matches", async ({ page }) => {
   const draft = await openReview(page, 0);
   await draft.go(23);
@@ -245,17 +260,16 @@ test("assessments and examples stay in their edition even when the editor revisi
   await page.evaluate(detail => {
     window.dispatchEvent(new CustomEvent("test-discussion", { detail }));
   }, { available: true, submitted: true, topics, rounds: [] });
-  // This edition has no linked thread or mentor assessment yet. Its submission
-  // notice lives in the teacher's privacy and self-assessment guidance.
   await expect(frame.locator("[data-do=as-discussion-invite]")).toHaveCount(0);
   await frame.locator("[data-sys=teacher]").click();
   await click("as-assessment-info");
-  await expect(frame.locator("#as-info").getByText(/Rad je predan/)).toBeVisible();
+  await expect(frame.locator("#as-info")).toContainText("Rad je predan");
   await click("as-close-info");
   await expect(frame.locator("#as-info")).toHaveCount(0);
   await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
   await frame.locator('[name=as-rating][value=met]').check();
   await click("as-submit");
+  await expect(frame.getByText(/Rad je predan/)).toBeVisible();
   await expect(frame.locator(".as-compare")).toHaveCount(0);
   await expect(frame.locator(".d-content")).not.toContainText("Odgovor iz nacrta.");
   await go(19);

@@ -63,6 +63,68 @@ const tab = (host: HTMLElement, n: number) =>
 const show = (host: HTMLElement, n: number) => act(() => tab(host, n).click());
 const jumpSelect =(host: HTMLElement) => [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(m.jump))!.querySelector("select")!;
 
+describe("N09Player mobile and desktop controls", () => {
+  it("draws the recorded changes without inventing a session when sessions are absent", async () => {
+    const host = await mount([], { kind: "step", index: 2 });
+    expect(pop(host).querySelectorAll("#rl-paper rect")).toHaveLength(1);
+    expect(pop(host).querySelector("#rl-words")?.getAttribute("d")).toMatch(/^M/);
+    expect(pop(host).querySelector("#rp-marks")).toBeNull();
+    expect(pop(host).querySelector("option[value='s:1']")).toBeNull();
+  });
+
+  it("keeps a single-step last session reachable and changes the scope in the open window", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 1 });
+    const deck = pop(host);
+    const bands = deck.querySelectorAll("#rl-paper rect");
+    expect(bands).toHaveLength(2);
+    expect(Number(bands[1]!.getAttribute("width"))).toBeGreaterThan(2);
+    const scope = deck.querySelector<HTMLSelectElement>("[data-rp-scope]")!;
+    const option = [...scope.options].find((o) => o.value.startsWith("p:"))!;
+    choose(scope, option.value);
+    expect(scope.value).toBe(option.value);
+    expect(deck.hidden).toBe(false);
+    choose(scope, "");
+    expect(scope.value).toBe("");
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    choose(scope, "s:2");
+    expect(scope.value).toBe("s:2");
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    choose(scope, "");
+    expect(deck.querySelector("[data-play]")?.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shows the previous snapshot on mobile and clears it on a seek", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 2 });
+    const deck = pop(host);
+    const peek = deck.querySelector<HTMLButtonElement>("[data-rp-mobile-row] button[aria-pressed]")!;
+    const sheet = () => deck.querySelector("[role=document]")!.textContent;
+    expect(sheet()).toContain("Druga.");
+    act(() => peek.click());
+    expect(peek.getAttribute("aria-pressed")).toBe("true");
+    expect(sheet()).toContain("Prva.");
+    expect(sheet()).not.toContain("Druga.");
+    act(() => deck.querySelector<HTMLButtonElement>(`button[aria-label="${m.stepForward}"]`)!.click());
+    expect(sheet()).toContain("Treća.");
+    expect(peek.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("shares the pause preference with the mobile settings and restores focus on close", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 2 });
+    const deck = pop(host);
+    const open = deck.querySelector<HTMLButtonElement>(`button[aria-label="${m.options}"]`)!;
+    act(() => open.click());
+    const modal = deck.querySelector("#rp-legend")!;
+    const pause = modal.querySelector<HTMLInputElement>("input")!;
+    const control = deck.querySelector<HTMLInputElement>("input[role=switch]")!;
+    const before = control.checked;
+    act(() => pause.click());
+    expect(control.checked).toBe(!before);
+    act(() => modal.querySelector("button")!.click());
+    expect(deck.querySelector("#rp-legend")).toBeNull();
+    expect(document.activeElement).toBe(open);
+  });
+});
+
 describe("N09Player entry points", () => {
   it("opens paused at the requested session, with keyboard focus in the window", async () => {
     const host = await mount(SESSIONS, { kind: "session", at: SESSIONS[0]!.startedAt });

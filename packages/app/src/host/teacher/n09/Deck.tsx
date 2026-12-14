@@ -11,8 +11,9 @@ import styles from "./Replay.module.css";
 import deck from "./Deck.module.css";
 
 export type DeckProps = {
-  /** The scope as a chip: the whole work, or the one paragraph; changed in the card of the page for now. */
   scope: string;
+  scopePicker?: ReactNode;
+  settings?: ReactNode;
   n: number; total: number;
   playing: boolean; noSteps: boolean; playRef: Ref<HTMLButtonElement>;
   onToggle: () => void;
@@ -30,7 +31,13 @@ export function Deck(p: DeckProps) {
       {p.above}
       <div className={deck.controls}>
         <div className={deck.left}>
-          <span className={deck.chip} title={p.scope}>{p.scope}</span>
+          <span className={deck.chip} title={p.scope}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6" />
+            </svg>
+            <span>{p.scope}</span>
+            {p.scopePicker}
+          </span>
           {/* Reads "Promjena N / total" (m.changeOf); the word goes first so the narrow deck can drop it. */}
           <span className={deck.count}><span className={deck.label}>{m.changeWord}{" "}</span><b>{p.n}</b>{" / "}{p.total}</span>
         </div>
@@ -53,12 +60,13 @@ export function Deck(p: DeckProps) {
           </button>
         </div>
         <div className={deck.right}>
-          <button type="button" className={deck.step} aria-label={m.restart} title={m.restart} disabled={p.noSteps} onClick={p.onRestart}>
+          <button type="button" className={`${deck.step} ${p.settings ? deck.restart : ""}`} aria-label={m.restart} title={m.restart} disabled={p.noSteps} onClick={p.onRestart}>
             <Glyph path={RESTART_PATH} />
           </button>
           <select className={styles.speed} aria-label={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
             {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
           </select>
+          {p.settings && <span className={deck.settings}>{p.settings}</span>}
           <span className={deck.divider} aria-hidden="true" />
           <label className={deck.switch}>
             <input type="checkbox" role="switch" checked={p.pauseAtMarks} onChange={(e) => p.onPauseAtMarks(e.currentTarget.checked)} />

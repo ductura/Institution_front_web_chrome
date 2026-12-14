@@ -425,6 +425,29 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(settings).toBeVisible();
     await expect(settings).toBeEnabled();
   });
+  test("the dock lets a student read and return to the same draft without losing text", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const editor = await open(page);
+    await closeGuide(page);
+    await editor.focus();
+    await page.keyboard.insertText("Bilješka o uzorku.");
+    await expect(editor).toContainText("Bilješka o uzorku.");
+    const more = page.locator("[data-above-sheet]").getByRole("button", { name: "Više", exact: true });
+    const dock = page.locator('[data-student-dock=""]');
+    for (const width of [390, 760]) {
+      await page.setViewportSize({ width, height: 844 });
+      await more.click();
+      await page.getByRole("menuitem", { name: "Čitanje", exact: true }).click();
+      await expect(page.locator(".editor-surface .ProseMirror").first()).toHaveAttribute("contenteditable", "false");
+      await expect(page.getByRole("button", { name: "Zatvori čitanje" })).toBeVisible();
+      await expect(dock.locator('[data-dock="write"]')).not.toHaveAttribute("aria-current", "true");
+      await dock.locator('[data-dock="write"]').click();
+      await expect(editor).toHaveAttribute("contenteditable", "true");
+      await expect(editor).toContainText("Bilješka o uzorku.");
+      await expect(more).toBeVisible();
+    }
+  });
+
   test("390: the targets stay 44 px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await open(page);
@@ -714,6 +737,15 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await expect(dock).toBeInViewport({ ratio: 0.99 });
       await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBeGreaterThan(290);
       await page.screenshot({ path: "test-results/editor-roles/student-panel-568.jpg", quality: 90, animations: "disabled", caret: "hide" });
+      const plan = sheet.locator(".mentor-tab__plan");
+      await plan.evaluate(node => node.scrollIntoView({ block: "center", behavior: "instant" }));
+      await expect(plan).toBeInViewport({ ratio: 0.99 });
+      await expect.poll(() => plan.evaluate(node => {
+        const r = node.getBoundingClientRect();
+        return [r.top + 2, r.bottom - 2].every(y => node.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      })).toBe(true);
+      await plan.tap({ trial: true });
+      await page.screenshot({ path: "test-results/editor-roles/plan-568.jpg", quality: 90, animations: "disabled", caret: "hide" });
       await dock.locator('[data-dock="write"]').tap();
       await expect(sheet).toBeHidden();
       await expect(tools.locator('[data-toolbar-action="redo"]').first()).toBeVisible();

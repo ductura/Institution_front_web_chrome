@@ -259,11 +259,9 @@
     visible = true;
     const paragraph = text(input.replayParagraph);
     const block = paragraph && alias(paragraph);
-    if (block && targets.has(block)) D30.open('writing', { block });
-    else {
-      D30.open();
-      if (paragraph) D30.toast('Ovaj odlomak više nije dostupan.');
-    }
+    const focus = block && targets.has(block) && D30.entries.some(entry => entry.id === 'writing');
+    D30.open(focus ? 'writing' : 'home', focus ? { block } : {});
+    if (paragraph && !focus) D30.toast('Ovaj odlomak više nije dostupan.');
   };
   window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);
 })();
