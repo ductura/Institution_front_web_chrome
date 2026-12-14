@@ -12,6 +12,7 @@ import { toolbarBehaviourHr as t } from "./messages.hr";
 import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
 import { nextToFold, OPEN_FROM_MORE, phoneToolbarActions, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
+import { hideLoneSeparators } from "./toolbar-separators";
 import { toolbarGlyph } from "./ToolbarGlyph";
 import { cssZoomOf } from "@ductura/ui";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
@@ -229,43 +230,16 @@ function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTML
   return [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)].filter((tool) => keys.includes(rowToolKey(tool)));
 }
 
-/**
- * ED-30: the tools folded into Više so the bar keeps one row. Measured before paint: a width change or a new
- * arrangement starts again from none folded, then one tool at a time goes until the bar fits.
- */
-/**
- * The prototype's fit() (toolbar2.js:89): a separator with no tool shown since the one before goes, and so does the
- * last one before the spacer when nothing follows it. The writing tools of the wrap count as one tool.
- */
-function hideLoneSeparators(row: HTMLElement, wrap: HTMLElement): void {
-  const shown = (el: HTMLElement) => !el.hasAttribute("data-folded") && el.getClientRects().length > 0;
-  // Measure visibility before changing separators to avoid repeated layouts.
-  const hidden = new Map<HTMLElement, boolean>();
-  let seen = false;
-  let lastSep: HTMLElement | null = null;
-  for (const el of row.querySelectorAll<HTMLElement>(":scope > *, :scope > [data-counters] > *")) {
-    if (el.hasAttribute("data-tool-sep")) {
-      hidden.set(el, !seen);
-      if (seen) lastSep = el;
-      seen = false;
-    } else if (el.hasAttribute("data-toolbar-spacer")) {
-      if (!seen && lastSep) hidden.set(lastSep, true);
-      break;
-    } else if (el === wrap) {
-      seen = [...(el.querySelector('[role="toolbar"]')?.children ?? [])].some((g) => g instanceof HTMLElement && shown(g));
-    } else if (!el.hasAttribute("data-counters") && shown(el)) {
-      seen = true;
-    }
-  }
-  for (const [separator, hide] of hidden) separator.toggleAttribute("data-orphan", hide);
-}
-
 /** STUD-3 (package toolbar): Komentar, the marker, the counters and Pronađi are not in the package's row; in the one top bar they always live in Više (their shortcuts stay). */
 /** The package's row shows only Navod and Umetni of the row tools; Fokus closes it; everything else lives in Više. */
 export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:cite", "row:insert", "row:focus"];
 export const ALWAYS_MORE_ROW = (key: string) => key.startsWith("row:") && !ALWAYS_SHOWN_ROW.includes(key);
 export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList"];
 
+/**
+ * ED-30: the tools folded into Više so the bar keeps one row. Measured before paint: a width change or a new
+ * arrangement starts again from none folded, then one tool at a time goes until the bar fits.
+ */
 function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean, context = "", keep: readonly string[] = [], always = false): string[] {
   const [folded, setFolded] = useState<string[]>([]);
   const [, setWidth] = useState(0);

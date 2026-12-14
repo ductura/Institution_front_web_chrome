@@ -26,7 +26,14 @@ async function command(path, body, method = 'POST') {
     headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new Error('HTTP ' + response.status);
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    const kind = data?.value?.error;
+    const known = ['element click intercepted', 'element not interactable', 'invalid argument',
+      'invalid element state', 'stale element reference', 'unknown command', 'unsupported operation'];
+    if (known.includes(kind)) console.error('WebDriver:', kind);
+    throw new Error('HTTP ' + response.status);
+  }
   if (method === 'DELETE') return;
   const { value } = await response.json();
   if (value?.error) throw new Error('WebDriver command failed');
@@ -57,13 +64,15 @@ async function reportLoad() {
       const scripts = performance.getEntriesByType('resource').filter(
         r => r.name.includes('/ogledni-rad/') && r.name.endsWith('.js'));
       return {
-        responseMs: Math.round(n?.responseStart ?? 0),
+        responseMs: n?.responseStart >= 0 ? Math.round(n.responseStart) : null,
         domMs: Math.round(n?.domContentLoadedEventEnd ?? 0),
         elapsedMs: Math.round(performance.now()),
         scripts: scripts.length,
         scriptMs: scripts.length ? Math.round(Math.max(...scripts.map(r => r.responseEnd))
           - Math.min(...scripts.map(r => r.startTime))) : 0,
         hasEditor: !!editor, editable: !!editor?.isContentEditable,
+        focused: !!editor && document.activeElement === editor,
+        typing: document.body.classList.contains('typing'),
         hasAlert: !!document.querySelector('[role="alert"]')
       };`);
     console.log(phone, 'load', JSON.stringify(metrics));
@@ -81,8 +90,53 @@ const actions = {
     await command(await element(selector) + '/click', {});
   },
   async type(selector, text) {
+    stage = 'editor focus';
+    const focused = () => execute('return document.activeElement === document.querySelector(arguments[0])', selector);
+    if (phone === 'iphone') {
+      await sleep(600);
+      if (!await focused()) {
+        console.log(phone, 'paragraph not focused, trying the writing control');
+        await actions.tap('#dock [data-act="startWriting"]');
+        stage = 'editor focus after writing control';
+      }
+    }
+    await until(focused);
     stage = 'text input';
+    const length = () => execute('return document.querySelector(arguments[0]).textContent.length', selector);
+    const before = await length();
     await command(await element(selector) + '/value', { text, value: [...text] });
+    // Safari can acknowledge element sendKeys without inserting anything into a
+    // contenteditable. Retry only an unchanged field, using real key actions.
+    await sleep(600);
+    if (phone === 'iphone' && await length() === before) {
+      stage = 'focused keyboard input';
+      console.log(phone, 'retry with keyboard actions');
+      await command('/actions', { actions: [{ type: 'key', id: 'keyboard',
+        actions: [...text].flatMap(value => [{ type: 'keyDown', value }, { type: 'keyUp', value }]),
+      }] });
+    }
+  },
+  async dismissKeyboard() {
+    stage = 'dismiss keyboard';
+    const button = '#dock [data-act="keyboard"]';
+    const closed = () => execute("return !document.body.classList.contains('typing') && document.activeElement !== document.querySelector('#writing')");
+    if (await execute('return !!document.querySelector(arguments[0])?.getClientRects().length', button)) {
+      await actions.tap(button);
+      await sleep(800);
+      if (await closed()) {
+        console.log(phone, 'keyboard control OK');
+        return;
+      }
+    }
+    if (phone === 'iphone' && !await closed()) {
+      // iOS can move the lower toolbar while the software keyboard animates.
+      // Report a missed tap separately even if tapping the title succeeds.
+      console.log(phone, 'keyboard control unconfirmed, trying title');
+      await actions.tap('#paperTitle');
+    }
+    stage = 'wait for keyboard dismissal';
+    await until(closed);
+    await sleep(450);
   },
   async rotate(orientation) {
     stage = 'rotate ' + orientation;
@@ -99,6 +153,8 @@ const actions = {
 try {
   const result = await command('', { capabilities: { alwaysMatch: {
     browserName,
+    // A JS click on an iOS paragraph can leave the keyboard closed.
+    ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
       projectName: 'Ductura', buildName: 'Staging ' + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,

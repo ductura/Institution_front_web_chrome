@@ -25,6 +25,10 @@
 :global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) {
   background: #30312e;
   color: #f7f4ed;
+}
+
+/* The inner manuscript defines its own default washes, so the night overrides belong there too. */
+:global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) :global([role="document"]) {
   --rp-paste: #5d4f30;
   --rp-paste-ink: #eacd90;
   --rp-del: #2b3b52;
@@ -102,13 +106,14 @@
 
 .menu {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .choice {
   flex: 1;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 10px;
   border: 1px solid var(--rp-border);
   border-radius: 9px;
   background: transparent;

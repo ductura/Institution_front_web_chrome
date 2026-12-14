@@ -1,6 +1,12 @@
 name: BrowserStack mobile
 on:
   workflow_dispatch:
+    inputs:
+      device:
+        description: Uređaj za ručnu provjeru
+        type: choice
+        options: [both, iphone, samsung]
+        default: both
   workflow_run:
     workflows: [Deploy staging]
     branches: [main]
@@ -50,7 +56,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        phone: [iphone, samsung]
+        phone: ${{ fromJSON(inputs.device == 'iphone' && '["iphone"]' || inputs.device == 'samsung' && '["samsung"]' || '["iphone","samsung"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

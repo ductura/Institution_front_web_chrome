@@ -11,6 +11,8 @@ export const displayMessages = {
   sentencePartial: "Raniji oblik ove rečenice nije moguće pouzdano povezati s prikazanim tekstom.",
   sentenceEmpty: "Do ovog koraka nema izdvojenih promjena za ovu rečenicu.",
   lookTitle: "Izgled prikaza",
+  lookPalette: "Tema",
+  palette: { graphite: "Grafit i zlato", studio: "Studio I", "studio-ii": "Studio II" },
   lookFrame: "Okvir",
   lookFrameDark: "Grafit",
   lookFrameLight: "Svijetli",

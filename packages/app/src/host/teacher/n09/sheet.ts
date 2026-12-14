@@ -19,7 +19,12 @@ export function originsAt(history: readonly ParagraphHistoryEntry[], n: number, 
   let text: string | null = null;
   let origins: Origin[] = [];
   for (const e of history) {
-    if (e.entry !== "change" || e.index > n) continue;
+    if (e.entry === "gap") {
+      // Matching words on either side of a gap do not prove that the same pasted characters survived it.
+      if (e.beforeIndex <= n) { text = null; origins = []; }
+      continue;
+    }
+    if (e.index > n) continue;
     const before = e.before ?? "";
     if (text !== before) origins = Array<Origin>(characters(before)).fill("typed");
     if (e.after === null) { text = null; origins = []; continue; }
@@ -28,6 +33,12 @@ export function originsAt(history: readonly ParagraphHistoryEntry[], n: number, 
     text = e.after;
   }
   return text === shown ? origins : null;
+}
+
+/** A resume checkpoint is verified text, but it does not establish how that text was entered. */
+export function originsBefore(history: readonly ParagraphHistoryEntry[], index: number, shown: string): Origin[] | null {
+  if (history.some((entry) => entry.entry === "gap" && entry.beforeIndex === index)) return null;
+  return originsAt(history, index - 1, shown);
 }
 
 export type SheetPiece = { kind: "plain" | "inserted" | "removed"; text: string; pasted: boolean } | { kind: "caret" };

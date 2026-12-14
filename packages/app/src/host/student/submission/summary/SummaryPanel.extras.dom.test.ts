@@ -25,6 +25,32 @@ describe("process summary extras in the panel (F4-PRE-R04)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
+  it("mounts the extra reads only for a ready summary, including after a retry", async () => {
+    const fetch = vi.fn(async () => json({}));
+    vi.stubGlobal("fetch", fetch);
+    const errors = vi.spyOn(console, "error");
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const render = (summary: SummaryPanelProps["summary"]) =>
+      act(async () => { root?.render(h(SummaryPanel, { ...base, summary })); });
+    try {
+      await render({ kind: "loading" });
+      expect(fetch).not.toHaveBeenCalled();
+      await render(base.summary);
+      const first = fetch.mock.calls.length;
+      expect(first).toBeGreaterThan(0);
+      await render({ kind: "error" });
+      await render({ kind: "loading" });
+      expect(fetch).toHaveBeenCalledTimes(first);
+      await render(base.summary);
+      expect(fetch).toHaveBeenCalledTimes(2 * first);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it("reads the declaration again, and only it, when the declaration key changes", async () => {
     const urls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL) => { urls.push(String(url)); return json({}); }));

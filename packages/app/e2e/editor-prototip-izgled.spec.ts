@@ -15,7 +15,7 @@ const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
 const SCOPE = "d".repeat(64);
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
-async function open(page: Page) {
+async function open(page: Page, workState: "not_started" | "in_progress" = "in_progress") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: "izmisljena-oznaka-prijave-0201" },
   }));
@@ -25,9 +25,17 @@ async function open(page: Page) {
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
-    json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
+    json: { assignments: [{ assignmentId: ID, workState }] },
   }));
+  const newWork = workState === "not_started";
+  if (newWork) {
+    await page.route(`**/api/v1/assignments/${ID}/start`, (route) => {
+      workState = "in_progress";
+      return route.fulfill({ json: { workId: "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", rulesVersion: 3, language: "hr" } });
+    });
+  }
   await page.goto(PATH);
+  if (newWork) await page.getByRole("button", { name: /^Započni rad/ }).click();
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
@@ -931,4 +939,55 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
   await modes.getByRole("button", { name: "Pisanje" }).click();
   await expect(editor).toHaveAttribute("contenteditable", "true");
   await expect(editor).toContainText("voćke");
+});
+
+for (const state of ["not_started", "in_progress"] as const) {
+  test(`writing modes follow the visible panel and preserve the draft (${state})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const editor = await open(page, state);
+    const modes = page.getByRole("navigation", { name: "Način rada" });
+    const current = modes.locator('[aria-current="page"]');
+    await editor.focus();
+    await page.keyboard.insertText("Moja bilješka.");
+    await expect(editor).toContainText("Moja bilješka.");
+    const draft = await editor.textContent();
+    await modes.getByText("Čitanje").click();
+    await expect(current).toHaveText("Čitanje");
+    await expect(page.locator("main .ProseMirror").first()).toHaveAttribute("contenteditable", "false");
+    await modes.getByText("Provjera").click();
+    await expect(current).toHaveText("Provjera");
+    await expect(page.locator("#right-tab-review")).toHaveAttribute("aria-selected", "true");
+    await modes.getByText("Pisanje").click();
+    await expect(current).toHaveText("Pisanje");
+    await expect(page.locator("#right-tab-comments")).toHaveAttribute("aria-selected", "true");
+    await expect(editor).toBeFocused();
+    await page.locator("#right-tab-review").click();
+    await expect(current).toHaveText("Provjera");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('[data-student-dock=""] [data-dock="check"]').click();
+    const sheet = page.locator('[data-student-dock="sheet"]');
+    await expect(sheet.locator('[data-dock="check"]')).toHaveAttribute("aria-current", "true");
+    await sheet.locator('[data-dock="write"]').click();
+    await expect(editor).toBeFocused();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(current).toHaveText("Pisanje");
+    await expect(page.locator("header[data-one-bar] [data-save]")).toBeInViewport();
+    await expect(page.getByRole("link", { name: /^Predaj rad/ }).first()).toBeInViewport({ ratio: 0.99 });
+    expect(await editor.textContent()).toBe(draft);
+  });
+}
+
+test("writing leaves review when Mentor and Sources are hidden", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("ductura.editor.panel-layouts", JSON.stringify({
+    right: { layout: "a", mobile: "same", hideGroups: ["comments", "sources"] },
+  })));
+  const editor = await open(page);
+  const modes = page.getByRole("navigation", { name: "Način rada" });
+  await modes.getByText("Provjera").click();
+  await expect(page.locator("#right-tab-review")).toHaveAttribute("aria-selected", "true");
+  await modes.getByText("Pisanje").click();
+  await expect(modes.getByText("Pisanje")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#right-tab-work")).toHaveAttribute("aria-selected", "true");
+  await expect(editor).toBeFocused();
 });

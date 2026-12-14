@@ -12,7 +12,7 @@ import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import { BelowBarTarget } from "./below-bar";
 import { StudentMasthead } from "./StudentMasthead";
-import { ReadingSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
+import { ReadingSlot, ReviewSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, STORAGE_KEY,
 } from "../layout/layout-settings";
@@ -247,21 +247,24 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
   // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
   const sheetOrder: readonly PanelGroup[] = ["comments", "sources", "review", "work", "assistant"];
-  const rightGroups = docked && narrowPanel ? [...visibleGroups(prefs.right)].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : visibleGroups(prefs.right);
+  const shownGroups = visibleGroups(prefs.right);
   const merged = toolsInHeader && tools != null;
   const student = merged && leftSections?.workTitle != null;
   // Mentor is the first student tab on desktop and in the phone sheet. Direct panel requests take priority.
   const studentTabs = student && (rightLayout === "a" || (docked && narrowPanel));
-  const initialGroup = studentTabs && rightGroups.includes("comments") ? "comments" : "sources";
+  const initialGroup = studentTabs && shownGroups.includes("comments") ? "comments" : "sources";
   const selection = pickedGroup === undefined ? initialGroup : pickedGroup;
+  const openGroup = rightLayout === "b" ? contextView : selection;
+  // An explicit check can temporarily reveal a hidden review without changing the saved panel preferences.
+  const reviewing = student && rightOpen && !focus && openGroup === "review";
+  const available = reviewing && !shownGroups.includes("review") ? [...shownGroups, "review" as const] : shownGroups;
+  const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
   const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
   // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.
-  const shownGroups = visibleGroups(prefs.right);
-  const openGroup = rightLayout === "b" ? contextView : selection;
   const dockActive: DockPart | null = drawer === "left" ? "contents"
     : drawer === "right" ? (Object.keys(DOCK_GROUPS) as DockPart[]).find((part) => DOCK_GROUPS[part] === openGroup) ?? null
     : reading?.active ? null : "write";
@@ -271,6 +274,11 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     const group = DOCK_GROUPS[part];
     if (!group) {
       if (reading?.active) reading.change(false);
+      if (student && openGroup === "review") {
+        const next = shownGroups.includes("comments") ? "comments" : shownGroups.find((item) => item !== "review") ?? null;
+        setSelection(next);
+        setContextView(null);
+      }
       const toText = () => document.querySelector<HTMLElement>('main [contenteditable="true"]')?.focus();
       // A closing sheet gives the focus back to what opened it, so from the sheet's dock the text takes it after that.
       if (drawer !== null || reading?.active) setTimeout(toText, 0); else toText();
@@ -315,7 +323,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
       {(!merged || phone) && leftToggle}
-      {header}
+      <ReviewSlot.Provider value={student ? { active: reviewing, resume: () => pickDock("write") } : null}>{header}</ReviewSlot.Provider>
       <span className={shell.grow} />
       {!merged && rightToggle}
     </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}
