@@ -275,7 +275,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     if (!group) {
       if (reading?.active) reading.change(false);
       if (student && openGroup === "review") {
-        const next = shownGroups.includes("comments") ? "comments" : shownGroups[0] ?? null;
+        const next = shownGroups.includes("comments") ? "comments" : shownGroups.find((item) => item !== "review") ?? null;
         setSelection(next);
         setContextView(null);
       }
