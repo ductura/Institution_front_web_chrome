@@ -70,12 +70,18 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   // True once the teacher's page has been read: only then are the teacher's kinds part of the muted set the bell writes.
   const [teacher, setTeacher] = useState(false);
 
+  // An old inbox response can trigger additional assignment and history
+  // reads. Invalidate it on pause, even if it arrives after the next wake.
+  const pollVersion = useRef(0);
+  const paused = useRef(false);
   const refresh = useCallback(async () => {
+    if (stagingHost() && (document.hidden || paused.current)) return;
+    const version = pollVersion.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
     const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
       readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
     ]);
-    if (!alive.current) return;
+    if (!alive.current || version !== pollVersion.current || (stagingHost() && document.hidden)) return;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
     update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
   }, [inbox, update]);
@@ -86,12 +92,17 @@ export default function ShellNotifications({ base, transport, owner, historyCall
 
   useEffect(() => {
     alive.current = true;
-    if (!stagingHost() || !document.hidden) void refresh();
-    const stop = backgroundPoll(() => void refresh(), POLL_MS);
+    const resume = () => { paused.current = false; void refresh(); };
+    resume();
+    const stop = backgroundPoll(resume, POLL_MS, () => {
+      paused.current = true;
+      pollVersion.current++;
+    });
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
     if (!stagingHost()) document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive.current = false;
+      pollVersion.current++;
       stop();
       document.removeEventListener("visibilitychange", onVisible);
     };

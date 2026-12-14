@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import ShellNotifications, { removeLegacyKeys } from "./ShellNotifications";
@@ -325,6 +325,38 @@ describe("a recorded submission that was withdrawn", () => {
     await flush();
     act(() => button("Obavijesti, nepročitanih: 1").click());
   };
+
+  it("does not start history reads from a response received while staging is hidden", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const historyCall = vi.fn(historyOf([sub]));
+    const transport: InboxTransport = {
+      ...server(204).transport,
+      list: async () => {
+        await delay.held;
+        return { ok: true, body: { notifications: [recorded], nextBefore: null } };
+      },
+    };
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, historyCall: historyCall as never })));
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(historyCall).not.toHaveBeenCalled();
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
 
   it("does not say the submission is recorded once the latest event is a withdrawal", async () => {
     await mountWith([sub, wd]);
