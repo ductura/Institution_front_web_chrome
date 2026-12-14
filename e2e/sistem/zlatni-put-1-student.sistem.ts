@@ -55,10 +55,19 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     try {
       const teacherPage = await teacher.newPage();
       await signInThroughPreloader(teacherPage, 'demo-teacher');
-      return await createFreshAssignment(teacherPage, {
+      const fresh = await createFreshAssignment(teacherPage, {
         ...int03Names(new Date(), runId),
         workType: 'seminar_paper', aiPolicy: 'partially_allowed', aiPurposes: ['proofreading', 'literature_search'],
       });
+      // New assignments default to optional on the server. INT-03 exercises a required declaration.
+      const rule = await teacherPage.evaluate(async (id) => {
+        const response = await fetch(`/api/v1/teacher/assignments/${id}/declaration-required`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ required: true }),
+        });
+        return { status: response.status, body: await response.json() };
+      }, fresh.assignmentId);
+      expect(rule).toMatchObject({ status: 200, body: { required: true } });
+      return fresh;
     } finally {
       await teacher.close();
     }
