@@ -30,12 +30,21 @@ type Message = { side: MentorItem["side"] | ""; text: string; label: string };
 type Discussion = { item: MentorItem; notes: Message[] };
 type Conversations = { feed: ExchangeFeed; discussions: Map<string, Discussion> };
 
-// Only remember server-confirmed text encountered while this panel was open.
-// The API retains the last objection but drops a proposal when it is returned.
+// Prefer the recorded rounds, even after skipped revisions or a reopened discussion.
+// Older servers expose only the last objection. Never infer an author for missed rounds.
 function update(previous: Conversations | null, feed: ExchangeFeed): Conversations {
   const discussions = new Map<string, Discussion>();
   for (const item of feed.items) {
     if (item.lane !== "mentors") continue;
+    if (item.history) {
+      const notes: Message[] = [];
+      for (const round of item.history) {
+        notes.push({ side: round.proposedBy, text: round.proposal, label: "Prijedlog" });
+        notes.push({ side: round.proposedBy === "lead" ? "second" : "lead", text: round.objection, label: "Napomena za doradu" });
+      }
+      discussions.set(item.id, { item, notes });
+      continue;
+    }
     const old = previous?.discussions.get(item.id);
     const same = old && old.item.side === item.side && old.item.revision <= item.revision;
     const last = same ? old.item : undefined;
@@ -236,7 +245,7 @@ function Conversation({ documentId, blocks, initial, title, current, verify, onC
                   <strong>{note.side ? (note.side === pair.side ? "Ti" : pair.otherName) + ", " : ""}{note.label}</strong>
                   <p>{note.text}</p>
                 </div>)}
-                <p>Prikazane su poruke dostupne od otvaranja ovog pregleda.</p>
+                {!pair.history && <p>Prikazane su poruke dostupne od otvaranja ovog pregleda.</p>}
               </div>
             </details>}
           </section>
@@ -257,7 +266,9 @@ function Conversation({ documentId, blocks, initial, title, current, verify, onC
               {field("Napomena za doradu", "Što još treba uskladiti?")}
               <div className={styles.actions}>
                 <Button disabled={busy || !!clean(draft)} onClick={() => send("approve")}><Icon name="check" />Potvrdi dogovor</Button>
-                {submit("return", "Vrati na doradu")}
+                {(pair.history?.length ?? 0) >= 50
+                ? <p>Ovaj razgovor dosegnuo je 50 dorada. Za daljnju raspravu otvori novi razgovor.</p>
+                : submit("return", "Vrati na doradu")}
               </div>
             </>}
           </section>

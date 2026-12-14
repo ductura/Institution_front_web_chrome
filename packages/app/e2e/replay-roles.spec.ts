@@ -53,6 +53,10 @@ for (const role of ["student", "teacher"] as const) {
       await expect(dialog).toBeInViewport({ ratio: 0.98 });
       await expect(dialog.getByRole("button", { name: "Pokreni", exact: true }).first()).toBeInViewport();
       await expect(dialog.getByText("Promjena 2 od 3", { exact: true }).first()).toBeAttached();
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      });
       await page.screenshot({ path: `test-results/editor-roles/replay-${role}-${width}.jpg`, quality: 90, animations: "disabled", caret: "hide" });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     }

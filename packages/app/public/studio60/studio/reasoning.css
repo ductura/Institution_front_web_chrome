@@ -104,18 +104,18 @@
   border-top:1px solid var(--line2);padding:19px 0;align-items:start
 }
 .d30 .rg-entry-selected{border-color:var(--gold)}
-.d30 .rg-entry small{color:var(--gold);font:600 11px/1.5 var(--ui);margin-top:3px}
+.d30 .rg-entry small,.d30 .rg-entry .rg-mark{color:var(--gold);font:600 11px/1.5 var(--ui);margin-top:3px}
 .d30 .rg-entry p{font:400 19px/1.45 var(--serif);color:var(--text);max-width:84ch;white-space:pre-line}
 .d30 .rg-end{display:flex;gap:3px;flex-direction:column;align-items:stretch}
-/* Keep the teacher's private annotation button under the paragraph number
-   while the two standard review actions retain their column. */
-@container reason (width > 550px){
-  .d30 .rg-entry{position:relative}
-  .d30 .rg-entry .rg-mark{
-    position:absolute;inset-inline-start:-6px;margin-block-start:28px;
-    width:40px;height:40px;padding:0
-  }
-  .d30 .rg-mark span{display:none}
+/* The paragraph number doubles as a touch target, using the gutter and row padding. */
+.d30 .rg-entry .rg-mark{
+  display:block;text-align:start;width:40px;max-width:none;
+  padding:12px 0 12px 12px;margin:-9px 0 -12px -12px
+}
+.d30 .rg-mark:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}
+.d30 .rg-inline{
+  display:inline;font:inherit;min-height:0;padding:4px 0;margin:-4px 0;
+  text-decoration:underline;text-underline-offset:3px
 }
 .d30 .rg-taglist{display:flex;flex-wrap:wrap;gap:8px}
 .d30 .rg-tag{

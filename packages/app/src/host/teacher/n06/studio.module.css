@@ -223,6 +223,26 @@
   .dock { min-height: 48px; padding-block: 2px calc(2px + env(safe-area-inset-bottom)); }
   .panel { height: 100%; }
 }
+/* A read-only preview keeps its return control. The editor and the teacher tools
+   stay mounted so drafts and selection survive switching back. */
+.frame[data-preview="true"] :is(.header .studio, .header .plan, [data-teacher-work-links]) {
+  display: none;
+}
+.frame[data-preview="true"] .notice {
+  padding: 10px 18px;
+  font-size: .9rem;
+  line-height: 1.4;
+}
+.frame[data-preview="true"] .header .preview {
+  color: var(--active);
+  min-width: 44px;
+  min-height: 44px;
+  width: auto;
+  padding-inline: 5px;
+}
+@media (min-width: 370px) and (max-width: 559px) {
+  .frame[data-preview="true"] .header .preview span { display: inline; }
+}
 @media print {
   .frame, .workspace, .stage, .scroll, .panel { display: block; height: auto; overflow: visible; transform: none; position: static; }
   .header, .rail, .dock, .toolbar, .ribbon { display: none; }

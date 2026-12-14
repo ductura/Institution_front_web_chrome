@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
-import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem } from "@/client/studio-exchange";
+import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
 import styles from "./reflections.module.css";
 
 const skills = [
@@ -13,7 +13,8 @@ const choices = skills.map(([value, label]) => ({ value, label }));
 const label = (skill: string) => choices.find(s => s.value === skill)?.label ?? skill;
 type Access = { documentId: string; current: () => boolean; onSessionEnd?: () => void };
 type Reflection = Pick<PortfolioItem, "period" | "skill" | "text">;
-type Command = ExchangeCommand & { lane: "portfolio" };
+type Command = ExchangeCommand & { lane: "portfolio" | "private" };
+type Cards = { shared: PortfolioItem[]; personal: PrivateItem[] };
 const initial = () => ({ period: new Date().toLocaleDateString("hr-HR"), skill: "argument", text: "" });
 // Only a title typed or deliberately selected by the student goes into the
 // readable reflection. It is not a document ID or permission to read that work.
@@ -25,7 +26,7 @@ const workOf = ({ text }: Reflection) => {
   return title.length <= 180 && !/[\r\n]/.test(title) ? title : "";
 };
 const workNames = (cards: readonly Reflection[]) => new Set(cards.map(workOf));
-const unavailable = "Podijeljene osvrte trenutačno nije moguće učitati.";
+const unavailable = "Osvrte trenutačno nije moguće učitati.";
 const failure = {
   signedOut: "Sesija je završila.", denied: "Pristup portfelju više nije dostupan.",
   conflict: "Osvrt se promijenio. Pregledaj najnoviju verziju prije ponovnog pokušaja.",
@@ -35,8 +36,8 @@ const failure = {
 
 // Read only while the user is looking at this portfolio. Never keep displaying
 // a stale teacher copy after a failed refresh or restore from a background tab.
-function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boolean) {
-  const [items, setItems] = useState<PortfolioItem[] | null>(null);
+function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boolean, student = false) {
+  const [cards, setCards] = useState<Cards | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -44,26 +45,38 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   const version = useRef(0);
   const reading = useRef(false);
   const refresh = useCallback(async () => {
-    if (!current() || !open || document.hidden || lock.current || reading.current) return;
+    if (!current()) { setCards(null); return; }
+    if (!open || document.hidden || lock.current || reading.current) return;
     reading.current = true;
     const generation = ++version.current;
-    const outcome = await readExchange(documentId, "portfolio", current);
+    const [feed, own] = await Promise.all([
+      readExchange(documentId, "portfolio", current),
+      student ? readExchange(documentId, "private", current) : undefined,
+    ]);
     if (generation !== version.current) return;
     reading.current = false;
-    if (!current()) { setItems(null); return; }
-    if (outcome.kind === "ok") {
-      setItems(outcome.data.items.filter((item): item is PortfolioItem => item.lane === "portfolio"));
+    if (!current() || document.hidden) { setCards(null); return; }
+    if (feed.kind === "ok" && (!own || own.kind === "ok")) {
+      const shared = feed.data.items.filter((item): item is PortfolioItem => item.lane === "portfolio");
+      const personal = own?.data.items.filter((item): item is PrivateItem => item.lane === "private") ?? [];
+      // A move in another tab can fall between the two reads. Only its newer
+      // revision may be shown, in particular never restore withdrawn feedback.
+      const newer = new Map<string, number>();
+      for (const card of [...shared, ...personal]) newer.set(card.id, Math.max(card.revision, newer.get(card.id) ?? 0));
+      const latest = (card: PortfolioItem | PrivateItem) => newer.get(card.id) === card.revision;
+      setCards({ shared: shared.filter(latest), personal: personal.filter(latest) });
       setError("");
     } else {
-      setItems(null);
-      setError(outcome.kind === "unknown" ? unavailable : failure[outcome.kind]);
-      if (outcome.kind === "signedOut") onSessionEnd?.();
+      setCards(null);
+      const kinds = [feed.kind, own?.kind];
+      setError(kinds.includes("signedOut") ? failure.signedOut : kinds.includes("denied") ? failure.denied : unavailable);
+      if (kinds.includes("signedOut")) onSessionEnd?.();
     }
-  }, [documentId, current, onSessionEnd, open]);
+  }, [documentId, current, onSessionEnd, open, student]);
 
   useEffect(() => {
-    if (!open) { setItems(null); setError(""); setNotice(""); return; }
-    const invalidate = () => { version.current++; reading.current = false; setItems(null); };
+    if (!open) { setCards(null); setError(""); setNotice(""); return; }
+    const invalidate = () => { version.current++; reading.current = false; setCards(null); };
     const visibility = () => { if (document.hidden) invalidate(); else void refresh(); };
     void refresh();
     const timer = window.setInterval(() => { void refresh(); }, 5000);
@@ -77,7 +90,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   }, [open, refresh]);
 
   async function send(command: Command, message: string, done: () => void) {
-    if (!open || lock.current || !current() || !items) return;
+    if (!open || lock.current || document.hidden || !current() || !cards) return;
     lock.current = true;
     setBusy(true);
     version.current++;
@@ -85,19 +98,26 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     setNotice("");
     const outcome = await writeExchange(documentId, command, current);
     lock.current = false;
-    if (!current()) return;
     setBusy(false);
+    if (!current()) { setCards(null); return; }
     if (outcome === "ok") {
       done();
       setNotice(message);
     } else {
-      setNotice(failure[outcome]);
+      const destination = command.op === "create" ? command.lane :
+        command.op === "share" ? "portfolio" : command.op === "withdraw" ? "private" : null;
+      const limit = destination === "private" && cards.personal.length >= 100
+        ? "Već imaš 100 privatnih osvrta. Prvo izbriši jedan od njih."
+        : destination === "portfolio" && cards.shared.length >= 100
+          ? "Već imaš 100 podijeljenih osvrta. Prvo opozovi dijeljenje jednog od njih." : "";
+      setNotice(outcome === "conflict" && limit ? limit : failure[outcome]);
       if (outcome === "signedOut") onSessionEnd?.();
     }
-    if (outcome === "denied" || outcome === "signedOut" || command.op === "revoke" && outcome === "ok") setItems(null);
+    if (outcome === "denied" || outcome === "signedOut") { setCards(null); setError(failure[outcome]); return; }
+    if (student && outcome !== "invalid") setCards(null);
     await refresh();
   }
-  return { items, error, busy, notice, setNotice, refresh, send };
+  return { items: cards?.shared ?? null, personal: cards?.personal ?? [], error, busy, notice, setNotice, refresh, send };
 }
 
 function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { feedback?: string }; currentTitle?: string }) {
@@ -118,13 +138,14 @@ function Status({ data }: { data: AccessState }) {
   </>;
 }
 
-// Unshared reflections stay in the mounted editor, never in the exchange,
-// synced teacher notes, browser storage or a pending comment.
-type LocalCard = Reflection & { key: number };
 type StudentProps = Access & { selection: () => { sameParagraph: boolean; quote: string } | null };
 export function StudentPortfolio(props: StudentProps) {
+  return <StudentWork key={props.documentId} {...props} />;
+}
+
+function StudentWork(props: StudentProps) {
   const [open, setOpen] = useState(false);
-  const data = usePortfolio(props, open);
+  const data = usePortfolio(props, open, true);
   const [adding, setAdding] = useState(false);
   const [share, setShare] = useState(false);
   const [form, setForm] = useState(initial);
@@ -132,27 +153,21 @@ export function StudentPortfolio(props: StudentProps) {
   const [customTitle, setCustomTitle] = useState("");
   const otherTitle = work === "custom" ? customTitle.trim().normalize("NFC") : work === "current" ? "" : work.slice(1);
   const titleLine = otherTitle ? titlePrefix + otherTitle + "\n\n" : "";
-  const [privateCards, setPrivate] = useState<LocalCard[]>([]);
-  const works = workNames([...privateCards, ...(data.items ?? [])]);
+  const works = workNames([...data.personal, ...(data.items ?? [])]);
   const options = new Set(works);
   if (work.startsWith("#")) options.add(otherTitle);
-  const unique = useRef(0);
-  const [confirm, setConfirm] = useState<string | number | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [excerpt, setExcerpt] = useState("");
-  const newPrivate = (card: Reflection) => {
-    const item = { key: ++unique.current, period: card.period, skill: card.skill, text: card.text };
-    setPrivate(old => [item, ...old]);
-  };
+  const published = "Osvrt je podijeljen s nastavnicima zadatka.";
+  function confirmation(card: PrivateItem | PortfolioItem, op: "share" | "withdraw" | "revoke") {
+    return card.lane + ":" + op + ":" + card.id + ":" + card.revision;
+  }
   function close() {
     if (data.busy) return;
     setConfirm(null);
     setShare(false);
     setOpen(false);
-  }
-  function publish(card: Reflection, done: () => void) {
-    void data.send({ lane: "portfolio", op: "create", skill: card.skill, period: card.period, text: card.text },
-      "Osvrt je podijeljen s nastavnicima zadatka.", done);
   }
   function save() {
     const period = form.period.trim().normalize("NFC");
@@ -163,16 +178,13 @@ export function StudentPortfolio(props: StudentProps) {
     if (!period || !body) { data.setNotice("Unesi razdoblje i napiši osvrt."); return; }
     const card = { ...form, text, period };
     const done = () => { setWork("current"); setCustomTitle(""); setForm(initial()); setShare(false); setAdding(false); setFilter(""); };
-    if (share) publish(card, done);
-    else {
-      newPrivate(card);
-      data.setNotice("Osvrt je samo u otvorenom uređivaču.");
-      done();
-    }
+    if (share) void data.send({ ...card, lane: "portfolio", op: "create" }, published, done);
+    else void data.send({ ...card, lane: "private", op: "create" }, "Privatni osvrt je spremljen.", done);
   }
   const visible = (item: Reflection) => !filter || item.skill === filter;
   const shared = data.items?.filter(visible) ?? [];
-  const local = privateCards.filter(visible);
+  const personal = data.personal.filter(visible);
+  const privateFull = data.personal.length >= 100;
   return <>
     <Button size="dense" tone="secondary" onClick={() => {
       const selected = props.selection();
@@ -187,7 +199,7 @@ export function StudentPortfolio(props: StudentProps) {
           <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh()}>Osvježi</Button>
           {!adding && <Button disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</Button>}
         </div>
-        <p>Privatni osvrt ostaje ovdje dok je otvoren ovaj prikaz uređivača. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</p>
+        <p>Privatni osvrt sprema se uz rad i vidiš ga samo ti. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</p>
         <Status data={data} />
         {adding && <section className={styles.card}>
           <Select label="Rad" disabled={data.busy} value={work} options={[
@@ -208,35 +220,58 @@ export function StudentPortfolio(props: StudentProps) {
           <Checkbox label="Prikaži i mentoru" checked={share} disabled={data.busy} onChange={e => setShare(e.target.checked)} />
           <div className={styles.row}>
             <Button tone="quiet" disabled={data.busy} onClick={() => { setAdding(false); setShare(false); }}>Odustani</Button>
-            <Button busy={data.busy} disabled={share && !data.items} onClick={save}>Spremi osvrt</Button>
+            <Button busy={data.busy} disabled={!data.items} onClick={save}>Spremi osvrt</Button>
           </div>
         </section>}
         <Select label="Osvrti po vještini" options={[{ value: "", label: "Sve vještine" }, ...choices]} value={filter}
           onChange={e => { setFilter(e.target.value); setConfirm(null); }} />
-        {local.map(card => <article key={card.key} className={styles.card}>
+        {personal.map(card => <article key={card.id} className={styles.card}>
           <RecordText card={card} />
           <small>Samo u studentskom prikazu</small>
-          {confirm === card.key ? <div className={styles.row}>
+          {confirm === confirmation(card, "share") ? <div className={styles.row}>
             <p>Podijeliti ovaj osvrt{workOf(card) ? " i naslov drugog rada" : ""} s nastavnicima ovog zadatka?</p>
             <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
-            <Button disabled={!data.items} busy={data.busy} onClick={() => publish(card, () => {
-              setPrivate(old => old.filter(c => c.key !== card.key)); setConfirm(null);
-            })}>Potvrdi dijeljenje</Button>
-          </div> : <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(card.key)}>Prikaži mentoru</Button>}
+            <Button busy={data.busy} onClick={() => void data.send({
+              lane: "private", op: "share", id: card.id, revision: card.revision,
+            }, published, () => setConfirm(null))}>Potvrdi dijeljenje</Button>
+          </div> : confirm === confirmation(card, "revoke") ? <div className={styles.row}>
+            <p>Trajno izbrisati ovaj privatni osvrt?</p>
+            <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
+            <Button busy={data.busy} onClick={() => void data.send({
+              lane: "private", op: "revoke", id: card.id, revision: card.revision,
+            }, "Privatni osvrt je izbrisan.", () => setConfirm(null))}>Potvrdi brisanje</Button>
+          </div> : <div className={styles.row}>
+            <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "share"))}>Prikaži mentoru</Button>
+            <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "revoke"))}>Izbriši osvrt</Button>
+          </div>}
         </article>)}
         {shared.map(card => <article key={card.id} className={styles.card}>
           <RecordText card={card} />
           <small>Prikazano mentoru</small>
-          {confirm === card.id + ":" + card.revision ? <>
-            <p>Opoziv briše zajednički osvrt i komentar mentora. Tvoj tekst ostaje u otvorenom uređivaču.</p>
+          {privateFull && confirm === confirmation(card, "revoke") ? <>
+            <p>Trajno izbrisati podijeljeni osvrt i komentar mentora? Dijeljenje će prestati i neće ostati privatna kopija.</p>
             <div className={styles.row}>
               <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
-              <Button busy={data.busy} onClick={() => void data.send({ lane: "portfolio", op: "revoke", id: card.id, revision: card.revision },
-                "Dijeljenje je opozvano.", () => { newPrivate(card); setConfirm(null); })}>Potvrdi opoziv</Button>
+              <Button busy={data.busy} onClick={() => void data.send({
+                lane: "portfolio", op: "revoke", id: card.id, revision: card.revision,
+              }, "Dijeljenje je opozvano i osvrt je trajno izbrisan.", () => setConfirm(null))}>Potvrdi trajno brisanje</Button>
             </div>
-          </> : <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(card.id + ":" + card.revision)}>Sakrij od mentora</Button>}
+          </> : privateFull && confirm === confirmation(card, "withdraw") ? <>
+            <p>Već imaš 100 privatnih osvrta. Za čuvanje ovog osvrta prvo oslobodi jedno mjesto. Dijeljenje možeš odmah opozvati ako trajno izbrišeš ovaj osvrt.</p>
+            <div className={styles.row}>
+              <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
+              <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "revoke"))}>Opozovi i izbriši osvrt</Button>
+            </div>
+          </> : confirm === confirmation(card, "withdraw") ? <>
+            <p>Opoziv briše komentar mentora. Tvoj se osvrt vraća među privatne osvrte.</p>
+            <div className={styles.row}>
+              <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(null)}>Odustani</Button>
+              <Button busy={data.busy} onClick={() => void data.send({ lane: "portfolio", op: "withdraw", id: card.id, revision: card.revision },
+                "Dijeljenje je opozvano.", () => setConfirm(null))}>Potvrdi opoziv</Button>
+            </div>
+          </> : <Button tone="secondary" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "withdraw"))}>Sakrij od mentora</Button>}
         </article>)}
-        {!adding && !!data.items && !shared.length && !local.length && <p>{filter ? "Nema osvrta za tu vještinu." : "Zabilježi prvi osvrt o radu."}</p>}
+        {!adding && !!data.items && !shared.length && !personal.length && <p>{filter ? "Nema osvrta za tu vještinu." : "Zabilježi prvi osvrt o radu."}</p>}
       </div>
     </Dialog>
   </>;

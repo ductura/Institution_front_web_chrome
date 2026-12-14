@@ -182,7 +182,7 @@
       u[event.target.id.slice(3)]=event.target.value;u.focus=event.target.id;c.refresh();
     };
     for(const f of filters)f.addEventListener('change',filter);
-    if(u.focus){filters.find(f=>f.id===u.focus)?.focus({preventScroll:true});delete u.focus}
+    if(u.focus){c.root.querySelector('#'+u.focus)?.focus({preventScroll:true});delete u.focus}
     const seek=u.seek;delete u.seek;
     if(seek)raf=requestAnimationFrame(()=>{
        const el=c.root.querySelector('.rg-'+seek);
@@ -193,10 +193,11 @@
   function nodeForm(c,d,u,fromTags){
     const n=d.nodes.find(x=>x.id===u.edit?.id),start=u.edit?.block||n?.block||c.selected;
     const id=candidates(c).some(b=>b.id===start)?start:candidates(c)[0]?.id;
-    if(!id)return '<div class="d-empty">Najprije napiši odlomak u radu.</div>'+act('cancel','Natrag','ArrowLeft');
+    if(!id)return `<div class="d-empty">${teacherReview(c)?'Nema dostupnih odlomaka za označavanje.':'Najprije napiši odlomak u radu.'}</div>`+act('cancel','Natrag','ArrowLeft');
     const type=n?.type||u.edit?.type||'claim';
     return `<aside class="d-card d-stack rg-inspect">
       <div class="d-between"><h2>${n?'Uredi oznaku':fromTags?'Nova oznaka':'Dodaj na kartu'}</h2>${act('cancel','Zatvori','X','quiet')}</div>
+      ${teacherReview(c)?'<p class="d-note">Oznake i veze ostaju na tvojoj privatnoj karti. Tekst rada ostaje neizmijenjen.</p>':''}
       ${select('rg-block','Odlomak',opts(c),id)}
       <div class="d-quote rg-picked">${h(byId(c,id).text)}</div>
       ${select('rg-type','Uloga odlomka',roles,type)}
@@ -252,14 +253,13 @@
     const shown=!u.local||!n?null:new Set([n.id,...neighbors(d,n.id).map(e=>related(e,n.id))]);
     const edgeCount=shown?d.edges.filter(e=>shown.has(e.from)&&shown.has(e.to)).length:d.edges.length;
     const side=can&&u.edit?nodeForm(c,d,u,false):can&&u.edge&&n?edgeForm(c,d,u,n):n?inspect(c,d,u,n):'';
-    const add=can?act('node','Dodaj na kartu','Plus','primary'):'';
-    const privacy=teacherReview(c)?'<p class="d-note">Oznake i veze ostaju na tvojoj privatnoj karti. Tekst rada ostaje neizmijenjen.</p>':'';
-    const welcome=privacy&&!side;
+    const empty=teacherReview(c)?'Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-node">dodaj ga na kartu</button>.':
+      can?'Dodaj prvi odlomak ili prijavi hipotezu.':'Oznake će se pojaviti kad student poveže odlomke.';
     return `<div class="rg-wrap d-stack">
       <div class="d-between">
        <div class="d-row">${act('tags','Oznake odlomaka','Bookmark','soft')}
        ${act('register','Prijava hipoteza','FileCheck2','quiet')}</div>
-       ${welcome?'':privacy+add}
+       ${modeWrite(c)?act('node','Dodaj na kartu','Plus','primary'):''}
       </div>
       ${u.suggest&&can&&!u.edit?`<div class="d-card d-between"><p class="d-note">Odabrani odlomak još nema mjesto na karti.</p>${act('new-tag','Označi odlomak','Plus','soft',u.suggest)}</div>`:''}
       <div class="rg-map">
@@ -268,10 +268,10 @@
              <span class="d-kicker">${icon('Waypoints',16)} Dijelovi · ${shown?.size??ns.length}  /  Veze · ${edgeCount}</span>
              ${ns.length>1?act('filter',u.local?'Prikaži sve':'Samo povezano',u.local?'LayoutGrid':'Focus','quiet'):''}
            </div>
-           ${n?renderGraph(c,d,u,n):`<div class="d-empty">Karta je prazna. ${can?'Dodaj prvi odlomak ili prijavi hipotezu.':'Oznake će se pojaviti kad student poveže odlomke.'}</div>`}
+           ${n?renderGraph(c,d,u,n):`<div class="d-empty">Karta je prazna. ${empty}</div>`}
            ${n?'<div class="rg-legend"><span>Veza</span><span>Ograničenje</span></div>':''}
         </div>
-        ${welcome?`<aside class="d-stack">${privacy}<div>${add}</div></aside>`:side}
+        ${side}
       </div>
     </div>`;
   }
@@ -305,14 +305,15 @@
           const heading=b.chapter!==last;last=b.chapter;
           const label=tags.length?'Još oznaka':'Označi';
           const description=tags.length?`Još oznaka za odlomak ${i+1}`:`Označi odlomak ${i+1}`;
+          const number=String(i+1).padStart(2,'0');
           const marker=teacherReview(c)?
-            `<button class="d-btn soft rg-mark" type="button" data-do="rg-new-tag" ${attr(b.id)} aria-label="${description}" title="${description}">${icon('Plus')}<span>${label}</span></button>`:
-            can?act('new-tag',label,'Plus','soft',b.id):'';
+            `<button class="rg-mark" type="button" data-do="rg-new-tag" ${attr(b.id)} aria-label="${description}" title="${description}">${number}</button>`:
+            `<small>${number}</small>`;
           return `${heading?`<h2>${h(b.heading||chs[b.chapter]||'Rad')}</h2>`:''}
             <article class="rg-entry ${u.tagBlock===b.id?'rg-entry-selected':''}" data-rg-block="${h(b.id)}">
-              <small>${String(i+1).padStart(2,'0')}</small>
+              ${marker}
               <div><p>${h(b.text)}</p><div class="rg-taglist">${tagButtons(tags)}</div></div>
-              <div class="rg-end">${marker}${c.teacher?act('defense','Pitanje','Speech','soft',b.id):''}
+              <div class="rg-end">${modeWrite(c)?act('new-tag',label,'Plus','soft',b.id):''}${c.teacher?act('defense','Pitanje','Speech','soft',b.id):''}
               ${act('jump','U radu','ArrowUpRight','quiet',b.id)}</div>
             </article>`;
         }).join('')||'<div class="d-empty">Nema odlomaka za prikaz.</div>'}
@@ -361,6 +362,14 @@
   const teacherReview=c=>c.privateReview&&c.teacher&&!c.imported;
   function reviewHypotheses(c,d,u){
     const marked=d.markedHypotheses||[];
+    if(!marked.length&&!u.addHypothesis)return `<div class="rg-wrap d-stack"><div class="rg-plans">
+      <aside class="d-stack">
+        <div class="d-between"><h2>Označene hipoteze</h2></div>
+        <p class="d-note">Ovdje će se prikazati hipoteze koje označiš u radu.</p>
+        <p class="d-note">Oznake i bilješke vidljive su samo tebi. Rad ostaje neizmijenjen. Pitanje za studenta možeš zasebno pripremiti kao komentar.</p>
+      </aside>
+      <div class="d-card d-stack"><h2>Plan prije analize</h2><p>Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-review-add">označi hipotezu</button>.</p></div>
+    </div></div>`;
     const current=marked.find(x=>x.block===u.reviewBlock)||marked.at(-1);
     const blocks=candidates(c);
     const available=blocks.filter(b=>!marked.some(item=>item.block===b.id));
@@ -379,8 +388,8 @@
         ${select('rg-block','Odlomak s hipotezom',choose(available),candidate.id)}
         <div class="d-quote rg-picked">${h(candidate.text)}</div>
         ${row([act('review-mark','Označi hipotezu','Lightbulb','primary'),
-          current&&act('review-open','Odustani','X','quiet',current.block)])}
-      </div>`:'<div class="d-empty">Nema dostupnih odlomaka za označavanje.</div>';
+          act('review-cancel','Odustani','X','quiet')])}
+      </div>`:`<div class="d-empty">Nema dostupnih odlomaka za označavanje. ${act('review-cancel','Natrag','ArrowLeft','quiet')}</div>`;
     }else{
       const block=byId(c,current.block), draft=u.reviewDrafts?.get(current.block);
       const findings=blocks.filter(b=>b!==block);
@@ -415,8 +424,9 @@
   }
   function reviewAction(c,d,u,task,id){
     if(!teacherReview(c))return;
+    if(task==='review-add'){u.addHypothesis=true;u.seek='form';u.focus='rg-block';return c.refresh()}
+    if(task==='review-cancel'){u.addHypothesis=false;return c.refresh()}
     const marked=d.markedHypotheses??=[];
-    if(task==='review-add'){u.addHypothesis=true;u.seek='form';return c.refresh()}
     if(task==='review-mark'||task==='review-open'){
       const block=task==='review-mark'?get(c,'block'):id;
       if(!marked.some(item=>item.block===block)){
@@ -499,6 +509,7 @@
     switch(task){
       case 'node':case 'new-tag':
         close();u.edit=task==='node'?{id}:{block:id,type:types[u.role]?u.role:'claim'};
+        if(teacherReview(c))u.focus='rg-block';
         return show('inspect');
       case 'edge':close();u.edge={id};return show('inspect');
       case 'remove-node':u.confirm=id;return show('inspect');

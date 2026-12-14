@@ -9,17 +9,21 @@ type Audio = Passage & { lane: "audio"; note: string; audio: string };
 type Reflection = { lane: "portfolio"; period: string; skill: string; text: string };
 type Pair = Passage & { lane: "mentors"; topic: string; lead: string };
 export type AudioItem = Audio & Version & { own: boolean };
+export type PrivateItem = Omit<Reflection, "lane"> & Version & { lane: "private" };
 export type PortfolioItem = Reflection & Version & { feedback: string };
 export type MentorItem = Pair & Version & {
   second: string; proposal: string; objection: string; final: string;
+  history?: { proposal: string; proposedBy: Side; objection: string }[];
   side: Side; otherName: string; proposedBy: Side | "";
 };
-export type ExchangeItem = AudioItem | PortfolioItem | MentorItem;
+export type ExchangeItem = AudioItem | PortfolioItem | PrivateItem | MentorItem;
 export type Lane = ExchangeItem["lane"];
 export type ExchangeFeed = { items: ExchangeItem[]; candidates: { id: string; name: string }[] };
 export type ExchangeCommand =
-  | ({ op: "create" } & (Audio | Reflection | (Pair & { otherId: string })))
+  | ({ op: "create" } & (Audio | Reflection | Omit<PrivateItem, keyof Version> | (Pair & { otherId: string })))
   | (Version & { lane: "audio" | "portfolio"; op: "revoke" })
+  | (Version & { lane: "private"; op: "share" | "revoke" })
+  | (Version & { lane: "portfolio"; op: "withdraw" })
   | (Version & { lane: "portfolio"; op: "feedback"; text: string })
   | (Version & { lane: "mentors"; op: "second" | "propose" | "return"; text: string })
   | (Version & { lane: "mentors"; op: "approve" });

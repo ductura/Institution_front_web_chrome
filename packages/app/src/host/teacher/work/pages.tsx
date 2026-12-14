@@ -299,7 +299,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                 renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
-          {!stopped && <ul className={linkStyles.links}>
+          {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
             <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}

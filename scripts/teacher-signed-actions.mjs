@@ -122,14 +122,14 @@ const scenarios = {
   6:["ev-edit",{"ev-forms":"sudjelovanja","ev-vars":"participacija"},"ev-save-term"],
   7:[{"d-send-start":1},"packet","preview","release"],8:["src-sync","src-swap",{"src-search":"mlad"},"src-search"],
   9:[{"src-caption":"Usporedba skupina"},"src-commit"],10:[{"rg-chapter":1},"rg-clear"],
-  11:["as-new",{"as-title":"Jasnoća","as-desc":"Navedi opseg i ograničenja."},"as-save-criterion","as-link","as-add-link"],
-  12:["as-pick","as-link",{"as-paragraph":1},"as-add-link"],13:["as-after",{"as-blind-note":"Provjeri obrazloženje."},"as-blind-draft"],
+  11:["as-new",{"as-title":"Jasnoća","as-desc":"Navedi opseg i ograničenja."},"assessment-info","as-save-criterion","as-link","as-add-link"],
+  12:["as-pick","as-link",{"as-paragraph":1},"as-add-link"],13:["as-after",{"as-blind-note":"Provjeri obrazloženje."},"blind-notice","as-blind-draft"],
   14:[{"cc-prompt":"Što se zaključuje?","cc-hint-1":"Pregledaj polazište.","cc-hint-2":"Usporedi uzorke.","cc-transfer":"Provjeri zaključak."},"cc-hint-create"],
   15:["cc-hint-add"],16:[{"dcTranscript":"Posebno pripaziti na citat."},"sendAudio"],
   17:["paint","zoom"],18:['?[data-do=as-std-form][data-id=new]',{"as-set-title":"Provjera rada","as-set-course":"Politika","as-set-kind":"Diplomski"},"as-std-save"],
   19:['?[data-do=as-std-form][data-id=example]',{"as-example-title":"Primjer","as-example-text":"Usporedba dviju skupina.","as-example-why":"Uzorci se razlikuju."},"as-std-save"],
   20:[{"cc-focus":"Dopuni uvod."},"cc-ready-save"],21:[{"cc-question":"Koje je istraživačko pitanje?","cc-premise":"Mijenjamo uzorak.","cc-what":"Mijenja li se rezultat?"},"cc-save-q"],
-  22:["cc-alt"],23:["rating","as-submit"],24:["rg-review-mark",{"rg-block":1,"rg-private":"Nalaz o uzorku treba poduprijeti."},"rg-review-save"],25:[{"cc-partner":"Drugi mentor","cc-topic":"Usporedba","cc-lead":"Navesti veličinu uzorka."},"cc-pair-create"],
+  22:["cc-alt"],23:["rating","as-submit"],24:["rg-review-add","rg-review-mark",{"rg-block":1,"rg-private":"Nalaz o uzorku treba poduprijeti."},"rg-review-save"],25:[{"cc-partner":"Drugi mentor","cc-topic":"Usporedba","cc-lead":"Navesti veličinu uzorka."},"cc-pair-create"],
   26:["preview-role",{"as-task":"Osvrt na metodologiju."},"as-task-save"],27:["ev-open-term"],28:["ev-attach","ev-audit"],
   29:[{"dcTitle":"Uvod","dcBody":"Početna ideja."},"storeCard","zoom"],30:["cc-portfolio-open"],
   31:["df-diff","df-whole"],32:["df-only-open"],
@@ -151,6 +151,21 @@ const scenarios = {
 };
 async function act(page, frame, step, actions) {
   const panel=frame.locator(".d-content");
+  if(step==="assessment-info"){
+    const menu=frame.locator("[data-sys=teacher]");
+    await menu.click();
+    await frame.locator("#d-teacher [data-do=as-assessment-info]").click();
+    await expect(panel.locator("#as-info")).toContainText("ostaju privatni");
+    await panel.locator("[data-do=as-close-info]").click();
+    await expect(menu).toBeFocused();
+    await expect(panel.locator("#as-title")).toHaveValue("Jasnoća");
+    return;
+  }
+  if(step==="blind-notice"){
+    await expect(panel.locator("#as-comment-info")).toBeVisible();
+    await expect(panel.locator("#as-comment-info")).toContainText("ima tvoje ime");
+    return;
+  }
   if(step==="preview-role") {
     await panel.getByRole("button",{name:"Isprobaj kao recenzent"}).click();
     const href=await page.getByRole("link",{name:/Isprobaj kao recenzent/}).getAttribute("href");
@@ -213,7 +228,13 @@ async function act(page, frame, step, actions) {
     await panel.locator("#d-packet").setInputFiles({name:download.suggestedFilename(),mimeType:"application/json",buffer});
     return;
   }
+  if(step==="ev-new-table" || step==="rg-review-add"){
+    await frame.locator("[data-sys=teacher]").click();
+    await frame.locator('#d-teacher [data-do="'+step+'"]').click();
+    return;
+  }
   if(step==="cc-portfolio-open"){
+    await expect(panel).toContainText("Nema podijeljenih osvrta.");
     const menu=frame.locator("[data-sys=teacher]");
     await menu.focus();
     await menu.press("Enter");
@@ -269,6 +290,7 @@ try {
       if (distinct.has(action.id)) continue;
       distinct.add(action.id);
       await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
+      if (action.n===30) await expect(live.locator(".d-content")).toContainText("Nema podijeljenih osvrta.");
       const capture = async (page, frame, label) => {
         await frame.locator(".d-content").evaluate(async () => {
           await document.fonts.ready;
@@ -310,7 +332,7 @@ try {
         }
       }
       const after=await inventory(live);
-      if (action.n===30) assert.match(after.text,/Otvori podijeljene osvrte/);
+      if (action.n===30) assert.match(after.text,/Nema podijeljenih osvrta/);
       if (action.n===3 && !missing) await expect(live.locator(".d-content")).toContainText("38 → 39");
       if (action.n===28 && !missing) await expect(live.locator(".d-content")).toContainText("Za pregled · 1");
 

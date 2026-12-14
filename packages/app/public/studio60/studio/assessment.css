@@ -1,6 +1,10 @@
 /* Studio · Kriteriji, slijepi pregled, mjerila i vršnjački pregled */
 .d30 .as-rubric{display:grid;grid-template-columns:minmax(215px,.87fr) minmax(270px,1.35fr) minmax(240px,1fr);align-items:start;gap:16px}
 .d30 .as-rubric>*{min-width:0}
+.d30 #as-info{margin-bottom:16px}
+.d30 .as-rating-privacy,.d30 .as-blind-privacy{display:none}
+.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy,
+.d30 aside:is(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) .as-blind-privacy{display:block}
 .d30 .as-rail{padding:16px 14px}
 .d30 .as-rail-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .d30 .as-mobile-select{display:none}

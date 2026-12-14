@@ -54,7 +54,12 @@ test("a private argument map reveals indirect dependencies on a cited source", a
   const { frame, click, go } = await openReview(page);
   await go(1);
   for (const [index, type] of ["evidence", "claim"].entries()) {
-    await click("rg-node");
+    if (index === 0) await frame.locator(".rg-stage [data-do=rg-node]").click();
+    else {
+      await frame.locator("[data-sys=teacher]").click();
+      await frame.locator("#d-teacher [data-do=rg-node]").click();
+    }
+    await expect(frame.locator("#rg-block")).toBeFocused();
     await frame.locator("#rg-block").selectOption({ index });
     await frame.locator("#rg-type").selectOption(type);
     await click("rg-save-node");
@@ -75,10 +80,46 @@ test("a private argument map reveals indirect dependencies on a cited source", a
   await expect(page.locator("body")).not.toHaveAttribute("data-action", /.+/);
 });
 
+test("private paragraph and hypothesis marks work from a narrow teacher view", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 900 });
+  const { frame, click, go } = await openReview(page);
+  await go(10);
+  const marker = frame.getByRole("button", { name: "Označi odlomak 2", exact: true });
+  await marker.press("Enter");
+  await expect(frame.locator("#rg-block")).toBeFocused();
+  await expect(frame.locator("#rg-block")).toHaveValue(await marker.getAttribute("data-id") as string);
+  await frame.locator("#rg-caption").fill("Uzgoj");
+  await click("rg-save-tag");
+  await expect(frame.getByRole("button", { name: "Još oznaka za odlomak 2" })).toBeVisible();
+  await frame.locator("[data-sys=teacher]").click();
+  await frame.locator("#d-teacher [data-do=rg-new-tag]").click();
+  await expect(frame.locator("#rg-block")).toBeFocused();
+  await click("rg-cancel");
+  await go(24);
+  await frame.locator("[data-sys=teacher]").click();
+  await frame.locator("#d-teacher [data-do=rg-review-add]").click();
+  await expect(frame.locator("#rg-block")).toBeFocused();
+  await click("rg-review-mark");
+  await frame.locator("#rg-private").fill("Privatna usporedba");
+  await click("rg-review-save");
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Privatna usporedba/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-action", /.+/);
+});
+
 test("checking a numeric claim on mobile changes only the private table and its live calculation", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 900 });
   const { frame, click, go } = await openReview(page);
   await go(28);
+  const menu = frame.locator("[data-sys=teacher]");
+  await expect(frame.getByRole("button", { name: "Provjeri rad" })).toBeVisible();
+  await menu.click();
+  await expect(frame.locator("#d-teacher [data-do=ev-new-table]")).toBeVisible();
+  await click("ev-new-table");
+  await expect(frame.locator("#ev-paragraph")).toBeFocused();
+  await expect(frame.getByText(/privatne bilješke uz ovaj rad/)).toBeVisible();
+  await click("ev-cancel");
+  await expect(menu).toBeFocused();
+  await menu.press("Enter");
   await click("ev-new-table");
   await expect(frame.locator("[data-do=ev-example]")).toHaveCount(0);
   await click("ev-numbers");
@@ -204,7 +245,14 @@ test("assessments and examples stay in their edition even when the editor revisi
   await page.evaluate(detail => {
     window.dispatchEvent(new CustomEvent("test-discussion", { detail }));
   }, { available: true, submitted: true, topics, rounds: [] });
-  await expect(frame.getByText(/Rad je predan/)).toBeVisible();
+  // This edition has no linked thread or mentor assessment yet. Its submission
+  // notice lives in the teacher's privacy and self-assessment guidance.
+  await expect(frame.locator("[data-do=as-discussion-invite]")).toHaveCount(0);
+  await frame.locator("[data-sys=teacher]").click();
+  await click("as-assessment-info");
+  await expect(frame.locator("#as-info").getByText(/Rad je predan/)).toBeVisible();
+  await click("as-close-info");
+  await expect(frame.locator("#as-info")).toHaveCount(0);
   await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
   await frame.locator('[name=as-rating][value=met]').check();
   await click("as-submit");

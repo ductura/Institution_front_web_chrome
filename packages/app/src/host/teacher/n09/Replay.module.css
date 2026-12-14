@@ -1223,6 +1223,12 @@
 /* The window is the prototype's page: top bar, the stage with the sheet and "Tijek pisanja", the deck. The default frame is the
    dark "Grafit"; its colours are custom properties of the window only, so a light frame is a second set of values. */
 .pop {
+  /* The surrounding student and faculty pages use different paragraph spacing.
+     Match the standalone player regardless of the page that opened it. */
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: normal;
   color-scheme: dark;
   --rp-bg: #222321;
   --rp-bar: #252624;

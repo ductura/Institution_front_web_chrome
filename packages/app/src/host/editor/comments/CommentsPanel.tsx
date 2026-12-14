@@ -430,8 +430,8 @@ export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted
   const copyPrint = async () => {
     try { await navigator.clipboard.writeText(printText(comments)); setMessage(t.copied); } catch { setMessage(t.copyFailed); }
   };
-  const chip = (label: string, on: boolean, click: () => void) => (
-    <Chip pressed={on} onClick={click}>{label}</Chip>
+  const chip = (label: string, on: boolean, click: () => void, key?: Kind) => (
+    <Chip key={key} pressed={on} onClick={click}>{label}</Chip>
   );
   const open = openForPrint(comments);
   const groups = repeated(comments);
@@ -486,7 +486,7 @@ export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted
           {chip(t.filters.mine(counts.mine), turn === "mine", () => setTurn(turn === "mine" ? null : "mine"))}
           {chip(t.filters.waitingFor(mentorWord, counts.other), turn === "other", () => setTurn(turn === "other" ? null : "other"))}
           {counts.fresh > 0 && chip(t.filters.fresh(counts.fresh), turn === "new", () => setTurn(turn === "new" ? null : "new"))}
-          {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k)))}
+          {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k), k))}
         </div>
       )}
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}

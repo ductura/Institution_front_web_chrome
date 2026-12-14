@@ -126,6 +126,15 @@
     const original = targets.get(id);
     return original !== undefined && exit('studio-jump', { id: original });
   }
+  let summary = null, summaryTicket = 0, source = null;
+  function requestPortfolioSummary() {
+    if (summary !== null) {
+      summary = null;
+      window.dispatchEvent(new Event('studio-portfolio-summary'));
+    }
+    const ticket = ++summaryTicket;
+    if (visible && !document.hidden) post('studio-portfolio-summary', { ticket });
+  }
   let micTicket = 0, onRecording = null;
   D30.host = Object.freeze({
     recordVoice: done => {
@@ -135,7 +144,9 @@
     },
     replay: id => post('studio-replay', { nodeId: targets.get(id) }),
     peerReview: () => post('studio-peer'),
-    portfolio: () => post('studio-portfolio'),
+    portfolioSummary: () => summary,
+    requestPortfolioSummary,
+    portfolio: () => { source = document.activeElement; post('studio-portfolio'); },
     mentors: id => post('studio-mentors', { nodeId: targets.get(id) }),
     audio: (id, quote, note, audio) => {
       if(id===undefined)return post('studio-audio');
@@ -194,7 +205,26 @@
       return;
     }
     if (input?.type === 'studio-status') { saved = input.status; status(); return; }
+    if (input?.type === 'studio-portfolio-summary') {
+      if (!visible || input.ticket !== summaryTicket) return;
+      const count = input.count;
+      const next = Number.isSafeInteger(count) && count >= 0 ? { available: true, count } : { available: false };
+      if (next.available !== summary?.available || next.count !== summary?.count) {
+        summary = next;
+        window.dispatchEvent(new Event('studio-portfolio-summary'));
+      }
+      return;
+    }
     if (input?.type === 'studio-resume') {
+      if (input.from === 'portfolio') {
+        requestPortfolioSummary();
+        const previous = source;
+        source = null;
+        if (previous?.isConnected && previous.getClientRects().length) {
+          previous.focus();
+          return;
+        }
+      }
       const button = input.from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
         input.from === 'preview' ? '[data-sys=preview]' :
         input.from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
@@ -208,6 +238,8 @@
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
+      ++summaryTicket;
+      source = summary = null;
       visible = false;
       D30.close();
       return;
@@ -223,6 +255,7 @@
     }
     document.documentElement.dataset.theme = input.theme === 'light' ? 'light' : 'dark';
     document.documentElement.dataset.paper = input.paper === 'dark' ? 'dark' : 'light';
+    summary = source = null;
     visible = true;
     const paragraph = text(input.replayParagraph);
     const block = paragraph && alias(paragraph);
