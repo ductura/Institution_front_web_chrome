@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Rail } from "./Rail";
 import { railMessages as r } from "./rail.messages.hr";
 import type { Histories } from "./video";
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import type { SessionSpan } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -15,7 +17,7 @@ const paste = (index: number) => ({ entry: "change", index, kind: "insert", sour
 const histories = new Map([["a", [paste(1)]], ["b", [paste(2)]]]) as unknown as Histories;
 
 let root: Root | null = null;
-afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 function mount(steps: number[], onWindowKey = vi.fn()) {
   const host = document.body.appendChild(document.createElement("div"));
@@ -28,6 +30,51 @@ const legendButton = (host: HTMLElement) => [...host.querySelectorAll<HTMLButton
 const items = (host: HTMLElement) => host.querySelectorAll('[data-picker="legend"] button');
 
 describe("Rail: review threads", () => {
+  it.each([320, 980])("includes the visible session label in its meaningful accessible name at %s px", (width) => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(width);
+    const spans: SessionSpan[] = [
+      { number: 1, first: 1, last: 2, startedAt: "", endedAt: "" },
+      { number: 2, first: 3, last: 4, startedAt: "", endedAt: "" },
+    ];
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const onSeek = vi.fn();
+    act(() => root!.render(h(Rail, { steps: [1, 2, 3, 4], place: 0, n: 1, total: 4, held: false, spans,
+      histories: new Map(), percent: 0, session: 1, onSeek })));
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('button[title^="Sesija "]')];
+    expect(buttons).toHaveLength(2);
+    expect(buttons.map((button) => button.textContent)).toEqual(width < 440 ? ["S1", "S2"] : ["Sesija 1", "Sesija 2"]);
+    buttons.forEach((button, index) => {
+      expect(button.getAttribute("aria-label")).toBe(`${button.textContent}, Skoči na sesiju ${index + 1}`);
+    });
+    act(() => buttons[1]!.click());
+    expect(onSeek).toHaveBeenCalledWith(3);
+  });
+
+  it("offers an annotation-only overlap from either legend and keeps the ordinary event unmarked", () => {
+    const onSeek = vi.fn();
+    const changes: ReplayPlayerChange[] = [
+      { index: 1, source: "editor", kind: "format", evidenceKind: "observed", segment: 0, blockIds: [] },
+      { index: 2, source: "unattributed", kind: "format", evidenceKind: "observed", segment: 1, blockIds: [],
+        restore: { revision: 8, restoredFromRevision: 3 }, suggestion: { beforeRevision: 7, authorRole: "teacher" } },
+    ];
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    act(() => root!.render(h(Rail, { steps: [1, 2], place: 0, n: 1, total: 2, held: false, spans: [], histories: new Map(), changes, percent: 0, session: null, onSeek })));
+    const markers = host.querySelectorAll<HTMLButtonElement>("button[data-pack]");
+    expect(markers).toHaveLength(1);
+    expect(markers[0]!.getAttribute("aria-label")).toContain("Vraćena verzija 3 kao verzija 8; Prihvaćen prijedlog nastavnika");
+    for (const label of [r.legendRestore, r.legendSuggestion]) {
+      const legend = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === label)!;
+      act(() => legend.click());
+      const offered = items(host);
+      expect(offered).toHaveLength(1);
+      expect(offered[0]!.textContent).toContain("Vraćena verzija 3 kao verzija 8; Prihvaćen prijedlog nastavnika");
+      act(() => (offered[0] as HTMLButtonElement).click());
+      expect(onSeek).toHaveBeenLastCalledWith(2);
+    }
+  });
+
   it("offers in the legend only the marks that are on the narrowed track", () => {
     const whole = mount([0, 1, 2]);
     act(() => legendButton(whole.host).click());

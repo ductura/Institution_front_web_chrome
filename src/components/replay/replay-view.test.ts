@@ -406,4 +406,15 @@ describe("annotations in both replay views", () => {
     expect(runEditOf(history, 2, "AB")).toMatchObject({ inserted: "B" });
     expect(runEditOf(history, 3, "ABC")).toMatchObject({ inserted: "C" });
   });
+
+  it("retains both explanations when a restore and an accepted suggestion overlap", () => {
+    const overlap = { ...typed, ...restored, ...accepted };
+    const labels = ["Vraćena verzija 4 kao verzija 10", "Prihvaćen prijedlog nastavnika"];
+    const label = labels.join("; ");
+    expect(annotationLabel(overlap)).toBe(label);
+    expect(changeSourceLabel(overlap)).toBe(label);
+    expect(describeChange(1, overlap.kind, [], overlap)).toContain(label);
+    expect(historyRows([overlap], 1)[0]).toMatchObject({ source: label });
+    expect(findForbiddenTerms(label, "hr")).toEqual([]);
+  });
 });

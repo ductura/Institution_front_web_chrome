@@ -625,7 +625,7 @@ describe("replay of a work of document v4 (the new editor)", () => {
     const loaded = await loadReplay(DOC, () => true, fetcher);
     if (loaded.kind !== "ok") throw new Error(loaded.kind);
     expect(loaded.sessions).toEqual(sessions);
-    expect(loaded.player.entries[0]).not.toHaveProperty("change.suggestion");
+    expect(loaded.player.entries[0]).toMatchObject({ change: { segment: 0, suggestion: { authorRole: "teacher", beforeRevision: 0 } } });
     expect(loaded.player.entries[1]).toMatchObject({ change: { segment: 0, suggestion: { authorRole: "teacher", beforeRevision: 0 } } });
     expect(loaded.player.documentAt(loaded.player.total)).toStrictEqual(v4.ends[1]!.toJSON());
   });

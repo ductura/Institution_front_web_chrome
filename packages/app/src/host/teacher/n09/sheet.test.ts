@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
-import { blockPieces, originsAt, type Origin } from "./sheet";
+import { blockPieces, originsAt, originsBefore, type Origin } from "./sheet";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null): ParagraphHistoryEntry =>
@@ -37,6 +37,14 @@ describe("originsAt", () => {
   it("says nothing when the history does not end in the text shown", () => {
     expect(originsAt(HISTORY, 2, "something else")).toBeNull();
     expect(originsAt([change(1, "paste", "", "xy"), change(2, "editor", "xy", null)], 2, "")).toBeNull();
+  });
+
+  it("does not carry pasted origins over a gap even when the checkpoint has identical paragraph text", () => {
+    const history: ParagraphHistoryEntry[] = [change(1, "paste", "", "xy"), { entry: "gap", gap: "resumed", beforeIndex: 2 }, change(2, "editor", "xy", "xy!")];
+    expect(originsAt(history, 1, "xy")).toEqual([P, P]);
+    expect(originsBefore(history, 2, "xy")).toBeNull();
+    expect(originsAt(history, 2, "xy!")).toEqual([T, T, T]);
+    expect(originsBefore(HISTORY, 3, "aXYb")).toEqual([T, P, P, T]);
   });
 });
 

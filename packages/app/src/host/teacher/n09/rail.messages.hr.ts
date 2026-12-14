@@ -14,6 +14,8 @@ export const railMessages = {
   legendPaste: "Lijepljenje",
   legendDelete: "Brisanje",
   legendReplace: "Zamjena",
+  legendRestore: "Vraćanje verzije",
+  legendSuggestion: "Prihvaćen prijedlog",
   legendEmpty: "Nema takvih oznaka u ovom radu.",
   note: "Ritam pisanja ne govori ništa o autorstvu ni o trudu.",
   previewStart: "Stanje prije prve promjene",
