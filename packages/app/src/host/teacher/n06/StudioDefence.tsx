@@ -2,7 +2,7 @@ import { Button, Dialog } from "@ductura/ui";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { replyComment, type ListOutcome } from "@/client/comments";
 import { isCommentBody } from "@/domain/collaboration";
-import { defenceRound, firstQuestion, nextMessage, verifiedEvidence, type Manuscript } from "../../defence";
+import { defenceRound, firstQuestion, nextMessage, verifiedEvidence, verifiedTransfer, type Manuscript } from "../../defence";
 import { discussionReply, discussionTopic } from "../../studio-discussion";
 
 type Conversation = {
@@ -54,7 +54,13 @@ export function useDefence(visible: boolean, channel: RefObject<MessagePort | nu
       return;
     }
     const { active, thread, snapshot } = current;
-    const needsEvidence = message.op === "against" || message.op === "close";
+    const transfer = "kind" in active && active.kind === "hints" && typeof message.body === "string"
+      && message.body.trim().split("\n")[0]?.trim() === "Primjena je potvrđena.";
+    if (transfer && !verifiedTransfer(active, manuscript())) {
+      channel.current?.postMessage({ type: "studio-defence-error" });
+      return;
+    }
+    const needsEvidence = transfer || message.op === "against" || message.op === "close";
     const body = "kind" in active
       ? discussionReply(active, message.body)
       : nextMessage(active, message.op, message.question, message.review, needsEvidence ? manuscript() : [])?.normalize("NFC");
@@ -72,7 +78,8 @@ export function useDefence(visible: boolean, channel: RefObject<MessagePort | nu
     if (!preview || !source?.current() || busy || changed) return;
     // A student can edit the work while the teacher reads the confirmation.
     // Re-read the same manuscript as Studio, not a verdict from the frame.
-    if (preview.needsEvidence && (!current || "kind" in current.active || !verifiedEvidence(current.active, manuscript()))) {
+    if (preview.needsEvidence && (!current || !("kind" in current.active
+      ? verifiedTransfer(current.active, manuscript()) : verifiedEvidence(current.active, manuscript())))) {
       setError("Dokaz više ne odgovara tekstu rada. Ponovno otvori Studio i provjeri navod.");
       return;
     }

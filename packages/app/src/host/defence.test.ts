@@ -1,7 +1,7 @@
 import { Schema } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 import type { CommentThread, ThreadComment } from "@/client/comments";
-import { defenceRound, evidenceOnly, evidencePosition, firstQuestion, nextMessage, withEvidence } from "./defence";
+import { defenceRound, evidenceOnly, evidencePosition, firstQuestion, nextMessage, verifiedTransfer, withEvidence } from "./defence";
 
 function entry(role: "student" | "teacher", body: string | null, isOwn = role === "teacher"): ThreadComment {
   return { body, role, isOwn, id: "ignored", createdWindow: "", deletedWindow: body ? null : "deleted" };
@@ -110,5 +110,27 @@ describe("a defence in the work conversation", () => {
     expect(ended.closed).toBe("ended");
     expect(ended.turns[1]?.review).toBe("Hvala.");
     expect(nextMessage(ended, "more", "Ponovno?", "")).toBeNull();
+  });
+});
+
+describe("applying a hint on another paragraph", () => {
+  const manuscript = [{ id: "p1", text: "Tvrdnja. Ovdje." }, { id: "p2", text: "🌿 Ovdje." }];
+  const topic = { block: "p1", quote: "Tvrdnja", start: 0 };
+  const transfer = (paragraph: number, character: number, argument = "Primjena.") => ({
+    ...topic, replies: [{ role: "student", body: withEvidence("Ovdje.", argument, { paragraph, character }) }],
+  });
+
+  it("uses a positioned quote in a different current paragraph and checks it again after an edit", () => {
+    expect(verifiedTransfer(transfer(2, 3), manuscript)).toBe(true);
+    expect(verifiedTransfer(transfer(1, 10), manuscript)).toBe(false);
+    expect(verifiedTransfer(transfer(2, 4), manuscript)).toBe(false);
+    expect(verifiedTransfer(transfer(2, 3), [manuscript[0]!, { id: "p2", text: "Ovdje." }])).toBe(false);
+    expect(verifiedTransfer(transfer(2, 3), [{ id: "p1", text: "Drugo." }, manuscript[1]!])).toBe(false);
+  });
+
+  it("never approves a hint request, an unexplained quote or a previous attempt", () => {
+    expect(verifiedTransfer(transfer(2, 3, ""), manuscript)).toBe(false);
+    expect(verifiedTransfer({ ...topic, replies: [{ role: "student", body: "Molim sljedeći trag." }] }, manuscript)).toBe(false);
+    expect(verifiedTransfer({ ...topic, replies: [...transfer(2, 3).replies, { role: "teacher", body: "Dopuni." }] }, manuscript)).toBe(false);
   });
 });

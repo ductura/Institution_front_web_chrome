@@ -214,11 +214,16 @@
       input('what','Potpitanje','Kako promjena utječe na tumačenje nalaza?','','text')+
       row(actionBtn('save-q','Dodaj pitanje','Plus')))
   }
+  function practiceStatus(c,q,alt){
+    const d=exchange(c,alt?'whatIf':'practice',q);
+    return !d?phase(alt?q.altTurns:q.turns):d.decision==='ok'?'Potvrđeno':
+      d.decision==='again'?'Dopuna':d.waiting?'Čeka pregled':d.topic?'Čeka odgovor':'Privatno';
+  }
   function renderDefense(c){
     const m=model(c),u=ui(c);fromMap(c);
     const q=pick(m.questions,u.question),alt=q&&u.alt&&!!q.what,list=q?(alt?q.altTurns:q.turns):[];
     const queue=card(between(smallTitle('Pitanja za vježbu'),pill(String(m.questions.length)))+
-      (m.questions.map((x,i)=>menuItem('question',x.id,i+1,nameOf(c,x.pid),cut(x.body,79),q===x&&!u.composing&&!u.mapMissing,x.turns.at(-1)?.decision==='ok'&&(!x.what||x.altTurns.at(-1)?.decision==='ok'))).join('')||blank('Još nema pitanja.'))+
+      (m.questions.map((x,i)=>menuItem('question',x.id,i+1,nameOf(c,x.pid),cut(x.body,79),q===x&&!u.composing&&!u.mapMissing,practiceStatus(c,x,false)==='Potvrđeno'&&(!x.what||practiceStatus(c,x,true)==='Potvrđeno'))).join('')||blank('Još nema pitanja.'))+
       row((c.teacher?b('ask','Novo pitanje','Plus'):'')+go('ready','Spremnost','ClipboardCheck')));
     if(c.teacher&&(u.composing||!q))return split(askForm(c),queue);
     if(!q||u.mapMissing&&!c.teacher){
@@ -233,8 +238,9 @@
       <div class="cc-footline"><span>${alt?'Promijenjeni uvjet':'Usmena vježba'}</span><span>${two(m.questions.indexOf(q)+1)} / ${two(m.questions.length)}</span></div>
     </section>`;
     const studentArea=canSend(c,list)?input('answer','Sažmi svoj odgovor','Objasni svojim riječima i navedi uporište u radu.',u.drafts?.[q.id+(alt?'_alt':'_base')]||'')+row(actionBtn('respond','Predaj odgovor','Send')):'';
-    const area=card(between(smallTitle(alt?'Odgovor na potpitanje':'Odgovor na pitanje'),pill(phase(list),list.at(-1)?.decision==='ok'))+
-      trail(c,list)+studentArea+reviewArea(c,list,'def',q.pid));
+    const d=exchange(c,alt?'whatIf':'practice',q),label=practiceStatus(c,q,alt);
+    const area=card(between(smallTitle(alt?'Odgovor na potpitanje':'Odgovor na pitanje'),pill(label,label==='Potvrđeno'))+
+      (d?sharedPanel(c,q,'def',d):trail(c,list)+studentArea+reviewArea(c,list,'def',q.pid)));
     return split((nav?between(nav,go('jump','U radu','ArrowUpRight',q.pid)):'')+front+
       (!c.teacher?timer():'')+blockRef(c,q.pid,q.text)+area,queue+
       (c.teacher?card(eyebrow('Rad s mentorom')+note('Pitanje možeš povezati s odlomkom i dodati promjenu uvjeta za drugi krug vježbe.')+row(go('new-ready','Uvrsti u pripremu','ListPlus',q.pid)+flip(c))):''))
@@ -242,6 +248,7 @@
   function defenseAction(c,cmd,id){
     const m=model(c),u=ui(c),q=pick(m.questions,u.question);
     const data=q?(u.alt&&q.what?q.altTurns:q.turns):[];
+    if(live(c)&&q&&['def-invite','def-accept','def-return'].includes(cmd))return sendShared(c,q,'def',cmd,id);
     switch(cmd){
       case 'tick':case 'reset':return u.clock?.(cmd==='reset');
       case 'ask':if(c.teacher){u.request=first(c);u.composing=true;c.refresh()}break;
@@ -252,6 +259,7 @@
         if(!pid||!body)return msg(c,'Odaberi ulomak i napiši pitanje.','question');
         if(!!scenario!==!!what)return msg(c,'Popuni oba polja za drugi krug ili ih ostavi praznima.',scenario?'what':'premise');
         const x=question(c,c.uid(),pid,body,scenario,what);
+        if(live(c)&&exchange(c,'practice',x).body.length>2000)return msg(c,'Skrati pitanje. U komentar stane do 2000 znakova.','question');
         m.questions.unshift(x);choose(c,x.id);u.fromMap=c.args;u.mapMissing=false;
         c.refresh('Pitanje je dostupno za vježbu.');break
       }
@@ -273,25 +281,163 @@
   registerScreen('defense',renderDefense,defenseAction,c=>{
     const u=ui(c),q=pick(model(c).questions,u.question),a=element(c,'answer');
     if(a&&q){const key=q.id+(u.alt&&q.what?'_alt':'_base');a.oninput=()=>{(u.drafts??={})[key]=a.value}}
-    return faceClock(c)
+    return live(c)?listen(c,'practice'):faceClock(c)
   });
+
+  // Only a confirmed comment can publish a prompt, one requested hint or a decision.
+  // Read the discussion on demand. Do not copy student replies into private notes.
+  const live=c=>c.privateReview&&c.teacher&&!c.imported&&!!c.comment;
+  const discussion=c=>live(c)&&window.D30.host?.discussion?.();
+  const requestHint='Molim sljedeći trag.';
+  const accepted={hints:'Primjena je potvrđena.',readiness:'Spremnost je potvrđena.',practice:'Odgovor je potvrđen.',whatIf:'Odgovor je potvrđen.'};
+  const returned={hints:'Vrati na doradu',readiness:'Za vježbu',practice:'Vrati na doradu',whatIf:'Vrati na doradu'};
+  function application(c,x,body,anchor){
+    const match=/^Dokaz iz rada, odlomak ([1-9]\d{0,7}), znak ([1-9]\d{0,7})\n„([\s\S]+?)”\n\nObrazloženje\n([\s\S]+)$/u.exec(body);
+    if(!match||!match[3].trim()||!match[4].trim())return;
+    if(match[3].trim().normalize('NFC')===anchor.trim().normalize('NFC'))return;
+    const target=paragraphs(c)[Number(match[1])-1],start=Number(match[2])-1;
+    if(!target||target.id===x.pid||start>=target.text.length)return;
+    const offset=[...target.text].slice(0,start).join('').length;
+    if(!target.text.startsWith(match[3],offset))return;
+    return {target:target.id,excerpt:match[3]};
+  }
+  function exchange(c,kind,item){
+    if(!live(c)||!item)return;
+    const hints=kind==='hints',list=hints?model(c).hints:kind==='readiness'?model(c).ready:model(c).questions;
+    const number=item.whole?1:list.length-list.indexOf(item);
+    const heading={hints:'Smjernice za doradu',readiness:'Priprema za pregled',practice:'Proba obrane',whatIf:'Promijenjena pretpostavka'}[kind];
+    const prompt=kind==='practice'?item.body:kind==='whatIf'?item.scenario+'\n\n'+item.what:hints?'Pitanje\n'+item.question+'\n\nPrimijeni drugdje\n'+item.task:item.focus;
+    const body=(heading+'\nKrug '+number+', '+(c.version||'nacrt')+'\n'+prompt).normalize('NFC');
+    const feed=discussion(c),block=paragraph(c,item.pid);
+    const matches=(feed?.topics||[]).filter(t=>t.kind===kind&&t.block===item.pid&&t.body===body);
+    const topic=matches.at(-1);
+    const changed=!block||(item.text!==undefined&&item.text!==block.text)||
+      (item.version!==undefined&&item.version!==c.version)||
+      (topic&&(!topic.quote||!block.text.startsWith(topic.quote,topic.start)));
+    const locked=!feed?.available?'Razgovor trenutačno nije dostupan.':feed.submitted?'Rad je predan.':
+      changed?'Odlomak se promijenio. Provjeri rad prije nove vježbe.':
+      matches.length>1?'Više je razgovora o istoj vježbi. Provjeri komentare uz rad.':
+      topic?.closed?'Razgovor je riješen.':'';
+    const replies=topic?.replies||[];
+    let count=0,decision='',answered=false;
+    for(const reply of replies){
+      const line=reply.body.split('\n')[0];
+      if(reply.role==='student'){
+        answered=true;
+        decision='';
+      }else if(reply.role==='teacher'){
+        // Deleting a request must never rewind a hint the teacher already sent.
+        const revealed=hints&&/^Trag ([1-3])$/.exec(line);
+        if(revealed)count=Math.max(count,Number(revealed[1]));
+        else if(answered&&line===accepted[kind])decision='ok';
+        else if(answered&&line===returned[kind])decision='again';
+      }
+    }
+    const last=replies.at(-1),student=last?.role==='student';
+    const requested=hints&&student&&last.body.trim()===requestHint;
+    const proof=hints&&student&&!requested&&application(c,item,last.body,topic.quote);
+    const waiting=student&&!requested;
+    const exhausted=requested&&count>=item.steps.length;
+    const reveal=requested&&!exhausted?('Trag '+(count+1)+'\n'+item.steps[count]).normalize('NFC'):'';
+    const key=topic?topic.number+'-'+topic.count:'';
+    return {kind,body,topic,locked,proof,decision,waiting,reveal,exhausted,count,key};
+  }
+  const whole=c=>({whole:true,pid:paragraphs(c)[0]?.id,focus:'Pregled cijelog rada\nJe li rad spreman za čitanje?'});
+  const sharedStatus=d=>d.decision==='ok'?'ready':d.waiting?'asked':'practice';
+  function sharedPanel(c,item,prefix,d){
+    const hints=d.kind==='hints',exercise=prefix!=='ready'&&prefix!=='read';
+    if(!d.topic)return d.locked?note(d.locked):note(hints?
+      'U komentar prelaze samo pitanje i zadatak. Tragove otkrivaš pojedinačno na zahtjev studenta.':
+      d.kind==='practice'?'Studentu se šalje samo početno pitanje. Promijenjena pretpostavka ostaje privatna.':
+      d.kind==='whatIf'?'U zaseban komentar prelaze samo promijenjena pretpostavka i potpitanje.':
+      'Privatne bilješke ostaju u Studiju. Studentu se šalje samo pitanje.')+
+      row(b(prefix+'-invite',hints?'Pregledaj zadatak za studenta':exercise?'Pregledaj pitanje za studenta':
+        item.whole?'Pozovi studenta na pregled rada':'Pozovi studenta na pripremu','Send'));
+    const thread=d.topic.replies.map(r=>conversation(r.role==='teacher'?'Mentor':'Student',r.body)).join('');
+    if(d.locked)return thread+note(d.locked);
+    if(d.decision)return thread+note(d.decision==='ok'?'Odgovor je potvrđen.':'Čeka se dopuna.');
+    if(d.exhausted)return thread+note('Svi su tragovi već poslani. Student sada može pokazati primjenu na drugom odlomku.');
+    if(d.reveal)return thread+row(actionBtn('reveal','Otkrij sljedeći trag','Lightbulb',d.key)+note('Otvoreno '+d.count+' / '+item.steps.length));
+    if(!d.waiting)return thread+note('Čeka se studentski odgovor.');
+    const invalid=hints&&!d.proof;
+    const context=invalid?note('Za potvrdu je potreban navod iz drugog odlomka i obrazloženje. Zatraži dopunu.'):
+      d.proof?blockRef(c,d.proof.target,'',true):'';
+    const field=exercise?'reply':item.whole?'read-note':'comment';
+    const label=exercise?'Potvrdi odgovor':item.whole?'Spremno za pregled':'Potvrdi spremnost';
+    return thread+context+`<div data-cc-response="${h(d.key+'-'+d.topic.replies.length)}">`+
+      input(field,'Povratna informacija studentu','Što je uvjerljivo, a što treba doraditi?')+'</div>'+
+      row((invalid?'':actionBtn(prefix+(exercise?'-accept':'-ok'),label,'Check',d.key))+
+        b(prefix+(exercise?'-return':'-again'),exercise?'Zatraži dopunu':item.whole?'Zatraži doradu':'Za vježbu','RotateCcw','soft',d.key));
+  }
+  function sendShared(c,item,prefix,cmd,id){
+    const hints=prefix==='hint',exercise=hints||prefix==='def';
+    const kind=prefix==='def'?(ui(c).alt&&item.what?'whatIf':'practice'):hints?'hints':'readiness';
+    const d=exchange(c,kind,item);
+    if(!d||d.locked)return c.toast(d?.locked||'Provjeri razgovor uz rad.');
+    if(cmd===prefix+'-invite'&&!d.topic){
+      if(d.body.length>2000)return c.toast('Skrati tekst zadatka prije slanja.');
+      return c.comment(item.pid,d.body);
+    }
+    if(!d.topic||d.key!==id)return c.toast('Provjeri najnoviji odgovor.');
+    if(cmd==='reveal'&&d.reveal)return window.D30.host.reply(d.topic,d.reveal);
+    const ok=cmd===prefix+(exercise?'-accept':'-ok');
+    if(!d.waiting||ok&&hints&&!d.proof)return;
+    if(!ok&&cmd!==prefix+(exercise?'-return':'-again'))return;
+    const field=exercise?'reply':item.whole?'read-note':'comment',feedback=read(c,field);
+    if(!ok&&!feedback)return msg(c,'Napiši što još treba dopuniti.',field);
+    const decision=(ok?accepted:returned)[d.kind];
+    window.D30.host.reply(d.topic,decision+(feedback?'\n'+feedback:''));
+  }
+  function listen(c,kind){
+    if(!live(c))return;
+    const snapshot=()=>{
+      const feed=discussion(c);
+      return JSON.stringify([feed?.available,feed?.submitted,feed?.topics.filter(t=>t.kind===kind||kind==='practice'&&t.kind==='whatIf')]);
+    };
+    const previous=snapshot();
+    const update=()=>{
+      if(previous===snapshot())return;
+      // Preserve unfinished forms. Never move a private draft into a public reply.
+      const fields=[...c.root.querySelectorAll('input[id^=cc-],textarea[id^=cc-],select[id^=cc-]')].map(el=>({
+        id:el.id,value:el.value,label:el.closest('label')?.querySelector('span')?.textContent,
+        response:el.closest('[data-cc-response]')?.dataset.ccResponse,focused:document.activeElement===el
+      }));
+      c.refresh();
+      for(const field of fields){
+        const el=c.root.querySelector('#'+field.id);
+        if(!el||field.label!==el.closest('label')?.querySelector('span')?.textContent)continue;
+        if(field.response!==el.closest('[data-cc-response]')?.dataset.ccResponse)continue;
+        el.value=field.value;
+        if(field.focused)el.focus({preventScroll:true});
+      }
+    };
+    window.addEventListener('studio-discussion',update);
+    return ()=>window.removeEventListener('studio-discussion',update);
+  }
 
   // A preparation item only turns green when a mentor explicitly marks it ready.
   function reading(c){
     const m=model(c),r=m.reading,latest=r?.version===c.version;
-    const label=!r?'Bez odluke':!latest?'Ranija verzija':r.status==='ready'?'Spremno za pregled':r.status==='asked'?'Čeka odluku':'Doraditi';
+    const item=whole(c),d=exchange(c,'readiness',item);
+    const label=d?.topic?states[sharedStatus(d)]:!r?'Bez odluke':!latest?'Ranija verzija':r.status==='ready'?'Spremno za pregled':r.status==='asked'?'Čeka odluku':'Doraditi';
     const history=r?note(r.version+' · '+r.date)+(r.request?conversation(c.author||'Student',r.request):'')+(r.message?conversation(c.mentor||'Mentor',r.message):''):'';
-    const body=c.teacher?
+    const body=d?.topic?sharedPanel(c,item,'read',d):c.teacher?
       input('read-note','Napomena uz odluku','Što treba provjeriti pri čitanju ili još doraditi?')+
-      row(actionBtn('read-ok','Spremno za pregled','Check')+b('read-again','Zatraži doradu','RotateCcw')):
+      row(actionBtn('read-ok','Spremno za pregled','Check')+b('read-again','Zatraži doradu','RotateCcw'))+
+      (d&&item.pid?note('Odluka se sprema privatno.')+sharedPanel(c,item,'read',d):''):
       latest&&r.status!=='practice'?row(flip(c)):
       input('read-request','Napomena uz zahtjev','Što želiš da mentor posebno pogleda?')+
       row(actionBtn('read-ask','Zatraži odluku','Send'));
-    return card(between(smallTitle('Je li rad spreman za čitanje?'),pill(label,latest&&r.status==='ready'))+history+
-      fold(c.teacher?'Odluka mentora · '+c.version:'Zahtjev za pregled · '+c.version,body,!r||!latest||r.status==='asked'&&c.teacher))
+    return card(between(smallTitle('Je li rad spreman za čitanje?'),pill(label,d?.topic?d.decision==='ok':latest&&r.status==='ready'))+history+
+      fold(c.teacher?'Odluka mentora · '+c.version:'Zahtjev za pregled · '+c.version,body,!!d?.topic||!r||!latest||r.status==='asked'&&c.teacher))
   }
   function renderReady(c){
-    const m=model(c),u=ui(c),r=pick(m.ready,u.ready),a=m.ready,n=a.length,done=a.filter(x=>x.status==='ready').length;
+    const m=model(c),u=ui(c);
+    const a=live(c)?m.ready.map(item=>{
+      const shared=exchange(c,'readiness',item);
+      return {...item,shared,status:shared.topic?sharedStatus(shared):item.status};
+    }):m.ready;
+    const r=pick(a,u.ready),n=a.length,done=a.filter(x=>x.status==='ready').length;
     const steps=`<div class="cc-tally">${a.map((x,i)=>`<button type="button" class="cc-slice cc-${x.status}" data-do="cc-ready-item" ${attr(x.id)} aria-label="${h(x.focus+' · '+states[x.status])}" title="${h(x.focus)}" aria-pressed="${r===x}"><span>${two(i+1)}</span></button>`).join('')}</div>`;
     const board=reading(c)+card(between(eyebrow('Potvrda mentora'),`<strong class="cc-stat">${done}<small> / ${n}</small></strong>`)+
       (n?steps+note(done===n?'Sve su točke pripreme potvrđene.':'Označi točku za pregled. Mentor potvrđuje svaki korak pripreme.'):blank('Mentor ovdje može dodati prvu točku pripreme.'))+
@@ -303,8 +449,9 @@
       row(actionBtn('ready-save','Dodaj u pripremu','Plus')+(n?go('ready-cancel','Odustani') : '')):blank('Za pripremu treba barem jedan odlomak u radu.'))),board);
     if(!r)return split(card(title('Priprema za obranu')+note('U primjeru možeš dodati ciljeve u mentorskom prikazu.')+row(flip(c))),board);
     const relevant=m.questions.filter(x=>x.pid===r.pid);
-    const practiceLink=relevant.map(q=>`<button class="cc-related" type="button" data-do="cc-practice" ${attr(q.id)}>${icon('GraduationCap',19)}<span>${h(q.body)}<small>${h(phase(q.turns))}${q.what?' · Što ako? '+h(phase(q.altTurns)):''}</small></span>${icon('ArrowUpRight',15)}</button>`).join('');
-    const comment=c.teacher?input('comment','Uputa ili obrazloženje','Što je uvjerljivo, a što treba još uvježbati?',r.comment)+
+    const practiceLink=relevant.map(q=>`<button class="cc-related" type="button" data-do="cc-practice" ${attr(q.id)}>${icon('GraduationCap',19)}<span>${h(q.body)}<small>${h(practiceStatus(c,q,false))}${q.what?' · Što ako? '+h(practiceStatus(c,q,true)):''}</small></span>${icon('ArrowUpRight',15)}</button>`).join('');
+    const comment=r.shared?.topic?sharedPanel(c,r,'ready',r.shared):c.teacher?
+      (r.shared?sharedPanel(c,r,'ready',r.shared)+note('Odluka ispod ostaje privatna.'): '')+input('comment','Uputa ili obrazloženje','Što je uvjerljivo, a što treba još uvježbati?',r.comment)+
       row(actionBtn('ready-ok','Potvrdi spremnost','Check')+b('ready-again','Za vježbu','RotateCcw')) :
       (r.comment?conversation(c.mentor||'Mentor',r.comment,r.updated):'')+
       (r.status==='practice'?input('reason','Kako se pripremaš?','Ukratko opiši što je sada jasnije ili gdje trebaš pomoć.',r.reflection)+row(actionBtn('ready-ask','Zatraži pregled','Send')) :
@@ -319,6 +466,13 @@
     if(cmd==='ready-item'){u.ready=id;u.addReady=false;focusBlock(c,pick(m.ready,id)?.pid);return c.refresh()}
     if(cmd==='ready-add'||cmd==='ready-cancel'){u.addReady=cmd==='ready-add'&&c.teacher;return c.refresh()}
     if(cmd==='practice'){choose(c,id);u.mapMissing=false;return c.go('defense')}
+    if(live(c)){
+      const item=whole(c);
+      if(cmd==='read-invite'||((cmd==='read-ok'||cmd==='read-again')&&exchange(c,'readiness',item).topic))
+        return sendShared(c,item,'read',cmd,id);
+      if(r&&(cmd==='ready-invite'||((cmd==='ready-ok'||cmd==='ready-again')&&exchange(c,'readiness',r).topic)))
+        return sendShared(c,r,'ready',cmd,id);
+    }
     if(cmd==='read-ask'&&!c.teacher){
       const request=read(c,'read-request');
       if(!request)return msg(c,'Napiši što mentor treba pogledati.','read-request');
@@ -335,7 +489,9 @@
     if(cmd==='ready-save'&&c.teacher){
       const pid=read(c,'anchor'),focus=read(c,'focus');
       if(!pid||!focus)return msg(c,'Odaberi odlomak i dodaj cilj.','focus');
-      const p=practice(c.uid(),pid,focus,'practice');m.ready.unshift(p);u.ready=p.id;u.addReady=false;
+      const p=practice(c.uid(),pid,focus,'practice');
+      if(live(c))Object.assign(p,{text:paragraph(c,pid)?.text,version:c.version});
+      m.ready.unshift(p);u.ready=p.id;u.addReady=false;
       return c.refresh('Dodana je nova točka pripreme.')
     }
     if(!r)return;
@@ -348,9 +504,9 @@
       const comment=read(c,'comment');
       if(cmd==='ready-again'&&!comment)return msg(c,'Napiši što još treba uvježbati.','comment');
       Object.assign(r,{comment,status:cmd==='ready-ok'?'ready':'practice',updated:time(c)});
-      c.refresh(cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
+      c.refresh(live(c)?'Odluka je spremljena privatno.':cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
     }
-  });
+  },c=>listen(c,'readiness'));
 
   // Progressive prompts are written by the mentor. A different target is required for transfer.
   function newHint(c){
@@ -366,15 +522,22 @@
   }
   function renderHints(c){
     const u=ui(c),m=model(c),x=pick(m.hints,u.hint);
+    const status=item=>{
+      const d=exchange(c,'hints',item);
+      return d?.topic?d.decision==='ok'?'Potvrđeno':d.decision==='again'?'Dopuna':d.waiting?'Čeka pregled':d.reveal?'Traži trag':'Čeka odgovor':phase(item.turns);
+    };
     const rail=card(between(smallTitle('Vježbe uz rad'),pill(String(m.hints.length)))+
-      (m.hints.map((y,i)=>menuItem('hint-select',y.id,i+1,cut(y.question,64),nameOf(c,y.pid)+' · '+phase(y.turns),y===x&&!u.addHint,y.turns.at(-1)?.decision==='ok')).join('')||blank('Još nema uputa.'))+
+      (m.hints.map((y,i)=>menuItem('hint-select',y.id,i+1,cut(y.question,64),nameOf(c,y.pid)+' · '+status(y),y===x&&!u.addHint,status(y)==='Potvrđeno')).join('')||blank('Još nema uputa.'))+
       row((c.teacher?b('hint-add','Nova vježba','Plus'):'')+flip(c)));
     if(c.teacher&&(!x||u.addHint))return split(newHint(c),rail);
     if(!x)return split(card(title('Upute korak po korak')+note('Kada mentor postavi pitanje, ovdje možeš zatražiti trag i pokazati primjenu na drugom mjestu.')),rail);
+    const d=exchange(c,'hints',x);
     const visible=c.teacher?x.steps.length:x.revealed;
     const prompts=`<ol class="cc-hints">${x.steps.map((v,i)=>`<li class="${i<visible?'':'cc-hidden'}"><span>${i<visible?two(i+1):icon('LockKeyhole',15)}</span><div>${i<visible?h(v):'Trag '+(i+1)}</div></li>`).join('')}</ol>`;
     const next=!c.teacher&&visible<x.steps.length?row(b('reveal',visible?'Otkrij sljedeći trag':'Trebam mali trag','Lightbulb')+note('Otvoreno '+visible+' / '+x.steps.length)):'';
     const intro=card(between(eyebrow('01 · Polazni odlomak'),pill(nameOf(c,x.pid)))+title(x.question)+blockRef(c,x.pid,x.text,true)+prompts+next);
+    if(d)return split(intro+card(between(eyebrow('02 · Primijeni drugdje'),pill(status(x)))+smallTitle(x.task)+
+      sharedPanel(c,x,'hint',d)),rail);
     const choices=listOf(c,x.pid);
     const pid=[u.hintPlace?.[x.id],x.turns.at(-1)?.target,c.demo?'k':'',first(c)].find(v=>Object.hasOwn(choices,v))||Object.keys(choices)[0];
     const transfer=canSend(c,x.turns)?(pid?selectBox('target','Drugi odlomak',choices,pid)+
@@ -397,10 +560,15 @@
       if(!steps.length)return msg(c,'Dodaj barem jedan trag.','hint-1');
       if(!task)return msg(c,'Dodaj zadatak za primjenu upute.','transfer');
       const hint={id:c.uid(),pid,text:paragraph(c,pid)?.text||'',question,steps,task,revealed:0,turns:[]};
+      if(live(c)){
+        hint.version=c.version;
+        if(exchange(c,'hints',hint).body.length>2000)return msg(c,'Skrati zadatak. U komentar stane do 2000 znakova.','transfer');
+      }
       m.hints.unshift(hint);u.hint=hint.id;u.addHint=false;
       return c.refresh('Vježba je dodana.')
     }
     if(!x)return;
+    if(live(c)&&['hint-invite','reveal','hint-accept','hint-return'].includes(cmd))return sendShared(c,x,'hint',cmd,id);
     if(cmd==='reveal'&&!c.teacher&&x.revealed<x.steps.length){x.revealed++;return c.refresh()}
     if(cmd==='hint-submit'&&canSend(c,x.turns)){
       const target=read(c,'target'),excerpt=paragraph(c,target)?.text,body=read(c,'answer');
@@ -412,6 +580,7 @@
     const u=ui(c),x=pick(model(c).hints,u.hint),t=element(c,'target'),a=element(c,'answer');
     if(t&&x)t.onchange=()=>{(u.hintPlace??={})[x.id]=t.value;element(c,'preview').textContent=paragraph(c,t.value)?.text||''};
     if(a&&x)a.oninput=()=>{(u.transferDrafts??={})[x.id]=a.value}
+    return listen(c,'hints');
   });
 
 

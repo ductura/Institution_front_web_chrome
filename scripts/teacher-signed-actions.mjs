@@ -274,6 +274,17 @@ try {
     const draft=app.getByRole("form",{name:"Novi komentar"}).getByRole("textbox",{name:"Novi komentar",exact:true});
     await expect(draft).toHaveValue(question, {timeout: 7000});
     console.log("Verified defence question in native draft");
+    const audioPage = await open(browser,false);
+    const audioHost = await mountTeacher(audioPage,model);
+    await go(audioHost.live,16,actions[15]);
+    const transcript = "Pripremi primjer uz ovaj odlomak.";
+    await audioHost.live.locator("#dcTranscript").fill(transcript);
+    await audioHost.live.locator("[data-do=sendAudio]").click();
+    await audioHost.live.locator("[data-do=prepareTranscript]").click();
+    const textOnly = audioPage.getByRole("form",{name:"Novi komentar"}).getByRole("textbox",{name:"Novi komentar",exact:true});
+    await expect(textOnly).toHaveValue(transcript, {timeout: 7000});
+    console.log("Verified private transcript to unsent comment");
+    await audioPage.close();
     console.log("Total",results.length,"coverage",results.filter(x=>x.steps.length&&!x.missing).length,"saves",state().revision);
     assert.deepEqual(errors,[]);
     assert.equal(results.filter(x=>x.missing||!x.steps.length).length,0);

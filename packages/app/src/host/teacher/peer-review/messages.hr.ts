@@ -33,7 +33,7 @@ export const teacherPeerReviewText = {
     automaticSaved: "Autor vidi anonimni osvrt odmah nakon predaje.",
     preset: "Upotrijebi tri pitanja iz Studija",
     prompts: ["Što je jasno i zašto?", "Pitanje za autora", "Prijedlog za doradu"],
-    modeConflict: "Krug je u međuvremenu postavljen. Provjerite spremljeni način prikaza prije nastavka.",
+    modeConflict: "Krug je u međuvremenu postavljen. Prije nastavka provjerite koji je način objave odabran.",
     rubrics: "Kriteriji",
     rubricHint: "Do 6 kriterija, samo riječima. Student piše tekst za svaki kriterij.",
     rubricLabel: "Kriterij {n}",

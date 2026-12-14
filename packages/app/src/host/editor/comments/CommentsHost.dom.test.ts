@@ -23,8 +23,8 @@ describe("CommentsHost (student)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  const mount = async (submitted: boolean) => {
-    const route = fakeRoute();
+  const mount = async (submitted: boolean, prompt?: string) => {
+    const route = fakeRoute({ prompt });
     // The card calls the client with the page's own origin and transport.
     vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
@@ -194,6 +194,57 @@ describe("CommentsHost (student)", () => {
       expect(thread()?.textContent).toContain(t.textGone);
       expect(button(host, t.show)).toBeUndefined();
       expect(route.calls.map(({ action }) => action)).toEqual(["list"]);
+    } finally {
+      act(() => root?.unmount());
+      root = undefined;
+      editor.destroy();
+    }
+  });
+
+  it("adds a student example from a different paragraph and rechecks the quote before sending", async () => {
+    const { host, route } = await mount(false, "Smjernice za doradu\nPrimijeni na drugom mjestu.");
+    const editor = new Editor({
+      element: document.body.appendChild(document.createElement("div")),
+      enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+      content: { type: "doc", content: [{ type: "paragraph" }] },
+    });
+    const text = ANCHOR.prefix + ANCHOR.quote + ANCHOR.suffix;
+    const nodes = [text, "Drugi primjer."].map((value, i) => ({
+      type: "paragraph" as const, id: newNodeId(() => i ? "11111111-0000-4000-8000-000000000001" : ANCHOR.nodeId),
+      children: [{ type: "text" as const, text: value, marks: [] }],
+    }));
+    const press = async (label: string) => { await act(async () => { button(host, label)!.click(); }); };
+    const select = async (from: number, to: number) => {
+      await act(async () => { editor.commands.setTextSelection({ from, to }); });
+    };
+    const choose = "Dodaj označeni primjer iz rada";
+    try {
+      expect(replaceWithStoredDocumentV4(editor.view, { schemaVersion: 4, sources: [], nodes })).toEqual({ ok: true });
+      await act(async () => { root?.render(h(CommentsHost, { editor, documentId: "doc-demo-1", session: null, submitted: false })); });
+      await press(t.reply);
+      await select(1, 5);
+      await press(choose);
+      expect(host.textContent).toContain("Označi primjer u drugom odlomku rada.");
+      const start = editor.state.doc.firstChild!.nodeSize + 1;
+      await select(start, start + 5);
+      await press(choose);
+      expect(host.textContent).toContain("Primjer iz odlomka 2");
+      await press(t.send);
+      const area = host.querySelector("textarea")!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Prikazao sam razliku.");
+        area.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { editor.commands.insertContentAt({ from: start, to: start + 5 }, "Treći"); });
+      await press(t.send);
+      expect(host.textContent).toContain("Odlomak se promijenio.");
+      expect(route.calls.some(c => c.action === "reply")).toBe(false);
+      await select(start, start + 5);
+      await press(choose);
+      await press(t.send);
+      expect(route.calls.filter(c => c.action === "reply")).toMatchObject([{
+        body: { body: "Dokaz iz rada, odlomak 2, znak 1\n„Treći”\n\nObrazloženje\nPrikazao sam razliku." },
+      }]);
     } finally {
       act(() => root?.unmount());
       root = undefined;

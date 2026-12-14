@@ -59,9 +59,9 @@ export const peerReviewText = {
     responseEmpty: "Upišite odgovor.",
     save: "Spremi odgovor",
     confirmResponse: "Spremiti odgovor?",
-    saved: "Odgovor je spremljen.",
-    sentBefore: "Odgovor je već spremljen. Ponovno otvorite primljene recenzije da ga pročitate.",
-    unknown: "Nije poznato je li odgovor spremljen. Provjerite primljene recenzije prije ponovnog slanja.",
+    saved: "Odgovor je spremljen na poslužitelju.",
+    sentBefore: "Odgovor je već spremljen na poslužitelju. Ponovno otvorite primljene recenzije da ga pročitate.",
+    unknown: "Nije poznato je li odgovor spremljen na poslužitelju. Provjerite primljene recenzije prije ponovnog slanja.",
     unavailable: "Osvrt više nije dostupan.",
   },
   work: {

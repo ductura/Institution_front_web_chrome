@@ -49,6 +49,10 @@ function hop(c,el){const id=el.dataset.id;if(find(c,id))c.jump(id);else c.toast(
 const audioMax=310000,totalAudio=800000,maxSeconds=35;
 const safeAudio=s=>/^data:audio\/(?:mpeg|mp4|aac|ogg|webm|wav|x-wav|x-m4a|m4a|mp3|flac);base64,[A-Za-z0-9+/]+=*$/i.test(s||'')&&s.length<440000;
 const audioState=new WeakMap();
+function shareableTranscript(c,a,b){
+ return !!(c.privateReview&&c.teacher&&!c.imported&&c.comment&&a&&a.role===author(c)&&a.note&&
+   typeof a.note==='string'&&a.note.trim()&&b&&b.text===a.text);
+}
 function soundCards(c){
  let list=db(c).voice;
  if(!list.length)return '<p class="d-empty">Ovdje će se pojaviti komentari uz odlomke rada.</p>';
@@ -59,6 +63,8 @@ function soundCards(c){
   ${!b||b.text!==a.text?'<small class="d-note">Izvorni je ulomak promijenjen. Provjeri kontekst.</small>':''}
   ${safeAudio(a.clip)?`<audio controls preload="metadata" aria-label="Glasovni komentar" src="${h(a.clip)}"></audio>`:''}
   ${a.note?`<div><div class="d-kicker">${a.clip?'Ručni prijepis':'Bilješka'}</div><p class="dc-pre">${h(a.note)}</p></div>`:''}
+  ${shareableTranscript(c,a,b)?button('prepareTranscript','Pripremi tekst za studenta','MessageSquareText','soft',`data-i="${i}"`)+
+    '<small class="d-note">Prije slanja pregledaj komentar. Zvučna snimka ostaje u ovoj kartici.</small>':''}
   <div class="d-between">${b?button('jump',cut(b.heading||'U radu',32),'ArrowUpRight','quiet',`data-id="${h(b.id)}"`):'<small>Odlomak uklonjen</small>'}
   ${a.role===author(c)?button('removeVoice','Ukloni','Trash2','quiet',`data-i="${i}"`):''}</div></section>`
  }).join('')
@@ -185,6 +191,11 @@ function mountVoice(c){
 register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
  if(cmd==='jump')return hop(c,el);
  if(cmd==='goInk')return c.go('ink');
+ if(cmd==='prepareTranscript'){
+  const a=db(c).voice[Number(el.dataset.i)],b=a&&find(c,a.pid);
+  if(!shareableTranscript(c,a,b))return c.toast('Provjeri bilješku i odlomak prije slanja.');
+  return c.comment(b.id,a.note.trim())
+ }
  if(cmd==='removeVoice'){
   const i=+el.dataset.i;if(db(c).voice[i]?.role!==author(c))return;
   if(!el.dataset.ask){el.dataset.ask='1';el.textContent='Potvrdi uklanjanje';return}

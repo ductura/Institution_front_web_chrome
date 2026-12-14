@@ -12,12 +12,16 @@ vi.mock("@/client/comments", () => ({ replyComment: send }));
 HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
 HTMLDialogElement.prototype.close ??= function () { this.open = false; };
 
-it("verifies the live manuscript at preview and again at confirmation, without trusting the frame", async () => {
+it.each([
+  { op: "against", prefix: firstQuestion, cancel: "Natrag na obranu", expected: "Suprotni stav?" },
+  { op: "discussion", prefix: "Smjernice za doradu\n", cancel: "Natrag u Studio", expected: "Primjena je potvrđena." },
+])("verifies the live manuscript at preview and again at confirmation for $op", async ({ op, prefix, cancel, expected }) => {
+  send.mockClear();
   const thread: CommentThread = {
     id: "thread", number: 7, revision: 1, state: "answered",
     anchor: { nodeId: "p1" as NonNullable<CommentThread["anchor"]>["nodeId"], quote: "Tvrdnja", prefix: "", suffix: "", startHint: 0, endHint: 7 },
     comments: [
-      { id: "1", role: "teacher", isOwn: true, body: firstQuestion + "Navedi dokaz.", createdWindow: "", deletedWindow: null },
+      { id: "1", role: "teacher", isOwn: true, body: prefix + "Navedi dokaz.", createdWindow: "", deletedWindow: null },
       { id: "2", role: "student", isOwn: false, body: withEvidence("Nalaz.", "Razlog.", { paragraph: 2, character: 3 }),
         createdWindow: "", deletedWindow: null },
     ],
@@ -30,7 +34,7 @@ it("verifies the live manuscript at preview and again at confirmation, without t
   function App() {
     const { prepare, dialog } = useDefence(true, { current: null }, manuscript);
     return h("div", {}, h("button", { onClick: () => prepare({
-      op: "against", question: "Suprotni stav?", review: "", number: 7, count: 2, verified: true,
+      op, question: expected, body: expected, review: "", number: 7, count: 2, verified: true,
     }) }, "Pregled"), dialog);
   }
   try {
@@ -49,11 +53,11 @@ it("verifies the live manuscript at preview and again at confirmation, without t
     await click("Pošalji studentu");
     expect(send).not.toHaveBeenCalled();
     expect(host.textContent).toContain("Dokaz više ne odgovara tekstu rada.");
-    await click("Natrag na obranu");
+    await click(cancel);
     passage.text = "🌿 Nalaz.";
     await click("Pregled");
     await click("Pošalji studentu");
-    expect(send).toHaveBeenCalledExactlyOnceWith("thread", expect.stringContaining("Suprotni stav?"), current);
+    expect(send).toHaveBeenCalledExactlyOnceWith("thread", expect.stringContaining(expected), current);
   } finally {
     await act(async () => root.unmount());
     host.remove();

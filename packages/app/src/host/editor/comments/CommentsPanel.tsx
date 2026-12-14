@@ -22,7 +22,7 @@ import { commentTop, type AnchorView } from "../marks/comment-anchors";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
 import { CommentsWalk, type WalkState } from "./walk";
-import { StudentResponse, initialResponse, studentBody, studentTopic, type ResponseDraft } from "./StudentResponse";
+import { StudentResponse, hintRequest, initialResponse, studentBody, studentTopic, type ExamplePosition, type ResponseDraft } from "./StudentResponse";
 import {
   KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
@@ -54,7 +54,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ workId, role, submitted = false, port, selection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
   anchorView?: () => AnchorView | null;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
@@ -63,6 +63,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   /** Reproject a stored anchor onto the document currently shown in the editor. */
   projectPlace?: (place: Place) => Place;
   /** The last selection in the text, kept by the editor (buttons here must not lose it). */
+  examplePosition?: (selected: Place, source: Place) => ExamplePosition | null;
   selection: () => Selection | null; docSize: () => number; activeId?: string | null; seen?: number;
   onJump: (place: Place) => void; onSessionEnd?: () => void; onSeen?: () => void; now?: () => number;
   /** ED-42: the student's own changes since the last review; absent, the menu has no such item. */
@@ -320,7 +321,16 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
       return;
     }
     const topic = studentTopic(c, role);
-    const response = topic && studentBody(topic, responseFor(c.id));
+    const value = responseFor(c.id);
+    if (topic === "hints" && value.example) {
+      const current = examplePosition?.(value.example.place, c.place);
+      const { paragraph, character } = value.example.position;
+      if (!current || current.paragraph !== paragraph || current.character !== character) {
+        setMessage("Odlomak se promijenio. Ponovno označi primjer ili ga ukloni iz odgovora.");
+        return;
+      }
+    }
+    const response = topic && studentBody(topic, value);
     if (response?.error) { setMessage(response.error); return; }
     const body = response ? response.body : bodyText(draft);
     if (!body) return;
@@ -542,6 +552,16 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                   )}
                   {topic ? (
                     <StudentResponse topic={topic} value={responseFor(c.id)} busy={busy}
+                      waitingForHint={c.replies.at(-1)?.role === "student" && c.replies.at(-1)?.text === hintRequest}
+                      onExample={topic === "hints" && examplePosition ? () => {
+                        const place = usableSelection(selection(), now(), docSize());
+                        if (!place?.quote.trim()) return setMessage(t.needSelection);
+                        const position = examplePosition(place, c.place);
+                        if (!position) return setMessage("Označi primjer u drugom odlomku rada.");
+                        const value = { ...responseFor(c.id), example: { place, position } };
+                        setResponses((current) => ({ ...current, [responseKey(c.id)]: value }));
+                        setMessage("Primjer je dodan u nacrt odgovora. Provjeri ga prije slanja.");
+                      } : undefined}
                       onChange={(value) => setResponses((current) => ({ ...current, [responseKey(c.id)]: value }))}
                       onSend={() => void sendReply(c)} onCancel={() => setReplyFor(null)} />
                   ) : (

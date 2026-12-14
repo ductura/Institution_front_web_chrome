@@ -13,7 +13,7 @@ import type { Comment, Role } from "./model";
 
 describe("student replies to Studio comments", () => {
   let root: Root;
-  afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
+  afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; vi.useRealTimers(); });
 
   const prompt = (id: keyof typeof topicPrefixes): Comment => ({
     ...FAKE_COMMENTS[0]!, id, text: topicPrefixes[id] + "Pitanje o postupku.",
@@ -45,6 +45,10 @@ describe("student replies to Studio comments", () => {
   };
 
   it.each([
+    ["practice", "Sažmi svoj odgovor"],
+    ["whatIf", "Sažmi svoj odgovor"],
+    ["hints", "Odgovor na smjernice"],
+    ["readiness", "Osvrt na pripremu za pregled"],
     ["standards", "Što iz ovog primjera možeš primijeniti u radu?"],
     ["method", "Osvrt na procjenu metodologije"],
     ["understanding", "Što želim reći ovim odlomkom?"],
@@ -57,6 +61,56 @@ describe("student replies to Studio comments", () => {
     expect(send).not.toHaveBeenCalled();
     await press(id, t.send);
     expect(send).toHaveBeenCalledExactlyOnceWith("w", id, "Odgovor svojim riječima.");
+  });
+
+  it.each(["practice", "whatIf"] as const)("keeps %s drafting independent of the voluntary timer", async id => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    const send = await mount([prompt(id)]);
+    const clock = () => document.querySelector('[role="timer"]')?.textContent;
+    const advance = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+    await press(id, t.reply);
+    await type("Vježbam odgovor.");
+    await advance(1000);
+    expect(clock()).toBe("1:30");
+    await press(id, "Pokreni probu");
+    await advance(31_000);
+    expect(clock()).toBe("0:59");
+    await press(id, "Pauza");
+    await advance(12_000);
+    expect(clock()).toBe("0:59");
+    await press(id, "Nastavi");
+    await advance(2000);
+    expect(clock()).toBe("0:57");
+    await press(id, "Ispočetka");
+    await advance(1000);
+    expect(clock()).toBe("1:30");
+    await press(id, "Pokreni probu");
+    await advance(90_000);
+    expect(clock()).toBe("0:00");
+    expect(document.body.textContent).toContain("Odgovor možeš dovršiti bez ograničenja.");
+    expect(send).not.toHaveBeenCalled();
+    expect(area().value).toBe("Vježbam odgovor.");
+    expect(area().readOnly).toBe(false);
+    await type("Obrazlažem rezultat.");
+    await press(id, t.send);
+    expect(send).toHaveBeenCalledExactlyOnceWith("w", id, "Obrazlažem rezultat.");
+    expect(clock()).toBeUndefined();
+  });
+
+  it("prepares a hint request, leaves it editable and waits for explicit send", async () => {
+    const send = await mount([prompt("hints")]);
+    await press("hints", t.reply);
+    await press("hints", "Zatraži sljedeći trag");
+    expect(area().value).toBe("Molim sljedeći trag.");
+    expect(send).not.toHaveBeenCalled();
+    await type("Još pokušavam.");
+    expect(button("hints", "Zatraži sljedeći trag")?.disabled).toBe(true);
+    await type("");
+    await press("hints", "Zatraži sljedeći trag");
+    await press("hints", t.send);
+    expect(send).toHaveBeenCalledExactlyOnceWith("w", "hints", "Molim sljedeći trag.");
+    await press("hints", t.reply);
+    expect(button("hints", "Zatraži sljedeći trag")?.disabled).toBe(true);
   });
 
   it("keeps the rating and explanation across a thread switch and failed submission", async () => {

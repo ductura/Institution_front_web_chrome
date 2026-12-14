@@ -1,4 +1,4 @@
-/* Reference palette of the fictional workbook only. Live reviews use the host's neutral dividers. */
+/* Shared reference dividers for teacher reviews and the sample workbook. */
 .d30 .d-quote {
   border: solid var(--gold);
   border-width: 0 0 0 2px;

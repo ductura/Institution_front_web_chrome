@@ -47,7 +47,11 @@ U pregledu stvarnog rada izričito poslane poruke pripadaju komentarima rada. Mo
 | Broj | Postupak |
 | --- | --- |
 | 1, 3, 28, 33, 34, 43 | Privatna analiza teksta, podataka i literature. Citat vodi samo do potvrđenog odlomka. Izvorni tekst i datoteke studenta ostaju nepromijenjeni. |
+| 14, 15 | Nastavnik priprema pitanje i zadatak za drugi odlomak. Tragovi ostaju privatni dok pojedini trag ne potvrdi za slanje. Student može zatražiti trag ili uz objašnjenje priložiti označeni navod iz drugog odlomka. Prije potvrde primjene ponovno se provjeravaju izvorni odlomak i mjesto navoda. |
+| 16 | Nastavnik može prenijeti ručni prijepis ili tekst bilješke u nacrt komentara uz isti neizmijenjeni odlomak. Tekst šalje zasebno. Zvuk ostaje u kartici. |
 | 19, 23 | Nastavnik bira primjer ili poziva na samoprocjenu. Student u komentarima bira razinu i upisuje obrazloženje. Studio prikazuje usporedbu nakon nastavnikove procjene. Dijeljenje nastavnikove razine traži potvrdu i izostavlja privatno obrazloženje. |
+| 20 | Nastavnik odabire što treba pripremiti za pregled. Student može odgovoriti osvrtom. Nastavnik u razgovoru potvrđuje spremnost ili traži dodatnu vježbu. |
+| 21, 22 | Pitanje za probu obrane i promijenjena pretpostavka imaju zasebne pozive i odgovore. Student može pokrenuti, zaustaviti i vratiti brojač od 90 sekundi. Istek vremena ne šalje odgovor. |
 | 24, 58 | Privatne bilješke o hipotezi i nastavnikovi slajdovi. Pitanje o slajdu vodi na izvorni tekst. Privatne bilješke ostaju izvan prikaza prezentacije. |
 | 26 | U **Upravljaj recenzijama zadatka** ispod vježbe za novi krug nastavnik može odabrati prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
 | 37, 38, 40 | Komentar uz metodologiju, poziv na tumačenje istog odlomka ili bilješka uz perspektivu čitanja prolaze kroz pregled prije slanja. Poziv za tumačenje ne uključuje nastavnikovu privatnu poruku. |
@@ -64,7 +68,7 @@ node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http
 VIEW_WIDTH=400 REPORT_DIR=viz-out/teacher-signed-mobile node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
 ```
 
-Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `COMPARE_SIGNED=1` ispred svake naredbe. Skripta tada otvara 49 alata na predanoj V3 i uspoređuje neizrezane snimke. Obje strane imaju isti naslov, naslove poglavlja i tekst odlomaka. Studentski podaci, izvori, stanje alata i ovlasti mogu se razlikovati. Razlike ostaju u rezultatima. Ova provjera ne daje potvrdu potpune vizualne podudarnosti.
+Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `COMPARE_SIGNED=1` ispred svake naredbe. Skripta tada otvara 49 alata na predanoj V3 i uspoređuje neizrezane snimke. Obje strane imaju isti naslov, naslove poglavlja i tekst odlomaka. Studentski podaci, izvori, stanje alata i ovlasti mogu se razlikovati. Razlike ostaju u rezultatima. Nakon usklađivanja crta uz citate 5 od 49 prikaza na računalu i 7 od 49 prikaza na mobitelu potpuno se podudara sa ZIP-om. Preostalih 86 prikaza ima barem jedan različit piksel. Te razlike obuhvaćaju i podatke koji u stvarnom radu nisu unaprijed popunjeni. Broj jednakih prikaza ne mjeri dovršenost radnji.
 
 ### Snimke nastavničkog pregleda s testnim podacima
 

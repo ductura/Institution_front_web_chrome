@@ -3,6 +3,10 @@ import type { CommentThread } from "@/client/comments";
 // Only these explicit prompts enter Studio. The server supplies authorship.
 // Never use the body (including a copied prompt) to infer a speaker's identity.
 export const topicPrefixes = {
+  practice: "Proba obrane\n",
+  whatIf: "Promijenjena pretpostavka\n",
+  hints: "Smjernice za doradu\n",
+  readiness: "Priprema za pregled\n",
   method: "Prvo metodologija\n",
   understanding: "Što smo razumjeli?\n",
   standards: "Mjerila i primjeri\n",

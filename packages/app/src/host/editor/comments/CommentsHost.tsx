@@ -179,6 +179,16 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     return { from, to, quote: selectionDoc.textBetween(from, to, " "), at: Date.now(), sameParagraph: $from.sameParent($to) && $from.parent.isTextblock,
       evidencePosition: () => evidencePosition(selectionDoc, from, to) };
   }, [submitted]);
+  // Recheck both passages in the live editor before attaching or sending a quote.
+  const examplePosition = useCallback((selected: Place, source: Place) => {
+    const doc = liveOf(editorRef)?.state.doc;
+    const anchor = port.anchorOf(source);
+    if (!doc || submitted || !anchor || selected.from < 0 || selected.to > doc.content.size ||
+      doc.textBetween(selected.from, selected.to, " ") !== selected.quote) return null;
+    const range = anchorRange(doc, anchor);
+    if (!range || doc.resolve(range.from).sameParent(doc.resolve(selected.from))) return null;
+    return evidencePosition(doc, selected.from, selected.to);
+  }, [port, submitted]);
   const docSize = useCallback(() => liveOf(editorRef)?.state.doc.content.size ?? 0, []);
   const onJump = useCallback((place: Place) => {
     const e = liveOf(editorRef);
@@ -225,7 +235,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} docSize={docSize} currentText={currentText}
+      <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />

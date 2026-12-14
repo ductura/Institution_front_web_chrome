@@ -44,14 +44,15 @@ export function ModeratedReview({ assignmentId, row, reviewId, closed, call, onS
   const canReturn = !closed && !pastDue;
   const title = review?.moderation === "approved" ? m.approved : review?.moderation === "returned" ? m.returned : m.open;
   async function send(body: Decision) {
-    if (busy || !awaiting || (body.action === "return" && !canReturn)) return;
+    const { action } = body;
+    if (busy || !awaiting || (action === "return" && !canReturn)) return;
     setBusy(true);
     const result = await moderateReview(call(), assignmentId, reviewId, body);
     setBusy(false);
     if (result === "signedOut") return onSignedOut();
     if (result === "denied") return onDenied();
-    if (result === "closed" && body.action === "return") { setPastDue(true); return; }
-    if (result === "done") onClose({ tone: "status", text: body.action === "approve" ? m.shared : m.sentBack });
+    if (result === "closed" && action === "return") { setPastDue(true); return; }
+    if (result === "done") onClose({ tone: "status", text: action === "approve" ? m.shared : m.sentBack });
     else onClose({ tone: "alert", text: result === "conflict" ? m.conflict : m.unknown });
   }
 

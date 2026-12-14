@@ -110,7 +110,20 @@ function uniqueStart(text: string, quote: string) {
 
 export function verifiedEvidence(round: DefenceRound, manuscript: Manuscript) {
   const reply = round.turns.at(-1)?.reply;
-  const claim = round.claim;
+  return verifyPassage(round.claim, reply, manuscript, false);
+}
+
+// A transfer exercise needs a different paragraph, even when a second sentence
+// in the original paragraph would count as evidence for a defence.
+export function verifiedTransfer(topic: {
+  block: string; quote: string; start: number; replies: readonly { role: string; body: string }[];
+}, manuscript: Manuscript) {
+  const latest = topic.replies.at(-1);
+  if (!latest || latest.role !== "student") return false;
+  return verifyPassage({ id: topic.block, quote: topic.quote, start: topic.start }, studentReply(latest.body), manuscript, true);
+}
+
+function verifyPassage(claim: { id: string; quote: string; start: number }, reply: Reply | undefined, manuscript: Manuscript, transfer: boolean) {
   if (!reply?.argument.trim() || !reply.quote.trim() || !claim.quote.trim()) return false;
   if (reply.quote.trim().normalize("NFC") === claim.quote.trim().normalize("NFC")) return false;
   const paragraphs = manuscript.filter(p => p.text.trim() && ![1, 2, 3].includes(p.level ?? 0));
@@ -119,9 +132,10 @@ export function verifiedEvidence(round: DefenceRound, manuscript: Manuscript) {
   const claimStart = owner.text.startsWith(claim.quote, claim.start) ? claim.start : uniqueStart(owner.text, claim.quote);
   if (claimStart < 0) return false;
   const { quote, position } = reply;
+  if (transfer && !position) return false;
   if (position) {
     const block = paragraphs[position.paragraph - 1];
-    if (!block || position.character < 1 || position.character > block.text.length) return false;
+    if (!block || (transfer && block.id === claim.id) || position.character < 1 || position.character > block.text.length) return false;
     const start = [...block.text].slice(0, position.character - 1).join("").length;
     return block.text.startsWith(quote, start) && (block.id !== claim.id || start !== claimStart);
   }
