@@ -36,6 +36,8 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const [view, setView] = useState<Read<LinkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
+  const currentRead = useRef<"idle" | "reading" | "crossedExpiry">("idle");
+  const [finalDue, setFinalDue] = useState(false);
   const expiryRetries = useRef(0);
   const [shown, setShown] = useState<Shown | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
@@ -45,8 +47,17 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
 
   useEffect(() => {
     const reading = ++generation.current;
+    currentRead.current = "reading";
     void readLink(call(), assignmentId).then((result) => {
       if (reading !== generation.current) return;
+      const crossedExpiry = currentRead.current === "crossedExpiry";
+      currentRead.current = "idle";
+      // A pre-expiry read cannot rule out pairing at the last moment.
+      if (crossedExpiry && (result.kind === "unavailable" ||
+        (result.kind === "ok" && result.value.link?.state === "pending"))) {
+        setFinalDue(true);
+        return;
+      }
       if (result.kind !== "unavailable") expiryRetries.current = 0;
       if (result.kind === "signedOut") { goToSignIn(here); return; }
       setView(result);
@@ -65,7 +76,9 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const linked = view?.kind === "ok" && view.value.link?.state === "paired";
   useEffect(() => {
-    if (!shown) return linked ? backgroundPoll(reload, PAIRED_WATCH_MS) : undefined;
+    // A scheduled check must not invalidate a slow read on every tick.
+    const poll = () => { if (currentRead.current === "idle") reload(); };
+    if (!shown) return linked ? backgroundPoll(stagingHost() ? poll : reload, PAIRED_WATCH_MS) : undefined;
     if (!stagingHost()) return backgroundPoll(reload, WATCH_MS);
 
     // Activity happens in Word, so web inactivity is not a reason to stop
@@ -77,6 +90,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       const left = expiry - Date.now();
       if (!(left > 0)) {
         expiryRetries.current = 2;
+        if (currentRead.current === "reading") currentRead.current = "crossedExpiry";
         setShown(null);
         setView(null);
         return;
@@ -88,11 +102,12 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       if (document.hidden) {
         // Do not redisplay a code until a fresh read confirms the same link.
         generation.current++;
+        currentRead.current = "idle";
         setView(null);
         return;
       }
       schedule();
-      reload();
+      poll();
     }
     schedule();
     document.addEventListener("visibilitychange", refresh);
@@ -107,20 +122,21 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   // Word may have paired just before expiry. Retry only transient failures
   // of that final read, without keeping the code or polling indefinitely.
   useEffect(() => {
-    if (view?.kind !== "unavailable" || expiryRetries.current === 0) return;
+    if (!finalDue && (view?.kind !== "unavailable" || expiryRetries.current === 0)) return;
     function recover() {
       window.clearTimeout(timer);
       if (document.hidden || expiryRetries.current === 0) return;
-      expiryRetries.current--;
+      if (finalDue) setFinalDue(false);
+      else expiryRetries.current--;
       retry();
     }
-    const timer = document.hidden ? undefined : window.setTimeout(recover, WATCH_MS);
+    const timer = document.hidden ? undefined : window.setTimeout(recover, finalDue ? 0 : WATCH_MS);
     document.addEventListener("visibilitychange", recover);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", recover);
     };
-  }, [view, retry]);
+  }, [view, retry, finalDue]);
 
   async function askCode() {
     if (busy !== null) return;
@@ -131,6 +147,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
     if (outcome.kind === "ok") {
       generation.current++;
+      currentRead.current = "idle";
       setShown({ code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
       if (stagingHost() && document.hidden) { setView(null); return; }
     } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });

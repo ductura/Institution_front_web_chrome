@@ -27,7 +27,7 @@ const REVOKED = { ...PAIRED, state: "revoked", revokedAt: "2026-12-13T11:00:00.0
 const RECORD = { recordId: "r1", linkId: "l1", kind: "snapshot", trigger: "interval", characters: 16, source: "addin_word", receivedAt: "2026-12-13T10:02:01.000Z" };
 const EMPTY = { link: null, records: [], recordCount: 0 };
 
-function apiOf(routes: Record<string, (input: { params?: unknown }) => Answer | Error>) {
+function apiOf(routes: Record<string, (input: { params?: unknown }) => Answer | Error | Promise<Answer>>) {
   const calls: { id: string; input: { params?: unknown; body?: unknown; query?: unknown } }[] = [];
   const fn = vi.fn(async (id: string, input: { params?: unknown }) => {
     calls.push({ id, input });
@@ -134,7 +134,7 @@ describe("Poveži dokument iz Worda", () => {
     async function issue() {
       let link: unknown = null;
       const { call, calls } = apiOf({
-        "student.addin-link.get": () => link instanceof Error ? link : ok({ ...EMPTY, link }),
+        "student.addin-link.get": () => link instanceof Error || link instanceof Promise ? link : ok({ ...EMPTY, link }),
         "student.addin-link.post": () => { link = PENDING; return ok({ code: "ABCDEFGH", link }, 201); },
       });
       await render(call);
@@ -191,6 +191,61 @@ describe("Poveži dokument iz Worda", () => {
       await visibility(false);
       expect(code()).toBeNull();
       await act(async () => { resolveFresh(ok({ ...EMPTY, link: PAIRED })); });
+      expect(stateText()).toContain("programa Word");
+    });
+
+    async function slowReturn() {
+      const session = await issue();
+      await visibility(true);
+      let resolve!: (answer: Answer) => void;
+      session.update(new Promise<Answer>(done => { resolve = done; }));
+      await visibility(false);
+      return { ...session, finish: () => act(async () => { resolve(ok({ ...EMPTY, link: PENDING })); }) };
+    }
+
+    it("lets a slow check on return finish before polling again", async () => {
+      const { calls, finish, update } = await slowReturn();
+      const count = calls.length;
+      await advance(WATCH_MS * 2);
+      expect(calls).toHaveLength(count);
+      expect(code()).toBeNull();
+      await finish();
+      expect(code()).not.toBeNull();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      expect(stateText()).toContain("programa Word");
+    });
+
+    it("removes a visible code on time even while a pending response is delayed", async () => {
+      const { calls, update } = await issue();
+      let resolve!: (answer: Answer) => void;
+      update(new Promise<Answer>(done => { resolve = done; }));
+      await advance(WATCH_MS);
+      expect(code()).not.toBeNull();
+      const count = calls.length;
+      await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
+      expect(code()).toBeNull();
+      expect(calls).toHaveLength(count);
+      update(PAIRED);
+      await act(async () => { resolve(ok({ ...EMPTY, link: PENDING })); });
+      await advance(0);
+      expect(code()).toBeNull();
+      expect(calls).toHaveLength(count + 1);
+      expect(stateText()).toContain("programa Word");
+    });
+
+    it("queues a fresh expiry check behind a slow read and waits for visibility", async () => {
+      const { calls, finish, update } = await slowReturn();
+      const count = calls.length;
+      await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
+      expect(calls).toHaveLength(count);
+      await visibility(true);
+      update(PAIRED);
+      await finish();
+      expect(code()).toBeNull();
+      expect(calls).toHaveLength(count);
+      await visibility(false);
+      expect(calls).toHaveLength(count + 1);
       expect(stateText()).toContain("programa Word");
     });
 
