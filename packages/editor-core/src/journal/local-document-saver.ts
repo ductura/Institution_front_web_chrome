@@ -469,15 +469,16 @@ export class LocalDocumentSaver {
   }
 
   // A background drain can acknowledge rows while the editor stays open.
-  // Refresh only the budget, never the editor, sequence or recovery state.
-  // saveLocal still checks the original sequence in its write transaction.
-  private async refreshBudget(): Promise<void> {
-    if (await this.journal.pendingCount(this.documentId) >= this.rows) return;
+  // Read the queue and sequence in one transaction. An unchanged count
+  // alone cannot distinguish a full queue from a slot freed and refilled
+  // by a different writer. saveLocal still checks the sequence on write.
+  private async refreshBudget(): Promise<boolean> {
     const { pending, meta } = await this.journal.read(this.documentId);
-    if (meta?.localSeq !== this.seq) return;
+    if (meta?.localSeq !== this.seq) return false;
     const chars = pending.reduce((total, row) => total + JSON.stringify(row.tx).length, 0);
     this.rows = pending.length;
     this.chars = chars;
+    return true;
   }
 
   private async save({ doc, gen }: Candidate): Promise<void> {
@@ -493,7 +494,10 @@ export class LocalDocumentSaver {
       };
       const size = JSON.stringify(tx).length;
       if (this.rows && size <= this.limits.maxPendingChars && this.exceedsLimit(size)) {
-        await this.refreshBudget();
+        if (!await this.refreshBudget()) {
+          this.fail("stale");
+          return;
+        }
       }
       if (this.exceedsLimit(size)) {
         this.fail("limit");
