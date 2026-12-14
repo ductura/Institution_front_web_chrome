@@ -94,6 +94,14 @@ function mountVoice(c){
  const get=s=>q(c,s),msg=value=>get('#dcMsg').textContent=value;
  const audio=get('#dcAudio'),canvas=get('#dcLevel'),clock=get('#dcTime'),input=get('#dcFile'),paragraph=get('#dcParagraph');
  const control=cmd=>get('[data-do="'+cmd+'"]');
+ const transcript=get('#dcTranscript');
+ const notes=c.privateReview&&!c.imported?(prefs(c).transcripts??=new Map()):null;
+ if(notes){
+  transcript.value=notes.get(b.id)||'';
+  transcript.addEventListener('input',()=>{
+   if(transcript.value)notes.set(b.id,transcript.value);else notes.delete(b.id);
+  });
+ }
  const paint=canvas.getContext?.('2d');
  let live=true,draft='',stream,rec,context,analyser,watch,timer,frame,cancelled=false,busy=false;
  function meter(){
@@ -121,6 +129,7 @@ function mountVoice(c){
   control('uploadAudio').disabled=busy||!!draft;
   control('sendAudio').disabled=busy;
   control('goInk').disabled=busy;
+  if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"]'))button.disabled=busy||!!draft;
   control('clearAudio').hidden=!draft;
   paragraph.disabled=busy||!!draft;
   get('.dc-rec').classList.toggle('dc-on',recording)
@@ -180,9 +189,10 @@ function mountVoice(c){
  input.addEventListener('change',()=>{const f=input.files[0];input.value='';if(f)prepare(f)});
  audio.addEventListener('error',()=>{if(draft&&live)msg('Ovaj preglednik ne može reproducirati zvuk. Odbaci ga i odaberi drugi format.')});
  document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',close);
- audioState.set(c.root,{record:start,stopRec:stop,uploadAudio(){input.click()},clearAudio:clear,sendAudio(){
+ audioState.set(c.root,{pending:()=>busy||!!draft,record:start,stopRec:stop,uploadAudio(){input.click()},clearAudio:clear,sendAudio(){
   if(busy)return;const note=val(c,'#dcTranscript');
   if(!draft&&!note)return msg('Prvo snimi poruku, dodaj zvuk ili upiši bilješku.');
+  notes?.delete(b.id);
   db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});c.refresh('Komentar je dodan uz odlomak.')
  }});
  meter();toggle();if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia)msg('Ako preglednik ne može snimati, dodaj datoteku do 310 kB ili upiši bilješku.');
@@ -191,6 +201,7 @@ function mountVoice(c){
 register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
  if(cmd==='jump')return hop(c,el);
  if(cmd==='goInk')return c.go('ink');
+ if((cmd==='prepareTranscript'||cmd==='removeVoice')&&c.privateReview&&audioState.get(c.root)?.pending())return;
  if(cmd==='prepareTranscript'){
   const a=db(c).voice[Number(el.dataset.i)],b=a&&find(c,a.pid);
   if(!shareableTranscript(c,a,b))return c.toast('Provjeri bilješku i odlomak prije slanja.');

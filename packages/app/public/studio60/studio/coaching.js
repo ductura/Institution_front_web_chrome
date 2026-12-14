@@ -126,6 +126,15 @@
       action(c,cmd,el){
         const id=el.dataset.ccid||'';
         switch(cmd){
+          case 'cc-recover':{
+            const box=el.closest('[data-cc-thread]'),area=box?.querySelector('textarea');
+            const saved=ui(c).feedback?.get(box?.dataset.ccThread);
+            if(!area||!saved)return;
+            if(area.value.trim())return c.toast('Najprije dovrši ili ukloni trenutačni unos.');
+            area.value=saved.text;
+            area.dispatchEvent(new Event('input',{bubbles:true}));
+            el.remove();area.focus();return
+          }
           case 'cc-role':return c.toggleRole();
           case 'cc-jump':return c.jump(id);
           case 'cc-map':focusBlock(c,id);return c.go('map',{block:id});
@@ -355,6 +364,7 @@
         item.whole?'Pozovi studenta na pregled rada':'Pozovi studenta na pripremu','Send'));
     const thread=d.topic.replies.map(r=>conversation(r.role==='teacher'?'Mentor':'Student',r.body)).join('');
     if(d.locked)return thread+note(d.locked);
+    if(d.decision)ui(c).feedback?.delete(d.kind+'-'+d.topic.number);
     if(d.decision)return thread+note(d.decision==='ok'?'Odgovor je potvrđen.':'Čeka se dopuna.');
     if(d.exhausted)return thread+note('Svi su tragovi već poslani. Student sada može pokazati primjenu na drugom odlomku.');
     if(d.reveal)return thread+row(actionBtn('reveal','Otkrij sljedeći trag','Lightbulb',d.key)+note('Otvoreno '+d.count+' / '+item.steps.length));
@@ -364,8 +374,12 @@
       d.proof?blockRef(c,d.proof.target,'',true):'';
     const field=exercise?'reply':item.whole?'read-note':'comment';
     const label=exercise?'Potvrdi odgovor':item.whole?'Spremno za pregled':'Potvrdi spremnost';
-    return thread+context+`<div data-cc-response="${h(d.key+'-'+d.topic.replies.length)}">`+
-      input(field,'Povratna informacija studentu','Što je uvjerljivo, a što treba doraditi?')+'</div>'+
+    const key=d.key+'-'+d.topic.replies.length, threadKey=d.kind+'-'+d.topic.number;
+    const saved=ui(c).feedback?.get(threadKey);
+    const again=saved&&saved.key!==key;
+    return thread+context+`<div data-cc-thread="${h(threadKey)}" data-cc-response="${h(key)}">`+
+      input(field,'Povratna informacija studentu','Što je uvjerljivo, a što treba doraditi?',again?'':saved?.text||'')+
+      (again?note('Razgovor se promijenio. Prije slanja provjeri prethodni nacrt.')+go('recover','Vrati prethodni nacrt','RotateCcw'):'')+'</div>'+
       row((invalid?'':actionBtn(prefix+(exercise?'-accept':'-ok'),label,'Check',d.key))+
         b(prefix+(exercise?'-return':'-again'),exercise?'Zatraži dopunu':item.whole?'Zatraži doradu':'Za vježbu','RotateCcw','soft',d.key));
   }
@@ -395,6 +409,16 @@
       return JSON.stringify([feed?.available,feed?.submitted,feed?.topics.filter(t=>t.kind===kind||kind==='practice'&&t.kind==='whatIf')]);
     };
     const previous=snapshot();
+    // Only public feedback fields can enter this tab-local cache. A new
+    // student turn always starts empty until the teacher opts to restore.
+    const cache=ui(c).feedback??=new Map();
+    for(const box of c.root.querySelectorAll('[data-cc-thread]')){
+      const area=box.querySelector('textarea'),thread=box.dataset.ccThread;
+      area?.addEventListener('input',()=>{
+        if(area.value)cache.set(thread,{key:box.dataset.ccResponse,text:area.value});
+        else cache.delete(thread);
+      });
+    }
     const update=()=>{
       if(previous===snapshot())return;
       // Preserve unfinished forms. Never move a private draft into a public reply.

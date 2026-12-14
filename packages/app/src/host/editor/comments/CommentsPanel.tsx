@@ -88,13 +88,17 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
   const [turn, setTurn] = useState<TurnFilter>(null);
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
-  const [replyFor, setReplyFor] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
-  // SessionComments remounts on a document or session change. Keep unsent exercises in this session only.
+  // SessionComments remounts on a document or session change. Every thread keeps
+  // separate unsent replies for ordinary writing, clarification and disagreement.
+  const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
+  const replyFor = reply?.id ?? null;
   const [responses, setResponses] = useState<Record<string, ResponseDraft>>({});
-  // For a Studio question, draft is the initial quick-reply prefix (or empty). Keep each reply mode separate.
-  const responseKey = (id: string) => JSON.stringify([id, draft]);
-  const responseFor = (id: string) => responses[responseKey(id)] ?? initialResponse(draft);
+  const responseKey = (id: string) => JSON.stringify([id, reply?.mode ?? "reply"]);
+  const responseFor = (id: string) => responses[responseKey(id)] ?? initialResponse(reply?.mode ? quickReply(reply.mode) : "");
+  const draft = reply ? responseFor(reply.id).text : "";
+  const setDraft = (text: string) => {
+    if (reply) setResponses((current) => ({ ...current, [responseKey(reply.id)]: initialResponse(text) }));
+  };
   const [backFor, setBackFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
@@ -336,8 +340,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     if (!body) return;
     const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
     if (answer?.kind === "ok") {
-      setReplyFor((active) => active === c.id ? null : active);
-      if (topic) setResponses((current) => {
+      setReply((active) => active === reply ? null : active);
+      setResponses((current) => {
         const next = { ...current };
         delete next[responseKey(c.id)];
         return next;
@@ -563,23 +567,23 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                         setMessage("Primjer je dodan u nacrt odgovora. Provjeri ga prije slanja.");
                       } : undefined}
                       onChange={(value) => setResponses((current) => ({ ...current, [responseKey(c.id)]: value }))}
-                      onSend={() => void sendReply(c)} onCancel={() => setReplyFor(null)} />
+                      onSend={() => void sendReply(c)} onCancel={() => setReply(null)} />
                   ) : (
                     <label className={styles.label}>{t.replyLabel}
                       <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
-                        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReplyFor(null); }} />
+                        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReply(null); }} />
                     </label>
                   )}
                   <div className={styles.actions}>
                     <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : t.send}</Button>
-                    <Button tone="secondary" size="dense" onClick={() => setReplyFor(null)}>{t.cancel}</Button>
+                    <Button tone="secondary" size="dense" onClick={() => setReply(null)}>{t.cancel}</Button>
                   </div>
                 </div>
               ) : (
                 <div className={styles.actions}>
-                  {can.reply && <Button tone="ghost" size="dense" onClick={() => { setReplyFor(c.id); setDraft(""); }}>{t.reply}</Button>}
+                  {can.reply && <Button tone="ghost" size="dense" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
-                    <Chip key={q} onClick={() => { setReplyFor(c.id); setDraft(quickReply(q)); }}>{t.quick[q]}</Chip>
+                    <Chip key={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
                   ))}
                   {can.resolve && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
                   {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}

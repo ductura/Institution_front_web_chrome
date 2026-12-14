@@ -7,7 +7,7 @@ import { topicPrefixes } from "../../studio-discussion";
 import { CommentsPanel } from "./CommentsPanel";
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
 import { commentsHr as t } from "./messages.hr";
-import type { Comment, Role } from "./model";
+import type { Comment, Role, Selection } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -18,12 +18,12 @@ describe("student replies to Studio comments", () => {
   const prompt = (id: keyof typeof topicPrefixes): Comment => ({
     ...FAKE_COMMENTS[0]!, id, text: topicPrefixes[id] + "Pitanje o postupku.",
   });
-  const mount = async (comments: Comment[], role: Role = "student", submitted = false) => {
+  const mount = async (comments: Comment[], role: Role = "student", submitted = false, selection: () => Selection | null = () => null) => {
     const port = fakeCommentsPort(comments);
     const send = vi.spyOn(port, "reply");
     root = createRoot(document.body.appendChild(document.createElement("div")));
     await act(async () => {
-      root.render(h(CommentsPanel, { workId: "w", role, submitted, port, selection: () => null, docSize: () => 100, onJump: () => {} }));
+      root.render(h(CommentsPanel, { workId: "w", role, submitted, port, selection, docSize: () => 100, onJump: () => {} }));
     });
     return send;
   };
@@ -150,6 +150,44 @@ describe("student replies to Studio comments", () => {
     await choose("Odgovor bez procjene");
     await act(async () => { area().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true })); });
     expect(send).toHaveBeenCalledExactlyOnceWith("w", "rubric", "a".repeat(2000));
+  });
+
+  it("preserves evidence and ordinary replies across threads and clears only a successfully sent mode", async () => {
+    const defence = { ...FAKE_COMMENTS[0]!, id: "defence", text: "Vježba obrane, obrana tvrdnje\nKako to znaš?" };
+    const other = { ...FAKE_COMMENTS[1]!, id: "other" };
+    const send = await mount([defence, other], "student", false, () => ({
+      from: 52, to: 62, at: Date.now(), sameParagraph: true, quote: "Uzorak 120",
+      evidencePosition: () => ({ paragraph: 2, character: 1 }),
+    }));
+    await press("defence", t.reply);
+    await type("Navodim broj sudionika.");
+    await press("defence", "Dodaj označeni dokaz iz rada");
+    const argument = "Dokaz iz rada, odlomak 2, znak 1\n„Uzorak 120”\n\nObrazloženje\nNavodim broj sudionika.";
+    expect(area().value).toBe(argument);
+    await press("other", t.reply);
+    expect(area().value).toBe("");
+    await type("Moj drugi odgovor.");
+    await press("defence", t.quick.clarify);
+    expect(area().value).toBe(t.quickPrefix.clarify);
+    await type("Treba li navesti izvor?");
+    await press("other", t.quick.disagree);
+    expect(area().value).toBe(t.quickPrefix.disagree);
+    await press("defence", t.reply);
+    expect(area().value).toBe(argument);
+    send.mockResolvedValueOnce({ kind: "rejected" });
+    await press("defence", t.send);
+    await press("other", t.reply);
+    expect(area().value).toBe("Moj drugi odgovor.");
+    await press("defence", t.reply);
+    expect(area().value).toBe(argument);
+    await press("defence", t.send);
+    expect(send).toHaveBeenLastCalledWith("w", "defence", argument);
+    await press("defence", t.reply);
+    expect(area().value).toBe("");
+    await press("other", t.reply);
+    expect(area().value).toBe("Moj drugi odgovor.");
+    await press("defence", t.quick.clarify);
+    expect(area().value).toBe("Treba li navesti izvor?");
   });
 
   it("keeps quick replies separate from ratings", async () => {

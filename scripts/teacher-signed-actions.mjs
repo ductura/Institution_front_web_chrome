@@ -280,6 +280,17 @@ try {
     const transcript = "Pripremi primjer uz ovaj odlomak.";
     await audioHost.live.locator("#dcTranscript").fill(transcript);
     await audioHost.live.locator("[data-do=sendAudio]").click();
+    const pending = "Još nedovršena privatna bilješka.";
+    const field = audioHost.live.locator("#dcTranscript");
+    const paragraph = audioHost.live.locator("#dcParagraph");
+    const initial = await paragraph.inputValue();
+    const another = (await paragraph.locator("option").evaluateAll(opts => opts.map(opt => opt.value))).find(value=>value!==initial);
+    assert(another);
+    await field.fill(pending);
+    await paragraph.selectOption(another);
+    await expect(field).toHaveValue("");
+    await paragraph.selectOption(initial);
+    await expect(field).toHaveValue(pending);
     await audioHost.live.locator("[data-do=prepareTranscript]").click();
     const textOnly = audioPage.getByRole("form",{name:"Novi komentar"}).getByRole("textbox",{name:"Novi komentar",exact:true});
     await expect(textOnly).toHaveValue(transcript, {timeout: 7000});
