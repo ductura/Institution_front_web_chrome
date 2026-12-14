@@ -40,6 +40,7 @@ const failure = {
 // a stale teacher copy after a failed refresh or restore from a background tab.
 function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boolean, student = false) {
   const [cards, setCards] = useState<Cards | null>(null);
+  const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,6 +50,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   const refresh = useCallback(async () => {
     if (!current()) { setCards(null); return; }
     if (!open || document.hidden || lock.current || reading.current) return;
+    setPaused(false);
     reading.current = true;
     const generation = ++version.current;
     const [feed, own] = await Promise.all([
@@ -77,11 +79,15 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   }, [documentId, current, onSessionEnd, open, student]);
 
   useEffect(() => {
-    if (!open) { setCards(null); setError(""); setNotice(""); return; }
+    if (!open) { setCards(null); setPaused(false); setError(""); setNotice(""); return; }
     const invalidate = () => { version.current++; reading.current = false; setCards(null); };
     const visibility = () => { if (document.hidden) invalidate(); else void refresh(); };
     void refresh();
-    const stop = backgroundPoll(() => { void refresh(); }, 5000, invalidate);
+    const stop = backgroundPoll(() => { void refresh(); }, 5000, () => {
+      // A shared card can be withdrawn during a visible idle pause too.
+      invalidate();
+      setPaused(true);
+    });
     if (!stagingHost()) document.addEventListener("visibilitychange", visibility);
     return () => {
       version.current++;
@@ -119,7 +125,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     if (student && outcome !== "invalid") setCards(null);
     await refresh();
   }
-  return { items: cards?.shared ?? null, personal: cards?.personal ?? [], error, busy, notice, setNotice, refresh, send };
+  return { items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
 }
 
 function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { feedback?: string }; currentTitle?: string }) {
@@ -136,7 +142,9 @@ type AccessState = ReturnType<typeof usePortfolio>;
 function Status({ data }: { data: AccessState }) {
   return <>
     {data.notice && <p role="status">{data.notice}</p>}
-    {data.error ? <p role="alert">{data.error}</p> : !data.items && <p role="status">Učitavam osvrte…</p>}
+    {data.error ? <p role="alert">{data.error}</p> : !data.items && <p role="status">
+      {data.paused ? "Osvježavanje osvrta je pauzirano. Za nastavak odaberi Osvježi." : "Učitavam osvrte…"}
+    </p>}
   </>;
 }
 
@@ -197,7 +205,7 @@ function StudentWork(props: StudentProps) {
       <div className={styles.stack}>
         <div className={styles.row}>
           <h3>Moji osvrti</h3>
-          <strong>Radova · {works.size}</strong>
+          {data.items && <strong>Radova · {works.size}</strong>}
           <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh()}>Osvježi</Button>
           {!adding && <Button disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</Button>}
         </div>

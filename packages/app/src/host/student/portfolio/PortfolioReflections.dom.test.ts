@@ -329,6 +329,56 @@ describe("portfolio exchange", () => {
     });
   });
 
+  describe("on staging", () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const original = location.href;
+    beforeEach(() => { dom.reconfigure({ url: "https://ductura-staging.vercel.app" }); });
+    afterEach(() => { dom.reconfigure({ url: original }); });
+
+    it("explains an idle pause and shows no withdrawn card or draft on resume", async () => {
+      await mountTeacher();
+      await click("Ostavi komentar");
+      await fill("Nedovršena misao.");
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(host.textContent).toContain("Osvježavanje osvrta je pauzirano.");
+      expect(host.textContent).not.toContain("Učitavam osvrte");
+      expect(host.textContent).not.toContain(example.text);
+      expect(host.querySelector("textarea")).toBeNull();
+      read.mockClear();
+      rows = [];
+      await tick();
+      expect(read).not.toHaveBeenCalled();
+      await act(async () => { document.dispatchEvent(new Event("keydown")); });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toContain("Nema podijeljenih osvrta.");
+      expect(host.querySelector("textarea")).toBeNull();
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it("ignores late responses after hiding and restores only a verified draft", async () => {
+      await mountTeacher();
+      await click("Ostavi komentar");
+      await fill("Zadrži moj tekst.");
+      let finish!: () => void;
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
+        finish = () => resolve({ kind: "ok", data: { items: [example], candidates: [] } });
+      }));
+      await tick();
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      await act(async () => { finish(); });
+      expect(host.textContent).not.toContain(example.text);
+      expect(host.querySelector("textarea")).toBeNull();
+      rows = [{ ...example, revision: 2, feedback: "Nova verzija." }];
+      hidden.mockReturnValue(false);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(host.textContent).toContain("Nova verzija.");
+      expect(host.querySelector("textarea")?.value).toBe("Zadrži moj tekst.");
+      expect(host.textContent).not.toContain("Spremi komentar");
+      expect(write).not.toHaveBeenCalled();
+    });
+  });
+
   it("only restores a typed draft after the same shared reflection is verified again", async () => {
     await mountTeacher();
     await click("Ostavi komentar");
