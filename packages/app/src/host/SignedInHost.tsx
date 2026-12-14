@@ -119,6 +119,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // the navigation and its foot, no top bar. The links the old top bar and side
   // bar carried stay, in the rail's foot.
   const shell = (current: string | undefined, body: ReactNode, ownMain = false, narrow = false, here: Page | null = null) => {
+    // The teacher's work view owns Ctrl/Cmd+K for "Pronađi u radu".
+    const ownsSearch = here?.path === "/nastavnik/rad/[id]";
     const shellText = shellMessagesFor(t, role);
     const places = navFor(bar, shellText);
     const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
@@ -154,7 +156,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
           ]}
           help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
-          tools={<>{bar !== null && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+          tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
