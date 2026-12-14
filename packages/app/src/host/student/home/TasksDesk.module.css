@@ -180,6 +180,10 @@
 
 .body { display: grid; gap: 4px; min-width: 0; }
 .title { display: block; font: 580 clamp(1.0625rem, 1rem + 0.22vw, 1.25rem)/1.32 var(--ff-ui); letter-spacing: -0.016em; color: var(--ink); overflow-wrap: anywhere; }
+label.title { cursor: pointer; }
+@media (hover: hover) {
+  label.title:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+}
 .item[data-kind="predano"] .title { color: var(--ink-2); }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--ink-3); font-size: .875rem; line-height: 1.42; }
 /* No dot before the course (Daniel 13. 12.: točke nigdje). */

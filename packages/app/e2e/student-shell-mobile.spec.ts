@@ -43,9 +43,17 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(row.getByRole("link")).toHaveCount(1);
   await expect(row.getByRole("button")).toHaveCount(2);
   const instructions = row.getByRole("button", { name: /^Upute i plan zadatka/ });
-  await instructions.click();
+  const title = row.getByText("Izmišljeni seminar", { exact: true });
+  await title.click();
+  await expect(instructions).toHaveAttribute("aria-expanded", "true");
   await expect(row.getByLabel("Novi korak")).toBeVisible();
   await instructions.click();
+  await expect(row.getByLabel("Novi korak")).toHaveCount(0);
+  await instructions.press("Enter");
+  await expect(row.getByLabel("Novi korak")).toBeVisible();
+  await title.click();
+  await expect(instructions).toHaveAttribute("aria-expanded", "false");
+  await expect(row.getByLabel("Novi korak")).toHaveCount(0);
   await menu.click();
   // Inside the open drawer the person sits at the foot and opens the account menu with Odjava.
   await openAccountMenu(page);
