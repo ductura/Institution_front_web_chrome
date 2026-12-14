@@ -731,6 +731,40 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   test.describe("Touch layout", () => {
     test.use({ hasTouch: true, isMobile: true });
+    test("320: shared plan sends a response for a returned item", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const createdAt = "2026-12-05T11:20:00.000Z";
+      const id = "00000000-0000-4000-8000-00000000e401";
+      const itemId = "00000000-0000-4000-8000-00000000e411";
+      await page.route("**/api/v1/works/*/revision-plans", route => route.fulfill({ json: { plans: [
+        { id, createdAt, revision: 1, items: [{ id: itemId, position: 1, text: "Dopuni uvod.", nodeId: null, steps: [
+          { seq: 1, kind: "response", state: "kept", text: null, createdAt },
+          { seq: 2, kind: "decision", state: "returned", text: "Navedi izvor.", createdAt },
+        ] }] },
+      ] } }));
+      await page.route("**/revision-plans/*/items/*/steps", route => {
+        expect(route.request().url()).toContain("/" + id + "/items/" + itemId + "/steps");
+        expect(route.request().postDataJSON()).toEqual({ kind: "response", state: "revised", text: "Dodala sam izvor." });
+        return route.fulfill({ status: 201, json: { seq: 3, kind: "response", state: "revised", text: "Dodala sam izvor.", createdAt } });
+      });
+      await open(page);
+      await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
+      const sheet = page.locator('dialog[data-drawer-side="right"]');
+      await sheet.locator(".mentor-tab__plan").tap();
+      const shared = sheet.getByRole("region", { name: "Zajednički plan" });
+      await shared.getByText("Zajednički plan dorade").tap();
+      await shared.locator("summary").tap();
+      await expect(shared).toContainText("Navedi izvor.");
+      await shared.getByRole("textbox").fill("Dodala sam izvor.");
+      const send = shared.getByText("Pošalji izmjenu na pregled");
+      await send.scrollIntoViewIfNeeded();
+      expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await send.tap();
+      await expect(shared).toContainText("Čeka pregled (1)");
+      await expect(shared).toContainText("0 od 1 riješeno");
+      expect(await shared.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    });
+
     test("320: the mentor sheet keeps its selection and dock when the phone turns", async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
       await open(page);

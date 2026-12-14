@@ -17,6 +17,7 @@ import { canonicalJson, createClient, validateInput, type OperationId, type Oper
 import openapi from "@ductura/contracts/openapi/v1.json" with { type: "json" };
 import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json" };
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
+import type { RevisionPlanOperations } from "./revision-plan-types.generated";
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
 import { replayMarkSchemas } from "./replay-marks";
@@ -256,7 +257,7 @@ function sentCode(bytes: ArrayBuffer): string | undefined {
   }
 }
 
-type ApiOperations = Omit<Operations, keyof MigrationOperations> & MigrationOperations;
+type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations;
 export type ApiOperationId = keyof ApiOperations;
 export type Input<Id extends ApiOperationId> = Pick<ApiOperations[Id], "params" | "query" | "body">;
 type WireInput = Record<Part, unknown>;

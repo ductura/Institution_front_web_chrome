@@ -578,6 +578,57 @@ test("a teacher can order a revision plan, preview it and prepare a request with
   expect(seen.some((url) => url.endsWith("/return-for-revision"))).toBe(false);
 });
 
+test("shared plan publishes edited instructions in order and counts only accepted items", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await fakeServer(page);
+  const items = ["Dodaj izvor.", "Provjeri navod."].map((body, index) => {
+    const id = "00000000-0000-4000-8000-00000000000" + (index + 1);
+    return { threadId: id, commentId: id, position: 1, authorRole: "teacher", isOwn: true,
+      body, anchor: null, state: "open", createdWindow: "2026-11-20T12:00:00.000Z", deletedWindow: null, revision: 1 };
+  });
+  await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: items } }));
+  await page.route("**/api/v1/live/*", route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  }));
+  const createdAt = "2026-12-05T11:20:00.000Z";
+  const id = "00000000-0000-4000-8000-00000000e401";
+  const published = { id, revision: 1, createdAt, items: items.map((item, index) => ({
+    id: item.threadId, position: index + 1, text: index ? "Dodaj izvor." : "Provjeri stranicu.", nodeId: null, steps: [],
+  })) };
+  let saved = false;
+  await page.route("**/api/v1/works/*/revision-plans", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { plans: saved ? [{ ...published, items:
+      published.items.map((item, i) => i ? item : { ...item, steps: [{ seq: 1, kind: "response", state: "revised", text: "Provjereno.", createdAt }] }) }] : [] } });
+    expect(route.request().postDataJSON()).toEqual({ revision: 1, items: published.items.map(({ text, nodeId }) => ({ text, nodeId })) });
+    saved = true;
+    return route.fulfill({ status: 201, json: published });
+  });
+  await page.route("**/revision-plans/*/items/*/steps", route => {
+    expect(route.request().url()).toContain("/" + id + "/items/" + items[0]!.threadId + "/steps");
+    expect(route.request().postDataJSON()).toEqual({ kind: "decision", state: "accepted" });
+    return route.fulfill({ status: 201, json: { seq: 2, kind: "decision", state: "accepted", text: null, createdAt } });
+  });
+  await page.goto(work);
+  await page.getByRole("button", { name: /^Plan.*2/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Uputa 2").fill("Provjeri stranicu.");
+  await dialog.getByRole("button", { name: "Pomakni stavku dolje" }).first().click();
+  await dialog.getByRole("button", { name: "Pregled za studenta" }).click();
+  await dialog.getByText("Provjeri plan prije objave").click();
+  expect(saved).toBe(false);
+  await dialog.getByText("Objavi plan studentu").click();
+  await expect(dialog.getByText("Ove su stavke već objavljene.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Uredi", exact: true }).click();
+  await dialog.getByText("Zajednički plan dorade").click();
+  const shared = dialog.getByRole("region", { name: "Zajednički plan" });
+  await expect(shared).toContainText("0 od 2 riješeno");
+  await shared.locator("summary").first().click();
+  await expect(shared.getByText("Vrati na doradu", { exact: true })).toBeDisabled();
+  await shared.getByText("Prihvati stavku").click();
+  await expect(shared).toContainText("1 od 2 riješeno");
+  expect(await shared.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+});
+
 test("the signed submission shows its own paragraph total without requesting a comparison", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.route("**/api/v1/live/*", route => route.fulfill({
