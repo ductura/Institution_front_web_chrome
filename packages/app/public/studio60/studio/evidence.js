@@ -14,6 +14,12 @@
   const nval=t=>/^[+-]?\d+(?:[.,]\d+)?$/.test(t)?Number(t.replace(',','.')):NaN;
   const numeric=t=>String(t).length<=18&&Number.isFinite(nval(t));
   const nums=text=>Array.from(text.matchAll(/(?<![\p{L}\d])[+-]?\d+(?:[.,]\d+)?(?![\p{L}\d])/gu),m=>({raw:m[0],at:m.index}));
+  // Avoid losing significant digits when a cell contains a long integer or decimal.
+  function sameNumber(a,b){
+    if(!numeric(a)||!numeric(b))return false;
+    const [x,y='']=a.split(/[.,]/),[v,w='']=b.split(/[.,]/);
+    return BigInt(x+y)*10n**BigInt(w.length)===BigInt(v+w)*10n**BigInt(y.length);
+  }
   function anchor(block,t){
     return {pid:block.id,token:t.raw,left:block.text.slice(Math.max(0,t.at-16),t.at),right:block.text.slice(t.at+t.raw.length,t.at+t.raw.length+16)};
   }
@@ -62,7 +68,7 @@
   function links(ctx,s){
     return s.links.map(link=>{
       const d=s.sets.find(x=>x.id===link.sid),block=find(ctx,link.pid),t=locate(block,link),v=d?.rows[link.r]?.[link.c];
-      return {link,d,block,t,v,status:!t?'lost':nval(v)===nval(t.raw)?'ok':'diff'};
+      return {link,d,block,t,v,status:!t?'lost':sameNumber(v,t.raw)?'ok':'diff'};
     });
   }
   function hits(ctx,term){
@@ -71,7 +77,8 @@
     return para(ctx).flatMap(block=>Array.from(block.text.matchAll(reg),m=>({block,t:{raw:m[0],at:m.index},variant:term.variants.some(a=>lower(m[0])===lower(a))})));
   }
   function parseCSV(raw){
-    let text=raw.replace(/^\uFEFF/,'').trim().replace(/\r\n?/g,'\n');
+    // A final tab denotes an empty column in TSV and must survive the preview and save.
+    const text=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').replace(/^(?: *\n)+/,'');
     if(!text||text.length>100000)throw Error('Zalijepi tablicu do 100 000 znakova.');
     const first=text.split('\n')[0].replace(/"(?:[^"]|"")*"/g,'');
     const sep=first.includes('\t')?'\t':first.includes(';')?';':',';
@@ -138,6 +145,7 @@
   }
   const options=blocks=>Object.fromEntries(blocks.map(b=>[b.id,b.heading+' · '+b.text.slice(0,48)+'…']));
   const tokenOpts=b=>Object.fromEntries(nums(b.text).map(t=>[t.at,t.raw+' · '+b.text.slice(Math.max(0,t.at-16),t.at+23)]));
+  const tokenSelect=(b,v)=>select('ev-token','Broj u odlomku',tokenOpts(b),nums(b.text).find(x=>sameNumber(x.raw,v))?.at);
   function values(ctx){
     const {s,u}=state(ctx),empty=initial(ctx,s,u);if(empty)return empty;
     const d=getSet(s,u),v=cell(d,u),ls=links(ctx,s).filter(a=>a.d===d&&a.link.r===u.r&&a.link.c===u.c),w=allow(ctx);
@@ -150,7 +158,7 @@
         ${v!==undefined?`<div class="ev-well d-stack"><span class="d-kicker">${h(label(d,u.r,u.c))}</span>${w?`<div class="ev-top">${field('ev-value','Vrijednost u tablici',v)}${btn('set-value','Spremi u tablicu','Check','primary')}</div>${note(review(ctx)?'Promjena utječe samo na tvoju kopiju tablice. Tekst rada ostaje isti.':'Tekst ostaje isti dok ne potvrdiš pojedinu zamjenu.')}`:`<h2>${h(v)}</h2>${note('Student uređuje podatke i potvrđuje zamjene.') }`}</div>`:note('Ova tablica nema brojeva. Za vezu s cijelim odlomkom odaberi „O skupu”.')}
         ${logs.length?`<details><summary>Promjene u ćeliji · ${logs.length}</summary>${logs.map(a=>`<div class="ev-history"><strong>${h(a.old)} → ${h(a.v)}</strong>${note(a.when)}</div>`).join('')}</details>`:''}</div></div>
       <div class="d-stack"><div class="d-card d-stack"><div class="d-between"><h2>Broj u tekstu</h2>${tag(ls.length)}</div>${changes||note('Nijedno mjesto u radu nije povezano s ovom ćelijom.')}
-      ${v!==undefined&&w&&chosen?`<details ${ls.length?'':'open'}><summary>Poveži još jedan broj</summary><div class="ev-well d-stack">${select('ev-pid','Odlomak',options(blocks),chosen.id)}<div id="ev-pick">${select('ev-token','Broj u odlomku',tokenOpts(chosen),nums(chosen.text).find(x=>nval(x.raw)===nval(v))?.at+'')}</div><div>${btn('link','Poveži s ćelijom','Link')}</div></div></details>`:''}</div></div></div></div>`;
+      ${v!==undefined&&w&&chosen?`<details ${ls.length?'':'open'}><summary>Poveži još jedan broj</summary><div class="ev-well d-stack">${select('ev-pid','Odlomak',options(blocks),chosen.id)}<div id="ev-pick">${tokenSelect(chosen,v)}</div><div>${btn('link','Poveži s ćelijom','Link')}</div></div></details>`:''}</div></div></div></div>`;
   }
   function glossary(ctx){
     const {s,u,terms}=state(ctx),term=terms.find(t=>t.id===u.term)||terms[0],editing=u.edit==='new'?{}:term;
@@ -199,16 +207,32 @@
       <div class="d-card d-stack"><div class="d-between"><h2>Nazivi u radu</h2>${tag('Pojmovi · '+terms.length)}</div>${variants.join('')||note('Nisu pronađeni drugi izrazi označeni u tvojem pojmovniku.')}<div>${btn('open-term','Otvori pojmovnik','BookMarked')}</div></div></div>
       <div class="d-stack"><div class="d-card d-stack"><h2>Od pitanja do odgovora</h2>${note('Usporedi najavu iz uvoda s početkom zaključka. Jesu li skupina i opseg tvrdnje ostali isti?') }${pair(a,'Uvod') }${pair(z,'Zaključak') }${note('Automatska provjera obuhvaća povezane brojeve i izraze iz pojmovnika. Smisao tvrdnji procjenjuješ samostalno.')}</div></div></div>`;
   }
+  // Keep unconfirmed imports in the current review UI only, outside the saved notes.
+  function tableDraft(u,fields){
+    const inputs=fields.filter(Boolean);
+    const remember=()=>{u.tableDraft=Object.fromEntries(inputs.map(input=>[input.id,input.value]));};
+    for(const input of inputs){
+      if(u.tableDraft?.[input.id]!==undefined)input.value=u.tableDraft[input.id];
+      input.addEventListener('input',remember);
+    }
+    return remember;
+  }
   function mount(ctx){
     const set=lookup(ctx,'set'),pid=lookup(ctx,'pid'),raw=lookup(ctx,'raw'),file=lookup(ctx,'upload');
     if(set)set.onchange=()=>{pick(state(ctx).u,set.value);ctx.refresh();};
-    if(pid)pid.onchange=()=>{lookup(ctx,'pick').innerHTML=select('ev-token','Broj u odlomku',tokenOpts(find(ctx,pid.value)));};
+    if(pid)pid.onchange=()=>{
+      const {s,u}=state(ctx);
+      lookup(ctx,'pick').innerHTML=tokenSelect(find(ctx,pid.value),cell(getSet(s,u),u));
+    };
     if(raw){
+      const remember=review(ctx)?tableDraft(ctx.ui.ev,[lookup(ctx,'name'),lookup(ctx,'origin'),lookup(ctx,'paragraph'),raw]):null;
       raw.oninput=()=>{
+        remember?.();
         const dest=lookup(ctx,'preview');
         try{const x=parseCSV(raw.value);dest.innerHTML=note('Redaka · '+x.rows.length+'  /  stupaca · '+x.headers.length)+table({...x,rows:x.rows.slice(0,5)},{},true);}
         catch(e){dest.innerHTML=note(e.message);}
       };
+      if(raw.value)raw.oninput();
       file.onchange=async()=>{
         const f=file.files[0];if(!f)return;
         if(f.size>100000)return ctx.toast('Odaberi datoteku do 100 kB.');
@@ -229,6 +253,7 @@
     if(k==='jump')return ctx.jump(data.pid);
     if(k==='audit')return ctx.go('audit');
     if(k==='cancel'){
+      if(lookup(ctx,'raw'))delete u.tableDraft;
       const returnToMenu=review(ctx)&&u.importing&&!s.sets.length;
       Object.assign(u,{importing:false,remove:false,edit:null,confirm:false});
       refresh();
@@ -296,9 +321,10 @@
       if(!name)return warn('Dodaj naziv skupa.');
       if(s.sets.some(a=>lower(a.name)===lower(name))||review(ctx)&&ctx.data.science?.local?.some(a=>lower(a.name)===lower(name)))return warn('Već postoji skup pod tim nazivom.');
       let parsed;
-      try{parsed=parseCSV(read(ctx,'raw'));}catch(e){return warn(e.message);}
+      try{parsed=parseCSV(lookup(ctx,'raw').value);}catch(e){return warn(e.message);}
       const sid=ctx.uid();
       s.sets.push({...parsed,id:sid,name,origin:read(ctx,'origin')||'Ručni unos',blocks:[],imported:true});
+      delete u.tableDraft;
       pick(u,sid);return refresh('Tablica je spremljena.');
     }
     if(k==='remove'){u.remove=true;return refresh();}
@@ -346,5 +372,6 @@
   }
   window.D30.research = ctx => ctx.data.research ??= init(ctx);
   window.D30.parseTable = parseCSV;
+  window.D30.tableDraft = tableDraft;
   for(const [key,render] of Object.entries({evidence,values,glossary,audit}))register(key,{render,mount,action});
 })();

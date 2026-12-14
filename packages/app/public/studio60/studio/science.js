@@ -288,12 +288,14 @@ function mount(c){
     for(const id of ['filterkind','actor'])if(Q(c,id))Q(c,id).disabled=true;
   }
   const file=Q(c,'file');
+  const remember=file&&review(c)?D.tableDraft(u,[Q(c,'name'),Q(c,'raw')]):null;
   if(file)file.onchange=async()=>{
     const chosen=file.files[0];if(!chosen)return;
     if(chosen.size>100000)return c.toast('Datoteka smije imati do 100 kB.');
     try{
       const data=await chosen.text();if(!file.isConnected||file.files[0]!==chosen)return;
       Q(c,'raw').value=data;if(!val(c,'name'))Q(c,'name').value=chosen.name.replace(/\.[^.]+$/,'');
+      remember?.();
     }catch{c.toast('Nije moguće pročitati datoteku. Zalijepi tablicu u polje.');}
   };
   if(u.table) c.root.querySelector('.sc-hi')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
@@ -304,7 +306,10 @@ function action(c,cmd,el){
   const t=u.trial,p=u.chart,refresh=msg=>c.refresh(msg),warn=msg=>c.toast(msg);
   const record=(title,desc,pid='')=>c.record?.(title,desc,pid);
   if(k==='jump')return c.jump(id);
-  if(k==='evidence'&&review(c))return c.go('evidence');
+  if(k==='evidence'&&review(c)){
+    if(d&&!d.local)c.ui.ev={...c.ui.ev,role:'teacher',sid:d.id,r:undefined,c:undefined,importing:false,remove:false};
+    return c.go('evidence');
+  }
   if(k==='import'){
     if(!c.frozen&&!c.teacher){
       u.sid=null;c.ui.ev={...c.ui.ev,role:'student',importing:true,remove:false};return c.go('evidence');
@@ -312,22 +317,26 @@ function action(c,cmd,el){
     u.importing=true;return refresh();
   }
   if(k==='save-local'){
-    const name=val(c,'name');if(!name||sets.some(d=>d.name===name))return warn('Odaberi jedinstven naziv tablice.');
+    const name=val(c,'name');if(!name||sets.some(d=>d.name.toLocaleLowerCase('hr')===name.toLocaleLowerCase('hr')))return warn('Odaberi jedinstven naziv tablice.');
     let parsed;
-    try{parsed=D.parseTable(val(c,'raw'));}catch(e){return warn(e.message);}
+    try{parsed=D.parseTable(Q(c,'raw').value);}catch(e){return warn(e.message);}
     if(!parsed.rows.some(row=>row.some(valid)))return warn('Za analizu uključi barem jedan broj.');
     const sid=c.uid();
     if(review(c)){
       x.res.sets.push({...parsed,id:sid,name,origin:'Privatna analitička kopija',blocks:[],imported:true});
       c.ui.ev={...c.ui.ev,role:'teacher',sid,r:undefined,c:undefined,importing:false,remove:false};
     }else st.local.push({...parsed,id:sid,name,origin:'Lokalna analitička kopija',blocks:[],local:true});
+    delete u.tableDraft;
     Object.assign(u,{importing:false,sid,table:false});return refresh('Tablica je dodana analizi.');
   }
   if(k==='remove'){u.remove=true;return refresh();}
   if(k==='remove-local'&&d?.local&&u.remove){
     st.local=st.local.filter(a=>a.id!==d.id);Object.assign(u,{table:false,remove:false,sid:null});return refresh('Tablica je uklonjena.');
   }
-  if(k==='cancel'){Object.assign(u,{entry:null,importing:false,remove:false,table:false});return refresh();}
+  if(k==='cancel'){
+    if(Q(c,'raw'))delete u.tableDraft;
+    Object.assign(u,{entry:null,importing:false,remove:false,table:false});return refresh();
+  }
   if(k==='cell'||k==='table'){
     const target=set(id);if(!target)return warn('Tablica više nije dostupna.');
     if(target.local){

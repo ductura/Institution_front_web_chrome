@@ -237,6 +237,7 @@ function teacherTool(tool,c){
   portfolio:['cc-portfolio-open','ArrowUpRight','Otvori podijeljene osvrte'],
   coMentor:['cc-pair-open','Users','Dogovor s drugim nastavnikom'],
   voice:['sharedVoice','Headphones','Podijeljene snimke'],
+  slides:!c.data.slides?.items?.length&&!c.ui.committee?.editSlide?['cm-add','PenLine','Sastavi slajd']:null,
   charts:['sc-evidence','Table2','Podaci i dokazi'],
   calculations:['sc-evidence','Table2','Podaci i dokazi']
  }[tool];
@@ -314,8 +315,8 @@ function boot(){
   if(sys==='close')return close();
   if(sys==='teacher')return teacherMenu(el.getAttribute('aria-expanded')!=='true');
   if(sys==='role')return toggleRole();
-  if(sys==='preview'&&inReview())return D30.host.example(key);
-  if(sys==='example')return D30.host.example();
+  if(sys==='preview'&&inReview())return D30.host.example(key,el);
+  if(sys==='example')return D30.host.example(undefined,el);
   if(sys==='retry')return D30.host.retry();
   if(sys==='comment')return D30.host.comment(ctx.selected);
   if(sys==='native')return D30.host.nativeTools();

@@ -325,6 +325,41 @@ test("the example chooser returns to a private blind review and passes only a co
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 
+test("reviewer preview restores its opener and keeps unsaved instructions separate for each pair", async ({ page }) => {
+  await fakeServer(page);
+  const writes: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "PUT" && request.url().endsWith("/studio")) writes.push(request.postDataJSON().state);
+  });
+  await page.goto(work);
+  await expect(page.getByText(comments.empty)).toBeVisible();
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  await studio.getByRole("searchbox").fill("26");
+  await studio.getByRole("searchbox").press("Enter");
+  const task = studio.locator("#as-task");
+  const first = "Opiši ograničenja uzorka.";
+  const second = "Usporedi dva mjerenja.";
+  await task.fill(first);
+  const preview = studio.getByRole("button", { name: "Isprobaj kao recenzent" });
+  // Some browsers activate a button without focusing it first.
+  await preview.dispatchEvent("click");
+  await page.getByRole("button", { name: "Natrag u Studio" }).click();
+  await expect(preview).toBeFocused();
+  await expect(task).toHaveValue(first);
+  const pairs = studio.locator("[data-do=as-pair]");
+  await pairs.nth(1).click();
+  await expect(task).not.toHaveValue(first);
+  await task.fill(second);
+  await pairs.first().click();
+  await expect(task).toHaveValue(first);
+  await studio.locator("[data-do=as-task-save]").click();
+  await expect.poll(() => writes.at(-1)).toContain(first);
+  expect(writes.join("")).not.toContain(second);
+  await pairs.nth(1).click();
+  await expect(task).toHaveValue(second);
+});
+
 test("sentence focus returns to the verified paper and a defence question quotes the selected sentence", async ({ page }) => {
   const { seen } = await fakeServer(page);
   const second = "Uzorak obuhvaća četiri vrta.";
@@ -681,7 +716,23 @@ test("the teacher can present private slides and prepare a question without chan
   await page.goto(work);
   await slides();
   const note = "Privatna napomena za izlaganje.";
+  const preview = studio.getByRole("button", { name: "Uredi kao student" });
+  await expect(preview).toHaveAccessibleDescription(/ogledni rad.*Nastavnik.*Sastavi slajd/);
+  await preview.click();
+  const example = page.getByRole("link", { name: /Isprobaj kao student/ });
+  await expect(example).toHaveAttribute("href", "/aplikacija/studio60/index.html?studio=slides&preview=student");
+  const opened = page.context().waitForEvent("page");
+  await example.click();
+  const student = await opened;
+  await expect(student.locator(".d-role")).toHaveText("Student");
+  await student.locator("[data-do=cm-add]").click();
+  await expect(student.locator("#cm-copy")).not.toContainText(text);
+  await student.close();
+  await page.getByRole("button", { name: "Natrag u Studio" }).click();
+  await expect(preview).toBeFocused();
+  await studio.getByRole("button", { name: "Nastavnik", exact: true }).click();
   await studio.getByRole("button", { name: "Sastavi slajd" }).click();
+  await expect(studio.locator("#cm-search")).toBeFocused();
   await studio.locator("[data-do=cm-whole]").click();
   await studio.locator("#cm-caption").fill("Vrtovi u gradu");
   await studio.locator("#cm-theme").selectOption("night");
@@ -706,6 +757,70 @@ test("the teacher can present private slides and prepare a question without chan
   await studio.getByRole("button", { name: "Zatvori Studio" }).click();
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   expect(seen).not.toContain("/api/v1/comments/create");
+});
+
+test("the teacher can read the original and reconnect only the matching local PDF to a saved mark", async ({ page }) => {
+  await fakeServer(page);
+  const bytes = readFileSync(new URL("../public/studio60/studio/source-assets/ogledni-prilog.pdf", import.meta.url));
+  const attachment = { name: "Prilog.pdf", mimeType: "application/pdf", buffer: bytes };
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  const sheet = studio.locator("canvas.src-sheet");
+  const highlight = studio.locator(".src-highlight");
+  const original = studio.getByRole("button", { name: "Otvori izvornik" });
+  const open = async () => {
+    await page.goto(work);
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Studio", exact: true }).click();
+    await studio.getByRole("searchbox").fill("2");
+    await studio.getByRole("searchbox").press("Enter");
+  };
+  await open();
+  await studio.locator("#src-upload").setInputFiles(attachment);
+  await expect(sheet).toBeVisible({ timeout: 15000 });
+  await studio.locator("[data-do=src-next]").click();
+  await expect(sheet).toBeVisible();
+  await studio.locator("[data-do=src-draw]").click();
+  await studio.locator(".src-page").click({ position: { x: 90, y: 120 } });
+  const saved = page.waitForResponse(r => r.url().endsWith("/studio") && r.request().method() === "PUT"
+    && r.request().postDataJSON().state.includes('"rect":['));
+  await studio.locator("[data-do=src-save]").click();
+  const state = (await saved).request().postDataJSON().state;
+  expect(state).not.toContain(bytes.toString("base64").slice(0, 100));
+  await original.click();
+  await expect(sheet).toBeVisible();
+  await expect(studio.locator("#src-page")).toHaveValue("2");
+  const download = page.waitForEvent("download");
+  await studio.getByRole("button", { name: "Preuzmi izvornik" }).click();
+  expect(readFileSync(await (await download).path())).toEqual(bytes);
+  await studio.locator("[data-do=src-prev]").click();
+  await expect(studio.locator("#src-page")).toHaveValue("1");
+  await page.keyboard.press("Escape");
+  await expect(original).toBeFocused();
+  await expect(studio.locator("#src-page")).toHaveValue("2");
+  await expect(highlight).toBeVisible();
+  await open();
+  const reconnect = studio.locator("#src-restore");
+  await expect(sheet).toBeHidden();
+  await reconnect.setInputFiles({ ...attachment, buffer: Buffer.concat([bytes, Buffer.from("\n% druga verzija")]) });
+  await expect(studio.getByText(/PDF se razlikuje/)).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await reconnect.setInputFiles(attachment);
+  await expect(studio.locator("#src-file option")).toHaveCount(1);
+  await expect(studio.locator("#src-page")).toHaveValue("2");
+  await expect(highlight).toBeVisible();
+
+  // An older review only knows the name and page count. It must ask before reusing marks.
+  const legacyState = JSON.stringify(JSON.parse(state), (key, value) => key === "digest" ? undefined : value);
+  expect(legacyState).not.toEqual(state);
+  await page.route("**/teacher/works/*/studio", route => route.request().method() === "GET"
+    ? route.fulfill({ json: { scope: profileBody.journalScope, revision: 1, state: legacyState } })
+    : route.fallback());
+  await open();
+  await expect(reconnect).toBeDisabled();
+  await studio.getByRole("checkbox", { name: /Potvrđujem da biram isti PDF/ }).check();
+  await expect(reconnect).toBeEnabled();
+  await reconnect.setInputFiles(attachment);
+  await expect(highlight).toBeVisible();
 });
 
 test("the literature matrix imports only sources from the reviewed submission", async ({ page }) => {

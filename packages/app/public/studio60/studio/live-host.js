@@ -159,7 +159,8 @@
     peerReview: () => post('studio-peer'),
     portfolioSummary: () => summary,
     requestPortfolioSummary,
-    portfolio: () => { source = document.activeElement; post('studio-portfolio'); },
+    // Pointer activation need not focus the button. Return to the actual opener.
+    portfolio: trigger => { source = trigger; post('studio-portfolio'); },
     mentors: id => post('studio-mentors', { nodeId: targets.get(id) }),
     audio: (id, quote, note, audio) => {
       if(id===undefined)return post('studio-audio');
@@ -186,7 +187,7 @@
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
     nativeTools: () => exit('studio-tools'),
-    example: tool => { source = document.activeElement; post('studio-example', { tool }); },
+    example: (tool, trigger) => { source = trigger; post('studio-example', { tool }); },
     toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
   });
 

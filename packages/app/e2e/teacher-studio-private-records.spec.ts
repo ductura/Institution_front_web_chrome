@@ -64,6 +64,36 @@ test("a private passport entry stays private until a comment draft is requested"
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "second", quote: "Drugi odlomak.", body }]);
 });
 
+test("the passport keeps unsaved text and the selected paragraph through filtering without exporting them", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 60);
+  await click("add");
+  const entry = frame.locator("#wt-entry");
+  const body = "Neobjavljena <ideja> za obranu.";
+  await frame.locator("#wt-stage").selectOption("defense");
+  const first = await frame.locator("#wt-linked").inputValue();
+  await frame.locator("#wt-linked").selectOption({ index: 2 });
+  const second = await frame.locator("#wt-linked").inputValue();
+  expect(second).not.toBe(first);
+  await entry.fill(body);
+  await frame.locator("#wt-phase").selectOption("version");
+  await expect(entry).toHaveValue(body);
+  await expect(frame.locator("#wt-stage")).toHaveValue("defense");
+  await expect(frame.locator("#wt-linked")).toHaveValue(second);
+  const download = page.waitForEvent("download");
+  await click("export");
+  expect(await readFile(await (await download).path(), "utf8")).not.toContain("Neobjavljena");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Neobjavljena/);
+  expect(await actions()).toEqual([]);
+  await click("cancel");
+  await click("add");
+  await expect(entry).toHaveValue("");
+  await expect(frame.locator("#wt-linked")).toHaveValue(first);
+  await entry.fill("Gotovo");
+  await click("publish");
+  await click("add");
+  await expect(entry).toHaveValue("");
+});
+
 test("preparing a comment directly from the passport does not publish or add a milestone", async ({ page }) => {
   const { frame, click, actions } = await review(page, 60);
   await click("add");

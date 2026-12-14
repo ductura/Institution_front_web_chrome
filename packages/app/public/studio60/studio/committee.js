@@ -484,7 +484,7 @@ function slideView(c){
     small(c.teacher?'Iz odabranog slajda možeš otvoriti pitanje za obranu.':'Svaki slajd prikazuje izvorni tekst. Uredi naslov i odaberi odlomak ili jednu rečenicu.')+row(roleSwitch(c)));
   if(canCompose(c)&&u.editSlide)return split(slideForm(c,u.editSlide),rail);
   if(!item)return split(stage('Izlaganje','Odaberi prvi ulomak','Izvorni tekst · vlastite bilješke')+card(
-    canCompose(c)?row(primary('add','Sastavi slajd',mentorDeck(c)?'PenLine':'Plus')):row(primary('role','Uredi kao student','PenLine'))),rail);
+    c.teacher?row(primary('role','Uredi kao student','PenLine')):row(primary('add','Sastavi slajd','Plus'))),rail);
   const own=deck(c).notes[item.id];
   const questionBtns=c.teacher?(running(c)?row(act('open-live','Nastavi obranu','GraduationCap')):row(act('question','Pitanje o ovom slajdu','GraduationCap'))):'';
   const editBtns=canCompose(c)?row(act('edit','Uredi','PenLine')+
@@ -519,7 +519,9 @@ function slideAction(c,cmd,elClicked){
   switch(op){
     case 'add':case 'edit':
       beginSlide(c,op==='edit'?item:null);
-      return c.refresh();
+      c.refresh();
+      if(mentorDeck(c)&&!list.length)el(c,'search')?.focus();
+      return;
     case 'cancel':u.editSlide=null;return c.refresh();
     case 'save-slide':{
       const d=u.editSlide,source=d&&get(c,d.pid);
@@ -548,6 +550,10 @@ function slideAction(c,cmd,elClicked){
 function slideMount(c){
   const u=ui(c),stage=el(c,'stage');
   if(!stage){
+    const preview=c.root.querySelector('.primary[data-do="cm-role"]');
+    if(mentorDeck(c)&&preview){
+      preview.title='Otvori ogledni rad. Za vlastiti slajd u izborniku Nastavnik odaberi „Sastavi slajd”.';
+    }
     if(!canCompose(c)||!u.editSlide)return;
     const theme=el(c,'theme');if(theme)theme.onchange=()=>{u.editSlide.theme=theme.value};
     return mountPicker(c,u.editSlide)

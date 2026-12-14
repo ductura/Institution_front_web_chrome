@@ -141,7 +141,7 @@
           case 'cc-defense':focusBlock(c,id);return c.go('defense',id?{block:id,practice:!c.teacher}:{});
           case 'cc-ready':return c.go('readiness');
           case 'cc-portfolio':return c.go('portfolio',{block:id});
-          default:if(cmd.startsWith('cc-'))return action(c,cmd.slice(3),id)
+          default:if(cmd.startsWith('cc-'))return action(c,cmd.slice(3),id,el)
         }
       },
       mount(c){return after?.(c)}
@@ -798,10 +798,10 @@
       (list.length?`<div class="cc-timeline">${list.map(t=>showCard(c,t)).join('')}</div>`:blank(shared?'':c.teacher?'Nema podijeljenih osvrta.':'Zabilježi prvi osvrt o radu.'));
     return split(main,panel)
   }
-  registerScreen('portfolio',renderPortfolio,(c,cmd,id)=>{
+  registerScreen('portfolio',renderPortfolio,(c,cmd,id,el)=>{
     if(sharedPortfolio(c)){
       if(cmd==='filter'&&sharedCount()===0)return window.D30.host.requestPortfolioSummary?.();
-      if(cmd==='portfolio-open'||cmd==='filter')window.D30.host.portfolio();
+      if(cmd==='portfolio-open'||cmd==='filter')window.D30.host.portfolio(el);
       return;
     }
     const m=model(c),u=ui(c),t=m.cards.find(y=>y.id===id);

@@ -9,11 +9,12 @@ const { chromium, expect } = createRequire(resolve("packages/app/package.json"))
 const reference = resolve(process.argv[2]);
 const origin = new URL(process.argv[3]).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(origin).hostname));
+const comparePreviews = process.env.COMPARE_SIGNED === "previews";
 const compareSteps = process.env.COMPARE_SIGNED === "steps";
 const diagnostic = compareSteps || process.env.COMPARE_SIGNED === "same-input";
-const compare = diagnostic || process.env.COMPARE_SIGNED === "1";
+const compare = comparePreviews || diagnostic || process.env.COMPARE_SIGNED === "1";
 const prefix = "/aplikacija/studio60/";
-const out = resolve(process.env.REPORT_DIR || (compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
+const out = resolve(process.env.REPORT_DIR || (comparePreviews ? "viz-out/teacher-previews" : compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
 mkdirSync(out, { recursive: true });
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const vectors = JSON.parse(readFileSync("src/client/migration-contract-vectors.generated.json","utf8"));
@@ -150,7 +151,7 @@ const scenarios = {
   55:["cm-frag",{"cm-question":"Što podupire ovu tvrdnju?"}],56:[{"cm-source":1},"cm-frag"],57:["cm-whole",{"cm-question":"Kako biste obrazložili suprotan stav?"}],
   58:["cm-add","cm-frag",{"cm-caption":"Uvod","cm-notes":"Privatne bilješke za pripremu"},"cm-save-slide","cm-present","cm-leave"],59:["next","magnify"],60:["add",{"wt-entry":"Uvod je pregledan."},"publish","exportFile"],
 };
-async function act(page, frame, step, actions) {
+async function act(page, frame, step, actions, inspectPreview) {
   const panel=frame.locator(".d-content");
   if(step==="shelf-paragraph"){
     const field=panel.locator("#df-active");
@@ -176,21 +177,34 @@ async function act(page, frame, step, actions) {
     await expect(panel.locator("#as-comment-info")).toContainText("ima tvoje ime");
     return;
   }
-  if(step==="preview-role") {
-    await panel.getByRole("button",{name:"Isprobaj kao recenzent"}).click();
-    const href=await page.getByRole("link",{name:/Isprobaj kao recenzent/}).getAttribute("href");
-    assert.equal(href,prefix+"index.html?studio=peer&preview=student");
+  if(step==="preview-role" || step==="preview-slides") {
+    const peer=step==="preview-role";
+    const tool=peer?"peer":"slides";
+    const launch=panel.getByRole("button",{name:peer?"Isprobaj kao recenzent":"Uredi kao student",exact:true});
+    await launch.click();
+    if(frame===page){
+      await expect(frame.locator(".d-role")).toHaveText("Student");
+      await frame.locator("[data-sys=role]").click();
+      await expect(frame.locator(".d-role")).toHaveText("Nastavnik");
+      await frame.locator(".d-toast").waitFor({state:"hidden",timeout:6000});
+      return;
+    }
+    const link=page.getByRole("link",{name:peer?/Isprobaj kao recenzent/:/Isprobaj kao student/});
+    const href=await link.getAttribute("href");
+    assert.equal(href,prefix+"index.html?studio="+tool+"&preview=student");
     const [demo]=await Promise.all([
       page.waitForEvent("popup",{timeout:7500}),
-      page.getByRole("link",{name:/Isprobaj kao recenzent/}).click(),
+      link.click(),
     ]);
     try {
       await demo.waitForURL(origin+href,{timeout:7500});
-      await expect(demo.locator("#d30-title")).toHaveText("Vršnjački pregled");
+      await expect(demo.locator("#d30-title")).toHaveText(actions.find(a=>a.id===tool).title);
       assert.deepEqual(await demo.evaluate(()=>[D30.host.read().demo,D30.host.teacher()]),[true,false]);
+      if(inspectPreview) await inspectPreview(demo);
     } finally { await demo.close(); }
     await page.getByRole("button",{name:"Natrag u Studio"}).click();
     await expect(panel).toBeVisible();
+    await expect(launch).toBeFocused();
     assert.deepEqual(await panel.evaluate(()=>[D30.host.read().demo,D30.host.teacher()]),[false,true]);
     return;
   }
@@ -227,8 +241,9 @@ async function act(page, frame, step, actions) {
     return;
   }
   if(step==="rating") return panel.locator('[name="as-rating"]').first().check({force:true});
-  if(step==="pdf") {
-    await panel.locator("#src-upload").setInputFiles(resolve(reference,"studio/source-assets/ogledni-prilog.pdf"));
+  if(step==="pdf" || step==="src-next") {
+    if(step==="pdf") await panel.locator("#src-upload").setInputFiles(resolve(reference,"studio/source-assets/ogledni-prilog.pdf"));
+    else await panel.locator("[data-do=src-next]").click();
     await panel.locator("canvas.src-sheet").waitFor({timeout:10000});
     return;
   }
@@ -238,7 +253,7 @@ async function act(page, frame, step, actions) {
     await panel.locator("#d-packet").setInputFiles({name:download.suggestedFilename(),mimeType:"application/json",buffer});
     return;
   }
-  if(step==="ev-new-table" || step==="rg-review-add"){
+  if(step==="ev-new-table" || step==="rg-review-add" || (step==="cm-add" && frame!==page)){
     await frame.locator("[data-sys=teacher]").click();
     await frame.locator('#d-teacher [data-do="'+step+'"]').click();
     return;
@@ -284,27 +299,57 @@ try {
     const input=await live.locator("body").evaluate(()=>({work:D30.host.read(),anchor:D30.host.prepare()}));
     for (const k of ["host","title","version","teacher","canEdit","frozen"]) assert.equal(input.work[k],model[k]);
     await zip.evaluate(({work,anchor})=>{
-      const original=D30.host.read();
+      const read=D30.host.read.bind(D30.host);
       const prepare=D30.host.prepare.bind(D30.host);
       const {key,history,chapters,blocks,author,mentor,sources,rules,workTitles}=work;
-      D30.host.read=()=>({...original,key,history,chapters,blocks,author,mentor,sources,rules,workTitles,demo:false});
+      D30.host.read=()=>({...read(),key,history,chapters,blocks,author,mentor,sources,rules,workTitles,demo:false});
       D30.host.prepare=()=>{prepare();return {...anchor};};
     },input);
   }
   await zip.locator('[data-studio="home"]').first().click();
-  if (compareSteps) {
+  const capture=async (page,frame,name)=>{
+    await frame.locator("body").evaluate(async ()=>{
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    return sha(await page.screenshot({path:resolve(out,name+".png"),caret:"hide",animations:"disabled"}));
+  };
+  if (comparePreviews) {
+    // The popup always holds a separate sample. Compare only to a fresh ZIP sample
+    // in the same role, never to the signed submission or the teacher's private slides.
+    for(const n of [26,58]){
+      const action=actions[n-1];
+      await go(live,n,action);
+      const step=n===26?"preview-role":"preview-slides";
+      const other=await open(browser,true);
+      await other.goto(origin+prefix+"index.html?studio=home");
+      await other.locator("[data-sys=role]").click();
+      await expect(other.locator(".d-role")).toHaveText("Student");
+      await other.locator(".d-toast").waitFor({state:"hidden",timeout:6000});
+      await go(other,n,action);
+      await other.mouse.move(0,0);
+      await act(app,live,step,actions,async demo=>{
+        demo.on("pageerror",e=>errors.push(e.message));
+        const steps=[step,...(n===58?scenarios[58]:[])];
+        for(const [j,item] of steps.entries()){
+          if(j) await Promise.all([act(demo,demo,item,actions),act(other,other,item,actions)]);
+          const [actual,reference]=await Promise.all([
+            capture(demo,demo,n+"-"+j+"-app"),capture(other,other,n+"-"+j+"-zip"),
+          ]);
+          results.push({...action,j,step:item,actual,reference,equal:actual===reference});
+          console.log(n,j,actual===reference?"equal":"different");
+        }
+      });
+      await other.close();
+    }
+    writeFileSync(resolve(out,"previews.json"),JSON.stringify({results,errors},null,2));
+    assert.deepEqual(errors,[]);
+  } else if (compareSteps) {
     // Use the same submission model and the real control names on each side.
     // These are diagnostics. Never count an unavailable prototype action as a match.
     const aliases={"d-send-start":"d-send-from","mn-mm-first":"mn-mm-from","mn-mr-first":"mn-mr-from"};
-    const appOnly=new Set(["assessment-info","blind-notice","preview-role","cc-portfolio-open"]);
+    const appOnly=new Set(["assessment-info","blind-notice","cc-portfolio-open"]);
     const menuOnly=new Set(["ev-new-table","rg-review-add"]);
-    const capture=async (page,frame,name)=>{
-      await frame.locator("body").evaluate(async ()=>{
-        await document.fonts.ready;
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-      });
-      return sha(await page.screenshot({path:resolve(out,name+".png"),caret:"hide",animations:"disabled"}));
-    };
     zip.setDefaultTimeout(1800);
     for(const action of actions){
       await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
@@ -329,6 +374,7 @@ try {
         const [,skip]=await Promise.all([act(app,live,step,actions),runPrototype()]);
         if(skip){
           record.status=skip;
+          record.app=await capture(app,live,action.n+"-"+j+"-app");
           if(skip==="different-flow")blocked=true;
         }else{
           const pair=suffix=>Promise.all([
@@ -439,7 +485,11 @@ try {
         await expect(teacherMenu).toBeFocused();
       }
     }
-    console.log("Verified six teacher menu entries and return focus");
+    // Once the first slide exists the composer moves from the menu into the deck.
+    await go(live,58,actions[57]);
+    await expect(live.locator(".d-content [data-do=cm-add]")).toHaveText("Dodaj slajd");
+    await expect(live.locator("#d-teacher [data-do=cm-add]")).toHaveCount(0);
+    console.log("Verified teacher menu entries, slide composer and return focus");
     // Check that a private exercise can prepare a comment without posting it.
     await go(live,55,actions[54]);
     const question="Što podupire ovu tvrdnju?";

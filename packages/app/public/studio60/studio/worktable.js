@@ -516,8 +516,8 @@ function passport(c){
  <svg class="wt-seal" viewBox="0 0 170 170" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="85" cy="85" r="79" stroke-width="1.5"/><circle cx="85" cy="85" r="72" stroke-dasharray="1 4"/>
  ${Array.from({length:12},(_,i)=>`<ellipse cx="85" cy="85" rx="38" ry="64" transform="rotate(${15*i} 85 85)" opacity=".32"/>`).join('')}
  <circle cx="85" cy="85" r="32" fill="#252922"/><path d="M66 74q8 -5 19 1 11 -6 19 -1v25q-8 -5 -19 0 -11 -5 -19 0zM85 75v24" stroke-width="2.1" stroke-linejoin="round"/></g></svg></header>
- ${u.stage?`<section class="d-card d-stack wt-stage"><div class="d-grid">${select('wt-stage','Etapa',phaseLabels,u.stage)+select('wt-linked','Povezani odlomak',paragraphOptions(c),find(c,c.selected)?.id||'')}</div>
- ${field('wt-entry',c.privateReview?'Privatni zapis':'Javni zapis','','Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
+ ${u.stage?`<section class="d-card d-stack wt-stage"><div class="d-grid">${select('wt-stage','Etapa',phaseLabels,u.stage)+select('wt-linked','Povezani odlomak',paragraphOptions(c),u.entryBlock??find(c,c.selected)?.id??'')}</div>
+ ${field('wt-entry',c.privateReview?'Privatni zapis':'Javni zapis',u.entryText,'Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
  ${note(c.privateReview?'Zapis ostaje privatan u Studiju i ulazi u izvoz putovnice. Student ga vidi samo ako mu pošalješ komentar.':'Zapis će biti vidljiv objema ulogama i u izvozu. Izostavi osobne podatke, privatne bilješke i povjerljive sadržaje.')}
  <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+(canPrepare(c)?button('prepare-entry','Pripremi komentar','MessageSquare','soft'):'')+button('cancel','Odustani','','quiet')}</div></section>`:''}
  <div class="d-split wt-timeline"><div class="d-stack">
@@ -532,12 +532,26 @@ function passport(c){
  <div class="d-card d-stack"><h3>Dalje u radu</h3>${openTool('preflight','Proba predaje','FileCheck2')+openTool('live','Vježba obrane','GraduationCap')+openTool('agreements','Praćenje dogovora','CheckCheck')}</div>
  ${note('Putovnica je radni pregled. Ne potvrđuje predaju ili uspjeh na obrani.')}</aside></div></div>`
 }
+function clearEntry(u){
+ u.stage='';
+ delete u.entryText;
+ delete u.entryBlock;
+}
 register('passport',{render:passport,mount(c){
+ // Keep an unfinished entry in this review's UI only, outside records and downloads.
+ const u=state(c);
+ if(c.privateReview&&u.stage){
+  const entry=q(c,'#wt-entry'),linked=q(c,'#wt-linked');
+  u.entryBlock=linked.value;
+  entry.addEventListener('input',()=>{u.entryText=entry.value});
+  linked.addEventListener('change',()=>{u.entryBlock=linked.value});
+  q(c,'#wt-stage').addEventListener('change',e=>{u.stage=e.target.value});
+ }
  q(c,'#wt-phase')?.addEventListener('change',e=>{state(c).phase=e.target.value;c.refresh()})
 },action(c,cmd,el){
  const u=state(c);
- if(cmd==='add'){u.stage=el.dataset.id||'idea';c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});return q(c,'#wt-entry')?.focus({preventScroll:true})}
- if(cmd==='cancel'){u.stage='';return c.refresh()}
+ if(cmd==='add'){u.stage=el.dataset.id||(c.privateReview&&u.stage)||'idea';c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});return q(c,'#wt-entry')?.focus({preventScroll:true})}
+ if(cmd==='cancel'){clearEntry(u);return c.refresh()}
  if((cmd==='prepare-entry'||cmd==='prepare-record')&&canPrepare(c)){
   const saved=cmd==='prepare-record';
   const record=saved?c.events[Number(el.dataset.index)]:null;
@@ -550,7 +564,7 @@ register('passport',{render:passport,mount(c){
  if(cmd==='publish'){
   const detail=get(c,'entry'),phase=get(c,'stage'),block=get(c,'linked');
   if(!detail)return c.toast('Upiši tekst zapisa.');
-  c.record(phaseLabels[phase],detail,block);u.stage='';u.phase=phase;
+  c.record(phaseLabels[phase],detail,block);clearEntry(u);u.phase=phase;
   return c.refresh(c.privateReview?'Zapis je dodan u privatnu putovnicu.':'Zapis je dodan u putovnicu obiju uloga.')
  }
  if(cmd==='export')return download('Ductura-putovnica.txt',passportText(c));

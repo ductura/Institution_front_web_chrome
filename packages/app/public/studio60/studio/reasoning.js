@@ -225,6 +225,7 @@
   }
   function inspect(c,d,u,n){
     const can=canMap(c),block=byId(c,n.block),siblings=neighbors(d,n.id),reg=d.registrations.at(-1);
+    const marked=teacherReview(c)&&n.type==='hypothesis'&&d.markedHypotheses?.some(item=>item.block===n.block);
     const flow=siblings.map(e=>{
       const to=lookup(d,related(e,n.id));if(!to)return '';
       let forward=e.from===n.id;
@@ -242,6 +243,7 @@
         ${block?`<div class="rg-open">${act('jump',block.heading||'U radu','ArrowUpRight','quiet',n.block)}</div>`:''}
       </div>
       ${row([block&&act('defense',c.teacher?'Pitanje za obranu':'Vježbaj obranu','Speech','primary',n.block),n.type==='evidence'&&act('evidence','Podaci','Table2','soft',n.block),
+        marked&&act('register','Otvori hipotezu','ArrowUpRight','soft',n.block),
         block&&teacherReview(c)&&act('comment','Komentar uz odlomak','MessageSquare','soft',n.block)])}
       <div class="d-card"><div class="d-between"><strong>Veze · ${siblings.length}</strong>${can&&allNodes(d).length>1?act('edge','Poveži','Link2','soft'):''}</div>
       ${flow||'<p class="d-note">Ovaj dio još nema veze s drugim dijelovima.</p>'}</div>
@@ -393,14 +395,17 @@
     }else{
       const block=byId(c,current.block), draft=u.reviewDrafts?.get(current.block);
       const findings=blocks.filter(b=>b!==block);
-      const finding=findings.find(b=>b.id===draft?.finding)||findings.find(b=>b.id===current.finding);
+      const finding=findings.find(b=>b.id===(draft?.finding??current.finding));
       record=`<div class="rg-record d-stack">
         <div class="d-paper rg-leaf">
           <div class="d-between">${badge('hypothesis')}<span class="rg-date">${h(c.version)}</span></div>
           <h2>${h(block?.heading||'Hipoteza u radu')}</h2>
           ${paragraph(c,current.block,'rg-text')}
-          ${block?row([act('jump','Odlomak u radu','ArrowUpRight','quiet',block.id)]):''}
         </div>
+        ${row([findings.length&&act('review-compare','Usporedi s nalazom','GitCompare','primary',current.block),
+          block&&act('jump','Odlomak u radu','ArrowUpRight','soft',block.id),
+          block&&act('review-map','Prikaži na karti','Waypoints','soft',block.id),
+          block&&act('defense','Pitanje za obranu','Speech','quiet',block.id)])}
         <div class="d-card d-stack" data-hypothesis="${h(current.block)}">
           ${findings.length?`${select('rg-block','Usporedi s nalazom',{'':'Odaberi nalaz u radu',...choose(findings)},finding?.id||'')}
           <div class="d-quote rg-picked">${h(finding?.text||'')}</div>`:''}
@@ -438,6 +443,19 @@
     }
     const item=marked.find(x=>x.block===id);
     if(!item||c.root.querySelector('[data-hypothesis]')?.dataset.hypothesis!==id)return;
+    if(task==='review-compare')return c.root.querySelector('#rg-block')?.focus();
+    if(task==='review-map'&&byId(c,id)){
+      // Reuse the teacher's own label and links. The note and question stay in the review.
+      let node=d.nodes.find(n=>n.block===id&&n.type==='hypothesis');
+      if(!node){
+        node={id:c.uid(),block:id,type:'hypothesis',label:'',onMap:false};
+        d.nodes.push(node);
+      }
+      if(!node.onMap){node.onMap=true;c.save()}
+      u.active=node.id;u.local=false;delete u.edit;delete u.edge;delete u.suggest;delete u.confirm;
+      c.pick(id);
+      return c.go('map');
+    }
     if(task==='review-save'){
       item.note=get(c,'private');
       item.finding=get(c,'block');
@@ -490,7 +508,10 @@
       case 'select':close();openNode(lookup(d,id));return show('inspect');
       case 'locate':close();openNode(lookup(d,id));u.local=false;u.mapArg='';return c.go('map');
       case 'tags':close();return c.go('tags');
-      case 'register':close();delete u.viewReg;return c.go('hypotheses');
+      case 'register':
+        close();delete u.viewReg;
+        if(teacherReview(c)&&id){u.reviewBlock=id;u.addHypothesis=false;u.seek='record'}
+        return c.go('hypotheses');
       case 'filter':u.local=!u.local;return c.refresh();
       case 'jump':return c.jump(id);
       case 'defense':c.pick(id);return c.go('defense',{block:id});

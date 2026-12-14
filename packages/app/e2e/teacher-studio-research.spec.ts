@@ -2,13 +2,13 @@ import { expect, test, type Page } from "./fixtures/test";
 
 // Exercise the real sandbox and its message channel with a synthetic verified snapshot.
 // The authenticated host and the revision-checked save endpoint are covered in teacher-work.
-async function openReview(page: Page, version = 1) {
+async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta utječu na prinos.") {
   const shell = "/aplikacija/teacher-studio-research-test";
   await page.route("**" + shell, route => route.fulfill({
     contentType: "text/html; charset=utf-8", body: '<html lang="hr"><body></body></html>',
   }));
   await page.goto(shell);
-  await page.evaluate(version => {
+  await page.evaluate(({ version, lastParagraph }) => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts", "allow-downloads");
@@ -39,13 +39,13 @@ async function openReview(page: Page, version = 1) {
         blocks: [
           { id: "1", text: "Uvod", level: 1 },
           { id: "2", text: "Na uzorku 12 i 8 biljaka prosjek je 10." },
-          { id: "3", text: "Uvjeti rasta utječu na prinos." },
+          { id: "3", text: lastParagraph },
         ],
         sources: [{ id: "s01", name: "Izmišljeni izvor", who: "I. Izmišljeni", year: "2020", blocks: ["2"] }],
       });
     });
     document.body.appendChild(frame);
-  }, version);
+  }, { version, lastParagraph });
   const frame = page.frameLocator("iframe");
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   const click = (key: string) => frame.locator('[data-do="' + key + '"]').first().click();
@@ -106,10 +106,31 @@ test("private paragraph and hypothesis marks work from a narrow teacher view", a
   await frame.locator("[data-sys=teacher]").click();
   await frame.locator("#d-teacher [data-do=rg-review-add]").click();
   await expect(frame.locator("#rg-block")).toBeFocused();
+  const hypothesis = await frame.locator("#rg-block").inputValue();
   await click("rg-review-mark");
+  await click("rg-review-compare");
+  await expect(frame.locator("#rg-block")).toBeFocused();
+  await frame.locator("#rg-block").selectOption({ index: 1 });
   await frame.locator("#rg-private").fill("Privatna usporedba");
   await click("rg-review-save");
   await expect(page.locator("body")).toHaveAttribute("data-notes", /Privatna usporedba/);
+  await frame.locator("#rg-block").selectOption("");
+  await frame.locator("#rg-private").fill("Nacrt usporedbe");
+  await frame.locator("#rg-question").fill("Nacrt pitanja");
+  for (let visit = 0; visit < 2; visit++) {
+    await click("rg-review-map");
+    const node = frame.getByRole("button", { name: /^Hipoteza · / });
+    await expect(node).toHaveCount(1);
+    await expect(node).toHaveAttribute("aria-pressed", "true");
+    await frame.getByRole("button", { name: "Otvori hipotezu" }).click();
+    await expect(frame.locator("#rg-block")).toHaveValue("");
+    await expect(frame.locator("#rg-private")).toHaveValue("Nacrt usporedbe");
+    await expect(frame.locator("#rg-question")).toHaveValue("Nacrt pitanja");
+  }
+  await click("rg-defense");
+  await expect(frame.locator("#cc-anchor")).toHaveValue(hypothesis);
+  await expect(frame.locator("#cc-question")).toHaveValue("");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nacrt usporedbe|Nacrt pitanja/);
   await expect(page.locator("body")).not.toHaveAttribute("data-action", /.+/);
 });
 
@@ -158,6 +179,55 @@ test("checking a numeric claim on mobile changes only the private table and its 
   await expect(frame.locator("#ev-set option:checked")).toHaveText("CSV A");
   await expect(page.locator("body")).toHaveAttribute("data-notes", /CSV A/);
   await expect(page.locator("body")).not.toHaveAttribute("data-action", /.+/);
+});
+
+test("private table imports survive navigation and open the chart's selected source", async ({ page }) => {
+  const { frame, click, go } = await openReview(page, 1, "Za 5 dana izmjereno je 9007199254740993 jedinica.");
+  const host = page.locator("body");
+  const menu = frame.locator("[data-sys=teacher]");
+  const tsv = "Uzorak\tBroj\tOpis\nA\t9007199254740993\t";
+  await go(3);
+  await menu.click();
+  await click("ev-new-table");
+  await frame.locator("#ev-name").fill("Mjerenja");
+  await frame.locator("#ev-raw").fill(tsv);
+  await go(28);
+  await expect(frame.locator("#ev-name")).toHaveValue("Mjerenja");
+  await expect(frame.locator("#ev-raw")).toHaveValue(tsv);
+  await expect(frame.locator("#ev-preview td")).toHaveCount(3);
+  await expect(host).not.toHaveAttribute("data-notes", /Mjerenja/);
+  await click("ev-confirm-table");
+  await click("ev-cell");
+  await frame.locator("#ev-pid").selectOption({ index: 1 });
+  await expect(frame.locator("#ev-token option:checked")).toContainText("9007199254740993 ·");
+  await click("ev-link");
+  await frame.locator("#ev-value").fill("9007199254740992");
+  await click("ev-set-value");
+  await expect(frame.locator(".d-tag").filter({ hasText: "9007199254740993 → 9007199254740992" })).toBeVisible();
+
+  await click("ev-calculate");
+  await click("sc-import");
+  await frame.locator("#sc-name").fill("mjerenja");
+  await frame.locator("#sc-raw").fill("Uzorak\tBroj\tOpis\nB\t8\t");
+  await go(48);
+  await expect(frame.locator("#sc-name")).toHaveValue("mjerenja");
+  await click("sc-save-local");
+  await expect(frame.locator(".d-toast")).toHaveText("Odaberi jedinstven naziv tablice.");
+  await frame.locator("#sc-name").fill("Uzorci");
+  await click("sc-save-local");
+  await expect(frame.locator("#sc-set option:checked")).toHaveText("Uzorci");
+  await frame.locator("#sc-set").selectOption({ label: "Mjerenja" });
+  await menu.click();
+  await click("sc-evidence");
+  await expect(frame.locator("#ev-set option:checked")).toHaveText("Mjerenja");
+  await click("ev-new-table");
+  await expect(frame.locator("#ev-raw")).toHaveValue("");
+  await frame.locator("#ev-name").fill("Odbačeno");
+  await click("ev-cancel");
+  await click("ev-new-table");
+  await expect(frame.locator("#ev-name")).toHaveValue("");
+  await expect(host).not.toHaveAttribute("data-notes", /Odbačeno/);
+  await expect(host).not.toHaveAttribute("data-action", /.+/);
 });
 
 async function feed(page: Page, kind: string, body: string, replies: { role: string; body: string }[], submitted = false) {

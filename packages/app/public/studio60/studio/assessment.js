@@ -538,7 +538,7 @@
     const paper=`<div class="d-stack"><article class="d-paper as-read"><div class="as-index">${icon('UserRound',16)} Autor · ${ex.code}</div>
       ${ex.parts.map((x,i)=>`<div class="as-peer-p" data-part="${i+1}" data-current="${current===String(i+1)}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x)}</span></div>`).join('')}</article>
       <section class="d-card d-stack"><div class="d-between"><span class="d-kicker">Zadatak za čitanje</span>${badge(phaseNames[p.phase])}</div>
-      ${c.teacher&&p.phase==='open'?`${field('as-task','Uputa recenzentu',p.task,'','area','maxlength="600"')}<div>${button('as-task-save','Spremi uputu','Save','soft')}</div>`:escLines(p.task)}
+      ${c.teacher&&p.phase==='open'?`${field('as-task','Uputa recenzentu',draft.task??p.task,'','area','maxlength="600"')}<div>${button('as-task-save','Spremi uputu','Save','soft')}</div>`:escLines(p.task)}
       ${small('Ovo je lokalna vježba s izmišljenim odlomcima i pseudonimima. Tvoj rad ostaje u editoru.')}
       </section></div>`;
     const review=p.review?`<div class="as-entry"><span class="d-kicker">Odlomak ${h(p.review.passage)} · ${ex.reviewer}</span>
@@ -574,7 +574,7 @@
     if(c.teacher&&cmd==='as-task-save'&&p.phase==='open'){
       const task=mask(c,read(c,'task'));
       if(!task)return err(c,'Upiši zadatak za čitanje.');
-      p.task=task;return c.refresh('Uputa je spremljena.');
+      p.task=task;delete peerDraft(c).task;return c.refresh('Uputa je spremljena.');
     }
     if(!c.teacher&&cmd==='as-peer-send'&&['open','revise'].includes(p.phase)){
       const answer=Object.fromEntries(Object.keys(reviewFields).map(key=>[key,mask(c,read(c,'peer-'+key))]));
@@ -594,6 +594,8 @@
       p.reply=reply;p.phase='closed';c.refresh('Odgovor je spremljen.');
     }
   },mount(c){
+    // Switching pairs refreshes and saves the tool. Keep unconfirmed instructions in UI state only.
+    if(c.privateReview)c.root.querySelector('#as-task')?.addEventListener('input',e=>{peerDraft(c).task=e.target.value});
     for(const key of Object.keys(reviewFields)){
       c.root.querySelector('#as-peer-'+key)?.addEventListener('input',e=>{peerDraft(c)[key]=e.target.value});
     }
