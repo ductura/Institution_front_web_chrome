@@ -85,11 +85,11 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
               <path d={path} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
             </svg>
             {points.map(({ x, y }, i) => (points.length <= 6) &&
-              <button key={i} type="button" className={s.point} style={{ left: x + "%", top: y + "%" }}
+              <button key={i} type="button" className={s.point} style={{ left: x + "%", insetBlockStart: y + "%" }}
                 aria-pressed={i === current.index} aria-label={t.sessionOf(i + 1, rows.length)}
                 onClick={() => choose(rows[i]!.from)} />)}
             {points.length > 6 && <span aria-hidden="true" className={s.point} data-marker=""
-              style={{ left: points[current.index]!.x + "%", top: points[current.index]!.y + "%" }} />}
+              style={{ left: points[current.index]!.x + "%", insetBlockStart: points[current.index]!.y + "%" }} />}
             {points.length > 6 && <input className={s.range} type="range" min={0} max={rows.length - 1}
               aria-label="Odaberi sesiju na grafikonu" value={current.index} onChange={event => choose(rows[Number(event.target.value)]!.from)} />}
           </div>
