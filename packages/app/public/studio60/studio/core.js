@@ -274,9 +274,15 @@ function context(){
  insertAfter:(...params)=>canWrite()&&D30.host.insertAfter(...params),park:(...params)=>canWrite()&&D30.host.park(...params)};
 
  if(!model.blocks.some(b=>b.id===selected))selected=model.blocks[0]?.id||'';
- return {...model,...actions,root,data,ui,selected,quote:p?'':quote,args,save:msg=>saveAt(k,msg),refresh:msg=>{
+ // Local file previews are UI state. They must not send a notebook save
+ // or wait for a server acknowledgement before reporting a parsing error.
+ const redraw=()=>{
   if(k!==storageKey||shell.hidden)return;
-  const y=scroll.scrollTop;saveAt(k,msg);unmount();render(y);
+  const y=scroll.scrollTop;unmount();render(y)
+ };
+ return {...model,...actions,root,data,ui,selected,quote:p?'':quote,args,save:msg=>saveAt(k,msg),redraw,refresh:msg=>{
+  if(k!==storageKey||shell.hidden)return;
+  saveAt(k,msg);redraw();
  },go,pick,jump,toggleRole,uid,now,toast,anchor,close,replace:(...params)=>!!model.canEdit&&D30.host.replace(...params)}
 }
 const navLink=(t,active=false)=>`<button type="button" data-dgo="${t.id}" ${active?'aria-current="page"':''}>${icon(t.icon,17)}<span>${t.title}</span></button>`;

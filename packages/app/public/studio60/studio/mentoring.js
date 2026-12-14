@@ -209,7 +209,7 @@ function method(c){
     `<aside class="d-card d-stack">${mini('Prije rezultata')}<h2>Što metoda može pokazati?</h2>
       ${c.teacher?`${opt('level','Tvoja procjena',{'':'Odaberi procjenu',...methodOptions},'')}
       ${area('review','Obrazloženje','','Odgovara li postupak na pitanje? Što ostaje izvan njegova dosega?')}
-      ${note(c.privateReview?'Nakon potvrde procjena ostaje privatna uz snimku rada. Student je ne vidi.':'Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
+      ${note(c.privateReview?'Nakon potvrde procjena ostaje privatna i sprema se uz ovu snimku.':'Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
       ${action('method-save','Potvrdi i otkrij rezultate','Eye','primary')}`:`${note('Provjeri jesu li odlomci ispravno odabrani. Mentor prvo procjenjuje pristup, a zatim čita rezultate.') }${switchRole(c)}`}</aside>`;
   return `<div class="d-stack">${title}<div class="d-split">${left}${right}</div>
     ${m.past.length?`<details class="d-card"><summary>Prethodne procjene · ${m.past.length}</summary>${m.past.map((x,i)=>`<div class="mn-item"><h3>Krug ${i+1}</h3>${methodDone(x)}${x.after?txt(x.after):''}</div>`).join('')}</details>`:''}</div>`;
@@ -301,8 +301,10 @@ function meaningExchange(c,detail){
     const message=status||(topic?'Čeka se odgovor studenta u razgovoru '+topic.number+'.':
       changedText?'Odlomak se promijenio. Za poziv otvori novi krug.':'Poziv sadrži samo pitanje.');
     const privacy=shared?'Tumačenje je poslano.':'Tvoje tumačenje ostaje privatno dok ne potvrdiš slanje.';
+    const notice=feed.available&&feed.submitted&&!shared?
+      'Tvoj odgovor ostaje zatvoren drugoj strani. Rad je predan pa slanje nije dostupno.':message+' '+privacy;
     const invite=!status&&!topic&&!changedText?action('meaning-invite','Pozovi studenta','MessageSquare'):'';
-    return `<div class="d-between">${note(message+' '+privacy)}<div class="d-row">${invite}${switchRole(c)}</div></div>`;
+    return `<div class="d-between">${note(notice)}<div class="d-row">${invite}${switchRole(c)}</div></div>`;
   }
   if(status)return note(status);
   return `<div class="d-row">${shared?tag('Tumačenje poslano','Check'):action('meaning-share','Pregledaj tumačenje za studenta','MessageSquare')}
@@ -412,7 +414,7 @@ screen('groupGuide',groupGuide,(c,cmd,id)=>{
   if(cmd==='guide-share'){
     if(!g.group||!g.title||!g.intro)return c.toast('Upiši naziv grupe, naslov i poruku.');
     a.guides.unshift({...g,id:c.uid(),at:c.now()});a.guideDraft={items:[]};
-    return c.refresh('Uputa je vidljiva studentu u ovom primjeru.');
+    return c.refresh(c.privateReview&&!c.imported?'Uputa je spremljena u privatnom primjeru.':'Uputa je vidljiva studentu u ovom primjeru.');
   }
 },c=>{
   const preview=c.root.querySelector('#mn-preview');
@@ -522,7 +524,7 @@ function adviceActions(c,r,live){
   const editor=shorten?area('advice-summary','Skrati komentar na najviše 2000 znakova. Izvorni prijedlozi ostaju spremljeni.',body,'',body.length):'';
   const transfer=canTransfer?button('mn-advice-comment','U komentar','MessageSquareText','quiet',
     shorten?'aria-label="Prenesi sažetak u komentar"':'aria-label="Prenesi oba prijedloga u komentar" title="Prenesi oba prijedloga u komentar"'):'';
-  return `${editor}<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${transfer}${switchRole(c)}</div></div>`;
+  return `${editor}<div class="d-between mn-advice-actions">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${transfer}${switchRole(c)}</div></div>`;
 }
 function advice(c){
   const real=!!D30.host.nativeTools&&!c.imported;
@@ -660,7 +662,8 @@ screen('agreements',agreements,(c,cmd)=>{
   if(cmd==='proposal'){
     const b=focus(c,'new-agreement'),title=read(c,'promised');
     if(!title||!b)return c.toast('Opiši željenu promjenu uz odabrani odlomak.');
-    agreement(c,stamp(c,b),title);u.newAgreement=false;return c.refresh('Prijedlog čeka potvrdu druge strane.');
+    agreement(c,stamp(c,b),title);u.newAgreement=false;
+    return c.refresh(c.privateReview&&!c.imported?'Prijedlog dogovora je spremljen privatno.':'Prijedlog čeka potvrdu druge strane.');
   }
   if(!r)return;
   const live=get(c,r.block);

@@ -267,8 +267,8 @@
     const shown=!u.local||!n?null:new Set([n.id,...neighbors(d,n.id).map(e=>related(e,n.id))]);
     const edgeCount=shown?d.edges.filter(e=>shown.has(e.from)&&shown.has(e.to)).length:d.edges.length;
     const side=can&&u.edit?nodeForm(c,d,u,false):can&&u.edge&&n?edgeForm(c,d,u,n):n?inspect(c,d,u,n):'';
-    const empty=teacherReview(c)&&!c.blocks.length?'Odlomak možeš dodati na kartu kad student započne rad.':
-      teacherReview(c)?'Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-node">dodaj ga na kartu</button>.':
+    const empty=teacherReview(c)&&!c.blocks.length?'Oznake možeš dodati kad student napiše odlomak.':
+      teacherReview(c)?'Oznake će se pojaviti kad na karti <button type="button" class="rg-inline" data-do="rg-node" aria-label="Označi odlomak na karti">označiš odlomak</button>.':
       can?'Dodaj prvi odlomak ili prijavi hipotezu.':'Oznake će se pojaviti kad student poveže odlomke.';
     return `<div class="rg-wrap d-stack">
       <div class="d-between">
@@ -380,11 +380,11 @@
     const marked=d.markedHypotheses||[];
     if(!marked.length&&!u.addHypothesis)return `<div class="rg-wrap d-stack"${waitForText(c)}><div class="rg-plans">
       <aside class="d-stack">
-        <div class="d-between"><h2>Označene hipoteze</h2></div>
-        <p class="d-note">Ovdje će se prikazati hipoteze koje označiš u radu.</p>
+        <div class="d-between"><h2>Povijest oznaka</h2></div>
+        <p class="d-note">Ovdje će se prikazati svaka hipoteza koju označiš.</p>
         <p class="d-note">Oznake i bilješke vidljive su samo tebi. Rad ostaje neizmijenjen. Pitanje za studenta možeš zasebno pripremiti kao komentar.</p>
       </aside>
-      <div class="d-card d-stack"><h2>Plan prije analize</h2><p>${c.blocks.length?'Odaberi odlomak i':'Kad student napiše prvi odlomak,'} <button type="button" class="rg-inline" data-do="rg-review-add">označi hipotezu</button>.</p></div>
+      <div class="d-card d-stack"><h2>Plan prije analize</h2><p>${c.blocks.length?'Odaberi odlomak i':'Kad stigne tekst,'} <button type="button" class="rg-inline" data-do="rg-review-add">označi hipotezu</button>.</p></div>
     </div></div>`;
     const current=marked.find(x=>x.block===u.reviewBlock)||marked.at(-1);
     const blocks=candidates(c);
@@ -569,7 +569,13 @@
       case 'clear':u.chapter=u.role='';return c.refresh();
       case 'view':close();u.viewReg=id;return show('record');
       case 'compare':close();u.viewReg=id;u.compare=true;return show('record');
-      case 'cancel':case 'close-form':close();return c.refresh();
+      case 'cancel':case 'close-form':{
+        const origin=u.edit?.origin;
+        close();c.refresh();
+        if(origin==='panel')c.root.querySelector('.rg-stage [data-do=rg-node]')?.focus();
+        if(origin==='menu')document.querySelector('[data-sys=teacher]')?.focus();
+        return;
+      }
     }
     // Private annotations share the graph editor. Registration and observation
     // actions retain the student's original write gate.
@@ -578,7 +584,11 @@
     switch(task){
       case 'node':case 'new-tag':
         close();u.edit=task==='node'?{id}:{block:id,type:types[u.role]?u.role:'claim'};
-        if(teacherReview(c))u.focus='rg-block';
+        if(teacherReview(c)){
+          if(el.closest('#d-teacher'))u.edit.origin='menu';
+          else if(el.matches('.rg-inline'))u.edit.origin='panel';
+          u.focus='rg-block';
+        }
         return show('inspect');
       case 'edge':close();u.edge={id};return show('inspect');
       case 'remove-node':u.confirm=id;return show('inspect');

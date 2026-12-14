@@ -6,6 +6,15 @@
 /* Extend the touch target into the card padding without reflowing the text. */
 .d30 .as-lock button{display:inline;min-height:0;padding:0 0 10px;margin-bottom:-10px;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{display:inline}
+/* The rating card also gets narrow in the three-column desktop layout. Keep
+   the full privacy notice in the same two lines when a level is selected. */
+.d30 .as-rubric>aside:has(.as-rating-privacy){container:rating / inline-size}
+@container rating (max-width:17.5rem){
+ .d30 #as-rating-info{font-size:clamp(.75rem,5cqi,.8rem);line-height:calc(.86rem * 1.48);letter-spacing:-.015em}
+}
+@container rating (max-width:14.75rem){
+ .d30 #as-rating-info{margin-inline:-.6rem}
+}
 /* Reserve the wider badge before focus so the textarea stays under the fingertip. */
 .d30 .as-signature{display:grid;justify-items:end;align-items:center}
 .d30 .as-signature>.as-badge{grid-area:1/1}
@@ -73,4 +82,9 @@
  .d30 .d-between:has(#as-comment-info){column-gap:5px}
  .d30 .as-signature,.d30 .d-between>#as-comment-info{margin-inline-start:auto}
  .d30 #as-comment-info{padding-inline:4px;gap:3px}
+}
+@media(max-width:335px){
+ /* Leave room for a three-digit paragraph number alongside the signature. */
+ .d30 .d-between:has(#as-comment-info) h3{font-size:.94rem;letter-spacing:-.02em}
+ .d30 #as-comment-info{font-size:.75rem;line-height:1.04rem;letter-spacing:-.01em;padding-inline:3px}
 }

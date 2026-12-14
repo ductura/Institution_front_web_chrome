@@ -123,3 +123,8 @@
  .d30 .wt-stage .d-row:has(.wt-comment) .d-btn{padding-inline:6px}
  .d30 .wt-stage .d-row:has(.wt-comment) [data-do=publish]{flex:1 1 120px}
 }
+@media(max-width:369px){
+ /* Keep all three tap targets on one line on narrow phones. */
+ .d30 .wt-stage .d-row:has(.wt-comment){gap:4px}
+ .d30 .wt-stage .d-row:has(.wt-comment) .d-btn{padding-inline:2px;gap:4px;font-size:.82rem;letter-spacing:-.012em}
+}

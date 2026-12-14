@@ -2,7 +2,9 @@ import { expect, test, type Page } from "./fixtures/test";
 
 async function openAnalysis(page: Page, empty = false) {
   const shell = "/aplikacija/teacher-studio-analysis-test";
-  await page.route("**" + shell, route => route.fulfill({ contentType: "text/html", body: "<body></body>" }));
+  await page.route("**" + shell, route => route.fulfill({
+    contentType: "text/html", body: '<meta name="viewport" content="width=device-width, initial-scale=1"><body></body>',
+  }));
   await page.goto(shell);
   await page.evaluate(empty => {
     const frame = document.createElement("iframe");
@@ -43,6 +45,43 @@ async function openAnalysis(page: Page, empty = false) {
   await add("Mjerenja", "Uzorak;Broj\nA;20\nB;8");
   return { frame, field, click, add };
 }
+
+test("the mobile import and chart source keep their layout and disclose private storage", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 900 });
+  const { frame, click } = await openAnalysis(page);
+  await click("import");
+  const disclosure = frame.getByText(/Uvezi tablicu bez osobnih podataka/);
+  await expect(disclosure).toBeVisible();
+  await expect(disclosure).toContainText("privatne bilješke uz ovaj rad na poslužitelju");
+  await expect(disclosure).toContainText("Podaci i dokazi");
+  const lines = await disclosure.evaluate(async el => {
+    await el.ownerDocument.fonts.ready;
+    return el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight);
+  });
+  expect(lines).toBeCloseTo(3, 1);
+  await click("cancel");
+  await click("chart");
+  await click("cell");
+  await expect(frame.getByText("Privatna analitička kopija", { exact: true })).toBeVisible();
+  const edit = frame.getByRole("button", { name: "Uredi ćeliju B2 · 20" });
+  await expect(edit).toBeVisible();
+  const rows = frame.locator(".sc-table tbody tr");
+  expect((await rows.first().boundingBox())!.height).toBeCloseTo((await rows.last().boundingBox())!.height, 1);
+  if (await page.evaluate(() => matchMedia("(pointer:coarse)").matches)) {
+    expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await edit.click();
+  await frame.locator("#ev-value").fill("24");
+  await frame.locator("[data-do=ev-set-value]").click();
+  await frame.locator("[data-do=ev-calculate]").click();
+  await expect(frame.locator(".sc-answer")).toContainText("16,0");
+  await click("cell");
+  await frame.getByRole("button", { name: "Ukloni privatnu tablicu" }).click();
+  await expect(frame.locator("[data-do=ev-delete]")).toBeVisible();
+  await frame.locator("[data-do=ev-cancel]").click();
+  await expect(frame.locator("#ev-set option:checked")).toHaveText("Mjerenja");
+  await expect(frame.locator("#ev-set option")).toHaveCount(1);
+});
 
 test("viewing the saved source keeps the current table and unconfirmed trial values separate", async ({ page }) => {
   const { frame, field, click, add } = await openAnalysis(page);

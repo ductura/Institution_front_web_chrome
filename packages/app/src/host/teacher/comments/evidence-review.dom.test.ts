@@ -55,6 +55,7 @@ it("offers the first private import from both tools and returns focus to the ope
   for (const screen of ["values", "evidence"]) {
     ctx.go(screen);
     expect(root.querySelector("[data-await-first-text]")).not.toBeNull();
+    expect(root.textContent).toContain("privatnu provjeru");
     expect(root.querySelector("[data-do=ev-audit]")).not.toBeNull();
     click("add-table");
     expect(root.querySelector("[data-await-first-text]")).toBeNull();

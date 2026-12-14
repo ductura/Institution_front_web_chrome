@@ -243,7 +243,7 @@ function pair(c){
   // The current draft can be previewed inline. Only the sample opens in another role.
   if(c.privateReview)return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Isti uređaj</span>`+
      previewSwitch(c,'toolbar'))}
-     ${button('cm-example','Otvori karticu za studenta','ExternalLink','soft','data-sys="preview" title="Isprobaj obranu na oglednom radu" aria-haspopup="dialog"')}</div>`;
+     ${button('cm-example','Otvori karticu za studenta','ExternalLink','soft','data-sys="preview" title="Isprobaj obranu na oglednom radu" aria-description="U drugoj kartici isprobaj obranu na oglednom radu. Pitanje o predaji pošalji u komentaru." aria-haspopup="dialog"')}</div>`;
   const partner=c.teacher?'studenta':'nastavnika';
   return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Isti uređaj</span>`+roleSwitch(c))}
    ${!c.imported&&typeof c.openPair==='function'?act('pair','Otvori karticu za '+partner,'ExternalLink'):''}</div>`
@@ -272,7 +272,7 @@ function rail(c,r){
         proof(c,x.claim)+previous(c,x,true)+
         (x.closed==='ended'&&c.events?.some(e=>e.title===decision&&e.block===x.pid)?row(go('passport','Otvori putovnicu rada','BookMarked',x.pid)):''),!r&&i===0)).join('')):'')+
     card(heading('Dvije uloge na uređaju')+small(c.privateReview?
-      'U drugoj kartici isprobaj obranu na oglednom radu. Pitanje o predaji pošalji u komentaru.':
+      'U istom pregledniku otvori još jednu karticu s oglednim radom. Pitanje ide u komentar.':
       c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.')+
       row(go('open-slides','Slajdovi','LayoutTemplate')+go('rehearse','Samostalna proba','Speech')))
 }

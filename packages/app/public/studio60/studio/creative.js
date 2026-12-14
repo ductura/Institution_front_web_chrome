@@ -46,7 +46,11 @@ function none(c){
  return `<div class="d-empty"${waiting?' data-await-first-text':''}>${waiting?'Kad student napiše prvi odlomak, uz njega možeš dodati bilješku.':'Prvo napiši odlomak u radu.'}</div>`;
 }
 function picker(c){
- q(c,'#dcParagraph')?.addEventListener('change',e=>{c.pick(e.target.value);prefs(c).inkId=null;c.refresh()})
+ q(c,'#dcParagraph')?.addEventListener('change',e=>{
+  const focused=c.privateReview&&e.target===document.activeElement;
+  c.pick(e.target.value);prefs(c).inkId=null;c.refresh();
+  if(focused)q(c,'#dcParagraph')?.focus({preventScroll:true})
+ })
 }
 function hop(c,el){const id=el.dataset.id;if(find(c,id))c.jump(id);else c.toast('Odlomak više nije dostupan.')}
 const audioMax=310000,totalAudio=800000,maxSeconds=35;
@@ -225,8 +229,13 @@ function mountVoice(c){
  audioState.set(c.root,{pending:()=>busy||!!draft,record:start,stopRec:stop,uploadAudio(){input.click()},clearAudio:clear,sendAudio(){
   if(busy)return;const note=val(c,'#dcTranscript');
   if(!draft&&!note)return msg('Prvo snimi poruku, dodaj zvuk ili upiši bilješku.');
+  const keyboard=notes&&control('sendAudio').matches(':focus-visible');
   notes?.delete(b.id);clips?.delete(b.id);
-  db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});c.refresh('Komentar je dodan uz odlomak.')
+  db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});
+  if(notes&&!note){
+   c.redraw();c.toast('Zvuk je dodan samo u ovoj kartici.')
+  }else c.refresh('Komentar je dodan uz odlomak.');
+  if(keyboard)q(c,'#dcTranscript')?.focus()
  }});
  const saved=clips?.get(b.id);
  if(saved&&saved.text===b.text)preview(saved.clip);
@@ -252,7 +261,16 @@ register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
  if(cmd==='removeVoice'){
   const i=+el.dataset.i;if(db(c).voice[i]?.role!==author(c))return;
   if(!el.dataset.ask){el.dataset.ask='1';el.textContent='Potvrdi uklanjanje';return}
-  db(c).voice.splice(i,1);return c.refresh('Komentar je uklonjen.')
+  const keyboard=c.privateReview&&el.matches(':focus-visible');
+  const [removed]=db(c).voice.splice(i,1);
+  if(c.privateReview&&!removed.note){
+   c.redraw();c.toast('Zvuk je uklonjen iz ove kartice.')
+  }else c.refresh('Komentar je uklonjen.');
+  if(keyboard){
+   const remaining=c.root.querySelectorAll('[data-do=removeVoice]');
+   (remaining[i]||remaining[i-1]||q(c,'#dcTranscript'))?.focus()
+  }
+  return
  }
  audioState.get(c.root)?.[cmd]?.()
 }});

@@ -14,7 +14,7 @@ const passage = { id: "p1", kind: "p", heading: "Uvod", text: "Vrtovi <primjer>.
 const next = { key: "review.live", blocks: [passage] };
 afterEach(() => document.body.replaceChildren());
 
-function open(name: string) {
+function open(name: string, submitted = false) {
   const root = document.createElement("section");
   document.body.append(root);
   const screens = new Map<string, Screen>();
@@ -23,7 +23,7 @@ function open(name: string) {
   const load = (file: string) => vm.runInContext(
     readFileSync(join(import.meta.dirname, "../../../../public/studio60/studio", file), "utf8"), env);
   load("core.js");
-  const feed = { rounds: [], available: true, submitted: false, topics: [] as string[] };
+  const feed = { rounds: [], available: true, submitted, topics: [] as string[] };
   if (name === "live") env.D30.host = { defence: () => feed };
   env.D30.register = (key: string, tool: Screen) => screens.set(key, tool);
   load(name === "passport" || name === "desk" ? "worktable.js" : "committee.js");
@@ -66,6 +66,24 @@ it("keeps a defence selection when other discussion topics change but reacts to 
   feed.submitted = true;
   refresh();
   expect(c.go).toHaveBeenCalledExactlyOnceWith("live", c.args);
+  release();
+});
+
+it("distinguishes sample practice from a question about a locked submission", () => {
+  const { c, action, release } = open("live", true);
+  c.blocks = next.blocks;
+  c.refresh();
+  const practice = c.root.querySelector('[data-do="cm-example"][data-sys="preview"]')!;
+  expect(practice.getAttribute("aria-description")).toContain("oglednom radu");
+  expect(c.root.querySelector("aside")?.textContent).toContain("oglednim radom");
+  expect(c.root.querySelector(".cm-locked")?.textContent).toContain("vrati rad na doradu");
+  expect(c.root.querySelector('[data-do="cm-invite"]')).toBeNull();
+  const question = c.root.querySelector<HTMLTextAreaElement>("#cm-question")!;
+  question.value = "Koji vrt?";
+  action("cm-start");
+  expect(c.comment).toHaveBeenCalledExactlyOnceWith(passage.id, question.value,
+    expect.objectContaining({ pid: passage.id, text: passage.text }));
+  expect(c.record).not.toHaveBeenCalled();
   release();
 });
 

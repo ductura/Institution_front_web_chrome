@@ -15,12 +15,17 @@ async function review(page: Page) {
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
+      let ticket: number;
       port.onmessage = ({ data }) => {
-        if (data.type === "studio-save") document.body.dataset.notes = data.state;
+        if (data.type === "studio-save") {
+          ticket = data.ticket;
+          document.body.dataset.notes = data.state;
+        }
         if (data.type === "studio-example") document.body.dataset.example = JSON.stringify(data);
         if (data.type === "studio-comment") document.body.dataset.comment = data.body;
         if (data.type === "studio-defence-preview") document.body.dataset.reply = data.body;
       };
+      window.addEventListener("saved", () => port.postMessage({ type: "studio-status", ticket, status: "saved" }));
       window.addEventListener("discussion", event => {
         port.postMessage({ type: "studio-defence", feed: (event as CustomEvent).detail });
       });
@@ -166,6 +171,26 @@ test("the private interpretation notice keeps the confirmation button still on m
   expect(await top()).toBe(before);
 });
 
+test("a submitted work confirms the private interpretation only after saving and explains why it cannot be sent", async ({ page }) => {
+  const { frame, field, click, go } = await review(page);
+  await go(38);
+  await page.evaluate(() => {
+    window.dispatchEvent(new CustomEvent("discussion", {
+      detail: { available: true, submitted: true, topics: [], rounds: [] },
+    }));
+  });
+  await field("meaning").fill("Nastavnikovo čitanje.");
+  await click("meaning-confirm");
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Nastavnikovo čitanje/);
+  await expect(frame.getByText(/Rad je predan pa slanje nije dostupno/)).toBeVisible();
+  await expect(frame.locator('[data-do="mn-meaning-invite"]')).toHaveCount(0);
+  await expect(frame.locator(".d-toast")).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("saved")));
+  await expect(frame.locator(".d-toast")).toBeVisible();
+  await expect(frame.locator(".d-toast")).toHaveText("Odgovor je spremljen i skriven drugoj strani.");
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
+});
+
 test("narrow phones keep the student example and comment actions together", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   const { frame, field, click, go } = await review(page);
@@ -187,6 +212,14 @@ test("narrow phones keep the student example and comment actions together", asyn
         return rect.top === top && rect.height >= 44 && button.scrollWidth <= button.clientWidth;
       });
     }), { message: `Advice actions at ${width}px` }).toBe(true);
+  }
+  for (const width of [400, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => frame.locator(".mn-advice-actions").evaluate(row => {
+      const bounds = row.getBoundingClientRect();
+      const example = row.querySelector('[data-do="mn-role"]')!.getBoundingClientRect();
+      return [example.left === bounds.left, example.right === bounds.right];
+    })).toEqual([width === 400, width === 1440]);
   }
   await click("advice-comment");
   await expect(page.locator("body")).toHaveAttribute("data-comment", /Usporedi uzorke/);
@@ -236,8 +269,18 @@ test("a long pair of suggestions can be shortened for a comment without changing
   await summary.fill("   ");
   await click("advice-comment");
   await expect(host).not.toHaveAttribute("data-comment");
-  const text = "Sažetak za studenta. Koji smjer biraš i zašto?";
+  const text = "Sažetak za studenta. 📖 Koji smjer biraš i zašto?";
   await summary.fill(text);
+  await click("advice-new");
+  await field("advice-new").selectOption({ index: 1 });
+  await field("topic").fill("Drugi odlomak");
+  await field("opt-a").fill("Druga mogućnost. ".repeat(80));
+  await field("opt-b").fill("Ponovi mjerenje. ".repeat(80));
+  await click("advice-create");
+  await expect(summary).toHaveValue(/^Drugi odlomak/);
+  await summary.fill("Drugi sažetak.");
+  await field("advice").selectOption({ index: 1 });
+  await expect(summary).toHaveValue(text);
   await go(38);
   await go(41);
   await expect(summary).toHaveValue(text);

@@ -365,7 +365,9 @@
   const sharedStatus=d=>d.decision==='ok'?'ready':d.waiting?'asked':'practice';
   function sharedPanel(c,item,prefix,d){
     const hints=d.kind==='hints',exercise=prefix!=='ready'&&prefix!=='read';
-    if(exercise&&!d.topic&&d.submitted)return row(note(d.locked+' Vježba je privatna.')+flip(c));
+    if(exercise&&!d.topic&&d.submitted){
+      return `<div class="cc-submitted">${row(note(d.locked+' Vježba je privatna.')+flip(c))}</div>`;
+    }
     if(!d.topic)return d.locked?note(d.locked):note(hints?
       'U komentar prelaze samo pitanje i zadatak. Tragove otkrivaš pojedinačno na zahtjev studenta.':
       d.kind==='practice'?'Studentu se šalje samo početno pitanje. Promijenjena pretpostavka ostaje privatna.':
@@ -758,7 +760,7 @@
       const item={id:c.uid(),pid,topic,lead,partner,text:paragraph(c,pid)?.text||'',second:'',notes:[],final:'',proposal:'',author:'',clarify:''};
       delete u.pairForm;
       m.partner=partner;m.pairs.unshift(item);u.pair=item.id;u.addPair=false;u.second=true;
-      return c.refresh('U primjeru sada piše komentor.')
+      return c.refresh(live(c)?'Prijedlog za drugog mentora spremljen je privatno.':'U primjeru sada piše komentor.')
     }
     if(cmd==='pair-comment'&&c.comment&&p?.final){
       if(paragraph(c,p.pid)?.text!==p.text)return c.toast('Odlomak se promijenio. Provjeri rad.');

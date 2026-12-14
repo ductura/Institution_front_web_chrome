@@ -121,6 +121,69 @@ test("the first paragraph enables comment and replay without replacing an unfini
   }
 });
 
+test("transfer accepts the first paragraph while keeping the imported preview and reporting invalid files", async ({ page }) => {
+  const { frame, go } = await openReview(page, "empty");
+  await go(7);
+  const local = frame.locator("#d-packet");
+  const download = frame.locator("[data-do=packet]");
+  const preview = frame.locator("[data-do=preview]");
+  const toast = frame.locator(".d-toast");
+  await expect(download).toBeDisabled();
+  await local.setInputFiles({
+    name: "Kopija.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({
+      format: "ductura.continue.1", title: "Lokalna kopija", selected: "2", offset: 0,
+      chapters: [{ title: "Uvod", blocks: [{ id: "2", text: "Zaseban uvezeni tekst." }] }],
+    })),
+  });
+  await expect(toast).toHaveText("Datoteka je spremna za pregled.");
+  await expect(preview).toBeVisible();
+  await local.focus();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(download).toBeEnabled();
+  await expect(local).toBeFocused();
+  await expect(frame.locator(".d-paper")).toContainText("Uvjeti rasta utječu na prinos.");
+  await expect(frame.locator(".d-box")).toContainText("Zaseban uvezeni tekst.");
+  const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
+  const { readFile } = await import("node:fs/promises");
+  const packet = JSON.parse(await readFile(await file.path(), "utf8"));
+  expect(packet.chapters[0].blocks[0].text).toBe("Uvjeti rasta utječu na prinos.");
+  await local.setInputFiles({ name: "Prazno.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(toast).toHaveText("Odaberi ispravnu datoteku iz Studija do 4 MB.");
+  await expect(preview).toHaveCount(0);
+  await expect(download).toBeEnabled();
+  await expect(page.locator("body")).not.toHaveAttribute("data-ticket", /.+/);
+});
+
+test("voice notes keep keyboard focus and confirm only the matching private save", async ({ page }) => {
+  const { frame, go } = await openReview(page);
+  await go(16);
+  const paragraph = frame.locator("#dcParagraph");
+  await paragraph.focus();
+  await paragraph.selectOption({ index: 1 });
+  await expect(paragraph).toBeFocused();
+  const field = frame.locator("#dcTranscript");
+  await field.fill("Poveži drugi odlomak.");
+  await frame.locator("[data-do=sendAudio]").press("Enter");
+  await expect(field).toBeFocused();
+  const host = page.locator("body");
+  await expect(host).toHaveAttribute("data-notes", /Poveži drugi odlomak/);
+  const ticket = Number(await host.getAttribute("data-ticket"));
+  const toast = frame.locator(".d-toast");
+  await expect(toast).toBeHidden();
+  await page.evaluate(ticket => {
+    window.dispatchEvent(new CustomEvent("test-save-status", { detail: { status: "saved", ticket } }));
+  }, ticket);
+  await expect(toast).toHaveText("Komentar je dodan uz odlomak.");
+  const remove = frame.locator("[data-do=removeVoice]");
+  await remove.press("Enter");
+  await expect(remove).toHaveText("Potvrdi uklanjanje");
+  await remove.press("Enter");
+  await expect(field).toBeFocused();
+  await expect(frame.locator(".dc-message")).toHaveCount(0);
+  await expect(host).not.toHaveAttribute("data-notes", /Poveži drugi odlomak/);
+});
+
 test("keyboard users can keep navigating transfer and blind chapter selectors after a change", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 });
   const { frame, go } = await openReview(page, 1, undefined, true);

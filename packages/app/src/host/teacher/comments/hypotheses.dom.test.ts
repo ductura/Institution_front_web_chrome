@@ -176,3 +176,18 @@ it("returns to the same map node and restores the trigger on cancellation", () =
     page.root.remove();
   }
 });
+
+it("returns focus to the first-node action when the teacher cancels without adding an annotation", () => {
+  const page = review({}, {}, "map");
+  document.body.append(page.root);
+  try {
+    page.click("node");
+    expect(document.activeElement).toBe(page.input("block"));
+    expect(page.root.textContent).toContain("privatnoj karti");
+    page.click("cancel");
+    expect(document.activeElement).toBe(page.root.querySelector(".rg-stage [data-do=rg-node]"));
+    expect(page.root.querySelector(".rg-node")).toBeNull();
+  } finally {
+    page.root.remove();
+  }
+});

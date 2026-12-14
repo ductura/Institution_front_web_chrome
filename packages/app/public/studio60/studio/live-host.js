@@ -36,6 +36,11 @@
     'Prva procjena je spremljena. Rezultati su sada vidljivi.', 'Privatna bilješka je spremljena.',
     'Nacrt je spremljen u nastavničkom prikazu.', 'Odnos je spremljen.', 'Izvadak je spremljen za provjeru.',
     'Zapis je dodan u dnevnik.', 'Kartica je na vrhu stola.', 'Raspored je spremljen.',
+    'Prijedlog redoslijeda spremljen je privatno.', 'Zbirka je spremljena u privatne bilješke.',
+    'Pitanje je dostupno za vježbu.', 'Prijedlog za drugog mentora spremljen je privatno.',
+    'Odgovor je spremljen i skriven drugoj strani.', 'Uputa je spremljena u privatnom primjeru.',
+    'Prijedlozi su spremljeni privatno. Prije slanja potvrdi komentar.', 'Prijedlog dogovora je spremljen privatno.',
+    'Slajd je spremljen.', 'Komentar je dodan uz odlomak.', 'Komentar je uklonjen.',
     'Mjesto i podsjetnik su spremljeni.', 'Zapis je dodan u privatnu putovnicu.',
   ]);
   function status() {

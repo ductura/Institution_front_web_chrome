@@ -500,7 +500,7 @@
   function saveSets(c){
     const u=ui(c);
     u.stdForm='';u.sampleFilter='';u.example=null;
-    if(c.privateReview)return c.refresh();
+    if(c.privateReview)return c.refresh(realReview(c)?'Zbirka je spremljena u privatne bilješke.':undefined);
     try{window.localStorage.setItem(SETS,JSON.stringify(sets(c)));c.refresh('Zbirka je spremljena u ovom pregledniku.')}
     catch{c.refresh('Zbirka je dostupna samo dok je otvorena ova stranica.')}
   }

@@ -215,6 +215,25 @@ test("a text-only voice note opens the original paragraph in a comment draft", a
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body }]);
 });
 
+test("the private passport keeps all three actions on one line on narrow phones", async ({ page }) => {
+  const { frame, click } = await review(page, 60);
+  await click("add");
+  const actions = frame.locator(".wt-stage button");
+  await expect(actions).toHaveCount(3);
+  for (const width of [320, 340, 349, 350, 360, 369, 370, 375, 390, 400]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect.poll(() => actions.evaluateAll(async buttons => {
+      await document.fonts.ready;
+      return buttons.every((button, i) => {
+        const rect = button.getBoundingClientRect();
+        return rect.height === 44 && rect.width >= 44 && button.scrollWidth <= button.clientWidth &&
+          rect.top === buttons[0]!.getBoundingClientRect().top &&
+          (!i || rect.left >= buttons[i-1]!.getBoundingClientRect().right);
+      });
+    }), { message: `Passport actions at ${width}px` }).toBe(true);
+  }
+});
+
 test("a private passport entry stays private until a comment draft is requested", async ({ page }) => {
   const { frame, click, actions } = await review(page, 60);
   await click("add");
