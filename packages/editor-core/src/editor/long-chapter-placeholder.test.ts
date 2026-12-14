@@ -27,9 +27,9 @@ beforeEach(() => {
 });
 afterEach(() => { editors.forEach((e) => e.destroy()); editors = []; vi.unstubAllGlobals(); });
 
-function editorOf(blocks: number): Editor {
+function editorOf(blocks: number, attached = true): Editor {
   const element = document.createElement("div");
-  document.body.append(element);
+  if (attached) document.body.append(element);
   const editor = new Editor({
     element,
     extensions: [...createEditorExtensions(), LongChapterWindow.configure({ placeholderLabel: LABEL })],
@@ -56,6 +56,25 @@ function caretIn(editor: Editor, index: number): void {
 }
 
 describe("long chapter placeholders", () => {
+  it("shares one pending observer start across all paragraphs of a detached editor", () => {
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    try {
+      const editor = editorOf(500, false);
+      const retries = timers.mock.calls.filter(([, ms]) => ms === 50);
+      expect(retries).toHaveLength(1);
+      expect(FakeObserver.all).toHaveLength(0);
+      // A detached editor may be mounted by React after several retries.
+      vi.advanceTimersByTime(250);
+      document.body.append(editor.view.dom);
+      vi.advanceTimersByTime(50);
+      expect(FakeObserver.all).toHaveLength(1);
+    } finally {
+      timers.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("draws a short document with real paragraphs only", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS - 1);
     viewportIs(editor, { lo: 0, hi: 0 });

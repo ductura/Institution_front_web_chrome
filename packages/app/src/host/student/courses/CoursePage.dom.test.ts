@@ -58,6 +58,18 @@ const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const violations = async (host: HTMLElement) => (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
 
 describe("Stranica kolegija", () => {
+  it("offers keyboard destinations only for available course sections", async () => {
+    const host = await page(ok({ course: full, assignments: [task(T1, "Esej", "in_progress")], passingRules: null }));
+    const jumps = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a[href^="#kolegij-"]'));
+    expect(jumps.map((link) => link.textContent)).toEqual(["Moji zadaci", "Kako se polaže", "Poveznice"]);
+    for (const link of jumps) {
+      const target = host.querySelector<HTMLElement>(link.hash);
+      expect(target?.textContent).toBe(link.textContent);
+      target?.focus();
+      expect(document.activeElement).toBe(target);
+    }
+  });
+
   it("draws the weekly plan of the course under its tasks, read for this course only (NF-KOL-TJEDNI-WEB)", async () => {
     weekly.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, weeks: [{ weekNumber: 1, title: "Uvod", startsOn: null, note: null, materials: [], assignments: [] }] } });
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));

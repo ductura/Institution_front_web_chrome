@@ -5,6 +5,7 @@
 // panel's drawer. Every read goes through src/client; what the server does not give stays "nedostupno".
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { SharedPlan } from "../../shared/revision-plan/SharedPlan";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { trailingDebounce } from "../trailing-debounce.ts";
 import { readConsultationSlots, type ConsultationSlot, type SlotsApi } from "../../../../../../src/client/consultation-slots.ts";
@@ -216,6 +217,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   const cmp = useMentorCompare({ documentId, replayHref });
   return (
     <>
+      <SharedPlan key={documentId} documentId={documentId} role="student" readOnly={submitted} />
       <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={howText} words={words} prep={null}

@@ -731,6 +731,40 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   test.describe("Touch layout", () => {
     test.use({ hasTouch: true, isMobile: true });
+    test("320: shared plan sends a response for a returned item", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const createdAt = "2026-12-05T11:20:00.000Z";
+      const id = "00000000-0000-4000-8000-00000000e401";
+      const itemId = "00000000-0000-4000-8000-00000000e411";
+      await page.route("**/api/v1/works/*/revision-plans", route => route.fulfill({ json: { plans: [
+        { id, createdAt, revision: 1, items: [{ id: itemId, position: 1, text: "Dopuni uvod.", nodeId: null, steps: [
+          { seq: 1, kind: "response", state: "kept", text: null, createdAt },
+          { seq: 2, kind: "decision", state: "returned", text: "Navedi izvor.", createdAt },
+        ] }] },
+      ] } }));
+      await page.route("**/revision-plans/*/items/*/steps", route => {
+        expect(route.request().url()).toContain("/" + id + "/items/" + itemId + "/steps");
+        expect(route.request().postDataJSON()).toEqual({ kind: "response", state: "revised", text: "Dodala sam izvor." });
+        return route.fulfill({ status: 201, json: { seq: 3, kind: "response", state: "revised", text: "Dodala sam izvor.", createdAt } });
+      });
+      await open(page);
+      await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
+      const sheet = page.locator('dialog[data-drawer-side="right"]');
+      await sheet.locator(".mentor-tab__plan").tap();
+      const shared = sheet.getByRole("region", { name: "Zajednički plan" });
+      await shared.getByText("Zajednički plan dorade").tap();
+      await shared.locator("summary").tap();
+      await expect(shared).toContainText("Navedi izvor.");
+      await shared.getByRole("textbox").fill("Dodala sam izvor.");
+      const send = shared.getByText("Pošalji izmjenu na pregled");
+      await send.scrollIntoViewIfNeeded();
+      expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await send.tap();
+      await expect(shared).toContainText("Čeka pregled (1)");
+      await expect(shared).toContainText("0 od 1 riješeno");
+      expect(await shared.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    });
+
     test("320: the mentor sheet keeps its selection and dock when the phone turns", async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
       await open(page);
@@ -997,4 +1031,49 @@ test("writing leaves review when Mentor and Sources are hidden", async ({ page }
   await expect(modes.getByText("Pisanje")).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#right-tab-work")).toHaveAttribute("aria-selected", "true");
   await expect(editor).toBeFocused();
+});
+
+test.describe("Student revision item", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("320: send a change to the original thread without resolving it", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const threadId = "00000000-0000-4000-8000-000000000001";
+    const replyId = "00000000-0000-4000-8000-000000000002";
+    const first = { threadId, commentId: threadId, position: 1, authorRole: "teacher", isOwn: false,
+      body: "Dopuni zaključak o gradskim vrtovima.", anchor: null, state: "open",
+      createdWindow: "2026-11-20T12:00:00.000Z", deletedWindow: null, revision: 1 };
+    const sent: string[] = [];
+    await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: sent.length ? [
+      { ...first, state: "answered" },
+      { ...first, state: "answered", commentId: replyId, authorRole: "student", isOwn: true, position: 2, body: sent[0] },
+    ] : [first] } }));
+    await page.route("**/api/v1/comments/reply", route => {
+      const input = route.request().postDataJSON();
+      expect(input.threadId).toBe(threadId);
+      sent.push(input.body);
+      return route.fulfill({ json: { id: replyId } });
+    });
+    const editor = await open(page);
+    await editor.focus();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText("Uređeni vrt");
+    await page.keyboard.press("Shift+Home");
+    await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
+    const sheet = page.locator('dialog[data-drawer-side="right"]');
+    await sheet.locator(".mentor-tab__plan").tap();
+    const plan = sheet.getByRole("region", { name: "Odgovori na komentare" });
+    await plan.getByRole("button", { name: /Dopuni zaključak/ }).tap();
+    await plan.getByRole("button", { name: "Dodaj označeni dio rada" }).tap();
+    await expect(plan.getByText("„Uređeni vrt”")).toBeVisible();
+    await plan.getByRole("textbox").fill("Dodala sam primjer.");
+    const send = plan.getByRole("button", { name: "Pošalji na pregled" });
+    await send.scrollIntoViewIfNeeded();
+
+    expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await send.tap();
+    await expect(plan.getByText("Čeka pregled")).toBeVisible();
+    expect(sent).toEqual(["Dorada za pregled\nDodala sam primjer.\n\n„Uređeni vrt”"]);
+    expect(await plan.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
 });

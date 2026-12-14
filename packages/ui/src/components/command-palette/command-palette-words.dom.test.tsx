@@ -34,3 +34,36 @@ describe("command palette words", () => {
     expect(document.body.textContent).not.toContain("Naredbe");
   });
 });
+
+describe("command palette navigation", () => {
+  it("keeps the highlighted command when another result arrives above it", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const runs: string[] = [];
+    const render = (ids: string[]) => act(() => root!.render(
+      <CommandPalette open rememberRecent={false} commands={ids.map((id) => ({ id, label: id, group: "Stranice" }))}
+        onClose={() => undefined} onRun={(id) => runs.push(id)} />,
+    ));
+    render(["A", "B"]);
+    const field = host.querySelector("input")!;
+    expect(document.activeElement).toBe(field);
+    const press = (key: string) => act(() => { field.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+    press("ArrowDown");
+    render(["C", "A", "B"]);
+    expect(document.getElementById(field.getAttribute("aria-activedescendant")!)?.textContent).toBe("B");
+    press("Enter");
+    expect(runs).toEqual(["B"]);
+  });
+
+  it("can close without a hardware keyboard or choosing a result", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const events: string[] = [];
+    act(() => root!.render(<CommandPalette open commands={[{ id: "a", label: "A", group: "Stranice" }]}
+      onClose={() => events.push("close")} onRun={(id) => events.push(id)} />));
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Zatvori pretragu"]')!.click());
+    expect(events).toEqual(["close"]);
+  });
+});

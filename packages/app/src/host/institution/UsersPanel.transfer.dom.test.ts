@@ -29,3 +29,33 @@ it("keeps the successful revocation and tells the administrator which obligation
   expect(host.textContent).toContain("Za prijenos još ostaju: mentorstva 1, članstva u povjerenstvima 0, kolegiji 1.");
   expect(host.textContent).not.toContain(t.outcome.unknownRevoke);
 });
+
+it("reports progress, then keeps a known success even when refreshing the list fails", async () => {
+  let change!: (response: Response) => void;
+  let refresh!: (response: Response) => void;
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({ pending: [], confirmed: [{
+      personId: PERSON, name: { givenName: "Ana", familyName: "Izmišljena" },
+      confirmedAt: "2026-12-01T10:00:00.000Z", forReview: false,
+    }] }))
+    .mockReturnValueOnce(new Promise<Response>(resolve => { change = resolve; }))
+    .mockReturnValueOnce(new Promise<Response>(resolve => { refresh = resolve; }));
+  vi.stubGlobal("fetch", request);
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root?.render(createElement(UsersPanel)); });
+  const t = messagesHr.teacherRoles;
+  const revoke = (selector: string) => [...host.querySelectorAll<HTMLButtonElement>(selector)].find(item => item.textContent === t.revokeAction)!;
+  await act(async () => revoke("button").click());
+  await act(async () => revoke("dialog button").click());
+  expect(host.querySelector("dialog [role=status]")?.textContent).toContain("Opoziv uloge");
+  await act(async () => change(Response.json({ revoked: true })));
+  expect(document.activeElement).toBe(host.querySelector("[role=status]")?.parentElement);
+  expect(host.querySelector("[role=status]")?.textContent).toContain("Ana Izmišljena");
+  expect(host.textContent).toContain(t.outcome.revoked);
+  await act(async () => refresh(new Response(null, { status: 503 })));
+  expect(host.textContent).toContain(t.outcome.revoked);
+  expect(host.querySelector("[role=alert]")?.textContent).toContain(t.unavailable);
+  expect(request).toHaveBeenCalledTimes(3);
+});

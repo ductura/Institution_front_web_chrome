@@ -20,6 +20,7 @@ import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";
 import studio from "./studio.module.css";
 
+import { CommentChange } from "./CommentChange";
 import { CommentReplay } from "../../editor/comments/CommentReplay";
 import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { countHr } from "@/lib/i18n/hr";
@@ -114,7 +115,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
       tabIndex={0} data-thread-number={thread.number} aria-label={c.number.replace("{n}", String(thread.number))}
       onFocus={onActivate} onClick={(event) => {
         onActivate();
-        if (range && !(event.target as Element).closest("a, button, form, input, textarea, select")) onShow(range);
+        if (range && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow(range);
       }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
@@ -151,6 +152,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
           {entry.body}
         </p>
       ))}
+      {!pending && <CommentChange thread={thread} />}
       {thread.also && thread.also.length > 0 && <>
         <button type="button" className={studio.places} aria-expanded={showPlaces} onClick={() => setShowPlaces(!showPlaces)}>
           <Icon name="link" />{countHr(thread.also.length + (thread.anchor ? 1 : 0), "povezano mjesto", "povezana mjesta", "povezanih mjesta")}

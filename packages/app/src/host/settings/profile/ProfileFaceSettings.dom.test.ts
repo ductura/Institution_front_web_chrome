@@ -70,13 +70,30 @@ describe("Postavke profila: stanje", () => {
     const p = presenceFake({ kind: "ready", status: "busy" });
     await mount(p.port, photoFake({ kind: "ready", photo: null }).port);
     expect(select().value).toBe("busy");
-    expect(button(t.status.save).getAttribute("aria-disabled") ?? String(button(t.status.save).disabled)).toBeTruthy();
+    expect(button(t.status.save).disabled).toBe(true);
     await choosePerson("away");
     await submit(t.status.save);
     expect(p.saves).toEqual(["away"]);
     expect(text()).toContain(t.status.saved);
     expect(heard).toEqual([{ status: "away" }]);
     window.removeEventListener(FACE_EVENT, listen);
+  });
+  it("čuva odabir dok traje spremanje i briše potvrdu čim se odabir promijeni", async () => {
+    let finish!: (answer: PresenceSave) => void;
+    const pending = new Promise<PresenceSave>(resolve => { finish = resolve; });
+    const p = presenceFake({ kind: "ready", status: null });
+    await mount({ ...p.port, save: () => pending }, photoFake({ kind: "ready", photo: null }).port);
+    await choosePerson("busy");
+    await submit(t.status.save);
+    expect(select().getAttribute("aria-disabled")).toBe("true");
+    expect(text()).not.toContain(t.status.saved);
+    await act(async () => finish({ kind: "saved", status: "busy" }));
+    expect(text()).toContain(t.status.saved);
+    await choosePerson("away");
+    expect(text()).not.toContain(t.status.saved);
+    expect(button(t.status.save).disabled).toBe(false);
+    await choosePerson("busy");
+    expect(button(t.status.save).disabled).toBe(true);
   });
   it("ponudi tri stanja i bez oznake; bez oznake sprema null", async () => {
     const p = presenceFake({ kind: "ready", status: "online" });
@@ -97,6 +114,9 @@ describe("Postavke profila: stanje", () => {
     expect(text()).not.toContain(t.status.saved);
     expect(heard).toEqual([]);
     expect(select().value).toBe("busy");
+    await choosePerson("none");
+    expect(text()).not.toContain(t.status.failed);
+    expect(button(t.status.save).disabled).toBe(true);
     window.removeEventListener(FACE_EVENT, listen);
   });
   it("isteklu prijavu kaže riječima, a grešku čitanja prikazuje kao grešku s ponovnim pokušajem, ne kao prazno stanje", async () => {

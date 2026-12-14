@@ -8,7 +8,7 @@ import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
-import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
+import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { heroDay, leafDate, protoDateTime, relativeDateTime, rowClock, shortDate, shortDateTime } from "./format";
@@ -156,6 +156,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         )}
         {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
         {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {hasPlan && plan.temporary && !open ? <span className={styles.dnote} role="alert">{t.plan.temporary}</span> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}
@@ -229,7 +230,7 @@ export { ListSkeleton as TasksSkeleton } from "../../states/ListSkeleton";
 
 /**
  * DIZ-ZADACI-SREDINA (DAN-1623): the order as a quiet button at the end of the bar that opens a small menu of
- * the two orders; Escape or a click outside closes it and gives the focus back.
+ * the two orders. Escape and selection restore focus. Moving outside keeps focus at its destination.
  */
 function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) => void }) {
   const [open, setOpen] = useState(false);
@@ -237,14 +238,22 @@ function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) =
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); toggle.current?.focus(); } };
+    const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
   }, [open]);
   return (
-    <div className={styles.order} ref={root}>
+    <div className={styles.order} ref={root} onKeyDown={event => {
+      if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      toggle.current?.focus();
+    }}>
       <button ref={toggle} type="button" className={styles.orderBtn} aria-expanded={open} aria-controls="po-poredak"
         aria-label={`${t.orderLabel}: ${t.orders[order]}`} onClick={() => setOpen((was) => !was)}>
         <span aria-hidden="true">{t.orders[order]}</span>
@@ -285,18 +294,18 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
   const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
   const stats = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course, stat])), [rows]);
-  const searched = useMemo(() => rows.filter((row) => matchesQuery(row, query)), [rows, query]);
+  const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
   const anyLate = useMemo(() => rows.some((row) => isLate(row, now)), [rows, now]);
   const shown = useMemo(() => searched.filter((row) => matchesFilter(row, filter, now)), [searched, filter, now]);
   // Every assignment, including the nearest one, belongs to exactly one group.
-  const groups: Group[] = order === "rok"
+  const groups = useMemo<Group[]>(() => order === "rok"
     ? sections(shown, now, "rok").map((section) => ({ key: section.key, heading: t.sections[section.key], slot: null, share: null, progress: null, rows: section.rows }))
-    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows }));
+    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows })), [shown, order, now, stats]);
   const focusMode = useAppearance().look === "Focus";
   const [picked, pick] = useReturnState("tasks:focus", "");
-  const sequence = groups.flatMap(group => group.rows);
+  const sequence = useMemo(() => focusMode ? groups.flatMap(group => group.rows) : [], [focusMode, groups]);
   const index = Math.max(0, sequence.findIndex(row => row.id === picked));
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
@@ -308,8 +317,17 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
     ...(anyLate || filter === "late" ? [{ value: "late" as const, label: t.desk.filterLate, n: count.late }] : []),
     { value: "submitted", label: t.desk.filterSubmitted, n: count.submitted, disabled: rows.every((row) => row.kind !== "predano") },
   ];
-  const narrowed = query.trim() !== "" || filter !== "all";
-  const showAll = () => { setQuery(""); setFilter("all"); };
+  const searchField = useRef<HTMLInputElement>(null);
+  const filterBar = useRef<HTMLDivElement>(null);
+  const searching = query.trim() !== "";
+  const matchesElsewhere = searching && shown.length === 0 && searched.length > 0;
+  const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
+  const recover = () => {
+    if (!matchesElsewhere) setQuery("");
+    if (!clearQueryOnly) setFilter("all");
+    if (clearQueryOnly) searchField.current?.focus();
+    else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
+  };
   return (
     <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
@@ -322,6 +340,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {/* DAN-1623: the search stands at the top right, level with the title. */}
       <SearchField
         className={styles.search}
+        inputRef={searchField}
         label={t.desk.search}
         placeholder={t.desk.search}
         value={query}
@@ -334,7 +353,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
       {/* DAN-1623: the views as underlined tabs over a rule, each with its count; the order at the end. */}
-      <div className={styles.bar}>
+      <div ref={filterBar} className={styles.bar}>
         {/* Daniel 13. 12.: the views keep our sliding switch. */}
         <SegmentedControl
           slide
@@ -348,11 +367,16 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       </div>
       {shown.length === 0 ? (
         <div className={styles.empty}>
-          <p role="status">{query.trim() ? t.desk.noMatches
+          <p role="status">{matchesElsewhere ? t.desk.outsideView
+            : searching ? t.desk.noMatches
             : filter === "week" ? t.desk.noWeek
             : filter === "late" && !onRetryStates ? t.desk.noLate
             : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
-          {narrowed ? <Button tone="secondary" onClick={showAll}>{t.desk.showAll}</Button> : null}
+          {searching || filter !== "all" ? (
+            <Button tone="secondary" onClick={recover}>
+              {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
+            </Button>
+          ) : null}
         </div>
       ) : (
         <>

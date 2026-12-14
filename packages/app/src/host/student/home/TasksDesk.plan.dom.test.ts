@@ -141,3 +141,36 @@ describe("Moj plan in the instructions panel", () => {
     expect(host.textContent).not.toContain("Moj plan");
   });
 });
+
+it("warns about a temporary change on the card and in the plan until the next successful edit", async () => {
+  seed([{ id: "s1", text: "Lektura", done: false }]);
+  const host = await mount(row("rad"));
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
+  await click(button(host, "Označi kao dovršeno: Lektura"));
+  write.mockRestore();
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice");
+  expect(loadSteps(ID)[0]?.done).toBe(true);
+  await click(button(host, "Moj plan:"));
+  expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  expect(host.textContent).not.toContain("spremaju se u ovom pregledniku");
+  await click(button(host, "Poništi"));
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(loadSteps(ID)[0]?.done).toBe(false);
+});
+
+it("keeps the previous plan date during partial input and only clears it on a valid empty edit", async () => {
+  seed([{ id: "s1", text: "Lektura", done: false }]);
+  const host = await mount(row("rad"));
+  await click(button(host, "Moj plan:"));
+  const field = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+  expect(field.getAttribute("aria-label")).toBe("Dan rada za korak: Lektura");
+  await type(field, "2028-02-29");
+  expect(loadSteps(ID)[0]?.day).toBe("2028-02-29");
+  // Native date controls report an empty string while a typed date is incomplete.
+  const validity = vi.spyOn(field, "validity", "get").mockReturnValue({ badInput: true, valid: false } as ValidityState);
+  await type(field, "");
+  validity.mockRestore();
+  expect(loadSteps(ID)[0]?.day).toBe("2028-02-29");
+  await type(field, "");
+  expect(loadSteps(ID)).toEqual([{ id: "s1", text: "Lektura", done: false }]);
+});

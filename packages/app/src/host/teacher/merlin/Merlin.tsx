@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Card, Fingerprint, Select, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { newRequestKey, packageView } from "../../../../../../src/client/merlin-export.ts";
+import { scheduleQueuedRead } from "../../../../../../src/components/teacher/merlin-export/queued-read.ts";
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
 import { leafOf } from "../../student/home/taskCard";
 import { MerlinCompatibility } from "./MerlinCompatibility";
@@ -52,8 +53,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
 
   useEffect(() => {
     if (pkg === null || pkg.state !== "queued") return;
-    const timer = setTimeout(() => void refresh(pkg.id), POLL_MS);
-    return () => clearTimeout(timer);
+    return scheduleQueuedRead(() => void refresh(pkg.id), POLL_MS);
   }, [pkg]);
 
   useEffect(() => {

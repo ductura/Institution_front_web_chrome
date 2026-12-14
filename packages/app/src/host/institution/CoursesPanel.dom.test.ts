@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { courseGroupMessages as g, institutionHostMessages as h } from "./messages.hr";
+import { targetRoleItem } from "../shell/search/role-target";
 import { CoursesPanel } from "./InstitutionPanels";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -88,6 +89,29 @@ afterEach(() => {
 });
 
 describe("CoursesPanel group tools", () => {
+  it("filters locally, retains draft group names and reveals the global search target", async () => {
+    await show();
+    await type(g.nameLabel, "Grupa B");
+    const reads = calls.length;
+    const search = host!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const course = document.getElementById("kolegij-" + COURSE)!;
+    const filter = (value: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, value);
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await filter("ana seminar grupa izmisljena");
+    expect(course.closest("[hidden]")).toBeNull();
+    await filter("nepoznato");
+    expect(course.closest("[hidden]")).not.toBeNull();
+    expect(text()).toContain("Nema kolegija za taj upit.");
+    await act(async () => { targetRoleItem("adminCourse:" + COURSE); });
+    expect(search.value).toBe("");
+    expect(course.closest("[hidden]")).toBeNull();
+    expect(document.activeElement).toBe(course);
+    expect(button(g.create).disabled).toBe(false);
+    expect(calls).toHaveLength(reads);
+  });
+
   it("keeps the button off until a name is typed, then creates the group and reads the courses again", async () => {
     await show();
     expect(button(g.create).disabled).toBe(true);

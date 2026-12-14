@@ -108,7 +108,7 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
   usePaletteShortcut(useCallback(() => show(!open), [show, open]));
 
   // Delay rosters until there is a real query. Read them only once per search.
-  const includePeople = open && query.trim().length >= 2;
+  const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
   const peopleReady = people.kind === "ready";
   useEffect(() => {
     if (!includePeople || peopleReady || status.kind !== "ready" || (role !== "teacher" && role !== "admin")) return;
@@ -138,18 +138,23 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
   const message = status.kind === "unavailable" ? searchText.unavailable
     : status.kind === "loading" ? searchText.loading
     : includePeople && people.kind === "unavailable" ? searchText.peopleUnavailable
-    : includePeople && people.kind === "loading" ? searchText.loading : undefined;
+    : includePeople && people.kind === "ready" && people.data.incompleteRosters ? searchText.incompleteRosters
+    : includePeople && !peopleReady ? searchText.loading : undefined;
   const label = searchText.labels[role];
 
   return (
     <>
       <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={() => show(true)}>
+        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
+          // A pointer click need not focus a button. Give Dialog the right return target.
+          event.currentTarget.focus({ preventScroll: true });
+          show(true);
+        }}>
         <RailArt name="search" className={styles.art} />
         <span className={styles.label} aria-hidden="true">{searchText.button}</span>
       </button>
       <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
-        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} status={message} onQueryChange={setQuery} onClose={() => show(false)}
+        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {
           const route = index.routes.get(id);
           if (role === "teacher" || role === "admin") targetRoleItem(id);

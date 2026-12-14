@@ -1,6 +1,7 @@
 // Pure rules of the key-dates card in mentoring (WEB-1707; plan M6.11). A closed list of kinds, sorted by
 // date, shown in Europe/Zagreb time; nothing is counted or timed. The kinds are those of the server route
 // mentorship.key-dates.get (SRV-1705); the real port is in contract.ts. No network call here.
+import { matchesSchema } from "../../../../../../src/client/schema-check";
 import { zagrebWall } from "../../../../../../src/components/i18n/zagreb.ts";
 import { keyDatesMessages as text } from "./messages.hr";
 
@@ -89,6 +90,8 @@ export function keyDatesView(read: KeyDatesRead): KeyDatesView {
   const seen = new Set<string>();
   const rows: KeyDateRow[] = [];
   for (const d of read.dates) {
+    // The wire pattern only checks digits. Date.parse would silently shift 29 February into March.
+    if (!matchesSchema({ type: "string", format: "date-time" }, d.at)) continue;
     const epoch = Date.parse(d.at);
     const label = KINDS.includes(d.kind) ? labelOf(d) : null;
     const key = `${d.kind}:${d.id}`;
@@ -97,7 +100,8 @@ export function keyDatesView(read: KeyDatesRead): KeyDatesView {
     rows.push({ id: d.id, kind: d.kind, label, epoch, when: whenOf(epoch) });
   }
   rows.sort((a, b) => a.epoch - b.epoch || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return rows.length === 0 ? { kind: "empty" } : { kind: "ready", rows };
+  if (!rows.length) return read.dates.length ? { kind: "unavailable" } : { kind: "empty" };
+  return { kind: "ready", rows };
 }
 
 /** Reads through the port; a failure is "unavailable", never a made-up value. */

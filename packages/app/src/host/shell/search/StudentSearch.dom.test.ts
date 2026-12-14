@@ -47,6 +47,40 @@ const searchButton = () => document.querySelector<HTMLButtonElement>('button[dat
 const ctrlK = () => act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true })); });
 
 describe("STU-PRETRAGA student search", () => {
+  const press = (key: string) => act(() => {
+    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  });
+  it("returns to the launcher when a click leaves the previous field focused", async () => {
+    const { gone } = mount([ready]);
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    act(() => searchButton().click());
+    await flush();
+    expect(document.activeElement).toBe(document.querySelector("dialog input"));
+    press("Escape");
+    expect(document.activeElement).toBe(searchButton());
+    expect(gone).toEqual([]);
+  });
+  it("restores the shortcut origin on cancel and Enter opens exactly the highlighted course", async () => {
+    const { gone } = mount([ready]);
+    const field = document.body.appendChild(document.createElement("input"));
+    field.focus();
+    ctrlK();
+    await flush();
+    press("Escape");
+    expect(document.activeElement).toBe(field);
+    ctrlK();
+    await flush();
+    const input = document.querySelector("dialog input")!;
+    press("ArrowDown");
+    const selected = document.querySelector('[role="option"][aria-selected="true"]')!;
+    expect(selected.textContent).toContain("Uvod u ekonomiju");
+    expect(input.getAttribute("aria-activedescendant")).toBe(selected.id);
+    expect(document.activeElement).toBe(input);
+    press("Enter");
+    expect(gone).toEqual([`/zadaci/kolegiji/${COURSE}`]);
+    expect(document.querySelector("dialog[open]")).toBeNull();
+  });
   it("reads nothing until it is opened", () => {
     const { calls } = mount([ready]);
     expect(calls.assignments).toBe(0);
@@ -124,11 +158,31 @@ describe("role palette", () => {
     expect(roles.readRoleItems).not.toHaveBeenCalled();
     expect(localStorage.length).toBe(0);
   });
+  it("clears an empty result without closing the dialog or navigating", async () => {
+    const navigate = mountRole("operator");
+    ctrlK();
+    await flush();
+    const input = document.querySelector<HTMLInputElement>("dialog input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "nepostojeće");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Ništa ne odgovara upitu.");
+    const reset = [...document.querySelectorAll("dialog button")].find(b => b.textContent === "Očisti upit") as HTMLButtonElement;
+    reset.focus();
+    act(() => reset.click());
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("");
+    expect(document.querySelector('[role="option"]')?.textContent).toContain("Profil");
+    expect(reset.isConnected).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+  });
   it("searches teacher rosters only after typing and never saves person hits", async () => {
     const navigate = mountRole("teacher");
     const index = { commands: [], routes: new Map() };
     roles.readRoleItems.mockResolvedValue(index);
     roles.readPeople.mockResolvedValue({
+      incompleteRosters: true,
       commands: [{ id: "student:1:2", label: "Primjer", group: "Studenti" }],
       routes: new Map([["student:1:2", "/nastavnik/popis"]]),
     });
@@ -143,10 +197,31 @@ describe("role palette", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Neki popisi studenata");
     expect(roles.readPeople).toHaveBeenCalledWith("teacher", index, expect.any(Function));
     act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
     expect(navigate).toHaveBeenCalledWith("/nastavnik/popis");
     expect(localStorage.length).toBe(0);
+  });
+  it("keeps admin course matches when people cannot be read", async () => {
+    roles.readRoleItems.mockResolvedValueOnce({
+      commands: [{ id: "adminCourse:c", label: "Dizajn", group: "Kolegiji" }],
+      routes: new Map([["adminCourse:c", "/ustanova/kolegiji"]]),
+    });
+    roles.readPeople.mockRejectedValueOnce(new Error("offline"));
+    const navigate = mountRole("admin");
+    ctrlK();
+    await flush();
+    await flush();
+    const input = document.querySelector<HTMLInputElement>("dialog input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Dizajn");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Pretraga osoba");
+    act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
+    expect(navigate).toHaveBeenCalledWith("/ustanova/kolegiji");
   });
   it("keeps admin navigation available on read failure", async () => {
     roles.readRoleItems.mockRejectedValueOnce(new Error("offline"));

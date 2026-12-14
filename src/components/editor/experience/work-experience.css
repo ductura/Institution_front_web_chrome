@@ -36,11 +36,12 @@
   :root { --work-rail-width: 215px; --work-panel-width: 309px; --work-stage-padding: 15px; }
 }
 @media (max-width: 1090px) {
-  :root { --work-header-height: 61px; --work-panel-width: 320px; }
+  :root { --work-header-height: 61px; --work-rail-width: 190px; --work-panel-width: 320px; }
 }
 @media (max-width: 760px) {
   :root { --work-header-height: 57px; --work-tools-height: 45px; --work-stage-padding: 0px; }
 }
 @media (max-height: 540px) and (max-width: 920px) {
-  :root { --work-header-height: 46px; --work-tools-height: 40px; }
+  /* A 44px touch target and the toolbar separator must fit in both hosts. */
+  :root { --work-header-height: 46px; --work-tools-height: 45px; }
 }

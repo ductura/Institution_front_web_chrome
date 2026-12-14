@@ -1,6 +1,7 @@
 "use client";
+import { Button, SearchField, hrCount, searchMatcher } from "@ductura/ui";
 import { useReturnScroll, useReturnState } from "./return-state";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
 import css from "./Grouped.module.css";
 
@@ -15,7 +16,7 @@ type Props<T> = {
   filters?: ReactNode;
   initialQuery?: string;
   queryTrigger?: object;
-  search?: (item: T) => string;
+  search?: (item: T) => string | readonly string[];
   count?: (items: readonly T[]) => number;
   children: (items: readonly T[], expanded?: boolean, term?: string) => ReactNode;
 };
@@ -48,28 +49,66 @@ export function Grouped<T>({
   const [expanded, expand] = useReturnState<Set<string>>(storage + ":open", () => new Set());
   const [foldedHits, foldHits] = useReturnState<Set<string>>(storage + ":fold", () => new Set());
   const [query, find] = useReturnState(storage + ":query", initialQuery);
+  const pager = useReturnState(storage + ":position", 0);
+  const [, resetPosition] = pager;
+  const field = useRef<HTMLInputElement>(null);
+  const previousTarget = useRef({ initialQuery, queryTrigger });
   const [animate, transition] = useState(false);
   useReturnScroll(items.length > 0);
   useEffect(() => {
-    if (!initialQuery) return;
+    // On Back the initial search must not overwrite the restored visit.
+    const previous = previousTarget.current;
+    previousTarget.current = { initialQuery, queryTrigger };
+    if (!initialQuery || (previous.initialQuery === initialQuery && previous.queryTrigger === queryTrigger)) return;
+    resetPosition(0);
     find(initialQuery);
     foldHits(previous => previous.size ? new Set() : previous);
-  }, [initialQuery, queryTrigger, find, foldHits]);
+  }, [initialQuery, queryTrigger, find, foldHits, resetPosition]);
+  const updateQuery = (value: string) => {
+    find(value);
+    resetPosition(0);
+    foldHits(new Set());
+  };
   const term = query.trim().toLocaleLowerCase("hr");
-  const visible = search && term ? items.filter((item) => search(item).toLocaleLowerCase("hr").includes(term)) : items;
+  const visible = useMemo(() => {
+    if (!search || !term) return items;
+    const match = searchMatcher(term);
+    return items.filter(item => {
+      const text = search(item);
+      return typeof text === "string" ? match(text) : text.some(match);
+    });
+  }, [items, search, term]);
   const flat = mode === "flat";
-  const groups = new Map<string, Bucket<T>>();
-  for (const item of visible) {
-    const name = flat ? "" : mode === "secondary" && alternative ? alternative.by(item) : by(item);
-    const id = mode === "primary" && identity ? identity(item) : name;
-    const group = groups.get(id) ?? { label: name, items: [] };
-    group.items.push(item);
-    groups.set(id, group);
-  }
-  const entries = Array.from(groups);
+  const groupBy = mode === "secondary" && alternative ? alternative.by : by;
+  const entries = useMemo(() => {
+    if (mode === "flat") return [];
+    const groups = new Map<string, Bucket<T>>();
+    for (const item of visible) {
+      const name = groupBy(item);
+      const id = mode + ":" + (mode === "primary" && identity ? identity(item) : name);
+      const group = groups.get(id);
+      if (group) group.items.push(item);
+      else groups.set(id, { label: name, items: [item] });
+    }
+    return Array.from(groups);
+  }, [visible, mode, groupBy, identity]);
   const isOpen = (id: string) => term ? !foldedHits.has(id) : expanded.has(id);
+  // Filters may temporarily hide groups. Keep their choices until they return.
+  const setOpen = (ids: readonly string[], open: boolean) => {
+    const update = term ? foldHits : expand;
+    const include = term ? !open : open;
+    update(previous => {
+      const next = new Set(previous);
+      for (const id of ids) {
+        if (include) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
   const all = entries.every(([key]) => isOpen(key));
-  const sequence = entries.flatMap(([, group]) => group.items);
+  const sequence = useMemo(() => focus && !flat ? entries.flatMap(([, group]) => group.items) : visible,
+    [focus, flat, entries, visible]);
 
   if (!items.length)
     return (
@@ -81,16 +120,16 @@ export function Grouped<T>({
   return (
     <div className={css.root} data-group-scope={scope}>
       {search && (
-        <input
+        <SearchField
           className={css.search}
-          type="search"
-          aria-label="Pretraži popis"
-          placeholder="Pretraži popis"
+          fill
+          label="Pretraži popis"
+          clearLabel="Očisti pretragu"
+          resultCount={visible.length}
+          countText={n => hrCount(n, ["rezultat", "rezultata", "rezultata"])}
           value={query}
-          onChange={(event) => {
-            find(event.target.value);
-            foldHits(new Set());
-          }}
+          inputRef={field}
+          onChange={updateQuery}
         />
       )}
       {filters}
@@ -102,8 +141,7 @@ export function Grouped<T>({
             const next = event.target.value;
             transition(next === "flat");
             select(next);
-            foldHits(new Set());
-            expand(new Set());
+            resetPosition(0);
             try {
               localStorage.setItem(storage, next);
             } catch {
@@ -116,15 +154,21 @@ export function Grouped<T>({
           <option value="flat">Bez grupiranja</option>
         </select>
         {!focus && !flat && entries.length > 0 && (
-          <button type="button" onClick={() => term ? foldHits(new Set(all ? groups.keys() : [])) : expand(new Set(all ? [] : groups.keys()))}>
+          <button type="button" onClick={() => setOpen(entries.map(([key]) => key), !all)}>
             {all ? "Sažmi sve" : "Proširi sve"}
           </button>
         )}
       </div>
       {visible.length === 0 ? (
-        <p role="status">Nema rezultata za ovaj odabir.</p>
+        <div className={css.empty}>
+          <p role="status">Nema rezultata za ovaj odabir.</p>
+          <Button tone="secondary" onClick={() => {
+            updateQuery("");
+            field.current?.focus();
+          }}>Izbriši upit</Button>
+        </div>
       ) : focus ? (
-        <FocusList key={mode + query} items={sequence}>
+        <FocusList key={mode + query} items={sequence} pager={pager}>
           {subset => children(subset, true, term)}
         </FocusList>
       ) : flat ? (
@@ -138,19 +182,7 @@ export function Grouped<T>({
                 type="button"
                 className={css.heading}
                 aria-expanded={open}
-                onClick={() => {
-                  if (term) {
-                    const folded = new Set(foldedHits);
-                    if (open) folded.add(id);
-                    else folded.delete(id);
-                    foldHits(folded);
-                    return;
-                  }
-                  const next = new Set(expanded);
-                  if (open) next.delete(id);
-                  else next.add(id);
-                  expand(next);
-                }}
+                onClick={() => setOpen([id], !open)}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -170,24 +202,38 @@ export function Grouped<T>({
 /** Keep the full set available for export and bulk actions outside the pager. */
 export function FocusList<T>({
   initialIndex = 0,
+  pager,
   items,
   children,
 }: {
   initialIndex?: number;
+  pager?: [number, (index: number) => void];
   items: readonly T[];
   children: (items: readonly T[]) => ReactNode;
 }) {
-  const [position, move] = useState(initialIndex);
+  const local = useState(initialIndex);
+  const [position, move] = pager ?? local;
   const focus = useAppearance().look === "Focus";
+  const index = Math.max(0, Math.min(position, items.length - 1));
+  // Keep the displayed position after a shorter result set grows again.
+  useEffect(() => {
+    if (focus && items.length && position !== index) move(index);
+  }, [focus, items.length, position, index, move]);
   if (!focus || items.length < 2) return <>{children(items)}</>;
-  const index = Math.min(position, items.length - 1);
   return (
     <>
-      <div className={css.pager}>
+      <div className={css.pager} role="group" aria-label="Kretanje po popisu"
+        aria-keyshortcuts="Home End"
+        onKeyDown={event => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (event.key !== "Home" && event.key !== "End") return;
+          event.preventDefault();
+          move(event.key === "Home" ? 0 : items.length - 1);
+        }}>
         <button type="button" aria-label="Prethodno" onClick={() => move((index + items.length - 1) % items.length)}>
           ←
         </button>
-        <span aria-live="polite">
+        <span aria-live="polite" aria-atomic="true">
           {index + 1} od {items.length}
         </span>
         <button type="button" aria-label="Sljedeće" onClick={() => move((index + 1) % items.length)}>

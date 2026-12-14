@@ -252,6 +252,7 @@ describe("matchCourses (VIZ-UPIS-MJESTO-3)", () => {
     expect(matchCourses(courses, "FONET").map((c) => c.id)).toEqual(["a"]);
     expect(matchCourses(courses, "casovi").map((c) => c.id)).toEqual(["b"]);
     expect(matchCourses(courses, "dakov").map((c) => c.id)).toEqual(["c"]);
+    expect(matchCourses(courses, "hrvatskoga  casovi").map(c => c.id)).toEqual(["b"]);
   });
   it("a blank query matches nothing, and an unknown one too", () => {
     expect(matchCourses(courses, "")).toEqual([]);

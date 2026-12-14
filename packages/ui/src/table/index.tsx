@@ -1,12 +1,24 @@
 "use client";
+import { searchMatcher } from "../search";
 
-import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Skeleton } from "../components/Skeleton";
 import { uiMessagesFor, useUiLocale } from "../i18n";
 import { useHiddenColumns } from "./columns";
 import { nextSort, sortRows, type SortKey, type SortState } from "./sort";
 import styles from "./table.module.css";
+
+// An inline picker shifts rows when it collapses. Wait for click so the
+// pointer's original target receives its action before the layout changes.
+function dismissOutside(picker: HTMLDetailsElement | null) {
+  if (!picker) return;
+  const outside = (event: MouseEvent) => {
+    if (picker.open && !event.composedPath().includes(picker)) picker.open = false;
+  };
+  picker.ownerDocument.addEventListener("click", outside, true);
+  return () => picker.ownerDocument.removeEventListener("click", outside, true);
+}
 
 export type DataTableColumn<R> = {
   id: string;
@@ -17,6 +29,8 @@ export type DataTableColumn<R> = {
   /** The column that names the row (e.g. the student): its cells are row headers. */
   rowHeader?: boolean;
   numeric?: boolean;
+  /** Short visible context for a mobile summary value, e.g. a count without units. */
+  mobileSummaryLabel?: string;
 };
 
 export type DataTableProps<R> = {
@@ -74,14 +88,19 @@ export function DataTable<R>({
       !columnPicker?.optional.includes(c.id) || !hidden.includes(c.id));
     return visible.length ? visible : allColumns;
   }, [allColumns, columnPicker, hidden, summaryColumn]);
+  const searchField = useRef<HTMLInputElement>(null);
   const [localQuery, setLocalQuery] = useState("");
   const query = searchQuery ?? localQuery;
   function setQuery(next: string) {
     if (searchQuery === undefined) setLocalQuery(next);
     onSearchChange?.(next);
   }
+  function clearSearch() {
+    setQuery("");
+    searchField.current?.focus();
+  }
   const searchable = searchText && !range;
-  const term = searchable ? query.trim().toLocaleLowerCase(locale) : "";
+  const term = searchable ? query.trim() : "";
   const sortable = columns.filter(c => c.sortValue);
   const [localSort, setLocalSort] = useState<SortState | null>(initialSort ?? null);
   const requestedSort = sortState === undefined ? localSort : sortState;
@@ -94,9 +113,12 @@ export function DataTable<R>({
 
   const sorted = useMemo(() => {
     const key = sort ? columns.find((column) => column.id === sort.column)?.sortValue : undefined;
-    const matches = term && searchText ? rows.filter(row => searchText(row).toLocaleLowerCase(locale).includes(term)) : rows;
+    const match = searchMatcher(term, locale);
+    const matches = term && searchText ? rows.filter(row => match(searchText(row))) : rows;
     return key && sort ? sortRows(matches, key, sort.direction) : matches;
   }, [rows, columns, sort, searchText, term, locale]);
+
+  const noMatchId = term && !loading && sorted.length === 0 ? captionId + "-no-match" : undefined;
 
   function press(column: DataTableColumn<R>) {
     const next = nextSort(sort, column.id);
@@ -121,7 +143,7 @@ export function DataTable<R>({
   const body = loading
     ? <tr><td colSpan={columns.length}><Skeleton label={loadingLabel ?? t.loading} /></td></tr>
     : sorted.length === 0
-      ? <tr><td colSpan={columns.length} className={styles.empty}>{term ? t.noMatch : empty}</td></tr>
+      ? <tr><td colSpan={columns.length} className={styles.empty} id={noMatchId}>{term ? t.noMatch : empty}</td></tr>
       : shown.map((row) => {
         const id = rowKey(row);
         const open = expanded.has(id);
@@ -139,7 +161,12 @@ export function DataTable<R>({
                     {!details && (canExpand ? <span className={styles.wide}>{column.cell(row)}</span> : column.cell(row))}
                   </th>
                 : <td key={column.id} role="cell" data-label={column.header} data-summary={fold && column.id === summaryColumn || undefined}
-                    data-numeric={numeric(column)}>{column.cell(row)}</td>)}
+                    data-numeric={numeric(column)}>
+                    {fold && column.id === summaryColumn && column.mobileSummaryLabel && (
+                      <span className={styles.summaryLabel} aria-hidden="true">{column.mobileSummaryLabel} </span>
+                    )}
+                    {column.cell(row)}
+                  </td>)}
             </tr>
             {details && open && <tr role="row" className={styles.detail}><td role="cell" colSpan={columns.length}>{details(row)}</td></tr>}
           </Fragment>
@@ -150,12 +177,25 @@ export function DataTable<R>({
     <div className={styles.wrap} data-list-table={fold || undefined}>
       {(searchable || showCount || optional.length > 0) && (
         <div className={styles.controls} role="group" aria-labelledby={captionId}>
-          {searchable && <input type="search" aria-label={t.search} placeholder={t.search} value={query}
-            onChange={event => setQuery(event.target.value)} />}
-          {query && searchable && <button type="button" onClick={() => setQuery("")}>{t.clear}</button>}
+          {searchable && <input ref={searchField} type="search" aria-label={t.search} aria-describedby={noMatchId} placeholder={t.search} value={query}
+            onChange={event => setQuery(event.target.value)}
+            onKeyDown={event => {
+              if (event.key !== "Escape" || !query || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              clearSearch();
+            }} />}
+          {query && searchable && <button type="button" onClick={clearSearch}>{t.clear}</button>}
           {(showCount || searchable) && !loading && <span role="status">{t.count.replace("{count}", String(sorted.length))}</span>}
           {optional.length > 0 && (
-            <details className={styles.picker}>
+            <details className={styles.picker} ref={dismissOutside} onKeyDown={event => {
+              const picker = event.currentTarget;
+              if (!picker.open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              picker.open = false;
+              picker.querySelector("summary")?.focus();
+            }}>
               <summary>{t.columns}</summary>
               <div>
                 {optional.map(c => {

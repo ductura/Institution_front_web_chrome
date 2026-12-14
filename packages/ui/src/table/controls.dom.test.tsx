@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { UiLocaleContext } from "../i18n";
 import { DataTable, type DataTableColumn } from "./index";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,12 +24,14 @@ function mount(scope = "demo") {
 }
 afterEach(() => {
   act(() => root.unmount());
+  host.remove();
   vi.restoreAllMocks();
   localStorage.clear();
 });
 const click = (selector: string) => act(() => host.querySelector<HTMLElement>(selector)!.click());
 
 it("filters in Croatian, counts results and leaves the query out of storage", () => {
+  document.body.append(host);
   mount();
   const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
   function type(value: string) {
@@ -40,9 +43,16 @@ it("filters in Croatian, counts results and leaves the query out of storage", ()
   type(" ŽI ");
   expect(host.querySelector("tbody")?.textContent).not.toContain("List");
   expect(host.textContent).toContain("Rezultati: 1");
+  type("zir");
+  expect(host.querySelector("tbody")?.textContent).toContain("Žir");
   type("Kamen");
   expect(host.textContent).toContain("Nema rezultata");
+  expect(document.getElementById(field.getAttribute("aria-describedby")!)?.textContent).toContain("Nema rezultata");
+  expect(Array.from(host.querySelectorAll("button")).filter(button => button.textContent === "Očisti pretragu")).toHaveLength(1);
+  host.querySelector<HTMLButtonElement>("input[type=search] + button")!.focus();
   click("input[type=search] + button");
+  expect(document.activeElement).toBe(field);
+  expect(field.hasAttribute("aria-describedby")).toBe(false);
   expect(host.textContent).toContain("Rezultati: 2");
   expect(localStorage.length).toBe(0);
 });
@@ -102,4 +112,61 @@ it("updates every picker sharing a schema on one page", () => {
   click("input[type=checkbox]");
   expect(host.querySelectorAll("thead th")).toHaveLength(4);
   expect(host.querySelectorAll("input:checked")).toHaveLength(0);
+});
+
+it("clears a controlled query once on Escape and leaves paginated lists to the host", () => {
+  root = createRoot(host);
+  const change = vi.fn();
+  const render = (paged: boolean) => act(() => root.render(<UiLocaleContext.Provider value="en">
+    <DataTable caption="Example" columns={columns} rows={rows} rowKey={r => r.name} empty="Empty"
+      searchText={r => r.name} searchQuery="Stone" onSearchChange={change}
+      {...(paged ? { range: { start: 0, end: 1 } } : {})} />
+  </UiLocaleContext.Provider>));
+  render(false);
+  expect(host.textContent).toContain("No matching results.");
+  const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  act(() => { field.dispatchEvent(escape); });
+  expect(escape.defaultPrevented).toBe(true);
+  expect(change).toHaveBeenCalledExactlyOnceWith("");
+  render(true);
+  expect(host.querySelector("input[type=search]")).toBeNull();
+  expect(host.textContent).not.toContain("Clear search");
+  expect(host.querySelector("tbody")?.textContent).toContain("Žir");
+});
+
+it("Escape returns focus to the column summary without dismissing the surrounding dialog", () => {
+  document.body.append(host);
+  mount();
+  const outer = vi.fn();
+  document.addEventListener("keydown", outer);
+  try {
+    click("summary");
+    const box = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    box.focus();
+    click("input[type=checkbox]");
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => { box.dispatchEvent(escape); });
+    expect(host.querySelector("details")!.open).toBe(false);
+    expect(document.activeElement).toBe(host.querySelector("summary"));
+    expect(escape.defaultPrevented).toBe(true);
+    expect(outer).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBe('["total"]');
+  } finally {
+    document.removeEventListener("keydown", outer);
+  }
+});
+
+it("keeps the picker open during changes and closes after an outside click without taking focus", () => {
+  document.body.append(host);
+  mount();
+  click("summary");
+  click("input[type=checkbox]");
+  expect(host.querySelector("details")!.open).toBe(true);
+  const search = host.querySelector<HTMLInputElement>("input[type=search]")!;
+  search.focus();
+  click("input[type=search]");
+  expect(host.querySelector("details")!.open).toBe(false);
+  expect(document.activeElement).toBe(search);
+  expect(host.querySelectorAll("thead th")).toHaveLength(2);
 });

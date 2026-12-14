@@ -11,7 +11,7 @@
 import { notFound, useRouter } from "next/navigation";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 
-import { appHref } from "../../../../../src/components/index.ts";
+import { appHref } from "../../../../../src/components/shell/nav.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
 import { editorWorkRead, frameFailureOf } from "../../../../../src/components/editor/EditorPage.read.ts";
 import EditorPageWork from "../../../../../src/components/editor/EditorPageWork.tsx";
@@ -98,6 +98,7 @@ import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
 import { SubmittedWorkWorkspace } from "./submission/SubmittedWorkWorkspace";
+import { SharedPlan } from "../shared/revision-plan/SharedPlan";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
@@ -375,7 +376,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}</>,
             review: <>{receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
               {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}</>,
-            work: <>{receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
+            work: <>{receipt?.documentId && <SharedPlan key={receipt.documentId} documentId={receipt.documentId} role="student" readOnly />}
+              {receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
               <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} /></>,
           }} /> });
       }

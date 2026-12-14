@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
+import { Button, Dialog, SearchField, searchMatcher, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { focusHit, useRoleTarget } from "../../shell/search/role-target";
@@ -48,17 +48,20 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   const [group, setGroup] = useState("");
   const [state, setState] = useState<StateFilter>("");
   const [order, setOrder] = useState<StudentOrder>("surname");
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const clearFilters = () => { setGroup(""); setState(""); setQuery(""); };
   const hit = useRoleTarget("student:" + courseId + ":");
   useEffect(() => {
-    if (hit) { setGroup(""); setState(""); }
+    if (hit) clearFilters();
   }, [hit]);
   const focused = useRef<typeof hit>(null);
   useEffect(() => {
-    if (hit && hit !== focused.current && read?.kind === "ready" && !group && !state) {
+    if (hit && hit !== focused.current && read?.kind === "ready" && !group && !state && !query) {
       focusHit(document.getElementById("n04-name-" + hit.id));
       focused.current = hit;
     }
-  }, [hit, read, group, state]);
+  }, [hit, read, group, state, query]);
 
   const [ask, setAsk] = useState<{ op: StudentChangeAction; studentId: string; name: string } | null>(null);
   const [working, setWorking] = useState(false);
@@ -104,9 +107,10 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   const data = read?.kind === "ready" ? read.data : null;
   const title = data?.courseName ? text.courseTitle(data.courseName) : text.title;
   const options = data === null ? [] : groupOptions(data.students);
-  const shown = data === null ? [] : listedStudents(data.students, options.some((o) => o.value === group) ? group : "", state, order);
+  const match = searchMatcher(query);
+  const shown = data === null ? [] : listedStudents(data.students, options.some((o) => o.value === group) ? group : "", state, order)
+    .filter(student => match(student.name ?? text.noName));
   // NF-N-SKUPNO-WEB: the bulk actions act on one assignment; each listed student is a subject of it.
-  const selection = picked.courseId === courseId ? picked.keys : EMPTY;
   const assignments = new Map<string, string>();
   for (const s of data?.students ?? []) for (const w of s.works) if (!assignments.has(w.assignmentId)) assignments.set(w.assignmentId, w.title ? `${workLabel(w)}: ${w.title}` : workLabel(w));
   const chosenAssignment = assignments.has(bulkAssignment) ? bulkAssignment : "";
@@ -114,6 +118,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
     const work = s.works.find((w) => w.assignmentId === chosenAssignment);
     return { key: s.studentId, name: s.name ?? text.noName, studentId: work === undefined ? null : s.studentId, documentId: work?.documentId ?? null };
   });
+  const selection = pruneTo(picked.courseId === courseId ? picked.keys : EMPTY, subjects);
   const choose = (keys: Selection) => setPicked({ courseId, keys: pruneTo(keys, subjects) });
   // Every student of the course in the course's hue, as on the student's own cards.
   const slot = courseSlot(data?.courseName ?? "");
@@ -166,6 +171,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
       ) : (
         <>
           <p className="note" role="status" data-testid="n04-not-started">{text.notStartedCount(notStartedCount(roster.students))}</p>
+          <SearchField fill inputRef={search} label={text.search} value={query} onChange={setQuery} resultCount={shown.length} />
           <div className="acts" role="group" aria-label={text.filter}>
             {options.length > 0 && (
               <Select label={text.filter} options={[...options]} value={options.some((o) => o.value === group) ? group : ""}
@@ -178,6 +184,9 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
               onChange={(event) => setState(event.target.value as StateFilter)} />
             <Select label={text.orderLabel} value={order} onChange={(event) => setOrder(event.target.value as StudentOrder)}
               options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
+            {(state || group) && (
+              <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>
+            )}
           </div>
           {done !== null && (done.outcome === "done" || done.outcome === "nothing"
             ? <p className="note" role="status" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>

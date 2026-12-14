@@ -1,5 +1,6 @@
 // Refresh only the Studio, peer review, teacher comment and session contracts of the temporary migration extract.
 // node scripts/studio-contracts.mjs ../Institution_server
+// Add --plans to refresh only the shared revision plan endpoints.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -10,11 +11,13 @@ const write = (name, value) => writeFileSync(new URL("../src/client/" + name, im
 const client = name => readFileSync(new URL("../src/client/" + name, import.meta.url), "utf8");
 const contracts = "migration-contracts.generated.json";
 const vectors = "migration-contract-vectors.generated.json";
-const operations = "migration-contract-types.generated.ts";
+const plansOnly = process.argv.includes("--plans");
+const operations = plansOnly ? "revision-plan-types.generated.ts" : "migration-contract-types.generated.ts";
 const routes = JSON.parse(client(contracts));
 const peer = id => id.startsWith("peer-review.") || id.startsWith("student.peer-review");
 const peerIds = Object.values(paths).flatMap(methods => Object.values(methods).map(op => op.operationId).filter(id => id && peer(id)));
-const refreshed = id => peer(id) || id.startsWith("work.studio-exchange.") || id.startsWith("teacher.studio.") || id === "collaboration.comments.post";
+const planIds = ["work.revision-plans.get", "work.revision-plans.post", "work.revision-plan-steps.post"];
+const refreshed = id => plansOnly ? planIds.includes(id) : peer(id) || id.startsWith("work.studio-exchange.") || id.startsWith("teacher.studio.") || id === "collaboration.comments.post";
 const previous = JSON.parse(client(vectors));
 const additions = JSON.parse(read("server/contracts/generated/fake-server/vectors.json"))
   .filter(v => refreshed(v.route));
@@ -27,9 +30,9 @@ const current = previous.map(v => {
   remaining.delete(key);
   return next;
 });
-let declarations = client(operations).replace(/^\/\/ Studio: .*\n/m, "")
+let declarations = plansOnly ? "// Revision plans from Institution_server API " + info.version + ".\nexport type RevisionPlanOperations = {\n};\n" : client(operations).replace(/^\/\/ Studio: .*\n/m, "")
   .replace("export type MigrationOperations", "// Studio: teacher.studio.*, work.studio-exchange.*, peer review, collaboration.comments.post and profile.me.get from Institution_server API " + info.version + ".\nexport type MigrationOperations");
-for (const id of ["work.studio-exchange.get", "work.studio-exchange.post", "teacher.studio.get", "teacher.studio.put", "profile.me.get", "collaboration.comments.post", ...peerIds]) {
+for (const id of plansOnly ? planIds : ["work.studio-exchange.get", "work.studio-exchange.post", "teacher.studio.get", "teacher.studio.put", "profile.me.get", "collaboration.comments.post", ...peerIds]) {
   const method = id.split(".").at(-1);
   const [path, methods] = Object.entries(paths).find(([, v]) => v[method]?.operationId === id);
   const { parameters, requestBody, responses } = methods[method];

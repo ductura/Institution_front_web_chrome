@@ -11,6 +11,7 @@ export const mentorWorkloadMessages = {
   asOf: "Stanje na dan: {when}",
   colMentor: "Mentor",
   colMentees: "Studenti",
+  awaitingShort: "Za pregled",
   colAwaiting: "Radovi koji čekaju pregled",
   unnamed: "Bez prikazanog imena",
   transferTitle: "Prijenos mentorstva i zamjena",

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { browserPinsStore } from "../../../../../../src/client/device-pins";
 import { MAX_PINS, movePin, readPins, togglePin, writePins, type Pin } from "./pins";
 
 export type PinsValue = {
@@ -22,12 +23,27 @@ const PinsContext = createContext<PinsValue | null>(null);
 export function PinsProvider({ storeKey, children }: { storeKey: string | null; children: ReactNode }) {
   const [pins, setPins] = useState<Pin[]>([]);
   useEffect(() => {
-    setPins(storeKey === null ? [] : readPins(storeKey));
+    if (storeKey === null) {
+      setPins([]);
+      return;
+    }
+    const store = browserPinsStore();
+    setPins(readPins(storeKey, store));
+    if (!store) return;
+    // Read the latest list rather than an older event's snapshot. Never echo the change.
+    const sync = (event: StorageEvent) => {
+      if (event.storageArea === store && (event.key === storeKey || event.key === null)) {
+        setPins(readPins(storeKey, store));
+      }
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
   }, [storeKey]);
   const change = useCallback((how: (now: Pin[]) => Pin[]) => {
+    if (storeKey === null) return;
     setPins((now) => {
       const next = how(now);
-      if (storeKey !== null) writePins(storeKey, next);
+      writePins(storeKey, next);
       return next;
     });
   }, [storeKey]);

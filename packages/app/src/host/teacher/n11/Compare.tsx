@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, DiffView, PageFrame, PageState } from "@ductura/ui";
+import { Card, PageFrame, PageState } from "@ductura/ui";
 
+import { ComparisonReader } from "./ComparisonReader";
 import { goToSignIn } from "../../../../../../src/client/api";
 import {
   countWords, currentLine, defaultFrom, diffRows, hasChanges, loadComparison, loadVersions, olderChoices, optionLabel, submittedVersions,
@@ -12,8 +13,6 @@ import { n11Messages as text } from "./messages.hr";
 import { Kv, workPageStyles as styles } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
 import { useTaskCrumb } from "../n06/task-context";
-
-const wrap = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 
 function Result({ port, documentId, from, to, signInHref }: { port: N11Port; documentId: string; from: number; to: number; signInHref: string }) {
   const [read, setRead] = useState<N11Compare | null>(null);
@@ -41,11 +40,7 @@ function Result({ port, documentId, from, to, signInHref }: { port: N11Port; doc
         <Kv label={text.removedLabel}>{text.words(removed)}</Kv>
         <p className="meta">{text.wordsNote}</p>
         {!hasChanges(read.blocks) && <p className="note" role="status">{text.noChanges}</p>}
-        <div className={`sheet ${styles.paper} ${styles.cmp}`}>
-          {diffRows(read.blocks).map((row, index) => row.change === "unchanged"
-            ? <p key={index} style={wrap}>{row.text}</p>
-            : <DiffView key={index} parts={row.change === "changed" ? row.parts : [{ kind: row.change, text: row.text }]} />)}
-        </div>
+        <ComparisonReader rows={diffRows(read.blocks)} from={from} to={to} paper={`sheet ${styles.paper} ${styles.cmp}`} />
       </div>
     </Card>
   );

@@ -54,6 +54,7 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     general: thread.anchor === null,
     also: (thread.also ?? []).map(placeOf),
     resolved: thread.state === "resolved",
+    answered: thread.state === "answered",
     // The server says only whether the mentor confirmed; "not yet" is null, as the card expects.
     confirmed: thread.confirmed ? true : null,
     // The round as the server derives it; a thread with none (no revision) counts as round 1.

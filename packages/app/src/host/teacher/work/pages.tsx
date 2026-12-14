@@ -264,7 +264,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
-        placed={placed} selection={draft}
+        reviewDocument={stopped || comments.outcome?.stale || revision === null ? null : view.document} placed={placed} selection={draft}
         onStudioComment={(id, quote, body, startHint) => {
           if (stopped || !current() || !view.document || comments.outcome?.kind !== "ok") return false;
           // Recheck the passage against the verified work. Never retarget an open draft
@@ -280,6 +280,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           if (body.trim()) setChecked({ n: 1, text: body });
           return true;
         }}
+        planRevision={comments.outcome?.stale ? null : revision}
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}

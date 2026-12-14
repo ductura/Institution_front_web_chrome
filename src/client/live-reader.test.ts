@@ -67,6 +67,27 @@ describe("readLiveState", () => {
       .toEqual({ kind: "unavailable" });
   });
 
+  it("reads a proxy-prefixed digest only for the exact canonical document or the held revision", async () => {
+    const bytes = canonicalizeJcs(FIXTURE_V4);
+    const hash = await sha256(bytes);
+    const compressed = (body: string | null, tag = `W/"${hash}"`) => {
+      const response = reply(body === null ? 304 : 200, body);
+      response.headers.set("etag", tag);
+      return response;
+    };
+    expect(await readLiveState(DOC, null, async () => compressed(bytes)))
+      .toEqual({ kind: "state", document: FIXTURE_V4, hash, submitted: false });
+    expect(await readLiveState(DOC, hash, async () => compressed(null)))
+      .toEqual({ kind: "unchanged", submitted: false });
+    expect(await readLiveState(DOC, REVISION_ZERO_SHA256, async () => compressed(null)))
+      .toEqual({ kind: "unavailable" });
+    expect(await readLiveState(DOC, null, async () => compressed(REVISION_ZERO_JCS)))
+      .toEqual({ kind: "unavailable" });
+    for (const tag of [`W/${hash}`, `W/W/"${hash}"`, `W/"${hash}x"`]) {
+      expect(await readLiveState(DOC, null, async () => compressed(bytes, tag))).toEqual({ kind: "unavailable" });
+    }
+  });
+
   it("names the document it already holds and reads 304 for that document as unchanged", async () => {
     const fetcher = vi.fn<typeof fetch>(async () => reply(304, null, REVISION_ZERO_SHA256));
     expect(await readLiveState(DOC, REVISION_ZERO_SHA256, fetcher)).toEqual({ kind: "unchanged", submitted: false });

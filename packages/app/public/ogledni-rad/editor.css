@@ -104,6 +104,8 @@ i.rule,#bottom>i{height:17px;width:1px;background:var(--line2);display:block;fle
 #scroller{overflow:auto;min-height:0;position:relative;overscroll-behavior:contain;scrollbar-width:none;container:sheet / inline-size;border-radius:7px 7px 0 0;scroll-padding-block:60px 115px}
 /* Manuscript geometry, masthead and type come from StudentManuscript.module.css.
    These rules belong to the standalone editor's content and interaction model. */
+/* The paper already clips the artwork. A second rounded SVG edge softens the corner twice. */
+#paper [data-work-ornament]{border-start-end-radius:0}
 #paper{overflow:hidden;--pp:var(--edge);box-shadow:var(--shadow);--ring:var(--etched)}
 #mast{display:contents}
 #writing{outline:none;font-weight:400;white-space:pre-wrap}
