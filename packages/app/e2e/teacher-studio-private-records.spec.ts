@@ -262,6 +262,27 @@ test("a private passport entry stays private until a comment draft is requested"
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "second", quote: "Drugi odlomak.", body }]);
 });
 
+test("a saved passport entry separates its paragraph link from the comment on phones", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 60);
+  await click("add");
+  await frame.locator("#wt-entry").fill("Dogovor o doradi.");
+  await click("publish");
+  const controls = frame.locator(".wt-entry button");
+  await expect(controls).toHaveCount(2);
+  for (const width of [320, 400, 735]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect.poll(() => controls.evaluateAll(async buttons => {
+      await document.fonts.ready;
+      const [jump, comment] = buttons.map(button => button.getBoundingClientRect());
+      if (!jump || !comment) return false;
+      return jump.width >= 44 && jump.height >= 44 && comment.width >= 44 && comment.height >= 44 &&
+        comment.left >= jump.right + 8 && comment.right <= window.innerWidth &&
+        jump.top < comment.bottom && comment.top < jump.bottom;
+    }), { message: `Saved passport actions at ${width}px` }).toBe(true);
+  }
+  expect(await actions()).toEqual([]);
+});
+
 test("the passport keeps unsaved text and the selected paragraph through filtering without exporting them", async ({ page }) => {
   const { frame, click, actions } = await review(page, 60);
   await click("add");

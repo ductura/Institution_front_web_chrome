@@ -50,6 +50,35 @@ async function review(page: Page) {
   return { frame, field, click, go };
 }
 
+test("incomplete mentoring forms return focus to the field needing correction on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 680 });
+  const { frame, field, click, go } = await review(page);
+  await go(37);
+  await field("mq").selectOption({ index: 1 });
+  for (const key of ["mm-first", "mm-to"]) await field(key).selectOption({ index: 2 });
+  for (const key of ["mr-first", "mr-to"]) await field(key).selectOption({ index: 3 });
+  await click("parts-save");
+  await click("method-save");
+  await expect(field("level")).toBeFocused();
+  await field("level").selectOption("ready");
+  await click("method-save");
+  await expect(field("review")).toBeFocused();
+  await expect(frame.getByText("Prosjek je osam.")).toHaveCount(0);
+  await go(38);
+  await click("meaning-confirm");
+  await expect(field("meaning")).toBeFocused();
+  await go(41);
+  for (const key of ["topic", "opt-a", "opt-b"]) {
+    await click("advice-create");
+    await expect(field(key)).toBeFocused();
+    await field(key).fill(key === "topic" ? "Dorada" : "Opiši uzorak.");
+  }
+  await frame.locator('[data-do="mn-advice-create"]').press("Enter");
+  await expect(field("opt-b")).toBeFocused();
+  await expect(field("opt-a")).toHaveValue("Opiši uzorak.");
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
+});
+
 test("changing or cancelling a paragraph selection keeps the assessment tied to its original text", async ({ page }) => {
   const { frame, field, click, go } = await review(page);
   await go(37);
@@ -221,6 +250,12 @@ test("narrow phones keep the student example and comment actions together", asyn
       return [example.left === bounds.left, example.right === bounds.right];
     })).toEqual([width === 400, width === 1440]);
   }
+  const example = frame.locator("[data-do=mn-role]");
+  await example.focus();
+  await page.setViewportSize({ width: 400, height: 900 });
+  await expect(example).toBeFocused();
+  await example.press("Tab");
+  await expect(frame.locator("[data-do=mn-advice-comment]")).toBeFocused();
   await click("advice-comment");
   await expect(page.locator("body")).toHaveAttribute("data-comment", /Usporedi uzorke/);
 });

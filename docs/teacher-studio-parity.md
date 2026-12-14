@@ -126,6 +126,24 @@ Koraci bez usporedivog para snimki navode se posebno. `app` označava provjeru p
 
 Za usporedbu oglednih kartica pokreni iste naredbe uz `COMPARE_SIGNED=previews` i zaseban izlazni direktorij. Uloga studenta u novoj kartici uspoređuje se s izvornim primjerom u istoj ulozi. Provjeravaju se slijepi pregled, procjena, vršnjački pregled, tumačenje odlomka, smjerovi dorade, izlaganje i šest radnji od sastavljanja slajda do završetka prezentacije. S neovisno dodijeljenim oznakama slijepog pregleda podudaralo se 11 od 12 parova na svakoj širini. Za ponovljivu usporedbu oglednih kartica skripta u njima generira iste testne oznake. Oznake u prijavljenom pregledu ostaju nepromijenjene. Ovi se parovi ne uračunavaju u prikaze prijavljene uloge. Za povratak iz pregleda recenzenta u slijedu `steps` obje strane sada otvaraju pregled i vraćaju se u nastavnički prikaz.
 
+### Ponovljena usporedba nakon izmjena alata
+
+Na istoj izmišljenoj predaji V3 u Chromiumu ponovljeno je svih 159 koraka na svakoj širini. Usporedba obuhvaća cijeli prozor bez maskiranja teksta, gumba i fokusa. Od 64 prethodno različite snimke sada se **9 podudara**, a **55 se razlikuje**. Svih 218 prethodno jednakih parova ostalo je jednako nakon nestanka poruka.
+
+| Rezultat | 1440 × 900 | 400 × 900 |
+| --- | ---: | ---: |
+| Jednaki odmah | 102 | 111 |
+| Jednaki nakon nestanka poruka | 109 | 118 |
+| Razlika ostaje | 32 | 23 |
+| Bez nastavničkog para | 18 | 18 |
+
+- **34-3** na računalu te **34-4, 34-5, 47-1 i 48-1** na obje širine sada su jednaki. Izračun koristi lokalnu kopiju. Uvoz i uklanjanje izvorne tablice i dalje navode gdje se čuvaju privatni podaci.
+- **41-2** zadržava pripremu komentara. Kad gumbi prijeđu u novi red, prikaz za studenta dolazi prvi i u vizualnom redoslijedu i pri kretanju tipkom Tab. Promjena širine čuva fokus. U alatima **37, 38 i 41** nepotpun unos vraća fokus na polje koje treba ispraviti.
+- **13 i 23** čuvaju fokus pri promjeni odlomka ili kriterija. Nakon potvrde procjene tipkovnicom fokus prelazi na rezultat, a pri otvaranju novog kruga na prvu mogućnost ocjenjivanja.
+- **60** ima odvojene gumbe za odlomak i komentar. Na 320, 400 i 735 px test provjerava dodirna područja od najmanje 44 × 44 px i najmanje 8 px razmaka. Privatni zapis i dalje je označen kao privatan.
+
+Za preostalih 55 razlika vrijede stavke iz početnog popisa u nastavku, uz izuzetak devet prethodno navedenih podudarnosti. Zasebne provjere 36 koraka bez nastavničkog para ostaju izvan ukupno 282 usporedive snimke.
+
 ### Pregled 64 razlike iz početnog mjerenja
 
 Nakon početnog mjerenja izračun, ponavljanje izračuna i prikaz grafikona koriste lokalnu kopiju vidljivih vrijednosti. Klik na oznaku kopije objašnjava gdje se čuvaju privatni podaci. Izvorna tablica i bilješke ostaju odvojene od lokalnog izračuna. Testovi u `analysis-copy.dom.test.ts` provjeravaju promjenu izvora prije spremanja, ponovni izračun i uklanjanje izvora.

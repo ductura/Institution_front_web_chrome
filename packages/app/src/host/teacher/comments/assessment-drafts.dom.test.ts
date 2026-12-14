@@ -162,3 +162,40 @@ it("finds the paragraph from a blind draft across chapters and preserves the oth
   click("after");
   expect(field("blind-note").value).toBe("Drugi osvrt");
 });
+
+it("keeps keyboard focus on the active passage when navigating the blind review", () => {
+  const { c, click } = review("blind");
+  c.blocks = [1, 2, 2].map((chapter, i) => ({ id: "p" + i, kind: "p", chapter, text: "Dio " + i }));
+  c.refresh();
+  const badge = () => c.root.querySelector(".as-badge")!.textContent;
+  const code = badge();
+  const activate = (key: string, selector: string, target: string) => {
+    const button = c.root.querySelector<HTMLElement>(selector)!;
+    button.focus();
+    click(key, button);
+    expect(document.activeElement).toBe(c.root.querySelector(".as-blind-line[aria-pressed=true]"));
+    expect(c.selected).toBe(target);
+    expect(badge()).toBe(code);
+  };
+  activate("after", "[data-do=as-after]", "p1");
+  activate("blind-pick", ".as-blind-line[data-id='2']", "p2");
+  activate("before", "[data-do=as-before]", "p0");
+});
+
+it("keeps keyboard focus on the chosen criterion and moves to the first rating of a new round", () => {
+  const { c, click } = review();
+  Object.assign(c, { now: () => "12:00" });
+  const button = c.root.querySelectorAll<HTMLElement>(".as-nav").item(1);
+  button.focus();
+  click("pick", button);
+  expect(document.activeElement).toBe(c.root.querySelector(".as-nav[aria-pressed=true]"));
+  c.root.querySelector<HTMLInputElement>("input[name=as-rating]")!.click();
+  c.root.querySelector<HTMLElement>("[data-do=as-submit]")!.focus();
+  click("submit");
+  expect(document.activeElement?.textContent).toBe("Dopuniti");
+  const next = c.root.querySelector<HTMLElement>("[data-do=as-round]")!;
+  next.focus();
+  click("round", next);
+  expect(document.activeElement).toBe(c.root.querySelector("input[name=as-rating]"));
+  expect(c.root.querySelector("input[name=as-rating]:checked")).toBeNull();
+});

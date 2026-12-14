@@ -112,11 +112,17 @@
  .d30 .wt-comment span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.d30 .wt-sheetpile button{transition:none}}
-.d30 .wt-stage .wt-comment{margin-inline-start:auto}
+.d30 .wt-entry>div:has(.wt-comment){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d30 .wt-passport .wt-comment{margin-inline-start:auto}
+@media(max-width:735px){
+ .d30 .wt-passport :is(.wt-stage .d-row,.wt-entry>div):has(.wt-comment) .d-btn{min-height:44px}
+ .d30 .wt-entry>div:has(.wt-comment){flex-wrap:nowrap}
+ .d30 .wt-entry:has(.wt-comment) [data-do=wt-jump]{min-width:0;overflow-wrap:anywhere}
+ .d30 .wt-track .wt-entry:has(.wt-comment){padding-block-end:11px}
+}
 @media(max-width:640px){
  /* The larger tap targets use one pixel of the bottom inset. */
  .d30 .wt-stage:has(.wt-comment){padding-block-end:14px}
- .d30 .wt-stage .d-row:has(.wt-comment) .d-btn{min-height:44px}
 }
 @media(max-width:399px){
  .d30 .wt-stage .d-row:has(.wt-comment){gap:6px;align-items:stretch}

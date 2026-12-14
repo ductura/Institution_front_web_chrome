@@ -98,6 +98,11 @@ it("discloses server storage and persists the private origin of a new CSV import
   const { root, click, lastWrite } = review("evidence");
   click("sc-import");
   expect(root.textContent).toContain("na poslužitelju");
+  const notice = root.querySelector(".d-card .d-note")?.textContent;
+  for (const phrase of ["bez osobnih podataka", "lokalnoj kopiji", "privatne bilješke", "Podaci i dokazi"]) {
+    expect(notice).toContain(phrase);
+  }
+  expect(notice).not.toContain("objema ulogama");
   root.querySelector<HTMLInputElement>("#sc-name")!.value = "Razlike";
   root.querySelector<HTMLTextAreaElement>("#sc-raw")!.value = "Naziv;Broj\nA;18\nB;5";
   click("sc-save-local");

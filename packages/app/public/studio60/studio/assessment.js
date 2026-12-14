@@ -331,7 +331,12 @@
       case 'as-close-info':
         c.root.querySelector('#as-info')?.remove();
         return c.root.closest('.d30')?.querySelector('[data-sys=teacher]')?.focus();
-      case 'as-pick':pickCriterion(c,id);return c.refresh();
+      case 'as-pick':{
+        const keyboard=realReview(c)&&el.matches?.(':focus-visible');
+        pickCriterion(c,id);c.refresh();
+        if(keyboard)c.root.querySelector('.as-nav[aria-pressed=true]')?.focus({preventScroll:true});
+        return
+      }
       case 'as-cancel':pickCriterion(c,k.id);return c.refresh();
       case 'as-go-standards':return c.go('standards');
       case 'as-toggle':return c.toggleRole();
@@ -361,10 +366,18 @@
         const level=scope(c).querySelector('input[name="as-rating"]:checked')?.value;
         if(!Object.hasOwn(levels,level))return err(c,'Odaberi jednu od tri mogućnosti.');
         k.answers[who(c)]={level,note:read(c,'explain'),at:c.now(),version:c.version};
-        delete u.drafts[which(c)];u.link=false;c.refresh(c.privateReview?'Privatna procjena je spremljena.':'Procjena je spremljena u primjeru.');return
+        const keyboard=realReview(c)&&el.matches?.(':focus-visible');
+        delete u.drafts[which(c)];u.link=false;c.refresh(c.privateReview?'Privatna procjena je spremljena.':'Procjena je spremljena u primjeru.');
+        if(keyboard){
+          const result=c.root.querySelector('.as-rubric > aside:last-child > h2');
+          if(result){result.tabIndex=-1;result.focus()}
+        }
+        return
       }
       case 'as-round':if(c.teacher&&(c.privateReview||k.answers.student)&&k.answers.mentor){
-        k.history.push({title:k.title,desc:k.desc,answers:k.answers});k.answers={};c.refresh('Prethodna usporedba ostaje dostupna.')
+        const keyboard=realReview(c)&&el.matches?.(':focus-visible');
+        k.history.push({title:k.title,desc:k.desc,answers:k.answers});k.answers={};c.refresh('Prethodna usporedba ostaje dostupna.');
+        if(keyboard)c.root.querySelector('input[name="as-rating"]')?.focus()
       }return;
     }
   }
@@ -444,9 +457,14 @@
   register('blind',{render:blind,firstText:passive,action(c,cmd,el){
     const {notes}=state(c).blind,u=ui(c),id=el.dataset.id;
     if(cmd==='as-toggle')return c.toggleRole();
-    if(cmd==='as-before'||cmd==='as-after')return choosePart(c,cmd==='as-before'?-1:1);
+    if(cmd==='as-before'||cmd==='as-after'){
+      const keyboard=realReview(c)&&el.matches?.(':focus-visible');
+      choosePart(c,cmd==='as-before'?-1:1);
+      if(keyboard)c.root.querySelector('.as-blind-line[aria-pressed=true]')?.focus();
+      return;
+    }
     if(cmd==='as-blind-pick'){
-      const locate=realReview(c)&&el.closest('.as-entry');
+      const locate=realReview(c)&&(el.closest('.as-entry')||el.matches(':focus-visible'));
       u.blindId=para(c)[+id]?.id;c.refresh();
       if(locate)c.root.querySelector('.as-blind-line[aria-pressed=true]')?.focus();
       return;

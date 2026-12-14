@@ -8,6 +8,10 @@ const labelRole=t=>t==='mentor'?'Mentor':'Student';
 const rows=c=>c.blocks.filter(b=>b.text?.trim()&&!/^h\d$/.test(b.kind));
 const get=(c,key)=>rows(c).find(b=>b.id===key);
 const read=(c,k)=>(c.root.querySelector('#mn-'+k)?.value||'').trim();
+function promptField(c,key,message){
+  if(c.privateReview&&!c.imported)c.root.querySelector('#mn-'+key)?.focus();
+  return c.toast(message);
+}
 const byId=id=>'data-id="'+h(id)+'"';
 const short=(s,n=72)=>String(s).length<=n?s:String(s).slice(0,n-1).trimEnd()+'…';
 const num=i=>String(i+1).padStart(2,'0');
@@ -230,7 +234,8 @@ screen('method',method,(c,cmd)=>{
   if(!c.teacher)return;
   if(cmd==='method-save'&&!m.round){
     const p=m.parts||defaultParts(c),level=read(c,'level'),note=read(c,'review');
-    if(!Object.hasOwn(methodOptions,level)||!note)return c.toast('Odaberi procjenu i obrazloži je prije otvaranja rezultata.');
+    const validLevel=Object.hasOwn(methodOptions,level);
+    if(!validLevel||!note)return promptField(c,validLevel?'review':'level','Odaberi procjenu i obrazloži je prije otvaranja rezultata.');
     m.round={level,note,question:get(c,p.question).text,method:partText(c,p.method),results:partText(c,p.results),version:c.version,at:c.now()};
     delete u.draft.assessment;
     record(c,'Procijenjena je metoda','Mentor je zabilježio procjenu prije otvaranja rezultata.',p.question);
@@ -345,7 +350,7 @@ screen('understanding',understanding,(c,cmd)=>{
   const b=meaningBlock(c);if(!b)return;
   const a=state(c),u=ui(c);let r=clarity(c,b.id).at(-1);
   if(cmd==='meaning-confirm'&&!r?.answers[role(c)]){
-    const text=read(c,'meaning');if(!text)return c.toast('Najprije upiši svoje razumijevanje odlomka.');
+    const text=read(c,'meaning');if(!text)return promptField(c,'meaning','Najprije upiši svoje razumijevanje odlomka.');
     if(!r){r={...stamp(c,b),answers:{}};a.clarity.push(r)}
     r.answers[role(c)]={text,at:c.now()};delete u.draft[meaningDraft(c)];
     if(both(r))record(c,'Otvorena je usporedba','Student i mentor potvrdili su svoja neovisna čitanja.',b.id);
@@ -555,8 +560,11 @@ screen('advice',advice,(c,cmd,id)=>{
   if(cmd==='advice-cancel'){delete u.draft['advice:'+read(c,'advice-new')];u.newAdvice=false;return c.refresh()}
   if(c.teacher&&cmd==='advice-create'){
     const b=focus(c,'advice-new',c.demo?'b':''),title=read(c,'topic'),options=[read(c,'opt-a'),read(c,'opt-b')];
-    if(!b||!title||options.some(x=>!x))return c.toast('Upiši temu i oba prijedloga.');
-    if(!changed(...options))return c.toast('Prijedlozi trebaju prikazati dva različita pristupa.');
+    if(!b||!title||options.some(x=>!x)){
+      const missing=!b?'advice-new':!title?'topic':!options[0]?'opt-a':'opt-b';
+      return promptField(c,missing,'Upiši temu i oba prijedloga.');
+    }
+    if(!changed(...options))return promptField(c,'opt-b','Prijedlozi trebaju prikazati dva različita pristupa.');
     u.advice=c.uid();a.advice.unshift({...stamp(c,b),id:u.advice,title,options});u.newAdvice=false;
     delete u.draft['advice:'+b.id];
     return c.refresh(c.privateReview?'Prijedlozi su spremljeni privatno. Prije slanja potvrdi komentar.':'Student može usporediti oba prijedloga.');
@@ -588,6 +596,23 @@ screen('advice',advice,(c,cmd,id)=>{
   keepDraft(c,'advice:'+read(c,'advice-new'),['topic','opt-a','opt-b']);
   if(c.root.querySelector('#mn-advice-summary'))keepDraft(c,'summary:'+current(c,'advice').id,['advice-summary']);
   publicationHint(c,'advice-create',['topic','opt-a','opt-b'],'Slijedi pregled prijedloga. Student će ih vidjeti tek kad ih preneseš u komentar i potvrdiš slanje.');
+  // Keep the example on the outer edge. Match Tab order to the visible
+  // order even when the actions wrap or the device rotates.
+  const comment=c.root.querySelector('[data-do=mn-advice-comment]');
+  const example=comment?.parentElement.querySelector('[data-do=mn-role]');
+  if(!example||typeof ResizeObserver==='undefined')return;
+  const row=comment.parentElement,notice=row.previousElementSibling;
+  const align=()=>{
+    const wrapped=row.getBoundingClientRect().top>=notice.getBoundingClientRect().bottom;
+    const [first,last]=wrapped?[example,comment]:[comment,example];
+    if(row.firstElementChild===first)return;
+    if(first.matches(':focus'))row.append(last);
+    else row.prepend(first);
+  };
+  align();
+  const observer=new ResizeObserver(align);
+  observer.observe(row.parentElement);
+  return ()=>observer.disconnect();
 });
 
 // Word-bounded highlight between the common prefix and suffix of two passages.
