@@ -1,5 +1,5 @@
 // The anonymous sample has its own version player. Never submit the work.
-export async function exercise({ wait, tap, type, rotate, snapshot }) {
+export async function exercise({ wait, tap, type, dismissKeyboard, rotate, snapshot }) {
   const role = '[data-act="role"]';
   const student = '#writing[contenteditable="true"]';
   const mentor = '#writing[contenteditable="false"]';
@@ -10,10 +10,13 @@ export async function exercise({ wait, tap, type, rotate, snapshot }) {
   };
   await check('student', student, 'Uvod');
   await tap('#writing p');
-  await type(student, 'Ductura123');
-  await wait(student, 'Ductura123');
+  // A unique numeric marker is independent of predictive text and auto-capitalisation.
+  const marker = '72941386';
+  await type(student, marker);
+  await wait(student, marker);
+  await dismissKeyboard();
   await tap(role);
-  await check('mentor', mentor, 'Ductura123');
+  await check('mentor', mentor, marker);
   await tap('button[data-act="history"][aria-label="Verzije rada"]');
   await tap('#modal [data-act="replay"]');
   await check('version-1', frame, 'V1');
@@ -27,5 +30,5 @@ export async function exercise({ wait, tap, type, rotate, snapshot }) {
   await check('portrait', frame, version);
   await tap('#modal [data-act="close"]');
   await tap(role);
-  await check('student-return', student, 'Ductura123');
+  await check('student-return', student, marker);
 }
