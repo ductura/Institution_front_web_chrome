@@ -119,23 +119,25 @@ const actions = {
   async dismissKeyboard() {
     stage = 'dismiss keyboard';
     const button = '#dock [data-act="keyboard"]';
-    const closed = () => execute("return !document.body.classList.contains('typing') && document.activeElement !== document.querySelector('#writing')");
-    if (await execute('return !!document.querySelector(arguments[0])?.getClientRects().length', button)) {
-      await actions.tap(button);
-      await sleep(800);
-      if (await closed()) {
-        console.log(phone, 'keyboard control OK');
-        return;
+    const closed = () => execute(`
+      return window.__keyboardButtonHit === true &&
+        !document.body.classList.contains('typing') &&
+        document.activeElement !== document.querySelector('#writing') &&
+        !!document.querySelector('#dock .mob')?.getClientRects().length;
+    `);
+    // Wait for the software keyboard animation before locating the dock.
+    await sleep(600);
+    await execute(`
+      const control = document.querySelector(arguments[0]);
+      window.__keyboardButtonHit = false;
+      for (const event of ['touchend', 'click']) {
+        control.addEventListener(event, () => { window.__keyboardButtonHit = true; }, { once: true });
       }
-    }
-    if (phone === 'iphone' && !await closed()) {
-      // iOS can move the lower toolbar while the software keyboard animates.
-      // Report a missed tap separately even if tapping the title succeeds.
-      console.log(phone, 'keyboard control unconfirmed, trying title');
-      await actions.tap('#paperTitle');
-    }
+    `, button);
+    await actions.tap(button);
     stage = 'wait for keyboard dismissal';
     await until(closed);
+    console.log(phone, 'keyboard control OK');
     await sleep(450);
   },
   async rotate(orientation) {

@@ -6,6 +6,8 @@ for (const width of [1440, 390]) {
     await page.goto("/aplikacija/ogledni-rad");
     const headings = page.locator("#writing h2");
     await expect(headings).toHaveCount(7, { timeout: 20_000 });
+    await expect(page.locator("#head .primary")).toHaveCSS("font-family", /^"?Instrument/);
+    await expect(page.locator("#writing")).toHaveCSS("font-family", /^"?Newsreader/);
     const modal = page.locator("#modal");
     if (width === 390) {
       await page.keyboard.press("Control+k");
@@ -52,4 +54,22 @@ test("ogledni rad · preuzimanje bez čekanja na prvu skriptu", async ({ page })
   await expect(page.locator("#writing h2")).toHaveCount(7, { timeout: 20_000 });
   await expect(page.locator("#writing")).toHaveAttribute("contenteditable", "true");
   await expect(page.locator('script[src$="/ogledni-rad/app.js"]')).toHaveCount(1);
+});
+
+test.describe("Mobilna tipkovnica", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("dodir gumba vraća traku bez gubitka teksta", async ({ page }) => {
+    await page.goto("/aplikacija/ogledni-rad");
+    const editor = page.locator("#writing");
+    await editor.locator("p").first().tap();
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("72941386");
+    await page.locator('#dock [data-act="keyboard"]').tap();
+    await expect(editor).not.toBeFocused();
+    await expect(page.locator("body")).not.toHaveClass(/\btyping\b/);
+    await expect(page.locator("#dock .mob").first()).toBeVisible();
+    await expect(editor).toContainText("72941386");
+    await expect(page.locator("#modal")).not.toBeVisible();
+  });
 });
