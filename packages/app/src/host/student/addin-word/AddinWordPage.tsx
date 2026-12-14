@@ -15,8 +15,14 @@ import { addinWordPath, charactersOf, groupCode, kindOf, sourceOf, stateLine, ti
 import { endLink, newCode, readLink, readRecord, type AddinRecord, type LinkView, type Read, type RecordText } from "./read";
 
 type Api = ReturnType<typeof createApi>;
-const defaultCall = (signal?: AbortSignal): Api => signal
-  ? createApi({ fetchImpl: (input, init) => browserTransport(input, { ...init, signal }) })
+type Call = (signal?: AbortSignal, reportTime?: (time: number) => void) => Api;
+const defaultCall: Call = (signal, reportTime) => signal
+  ? createApi({ fetchImpl: async (input, init) => {
+    const response = await browserTransport(input, { ...init, signal });
+    const date = response.headers.get("date");
+    if (date && !Number(response.headers.get("age"))) reportTime?.(Date.parse(date));
+    return response;
+  } })
   : createApi();
 /** While a code is shown, the link is read again this often, so pairing in Word shows here without a reload. */
 export const WATCH_MS = 5_000;
@@ -32,7 +38,7 @@ type Opened = { readonly recordId: string; readonly receivedAt: string; readonly
  * only), the state of the link, ending it after a confirmation, and everything the add-in sent, each snapshot with
  * its text. All of it is marked as text written outside Ductura (C-45). `call` is for tests.
  */
-export default function AddinWordPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: (signal?: AbortSignal) => Api }) {
+export default function AddinWordPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: Call }) {
   const { base } = useHost();
   const here = appHref(base, addinWordPath(assignmentId));
   const [view, setView] = useState<Read<LinkView> | null>(null);
@@ -63,7 +69,8 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     currentRead.current = "reading";
     const staging = stagingHost();
     const controller = staging ? new AbortController() : undefined;
-    void readLink(call(controller?.signal), assignmentId).then((result) => {
+    let serverTime = NaN;
+    void readLink(call(controller?.signal, time => { serverTime = time; }), assignmentId).then((result) => {
       if (reading !== generation.current) return;
       const crossedExpiry = currentRead.current === "crossedExpiry";
       currentRead.current = "idle";
@@ -89,7 +96,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           // A slow POST may have delayed issuance. Only a check started
           // after the conservative cutoff may confirm another interval.
           if (!staging || started < old.hideAt) return old;
-          const hideAt = Math.min(started + WATCH_MS, old.deadline);
+          // A pending result alone cannot extend display. Subtract the
+          // entire round trip and HTTP Date's one-second precision.
+          if (!Number.isFinite(serverTime) || serverTime < Date.parse(link.createdAt) - 1000) return old;
+          const remaining = Date.parse(old.until) - serverTime - 1000;
+          const hideAt = Math.min(started + remaining, old.deadline);
           return received < hideAt ? { ...old, hideAt } : old;
         });
       }

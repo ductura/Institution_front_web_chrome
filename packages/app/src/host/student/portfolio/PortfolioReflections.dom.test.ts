@@ -413,8 +413,35 @@ describe("portfolio exchange", () => {
       await act(async () => { finish(); });
       expect(write).not.toHaveBeenCalled();
       expect(save.disabled).toBe(false);
+      expect(host.textContent).toContain("Osvrt nije spremljen");
+      expect(host.textContent).toContain("ponovno odaberi „Spremi osvrt”");
+      expect(host.querySelector("textarea")?.value).toBe("Moj novi osvrt.");
       await click("Spremi osvrt");
       expect(write).toHaveBeenCalledTimes(1);
+      expect(host.textContent).not.toContain("Osvrt nije spremljen");
+    });
+
+    it("asks for another explicit action when pointer-down wakes an expired card", async () => {
+      privateRows = [personal];
+      await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+      await click("Portfelj napretka");
+      await click("Izbriši osvrt");
+      const button = [...host.querySelectorAll("button")].find(b => b.textContent === "Potvrdi brisanje")!;
+      const now = performance.now();
+      vi.spyOn(performance, "now").mockReturnValue(now + 300_001);
+      let finish!: () => void;
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
+        finish = () => resolve({ kind: "ok", data: { items: [], candidates: [] } });
+      }));
+      await act(async () => { button.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      expect(button.isConnected).toBe(false);
+      expect(host.textContent).not.toContain("Popis je osvježen.");
+      await act(async () => { finish(); });
+      expect(host.textContent).toContain("Ponovno odaberi željenu radnju ako je još dostupna.");
+      expect(write).not.toHaveBeenCalled();
+      await click("Odustani");
+      expect(host.textContent).not.toContain("Ponovno odaberi željenu radnju");
+      expect(write).not.toHaveBeenCalled();
     });
 
     it("preserves focus before the first edit of existing feedback but drops it on withdrawal", async () => {
