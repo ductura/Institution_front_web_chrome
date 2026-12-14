@@ -63,6 +63,8 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     replaceCards(value);
   }, [takeCreate]);
   const [paused, setPaused] = useState(false);
+  const sleeping = useRef(false);
+  const wokeAt = useRef(-Infinity);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const lock = useRef(false);
@@ -70,9 +72,13 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   const reading = useRef(false);
   const refresh = useCallback(async (manual = false) => {
     if (!current()) { setCards(null); return; }
+    // A pointer-down or keydown on Refresh may already have woken the list,
+    // even completing the wake read before the click arrives.
+    if (manual && performance.now() - wokeAt.current < 1000) return;
     // A deliberate refresh supersedes a stuck wake read. Its generation
     // invalidates any late answer without replacing a pending save check.
     if (!open || document.hidden || lock.current || (reading.current && (!manual || queuedCreate.current))) return;
+    sleeping.current = false;
     setPaused(false);
     reading.current = true;
     const generation = ++version.current;
@@ -108,7 +114,14 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     const invalidate = (visibleIdle = false) => { version.current++; reading.current = false; setCards(null, visibleIdle); };
     const visibility = () => { if (document.hidden) invalidate(); else void refresh(); };
     void refresh();
-    const stop = backgroundPoll(() => { void refresh(); }, 5000, () => {
+    const stop = backgroundPoll(() => {
+      if (sleeping.current) {
+        sleeping.current = false;
+        wokeAt.current = performance.now();
+      }
+      void refresh();
+    }, 5000, () => {
+      sleeping.current = true;
       // A shared card can be withdrawn during a visible idle pause too.
       if (document.hidden && queuedCreate.current) setNotice(interruptedSave);
       else setNotice(previous => previous === repeatAction ? "" : previous);
@@ -124,6 +137,8 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     });
     if (!stagingHost()) document.addEventListener("visibilitychange", visibility);
     return () => {
+      sleeping.current = true;
+      wokeAt.current = -Infinity;
       version.current++;
       reading.current = false;
       if (takeCreate()) setBusy(false);
@@ -175,6 +190,9 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       if (outcome === "signedOut") onSessionEnd?.();
     }
     if (outcome === "denied" || outcome === "signedOut") { setCards(null); setError(failure[outcome]); return; }
+    // A confirmed save can finish during idle. Keep its confirmation, but
+    // let the next user interaction revalidate the list before showing it.
+    if (sleeping.current) return;
     if (student && outcome !== "invalid") setCards(null);
     await refresh();
   }
@@ -214,7 +232,7 @@ function Status({ data }: { data: AccessState }) {
   return <>
     {data.notice && (data.notice !== repeatAction || data.items) && <p role="status">{data.notice}</p>}
     {data.error ? <p role="alert">{data.error}</p> : !data.items && <p role="status">
-      {data.paused ? "Osvježavanje osvrta je pauzirano. Za nastavak odaberi Osvježi." : "Učitavam osvrte…"}
+      {data.paused ? "Osvježavanje osvrta je pauzirano. Za nastavak odaberi Osvježi." : "Učitavam osvrte… Ako čekaš dulje od sekunde, ponovno odaberi Osvježi."}
     </p>}
   </>;
 }

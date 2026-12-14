@@ -421,6 +421,41 @@ describe("portfolio exchange", () => {
       expect(host.textContent).not.toContain("Osvrt nije spremljen");
     });
 
+    it("keeps a completed save acknowledged but the list retired until the next wake", async () => {
+      await mountTeacher();
+      await click("Ostavi komentar");
+      await fill("Završena misao.");
+      let finish!: () => void;
+      write.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof writeExchange>>>(resolve => {
+        finish = () => resolve("ok");
+      }));
+      await click("Spremi komentar");
+      read.mockClear();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      await act(async () => { finish(); });
+      await tick();
+      expect(host.textContent).toContain("Komentar je dostupan studentu.");
+      expect(host.textContent).toContain("Osvježavanje osvrta je pauzirano.");
+      expect(host.textContent).not.toContain(example.text);
+      expect(read).not.toHaveBeenCalled();
+      rows = [];
+      await act(async () => { document.dispatchEvent(new Event("pointermove")); });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toContain("Nema podijeljenih osvrta.");
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    it("coalesces a fast wake and the following Refresh click for both student lists", async () => {
+      await idleStudent();
+      read.mockClear();
+      const button = [...host.querySelectorAll("button")].find(b => b.textContent === "Osvježi")!;
+      await act(async () => { button.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      expect(host.textContent).toContain(personal.text);
+      await click("Osvježi");
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(write).not.toHaveBeenCalled();
+    });
+
     it("allows manual refresh to supersede a hung wake read and ignores the withdrawn card arriving late", async () => {
       await mountTeacher();
       await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
@@ -429,7 +464,11 @@ describe("portfolio exchange", () => {
       read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
         finish = () => resolve({ kind: "ok", data: { items: [example], candidates: [] } });
       }));
-      await act(async () => { document.dispatchEvent(new Event("pointermove")); });
+      const button = [...host.querySelectorAll("button")].find(b => b.textContent === "Osvježi")!;
+      await act(async () => { button.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      await click("Osvježi");
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toContain("ponovno odaberi Osvježi");
       await tick();
       expect(read).toHaveBeenCalledTimes(1);
       rows = [];
