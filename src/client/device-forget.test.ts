@@ -64,6 +64,7 @@ const DISPLAY = [
   "ductura.display.v1",
   "ductura.appearance.v1",
   "ductura.group.teacher-works",
+  "ductura.table.columns.v1.coverage",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.toolbar.prefs.v1",

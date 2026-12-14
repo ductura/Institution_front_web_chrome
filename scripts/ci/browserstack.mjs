@@ -78,6 +78,20 @@ async function reportLoad() {
     console.log(phone, 'load', JSON.stringify(metrics));
   } catch { console.log(phone, 'load metrics unavailable'); }
 }
+// Safari's web coordinates can shift when the software keyboard opens.
+// Ask iOS to locate and tap the same accessible button on the device.
+async function tapKeyboardInSafari() {
+  const web = await command('/context', undefined, 'GET');
+  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
+  await command('/context', { name: 'NATIVE_APP' });
+  try {
+    const control = await command('/element', { using: 'accessibility id', value: 'Spusti tipkovnicu' });
+    if (!control?.[elementKey]) throw new Error('Missing native control');
+    await command('/element/' + encodeURIComponent(control[elementKey]) + '/click', {});
+  } finally {
+    await command('/context', { name: web });
+  }
+}
 const actions = {
   async wait(selector, text = '', limit) {
     stage = 'wait ' + selector;
@@ -119,23 +133,47 @@ const actions = {
   async dismissKeyboard() {
     stage = 'dismiss keyboard';
     const button = '#dock [data-act="keyboard"]';
-    const closed = () => execute("return !document.body.classList.contains('typing') && document.activeElement !== document.querySelector('#writing')");
-    if (await execute('return !!document.querySelector(arguments[0])?.getClientRects().length', button)) {
-      await actions.tap(button);
-      await sleep(800);
-      if (await closed()) {
-        console.log(phone, 'keyboard control OK');
-        return;
+    const closed = () => execute(`
+      return window.__keyboardButtonHit === true &&
+        !document.body.classList.contains('typing') &&
+        document.activeElement !== document.querySelector('#writing') &&
+        !!document.querySelector('#dock .mob')?.getClientRects().length;
+    `);
+    // Wait for the software keyboard animation before locating the dock.
+    await sleep(600);
+    await execute(`
+      const control = document.querySelector(arguments[0]);
+      window.__keyboardButtonHit = false;
+      for (const event of ['touchend', 'click']) {
+        control.addEventListener(event, () => { window.__keyboardButtonHit = true; }, { once: true });
       }
-    }
-    if (phone === 'iphone' && !await closed()) {
-      // iOS can move the lower toolbar while the software keyboard animates.
-      // Report a missed tap separately even if tapping the title succeeds.
-      console.log(phone, 'keyboard control unconfirmed, trying title');
-      await actions.tap('#paperTitle');
+    `, button);
+    if (phone === 'iphone') {
+      stage = 'iOS keyboard button';
+      const geometry = await execute(`
+        const r = document.querySelector(arguments[0]).getBoundingClientRect();
+        const v = window.visualViewport;
+        return [r.top, r.bottom, v.offsetTop, v.height, v.scale].map(n => Math.round(n * 100) / 100);
+      `, button);
+      console.log(phone, 'button top/bottom, viewport offset/height/scale', geometry);
+      try {
+        await tapKeyboardInSafari();
+        console.log(phone, 'native keyboard tap sent');
+      } catch {
+        console.log(phone, 'native tap unavailable');
+        if (!await closed()) await actions.tap(button);
+      }
+    } else {
+      await actions.tap(button);
     }
     stage = 'wait for keyboard dismissal';
-    await until(closed);
+    try {
+      await until(closed, 6000);
+    } catch (error) {
+      console.log(phone, 'keyboard hit', await execute('return window.__keyboardButtonHit === true'));
+      throw error;
+    }
+    console.log(phone, 'keyboard control OK');
     await sleep(450);
   },
   async rotate(orientation) {

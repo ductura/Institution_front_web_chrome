@@ -130,6 +130,11 @@ test("NZ-10: the overview of one course joins version, state, deadline and the l
   await page.getByRole("button", { name: "Proširi sve" }).click();
   await expect(page.getByText("Kolegij: Izmišljeni kolegij ulaza.")).toBeVisible();
   const card = page.getByRole("region", { name: /Izmišljeni seminar/ }).first();
+  const table = page.getByRole("table", { name: "Studenti i predaje" }).first();
+  await expect(table).toBeVisible();
+  await table.getByRole("button", { name: /Ana Izmišljenić/ }).click();
+  await expect(table.getByRole("link", { name: "Otvori rad: Ana Izmišljenić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
+  await page.getByRole("button", { name: "Popis", exact: true }).click();
   const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
   const student = (name: RegExp) => list.getByRole("listitem").filter({ hasText: name });
   await expect(student(/Ana Izmišljenić/)).toContainText("Predaja: 5. 11. 2026. u 21:14, verzija 3");
@@ -152,6 +157,9 @@ test("F4-PM2-R08: the overview shows the accommodation mark the server holds, on
   });
   await page.goto(`/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
   await page.getByRole("button", { name: "Proširi sve" }).click();
+  const table = page.getByRole("table", { name: "Studenti i predaje" }).first();
+  await expect(table).toBeVisible();
+  await page.getByRole("button", { name: "Popis", exact: true }).click();
   const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
   const student = (name: RegExp) => list.getByRole("listitem").filter({ hasText: name });
   await expect(student(/Ana Izmišljenić/)).toBeVisible();
@@ -238,6 +246,12 @@ for (const width of [390, 1280]) {
       await page.goto(`/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
       await page.getByRole("button", { name: "Proširi sve" }).click();
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+      if (width === 390) {
+        const name = page.getByRole("table", { name: "Studenti i predaje" }).first().getByRole("button", { name: /Ana Izmišljenić/ });
+        await expect(name).toHaveAttribute("aria-expanded", "false");
+        await name.click();
+        await expect(name).toHaveAttribute("aria-expanded", "true");
+      }
       await expect(page.getByText("verzija 3")).toBeVisible();
       expect(await axe(page)).toEqual([]);
       const scroll = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

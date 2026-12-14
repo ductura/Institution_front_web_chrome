@@ -191,12 +191,25 @@ export function NewCourseLink() {
 export function CourseListCard({ course }: { course: TeacherCourse }) {
   const { base } = useHost();
   const team = useTeam(course.id);
+  const [tasksOpen, setTasksOpen] = useState(false);
   const now = Date.now();
   const next = nextDeadline(course, now);
   const clock = next === null ? null : rowClock(next.dueAt, now);
   const enrolled = team.done ? enrolledText(team.view) : null;
   return (
     <CalmRow title={course.name} headingLevel={2}
+      details={course.assignments.length > 0 ? (
+        <details onToggle={event => setTasksOpen(event.currentTarget.open)}>
+          <summary className={styles.taskToggle}>Zadaci ({course.assignments.length})</summary>
+          {tasksOpen && course.assignments.map(a => (
+            <div key={a.id} className={styles.taskLine}>
+              <span>{a.title} <small>{dueText(a.dueAt)}</small></span>
+              <TaskCardLink tone="secondary" href={appHref(base, taskPaths(a.id).submissions)}
+                aria-label={`Predaje za ${a.title}`}>Predaje</TaskCardLink>
+            </div>
+          ))}
+        </details>
+      ) : undefined}
       meta={<>
         <span>{course.academicYear}</span>
         {enrolled ? <span>{enrolled}</span> : null}

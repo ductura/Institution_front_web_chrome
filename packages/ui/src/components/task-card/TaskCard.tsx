@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import styles from "./TaskCard.module.css";
 
@@ -66,6 +66,8 @@ export type TaskCardProps = {
   detailsLabel?: string;
   /** The id of the region the chevron opens. */
   detailsId?: string;
+  /** A list can own expansion so a history visit restores the same open cards. */
+  expansion?: { open: boolean; onChange: (open: boolean) => void };
   /** Quiet controls beside the chevron (the pin of "Moji zadaci"). */
   tools?: ReactNode;
   /** What stays open under the card, always seen (the supplements and disputes of a summary's event). */
@@ -81,8 +83,10 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, tools, foot, as: Item = "div", marks }: TaskCardProps) {
-  const [open, setOpen] = useState(false);
+export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, expansion, tools, foot, as: Item = "div", marks }: TaskCardProps) {
+  const toggleId = useId();
+  const [localOpen, setOpen] = useState(false);
+  const open = expansion?.open ?? localOpen;
   // A part that is not given is not drawn and keeps no column: the card closes up around the parts it has.
   const hasLine = Boolean(course || meta || state);
   const hasTools = Boolean(details || tools);
@@ -97,13 +101,17 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
         </span>
       ) : null}
       <div className={styles.body}>
-        <Title className={styles.title} id={heading?.id}>{title}</Title>
+        <Title className={styles.title} id={heading?.id}>
+          {details && typeof title === "string" ? (
+            <label className={styles.titleButton} htmlFor={toggleId}>{title}</label>
+          ) : title}
+        </Title>
         {hasLine ? <span className={styles.when} id={metaId}>{course}{meta}{state}</span> : null}
       </div>
       {hasTools ? <span className={styles.tools}>
         {details ? (
-          <button type="button" className={styles.more} aria-expanded={open} aria-controls={detailsId}
-            aria-label={detailsLabel} title={detailsLabel} onClick={() => setOpen((was) => !was)}>
+          <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={detailsId}
+            aria-label={detailsLabel} title={detailsLabel} onClick={() => expansion ? expansion.onChange(!open) : setOpen(was => !was)}>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         ) : null}

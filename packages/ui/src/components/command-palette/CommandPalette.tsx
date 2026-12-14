@@ -17,6 +17,9 @@ export type CommandPaletteProps = {
   title?: string;
   /** The line shown when nothing matches the query. */
   emptyText?: string;
+  status?: string | undefined;
+  rememberRecent?: boolean;
+  onQueryChange?: (query: string) => void;
   /** Runs the chosen command; the palette closes first. */
   onRun: (id: string) => void;
   onClose: () => void;
@@ -26,7 +29,7 @@ export type CommandPaletteProps = {
  * Command palette (Ctrl+K), on the shared Dialog: search field, listbox moved with
  * Up/Down/Enter, groups, disabled items shown. Recent commands are kept locally.
  */
-export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", onRun, onClose }: CommandPaletteProps) {
+export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [active, setActive] = useState(-1);
@@ -36,8 +39,8 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    setRecent(readRecent());
-  }, [open]);
+    setRecent(rememberRecent ? readRecent() : []);
+  }, [open, rememberRecent]);
 
   const items = useMemo(() => visibleCommands(commands, query, recent), [commands, query, recent]);
   const groups = useMemo(() => sections(items, query, recent), [items, query, recent]);
@@ -47,20 +50,22 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
 
   const run = (command: Command | undefined) => {
     if (!command || command.disabled) return;
-    const next = pushRecent(recent, command.id);
-    saveRecent(next);
+    if (rememberRecent) saveRecent(pushRecent(recent, command.id));
     onClose();
     onRun(command.id);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       // Search inputs otherwise consume Escape to clear their text before the dialog handles it.
       event.preventDefault();
       onClose();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setActive(moveIndex(flat, active, event.key === "ArrowDown" ? 1 : -1));
+      const next = moveIndex(flat, active, event.key === "ArrowDown" ? 1 : -1);
+      setActive(next);
+      document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: "nearest" });
     } else if (event.key === "Enter") {
       event.preventDefault();
       run(flat[active]);
@@ -75,7 +80,8 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
           aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           placeholder={placeholder} autoComplete="off" value={query}
-          onChange={(e) => setQuery(e.target.value)} />
+          onChange={(e) => { setQuery(e.target.value); onQueryChange?.(e.target.value); }} />
+        {status && flat.length > 0 ? <p className={styles.empty} role="status">{status}</p> : null}
         <div id={listId} role="listbox" aria-label={title} className={styles.list}>
           {flat.length === 0 ? <p className={styles.empty}>{emptyText}</p> : null}
           {groups.map((g) => (
@@ -104,7 +110,7 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
 export function usePaletteShortcut(toggle: () => void): void {
   useEffect(() => {
     const on = (e: globalThis.KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if (!e.defaultPrevented && !e.repeat && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         toggle();
       }

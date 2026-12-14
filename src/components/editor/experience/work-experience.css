@@ -1,0 +1,46 @@
+/* The approved ogledni-rad paper and continuous workspace. Both the sample and
+   the application consume these values; print and chosen reading settings keep
+   their own dimensions. */
+:root {
+  --work-paper-width: 824px;
+  --work-focus-paper-width: 875px;
+  --work-rail-width: clamp(236px, 18.3vw, 292px);
+  --work-panel-width: clamp(326px, 25.2vw, 398px);
+  --work-stage-padding: clamp(16px, 1.85vw, 38px);
+  --work-header-height: 68px;
+  --work-tools-height: 58px;
+  --work-status-height: 43px;
+}
+
+:root, [data-sheet-theme="light"] {
+  --work-paper: #fdfcf8;
+  --work-ink: #282824;
+  --work-muted: #66655e;
+  --work-etch: #bc9856;
+  --work-hairline: #dedbd2;
+  --work-caption: #866121;
+}
+:root[data-paper="dark"], [data-sheet-theme="dark"] {
+  --work-paper: #2d2e2c;
+  --work-ink: #f3efe6;
+  --work-muted: #c9c6bb;
+  --work-etch: #d4b270;
+  --work-hairline: #4c4c45;
+  --work-caption: #e7c489;
+}
+
+@media (max-height: 820px) and (min-width: 761px) {
+  :root { --work-header-height: 60px; --work-tools-height: 51px; --work-status-height: 39px; }
+}
+@media (max-width: 1200px) {
+  :root { --work-rail-width: 215px; --work-panel-width: 309px; --work-stage-padding: 15px; }
+}
+@media (max-width: 1090px) {
+  :root { --work-header-height: 61px; --work-panel-width: 320px; }
+}
+@media (max-width: 760px) {
+  :root { --work-header-height: 57px; --work-tools-height: 45px; --work-stage-padding: 0px; }
+}
+@media (max-height: 540px) and (max-width: 920px) {
+  :root { --work-header-height: 46px; --work-tools-height: 40px; }
+}

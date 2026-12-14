@@ -43,3 +43,25 @@ it("validates stored preferences without overwriting an existing theme", () => {
     face: "Ductura",
   });
 });
+
+it("reopens a folded match when the same search target is chosen again", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const list = () => h(Grouped<string>, {
+    items: ["A", "B"],
+    label: "Po kolegiju",
+    scope: "search",
+    by: (item) => item,
+    search: (item) => item,
+    initialQuery: "A",
+    queryTrigger: {},
+    children: (items) => h("p", null, items.join("")),
+  });
+  await act(async () => root.render(list()));
+  expect(host.querySelectorAll("p")).toHaveLength(1);
+  await act(async () => host.querySelector<HTMLButtonElement>("button[aria-expanded=true]")!.click());
+  expect(host.querySelector("[hidden] p")).not.toBeNull();
+  await act(async () => root.render(list()));
+  expect(host.querySelector("[hidden] p")).toBeNull();
+  await act(async () => root.unmount());
+});

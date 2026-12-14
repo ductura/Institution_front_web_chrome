@@ -87,6 +87,9 @@ describe("TaskCard (Daniel 8. 12.)", () => {
     const region = document.getElementById("d1")!;
     expect(region.getAttribute("role")).toBe("region");
     expect(region.textContent).toBe("Pojedinosti");
+    act(() => document.querySelector("label")!.click());
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById("d1")).toBeNull();
   });
 
   it("sets the bar through the CSSOM and keeps it from the reader", () => {

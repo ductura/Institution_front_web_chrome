@@ -32,12 +32,13 @@ const marks: Record<DockPart, string> = {
  * `inSheet`: the same dock at the foot of the open bottom sheet (Daniel 13. 12.: it stays in sight, as in the package,
  * whose sheet ends above the dock). The modal sheet makes the page's dock inert, so the sheet carries its own.
  */
-export function StudentDock({ active, shown, onPick, inSheet = false }: {
+export function StudentDock({ active, shown, onPick, inSheet = false, readOnly = false }: {
   /** The open part; null while the sheet shows a group without a dock button (Komentari, Asistent). */
   active: DockPart | null;
   shown: readonly PanelGroup[];
   onPick: (part: DockPart) => void;
   inSheet?: boolean;
+  readOnly?: boolean;
 }) {
   const editor = useLocalEditorIfAny();
   const nav = useRef<HTMLElement>(null);
@@ -79,8 +80,8 @@ export function StudentDock({ active, shown, onPick, inSheet = false }: {
     {parts.map((part) => <button key={part} type="button" aria-current={part === active ? "true" : undefined}
       data-dock={part} onClick={() => onPick(part)}>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={marks[part]} /></svg>
-      <span>{t.dock[part]}</span>
+        strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={readOnly && part === "write" ? marks.sources : marks[part]} /></svg>
+      <span>{readOnly && part === "write" ? "Čitaj" : t.dock[part]}</span>
     </button>)}
   </nav>;
 }

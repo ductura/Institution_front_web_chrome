@@ -1,4 +1,5 @@
 "use client";
+import { useReturnScroll, useReturnState } from "./return-state";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
 import css from "./Grouped.module.css";
@@ -12,9 +13,11 @@ type Props<T> = {
   identity?: (item: T) => string;
   alternative?: { label: string; by: (item: T) => string };
   filters?: ReactNode;
+  initialQuery?: string;
+  queryTrigger?: object;
   search?: (item: T) => string;
   count?: (items: readonly T[]) => number;
-  children: (items: readonly T[]) => ReactNode;
+  children: (items: readonly T[], expanded?: boolean, term?: string) => ReactNode;
 };
 
 export function Grouped<T>({
@@ -25,24 +28,33 @@ export function Grouped<T>({
   identity,
   alternative,
   filters,
+  initialQuery = "",
+  queryTrigger,
   search,
   count,
   children,
 }: Props<T>) {
   const focus = useAppearance().look === "Focus";
-  const [mode, select] = useState("primary");
-  const [expanded, expand] = useState<Set<string>>(new Set());
-  const [query, find] = useState("");
-  const [animate, transition] = useState(false);
   const storage = "ductura.group." + scope;
-  useEffect(() => {
+  const [mode, select] = useReturnState<string>(storage, () => {
     try {
       const kept = localStorage.getItem(storage);
-      if (kept === "flat" || (kept === "secondary" && alternative)) select(kept);
+      if (kept === "flat" || (kept === "secondary" && alternative)) return kept;
     } catch {
       /* optional */
     }
-  }, [storage]);
+    return "primary";
+  });
+  const [expanded, expand] = useReturnState<Set<string>>(storage + ":open", () => new Set());
+  const [foldedHits, foldHits] = useReturnState<Set<string>>(storage + ":fold", () => new Set());
+  const [query, find] = useReturnState(storage + ":query", initialQuery);
+  const [animate, transition] = useState(false);
+  useReturnScroll(items.length > 0);
+  useEffect(() => {
+    if (!initialQuery) return;
+    find(initialQuery);
+    foldHits(previous => previous.size ? new Set() : previous);
+  }, [initialQuery, queryTrigger, find, foldHits]);
   const term = query.trim().toLocaleLowerCase("hr");
   const visible = search && term ? items.filter((item) => search(item).toLocaleLowerCase("hr").includes(term)) : items;
   const flat = mode === "flat";
@@ -55,7 +67,8 @@ export function Grouped<T>({
     groups.set(id, group);
   }
   const entries = Array.from(groups);
-  const all = entries.every(([key]) => expanded.has(key));
+  const isOpen = (id: string) => term ? !foldedHits.has(id) : expanded.has(id);
+  const all = entries.every(([key]) => isOpen(key));
   const sequence = entries.flatMap(([, group]) => group.items);
 
   if (!items.length)
@@ -66,7 +79,7 @@ export function Grouped<T>({
       </>
     );
   return (
-    <div className={css.root}>
+    <div className={css.root} data-group-scope={scope}>
       {search && (
         <input
           className={css.search}
@@ -76,6 +89,7 @@ export function Grouped<T>({
           value={query}
           onChange={(event) => {
             find(event.target.value);
+            foldHits(new Set());
           }}
         />
       )}
@@ -88,6 +102,7 @@ export function Grouped<T>({
             const next = event.target.value;
             transition(next === "flat");
             select(next);
+            foldHits(new Set());
             expand(new Set());
             try {
               localStorage.setItem(storage, next);
@@ -101,7 +116,7 @@ export function Grouped<T>({
           <option value="flat">Bez grupiranja</option>
         </select>
         {!focus && !flat && entries.length > 0 && (
-          <button type="button" onClick={() => expand(new Set(all ? [] : groups.keys()))}>
+          <button type="button" onClick={() => term ? foldHits(new Set(all ? groups.keys() : [])) : expand(new Set(all ? [] : groups.keys()))}>
             {all ? "Sažmi sve" : "Proširi sve"}
           </button>
         )}
@@ -110,13 +125,13 @@ export function Grouped<T>({
         <p role="status">Nema rezultata za ovaj odabir.</p>
       ) : focus ? (
         <FocusList key={mode + query} items={sequence}>
-          {children}
+          {subset => children(subset, true, term)}
         </FocusList>
       ) : flat ? (
-        <div className={animate ? css.reveal : undefined}>{children(visible)}</div>
+        <div className={animate ? css.reveal : undefined}>{children(visible, true, term)}</div>
       ) : (
         entries.map(([id, group]) => {
-          const open = expanded.has(id);
+          const open = isOpen(id);
           return (
             <section className={css.group} key={id} data-appearance-card="">
               <button
@@ -124,6 +139,13 @@ export function Grouped<T>({
                 className={css.heading}
                 aria-expanded={open}
                 onClick={() => {
+                  if (term) {
+                    const folded = new Set(foldedHits);
+                    if (open) folded.add(id);
+                    else folded.delete(id);
+                    foldHits(folded);
+                    return;
+                  }
                   const next = new Set(expanded);
                   if (open) next.delete(id);
                   else next.add(id);
@@ -136,7 +158,7 @@ export function Grouped<T>({
                 <strong>{group.label}</strong>
                 <span>{count ? count(group.items) : group.items.length}</span>
               </button>
-              <div hidden={!open}>{children(group.items)}</div>
+              <div hidden={!open}>{children(group.items, open, term)}</div>
             </section>
           );
         })
@@ -147,13 +169,15 @@ export function Grouped<T>({
 
 /** Keep the full set available for export and bulk actions outside the pager. */
 export function FocusList<T>({
+  initialIndex = 0,
   items,
   children,
 }: {
+  initialIndex?: number;
   items: readonly T[];
   children: (items: readonly T[]) => ReactNode;
 }) {
-  const [position, move] = useState(0);
+  const [position, move] = useState(initialIndex);
   const focus = useAppearance().look === "Focus";
   if (!focus || items.length < 2) return <>{children(items)}</>;
   const index = Math.min(position, items.length - 1);

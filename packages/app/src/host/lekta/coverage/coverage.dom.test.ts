@@ -30,6 +30,21 @@ afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host 
 
 describe("Pokrivenost profila", () => {
   const requestButton = () => [...host!.querySelectorAll("button")].find((b) => b.textContent === "Zatraži svoj fakultet") as HTMLButtonElement;
+  it("pages results and resets to the first match on a search without accents", async () => {
+    await mount({ rows: Array.from({ length: 21 }, (_, i) => ({
+      ...rows[0]!, unitId: String(i), name: i === 0 ? "Učilište" : "Fakultet " + i,
+    })) });
+    expect(host!.textContent).not.toContain("Fakultet 20");
+    await act(async () => { Array.from(host!.querySelectorAll("button")).find(b => b.textContent === "Sljedeća")!.click(); });
+    expect(host!.textContent).toContain("Fakultet 20");
+    const input = host!.querySelector<HTMLInputElement>('input[name="institution"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "uciliste");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(host!.textContent).toContain("Učilište");
+    expect(host!.textContent).not.toContain("Fakultet 20");
+  });
   it("sends only the institution's name for an institution without a profile, says it is on the list and reloads the list", async () => {
     const sent: string[] = [];
     let reads = 0;

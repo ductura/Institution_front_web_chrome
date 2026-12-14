@@ -140,3 +140,19 @@
 @media (max-width: 640px) {
   .timeline { padding: 18px 16px 18px; }
 }
+
+/* Let the labels keep their measured size when the buttons take their place. */
+.curve[data-session-list] .pin { visibility: hidden; }
+.curve[data-session-list] .sessions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.curve .sessions li { display: block; min-width: 0; }
+.sessions button {
+  display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px;
+  text-align: left; font: inherit; color: var(--p-ink); cursor: pointer;
+  background: transparent; border: 1px solid var(--p-crta); border-radius: 8px;
+}
+.curve .sessions li small { grid-column: 1; }
+.sessions button:hover, .sessions button[aria-pressed=true] {
+  border-color: var(--p-zlato); background: color-mix(in srgb, var(--p-zlato) 8%, transparent);
+}
+.sessions button:focus-visible { outline: 2px solid var(--p-zlato); outline-offset: 2px; }
+.curve .total { max-width: 100%; box-sizing: border-box; white-space: normal; width: max-content; }

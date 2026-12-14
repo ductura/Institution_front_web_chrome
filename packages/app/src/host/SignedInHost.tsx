@@ -24,12 +24,13 @@ import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
-import { StudentSearch } from "./shell/search/StudentSearch";
+import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { AppearanceButton } from "./settings/display/Appearance";
+import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 
 /**
@@ -68,6 +69,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   }, [session, keepsSignIn, base]);
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
+  const visits = useVisits(signedIn);
   const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
   // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
@@ -83,7 +85,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const bar = barFor(screenRoute, role, signedIn?.roles ?? []);
 
   // WEB-POSTAVKE-PROFIL: the person's own state and picture, shown at the avatar of the shell.
-  const face = useOwnFace(signedIn !== null);
+  const frameRole = role === "student" || role === "teacher" ? role : null;
+  const standalone = withoutShell(screenRoute, frameRole);
+  const face = useOwnFace(signedIn !== null && !standalone);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
@@ -115,7 +119,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // the navigation and its foot, no top bar. The links the old top bar and side
   // bar carried stay, in the rail's foot.
   const shell = (current: string | undefined, body: ReactNode, ownMain = false, narrow = false, here: Page | null = null) => {
+    // The teacher's work view owns Ctrl/Cmd+K for "Pronađi u radu".
+    const ownsSearch = here?.path === "/nastavnik/rad/[id]";
     const shellText = shellMessagesFor(t, role);
+    const places = navFor(bar, shellText);
     const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
     const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
@@ -131,7 +138,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={navFor(bar, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
+          items={places.map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
           pins={pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}
@@ -149,7 +156,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
           ]}
           help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
-          tools={<>{role === "student" && <StudentSearch navigate={navigate} />}<ShellNotifications base={base} owner={owner} /></>}
+          tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
@@ -179,8 +187,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     ? signedIn.displayName?.trim() || null : null;
   // VIZ-CSS: the frame of each screen is the prototype's (ljuska-po-ekranu.ts). VIZ-S3 (S: E-7):
   // the student's workspace has `shell: 'none'`: the page is the whole window, with its own top bar and status bar.
-  const frameRole = role === "student" || role === "teacher" ? role : null;
-  if (withoutShell(screenRoute, frameRole)) {
+  if (standalone) {
     return (
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
@@ -190,8 +197,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     );
   }
   return (
-    <PinsProvider storeKey={pinsStore}>
-      {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
-    </PinsProvider>
+    <ReturnContext value={visits}>
+      <PinsProvider storeKey={pinsStore}>
+        {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+      </PinsProvider>
+    </ReturnContext>
   );
 }

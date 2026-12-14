@@ -3,7 +3,7 @@
 import { oneDot } from "../../../i18n/date-dot";
 export const assignmentCardMessages = {
   title: "Moji kolegiji",
-  lead: "Kolegiji u kojima predajete, akademska godina 2026./2027. Otvorite kolegij za njegove zadatke, studente i zbirni pregled.",
+  lead: "Akademska godina 2026./2027.",
   loading: "Učitavanje kolegija…",
   unavailable: "Popis kolegija trenutačno nije dostupan. Pokušajte ponovno; popis se ne prikazuje prazan dok se ne učita.",
   retry: "Pokušaj ponovno",

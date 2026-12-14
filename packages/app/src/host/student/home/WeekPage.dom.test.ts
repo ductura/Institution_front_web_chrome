@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+import { ReturnContext } from "../../shared/return-state";
 import { WeekDesk } from "./WeekPage";
 import { loadSteps, planKey } from "./plan";
 import type { TaskRow } from "./model";
@@ -40,6 +41,85 @@ const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("b
 const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
 
 describe("Moj tjedan", () => {
+  it("previews a hovered date without changing the selection and ignores a passing touch", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = host.querySelector('button[aria-label*="17. prosinca"]')!;
+    const pointer = (kind: string, type: string) => act(() => {
+      date.dispatchEvent(Object.assign(new Event(kind, { bubbles: true }), { pointerType: type }));
+    });
+    pointer("pointerover", "touch");
+    expect(host.querySelector("ol")?.textContent).not.toContain("Probni esej");
+    pointer("pointerover", "mouse");
+    expect(host.querySelector("ol")?.textContent).toContain("Probni esej");
+    expect(date.getAttribute("aria-pressed")).toBe("false");
+    pointer("pointerout", "mouse");
+    expect(host.querySelector("ol")?.textContent).not.toContain("Probni esej");
+    await click(date);
+    pointer("pointerout", "mouse");
+    expect(date.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector("ol a")?.getAttribute("href")).toContain(A);
+  });
+
+  it("previews from the keyboard, marks both kinds of activity and retains a pinned selection", async () => {
+    window.localStorage.setItem(planKey(B), JSON.stringify([
+      { id: "s1", text: "Provjeriti izvore", done: false, day: "2026-12-17" },
+    ]));
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const today = host.querySelector<HTMLButtonElement>('button[aria-current="date"]')!;
+    const tomorrow = host.querySelector<HTMLButtonElement>('button[aria-label*="17. prosinca"]')!;
+    act(() => today.focus());
+    const key = (key: string) => act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    key("ArrowRight");
+    expect(document.activeElement).toBe(tomorrow);
+    expect(tomorrow.getAttribute("aria-label")).toContain("Rokovi: 1. Koraci plana: 1.");
+    expect(tomorrow.querySelector("[aria-hidden]")?.textContent).toBe("2");
+    expect(host.querySelector("ol")?.textContent).toContain("Provjeriti izvore");
+    key("Escape");
+    expect(host.querySelector("ol")?.textContent).not.toContain("Provjeriti izvore");
+    await click(tomorrow);
+    act(() => tomorrow.blur());
+    expect([...host.querySelectorAll("ol a")].map(a => a.getAttribute("href")?.split("/").pop())).toEqual([A, B]);
+    await click(host.querySelector('ol input[type="checkbox"]'));
+    expect(loadSteps(B)[0]?.done).toBe(true);
+  });
+
+  it("restores only a chosen date, not the last preview, on returning to this visit", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const visits = new Map<string, Map<string, unknown>>();
+    const show = () => {
+      root = createRoot(host);
+      act(() => root?.render(h(ReturnContext.Provider, { value: visits },
+        h(WeekDesk, { rows, now: NOW, base: "/aplikacija" }))));
+    };
+    show();
+    await click(button(host, "Kalendar"));
+    await click(button(host, "Sljedeći mjesec"));
+    await click(host.querySelector('button[aria-label*="13. siječnja"]'));
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label*="14. siječnja"]')?.focus());
+    act(() => root?.unmount());
+    show();
+    expect(host.querySelector('button[aria-label*="13. siječnja"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector("ol")?.textContent).toContain("13. 1.");
+  });
+
+  it("keeps the selected deadline when switching from month to week and crosses the year boundary", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    await click(host.querySelector('button[aria-label*="23. prosinca"]'));
+    expect(host.querySelector("ol")?.textContent).toContain("Druga zadaća");
+    await click(button(host, "Sljedeći mjesec"));
+    expect(host.querySelector('button[aria-label*="1. siječnja 2027."]')).not.toBeNull();
+    await click(button(host, "Prethodni mjesec"));
+    await click(host.querySelector('button[aria-label*="23. prosinca"]'));
+    await click(button(host, "Tjedan"));
+    expect(day(host, "Srijeda").textContent).toContain("Druga zadaća");
+  });
+
   it("shows seven days with the deadline on its own day and today marked in words", async () => {
     const host = await mount();
     expect(host.textContent).toContain("Tjedan 14. do 20. prosinca 2026.");
