@@ -396,7 +396,8 @@ function MentorCard({ id, card, data, drafts, title }: {
   return <article className={styles.card} {...data.cardEvents}>
     {card && <RecordText card={card} currentTitle={title} />}
     {draft ? <>
-      <TextArea autoFocus label="Komentar mentora" maxLength={1800} busy={data.busy}
+      {/* Only an explicit edit should take focus. Restored sibling drafts must not. */}
+      <TextArea autoFocus={!drafts.has(id)} label="Komentar mentora" maxLength={1800} busy={data.busy}
         onFocus={event => { data.focused.current = event.currentTarget; }}
         onBlur={() => { data.focused.current = null; }}
         data-local-draft={id}

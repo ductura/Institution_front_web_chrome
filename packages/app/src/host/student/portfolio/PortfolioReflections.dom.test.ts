@@ -59,8 +59,7 @@ const click = async (label: string) => {
   expect(button, label).toBeTruthy();
   await act(async () => { button!.click(); });
 };
-const fill = async (text: string) => {
-  const field = host.querySelector("textarea")!;
+const fill = async (text: string, field = host.querySelector("textarea")!) => {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
     field.dispatchEvent(new Event("input", { bubbles: true }));
@@ -547,6 +546,26 @@ describe("portfolio exchange", () => {
       await click("Osvježi");
       expect(host.querySelector("textarea")).toBeNull();
       expect(host.textContent).toContain("Ostavi komentar");
+    });
+
+    it("keeps typing in the focused comment when another edited draft returns", async () => {
+      rows = [example, { ...example, id: "ref2", text: "Drugi osvrt." }];
+      await act(async () => root.render(h(TeacherPortfolio, { ...props, current: () => current, title: "Rad", onClose: vi.fn() })));
+      await click("Ostavi komentar");
+      await fill("Prvi nacrt");
+      await click("Ostavi komentar");
+      const first = host.querySelector("textarea")!;
+      const second = host.querySelectorAll("textarea")[1]!;
+      expect(document.activeElement).toBe(second);
+      await fill("Drugi nacrt", second);
+      first.focus();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(second.isConnected).toBe(false);
+      await act(async () => { first.dispatchEvent(new KeyboardEvent("keydown", { key: "!", bubbles: true })); });
+      expect(document.activeElement).toBe(first);
+      await fill("Prvi nacrt!", document.activeElement as HTMLTextAreaElement);
+      expect(first.value).toBe("Prvi nacrt!");
+      expect(host.querySelectorAll("textarea")[1]?.value).toBe("Drugi nacrt");
     });
 
     it("keeps the first keystroke during a slow resume but requires the latest feedback revision", async () => {
