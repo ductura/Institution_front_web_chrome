@@ -95,6 +95,41 @@ it("keeps the assessment and later reflection private until an explicit, anchore
   expect(JSON.stringify(p.data)).not.toContain("Osvrt studenta.");
 });
 
+it("keeps live reply edits with the mounted conversation, clearing only a confirmed preview", () => {
+  const p = review("method");
+  p.fill("mq", "p1");
+  for (const suffix of ["-first", "-to"]) {
+    p.fill("mm" + suffix, "p2");
+    p.fill("mr" + suffix, "p3");
+  }
+  p.click("parts-save");
+  p.fill("level", "ready");
+  p.fill("review", "Odabir.");
+  p.click("method-save");
+  p.click("method-share");
+  p.confirm();
+  const reply = () => p.root.querySelector<HTMLTextAreaElement>("#mn-method-reply")!.value;
+  p.fill("method-reply", "Prvi razgovor");
+  p.feed.topics.push({ ...p.topic, number: 3, replies: [] });
+  p.update();
+  expect(reply()).toBe("");
+  p.fill("method-reply", "Drugi razgovor");
+  p.feed.topics.pop();
+  p.update();
+  expect(reply()).toBe("Prvi razgovor");
+  p.click("method-reply");
+  p.fill("method-reply", "Dopuna");
+  p.topic.replies.push({ role: "teacher", body: "Prvi razgovor" });
+  p.update();
+  expect(reply()).toBe("Dopuna");
+  p.click("method-reply");
+  p.topic.replies.push({ role: "teacher", body: "Dopuna" });
+  p.update();
+  expect(reply()).toBe("");
+  expect(p.reply).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(p.data)).not.toContain("Drugi razgovor");
+});
+
 it("invites without disclosing the teacher's text, previews each answer separately and honours deletion", () => {
   const p = review("understanding");
   p.fill("meaning", "Moje privatno mišljenje.");

@@ -104,7 +104,7 @@ function matchRound(feed,kind,block,text,prefix){
   return feed?.topics.findLast(t=>t.kind===kind&&t.block===block&&t.body.startsWith(prefix)
     &&t.quote&&text.normalize('NFC').startsWith(t.quote.normalize('NFC'),t.start));
 }
-function observeDiscussion(c,kind,block){
+function observeDiscussion(c,kind,block,replyKey){
   if(!conversation(c)||!block)return;
   const snapshot=()=>{
     const feed=conversation(c);
@@ -116,6 +116,9 @@ function observeDiscussion(c,kind,block){
     const drafts=['after','method-reply','next'].flatMap(key=>{
       const el=c.root.querySelector('#mn-'+key);
       if(!el)return [];
+      // Capture the field before refresh, even if its value changed without an input
+      // event. The feed may already point at another topic than the mounted form.
+      if(key==='method-reply'&&replyKey)(ui(c).draft[replyKey]??={})[key]=el.value;
       return [{key,value:el.value,start:el.selectionStart,end:el.selectionEnd,focused:document.activeElement===el}];
     });
     c.refresh();
@@ -123,7 +126,7 @@ function observeDiscussion(c,kind,block){
       const el=c.root.querySelector('#mn-'+draft.key);
       if(!el)continue;
       // The new topic may have its own draft or a confirmed reply.
-      if(draft.key==='method-reply'&&el.value!==draft.value)continue;
+      if(draft.key==='method-reply'&&(replyKey!=='reply:'+methodDiscussion(c).topic?.number||el.value!==draft.value))continue;
       el.value=draft.value;
       if(draft.focused){el.focus({preventScroll:true});el.setSelectionRange(draft.start,draft.end)}
     }
@@ -229,8 +232,9 @@ screen('method',method,(c,cmd)=>{
     if(cmd==='method-reply'&&topic){
       const body=read(c,'method-reply');
       if(!body)return c.toast('Upiši odgovor studentu.');
-      const draft=u.draft['reply:'+topic.number];
-      if(draft)draft.preview={body:body.normalize('NFC'),offset:topic.replies.length};
+      const draft=u.draft['reply:'+topic.number]??={};
+      draft['method-reply']=c.root.querySelector('#mn-method-reply').value;
+      draft.preview={body:body.normalize('NFC'),offset:topic.replies.length};
       return window.D30.host.reply(topic,body);
     }
     return;
@@ -254,7 +258,7 @@ screen('method',method,(c,cmd)=>{
     }
     keepDraft(c,key,['method-reply']);
   }
-  return observeDiscussion(c,'method',block);
+  return observeDiscussion(c,'method',block,topic&&'reply:'+topic.number);
 });
 
 

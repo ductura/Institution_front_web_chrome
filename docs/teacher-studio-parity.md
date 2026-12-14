@@ -55,7 +55,7 @@ Poruke poslane kroz obrazac komentara pripadaju raspravi uz rad. Snimke, osvrti 
 | 20 | Nastavnik odabire što treba pripremiti za pregled. Student može odgovoriti osvrtom. Nastavnik u razgovoru potvrđuje spremnost ili traži dodatnu vježbu. |
 | 21, 22 | Pitanje za probu obrane i promijenjena pretpostavka imaju zasebne pozive i odgovore. Student može pokrenuti, zaustaviti i vratiti brojač od 90 sekundi. Istek vremena ne šalje odgovor. |
 | 24 | Nastavnik može usporediti hipotezu s nalazom, otvoriti odlomak, prikazati hipotezu na karti i pripremiti pitanje za obranu. Povratak s karte zadržava nacrt i odabrani nalaz. |
-| 58 | **Uredi kao student** vodi u odvojeni ogledni rad. Za privatno izlaganje upotrijebi **Nastavnik → Sastavi slajd**, a zatim **Dodaj slajd** u samom alatu. Pitanje o slajdu vodi na izvorni tekst. Privatne bilješke ostaju izvan prikaza prezentacije. |
+| 58 | **Uredi kao student** vodi u odvojeni ogledni rad. Za privatno izlaganje upotrijebi **Nastavnik → Sastavi slajd**, a zatim **Dodaj slajd** u samom alatu. Pitanje o slajdu vodi na izvorni tekst. Kad završiš izlaganje, vraćaš se na odabrani slajd bez privatnih bilješki i uređivanja. Za nastavak pripreme odaberi **Nastavnik → Uređivanje i bilješke**. Za povratak na pregled odaberi **Nastavnik → Pregled bez bilješki**. |
 | 60 | Pri promjeni filtra putovnica zadržava nepotvrđeni tekst, etapu i odlomak samo u otvorenom pregledu. Nepotvrđeni tekst ne ulazi u izvoz. |
 | 25 | U privatnoj vježbi jedan nastavnik može isprobati obje uloge. Nepotvrđeni prijedlozi ostaju u otvorenom pregledu, odvojeno po ulozi i razgovoru. Za stvarni dogovor bira drugog nastavnika s pristupom radu. Nakon dvije preporuke druga strana vraća prijedlog ili potvrđuje dogovor. Nastavnik zasebno šalje samo završnu uputu putem komentara. Oba mentora i nakon ponovnog otvaranja vide vraćene prijedloge, autora svakog prijedloga i napomene za doradu. Razgovor podržava do 50 vraćanja. Starija sučelja poslužitelja ne mogu obnoviti ranije odbačene prijedloge. |
 | 26 | Svaki par čuva zaseban neposlani nacrt upute u otvorenom pregledu. U izborniku **Nastavnik** odaberi **Upravljaj recenzijama zadatka**. Za novi krug nastavnik može uključiti prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
@@ -96,12 +96,12 @@ U Chromiumu na izmišljenoj predaji V3 izmjereno je 318 koraka. Zasebna snimka a
 | Rezultat nakon radnje | 1440 × 900 | 400 × 900 |
 | --- | ---: | ---: |
 | Usporedivi parovi | 141 | 141 |
-| Jednaki odmah | 93 | 103 |
-| Jednaki nakon nestanka poruka | 101 | 111 |
-| Razlika ostaje | 40 | 30 |
+| Jednaki odmah | 94 | 104 |
+| Jednaki nakon nestanka poruka | 102 | 112 |
+| Razlika ostaje | 39 | 29 |
 | Bez para | 18 | 18 |
 
-Polje `preparation` označava različitu pripremu na dvije strane. U alatu 28 provjera se u ZIP-u pokreće bez privatnog priloga (`audit-without-attachment`). U alatu 58 student u ZIP-u priprema isti slajd iz istog odlomka, a potom se za izlaganje i izlazak vraća uloga nastavnika (`student-created-slide`). Od šest dodatnih parova podudaraju se dva prikaza izlaganja. Na istih 276 parova iz prethodne usporedbe broj jednakih prikaza nakon nestanka poruka porastao je s 208 na 210. Preostale razlike uključuju i prikaz priloga te povratak nakon izlaganja.
+Polje `preparation` označava različitu pripremu na dvije strane. U alatu 28 provjera se u ZIP-u pokreće bez privatnog priloga (`audit-without-attachment`). U alatu 58 student u ZIP-u priprema isti slajd iz istog odlomka, a potom se za izlaganje i izlazak vraća uloga nastavnika (`student-created-slide`). Od šest dodatnih parova podudaraju se četiri prikaza pri ulasku u izlaganje i izlasku iz njega. Na istih 276 parova iz prethodne usporedbe broj jednakih prikaza nakon nestanka poruka porastao je s 208 na 210. U alatu 28 aplikacija i dalje pokazuje neslaganje vrijednosti 38 i 39 u privatno povezanim podacima. U ZIP-u bez priloga nema tog upozorenja.
 
 Dodatni testovi provjeravaju povratak na izvorni odabir nakon pregleda prenesene kopije (7), upozorenje o potpisu u slijepom pregledu (13), prijenos samo prijepisa u komentar (16), zasebne nacrte odgovora (37, 41), povratak iz izvora izračuna i filtriranje grafikona (47, 48) te odvojena pitanja za slajd i obranu (55–58).
 

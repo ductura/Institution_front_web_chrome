@@ -263,7 +263,10 @@ function teacherTool(tool,c){
   portfolio:['cc-portfolio-open','ArrowUpRight','Otvori podijeljene osvrte'],
   coMentor:['cc-pair-open','Users','Dogovor s drugim nastavnikom'],
   voice:['sharedVoice','Headphones','Podijeljene snimke'],
-  slides:!c.data.slides?.items?.length&&!c.ui.committee?.editSlide?['cm-add','PenLine','Sastavi slajd']:null,
+  slides:c.ui.committee?.editSlide||c.ui.committee?.present?null:
+    !c.data.slides?.items?.length?['cm-add','PenLine','Sastavi slajd']:
+    c.ui.committee?.slideReview?['cm-slide-mode','PenLine','Uređivanje i bilješke']:
+    ['cm-slide-mode','Play','Pregled bez bilješki'],
   charts:['sc-evidence','Table2','Podaci i dokazi'],
   calculations:['sc-evidence','Table2','Podaci i dokazi']
  }[tool];

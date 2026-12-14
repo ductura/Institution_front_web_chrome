@@ -435,6 +435,8 @@ register('live',{
 // The sample continues to have a separate student author and teacher reader.
 const mentorDeck=c=>c.privateReview&&c.teacher&&!c.imported;
 const canCompose=c=>!c.teacher||mentorDeck(c);
+// Returning from a projected slide must not bring private notes back on screen.
+const composerVisible=c=>canCompose(c)&&!(mentorDeck(c)&&ui(c).slideReview);
 const themes={paper:'Papir',night:'Tinta',berry:'Bordo'};
 function deck(c){
   if(!c.data.slides){
@@ -448,7 +450,7 @@ function deck(c){
 function current(c){return selected(deck(c).items,ui(c).slide)}
 function beginSlide(c,entry){
   const u=ui(c),b=entry?get(c,entry.span.pid):get(c,c.args?.block||c.selected);
-  u.present=false;u.remove='';u.editSlide={
+  u.present=false;u.slideReview=false;u.remove='';u.editSlide={
     id:entry?.id||'',caption:entry?.title??'',notes:deck(c).notes[entry?.id]||'',
     theme:entry?.theme||'paper',orig:entry?.span
   };
@@ -488,7 +490,7 @@ function listing(c,list,item){
     (list.length?`<div class="cm-list">${list.map((x,i)=>`<button type="button" class="cm-entry" data-do="cm-slide" data-cmid="${h(x.id)}" aria-pressed="${item===x&&!ui(c).editSlide}">
       <span class="cm-mini cm-theme-${Object.hasOwn(themes,x.theme)?x.theme:'paper'}">${two(i+1)}<i></i></span>
       <span><b>${h(cut(x.title,70))}</b><small>${h(cut(excerpt(x.span),64))}</small></span>${icon('ChevronRight',15)}</button>`).join('')}</div>`:small('Slajdovi će se pojaviti kad odabereš prvi ulomak.'))+
-    (canCompose(c)&&(!mentorDeck(c)||list.length)?row(act('add','Dodaj slajd','Plus')):'')+
+    (composerVisible(c)&&(!mentorDeck(c)||list.length)?row(act('add','Dodaj slajd','Plus')):'')+
     (deck(c).example?small('Ogledni slajdovi koriste odlomke iz ovog rada.'):''))
 }
 function slideForm(c,d){
@@ -516,13 +518,13 @@ function slideView(c){
     c.teacher?row(primary('role','Uredi kao student','PenLine')):row(primary('add','Sastavi slajd','Plus'))),rail);
   const own=deck(c).notes[item.id];
   const questionBtns=c.teacher?(running(c)?row(act('open-live','Nastavi obranu','GraduationCap')):row(act('question','Pitanje o ovom slajdu','GraduationCap'))):'';
-  const editBtns=canCompose(c)?row(act('edit','Uredi','PenLine')+
+  const editBtns=composerVisible(c)?row(act('edit','Uredi','PenLine')+
     act('up','Pomakni ranije','ArrowUp','','quiet',index===0)+
     act('down','Pomakni kasnije','ArrowDown','','quiet',index===n-1)+go('remove','Ukloni','Trash2')):'';
   const actions=card(questionBtns+editBtns+
-    (canCompose(c)&&u.remove===item.id?bar(small('Ukloniti ovaj slajd i njegove bilješke?'),row(act('confirm','Ukloni slajd','Trash2',item.id,'danger')+go('keep','Zadrži'))):'')+
+    (composerVisible(c)&&u.remove===item.id?bar(small('Ukloniti ovaj slajd i njegove bilješke?'),row(act('confirm','Ukloni slajd','Trash2',item.id,'danger')+go('keep','Zadrži'))):'')+
     proof(c,item.span,false)+
-    (canCompose(c)?details('Privatne bilješke',own?txt(own):small('Bilješke dodaj pri uređivanju slajda. U prezentaciji ih nema.')):''));
+    (composerVisible(c)?details('Privatne bilješke',own?txt(own):small('Bilješke dodaj pri uređivanju slajda. U prezentaciji ih nema.')):''));
   return split(bar(kicker('Pregled · '+number(list,item)),primary('present','Pokreni izlaganje','Play'))+
     sheet(item,index,n)+bar(stageControls(c,index,n),tag(item.version))+actions,rail)
 }
@@ -532,7 +534,19 @@ function slideAction(c,cmd,elClicked){
   const s=deck(c),list=s.items,item=current(c),index=list.indexOf(item);
   if(op==='slide')return jumpToSlide(c,selected(list,id));
   if(op==='present'&&item){u.present=true;u.remove='';return c.refresh()}
-  if(op==='leave'){u.present=false;return c.refresh()}
+  if(op==='leave'){
+    u.present=false;
+    if(mentorDeck(c))u.slideReview=true;
+    c.refresh();
+    if(mentorDeck(c))c.root.querySelector('[data-do="cm-present"]')?.focus({preventScroll:true});
+    return
+  }
+  if(op==='slide-mode'&&mentorDeck(c)&&item&&!u.present&&!u.editSlide){
+    u.slideReview=!u.slideReview;u.remove='';
+    c.refresh();
+    c.root.querySelector(u.slideReview?'[data-do="cm-present"]':'[data-do="cm-edit"]')?.focus();
+    return
+  }
   if(op==='next'||op==='prev')return jumpToSlide(c,list[index+(op==='next'?1:-1)]);
   if(op==='disclose'){
     const p=el(c,'place');if(!p)return;
@@ -544,7 +558,7 @@ function slideAction(c,cmd,elClicked){
     c.pick(item.span.pid);
     return c.go('live',{block:item.span.pid,span:item.span,slide:item.id})
   }
-  if(!canCompose(c)||u.present)return;
+  if(!composerVisible(c)||u.present)return;
   switch(op){
     case 'add':case 'edit':
       beginSlide(c,op==='edit'?item:null);

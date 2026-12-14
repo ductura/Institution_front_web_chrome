@@ -582,8 +582,11 @@ try {
         await expect(teacherMenu).toBeFocused();
       }
     }
-    // Once the first slide exists the composer moves from the menu into the deck.
+    // The projected review remains free of personal notes until the teacher opts back in.
     await go(live,58,actions[57]);
+    await expect(live.locator(".d-content [data-do=cm-add]")).toHaveCount(0);
+    await teacherMenu.click();
+    await live.getByRole("button",{name:"Uređivanje i bilješke"}).click();
     await expect(live.locator(".d-content [data-do=cm-add]")).toHaveText("Dodaj slajd");
     await expect(live.locator("#d-teacher [data-do=cm-add]")).toHaveCount(0);
     console.log("Verified teacher menu entries, slide composer and return focus");
