@@ -2,6 +2,12 @@
 
 Vlasnik je 14. prosinca 2026. odobrio spajanje pripremljene reprodukcije i dovršavanje preostalog puta spremanja. Ovaj nastavak povezuje stvarne postupke u editoru s oznakama koje zajednički reproduktor već provjerava i prikazuje. Tri palete i kontrole reprodukcije ostaju zajedničke studentu i nastavniku.
 
+## Stanje serverske ovisnosti
+
+[Serverski PR #1677](https://github.com/ductura/Institution_server/pull/1677) spojen je 14. prosinca 2026. kao `38a8af352d326dee5c6f17d45ec4de049cf6e64e`; njegov [main CI](https://github.com/ductura/Institution_server/actions/runs/49390383362) prolazi. `e2e/sistem/pins.json` upućuje na taj stvarni spojeni commit. Stablo je jednako neovisno pregledanom i testiranom `fe25fc45…`; serverski neovisni review i QA ne zamjenjuju zasebne frontend provjere.
+
+Za aktivnu objavu trebaju sve tri nove migracije: `20261223880000` za točnu potpisanu reviziju vraćanja, `20261223890000` za podržane segmente prijedloga i `20261223900000` za javnu oznaku tek nakon potpisa upravo povezane revizije. Spajanje koda i promjena testnog pina sami ne primjenjuju migracije niti objavljuju staging.
+
 ## Jedna primjena, jedna potvrđena revizija
 
 `LocalDocument` pruža `IsolatedEdit`. Postupak prvo zatvara i potvrđuje prethodno pisanje, a tijekom odluke blokira druge promjene dokumenta. Odabrana promjena prolazi kroz postojeći ProseMirror, recorder, lokalni journal, slanje i provjeru potpisane potvrde. Granice se uzimaju iz tog puta, ne iz popisa verzija ili posljednjeg prikaza statusa.
@@ -19,6 +25,8 @@ Prije zahtjeva prihvaćanja moraju biti potvrđeni i evidencijski zapis i potpun
 Novi tekst nasljeđuje oblikovanje prvog zamijenjenog znaka, uključujući pripadajuće stilske atribute. Ne nasljeđuje oznaku da je izvorni tekst bio zalijepljen ili uvezen. Neizmijenjeni tekst, njegove oznake, izvori, inline elementi i naslovnica ostaju netaknuti.
 
 Stvarni serverski test otkrio je da su dokument i segment različito verzionirani: dokument v4 s običnom promjenom legitimno šalje segment v2. Serverski priključak i SQL sada prihvaćaju postojeće podržane vrste segmenta uz odgovarajuću potvrdu te iste provjere vlasnika, revizije i točnih hashova prije i poslije. Rezervirani izvor `applied-suggestion` ostaje zabranjen. Segment pomiješan s vlastitim izmjenama ostaje obična valjana revizija i ne dobiva oznaku prijedloga.
+
+Privatna poveznica prijedloga može nastati dok potvrda čeka potpis. Polja `revision` i `bound_at` ne znače javnu objavu. I čitač podrijetla i reprodukcija prikazuju oznaku tek nakon valjanog potpisa baš te revizije, s istim identitetom i kanonskim hashovima. Kasnija potpisana revizija s jednakim završnim hashom ne otključava nepotpisani cilj; odgođeni potpis izvornog cilja nakon napredovanja rada može objaviti njegovu izvornu oznaku.
 
 ## Vraćanje ranije verzije
 
@@ -38,11 +46,11 @@ Cijeli klijentski paket prolazi 23.374/23.374 testova u 98 datoteka, uključuju�
 
 Regresije koriste izmišljene dokumente i ključeve. Obuhvaćaju stvarni editor i potpisane potvrde, čekanje točnog segmenta uz kasnije pisanje, pogrešnu potvrdu, promjenu prijave, kanonsko vraćanje i poništavanje te potpuno jednaku verziju. Serverski testovi obuhvaćaju stvarni HTTP i PostgreSQL: nastavnikov obični prijedlog i prijedlog uz komentar, studentsko prihvaćanje, stvaran segment dopuštenog formata, miješanu reviziju bez oznake i točnu reviziju s istom oznakom za obje uloge.
 
-Serverske migracije dodaju točno vezivanje vraćanja i podršku postojećim formatima segmenta pri vezivanju prijedloga. Lokalni test baze nije primjena migracija na produkciju. Web koji šalje točan broj vraćanja treba poslužitelj API-ja 1.356.0 s tim migracijama; stari poslužitelj zahtjev odbija, bez lažne potvrde oznake. Redoviti CI i provjera nakon spajanja ostaju obvezni.
+Serverske migracije dodaju točno vezivanje vraćanja, podršku postojećim formatima segmenta pri vezivanju prijedloga i uvjet potpisa za javne oznake. Lokalni test baze nije primjena migracija na produkciju. Web koji šalje točan broj vraćanja treba poslužitelj API-ja 1.356.0 sa svim trima migracijama; stari poslužitelj zahtjev odbija, bez lažne potvrde oznake. Redoviti CI i provjera nakon spajanja ostaju obvezni.
 
 Lokalne provjere obuhvaćaju 88 testova zajedničke izolacije, sesije i jezgre prijedloga te 172 aplikacijske regresije komentara, vraćanja, povijesti i spremnosti editora. Recorder prolazi 170 testova, uključujući granice pri smanjivanju velikog segmenta, pogrešku unutar niza događaja i kasnije pisanje tijekom izgradnje. Novi journal ima 30 ciljanih regresija trajne namjere, uz postojeće testove odjave, oporavka i nadogradnje. Brojevi različitih skupova mogu se preklapati; nisu zbroj jedinstvenih testova.
 
-Serverske provjere uključuju pet testova na stvarnom PostgreSQL-u i 10.469 pgTAP tvrdnji za vraćanje, ovlasti, vezivanje prijedloga i reprodukciju, uz HTTP, domenske i ugovorne regresije. Oba SQL dodatka prolaze repozitorijski Squawk, migration ledger ostaje usklađen, a ugovor 1.356.0 prolazi provjeru kompatibilnosti prema prethodnom mainu. Verzije sheme dokumenta i dokaznog segmenta namjerno se ne izjednačavaju radi prolaska testa.
+Završni serverski [neovisni review](https://github.com/ductura/Institution_server/pull/1677#issuecomment-7713521432) i [zasebni QA](https://github.com/ductura/Institution_server/pull/1677#issuecomment-7713524021) oba su izvršila svih 10.574 pgTAP tvrdnji u pet datoteka. QA je dodatno izvršio sedam stvarnih PostgreSQL integracijskih testova, 124 jedinična i 125 HTTP testova. Tri SQL dodatka prolaze repozitorijski Squawk, migration ledger ima 448 glavnih migracija, a ugovor 1.356.0 prolazi provjeru kompatibilnosti. Regresije odgođenog potpisa obuhvaćaju oba javna čitača i obje uloge. Verzije sheme dokumenta i dokaznog segmenta namjerno se ne izjednačavaju radi prolaska testa.
 
 ### Završna lokalna provjera nastavka
 
@@ -52,4 +60,6 @@ Nad tom izgradnjom 14. prosinca 2026. od 15:24 do 15:26 po Zagrebu ponovno su iz
 
 Novi `e2e/sistem/reprodukcija-prijedlog-vracanje.sistem.ts` koristi postojeću prijavu kroz Preloader, zaseban sintetički zadatak, nastavnikov komentar s prijedlogom, studentsko prihvaćanje na kartici komentara i vraćanje kroz povijest. Provjerava točne potpisane segmente i kanonske dokumente, zasebno kasnije pisanje te identične oznake i odabrane prikaze reprodukcije za obje uloge. Završna neovisna provjera ispravila je obavezno protokolno zaglavlje live čitanja i usporedbu prikazanog teksta uz vidljivo prekrižene uklonjene dijelove.
 
-Taj novi sistemski tok prolazi strogu ciljanu TypeScript provjeru i Playwright ga prikuplja kao jedan test, ali **još nije izvršen na cijelom stogu**. Njegov stvarni prolaz čeka standardni sistemski CI s pinom na spojeni serverski commit. Pin se ne mijenja prema neobjavljenoj grani. Lokalni commit pripreme nije tvrdnja o prolazu te provjere ni o produkcijskoj primjeni migracija.
+Novi sistemski tok izvršen je u [uparenom runu 49374154438](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49374154438): frontend `92633347…`, server `c1a57371…` i Preloader `0a8fd676…`. Prošla su sva 32 sistemska testa i 1.281 kanonski klijentski test, uz nepromijenjene pragove brzine. Taj rezultat potvrđuje tu točnu kombinaciju i dovršeno potpisivanje; nije zamjena za završni redovni CI pina `38a8af35…` ili regresije odgođenog potpisa.
+
+Završna lokalna dopuna pina prolazi 3.690 ciljanih testova (1.281 kanonski serverski odgovor, 2.369 čitača ugovora, 24 vraćanja i 16 time-machine) te obje klijentske TypeScript konfiguracije. Generiranje iz pregledanog serverskog stabla, identičnog stvarnom mergeu, nije promijenilo nijedan od triju generiranih ugovora. Aktualni redovni CI i neovisni frontend review/QA prate se na [PR-u #2199](https://github.com/ductura/Institution_front_web_chrome/pull/2199). Nijedan ovdje navedeni test ne tvrdi da su migracije primijenjene u aktivnoj bazi ili da je novi staging objavljen.
