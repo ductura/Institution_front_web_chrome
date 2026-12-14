@@ -295,6 +295,22 @@ describe("Poveži dokument iz Worda", () => {
       expect(stateText()).toContain("programa Word");
     });
 
+    it("offers a manual retry if a read hangs across expiry and ignores its late response", async () => {
+      const { calls, finish, update } = await slowReturn();
+      const count = calls.length;
+      await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
+      await advance(30_000);
+      expect(host.textContent).toContain(t.unavailable);
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+      update(PAIRED);
+      await click(t.retry);
+      expect(stateText()).toContain("programa Word");
+      await finish();
+      expect(stateText()).toContain("programa Word");
+      expect(code()).toBeNull();
+    });
+
     it("retires the code at expiry even if the last read still reports pending", async () => {
       const { calls } = await issue();
       await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
