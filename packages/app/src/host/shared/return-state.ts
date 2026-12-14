@@ -15,7 +15,7 @@ export function useVisits(session: object | null) {
 let serial = 0;
 function entry(mark = false): string | undefined {
   if (typeof window === "undefined") return;
-  const nav = (window as Window & { navigation?: { currentEntry?: { key: string } } }).navigation;
+  const nav = "navigation" in window ? window.navigation as { currentEntry?: { key: string } } | undefined : undefined;
   const key = nav?.currentEntry?.key;
   if (key) return key;
   // Older browsers: preserve the router's own state when marking an entry.

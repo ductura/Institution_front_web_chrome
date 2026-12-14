@@ -107,7 +107,7 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
   }, [role, reads, status.kind]);
   usePaletteShortcut(useCallback(() => show(!open), [show, open]));
 
-  // Delay rosters until there is a real query. Do not fetch them on every keystroke.
+  // Delay rosters until there is a real query. Read them only once per search.
   const includePeople = open && query.trim().length >= 2;
   const peopleReady = people.kind === "ready";
   useEffect(() => {
