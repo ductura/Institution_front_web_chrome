@@ -21,7 +21,7 @@ export const WATCH_MS = 5_000;
 /** While a document is linked, the records are read again this often, so new snapshots show without a reload. */
 export const PAIRED_WATCH_MS = 30_000;
 
-type Shown = { readonly code: string; readonly until: string; readonly linkId: string };
+type Shown = { readonly deadline: number; readonly code: string; readonly until: string; readonly linkId: string };
 type Opened = { readonly recordId: string; readonly receivedAt: string; readonly read: Read<RecordText> | null };
 
 /**
@@ -83,11 +83,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
 
     // Activity happens in Word, so web inactivity is not a reason to stop
     // waiting. Only a visible tab may poll, bounded by the code's lifetime.
-    const expiry = Date.parse(shown.until);
+    const expiry = shown.deadline;
     let timer: number | undefined;
     const schedule = () => {
       if (document.hidden) return;
-      const left = expiry - Date.now();
+      const left = expiry - performance.now();
       if (!(left > 0)) {
         expiryRetries.current = 2;
         if (currentRead.current === "reading") currentRead.current = "crossedExpiry";
@@ -148,7 +148,10 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     if (outcome.kind === "ok") {
       generation.current++;
       currentRead.current = "idle";
-      setShown({ code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
+      // Both timestamps use the server clock. A fast client clock must not
+      // stop watching while the issued code can still pair in Word.
+      const lifetime = Date.parse(outcome.link.codeExpiresAt) - Date.parse(outcome.link.createdAt);
+      setShown({ deadline: performance.now() + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
       if (stagingHost() && document.hidden) { setView(null); return; }
     } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
     reload();

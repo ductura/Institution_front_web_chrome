@@ -143,6 +143,18 @@ describe("Poveži dokument iz Worda", () => {
       return { calls, update: (next: unknown) => { link = next; } };
     }
 
+    it.each([-120_000, 120_000])("uses the server lifetime when the device clock is off by %i ms", async (skew) => {
+      vi.setSystemTime(Date.parse(LINK.createdAt) + skew);
+      const { update } = await issue();
+      const lifetime = Date.parse(LINK.codeExpiresAt) - Date.parse(LINK.createdAt);
+      await advance(lifetime - WATCH_MS);
+      expect(code()).not.toBeNull();
+      if (skew > 0) update(PAIRED);
+      await advance(WATCH_MS);
+      expect(code()).toBeNull();
+      if (skew > 0) expect(stateText()).toContain("programa Word");
+    });
+
     it("notices pairing in Word after five idle minutes, then lets record polling sleep", async () => {
       const { update, calls } = await issue();
       await advance(300_000);
