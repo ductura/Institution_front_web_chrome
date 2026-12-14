@@ -88,6 +88,7 @@ import { blockedLastSavedText } from "./blocked-notice";
 import { StoppedReport } from "./stopped-report/StoppedReport";
 import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
+import { scheduleOpeningPreview } from "./opening-preview";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 
 /** Quiet time after the last change before a candidate is proposed. */
@@ -783,7 +784,13 @@ export function LocalDocumentProvider({
         // A kept local version was applied before the publisher was installed.
         // Offer that validated document instead of the superseded opening state.
         const shown = kept ? sheetCandidate(editor, sheet)?.doc : result.document;
-        if (own && shown) own.offer(liveOf(shown));
+        if (own && shown) {
+          scheduleOpeningPreview(abort.signal, editsNow, () => {
+            if (publisherRef.current === own && !writingClosed(saver.snapshot()) && !own.halted()) {
+              own.offer(liveOf(shown));
+            }
+          });
+        }
         // The teacher view holds it from the start: what was offered waits.
         if (!heldRef.current) own?.start();
         locked = {
@@ -886,7 +893,7 @@ export function LocalDocumentProvider({
       window.removeEventListener("storage", recheck);
       window.removeEventListener("pageshow", recheck);
     };
-  }, [editor, scope, documentId, assignmentId, markTag, markAt, livePublish, sheet, reloadKey]);
+  }, [editor, scope, documentId, assignmentId, markTag, markAt, livePublish, sheet, reloadKey, editsNow]);
 
   // A change between writing and the teacher view (#882): the run's own
   // publisher stops at once, an answer in flight included, and starts again
