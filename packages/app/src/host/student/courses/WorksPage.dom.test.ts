@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { HostContext, type HostValue } from "../../context";
 import { MyWorksPage } from "./WorksPage";
+import { ReturnContext } from "../../shared/return-state";
+import { AppearanceProvider } from "../../settings/display/Appearance";
 import { readCourses, type CoursesRead } from "./read";
 
 vi.mock("next/navigation", () => ({
@@ -56,4 +58,42 @@ it("can retry unavailable states without losing the selection", async () => {
   await act(async () => Array.from(host.querySelectorAll("button")).find(b => b.textContent === "Pokušaj ponovno")!.click());
   expect(host.querySelector<HTMLInputElement>('[name=q]')?.value).toBe("Esej");
   expect(host.textContent).toContain("Nijedan rad");
+});
+
+vi.mock("../my-numbers/MyNumbers", () => ({ useMyNumbers: () => ({ view: null }), NumbersStatus: () => null }));
+vi.mock("../course-stages/CourseStages", () => ({ useCourseStages: () => ({ view: null }), StagesStatus: () => null }));
+
+it("restores the selected work on Back in Focus, even after reordering", async () => {
+  const host = document.createElement("main");
+  const value = { base: "/aplikacija", page: { path: "/student/moji-radovi" }, role: "student" } as unknown as HostValue;
+  const visits = new Map();
+  const previous = history.state;
+  const first = course.assignments[0]!;
+  const second = { ...first, id: "a2", title: "Seminar" };
+  const third = { ...first, id: "a3", title: "Projekt" };
+  const draw = async (assignments: typeof course.assignments) => {
+    vi.mocked(readCourses).mockResolvedValue({ kind: "ready", courses: [{ ...course, assignments }],
+      states: new Map(assignments.map(a => [a.id, "submitted" as const])) });
+    await act(async () => root.render(h(ReturnContext.Provider, { value: visits },
+      h(AppearanceProvider, { children: h(HostContext.Provider, { value },
+        h(MyWorksPage, { filter: { q: "", year: "2026/2027" } })) }))));
+  };
+  root = createRoot(host);
+  localStorage.setItem("ductura.appearance.v1", JSON.stringify({ look: "Focus" }));
+  try {
+    await draw([first, second, third]);
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Sljedeće"]')!.click());
+    expect(host.textContent).toContain("Seminar");
+    await act(async () => root.render(null));
+    await draw([first, third, second]);
+    expect(host.textContent).toContain("Seminar");
+    expect(host.textContent).toContain("3 od 3");
+    await act(async () => root.render(null));
+    await draw([first, third]);
+    expect(host.textContent).toContain("1 od 2");
+    expect(host.textContent).toContain("Esej");
+  } finally {
+    localStorage.removeItem("ductura.appearance.v1");
+    history.replaceState(previous, "");
+  }
 });

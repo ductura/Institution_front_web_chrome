@@ -161,3 +161,42 @@ it("clears a failed search without resetting filters or grouping and restores fo
     host.remove();
   }
 });
+
+it.each([false, true])("changes only visible groups and remembers each grouping separately (search %s)", async searching => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const draw = (items: string[]) => act(async () => root.render(h(Grouped<string>, {
+    items, label: "Po kolegiju", scope: "subset", by: id => id,
+    alternative: { label: "Po statusu", by: id => id },
+    initialQuery: searching ? "ana" : "", search: () => "Ana",
+    children: rows => h("p", null, rows.join("")),
+  })));
+  const switchMode = (mode: string) => act(async () => {
+    const select = host.querySelector("select")!;
+    select.value = mode;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const toggleAll = () => act(async () => host.querySelector<HTMLButtonElement>("select + button")!.click());
+  const open = () => Array.from(host.querySelectorAll("button[aria-expanded=true] strong"), e => e.textContent);
+  try {
+    await draw(["A", "B"]);
+    await act(async () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    await draw(["B"]);
+    await toggleAll();
+    await draw(["A", "B"]);
+    expect(open()).toEqual(searching ? [] : ["A", "B"]);
+    await draw(["B"]);
+    await toggleAll();
+    await draw(["A", "B"]);
+    expect(open()).toEqual(searching ? ["B"] : ["A"]);
+    await switchMode("secondary");
+    expect(open()).toEqual(searching ? ["A", "B"] : []);
+    await toggleAll();
+    await switchMode("flat");
+    await switchMode("primary");
+    expect(open()).toEqual(searching ? ["B"] : ["A"]);
+  } finally {
+    await act(async () => root.unmount());
+    localStorage.removeItem("ductura.group.subset");
+  }
+});

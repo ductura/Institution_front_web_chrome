@@ -114,3 +114,34 @@ it("restores the folded group and instructions only for the same visit", async (
   expect(host.querySelector("details")?.open).toBe(true);
   expect(toggle().getAttribute("aria-expanded")).toBe("false");
 });
+
+it("keeps a query with matches outside the current view and clears only a truly empty search", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root?.render(h(TasksDesk, {
+    rows: [row("zadatak"), { ...row("zadatak"), id: "other", title: "Izvještaj", dueAt: "2098-12-03T10:00:00Z" }],
+    now: Date.parse("2098-12-01T10:00:00Z"), base: "/aplikacija", order: "rok", onOrder: vi.fn(),
+  })));
+  const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
+  const search = (value: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const button = (text: string) => [...host.querySelectorAll("button")].find(b => b.textContent?.startsWith(text))!;
+  act(() => button("Idućih 7 dana").click());
+  search("esej");
+  expect(host.querySelector('p[role="status"]')?.textContent).toContain("izvan");
+  act(() => button("Prikaži rezultate (1)").click());
+  expect(field.value).toBe("esej");
+  expect(document.activeElement).toBe(button("Sve"));
+  expect(host.querySelector("details")?.textContent).toContain("Probni esej");
+  expect(host.textContent).not.toContain("Izvještaj");
+  act(() => button("Idućih 7 dana").click());
+  search("nepostojeći");
+  act(() => button("Izbriši upit").click());
+  expect(field.value).toBe("");
+  expect(document.activeElement).toBe(field);
+  expect(button("Idućih 7 dana").getAttribute("aria-pressed")).toBe("true");
+  expect(host.querySelector("details")?.textContent).toContain("Izvještaj");
+});
