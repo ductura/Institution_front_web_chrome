@@ -204,7 +204,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     // ED-PREDAJA: "Predaj rad" in the top bar (the prototype's header, nf2.js header()) opens the editor's
     // submission dialog. Checks and the declaration share the first screen. The link opens from the keyboard.
     // The dialog reads the server's revision when it opens, as step 4 ("slanje") does.
-    const submitLink = page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaj rad', exact: true });
+    const submitLink = page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaj rad: 1 stvar prije predaje', exact: true });
     await expect(submitLink).toHaveAttribute('href', submissionPath);
     await submitLink.focus();
     await expect(submitLink).toBeFocused();
