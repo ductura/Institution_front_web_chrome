@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -131,6 +131,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const [open, setOpen] = useState(false);
   // Opening the panel from the card's plan line puts the focus in the field for a new step.
   const [focusPlan, setFocusPlan] = useState(0);
+  const toggleId = useId();
   const panelId = `po-upute-${row.id}`;
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
@@ -147,7 +148,11 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             {leadState === null ? null : <><span className={styles.sep} aria-hidden="true" /><span>{leadState}</span></>}
           </span>
         ) : null}
-        <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
+        {row.kind === "obavijest" ? (
+          <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
+        ) : (
+          <label className={styles.title} id={lead ? "po-n" : undefined} htmlFor={toggleId}>{row.title}</label>
+        )}
         {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
         {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
         <span className={styles.when} id={whenId}>
@@ -185,7 +190,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
       <span className={styles.actions}>
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
         {row.kind === "obavijest" ? null : (
-          <button type="button" className={styles.more} aria-expanded={open} aria-controls={panelId}
+          <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={panelId}
             aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => setOpen((was) => !was)}>
             <span aria-hidden="true">{t.details}</span>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg>
