@@ -171,10 +171,36 @@ function openPair(tool){
 }
 
 function unmount(){if(typeof cleanup==='function')cleanup();cleanup=null}
+// An imported document has its own transient UI. It cannot consume or replace
+// unsent drafts from the teacher's current submission, even if block IDs match.
+let sourceView=null;
+function forgetPacket(){
+ mem.delete(storageKey);
+ snapshots.delete(storageKey);
+}
+function previewPacket(packet){
+ if(ui.$portable)forgetPacket();
+ else {
+  delete ui.packet;
+  sourceView={ui,selected,scopeKey};
+ }
+ ui={$portable:{...packet,key:'p.'+uid()},packet};
+ go('reader',{block:packet.selected});
+}
+function releasePacket(){
+ forgetPacket();
+ ui={};
+ if(sourceView?.scopeKey===D30.host.scope()){
+  ui=sourceView.ui;
+  selected=sourceView.selected;
+ }
+ sourceView=null;
+ go('home');
+}
 function close(){
  if(!shell||shell.hidden)return;
  unmount();shell.hidden=true;document.getElementById('app').inert=false;
- if(ui.$portable){mem.delete(storageKey);ui={}}notice.hidden=true;
+ if(ui.$portable){forgetPacket();ui={};sourceView=null}notice.hidden=true;
  D30.onExit?.();
  if(oldFocus?.isConnected)oldFocus.focus({preventScroll:true});else document.querySelector('.d30-entry')?.focus({preventScroll:true});
 }
@@ -210,7 +236,7 @@ function context(){
  const data=dataFor(k);data.events??=[];
  const canWrite=()=>!!model.canEdit&&!model.imported;
  const actions={record:(title,detail,block)=>noteDecision(data,model.teacher,title,detail,block),events:data.events,openPair,
- privateReview:inReview(), comment:inReview()&&!p?D30.host.comment:null,
+ privateReview:inReview(), previewPacket:inReview()?previewPacket:null, comment:inReview()&&!p?D30.host.comment:null,
  applyDraft:(...params)=>canWrite()&&D30.host.applyDraft(...params),
  insertAfter:(...params)=>canWrite()&&D30.host.insertAfter(...params),park:(...params)=>canWrite()&&D30.host.park(...params)};
 
@@ -254,6 +280,7 @@ function render(y=0,fresh=false){
  <div id="d-teacher" class="d-teacher d-card" hidden>
    <div class="d-note">Bilješke su privatne. Slanje komentara potvrđuješ zasebno.</div>
    <div class="d-note" data-save-label></div>
+   ${key==='pdf'?'<div class="d-note">PDF je dostupan do ponovnog učitavanja. Nakon toga uz spremljene oznake ponovno poveži izvornik s uređaja.</div>':''}
    ${teacherTool(key,ctx)}
    ${ctx.imported?'':key==='writing'&&ctx.blocks.length
     ?'<button type="button" data-do="wr-replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija odlomka</button>'
@@ -328,7 +355,7 @@ function boot(){
   if(sys==='replay'&&inReview()&&!ctx.imported)return D30.host.replay(ctx.selected);
   if(sys==='comment')return D30.host.comment(ctx.selected);
   if(sys==='native')return D30.host.nativeTools();
-  if(sys==='release'){mem.delete(storageKey);ui={};return go('home')}
+  if(sys==='release'&&ui.$portable)return releasePacket();
   if(dgo)return go(dgo,el.dataset.dblock?{block:el.dataset.dblock}:el.hasAttribute('data-on-selection')?{block:ctx.selected}:{});
   if(inReview()&&el.closest('#d-teacher')&&['ev-new-table','rg-node','rg-new-tag','rg-review-add'].includes(el.dataset.do)){
    teacherMenu(false);

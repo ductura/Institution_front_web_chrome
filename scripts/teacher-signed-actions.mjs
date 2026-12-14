@@ -407,12 +407,45 @@ try {
     const aliases={"d-send-start":"d-send-from","mn-mm-first":"mn-mm-from","mn-mr-first":"mn-mr-from"};
     const appOnly=new Set(["assessment-info","blind-notice","cc-portfolio-open"]);
     const menuOnly=new Set(["ev-new-table","rg-review-add"]);
+    // The sample teacher can present an existing slide, but only the sample
+    // student can create it. Replay the same synthetic inputs through the ZIP UI.
+    // The private creation steps remain unpaired, regardless of the presentation.
+    const prepareSlides=async source=>{
+      const role=zip.locator("[data-sys=role]");
+      await role.click();
+      await expect(role).toHaveText("Student");
+      for(const item of scenarios[58].slice(0,4)){
+        await act(zip,zip,item,actions);
+        if(item==="cm-add"){
+          assert(source);
+          await zip.locator("#cm-source").selectOption(source);
+        }
+      }
+      await role.click();
+      await expect(role).toHaveText("Nastavnik");
+      await expect(live.locator(".d-role")).toHaveText("Nastavnik");
+      const slide=await live.locator(".cm-slide").first().innerText();
+      assert(slide.includes("Uvod"));
+      await expect(zip.locator(".cm-slide").first()).toHaveText(slide,{useInnerText:true});
+      await Promise.all([live,zip].map(f=>f.locator(".d-toast").waitFor({state:"hidden",timeout:6000})));
+    };
     zip.setDefaultTimeout(1800);
     for(const action of actions){
       await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
-      let blocked=false;
+      let blocked=false,slideSource,preparation;
       for(const [index,step] of scenarios[action.n].entries()){
         const j=index+1,record={...action,j,step};
+        if(blocked&&action.n===28&&step==="ev-audit"&&await zip.locator("[data-do=ev-audit]").isVisible()){
+          // Audit is available without the private attachment on the ZIP side.
+          blocked=false;
+          preparation="audit-without-attachment";
+        }
+        if(blocked&&action.n===58&&step==="cm-present"){
+          await prepareSlides(slideSource);
+          blocked=false;
+          preparation="student-created-slide";
+        }
+        if(preparation)record.preparation=preparation;
         const runPrototype=async ()=>{
           if(blocked)return "previous";
           if(appOnly.has(step))return "app";
@@ -429,11 +462,19 @@ try {
           }
         };
         const [,skip]=await Promise.all([act(app,live,step,actions),runPrototype()]);
+        if(action.n===58&&step==="cm-add")slideSource=await live.locator("#cm-source").inputValue();
         if(skip){
           record.status=skip;
           record.app=await capture(app,live,action.n+"-"+j+"-app");
           if(skip==="different-flow")blocked=true;
         }else{
+          if(preparation){
+            for(const f of [live,zip]){
+              if(step==="ev-audit")await expect(f.locator("#d30-title")).toHaveText("Dosljednost rada");
+              if(step==="cm-present")await expect(f.locator("#cm-stage")).toContainText("Uvod");
+              if(step==="cm-leave")await expect(f.locator("#cm-stage")).toHaveCount(0);
+            }
+          }
           const pair=suffix=>Promise.all([
             capture(app,live,action.n+"-"+j+suffix+"-app"),
             capture(zip,zip,action.n+"-"+j+suffix+"-zip"),

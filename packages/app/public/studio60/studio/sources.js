@@ -37,6 +37,7 @@
   const getDoc = (ctx,id) => ctx.ui.srcPdf?.original || docs(ctx).find(f=>f.id===id);
   // Only the standalone mentor example has a local attachment shelf. Imported
   // copies, student drafts and the sandbox for signed-in work stay in memory.
+  const pdfNotice='PDF je dostupan do ponovnog učitavanja. Tada ponovno odaberi istu datoteku.';
   const example = ctx => ctx.demo && ctx.host==='mentor' && !ctx.imported && !window.D30.host?.nativeTools;
   function openOriginal(ctx,u){
     if(!example(ctx))return;
@@ -132,7 +133,9 @@
         }
         tempFiles.set(existing.id,file);
         if(pdf.digest)existing.digest=pdf.digest;
-        return ctx.refresh();
+        ctx.refresh();
+        if(ctx.privateReview)ctx.toast(pdfNotice);
+        return;
       }
       const id='pdf-'+ctx.uid();
       const f={id,name,pages:pdf.pages,temporary:true};
@@ -150,7 +153,11 @@
       const u=ctx.ui.srcPdf;
       chooseMark(u,null);
       u.file=id;u.removing=false;
-      ctx.refresh(f.temporary?'PDF je dostupan do zatvaranja stranice.':'PDF je spremljen u ovom pregledniku.');
+      if(ctx.privateReview&&f.temporary){
+        // File lifetime does not depend on the result of the metadata save.
+        ctx.refresh();
+        ctx.toast(pdfNotice);
+      }else ctx.refresh(f.temporary?'PDF je dostupan do zatvaranja stranice.':'PDF je spremljen u ovom pregledniku.');
     }catch(error){
       if(alive()){
         ctx.toast(error.message==='different'?'PDF se razlikuje od izvornika. Odaberi istu datoteku.':
@@ -209,7 +216,7 @@
         </div>
         ${missing&&!file.digest?`<label class="d-note"><input type="checkbox" id="src-same-file"> Potvrđujem da biram isti PDF. Za ovaj stariji prilog mogu se provjeriti samo naziv i broj stranica.</label>`:''}
         ${missing?`<label class="src-upload">${icon('FileUp',16)} Ponovno poveži PDF<input id="src-restore" type="file" ${file.digest?'':'disabled'} accept=".pdf,application/pdf" aria-label="Ponovno poveži PDF"></label>`:''}
-        <div class="src-status d-note">${missing?'Za spremljene oznake odaberi isti PDF s uređaja.':u.drawing?'Povuci okvir oko podatka ili dodirni redak.':sample?'Ogledni prilog sa simuliranim podacima.':file.temporary?'PDF je dostupan do ponovnog učitavanja.':'Datoteka ostaje u ovom pregledniku.'}</div>`:
+        <div class="src-status d-note">${missing?'Za spremljene oznake odaberi isti PDF s uređaja.':u.drawing?'Povuci okvir oko podatka ili dodirni redak.':sample?'Ogledni prilog sa simuliranim podacima.':file.temporary&&!ctx.privateReview?'PDF je dostupan do ponovnog učitavanja.':'Datoteka ostaje u ovom pregledniku.'}</div>`:
         '<div class="d-empty">Odaberi lokalni PDF za povezivanje s odlomkom. Datoteka ostaje u pregledniku.</div>'}
       </section>
       <aside class="d-stack src-links">
@@ -357,8 +364,8 @@
     on(ctx,'src-page',page=>gotoPage(ctx,page));
     q(ctx,'#src-page')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
     const upload=q(ctx,'#src-upload');
-    if(upload&&example(ctx)){
-      const notice='Odaberi samo ogledni PDF bez osobnih podataka. Datoteka će ostati u ovom pregledniku dok je ne ukloniš.';
+    if(upload&&(example(ctx)||ctx.privateReview)){
+      const notice=ctx.privateReview?pdfNotice:'Odaberi samo ogledni PDF bez osobnih podataka. Datoteka će ostati u ovom pregledniku dok je ne ukloniš.';
       upload.title=notice;upload.setAttribute('aria-description',notice);
       upload.addEventListener('click',()=>ctx.toast(notice));
     }

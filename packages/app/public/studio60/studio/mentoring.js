@@ -86,7 +86,7 @@ function publicationHint(c,cmd,fields,message,existing){
   hint.setAttribute('role','status');
   const elements=fields.map(key=>c.root.querySelector('#mn-'+key)).filter(Boolean);
   const reveal=()=>{
-    if(!hint.isConnected)control.parentElement.append(hint);
+    if(!hint.isConnected)(control.closest('.mn-advice-draft')||control.parentElement).append(hint);
     if(hint.textContent===message)return;
     hint.textContent=message;
   };
@@ -122,10 +122,8 @@ function observeDiscussion(c,kind,block){
     for(const draft of drafts){
       const el=c.root.querySelector('#mn-'+draft.key);
       if(!el)continue;
-      if(draft.key==='method-reply'){
-        const lastReply=methodDiscussion(c).topic?.replies.at(-1);
-        if(lastReply?.role==='teacher'&&lastReply.body===draft.value.trim().normalize('NFC'))continue;
-      }
+      // The new topic may have its own draft or a confirmed reply.
+      if(draft.key==='method-reply'&&el.value!==draft.value)continue;
       el.value=draft.value;
       if(draft.focused){el.focus({preventScroll:true});el.setSelectionRange(draft.start,draft.end)}
     }
@@ -165,11 +163,12 @@ function methodDiscussion(c){
 }
 function methodExchange(c){
   const {feed,topic,same}=methodDiscussion(c);
-  if(!feed)return '';
+  // A submitted paper with no discussion offers no student exchange.
+  if(!feed||(!topic&&feed.available&&feed.submitted))return '';
   const status=unavailable(feed,topic);
-  const controls=topic?area('method-reply','Odgovor studentu')+action('method-reply','Pregledaj odgovor','MessageSquare'):
+  const controls=topic?area('method-reply','Odgovor studentu')+action('method-reply','Pregledaj odgovor','MessageSquareText'):
     !same?note('Tekst se promijenio. Za novu procjenu otvori novi krug.'):
-    note('U komentar prelaze procjena i obrazloženje. Osvrt ostaje privatan.')+action('method-share','Pregledaj procjenu za studenta','MessageSquare');
+    note('U komentar prelaze procjena i obrazloženje. Osvrt ostaje privatan.')+action('method-share','Pregledaj procjenu za studenta','MessageSquareText');
   return `<section class="d-card d-stack">${mini(topic?'Razgovor '+topic.number:'Procjena za studenta')}
     ${topic?`<details><summary>Poslani komentar</summary>${txt(topic.body)}</details>${topic.replies.map(r=>mini(r.role==='student'?'Student':'Mentor')+txt(r.body)).join('')}`:''}
     ${status?note(status):controls}</section>`;
@@ -193,7 +192,7 @@ function method(c){
     `<aside class="d-card d-stack">${mini('Prije rezultata')}<h2>Što metoda može pokazati?</h2>
       ${c.teacher?`${opt('level','Tvoja procjena',{'':'Odaberi procjenu',...methodOptions},'')}
       ${area('review','Obrazloženje','','Odgovara li postupak na pitanje? Što ostaje izvan njegova dosega?')}
-      ${note(c.privateReview?'Nakon potvrde procjena ostaje privatna uz ovu snimku rada.':'Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
+      ${note(c.privateReview?'Nakon potvrde procjena ostaje privatna uz snimku rada. Student je ne vidi.':'Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
       ${action('method-save','Potvrdi i otkrij rezultate','Eye','primary')}`:`${note('Provjeri jesu li odlomci ispravno odabrani. Mentor prvo procjenjuje pristup, a zatim čita rezultate.') }${switchRole(c)}`}</aside>`;
   return `<div class="d-stack">${title}<div class="d-split">${left}${right}</div>
     ${m.past.length?`<details class="d-card"><summary>Prethodne procjene · ${m.past.length}</summary>${m.past.map((x,i)=>`<div class="mn-item"><h3>Krug ${i+1}</h3>${methodDone(x)}${x.after?txt(x.after):''}</div>`).join('')}</details>`:''}</div>`;
@@ -229,7 +228,10 @@ screen('method',method,(c,cmd)=>{
     }
     if(cmd==='method-reply'&&topic){
       const body=read(c,'method-reply');
-      return body?window.D30.host.reply(topic,body):c.toast('Upiši odgovor studentu.');
+      if(!body)return c.toast('Upiši odgovor studentu.');
+      const draft=u.draft['reply:'+topic.number];
+      if(draft)draft.preview={body:body.normalize('NFC'),offset:topic.replies.length};
+      return window.D30.host.reply(topic,body);
     }
     return;
   }
@@ -242,7 +244,17 @@ screen('method',method,(c,cmd)=>{
   keepDraft(c,'parts',['mq','mm-first','mm-to','mr-first','mr-to']);
   keepDraft(c,'assessment',['level','review']);
   keepDraft(c,'reflection',['after']);
-  return observeDiscussion(c,'method',methodDiscussion(c).block);
+  const {topic,block}=methodDiscussion(c);
+  if(topic){
+    const key='reply:'+topic.number,draft=ui(c).draft[key],preview=draft?.preview;
+    // Opening the send dialog is not a confirmation. Retain unsent edits across tool switches.
+    if(preview&&topic.replies.slice(preview.offset).some(r=>r.role==='teacher'&&r.body===preview.body)){
+      if(draft['method-reply'].trim().normalize('NFC')===preview.body)delete ui(c).draft[key];
+      else delete draft.preview;
+    }
+    keepDraft(c,key,['method-reply']);
+  }
+  return observeDiscussion(c,'method',block);
 });
 
 
@@ -490,9 +502,9 @@ function advice(c){
   const a=seed(c),u=ui(c),r=current(c,'advice'),b=focus(c,'advice-new',c.demo?'b':'');
   if(!b&&!r)return noText();
   if(c.teacher&&(u.newAdvice||!r)&&b)return `<div class="d-split"><section class="d-stack">${picker(c,'advice-new',b,'Mjesto za doradu')}${paper(b.text,position(c,b))}</section>
-    <aside class="d-card d-stack"><h2>Dva moguća smjera</h2>${line('topic','Odluka pred studentom','','Što treba razriješiti?')}
+    ${real?'<div class="d-stack mn-advice-draft">':''}<aside class="d-card d-stack"><h2>Dva moguća smjera</h2>${line('topic','Odluka pred studentom','','Što treba razriješiti?')}
       ${area('opt-a','Prijedlog A','','Opiši pristup i što student njime dobiva.')}${area('opt-b','Prijedlog B','','Ponudi drugi pristup i njegovo ograničenje.')}
-      ${action('advice-create','Prikaži studentu','Milestone','primary')}${r?action('advice-cancel','Odustani','','quiet'):''}</aside></div>`;
+      ${action('advice-create','Prikaži studentu','Milestone','primary')}${r?action('advice-cancel','Odustani','','quiet'):''}</aside>${real?'</div>':''}</div>`;
   if(!r)return `<section class="d-card d-stack"><h2>Čeka se mentorov prijedlog</h2>${note('Mentor može izdvojiti odlomak i ponuditi dva smjera dorade.')}<div>${switchRole(c)}</div></section>`;
   const chosen=r.choice,live=get(c,r.block);
   const control=navEntry(c,'advice',r,a.advice,'Odluka',b&&c.teacher?action('advice-new','Novi savjeti','Plus'):'');
@@ -500,7 +512,7 @@ function advice(c){
     <div class="d-between"><span class="mn-letter">${i?'B':'A'}</span>${chosen?.index===i?tag('Odabrano','Check'):mini('Prijedlog '+(i?'B':'A'))}</div>${txt(s)}</article>`).join('');
   const question=`<div class="d-stack"><div class="d-between"><h2>${h(r.title)}</h2>${sampleTag(r)}</div>${paper(r.text,r.heading+' · '+r.version)}
     ${!live?note('Izvorni je odlomak uklonjen.'):changed(live.text,r.text)?note('U radu postoji noviji odlomak. Savjeti se odnose na ovu snimku.'):''}</div>`;
-  const result=real?`<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${switchRole(c)}${live&&!changed(live.text,r.text)?button('mn-advice-comment','U komentar','ArrowRight','primary','aria-label="Prenesi oba prijedloga u komentar" title="Prenesi oba prijedloga u komentar"'):''}</div></div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
+  const result=real?`<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${switchRole(c)}${live&&!changed(live.text,r.text)?button('mn-advice-comment','U komentar','MessageSquareText','quiet','aria-label="Prenesi oba prijedloga u komentar" title="Prenesi oba prijedloga u komentar"'):''}</div></div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
     <div class="d-between">${note('Izbor je povezan s prijedlogom dogovora.')}${action('advice-open','Otvori dogovor','ArrowRight','primary',chosen.link)}</div></section>`:c.teacher?`<div class="d-between">${note('Student bira smjer i obrazlaže izbor.')}${switchRole(c)}</div>`:
     `<section class="d-card d-stack"><h3>Koji smjer želiš predložiti mentoru?</h3>
       ${opt('choice','Moj izbor',{'':'Odaberi smjer',a:'Prijedlog A',b:'Prijedlog B'},'')}

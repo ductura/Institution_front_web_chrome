@@ -357,29 +357,31 @@
     const chapters=[...new Set(list.map(b=>b.chapter))];
     const visible=notes.filter(x=>x.shared||c.teacher);
     const publish='Prikaži studentu';
-    const notice='Privatan nacrt. Potvrdom šalješ komentar koji ima tvoje ime.';
+    const notice='Nacrt je privatan. Slanje komentara pod svojim imenom potvrđuješ zasebno.';
     const preview=c.comment?'aria-describedby="as-comment-info" title="'+h(notice)+'"':'';
+    const signature=c.comment?`<span class="d-tag as-badge" id="as-comment-info" title="${h(notice)}">${icon('UserRound',14)}Komentar ima tvoje ime</span>`:'';
     const current=chapters.indexOf(focus?.chapter);
     const body=focus?`<section class="d-stack">
       ${select('as-ch','Dio rada',Object.fromEntries(chapters.map((n,i)=>[i,'Dio '+(i+1)+' · '+mask(c,list.find(x=>x.chapter===n).heading||'Tekst')])),current)}
       <article class="d-paper as-read"><div class="as-index">${icon('EyeOff',16)} ${h(code)} &nbsp; / &nbsp; ${h(mask(c,focus.heading||'Tekst'))}</div>
       ${list.filter(x=>x.chapter===focus.chapter).map(x=>`<button type="button" class="as-blind-line" data-do="as-blind-pick" ${idAttr(list.indexOf(x))} aria-pressed="${x===focus}"><span class="as-number">${String(list.indexOf(x)+1).padStart(2,'0')}</span><span>${h(mask(c,x.text))}</span></button>`).join('')}</article>
       <div class="d-between">${current?button('as-before','Prethodni dio','ArrowLeft','soft'):'<span></span>'}${current+1<chapters.length?button('as-after','Sljedeći dio','ArrowRight','soft'):''}</div></section>`:empty('U radu još nema odlomaka za čitanje.');
-    const form=c.teacher&&focus?`<aside class="d-card d-stack"><div class="d-between"><h3>Odlomak ${list.indexOf(focus)+1}</h3>${badge('Bez potpisa','EyeOff')}</div>
+    const form=c.teacher&&focus?`<aside class="d-card d-stack${c.comment&&!visible.length?' as-blind-start':''}"><div class="d-between"><h3>Odlomak ${list.indexOf(focus)+1}</h3>
+      ${!c.comment||!visible.length?badge('Bez potpisa','EyeOff'):''}${signature}</div>
       <div class="d-quote">${h(short(mask(c,focus.text),134))}</div>
       ${field('as-blind-note','Povratna informacija',mask(c,u.drafts[blindKey(c)]),'Što bi čitatelju pomoglo da bolje razumije ovaj dio?','area','maxlength="2000" '+preview)}
       <div class="d-row">${c.privateReview&&!c.comment?'':button('as-blind-share',publish,'Check','primary',preview)}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>
-      ${c.comment?'<p id="as-comment-info" class="d-note '+(visible.length?'':'as-blind-privacy')+'">'+h(notice)+'</p>':''}</aside>`:'';
+      </aside>`:'';
     const feed=visible.slice().reverse().map(n=>{
       const idx=list.findIndex(x=>x.id===n.block);
       return `<section class="as-entry"><div class="d-between"><strong>${idx===-1?'Uklonjen odlomak':'Odlomak '+(idx+1)}</strong>${badge(!c.privateReview&&n.shared?'Podijeljeno':'Nacrt')}</div>
         ${escLines(mask(c,n.text))}<div class="d-row">
         ${idx===-1?'':button('as-blind-pick','Pronađi','ScanText','quiet',idAttr(idx))}
-        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',c.comment?'Prenesi osvrt u komentar':publish,'Eye','soft',idAttr(n.id)+' '+preview):''}</div></section>`;
+        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview):''}</div></section>`;
     }).join('');
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${badge('Rad '+code,'EyeOff')}${small('Prikaz skriva poznata imena i adrese e-pošte. Sadržaj može odati identitet.')}</div></div>
       <div class="d-split">${body}<div class="d-stack">${form}<section class="d-card d-stack"><h2>Osvrti · ${visible.length}</h2>
-      ${feed||small(c.teacher?'Odaberi odlomak u tekstu i napiši osvrt bez potpisa.':'Nema podijeljenih osvrta. Isprobaj pregled rada u ulozi mentora.')}
+      ${feed||small(c.comment?'Nacrt ostaje privatan dok ne potvrdiš slanje.':c.teacher?'Odaberi odlomak u tekstu i napiši osvrt bez potpisa.':'Nema podijeljenih osvrta. Isprobaj pregled rada u ulozi mentora.')}
       ${button('as-toggle',c.teacher?'Pogledaj kao student':'Isprobaj kao mentor','UserRound','soft')}</section></div></div></div>`;
   }
   function choosePart(c,offset,absolute){

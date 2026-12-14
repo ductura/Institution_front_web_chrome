@@ -115,6 +115,7 @@ register('transfer',{
   }
   const p=c.ui.packet;if(!p)return;
   if(cmd==='preview'){
+   if(c.previewPacket)return c.previewPacket(p);
    for(const k of Object.keys(c.ui))delete c.ui[k];
    c.ui.$portable={...p,key:'p.'+c.uid()};c.ui.packet=p;
    c.go('reader',{block:p.selected})

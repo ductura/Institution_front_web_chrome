@@ -61,15 +61,17 @@ function soundCards(c){
  if(!list.length)return '<p class="d-empty">Ovdje će se pojaviti komentari uz odlomke rada.</p>';
  return list.map((a,i)=>{
   const b=find(c,a.pid);
+  const transfer=shareableTranscript(c,a,b);
   return `<section class="d-card d-stack dc-message"><div class="d-between"><b>${h(a.by)}</b><small class="d-note">${h(a.at)}</small></div>
   <div class="d-quote">${h(cut(a.text,145))}</div>
   ${!b||b.text!==a.text?'<small class="d-note">Izvorni je ulomak promijenjen. Provjeri kontekst.</small>':''}
   ${safeAudio(a.clip)?`<audio controls preload="metadata" aria-label="Glasovni komentar" src="${h(a.clip)}"></audio>`:''}
   ${a.note?`<div><div class="d-kicker">${a.clip?'Ručni prijepis':'Bilješka'}</div><p class="dc-pre">${h(a.note)}</p></div>`:''}
   ${shareableAudio(c,a,b)?button('shareVoice','Podijeli snimku','Send','soft',`data-i="${i}"`):''}
-  ${shareableTranscript(c,a,b)?button('prepareTranscript','Pripremi tekst za studenta','MessageSquareText','soft',`data-i="${i}"`)+
+  ${transfer&&a.clip?button('prepareTranscript','Pripremi tekst za studenta','MessageSquareText','soft',`data-i="${i}"`)+
     '<small class="d-note">Prije slanja pregledaj komentar. Prijenos teksta ne uključuje zvuk.</small>':''}
   <div class="d-between">${b?button('jump',cut(b.heading||'U radu',32),'ArrowUpRight','quiet',`data-id="${h(b.id)}"`):'<small>Odlomak uklonjen</small>'}
+  ${transfer&&!a.clip?button('prepareTranscript','U komentar','MessageSquareText','soft',`data-i="${i}" title="Pripremi tekst za studenta" aria-description="Prije slanja pregledaj komentar za studenta."`):''}
   ${a.role===author(c)?button('removeVoice','Ukloni','Trash2','quiet',`data-i="${i}"`):''}</div></section>`
  }).join('')
 }

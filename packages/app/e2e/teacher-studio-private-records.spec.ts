@@ -131,10 +131,73 @@ test("unsent audio follows its paragraph across tools and stays out of saves", a
   await expect(frame.locator(".dc-message audio")).toHaveCount(1);
   await paragraph.selectOption({ index: 1 });
   await expect(audio).toBeHidden();
+  const saved = frame.locator(".dc-message");
+  await expect(saved.locator(".d-quote")).toHaveText("Prvi odlomak.");
+  await expect(saved.locator(".dc-pre")).toHaveText(draft);
+  await expect(saved).toContainText("Prijenos teksta ne uključuje zvuk.");
+  expect(await actions()).toEqual([]);
+  await saved.getByRole("button", { name: "Podijeli snimku" }).click();
+  const initial = { nodeId: "first", quote: "Prvi odlomak.", note: draft, audio: "data:audio/wav;base64," + buffer.toString("base64") };
+  await expect.poll(actions).toEqual([{ type: "studio-audio", initial }]);
   await paragraph.selectOption({ index: 0 });
   await expect(audio).toBeHidden();
   await expect(text).toHaveValue("");
+  await saved.getByRole("button", { name: "Pripremi tekst za studenta" }).click();
+  await expect.poll(actions).toEqual([
+    { type: "studio-audio", initial },
+    { type: "studio-comment", id: "first", quote: "Prvi odlomak.", body: draft },
+  ]);
+});
+
+test("reading a transferred copy does not replace the original paragraph or its unsent draft", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 16);
+  const draft = "Privatno uz drugi odlomak.";
+  const go = async (n: number) => {
+    const search = frame.getByRole("searchbox");
+    if (!await search.isVisible()) await frame.locator(".d-logo").click();
+    await search.fill(String(n));
+    await search.press("Enter");
+  };
+  await frame.locator("#dcParagraph").selectOption({ index: 1 });
+  await frame.locator("#dcTranscript").fill(draft);
+  for (const title of ["Prva kopija", "Druga kopija"]) {
+    await go(7);
+    await frame.locator("#d-packet").setInputFiles({
+      name: "Prijenos.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify({
+        format: "ductura.continue.1", title, selected: "first", offset: 0,
+        chapters: [{ title: "Primjer", blocks: [{ id: "first", text: "Tekst iz druge datoteke." },
+          { id: "second", text: "Ista oznaka u kopiji." }] }],
+      })),
+    });
+    await click("preview");
+    await expect(frame.locator("[data-sys=release]")).toBeVisible();
+    await expect(frame.locator(".d-content")).toContainText("Tekst iz druge datoteke.");
+    await expect(frame.locator(".d-content")).not.toContainText(draft);
+  }
+  await frame.locator("[data-sys=release]").click();
+  await go(16);
+  await expect(frame.locator("#dcTranscript")).toHaveValue(draft);
+  await expect(frame.locator(".dc-text")).toHaveText("Drugi odlomak.");
+  await go(7);
+  await expect(frame.locator('[data-do="preview"]')).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Privatno uz drugi|Tekst iz druge/);
   expect(await actions()).toEqual([]);
+});
+
+test("a text-only voice note opens the original paragraph in a comment draft", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 16);
+  const body = "Provjeri navod.";
+  await frame.locator("#dcTranscript").fill(body);
+  await click("sendAudio");
+  await frame.locator("#dcParagraph").selectOption({ index: 1 });
+  const saved = frame.locator(".dc-message");
+  await expect(saved.locator("audio, [data-do=shareVoice]")).toHaveCount(0);
+  const transfer = saved.getByRole("button", { name: "U komentar", exact: true });
+  await expect(transfer).toHaveAccessibleDescription("Prije slanja pregledaj komentar za studenta.");
+  expect(await actions()).toEqual([]);
+  await transfer.click();
+  await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body }]);
 });
 
 test("a private passport entry stays private until a comment draft is requested", async ({ page }) => {

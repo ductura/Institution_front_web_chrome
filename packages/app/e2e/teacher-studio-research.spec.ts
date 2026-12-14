@@ -376,10 +376,24 @@ test("a blind draft stays private until a signed comment preview is requested fo
   const { frame, click, go } = await openReview(page);
   const host = page.locator("body");
   await go(13);
-  await frame.locator("#as-blind-note").fill("Provjeri prvi odlomak.");
+  const field = frame.locator("#as-blind-note");
+  const form = frame.locator("aside").filter({ has: field });
+  const height = await form.evaluate(async el => {
+    await document.fonts.ready;
+    return el.getBoundingClientRect().height;
+  });
+  await field.focus();
+  await expect(field).toHaveAccessibleDescription(/Komentar ima tvoje ime/);
+  await expect(frame.locator("#as-comment-info")).toBeVisible();
+  await field.fill("Provjeri prvi odlomak.");
+  await field.blur();
   await expect(frame.locator("#as-comment-info")).toBeVisible();
   await expect(frame.locator("#as-comment-info")).toContainText("ima tvoje ime");
+  await expect(form.getByText("Bez potpisa")).toBeHidden();
+  expect(await form.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
   await click("as-blind-draft");
+  await expect(frame.locator('[data-do="as-blind-publish"]')).toHaveAccessibleDescription(/Komentar ima tvoje ime/);
+  expect(await form.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
   await frame.locator("[data-do=as-blind-pick]").nth(1).click();
   await expect(host).not.toHaveAttribute("data-action", /.+/);
   await expect(frame.locator("#as-comment-info")).toBeVisible();

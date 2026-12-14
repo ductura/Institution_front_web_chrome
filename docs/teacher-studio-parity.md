@@ -47,7 +47,7 @@ Poruke poslane kroz obrazac komentara pripadaju raspravi uz rad. Snimke, osvrti 
 | Broj | Postupak |
 | --- | --- |
 | 1, 3, 28, 33, 34, 43 | Privatna analiza teksta, podataka i literature. Citat vodi samo do potvrđenog odlomka. Izvorni tekst i datoteke studenta ostaju nepromijenjeni. |
-| 2 | **Otvori izvornik** otvara čitač unutar Studija. **Natrag na veze** ili Escape vraća na prethodno mjesto. Nakon ponovnog učitavanja stranice **Ponovno poveži PDF** povezuje oznake s lokalnom datotekom. Za novije priloge s kontrolnim sažetkom provjerava se sadržaj, a za stare samo naziv i broj stranica uz nastavnikovu potvrdu da je riječ o istom prilogu. |
+| 2 | **Otvori izvornik** otvara čitač unutar Studija. **Natrag na veze** ili Escape vraća na prethodno mjesto. Uvoz i izbornik **Nastavnik** objašnjavaju da je PDF privremen. Nakon ponovnog učitavanja stranice **Ponovno poveži PDF** povezuje oznake s lokalnom datotekom. Za novije priloge s kontrolnim sažetkom provjerava se sadržaj, a za stare samo naziv i broj stranica uz nastavnikovu potvrdu da je riječ o istom prilogu. |
 | 3, 28, 34, 48 | Nepotvrđeni uvoz ostaje u sučelju do potvrde ili odustajanja. Nova analitička kopija ne nasljeđuje odlomak prethodne tablice. Odabir vrijednosti u grafikonu otvara izvornu ćeliju. Uređivanje privatnog podatka vodi u alat 3, a uklanjanje tablice traži potvrdu u alatu 28. Tabulator na kraju retka čuva prazno zadnje polje. |
 | 14, 15 | Nastavnik priprema pitanje i zadatak za drugi odlomak. Tragovi ostaju privatni dok pojedini trag ne potvrdi za slanje. Student može zatražiti trag ili uz objašnjenje priložiti označeni navod iz drugog odlomka. Prije potvrde primjene ponovno se provjeravaju izvorni odlomak i mjesto navoda. |
 | 16 | Pripremljena snimka i nedovršeni prijepis ostaju uz odabrani odlomak kad promijeniš alat. Zatvaranjem pregleda gubiš nepotvrđeni sadržaj. Nastavnik može prenijeti prijepis u nacrt komentara ili posebno potvrditi dijeljenje snimke sa studentom. Prijepis se uključuje samo ako je označen. Najviše pet snimki po radu, do 310 000 bajtova svaka. Studentov prikaz provjerava pristup prije reprodukcije, pri povratku i svakih pet sekundi dok je otvoren. Opoziv zaustavlja reprodukciju pri sljedećoj provjeri. Ne može poništiti već preslušano. |
@@ -91,15 +91,19 @@ COMPARE_SIGNED=steps VIEW_WIDTH=400 REPORT_DIR=viz-out/steps-mobile node scripts
 
 U datoteci `steps.json` svaki od 159 koraka ima broj funkcije i redni broj unutar nje. `immediate` uspoređuje neizrezane snimke nakon iscrtavanja. Ako je vidljiva privremena poruka, `status` bilježi novu usporedbu nakon što poruka sama nestane. Inače se zadržava prva usporedba. Rezultati se ne pribrajaju početnim zaslonima. Slijed zadržava posljedice ranijih radnji, uključujući odabrani odlomak, podatke i fokus.
 
-U Chromiumu na izmišljenoj predaji V3 nakon dorade Radnog stola i procjena izmjereno je 318 koraka. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
+U Chromiumu na izmišljenoj predaji V3 izmjereno je 318 koraka. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
 
 | Rezultat nakon radnje | 1440 × 900 | 400 × 900 |
 | --- | ---: | ---: |
-| Usporedivi parovi | 138 | 138 |
-| Jednaki odmah | 91 | 102 |
-| Jednaki nakon nestanka poruka | 99 | 109 |
-| Razlika ostaje | 39 | 29 |
-| Bez para | 21 | 21 |
+| Usporedivi parovi | 141 | 141 |
+| Jednaki odmah | 93 | 103 |
+| Jednaki nakon nestanka poruka | 101 | 111 |
+| Razlika ostaje | 40 | 30 |
+| Bez para | 18 | 18 |
+
+Polje `preparation` označava različitu pripremu na dvije strane. U alatu 28 provjera se u ZIP-u pokreće bez privatnog priloga (`audit-without-attachment`). U alatu 58 student u ZIP-u priprema isti slajd iz istog odlomka, a potom se za izlaganje i izlazak vraća uloga nastavnika (`student-created-slide`). Od šest dodatnih parova podudaraju se dva prikaza izlaganja. Na istih 276 parova iz prethodne usporedbe broj jednakih prikaza nakon nestanka poruka porastao je s 208 na 210. Preostale razlike uključuju i prikaz priloga te povratak nakon izlaganja.
+
+Dodatni testovi provjeravaju povratak na izvorni odabir nakon pregleda prenesene kopije (7), upozorenje o potpisu u slijepom pregledu (13), prijenos samo prijepisa u komentar (16), zasebne nacrte odgovora (37, 41), povratak iz izvora izračuna i filtriranje grafikona (47, 48) te odvojena pitanja za slajd i obranu (55–58).
 
 Koraci bez usporedivog para snimki navode se posebno. `app` označava provjeru posebne radnje prijavljenog korisnika. `different-flow` znači da ista naredba u ZIP-u nije bila dostupna ili nije izvršena u zadanom roku. `previous` označava sljedeće korake iste funkcije nakon tog prekida. Aplikacija nastavlja svoj slijed i pri izostanku para. Pokretanjem bez `COMPARE_SIGNED` provjeravaju se spremanje, dijalozi i povratak fokusa. Za korake bez para provjeravaju se i konkretni ishodi u aplikaciji, uključujući promjenu vrijednosti s 38 na 39, bilješku uz hipotezu, povezani odlomak i skrivanje privatnih bilješki pri izlaganju.
 

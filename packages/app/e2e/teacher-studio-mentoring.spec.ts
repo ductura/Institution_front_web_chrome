@@ -19,6 +19,7 @@ async function review(page: Page) {
         if (data.type === "studio-save") document.body.dataset.notes = data.state;
         if (data.type === "studio-example") document.body.dataset.example = JSON.stringify(data);
         if (data.type === "studio-comment") document.body.dataset.comment = data.body;
+        if (data.type === "studio-defence-preview") document.body.dataset.reply = data.body;
       };
       window.addEventListener("discussion", event => {
         port.postMessage({ type: "studio-defence", feed: (event as CustomEvent).detail });
@@ -75,6 +76,51 @@ test("changing or cancelling a paragraph selection keeps the assessment tied to 
   await expect(page.locator("body")).not.toHaveAttribute("data-comment", /Privatni osvrt/);
   await click("method-next");
   await expect(field("review")).toHaveValue("");
+});
+
+test("a method reply survives preview and tool changes only in its own discussion", async ({ page }) => {
+  const { field, click, go } = await review(page);
+  const host = page.locator("body");
+  await go(37);
+  await field("mq").selectOption({ index: 1 });
+  for (const key of ["mm-first", "mm-to"]) await field(key).selectOption({ index: 2 });
+  for (const key of ["mr-first", "mr-to"]) await field(key).selectOption({ index: 3 });
+  await click("parts-save");
+  await field("level").selectOption("ready");
+  await field("review").fill("Dobra mjera.");
+  await click("method-save");
+  await click("method-share");
+  await expect(host).toHaveAttribute("data-comment", /Dobra mjera/);
+  async function discussion(number: number, reply = "") {
+    await page.evaluate(({ number, reply }) => {
+      const topic = { kind: "method", block: "2", body: document.body.dataset.comment,
+        quote: "Mjerenja dvaju uzoraka.", start: 0, number, closed: false,
+        replies: reply ? [{ role: "teacher", body: reply }] : [] };
+      window.dispatchEvent(new CustomEvent("discussion", {
+        detail: { available: true, submitted: false, topics: [topic], rounds: [] },
+      }));
+    }, { number, reply });
+  }
+  await discussion(1);
+  const answer = field("method-reply");
+  await answer.fill("Privatni nacrt odgovora.");
+  await click("method-reply");
+  await expect(host).toHaveAttribute("data-reply", "Privatni nacrt odgovora.");
+  await go(41);
+  await go(37);
+  await expect(answer).toHaveValue("Privatni nacrt odgovora.");
+  await discussion(2);
+  await expect(answer).toHaveValue("");
+  await answer.fill("Drugi odgovor.");
+  await click("method-reply");
+  await discussion(2, "Drugi odgovor.");
+  await expect(answer).toHaveValue("");
+  await discussion(1);
+  await expect(answer).toHaveValue("Privatni nacrt odgovora.");
+  await answer.fill("Dopunjeni odgovor.");
+  await discussion(1, "Privatni nacrt odgovora.");
+  await expect(answer).toHaveValue("Dopunjeni odgovor.");
+  await expect(host).not.toHaveAttribute("data-notes", /Privatni nacrt odgovora|Dopunjeni odgovor/);
 });
 
 test("an unanswered closed round preserves the teacher's private answer and allows a separate example", async ({ page }) => {

@@ -124,7 +124,9 @@ function state(c){
   }
   if(review(c)&&newArg&&c.args?.sid){u.importing=false;u.table=false;}
   const saved=st.saved.find(x=>x.id===u.chosen)||st.saved[0];
-  return {c,res,st,u,sets,d,set,saved,f:u.form};
+  // Inspect the saved calculation's source without replacing another working table.
+  const preview=review(c)&&c.args?.trialSource&&set(c.args.trialSource);
+  return {c,res,st,u,sets,d:preview||d,set,saved,f:u.form,preview};
 }
 function nav(x){
   const {c,sets,d}=x;
@@ -145,6 +147,7 @@ function tablePreview({u,d}){
 }
 function landing(x){
   const {u,d}=x;
+  if(x.preview)return tablePreview({u:{},d});
   if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note(review(x.c)?'Uvezi tablicu bez osobnih podataka. Otvaranjem dodaješ sadržaj u privatne bilješke uz ovaj rad i možeš ga koristiti u alatu Podaci i dokazi.':'Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
   if(!d)return `<div class="d-card d-stack"><h2>Odaberi podatke za analizu</h2>${note('Uvezi tablicu s barem jednim stupcem brojčanih vrijednosti.') }${nav(x)}</div>`;
   if(u.table&&(d.local||(review(x.c)&&analytical(d))))return tablePreview(x);
@@ -245,16 +248,31 @@ function prepChart(d){
   const f=setup(d);
   return {col:f.cells[0].c,den:f.op==='pp'||f.op==='share'?String(f.cells[1].c):'',by:'0',sort:'start',style:'bar',q:'',min:'',selected:f.cells[0].r};
 }
+// Screen coordinates may use floats. Sorting and thresholds must distinguish
+// adjacent large integers and compare exact percentages before rounding.
+function chartFraction(row,p){
+  const [a,b]=fraction(row[p.col]);
+  if(p.den==='')return [a,b];
+  const [c,d]=fraction(row[p.den]);
+  return c<0n?[-100n*a*d,-b*c]:[100n*a*d,b*c];
+}
+function compareFractions([a,b],[c,d]){
+  const diff=a*d-c*b;
+  return diff<0n?-1:diff>0n?1:0;
+}
 function chartData(d,p){
   const rows=[];let absent=0;
+  const minimum=p.min===''?null:fraction(p.min);
   d.rows.forEach((row,r)=>{
     const a=number(row[p.col]),den=p.den===''?1:number(row[p.den]);
     if(!Number.isFinite(a)||!Number.isFinite(den)||den===0){absent++;return;}
     const v=p.den===''?a:a/den*100,label=row[p.by]||'Redak '+(r+2);
-    if(!label.toLocaleLowerCase('hr').includes(p.q.toLocaleLowerCase('hr'))||(p.min!==''&&v<number(p.min)))return;
-    rows.push({r,label,v,pretty:p.den===''?hr(row[p.col]):compute('share',[row[p.col],row[p.den]],2)+' %'});
+    if(!label.toLocaleLowerCase('hr').includes(p.q.toLocaleLowerCase('hr')))return;
+    const exact=chartFraction(row,p);
+    if(minimum&&compareFractions(exact,minimum)<0)return;
+    rows.push({r,label,v,exact,pretty:p.den===''?hr(row[p.col]):compute('share',[row[p.col],row[p.den]],2)+' %'});
   });
-  if(p.sort!=='start')rows.sort((a,b)=>(a.v-b.v)*(p.sort==='up'?1:-1));
+  if(p.sort!=='start')rows.sort((a,b)=>compareFractions(a.exact,b.exact)*(p.sort==='up'?1:-1));
   return {rows,absent};
 }
 function charts(c){
@@ -309,6 +327,12 @@ function mount(c){
     for(const id of ['filterkind','actor'])if(Q(c,id))Q(c,id).disabled=true;
   }
   const file=Q(c,'file');
+  // Trial entries and unapplied filters belong to this review, never the saved source.
+  if(review(c)){
+    if(u.trial&&Q(c,'in0'))D.tableDraft(u.trial.inputDraft??={},[0,1,2,3].map(i=>Q(c,'in'+i)));
+    if(u.trial&&Q(c,'answer'))D.tableDraft(u.trial.answerDraft??={},[Q(c,'answer')]);
+    if(u.chart&&Q(c,'filter'))D.tableDraft(u.chart,[Q(c,'filter'),Q(c,'min')]);
+  }
   const remember=file&&review(c)?D.tableDraft(u,[Q(c,'name'),Q(c,'raw')]):null;
   if(file)file.onchange=async()=>{
     const chosen=file.files[0];if(!chosen)return;
@@ -362,11 +386,15 @@ function action(c,cmd,el){
     st.local=st.local.filter(a=>a.id!==d.id);Object.assign(u,{table:false,remove:false,sid:null});return refresh('Tablica je uklonjena.');
   }
   if(k==='cancel'){
+    if(x.preview)return c.go('reproduce');
     if(Q(c,'raw'))delete u.tableDraft;
     Object.assign(u,{entry:null,importing:false,remove:false,table:false});return refresh();
   }
   if(k==='cell'||k==='table'||k==='edit-cell'){
     const target=set(id);if(!target)return warn('Tablica više nije dostupna.');
+    if(k==='table'&&review(c)&&analytical(target)&&Q(c,'saved')){
+      return c.go('calculations',{trialSource:id});
+    }
     if(target.local||(k==='cell'&&review(c)&&analytical(target))){
       Object.assign(u,{sid:id,table:true,cell:k==='cell'?address(+r,+col):'',remove:false});
       if(!Q(c,'set'))return c.go('calculations');
@@ -428,6 +456,7 @@ function action(c,cmd,el){
   }
   if(k==='filter'){
     const min=val(c,'min');if(min&&!valid(min))return warn('Upiši broj ili ostavi granicu praznu.');
+    delete p.tableDraft;
     Object.assign(p,{q:val(c,'filter'),min});return refresh();
   }
   if(k==='style'){p.style=p.style==='bar'?'dot':'bar';return refresh();}
