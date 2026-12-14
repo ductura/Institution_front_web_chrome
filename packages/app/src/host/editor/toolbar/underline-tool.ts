@@ -22,6 +22,11 @@ export function listenUnderlineKey(editor: Editor, toggle: () => void): () => vo
     event.preventDefault();
     if (!event.repeat) toggle();
   };
+  // The list advertises this shortcut only while this editor handles it, even on mobile.
+  root.dataset.underlineShortcut = "true";
   root.addEventListener("keydown", onKey);
-  return () => root.removeEventListener("keydown", onKey);
+  return () => {
+    root.removeEventListener("keydown", onKey);
+    delete root.dataset.underlineShortcut;
+  };
 }

@@ -34,7 +34,7 @@ on:
     inputs:
       server_ref:
         description: Grana Institution_servera
-        default: migracija/kopija-ductus-backend
+        default: main
       preloader_ref:
         description: Grana Preloadera
         default: migracija/nextjs
@@ -88,7 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ductura/Institution_server
-          ref: ${{ inputs.server_ref || steps.pins.outputs.server || 'migracija/kopija-ductus-backend' }}
+          ref: ${{ inputs.server_ref || steps.pins.outputs.server || 'main' }}
           path: Institution_server
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

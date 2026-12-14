@@ -4,7 +4,8 @@ function done(msg='',full=true){
 }
 function run(a,id,more){
  $('#bubble').hidden=true;
- if(reviewAction(a,id,more)||editAction(a,id,more))return;
+ // Only false means unhandled. A validation warning can return undefined.
+ if(reviewAction(a,id,more)!==false||editAction(a,id,more)!==false)return;
  switch(a){
  case 'close':closeModal();break;
  case 'hide':hide();break;
@@ -275,4 +276,3 @@ tab=panelLayout().right[0];refresh(true);work.html=ed.innerHTML;
 if(work.today!==iso()){work.startWords=totalWords();work.today=iso();progress()}
 try{if(!sessionStorage.getItem(KEY))save();statusLabel()}catch{memoryOnly=true}
 fitView();document.fonts.ready.then(schedulePins);window.speechSynthesis?.getVoices();
-

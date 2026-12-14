@@ -5,7 +5,7 @@ import { expect, test, type Response } from '@playwright/test';
 import { canonicalizeJcs } from '../../packages/editor-core/src/document/forensics/jcs';
 import { webOrigin } from './stog';
 import { UNCONFIRMED_V2, journalHolds, describePageOnFailure, dismissGuide, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork, int03Names } from './svjez-zadatak';
+import { createFreshAssignment, enrolAndStartWork, int03Names, postFromPage } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -120,6 +120,50 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     };
   });
   const { revision } = savedWork;
+
+  await test.step('Prije predaje student u editoru odgovara na komentar mentora uz spremljenu reviziju', async () => {
+    const teacher = await browser.newContext({ baseURL: webOrigin });
+    try {
+      const teacherPage = await teacher.newPage();
+      await signInThroughPreloader(teacherPage, 'demo-teacher');
+      const { documentId } = savedWork;
+      const question = `Koje ste lišće koristili za kompost (${runId})?`;
+      const answer = `Koristili smo lišće jabuke (${runId}).`;
+      const created = await postFromPage(teacherPage, '/api/v1/comments/create', {
+        documentId, revision, body: question, anchor: null,
+      });
+      expect(created.status).toBe(200);
+      expect(created.body).toMatchObject({ id: expect.any(String) });
+      const threadId = created.body.id as string;
+
+      // Reopen the saved draft to fetch the mentor's new thread before the simulated outage.
+      await page.reload();
+      await expect(editor).toBeEditable({ timeout: 30_000 });
+      await dismissGuide(page);
+      await expect(editor).toContainText(paragraphs[0]);
+      const card = page.locator('[data-comments-root] [data-cid]').filter({ hasText: question });
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await expect(card).toHaveAttribute('data-cid', threadId);
+      await card.locator('[data-act="reply"]').click();
+      await card.getByRole('textbox').fill(answer);
+      const [reply] = await Promise.all([
+        page.waitForResponse((response) => isPost(response, `${webOrigin}/api/v1/comments/reply`)),
+        card.getByRole('textbox').press('Control+Enter'),
+      ]);
+      await expectHttp200(reply, 'Odgovor studenta');
+      expect(reply.request().postDataJSON()).toMatchObject({ threadId, body: answer });
+      await expect(card.getByText(answer, { exact: true })).toBeVisible();
+
+      const listed = await postFromPage(teacherPage, '/api/v1/comments/list', { documentId });
+      expect(listed.status).toBe(200);
+      expect(listed.body.comments).toEqual(expect.arrayContaining([
+        expect.objectContaining({ threadId, position: 1, authorRole: 'teacher', body: question, revision }),
+        expect.objectContaining({ threadId, position: 2, authorRole: 'student', body: answer, revision }),
+      ]));
+    } finally {
+      await teacher.close();
+    }
+  });
 
   await test.step('INT-14: lokalna verzija V2 ostaje na uređaju jer poslužitelj ne odgovara', async () => {
     // The commit of V2 reaches the network, but its answer never comes back (A08, N03): the device
