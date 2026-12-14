@@ -111,7 +111,7 @@ function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; sl
   return (
     <section className={page.tasks} aria-labelledby="kolegij-zadaci">
       <div className={page.head}>
-        <h2 id="kolegij-zadaci">{t.tasks}</h2>
+        <h2 tabIndex={-1} className={page.target} id="kolegij-zadaci">{t.tasks}</h2>
         {assignments.length === 0 ? null : <span className={page.muted}>{t.tasksDone.replace("{n}", String(done)).replace("{total}", String(assignments.length))}</span>}
       </div>
       {assignments.length === 0 ? <p className={own.note}>{t.noTasks}</p> : (
@@ -157,7 +157,7 @@ function Passing({ rules, slot }: { rules: PassingRules; slot: number }) {
   return (
     <section className={own.course} aria-labelledby="kolegij-polaganje">
       <div className={page.head}>
-        <h2 id="kolegij-polaganje">{t.passing}</h2>
+        <h2 tabIndex={-1} className={page.target} id="kolegij-polaganje">{t.passing}</h2>
         {entered === null ? null : <span className={page.muted}>{entered}</span>}
       </div>
       {rules.elements.length === 0 ? null : (
@@ -188,7 +188,7 @@ function Passing({ rules, slot }: { rules: PassingRules; slot: number }) {
 function PassingEmpty() {
   return (
     <section className={own.course} aria-labelledby="kolegij-polaganje">
-      <h2 id="kolegij-polaganje">{t.passing}</h2>
+      <h2 tabIndex={-1} className={page.target} id="kolegij-polaganje">{t.passing}</h2>
       <p className={own.note}>{t.passingEmpty}</p>
     </section>
   );
@@ -199,7 +199,7 @@ function Literature({ items }: { items: LiteratureItem[] }) {
   return (
     <section className={own.course} aria-labelledby="kolegij-literatura">
       <div className={page.head}>
-        <h2 id="kolegij-literatura">{t.literature}</h2>
+        <h2 tabIndex={-1} className={page.target} id="kolegij-literatura">{t.literature}</h2>
         <span className={page.muted}>{t.literatureCount.replace("{n}", String(items.length)).replace("{unit}", unit)}</span>
       </div>
       <ol className={page.lit}>
@@ -212,7 +212,7 @@ function Literature({ items }: { items: LiteratureItem[] }) {
 function Links({ shown, links }: { shown: LinkKey[]; links: CourseHeader["links"] }) {
   return (
     <section className={own.course} aria-labelledby="kolegij-vise">
-      <h2 id="kolegij-vise">{t.more}</h2>
+      <h2 tabIndex={-1} className={page.target} id="kolegij-vise">{t.more}</h2>
       <ul className={page.links}>
         {shown.map((k) => <li key={k}><a href={links[k] ?? undefined} rel="noopener noreferrer">{t.links[k]}</a><span className={page.muted}>{t.linkNotes[k]}</span></li>)}
       </ul>
@@ -269,6 +269,14 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {ready === null ? null : (
         <>
           <Header c={ready.course} />
+          {ready.assignments.length === 0 ? null : (
+            <nav className={page.jumps} aria-label={ready.course.name}>
+              <a href="#kolegij-zadaci">{t.tasks}</a>
+              <a href="#kolegij-polaganje">{t.passing}</a>
+              {literature.length > 0 ? <a href="#kolegij-literatura">{t.literature}</a> : null}
+              {Object.values(ready.course.links).some((link) => link !== null) ? <a href="#kolegij-vise">{t.more}</a> : null}
+            </nav>
+          )}
           <AnnouncementList role="student" courseId={courseId} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} />
           <WeeklyPlan courseId={courseId} role="student" />
