@@ -110,10 +110,11 @@
   .wrap[data-list-table] td[data-summary]::before { display: none; }
 }
 
-.mobileSort { display: none; }
+.summaryLabel, .mobileSort { display: none; }
 @container (max-width: 640px) {
   .wrap[data-list-table] .table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .wrap[data-list-table] .table thead button { display: none; }
+  .summaryLabel { display: block; font-size: var(--fs-sm); color: var(--ink-3); }
   .mobileSort { display: flex; align-items: center; gap: 8px; }
   .mobileSort :is(button,select) { font: inherit; color: var(--ink); background: transparent; padding: 0 8px;
     min-height: 44px; min-width: 0; max-width: 100%; border: 1px solid var(--rule-2); border-radius: 9px; }

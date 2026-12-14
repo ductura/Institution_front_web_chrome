@@ -1,4 +1,5 @@
 "use client";
+import { searchMatcher } from "../search";
 
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 
@@ -17,6 +18,8 @@ export type DataTableColumn<R> = {
   /** The column that names the row (e.g. the student): its cells are row headers. */
   rowHeader?: boolean;
   numeric?: boolean;
+  /** Short visible context for a mobile summary value, e.g. a count without units. */
+  mobileSummaryLabel?: string;
 };
 
 export type DataTableProps<R> = {
@@ -81,7 +84,7 @@ export function DataTable<R>({
     onSearchChange?.(next);
   }
   const searchable = searchText && !range;
-  const term = searchable ? query.trim().toLocaleLowerCase(locale) : "";
+  const term = searchable ? query.trim() : "";
   const sortable = columns.filter(c => c.sortValue);
   const [localSort, setLocalSort] = useState<SortState | null>(initialSort ?? null);
   const requestedSort = sortState === undefined ? localSort : sortState;
@@ -94,7 +97,8 @@ export function DataTable<R>({
 
   const sorted = useMemo(() => {
     const key = sort ? columns.find((column) => column.id === sort.column)?.sortValue : undefined;
-    const matches = term && searchText ? rows.filter(row => searchText(row).toLocaleLowerCase(locale).includes(term)) : rows;
+    const match = searchMatcher(term, locale);
+    const matches = term && searchText ? rows.filter(row => match(searchText(row))) : rows;
     return key && sort ? sortRows(matches, key, sort.direction) : matches;
   }, [rows, columns, sort, searchText, term, locale]);
 
@@ -139,7 +143,12 @@ export function DataTable<R>({
                     {!details && (canExpand ? <span className={styles.wide}>{column.cell(row)}</span> : column.cell(row))}
                   </th>
                 : <td key={column.id} role="cell" data-label={column.header} data-summary={fold && column.id === summaryColumn || undefined}
-                    data-numeric={numeric(column)}>{column.cell(row)}</td>)}
+                    data-numeric={numeric(column)}>
+                    {fold && column.id === summaryColumn && column.mobileSummaryLabel && (
+                      <span className={styles.summaryLabel} aria-hidden="true">{column.mobileSummaryLabel} </span>
+                    )}
+                    {column.cell(row)}
+                  </td>)}
             </tr>
             {details && open && <tr role="row" className={styles.detail}><td role="cell" colSpan={columns.length}>{details(row)}</td></tr>}
           </Fragment>

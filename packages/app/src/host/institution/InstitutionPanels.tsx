@@ -2,6 +2,7 @@
 
 import { focusHit, useRoleTarget } from "../shell/search/role-target";
 import { Grouped } from "../shared/Grouped";
+import { useReturnScroll, useReturnState } from "../shared/return-state";
 import { SegmentedControl, Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -166,7 +167,7 @@ const dateOf = (iso: string) => zagrebParts(iso)?.date ?? "";
 export function UsersPanel() {
   const t = messagesHr.teacherRoles;
   const [state, retry] = useRead(readTeacherRoles);
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useReturnState("admin-roles:status", "all");
   const hit = useRoleTarget("user:");
   useEffect(() => { if (hit) setStatus("all"); }, [hit]);
   const [step, setStep] = useState<RoleStep>({ kind: "idle" });
@@ -366,7 +367,7 @@ const count = (n: number, forms: { one: string; few: string; many: string }) => 
 export function CoursesPanel({ here }: { here?: string } = {}) {
   const t = messagesHr.institutionCourses;
   const unnamed = messagesHr.teacherRoles.unnamed;
-  const [asked, setAsked] = useState<string | null>(null);
+  const [asked, setAsked] = useReturnState<string | null>("admin-courses:year", null);
   const hit = useRoleTarget("adminCourse:");
   useEffect(() => { if (hit) setAsked(null); }, [hit]);
   const [state, retry] = useRead<CoursesRead>(async () => {
@@ -410,6 +411,7 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
       focused.current = hit;
     }
   }, [hit, state]);
+  useReturnScroll(state.kind === "ok");
   // A year picked in the list asks again for its own courses.
   const first = useRef(true);
   useEffect(() => {

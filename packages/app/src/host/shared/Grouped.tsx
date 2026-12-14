@@ -1,6 +1,7 @@
 "use client";
+import { SearchField, hrCount, searchMatcher } from "@ductura/ui";
 import { useReturnScroll, useReturnState } from "./return-state";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
 import css from "./Grouped.module.css";
 
@@ -15,7 +16,7 @@ type Props<T> = {
   filters?: ReactNode;
   initialQuery?: string;
   queryTrigger?: object;
-  search?: (item: T) => string;
+  search?: (item: T) => string | readonly string[];
   count?: (items: readonly T[]) => number;
   children: (items: readonly T[], expanded?: boolean, term?: string) => ReactNode;
 };
@@ -48,15 +49,26 @@ export function Grouped<T>({
   const [expanded, expand] = useReturnState<Set<string>>(storage + ":open", () => new Set());
   const [foldedHits, foldHits] = useReturnState<Set<string>>(storage + ":fold", () => new Set());
   const [query, find] = useReturnState(storage + ":query", initialQuery);
+  const pager = useReturnState(storage + ":position", 0);
+  const [, resetPosition] = pager;
+  const previousTarget = useRef({ initialQuery, queryTrigger });
   const [animate, transition] = useState(false);
   useReturnScroll(items.length > 0);
   useEffect(() => {
-    if (!initialQuery) return;
+    // On Back the initial search must not overwrite the restored visit.
+    const previous = previousTarget.current;
+    previousTarget.current = { initialQuery, queryTrigger };
+    if (!initialQuery || (previous.initialQuery === initialQuery && previous.queryTrigger === queryTrigger)) return;
+    resetPosition(0);
     find(initialQuery);
     foldHits(previous => previous.size ? new Set() : previous);
-  }, [initialQuery, queryTrigger, find, foldHits]);
+  }, [initialQuery, queryTrigger, find, foldHits, resetPosition]);
   const term = query.trim().toLocaleLowerCase("hr");
-  const visible = search && term ? items.filter((item) => search(item).toLocaleLowerCase("hr").includes(term)) : items;
+  const match = searchMatcher(term);
+  const visible = search && term ? items.filter(item => {
+    const text = search(item);
+    return typeof text === "string" ? match(text) : text.some(match);
+  }) : items;
   const flat = mode === "flat";
   const groups = new Map<string, Bucket<T>>();
   for (const item of visible) {
@@ -81,14 +93,17 @@ export function Grouped<T>({
   return (
     <div className={css.root} data-group-scope={scope}>
       {search && (
-        <input
+        <SearchField
           className={css.search}
-          type="search"
-          aria-label="Pretraži popis"
-          placeholder="Pretraži popis"
+          fill
+          label="Pretraži popis"
+          clearLabel="Očisti pretragu"
+          resultCount={visible.length}
+          countText={n => hrCount(n, ["rezultat", "rezultata", "rezultata"])}
           value={query}
-          onChange={(event) => {
-            find(event.target.value);
+          onChange={(value) => {
+            find(value);
+            resetPosition(0);
             foldHits(new Set());
           }}
         />
@@ -102,6 +117,7 @@ export function Grouped<T>({
             const next = event.target.value;
             transition(next === "flat");
             select(next);
+            resetPosition(0);
             foldHits(new Set());
             expand(new Set());
             try {
@@ -124,7 +140,7 @@ export function Grouped<T>({
       {visible.length === 0 ? (
         <p role="status">Nema rezultata za ovaj odabir.</p>
       ) : focus ? (
-        <FocusList key={mode + query} items={sequence}>
+        <FocusList key={mode + query} items={sequence} pager={pager}>
           {subset => children(subset, true, term)}
         </FocusList>
       ) : flat ? (
@@ -170,14 +186,17 @@ export function Grouped<T>({
 /** Keep the full set available for export and bulk actions outside the pager. */
 export function FocusList<T>({
   initialIndex = 0,
+  pager,
   items,
   children,
 }: {
   initialIndex?: number;
+  pager?: [number, (index: number) => void];
   items: readonly T[];
   children: (items: readonly T[]) => ReactNode;
 }) {
-  const [position, move] = useState(initialIndex);
+  const local = useState(initialIndex);
+  const [position, move] = pager ?? local;
   const focus = useAppearance().look === "Focus";
   if (!focus || items.length < 2) return <>{children(items)}</>;
   const index = Math.min(position, items.length - 1);

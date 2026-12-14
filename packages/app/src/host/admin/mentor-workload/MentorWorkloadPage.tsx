@@ -46,7 +46,7 @@ export default function MentorWorkloadPage({ title = t.title }: { title?: string
   const columns: DataTableColumn<MentorLoad>[] = [
     { id: "mentor", sortValue: (r) => nameText(r.name, t.unnamed), header: t.colMentor, cell: (r) => nameText(r.name, t.unnamed), rowHeader: true },
     { id: "mentees", header: t.colMentees, cell: (r) => String(r.mentees) },
-    { id: "awaiting", header: t.colAwaiting, cell: (r) => String(r.awaitingReview) },
+    { id: "awaiting", header: t.colAwaiting, mobileSummaryLabel: t.awaitingShort, cell: (r) => String(r.awaitingReview) },
   ];
 
   // 401 goes to sign-in without text on the page; 403 is the shared "no access" state.

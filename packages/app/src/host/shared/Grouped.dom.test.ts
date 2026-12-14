@@ -3,7 +3,8 @@ import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
 import { Grouped } from "./Grouped";
-import { parseAppearance } from "../settings/display/Appearance";
+import { ReturnContext } from "./return-state";
+import { AppearanceProvider, parseAppearance } from "../settings/display/Appearance";
 
 it("keeps all entries closed by default, groups equal names by course ID and remembers flat view", async () => {
   const host = document.createElement("div");
@@ -47,21 +48,79 @@ it("validates stored preferences without overwriting an existing theme", () => {
 it("reopens a folded match when the same search target is chosen again", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
-  const list = () => h(Grouped<string>, {
-    items: ["A", "B"],
+  const visits = new Map();
+  const previous = history.state;
+  const list = () => h(ReturnContext.Provider, { value: visits }, h(Grouped<string>, {
+    items: ["Iva Đurić", "Iva Jurić"],
     label: "Po kolegiju",
     scope: "search",
     by: (item) => item,
     search: (item) => item,
-    initialQuery: "A",
+    initialQuery: "duric iva",
     queryTrigger: {},
     children: (items) => h("p", null, items.join("")),
-  });
+  }));
   await act(async () => root.render(list()));
   expect(host.querySelectorAll("p")).toHaveLength(1);
   await act(async () => host.querySelector<HTMLButtonElement>("button[aria-expanded=true]")!.click());
   expect(host.querySelector("[hidden] p")).not.toBeNull();
+  await act(async () => root.render(null));
+  await act(async () => root.render(list()));
+  expect(host.querySelector("[hidden] p")).not.toBeNull();
   await act(async () => root.render(list()));
   expect(host.querySelector("[hidden] p")).toBeNull();
+  await act(async () => root.unmount());
+  history.replaceState(previous, "");
+});
+
+it("restores the Focus position on return and resets it for a new grouping", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const visits = new Map();
+  const previous = history.state;
+  const list = h(Grouped<string>, {
+    items: ["A", "B", "C"],
+    label: "Po kolegiju",
+    scope: "focus",
+    by: item => item,
+    children: items => h("p", null, items.join("")),
+  });
+  const draw = (show: boolean) => act(async () => root.render(h(ReturnContext.Provider, { value: visits },
+    h(AppearanceProvider, { children: show ? list : null }))));
+  localStorage.setItem("ductura.appearance.v1", JSON.stringify({ look: "Focus" }));
+  try {
+    await draw(true);
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Sljedeće"]')!.click());
+    expect(host.querySelector("p")?.textContent).toBe("B");
+    await draw(false);
+    await draw(true);
+    expect(host.querySelector("p")?.textContent).toBe("B");
+    const select = host.querySelector("select")!;
+    await act(async () => {
+      select.value = "flat";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.querySelector("p")?.textContent).toBe("A");
+  } finally {
+    await act(async () => root.unmount());
+    localStorage.clear();
+    history.replaceState(previous, "");
+  }
+});
+
+it("keeps all words within one student's result on a multi-student card", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  await act(async () => root.render(h(Grouped<string>, {
+    items: ["A", "B"],
+    label: "Po kolegiju",
+    scope: "search-rows",
+    by: item => item,
+    search: item => item === "A" ? ["Iva Horvat", "Tin Đurić"] : ["Iva Đurić"],
+    initialQuery: "duric iva",
+    children: items => h("p", null, items.join("")),
+  })));
+  expect(host.querySelector("p")?.textContent).toBe("B");
+  expect(host.textContent).toContain("1 rezultat");
   await act(async () => root.unmount());
 });

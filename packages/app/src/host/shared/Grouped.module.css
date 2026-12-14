@@ -17,17 +17,7 @@
   margin-bottom: 12px;
 }
 .search {
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
   margin-bottom: 12px;
-  border: 1px solid var(--rule-2);
-  background: var(--field);
-  border-radius: 11px;
-  padding: 0 12px;
-  color: inherit;
-  font: inherit;
-  min-height: 44px;
 }
 .controls select,
 .controls button,
@@ -98,8 +88,8 @@
   min-width: 44px;
 }
 @container (max-width:540px) {
-  .search {
-    font-size: 16px;
+  .root .search {
+    --sf-fs: 16px;
   }
   .controls {
     justify-content: space-between;

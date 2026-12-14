@@ -1,3 +1,4 @@
+import { searchMatcher } from "@ductura/ui";
 import type { TaskRow } from "./model";
 
 // VIZ-MOJI-ZADACI: the logic of the glass list of the home, over the rows the home already builds.
@@ -18,13 +19,11 @@ export type DeskFilter = "all" | "week" | "late" | "submitted";
 
 const WEEK_MS = 7 * 86_400_000;
 
-const plain = (text: string): string => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/** Search in the title, the course and the kind of work; case and diacritics do not matter. */
-export function matchesQuery(row: Pick<TaskRow, "title" | "course" | "typeLabel">, query: string): boolean {
-  const needle = plain(query.trim());
-  if (needle === "") return true;
-  return plain(`${row.title} ${row.course} ${row.typeLabel}`).includes(needle);
+/** Search across title, course and kind, regardless of word order. */
+export function taskMatcher(query: string) {
+  const match = searchMatcher(query);
+  return (row: Pick<TaskRow, "title" | "course" | "typeLabel">) =>
+    match(`${row.title} ${row.course} ${row.typeLabel}`);
 }
 
 /**

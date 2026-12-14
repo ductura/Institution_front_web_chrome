@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
@@ -171,16 +171,24 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
   toggle: (taskId: string, stepId: string, done: boolean) => void;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
-  const first = selected.slice(0, 7) + "-01";
+  // Arrow keys may preview another month without changing the saved selection.
+  const [cursor, setCursor] = useState<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const cursorDay = cursor ?? selected;
+  useLayoutEffect(() => {
+    if (cursor) grid.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+  }, [cursor]);
+  const first = cursorDay.slice(0, 7) + "-01";
   const next = addDays(first, 31).slice(0, 7) + "-01";
   // Hover should not convert every task to a Zagreb date again.
   const entries = useMemo(() => {
     const days = Array.from({ length: Number(addDays(next, -1).slice(-2)) }, (_, i) => addDays(first, i));
     return itemsByDay(days, rows, plans);
   }, [first, next, rows, plans]);
-  const active = entries.find(item => item.day === preview) ?? entries.find(item => item.day === selected);
+  const active = entries.find(item => item.day === preview) ?? entries.find(item => item.day === cursorDay);
   const choose = (day: string) => {
     setPreview(null);
+    setCursor(null);
     select(day);
   };
   const offset = weekDays(weekStart(first)).indexOf(first);
@@ -199,7 +207,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
         <span className={monthStyle.due}>{w.deadlines}</span>
         <span className={monthStyle.plan}>{w.steps}</span>
       </div>
-      <div className={monthStyle.month} data-appearance-card="" onPointerLeave={() => setPreview(null)}>
+      <div ref={grid} className={monthStyle.month} data-appearance-card="" onPointerLeave={() => setPreview(null)}>
         {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map(d => <span key={d}>{d}</span>)}
         {entries.slice(0, offset).map(({ day }) => <span key={"pad" + day} />)}
         {entries.map(({ day, deadlines, steps }) => {
@@ -208,16 +216,24 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
           return (
             <button key={day} type="button" aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
               aria-label={`${weekdayName(day)}, ${longDay(day)} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
-              aria-controls="month-agenda" tabIndex={day === selected ? 0 : -1}
+              aria-controls="month-agenda" tabIndex={day === cursorDay ? 0 : -1}
               onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(day); }}
-              onFocus={() => setPreview(day)} onBlur={() => setPreview(null)}
+              onFocus={() => setCursor(day)}
+              onBlur={event => {
+                if (!grid.current?.contains(event.relatedTarget)) {
+                  setCursor(current => current === day ? null : current);
+                }
+              }}
               onKeyDown={event => {
-                if (event.key === "Escape") setPreview(null);
+                if (event.key === "Escape") {
+                  setPreview(null);
+                  setCursor(selected);
+                }
                 const step = arrowStep.get(event.key);
                 if (step === undefined || event.altKey || event.metaKey || event.ctrlKey) return;
                 event.preventDefault();
-                const buttons = event.currentTarget.parentElement?.querySelectorAll("button");
-                buttons?.[Number(day.slice(-2)) - 1 + step]?.focus();
+                setPreview(null);
+                setCursor(addDays(day, step));
               }}
               onClick={() => choose(day)}>
               <span className={monthStyle.date}>
