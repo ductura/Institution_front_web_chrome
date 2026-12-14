@@ -5,8 +5,11 @@
 .d30 .as-rating-privacy{display:none}
 .d30 .as-lock button{display:inline;min-height:0;padding:0;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{display:inline}
+/* Reserve the wider badge before focus so the textarea stays under the fingertip. */
+.d30 .as-signature{display:grid;justify-items:end;align-items:center}
+.d30 .as-signature>.as-badge{grid-area:1/1}
 .d30 .as-blind-start:not(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) #as-comment-info,
-.d30 .as-blind-start:is(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) .as-badge:not(#as-comment-info){display:none}
+.d30 .as-blind-start:is(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) .as-badge:not(#as-comment-info){visibility:hidden}
 .d30 .as-rail{padding:16px 14px}
 .d30 .as-rail-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .d30 .as-mobile-select{display:none}

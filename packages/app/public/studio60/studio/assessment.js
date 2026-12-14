@@ -367,7 +367,7 @@
       ${list.filter(x=>x.chapter===focus.chapter).map(x=>`<button type="button" class="as-blind-line" data-do="as-blind-pick" ${idAttr(list.indexOf(x))} aria-pressed="${x===focus}"><span class="as-number">${String(list.indexOf(x)+1).padStart(2,'0')}</span><span>${h(mask(c,x.text))}</span></button>`).join('')}</article>
       <div class="d-between">${current?button('as-before','Prethodni dio','ArrowLeft','soft'):'<span></span>'}${current+1<chapters.length?button('as-after','Sljedeći dio','ArrowRight','soft'):''}</div></section>`:empty('U radu još nema odlomaka za čitanje.');
     const form=c.teacher&&focus?`<aside class="d-card d-stack${c.comment&&!visible.length?' as-blind-start':''}"><div class="d-between"><h3>Odlomak ${list.indexOf(focus)+1}</h3>
-      ${!c.comment||!visible.length?badge('Bez potpisa','EyeOff'):''}${signature}</div>
+      ${c.comment&&!visible.length?`<span class="as-signature">${badge('Bez potpisa','EyeOff')}${signature}</span>`:signature||badge('Bez potpisa','EyeOff')}</div>
       <div class="d-quote">${h(short(mask(c,focus.text),134))}</div>
       ${field('as-blind-note','Povratna informacija',mask(c,u.drafts[blindKey(c)]),'Što bi čitatelju pomoglo da bolje razumije ovaj dio?','area','maxlength="2000" '+preview)}
       <div class="d-row">${c.privateReview&&!c.comment?'':button('as-blind-share',publish,'Check','primary',preview)}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>

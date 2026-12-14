@@ -462,6 +462,9 @@ try {
           }
         };
         const [,skip]=await Promise.all([act(app,live,step,actions),runPrototype()]);
+        // The reference returns via the role button, the app via a separate dialog.
+        // Compare both after the pointer has left those different controls.
+        if(step==="preview-role")await Promise.all([app.mouse.move(0,0),zip.mouse.move(0,0)]);
         if(action.n===58&&step==="cm-add")slideSource=await live.locator("#cm-source").inputValue();
         if(skip){
           record.status=skip;

@@ -372,6 +372,42 @@ test("opening sentence focus keeps the shelf selection for the next tool", async
   await expect(frame.locator("#wt-linked")).toHaveValue(explicit);
 });
 
+test("passport actions fit on one row on narrow phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const { frame, click, go } = await openReview(page);
+  await go(60);
+  await click("add");
+  const buttons = frame.locator(".wt-stage .d-row button");
+  await expect(buttons).toHaveCount(3);
+  for (const width of [320, 360, 375, 395, 399]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect.poll(() => buttons.evaluateAll(async elements => {
+      await document.fonts.ready;
+      const top = elements[0]?.getBoundingClientRect().top;
+      return elements.length === 3 && elements.every(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.top === top && rect.width >= 44 && rect.height >= 44 &&
+          el.scrollWidth <= el.clientWidth;
+      });
+    }), { message: `Passport layout at ${width}px` }).toBe(true);
+  }
+});
+
+test("the signature notice keeps the blind feedback field in place on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const { frame, go } = await openReview(page);
+  await go(13);
+  const field = frame.locator("#as-blind-note");
+  await field.scrollIntoViewIfNeeded();
+  const top = await field.evaluate(async el => {
+    await document.fonts.ready;
+    return (el as HTMLTextAreaElement).offsetTop;
+  });
+  await field.focus();
+  await expect(frame.locator("#as-comment-info")).toBeVisible();
+  expect(await field.evaluate(el => (el as HTMLTextAreaElement).offsetTop)).toBe(top);
+});
+
 test("a blind draft stays private until a signed comment preview is requested for its original paragraph", async ({ page }) => {
   const { frame, click, go } = await openReview(page);
   const host = page.locator("body");
