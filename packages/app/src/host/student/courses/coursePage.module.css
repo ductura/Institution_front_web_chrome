@@ -29,3 +29,6 @@
 .links li .muted { margin-top: -10px; padding-bottom: 6px; }
 @media (max-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr); } }
 
+.jumps { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.jumps a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: var(--fs-sm); text-underline-offset: 3px; }
+.target { scroll-margin-block-start: 6rem; }

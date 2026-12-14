@@ -74,6 +74,7 @@ export type TaskCardProps = {
   foot?: ReactNode;
   /** The element the card is: an `li` in a `TaskCardList`, else a `div`. */
   as?: "li" | "div";
+  hidden?: boolean;
   /** The page's own data attributes on the card (a row's kind and id that its tests and scripts find it by). */
   marks?: Record<`data-${string}`, string>;
 };
@@ -83,7 +84,7 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, expansion, tools, foot, as: Item = "div", marks }: TaskCardProps) {
+export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, expansion, tools, foot, as: Item = "div", hidden, marks }: TaskCardProps) {
   const toggleId = useId();
   const [localOpen, setOpen] = useState(false);
   const open = expansion?.open ?? localOpen;
@@ -93,7 +94,7 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
   const hasActions = Boolean(action || time);
   const Title = heading === undefined ? "span" : heading.level === 2 ? "h2" : "h3";
   return (
-    <Item {...marks} className={styles.card} data-slot={slot} data-u={leaf?.tone}
+    <Item {...marks} hidden={hidden} className={styles.card} data-slot={slot} data-u={leaf?.tone}
       data-nl={leaf ? undefined : ""} data-nt={hasTools ? undefined : ""}>
       {leaf ? (
         <span className={styles.disc} aria-hidden="true">
