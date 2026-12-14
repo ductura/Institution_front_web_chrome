@@ -40,7 +40,14 @@ async function review(page: Page) {
   });
   const frame = page.frameLocator("iframe");
   const field = (name: string) => frame.locator("#mn-" + name);
-  const click = (name: string) => frame.locator('[data-do="mn-' + name + '"]').click();
+  const click = async (name: string) => {
+    const button = frame.locator('[data-do="mn-' + name + '"]');
+    if (["method-share", "method-reply", "meaning-invite", "meaning-share", "meaning-publish", "advice-comment"].includes(name)) {
+      await frame.locator("[data-sys=teacher]").click();
+      await expect(frame.locator(`#d-teacher [data-do=mn-${name}]`)).toBeVisible();
+    }
+    await button.click();
+  };
   async function go(index: number) {
     const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
     if (!await search.isVisible() && await frame.locator(".d-logo").isVisible()) await frame.locator(".d-logo").click();
@@ -244,7 +251,7 @@ test("a submitted work confirms the private interpretation only after saving and
   await expect(page.locator("body")).not.toHaveAttribute("data-comment");
 });
 
-test("narrow phones keep the student example and comment actions together", async ({ page }) => {
+test("phones keep the student example in place and expose comment transfer through the teacher menu", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   const { frame, field, click, go } = await review(page);
   await go(41);
@@ -253,34 +260,39 @@ test("narrow phones keep the student example and comment actions together", asyn
   await field("opt-b").fill("Usporedi uzorke.");
   await expect(field("publication-advice-create")).toContainText("potvrdiš slanje");
   await click("advice-create");
-  const actions = frame.locator('[data-do="mn-role"], [data-do="mn-advice-comment"]');
-  await expect(actions).toHaveCount(2);
-  for (const width of [320, 340, 359, 360, 390]) {
+  const example = frame.locator(".mn-advice-actions [data-do=mn-role]");
+  const menu = frame.locator("[data-sys=teacher]");
+  const transfer = frame.locator("#d-teacher [data-do=mn-advice-comment]");
+  await expect(frame.locator(".d-content [data-do=mn-advice-comment]")).toHaveCount(0);
+  for (const width of [320, 340, 359, 360, 390, 400, 1440]) {
     await page.setViewportSize({ width, height: 680 });
-    await expect.poll(() => actions.evaluateAll(async buttons => {
+    await expect.poll(() => example.evaluate(async button => {
       await document.fonts.ready;
-      const top = buttons[0]?.getBoundingClientRect().top;
-      return buttons.length === 2 && buttons.every(button => {
-        const rect = button.getBoundingClientRect();
-        return rect.top === top && rect.height >= 44 && button.scrollWidth <= button.clientWidth;
-      });
-    }), { message: `Advice actions at ${width}px` }).toBe(true);
+      const rect = button.getBoundingClientRect();
+      const bounds = button.parentElement!.getBoundingClientRect();
+      const mobile = window.innerWidth <= 400;
+      return (mobile ? rect.left === bounds.left : rect.right === bounds.right) &&
+        rect.height >= (window.innerWidth <= 390 ? 44 : 39) && button.scrollWidth <= button.clientWidth;
+    }), { message: `Student example at ${width}px` }).toBe(true);
+    await menu.click();
+    await expect(transfer).toBeVisible();
+    await expect(transfer).toHaveAccessibleName("Prenesi oba prijedloga u komentar");
+    await expect.poll(() => transfer.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= window.innerWidth && rect.height >= (window.innerWidth <= 390 ? 44 : 39)
+        && button.scrollWidth <= button.clientWidth;
+    }), { message: `Menu transfer at ${width}px` }).toBe(true);
+    await transfer.press("Escape");
+    await expect(menu).toBeFocused();
+    await expect(transfer).toBeHidden();
   }
-  for (const width of [400, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect.poll(() => frame.locator(".mn-advice-actions").evaluate(row => {
-      const bounds = row.getBoundingClientRect();
-      const example = row.querySelector('[data-do="mn-role"]')!.getBoundingClientRect();
-      return [example.left === bounds.left, example.right === bounds.right];
-    })).toEqual([width === 400, width === 1440]);
-  }
-  const example = frame.locator("[data-do=mn-role]");
-  await example.focus();
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
   await page.setViewportSize({ width: 400, height: 900 });
-  await expect(example).toBeFocused();
-  await example.press("Tab");
-  await expect(frame.locator("[data-do=mn-advice-comment]")).toBeFocused();
-  await click("advice-comment");
+  await menu.press("Enter");
+  await menu.press("Tab");
+  await expect(transfer).toBeFocused();
+  await transfer.press("Enter");
+  await expect(transfer).toBeHidden();
   await expect(page.locator("body")).toHaveAttribute("data-comment", /Usporedi uzorke/);
 });
 

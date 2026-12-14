@@ -79,17 +79,20 @@
   .d30 .dc-meter {gap: 10px}
   .d30 .dc-meter output {font-size: 17px}
 }
-.d30 .dc-message:has([data-do=prepareTranscript]) {container: voice-card / inline-size}
-.d30 .dc-message .d-between:has([data-do=prepareTranscript]):not(:has([data-ask])) {flex-wrap: nowrap}
-.d30 .dc-message .d-between:has([data-do=prepareTranscript]) .d-btn:not([data-do=jump]) {flex: none}
+.d30 .dc-message:has([data-do=voiceActions]) {container: voice-card / inline-size}
+.d30 .dc-message .d-between:has([data-do=voiceActions]):not(:has([data-ask])) {flex-wrap: nowrap}
+.d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn:not([data-do=jump]) {flex: none}
 .d30 .dc-message [data-do=jump] span {overflow: hidden;white-space: nowrap;text-overflow: ellipsis}
 /* Let the caption and remove action retain their normal size when they fit.
    Extend each touch target into the free space above and below the row. */
 @container voice-card (max-width: 352px) {
-  .d30 .dc-message .d-between:has([data-do=prepareTranscript]) .d-btn {position:relative;min-height:43px}
-  .d30 .dc-message .d-between:has([data-do=prepareTranscript]) .d-btn::after {content:"";position:absolute;inset:-2px 0}
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn {position:relative;min-height:43px}
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn::after {content:"";position:absolute;inset:-2px 0}
 }
 @container voice-card (max-width: 310px) {
-  .d30 .dc-message .d-between:has([data-do=prepareTranscript]) {gap: 5px}
-  .d30 .dc-message .d-between:has([data-do=prepareTranscript]) .d-btn {padding-inline: 3px;gap: 4px}
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) {gap: 5px}
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn {padding-inline: 3px;gap: 4px}
 }
+.d30 .dc-message [data-do=voiceActions][aria-expanded=true] svg {transform: rotate(180deg)}
+.d30 .dc-sharing {border-top: 1px solid var(--line);padding-top: 12px;gap: 8px}
+.d30 .dc-sharing .d-btn {min-height: 44px}

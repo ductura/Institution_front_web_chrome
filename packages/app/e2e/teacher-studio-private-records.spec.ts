@@ -85,6 +85,35 @@ test("the desk pins private tables by choice and reopens the exact dataset after
   expect(await actions()).toEqual([]);
 });
 
+test("a new teacher desk shows the linked table and respects a later manual removal", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 28);
+  const open = async (n: string) => {
+    await frame.locator(".d-logo").click();
+    const search = frame.getByRole("searchbox");
+    await search.fill(n);
+    await search.press("Enter");
+  };
+  await frame.locator("[data-sys=teacher]").click();
+  for (const name of ["Bez veze", "Povezana tablica"]) {
+    await click("ev-new-table");
+    await frame.locator("#ev-name").fill(name);
+    await frame.locator("#ev-raw").fill("Skupina;Broj\nA;12\nB;18");
+    await click("ev-confirm-table");
+  }
+  await frame.locator("#ev-attach").selectOption({ index: 1 });
+  await click("ev-attach");
+  await open("51");
+  const cards = frame.locator(".wt-tablecard");
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText("Povezana tablica");
+  await cards.locator("[data-do=remove]").click();
+  await open("28");
+  await open("51");
+  await expect(cards).toHaveCount(0);
+  await expect(frame.locator("#wt-kind")).toBeVisible();
+  expect(await actions()).toEqual([]);
+});
+
 test("unsent audio follows its paragraph across tools and stays out of saves", async ({ page }) => {
   const { frame, click, actions } = await review(page, 16);
   // A short, silent mono WAV.
@@ -136,7 +165,11 @@ test("unsent audio follows its paragraph across tools and stays out of saves", a
   const saved = frame.locator(".dc-message");
   await expect(saved.locator(".d-quote")).toHaveText("Prvi odlomak.");
   await expect(saved.locator(".dc-pre")).toHaveText(draft);
-  await expect(saved).toContainText("Prijenos teksta ne uključuje zvuk.");
+  const sharing = saved.locator("[data-do=voiceActions]");
+  await expect(sharing).toHaveAttribute("aria-expanded", "false");
+  await sharing.press("Enter");
+  await expect(saved.getByRole("button", { name: "Podijeli snimku" })).toBeFocused();
+  await expect(saved.getByText(/Prijenos teksta ne uključuje zvuk/)).toBeVisible();
   expect(await actions()).toEqual([]);
   await saved.getByRole("button", { name: "Podijeli snimku" }).click();
   const initial = { nodeId: "first", quote: "Prvi odlomak.", note: draft, audio: "data:audio/wav;base64," + buffer.toString("base64") };
@@ -144,6 +177,7 @@ test("unsent audio follows its paragraph across tools and stays out of saves", a
   await paragraph.selectOption({ index: 0 });
   await expect(audio).toBeHidden();
   await expect(text).toHaveValue("");
+  await sharing.click();
   await saved.getByRole("button", { name: "Pripremi tekst za studenta" }).click();
   await expect.poll(actions).toEqual([
     { type: "studio-audio", initial },
@@ -249,6 +283,25 @@ test("a long work title keeps the voice note actions together and the full title
   }
 });
 
+test("sharing an older voice note targets its own paragraph and keeps the newer note private", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 16);
+  await frame.locator("#dcTranscript").fill("Prvi prijepis.");
+  await click("sendAudio");
+  await frame.locator("#dcParagraph").selectOption({ index: 1 });
+  await frame.locator("#dcTranscript").fill("Drugi prijepis.");
+  await click("sendAudio");
+  const cards = frame.locator(".dc-message");
+  await expect(cards).toHaveCount(2);
+  const older = cards.filter({ hasText: "Prvi prijepis." });
+  const newer = cards.filter({ hasText: "Drugi prijepis." });
+  await older.locator("[data-do=voiceActions]").click();
+  await expect(newer.locator("[data-do=voiceActions]")).toHaveAttribute("aria-expanded", "false");
+  await expect(newer.locator("[data-do=prepareTranscript]")).toBeHidden();
+  expect(await actions()).toEqual([]);
+  await older.getByRole("button", { name: "U komentar" }).click();
+  await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body: "Prvi prijepis." }]);
+});
+
 test("a text-only voice note opens the original paragraph in a comment draft", async ({ page }) => {
   const { frame, click, actions } = await review(page, 16);
   const body = "Provjeri navod.";
@@ -258,7 +311,14 @@ test("a text-only voice note opens the original paragraph in a comment draft", a
   const saved = frame.locator(".dc-message");
   await expect(saved.locator("audio, [data-do=shareVoice]")).toHaveCount(0);
   const transfer = saved.getByRole("button", { name: "U komentar", exact: true });
+  const sharing = saved.locator("[data-do=voiceActions]");
+  await expect(transfer).toBeHidden();
+  await sharing.press("Enter");
+  await expect(transfer).toBeFocused();
   await expect(transfer).toHaveAccessibleDescription("Prije slanja pregledaj komentar za studenta.");
+  await transfer.press("Escape");
+  await expect(sharing).toBeFocused();
+  await expect(transfer).toBeHidden();
   const buttons = saved.locator(".d-between button");
   await expect(buttons).toHaveCount(3);
   for (const width of [320, 340, 360, 390, 400]) {
@@ -278,14 +338,16 @@ test("a text-only voice note opens the original paragraph in a comment draft", a
     }), { message: `Voice note actions at ${width}px` }).toBe(true);
   }
   expect(await actions()).toEqual([]);
+  await sharing.click();
   await transfer.click();
+  await expect(sharing).toHaveAttribute("aria-expanded", "false");
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body }]);
 });
 
-test("the private passport keeps all three actions on one line on narrow phones", async ({ page }) => {
+test("the private passport keeps save, cancel and the actions menu on one line on narrow phones", async ({ page }) => {
   const { frame, click } = await review(page, 60);
   await click("add");
-  const actions = frame.locator(".wt-stage button");
+  const actions = frame.locator(".wt-stage .d-row > button, .wt-stage .wt-actions > summary");
   await expect(actions).toHaveCount(3);
   for (const width of [320, 340, 349, 350, 360, 369, 370, 375, 390, 400, 736, 760]) {
     await page.setViewportSize({ width, height: 720 });
@@ -312,6 +374,8 @@ test("a private passport entry stays private until a comment draft is requested"
   const body = "Dogovor o doradi drugog odlomka.";
   await frame.locator("#wt-entry").fill(body);
   await frame.locator("#wt-linked").selectOption({ index: 0 });
+  await expect(frame.locator('[data-do="prepare-entry"]')).toBeHidden();
+  await frame.locator(".wt-stage summary").click();
   await expect(frame.locator('[data-do="prepare-entry"]')).toHaveAccessibleName("Pripremi komentar");
   await click("prepare-entry");
   await expect(frame.getByText("Za komentar odaberi povezani odlomak.")).toBeVisible();
@@ -327,6 +391,8 @@ test("a private passport entry stays private until a comment draft is requested"
   expect(exported).toContain(body);
   expect(exported).not.toContain("javnih zapisa");
   expect(await actions()).toEqual([]);
+  await expect(frame.locator('[data-do="prepare-record"]')).toBeHidden();
+  await frame.locator(".wt-entry summary").click();
   await expect(frame.locator('[data-do="prepare-record"]')).toHaveAccessibleName("Pripremi komentar");
   await click("prepare-record");
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "second", quote: "Drugi odlomak.", body }]);
@@ -341,6 +407,14 @@ test("passport keyboard navigation follows incomplete fields and the newly added
   await expect(entry).toBeFocused();
   await entry.fill("Prvi zapis");
   await frame.locator("#wt-linked").selectOption("");
+  const menu = frame.locator(".wt-stage summary");
+  await menu.press("Enter");
+  await menu.press("Tab");
+  await expect(frame.locator("[data-do=prepare-entry]")).toBeFocused();
+  await frame.locator("[data-do=prepare-entry]").press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(frame.locator("[data-do=prepare-entry]")).toBeHidden();
+  await menu.press("Enter");
   await frame.locator("[data-do=prepare-entry]").press("Enter");
   await expect(frame.locator("#wt-linked")).toBeFocused();
   await expect(entry).toHaveValue("Prvi zapis");
@@ -355,12 +429,34 @@ test("passport keyboard navigation follows incomplete fields and the newly added
   expect(await actions()).toEqual([]);
 });
 
+test("passport actions prepare the chosen saved entry without using the latest draft", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  const { frame, click, actions } = await review(page, 60);
+  for (const index of [1, 2]) {
+    await click("add");
+    await frame.locator("#wt-entry").fill("Zapis " + index);
+    await frame.locator("#wt-linked").selectOption({ index });
+    await click("publish");
+  }
+  await click("add");
+  await frame.locator("#wt-entry").fill("Nespremljeno");
+  const entries = frame.locator(".wt-entry");
+  await entries.last().locator("summary").click();
+  await entries.first().locator("summary").click();
+  await expect(entries.last().locator("[data-do=prepare-record]")).toBeHidden();
+  const action = entries.first().locator("[data-do=prepare-record]");
+  await expect(action).toBeInViewport({ ratio: 0.99 });
+  await action.click();
+  await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body: "Zapis 1" }]);
+  await expect(frame.locator("#wt-entry")).toHaveValue("Nespremljeno");
+});
+
 test("a saved passport entry separates its paragraph link from the comment on phones", async ({ page }) => {
   const { frame, click, actions } = await review(page, 60);
   await click("add");
   await frame.locator("#wt-entry").fill("Dogovor o doradi.");
   await click("publish");
-  const controls = frame.locator(".wt-entry button");
+  const controls = frame.locator(".wt-entry [data-do=wt-jump], .wt-entry .wt-actions > summary");
   await expect(controls).toHaveCount(2);
   for (const width of [320, 400, 735, 736, 760, 821, 900]) {
     await page.setViewportSize({ width, height: 720 });
@@ -460,6 +556,7 @@ test("preparing a comment directly from the passport does not publish or add a m
   const { frame, click, actions } = await review(page, 60);
   await click("add");
   await frame.locator("#wt-entry").fill("Nacrt komentara.");
+  await frame.locator(".wt-stage summary").click();
   await click("prepare-entry");
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body: "Nacrt komentara." }]);
   await expect(frame.locator(".wt-band")).toContainText("Privatni zapisi · 0");

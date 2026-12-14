@@ -70,6 +70,22 @@ function keepDraft(c,key,names){
   }
 }
 function pick(c,key,id){ui(c).focus[key]=id;c.pick(id);c.refresh()}
+// Move only actions offered by the current review. The form and any unsent
+// text stay mounted while the teacher opens and closes the menu.
+function placeReviewActions(c,commands){
+  if(!c.privateReview||!c.teacher||c.imported)return;
+  const anchor=c.root.closest('.d30')?.querySelector('#d-teacher [data-sys=replay]');
+  if(!anchor)return;
+  for(const key of commands){
+    const control=c.root.querySelector('[data-do="mn-'+key+'"]');
+    if(!control)continue;
+    const row=control.parentElement;
+    control.className='';
+    control.dataset.closeMenu='';
+    anchor.before(control);
+    if(row.classList.contains('d-row')&&!row.childElementCount)row.remove();
+  }
+}
 function screen(name,render,onAction,mount){
   register(name,{render,action(c,cmd,el){
     const id=el.dataset.id;
@@ -205,9 +221,9 @@ function methodExchange(c){
   // A submitted paper with no discussion offers no student exchange.
   if(!feed||(!topic&&feed.available&&feed.submitted))return '';
   const status=unavailable(feed,topic);
-  const controls=topic?area('method-reply','Odgovor studentu')+action('method-reply','Pregledaj odgovor','MessageSquareText'):
+  const controls=topic?area('method-reply','Odgovor studentu')+note('Za pregled odgovora otvori izbornik Nastavnik.')+action('method-reply','Pregledaj odgovor','MessageSquareText'):
     !same?note('Tekst se promijenio. Za novu procjenu otvori novi krug.'):
-    note('U komentar prelaze procjena i obrazloženje. Osvrt ostaje privatan.')+action('method-share','Pregledaj procjenu za studenta','MessageSquareText');
+    note('U izborniku Nastavnik možeš prenijeti procjenu i obrazloženje u komentar. Osvrt ostaje privatan.')+action('method-share','Pregledaj procjenu za studenta','MessageSquareText');
   return `<section class="d-card d-stack">${mini(topic?'Razgovor '+topic.number:'Procjena za studenta')}
     ${topic?`<details><summary>Poslani komentar</summary>${txt(topic.body)}</details>${topic.replies.map(r=>mini(r.role==='student'?'Student':'Mentor')+txt(r.body)).join('')}`:''}
     ${status?note(status):controls}</section>`;
@@ -268,7 +284,7 @@ screen('method',method,(c,cmd)=>{
     }
     if(cmd==='method-reply'&&topic){
       const body=read(c,'method-reply');
-      if(!body)return c.toast('Upiši odgovor studentu.');
+      if(!body)return promptField(c,'method-reply','Upiši odgovor studentu.');
       const draft=u.draft['reply:'+topic.number]??={};
       draft['method-reply']=c.root.querySelector('#mn-method-reply').value;
       draft.preview={body:body.normalize('NFC'),offset:topic.replies.length};
@@ -282,6 +298,7 @@ screen('method',method,(c,cmd)=>{
   }
   if(cmd==='method-next'&&m.round){m.past.push(m.round);delete m.round;delete u.draft.reflection;return c.refresh('Rezultati su ponovno skriveni u ovom prikazu.')}
 },c=>{
+  placeReviewActions(c,['method-share','method-reply']);
   keepDraft(c,'parts',['mq','mm-first','mm-to','mr-first','mr-to']);
   keepDraft(c,'assessment',['level','review']);
   keepDraft(c,'reflection',['after']);
@@ -322,10 +339,10 @@ function meaningExchange(c,detail){
   if(!both(r)){
     const changedText=r.text!==get(c,r.block)?.text;
     const message=status||(topic?'Čeka se odgovor studenta u razgovoru '+topic.number+'.':
-      changedText?'Odlomak se promijenio. Za poziv otvori novi krug.':'Poziv sadrži samo pitanje.');
+      changedText?'Odlomak se promijenio. Za poziv otvori novi krug.':'Poziv iz izbornika Nastavnik sadrži samo pitanje.');
     const privacy=shared?'Tumačenje je poslano.':'Tvoje tumačenje ostaje privatno dok ne potvrdiš slanje.';
     const notice=feed.available&&feed.submitted&&!shared?
-      'Tvoj odgovor ostaje zatvoren drugoj strani. Rad je predan pa slanje nije dostupno.':message+' '+privacy;
+      'Odgovor je privatan. Rad je predan pa slanje nije dostupno.':message+' '+privacy;
     const invite=!status&&!topic&&!changedText?action('meaning-invite','Pozovi studenta','MessageSquare'):'';
     return `<div class="d-between">${note(notice)}<div class="d-row">${invite}${switchRole(c)}</div></div>`;
   }
@@ -393,6 +410,7 @@ screen('understanding',understanding,(c,cmd)=>{
     return c.refresh(both(round)?'Novi krug je otvoren. Prethodna usporedba ostaje dostupna.':'Novi krug je otvoren. Tvoj prethodni odgovor ostaje dostupan.');
   }
 },c=>{
+  placeReviewActions(c,['meaning-invite','meaning-share','meaning-publish']);
   bind(c,'meaning-block',id=>pick(c,'meaning',id));
   const notice=()=>conversation(c)?.submitted?
     'Potvrdom spremaš privatno tumačenje. Slanje je zaključano.':
@@ -554,9 +572,9 @@ function adviceActions(c,r,live){
   const canTransfer=live&&!changed(live.text,r.text);
   const body=adviceBody(r),shorten=canTransfer&&body.length>2000;
   const editor=shorten?area('advice-summary','Skrati komentar na najviše 2000 znakova. Izvorni prijedlozi ostaju spremljeni.',body,'',body.length):'';
-  const transfer=canTransfer?button('mn-advice-comment','U komentar','MessageSquareText','quiet',
-    shorten?'aria-label="Prenesi sažetak u komentar"':'aria-label="Prenesi oba prijedloga u komentar" title="Prenesi oba prijedloga u komentar"'):'';
-  return `${editor}<div class="d-between mn-advice-actions">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${transfer}${switchRole(c)}</div></div>`;
+  const transfer=canTransfer?action('advice-comment',shorten?'Prenesi sažetak u komentar':'Prenesi oba prijedloga u komentar','MessageSquareText'):'';
+  const message=canTransfer?'Prijedlozi su privatni. Komentar je u izborniku.':'Prijedlozi su privatni. Odlomak se promijenio.';
+  return `${editor}<div class="d-between mn-advice-actions">${note(message)}${transfer}${switchRole(c)}</div>`;
 }
 function advice(c){
   const real=!!D30.host.nativeTools&&!c.imported;
@@ -622,24 +640,8 @@ screen('advice',advice,(c,cmd,id)=>{
   bind(c,'advice-new',id=>pick(c,'advice-new',id));
   keepDraft(c,'advice:'+read(c,'advice-new'),['topic','opt-a','opt-b']);
   if(c.root.querySelector('#mn-advice-summary'))keepDraft(c,'summary:'+current(c,'advice').id,['advice-summary']);
-  publicationHint(c,'advice-create',['topic','opt-a','opt-b'],'Slijedi pregled prijedloga. Student će ih vidjeti tek kad ih preneseš u komentar i potvrdiš slanje.');
-  // Keep the example on the outer edge. Match Tab order to the visible
-  // order even when the actions wrap or the device rotates.
-  const comment=c.root.querySelector('[data-do=mn-advice-comment]');
-  const example=comment?.parentElement.querySelector('[data-do=mn-role]');
-  if(!example||typeof ResizeObserver==='undefined')return;
-  const row=comment.parentElement,notice=row.previousElementSibling;
-  const align=()=>{
-    const wrapped=row.getBoundingClientRect().top>=notice.getBoundingClientRect().bottom;
-    const [first,last]=wrapped?[example,comment]:[comment,example];
-    if(row.firstElementChild===first)return;
-    if(first.matches(':focus'))row.append(last);
-    else row.prepend(first);
-  };
-  align();
-  const observer=new ResizeObserver(align);
-  observer.observe(row.parentElement);
-  return ()=>observer.disconnect();
+  publicationHint(c,'advice-create',['topic','opt-a','opt-b'],'Student će ih vidjeti tek kad ih preneseš u komentar i potvrdiš slanje.');
+  placeReviewActions(c,['advice-comment']);
 });
 
 // Word-bounded highlight between the common prefix and suffix of two passages.

@@ -70,8 +70,9 @@ it("uses the updated cell on returning to calculations and preserves the earlier
   const { root, click, lastWrite } = review();
   click("sc-save");
   click("sc-cell");
-  expect(root.querySelector(".sc-storage")).toBeNull();
-  expect(root.textContent).toContain(privateOrigin);
+  expect(root.querySelector(".sc-storage summary span")?.textContent).toBe(privateOrigin);
+  expect(root.querySelector(".sc-storage")?.textContent).not.toContain("Lokalna analitička kopija");
+  expect(root.querySelector(".sc-storage p")?.textContent).toContain("tablica i sve njezine veze");
   click("sc-edit-cell");
   root.querySelector<HTMLInputElement>("#ev-value")!.value = "35";
   click("ev-set-value");
@@ -98,7 +99,14 @@ it("discloses server storage and persists the private origin of a new CSV import
   const { root, click, lastWrite } = review("evidence");
   click("sc-import");
   expect(root.textContent).toContain("na poslužitelju");
-  const notice = root.querySelector(".d-card .d-note")?.textContent;
+  const disclosure = root.querySelector<HTMLDetailsElement>(".d-card details.sc-storage")!;
+  expect(disclosure.open).toBe(false);
+  const summary = disclosure.querySelector("summary")!;
+  expect(summary.textContent).toContain("bez osobnih podataka");
+  expect(summary.textContent).toContain("Privatno na poslužitelju");
+  summary.click();
+  expect(disclosure.open).toBe(true);
+  const notice = disclosure.textContent;
   for (const phrase of ["bez osobnih podataka", "lokalnoj kopiji", "privatne bilješke", "Podaci i dokazi"]) {
     expect(notice).toContain(phrase);
   }

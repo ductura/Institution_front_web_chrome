@@ -7,6 +7,9 @@
 .d30 .sc-var .d-btn{min-height:28px;padding-block:4px;overflow-wrap:anywhere}
 .d30 :where(h2+.sc-storage,.sc-storage+div){margin-top:7px}
 .d30 .sc-storage summary{display:block;cursor:help}
+@media(max-width:480px){
+  .d30 .d-card:has(#sc-name)>.sc-storage summary u{display:block}
+}
 .d30 .sc-storage summary::-webkit-details-marker{display:none}
 .d30 .sc-storage summary:is(:hover,:focus-visible),.d30 .sc-storage[open] summary{text-decoration:underline;text-underline-offset:3px}
 .d30 .sc-storage[open] p{margin-block:8px 0}

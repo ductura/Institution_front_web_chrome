@@ -56,10 +56,7 @@
 .d30 #mn-publication-meaning-confirm[data-reserve]::after{content:attr(data-reserve);grid-area:1/1;visibility:hidden}
 
 @media(max-width:390px){
- .d30 .d-row:has(>[data-do=mn-advice-comment])>.d-btn{min-height:44px}
-}
-@media(max-width:359px){
- .d30 .d-row:has(>[data-do=mn-advice-comment])>.d-btn{font-size:.83rem;padding-inline:5px;gap:4px}
+ .d30 .mn-advice-actions [data-do=mn-role]{min-height:44px}
 }
 /* Paint the focused editing surface independently of the adjacent publication notice. */
 .d30 .mn-advice-draft textarea{isolation:isolate}

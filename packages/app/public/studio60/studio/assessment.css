@@ -2,11 +2,13 @@
 .d30 .as-rubric{display:grid;grid-template-columns:minmax(215px,.87fr) minmax(270px,1.35fr) minmax(240px,1fr);align-items:start;gap:16px}
 .d30 .as-rubric>*{min-width:0}
 .d30 #as-info{margin-bottom:16px}
-.d30 .as-rating-privacy{display:none}
-/* Extend the touch target into the card padding without reflowing the text. */
-.d30 .as-lock button{display:inline-block;min-height:44px;padding-block:10px 14px;padding-inline:0;margin-block:-10px -14px;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
-.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{display:inline}
-.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))):has(.as-rating-privacy) .as-rating-intro{display:none}
+/* Keep the explanation and submit button stable when the privacy notice appears. */
+.d30 #as-rating-info:has(.as-rating-privacy){display:grid}
+.d30 #as-rating-info:has(.as-rating-privacy)>span{grid-area:1/1}
+.d30 .as-rating-privacy{visibility:hidden}
+.d30 :is(.as-lock,#d-teacher) [data-do=as-round]{min-height:44px}
+.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{visibility:visible}
+.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))):has(.as-rating-privacy) .as-rating-intro{visibility:hidden}
 /* Reserve the wider badge before focus so the textarea stays under the fingertip. */
 .d30 .as-signature{display:grid;justify-items:end;align-items:center}
 .d30 .as-signature>.as-badge{grid-area:1/1}

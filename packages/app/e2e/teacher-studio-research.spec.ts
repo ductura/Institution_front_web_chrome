@@ -401,7 +401,7 @@ async function feed(page: Page, kind: string, body: string, replies: { role: str
   }, { available: true, submitted, rounds: [], topics: [topic] });
 }
 
-test("the locked defence notice fits beside the action or below it with enlarged text", async ({ page }) => {
+test("the locked defence notice and menu action fit with enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const { frame, go } = await openReview(page);
   await go(55);
@@ -409,17 +409,23 @@ test("the locked defence notice fits beside the action or below it with enlarged
     detail: { available: true, submitted: true, topics: [], rounds: [] },
   })));
   const action = frame.getByRole("button", { name: "Prenesi pitanje u komentar" });
-  await expect(action).toHaveAccessibleDescription(/Predani rad je zaključan/);
+  const trigger = frame.locator("[data-sys=teacher]");
   for (const size of [16, 22]) {
     await frame.locator("html").evaluate((root, px) => { root.style.fontSize = px + "px"; }, size);
-    await expect.poll(() => action.evaluate(async (button, px) => {
-      await document.fonts.ready;
-      const notice = button.parentElement!.querySelector(".cm-locked")!;
-      const a = button.getBoundingClientRect(), b = notice.getBoundingClientRect();
-      return a.left >= 0 && b.left >= 0 && Math.max(a.right, b.right) <= innerWidth &&
-        notice.scrollWidth <= notice.clientWidth && button.scrollWidth <= button.clientWidth &&
-        (px === 16 ? a.right <= b.left : a.bottom <= b.top);
-    }, size)).toBe(true);
+    for (const item of [frame.locator(".cm-locked"), action]) {
+      if (item === action) {
+        await trigger.click();
+        await expect(action).toHaveAccessibleDescription(/Predani rad je zaključan/);
+      }
+      await expect(item).toBeVisible();
+      await expect.poll(() => item.evaluate(async el => {
+        await document.fonts.ready;
+        const rect = el.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && el.scrollWidth <= el.clientWidth;
+      })).toBe(true);
+    }
+    await action.press("Escape");
+    await expect(trigger).toBeFocused();
   }
 });
 
@@ -438,7 +444,7 @@ test("a private rating opens the student example separately and keeps the real r
   });
   await frame.locator('[name=as-rating][value=met]').check();
   await expect(frame.locator(".as-rating-privacy")).toBeVisible();
-  await expect(note).toContainText("Procjena je privatna.");
+  await expect(frame.locator(".as-rating-privacy")).toContainText("Privatna procjena");
   await expect.poll(() => note.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
   await frame.locator("#as-explain").fill("Bilješka prvog kruga");
   await click("as-submit");
@@ -448,9 +454,12 @@ test("a private rating opens the student example separately and keeps the real r
   await preview.click();
   await expect(host).toHaveAttribute("data-action", "studio-example");
   await expect(frame.locator("[data-do=as-edit]")).toHaveCount(0);
-  const nextRound = frame.locator(".as-lock [data-do=as-round]");
+  await expect(frame.locator(".as-lock [data-do=as-round]")).toHaveCount(0);
+  const nextRound = frame.locator("#d-teacher [data-do=as-round]");
+  await expect(nextRound).toBeHidden();
+  await frame.locator("[data-sys=teacher]").click();
   await expect(nextRound).toBeVisible();
-  await expect(frame.locator(".as-lock")).toContainText("Nakon prve potvrde kriterij i poveznice ostaju zaključani.");
+  await expect(frame.locator(".as-lock")).toContainText("Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.");
   for (const width of [1440, 400, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => nextRound.evaluate(el => {
@@ -460,7 +469,10 @@ test("a private rating opens the student example separately and keeps the real r
         button.left >= card.left && button.right <= card.right;
     }), { message: `Next round touch target at ${width}px` }).toBe(true);
   }
-  await nextRound.click();
+  await nextRound.press("Enter");
+  await expect(frame.locator("#d-teacher")).toBeHidden();
+  await expect(nextRound).toHaveCount(0);
+  await expect(frame.locator("[name=as-rating]").first()).toBeFocused();
   await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
   await expect(frame.locator("#as-explain")).toHaveValue("");
   await frame.getByText("Prethodne procjene", { exact: false }).click();
@@ -583,10 +595,14 @@ test("passport actions fit on one row on narrow phones", async ({ page }) => {
   const { frame, click, go } = await openReview(page);
   await go(60);
   await click("add");
-  const buttons = frame.locator(".wt-stage .d-row button");
+  const buttons = frame.locator(".wt-stage .d-row > button, .wt-stage .d-row > .wt-actions > summary");
   await expect(buttons).toHaveCount(3);
   expect(await buttons.evaluateAll(controls => controls.map(button => button.getAttribute("data-do"))))
-    .toEqual(["publish", "cancel", "prepare-entry"]);
+    .toEqual(["publish", "cancel", null]);
+  const menu = frame.locator(".wt-stage .wt-actions > summary");
+  const comment = frame.locator(".wt-stage [data-do=prepare-entry]");
+  await expect(menu).toBeVisible();
+  await expect(comment).toBeHidden();
   for (const width of [320, 360, 370, 371, 375, 390, 391, 395, 399, 400]) {
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => buttons.evaluateAll(async elements => {
@@ -602,6 +618,10 @@ test("passport actions fit on one row on narrow phones", async ({ page }) => {
       });
     }), { message: `Passport layout at ${width}px` }).toBe(true);
   }
+  await menu.press("Enter");
+  await expect(comment).toBeVisible();
+  await menu.press("Enter");
+  await expect(comment).toBeHidden();
 });
 
 test("the signature notice keeps the blind feedback field in place on a narrow phone", async ({ page }) => {
@@ -631,7 +651,7 @@ test("a blind draft stays private until a signed comment preview is requested fo
   await go(13);
   const field = frame.locator("#as-blind-note");
   const form = frame.locator("aside").filter({ has: field });
-  await expect(frame.getByText("Odaberi odlomak u tekstu i napiši privatni nacrt.")).toBeVisible();
+  await expect(frame.getByText("Odaberi odlomak i napiši privatni nacrt.")).toBeVisible();
   const height = await form.evaluate(async el => {
     await document.fonts.ready;
     return el.getBoundingClientRect().height;
@@ -706,7 +726,7 @@ test("assessments and examples stay in their edition even when the editor revisi
   await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
   await frame.locator('[name=as-rating][value=met]').check();
   await click("as-submit");
-  await expect(frame.getByText(/Rad je predan/)).toBeVisible();
+  await expect(frame.getByText("Privatna procjena. Za odgovor studenta vrati rad na doradu.")).toBeVisible();
   await expect(frame.locator(".as-compare")).toHaveCount(0);
   await expect(frame.locator(".d-content")).not.toContainText("Odgovor iz nacrta.");
   await go(19);

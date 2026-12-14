@@ -429,6 +429,7 @@ test("sentence focus returns to the verified paper and a defence question quotes
   const question = "Zašto ste odabrali baš ta četiri vrta?";
   await studio.getByRole("button", { name: "Označi rečenicu 2" }).click();
   await studio.locator("#cm-question").fill(question);
+  await studio.locator("[data-sys=teacher]").click();
   await studio.getByRole("button", { name: "Prenesi pitanje u komentar" }).click();
   const form = page.getByRole("form", { name: comments.newTitle });
   await expect(form.getByRole("textbox", { name: comments.newLabel, exact: true })).toHaveValue(question);
@@ -751,6 +752,7 @@ test("the teacher can review both alternatives as a single unsent draft", async 
   await studio.getByRole("button", { name: "Prikaži studentu", exact: true }).click();
   await expect(studio.getByText(/Prijedlozi su privatni/)).toBeVisible();
   expect(seen).not.toContain("/api/v1/comments/create");
+  await studio.locator("[data-sys=teacher]").click();
   await studio.getByRole("button", { name: "Prenesi oba prijedloga u komentar" }).click();
   const form = page.getByRole("form", { name: comments.newTitle });
   await expect(form.getByRole("textbox", { name: comments.newLabel, exact: true })).toHaveValue(
@@ -1264,7 +1266,7 @@ test("both sample defence tabs stay separate from the teacher's private question
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 
-test("a submitted defence keeps the warning and prepares an ordinary comment in one step", async ({ page }) => {
+test("a submitted defence keeps the warning and prepares a comment from the teacher menu", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
     contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
@@ -1284,22 +1286,23 @@ test("a submitted defence keeps the warning and prepares an ordinary comment in 
   await studio.getByRole("searchbox").fill("57");
   await studio.getByRole("searchbox").press("Enter");
   await expect(studio.locator("#cm-question")).toHaveValue(question);
-  await expect(studio.locator(".cm-root")).toContainText("Za odgovor studenta najprije vrati rad na doradu.");
+  await expect(studio.locator(".cm-root")).toContainText("Za odgovor studenta vrati rad na doradu.");
   const transfer = studio.getByRole("button", { name: "Prenesi pitanje u komentar" });
-  await expect(transfer).toHaveAccessibleDescription(/Predani rad je zaključan/);
-  await expect(studio.locator(".cm-locked")).toBeVisible();
+  const trigger = studio.locator("[data-sys=teacher]");
+  await expect(transfer).toBeHidden();
   for (const width of [320, 360, 400]) {
     await page.setViewportSize({ width, height: 800 });
-    await expect.poll(() => transfer.evaluate(async button => {
-      await document.fonts.ready;
-      const notice = button.parentElement?.querySelector(".cm-locked");
-      if (!notice) return false;
-      const action = button.getBoundingClientRect();
-      const hint = notice.getBoundingClientRect();
-      return action.right <= hint.left && action.top < hint.bottom && hint.top < action.bottom &&
-        button.scrollWidth <= button.clientWidth && notice.scrollWidth <= notice.clientWidth;
-    })).toBe(true);
+    const notice = studio.locator(".cm-locked");
+    await expect(notice).toBeVisible();
+    await expect.poll(() => notice.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await trigger.click();
+    await expect(transfer).toHaveAccessibleDescription(/Predani rad je zaključan/);
+    await expect(transfer).toBeInViewport({ ratio: 0.99 });
+    await transfer.press("Escape");
+    await expect(trigger).toBeFocused();
+    await expect(studio.locator("#cm-question")).toHaveValue(question);
   }
+  await trigger.click();
   await transfer.click();
   const form = page.getByRole("form", { name: comments.newTitle });
   await expect(form.locator("textarea").first()).toHaveValue(question);

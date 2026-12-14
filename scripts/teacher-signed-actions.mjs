@@ -910,6 +910,15 @@ try {
       }
     }
     assert.equal(results.length,Object.values(scenarios).flat().length);
+    if(process.env.STUDENT_DIST&&[400,1440].includes(opts.viewport.width)){
+      // Private labels may differ, but must not shift shared controls.
+      for(const row of results){
+        if(row.n===51)assert.equal(row.status,"equal","Desk step "+row.j);
+        if(row.status==="different"){
+          assert.deepEqual(row.geometry.moved,[],"Shared control layout "+row.n+"-"+row.j);
+        }
+      }
+    }
     // Reload only after capturing every tool, without reinitializing the fixture.
     await expect.poll(()=>state().state).toContain(scenarios[24][2]["rg-private"]);
     await app.reload();
@@ -1027,7 +1036,8 @@ try {
     const question="Što podupire ovu tvrdnju?";
     await live.locator("[data-do=cm-frag]").first().click();
     await live.locator("#cm-question").fill(question);
-    await live.locator("[data-do=cm-start]").click();
+    await live.locator("[data-sys=teacher]").click();
+    await live.locator("#d-teacher [data-do=cm-start]").click();
     const draft=app.getByRole("form",{name:"Novi komentar"}).getByRole("textbox",{name:"Novi komentar",exact:true});
     await expect(draft).toHaveValue(question, {timeout: 7000});
     console.log("Verified defence question in native draft");
@@ -1048,6 +1058,7 @@ try {
     await expect(field).toHaveValue("");
     await paragraph.selectOption(initial);
     await expect(field).toHaveValue(pending);
+    await audioHost.live.locator("[data-do=voiceActions]").click();
     await audioHost.live.locator("[data-do=prepareTranscript]").click();
     const textOnly = audioPage.getByRole("form",{name:"Novi komentar"}).getByRole("textbox",{name:"Novi komentar",exact:true});
     await expect(textOnly).toHaveValue(transcript, {timeout: 7000});

@@ -272,24 +272,26 @@ function rail(c,r){
         proof(c,x.claim)+previous(c,x,true)+
         (x.closed==='ended'&&c.events?.some(e=>e.title===decision&&e.block===x.pid)?row(go('passport','Otvori putovnicu rada','BookMarked',x.pid)):''),!r&&i===0)).join('')):'')+
     card(heading('Dvije uloge na uređaju')+small(c.privateReview?
-      'U istom pregledniku otvori još jednu karticu s oglednim radom. Pitanje ide u komentar.':
+      'U istom pregledniku otvori još jednu karticu s oglednim radom.':
       c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.')+
       row(go('open-slides','Slajdovi','LayoutTemplate')+go('rehearse','Samostalna proba','Speech')))
 }
-const returnHint='Za odgovor studenta najprije vrati rad na doradu.';
+const returnHint='Za odgovor studenta vrati rad na doradu.';
 const lockedNotice='Predani rad je zaključan. '+returnHint;
+function questionMenu(c){
+  if(!c.privateReview||c.imported||!c.teacher||!c.comment||running(c))return '';
+  const u=ui(c);
+  if((u.preview&&u.previewEntry===c.args)||(!paragraphs(c).length&&!pending(c).pid))return '';
+  const description=feed(c)?.submitted?lockedNotice:'Slanje potvrđuješ zasebno.';
+  return `<button type="button" data-do="cm-start" data-close-menu aria-description="${h(description)}">${icon('MessageSquareText',17)} Prenesi pitanje u komentar</button>`;
+}
 function questionActions(c){
   if(!c.privateReview)return row(primary('start','Postavi pitanje','Send'));
   const source=feed(c);
-  if(source?.submitted)return row(
-    button('cm-start','U komentar','MessageSquareText','primary',
-      `aria-label="Prenesi pitanje u komentar" title="Prenesi pitanje u komentar" aria-description="${lockedNotice}"`)+
-    `<p class="d-note cm-locked" title="Predani rad je zaključan.">${icon('LockKeyhole',16)}${returnHint}</p>`);
-  const ready=source?.available;
-  return small(ready?'Potvrdi slanje u komentarima. Zadrži naslov vježbe kako bi se odgovori vidjeli ovdje. Student uz obrazloženje može priložiti odabrani navod.':
-    'Razgovor trenutačno nije dostupan.')+
-    row((ready?primary('invite','Postavi pitanje','Send'):'')+
-      act('start','Prenesi pitanje u komentar','MessageSquareText','',ready?'soft':'primary'))
+  if(source?.submitted)return `<p class="d-note cm-locked" title="Predani rad je zaključan.">${icon('LockKeyhole',16)}${returnHint}</p>`;
+  if(!source?.available)return small('Razgovor nije dostupan. Komentar je u izborniku Nastavnik.');
+  return small('Potvrdi slanje u komentarima. Zadrži naslov vježbe za prikaz odgovora s dokazom.')+
+    row(primary('invite','Postavi pitanje','Send'))
 }
 function waitRoom(c){
   const d=pending(c),r=latest(c);
@@ -425,6 +427,7 @@ function liveAction(c,cmd,elClicked){
   }
 }
 register('live',{
+  teacherTool:questionMenu,
   firstText:c=>mentorDeck(c)&&!ui(c).preview&&!running(c)&&!el(c,'question'),
   render:c=>`<div class="d-stack cm-root">${liveView(c)}</div>`,
   action:liveAction,

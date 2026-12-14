@@ -158,7 +158,13 @@ function nav(x){
   const {c,sets,d}=x;
   return `<div class="sc-top">${d?select('sc-set','Izvorna tablica',options(sets),d.id):''}<div class="d-row">${d?B('table','Pregled tablice','Table2','soft',{id:d.id}):''}${B('import',c.teacher||c.frozen?'Analiziraj CSV':'Uvezi tablicu','FileUp')}</div></div>`;
 }
-function tablePreview({u,d}){
+function storageInfo(label,description){
+  return `<details class="sc-storage"><summary class="d-note"><span>${h(label)}</span> <u>Više</u></summary>${note(description)}</details>`;
+}
+function tablePreview({c,u,d}){
+  const origin=review(c)&&analytical(d)&&d.origin===privateOrigin
+    ?storageInfo(d.origin,'Tablica je privatna i čuva se na poslužitelju. Nakon potvrde uklanjaju se tablica i sve njezine veze. Tekst rada ostaje isti.')
+    :note(d.origin);
   const cell=(v,r,col)=>{
     const active=u.cell===address(r,col);
     const value=active&&!d.local
@@ -169,12 +175,14 @@ function tablePreview({u,d}){
   const rows=d.rows.map((row,r)=>`<tr><th>${r+2}</th>${row.map((v,col)=>cell(v,r,col)).join('')}</tr>`).join('');
   const remove=u.remove?`<div class="d-row">${note('Spremljeni izračuni zadržat će izvorne vrijednosti.') }${B('remove-local','Potvrdi uklanjanje','','danger')}${B('cancel','Odustani')}</div>`:
     B('remove',d.local?'Ukloni lokalnu tablicu':'Ukloni privatnu tablicu','Trash2','quiet');
-  return `<div class="d-card d-stack"><div class="d-between"><h2>${h(d.name)}</h2>${B('cancel','Natrag','ArrowLeft')}</div>${note(d.origin)}<div class="sc-table"><table><thead><tr><th></th>${d.headers.map(s=>`<th>${h(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${remove}</div>`;
+  return `<div class="d-card d-stack"><div class="d-between"><h2>${h(d.name)}</h2>${B('cancel','Natrag','ArrowLeft')}</div>${origin}<div class="sc-table"><table><thead><tr><th></th>${d.headers.map(s=>`<th>${h(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${remove}</div>`;
 }
 function landing(x){
   const {u,d}=x;
-  if(x.preview)return tablePreview({u:{},d});
-  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note(review(x.c)?'Uvezi tablicu bez osobnih podataka. Računaš na lokalnoj kopiji. Tablica se sprema u privatne bilješke uz ovaj rad na poslužitelju (Podaci i dokazi).':'Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
+  if(x.preview)return tablePreview({c:x.c,u:{},d});
+  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${review(x.c)
+    ?storageInfo('Uvezi tablicu bez osobnih podataka. Privatno na poslužitelju.','Računaš na lokalnoj kopiji. Tablica se sprema u privatne bilješke uz ovaj rad na poslužitelju (Podaci i dokazi).')
+    :note('Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.')}${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
   if(!d)return `<div class="d-card d-stack"><h2>Odaberi podatke za analizu</h2>${note('Uvezi tablicu s barem jednim stupcem brojčanih vrijednosti.') }${nav(x)}</div>`;
   if(u.table&&(d.local||(review(x.c)&&analytical(d))))return tablePreview(x);
   if(!d.rows.some(row=>row.some(valid)))return `<div class="d-stack">${nav(x)}${note('Nema odgovarajućih brojeva. Odaberi drugu tablicu.')}</div>`;

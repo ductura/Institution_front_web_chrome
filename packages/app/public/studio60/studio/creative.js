@@ -63,14 +63,22 @@ function shareableTranscript(c,a,b){
 function shareableAudio(c,a,b){
  return !!(c.privateReview&&c.teacher&&!c.imported&&D30.host.audio&&a&&a.role===author(c)&&safeAudio(a.clip)&&b&&b.text===a.text);
 }
+function voiceActions(trigger,open){
+ const card=trigger.closest('.dc-message'),panel=card.querySelector('.dc-sharing');
+ trigger.setAttribute('aria-expanded',String(open));
+ panel.hidden=!open;
+ (open?panel.querySelector('button'):trigger).focus()
+}
 function soundCards(c){
  let list=db(c).voice;
  if(!list.length)return '<p class="d-empty">Ovdje će se pojaviti komentari uz odlomke rada.</p>';
  return list.map((a,i)=>{
   const b=find(c,a.pid);
-  const transfer=shareableTranscript(c,a,b);
+  const transfer=shareableTranscript(c,a,b),audio=shareableAudio(c,a,b);
+  const sharing=transfer||audio;
+  const panelId='dc-sharing-'+i;
   const heading=b?.heading||'U radu';
-  const jump=transfer&&!a.clip
+  const jump=sharing
    ?`<button type="button" class="d-btn quiet" data-do="jump" data-id="${h(b.id)}" title="${h(heading)}">${icon('ArrowUpRight')}<span>${h(heading)}</span></button>`
    :b?button('jump',cut(heading,32),'ArrowUpRight','quiet',`data-id="${h(b.id)}"`):'<small>Odlomak uklonjen</small>';
   return `<section class="d-card d-stack dc-message"><div class="d-between"><b>${h(a.by)}</b><small class="d-note">${h(a.at)}</small></div>
@@ -78,12 +86,14 @@ function soundCards(c){
   ${!b||b.text!==a.text?'<small class="d-note">Izvorni je ulomak promijenjen. Provjeri kontekst.</small>':''}
   ${safeAudio(a.clip)?`<audio controls preload="metadata" aria-label="Glasovni komentar" src="${h(a.clip)}"></audio>`:''}
   ${a.note?`<div><div class="d-kicker">${a.clip?'Ručni prijepis':'Bilješka'}</div><p class="dc-pre">${h(a.note)}</p></div>`:''}
-  ${shareableAudio(c,a,b)?button('shareVoice','Podijeli snimku','Send','soft',`data-i="${i}"`):''}
-  ${transfer&&a.clip?button('prepareTranscript','Pripremi tekst za studenta','MessageSquareText','soft',`data-i="${i}"`)+
-    '<small class="d-note">Prije slanja pregledaj komentar. Prijenos teksta ne uključuje zvuk.</small>':''}
   <div class="d-between">${jump}
-  ${transfer&&!a.clip?button('prepareTranscript','U komentar','MessageSquareText','soft',`data-i="${i}" title="Pripremi tekst za studenta" aria-description="Prije slanja pregledaj komentar za studenta."`):''}
-  ${a.role===author(c)?button('removeVoice','Ukloni','Trash2','quiet',`data-i="${i}"`):''}</div></section>`
+  ${sharing?button('voiceActions','Dijeljenje','ChevronDown','quiet',`aria-expanded="false" aria-controls="${panelId}" aria-label="Dijeljenje · ${h(heading)} · ${h(a.at)}"`):''}
+  ${a.role===author(c)?button('removeVoice','Ukloni','Trash2','quiet',`data-i="${i}"`):''}</div>
+  ${sharing?`<div class="dc-sharing d-stack" id="${panelId}" role="group" aria-label="Dijeljenje sa studentom" hidden>
+   ${audio?button('shareVoice','Podijeli snimku','Send','soft',`data-i="${i}"`):''}
+   ${transfer?button('prepareTranscript',a.clip?'Pripremi tekst za studenta':'U komentar','MessageSquareText','soft',`data-i="${i}" aria-description="Prije slanja pregledaj komentar za studenta."`):''}
+   <small class="d-note">${transfer&&a.clip?'Prijenos teksta ne uključuje zvuk. ':''}Slanje potvrđuješ zasebno.</small>
+  </div>`:''}</section>`
  }).join('')
 }
 function renderVoice(c){
@@ -115,6 +125,13 @@ function mountVoice(c){
  const transcript=get('#dcTranscript');
  const notes=c.privateReview&&!c.imported?(prefs(c).transcripts??=new Map()):null;
  if(notes){
+  for(const trigger of c.root.querySelectorAll('[data-do=voiceActions]')){
+   trigger.closest('.dc-message').addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&trigger.getAttribute('aria-expanded')==='true'){
+     e.preventDefault();voiceActions(trigger,false)
+    }
+   })
+  }
   transcript.value=notes.get(b.id)||'';
   transcript.setAttribute('aria-describedby','dcMsg dcVoicePrivacy');
   control('sendAudio').setAttribute('aria-describedby','dcVoicePrivacy');
@@ -153,7 +170,7 @@ function mountVoice(c){
   control('goInk').disabled=busy;
   const shared=document.querySelector('#d-teacher [data-do=sharedVoice]');
   if(shared)shared.disabled=busy||!!draft;
-  if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"]'))button.disabled=busy||!!draft;
+  if(notes)for(const button of c.root.querySelectorAll('[data-do=voiceActions],[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"]'))button.disabled=busy||!!draft;
   control('clearAudio').hidden=!draft;
   paragraph.disabled=busy||(!clips&&!!draft);
   get('.dc-rec').classList.toggle('dc-on',recording)
@@ -255,7 +272,9 @@ function mountVoice(c){
 register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
  if(cmd==='jump')return hop(c,el);
  if(cmd==='goInk')return c.go('ink');
- if((cmd==='prepareTranscript'||cmd==='removeVoice')&&c.privateReview&&audioState.get(c.root)?.pending())return;
+ if(c.privateReview&&['voiceActions','prepareTranscript','shareVoice','removeVoice'].includes(cmd)&&audioState.get(c.root)?.pending())return;
+ if(cmd==='voiceActions')return voiceActions(el,el.getAttribute('aria-expanded')!=='true');
+ if(cmd==='shareVoice'||cmd==='prepareTranscript')voiceActions(el.closest('.dc-message').querySelector('[data-do=voiceActions]'),false);
  if(cmd==='sharedVoice'&&c.privateReview&&c.teacher&&!c.imported)return D30.host.audio();
  if(cmd==='shareVoice'){
   const a=db(c).voice[Number(el.dataset.i)],b=a&&find(c,a.pid);
