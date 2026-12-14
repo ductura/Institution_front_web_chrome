@@ -31,3 +31,10 @@ describe("ProcessTimeline (Daniel 9. 12.)", () => {
     expect(html).not.toContain("<svg");
   });
 });
+
+it("reports the duration of the last session separately from the cumulative writing time", () => {
+  const html = draw();
+  expect(html).toContain("28. 10., 1 h 20 min");
+  expect(html).not.toContain("28. 10., 2 h 55 min");
+  expect(html).toContain("2 h 55 min");
+});
