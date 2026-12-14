@@ -9,7 +9,8 @@
   const para=ctx=>ctx.blocks.filter(b=>b.kind==='p'&&b.text.trim());
   const find=(ctx,id)=>para(ctx).find(b=>b.id===id);
   const lower=t=>t.toLocaleLowerCase('hr');
-  const allow=ctx=>!ctx.teacher&&!ctx.frozen;
+  const review=ctx=>ctx.privateReview&&ctx.teacher&&!ctx.imported;
+  const allow=ctx=>review(ctx)||(!ctx.teacher&&!ctx.frozen);
   const nval=t=>/^[+-]?\d+(?:[.,]\d+)?$/.test(t)?Number(t.replace(',','.')):NaN;
   const numeric=t=>String(t).length<=18&&Number.isFinite(nval(t));
   const nums=text=>Array.from(text.matchAll(/(?<![\p{L}\d])[+-]?\d+(?:[.,]\d+)?(?![\p{L}\d])/gu),m=>({raw:m[0],at:m.index}));
@@ -105,11 +106,18 @@
   const goAudit=()=>btn('audit','Provjeri rad','ListChecks');
   const jump=id=>btn('jump','U tekst','ArrowUpRight','quiet',{pid:id});
   function top(ctx,s,d){
-    return `<div class="ev-top">${select('ev-set','Skup podataka',Object.fromEntries(s.sets.map(a=>[a.id,a.name])),d.id)}<div class="d-row">${goAudit()}${allow(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):''}</div></div>`;
+    return `<div class="ev-top">${select('ev-set','Skup podataka',Object.fromEntries(s.sets.map(a=>[a.id,a.name])),d.id)}<div class="d-row">${goAudit()}${review(ctx)?btn('calculate','Živi izračuni','Sigma'):''}${allow(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):''}</div></div>`;
+  }
+  function extract(ctx,u){
+    const choices=para(ctx).filter(b=>nums(b.text).some(t=>numeric(t.raw)));
+    if(!choices.length)return note('U prikazanim odlomcima nema brojeva za izdvajanje.');
+    return `<div class="ev-well d-stack">${select('ev-paragraph','Brojevi iz odlomka',options(choices),u.pid||ctx.selected)}
+      <div>${btn('numbers','Izdvoji brojeve','Sigma')}</div>
+      ${note('Provjeri izdvojene brojke prije spremanja. Prijepis iz rada nije neovisna provjera izvora.')}</div>`;
   }
   function initial(ctx,s,u){
-    if(allow(ctx)&&u.importing)return `<div class="d-grid"><div class="d-card d-stack"><h2>Nova tablica</h2>${field('ev-name','Naziv skupa','','Npr. Odaziv po godinama') }${field('ev-origin','Podrijetlo podataka','','Naziv datoteke ili bilješka')}<input type="file" id="ev-upload" aria-label="Odaberi CSV" accept=".csv,.tsv,.txt,text/csv">${field('ev-raw','Ili zalijepi tablicu','','Skupina;Broj\nA;10\nB;15','area')}${note('Prvi red čine nazivi stupaca. Koristi tabulator, zarez ili točku sa zarezom. Samo ogledni podaci bez osobnih podataka.')}<div class="d-row">${btn('confirm-table','Spremi tablicu','Check','primary')}${btn('cancel','Odustani','','quiet')}</div></div><div class="d-stack"><div class="d-card d-stack"><div class="d-between"><h2>Pregled</h2>${btn('example','Isprobaj primjer')}</div><div id="ev-preview">${note('Prikazat će se prvih pet redaka.')}</div></div></div></div>`;
-    if(!s.sets.length)return `<div class="d-card d-stack"><h2>Još nema podataka</h2>${note('Student može povezati retke iz tablice s pojedinim brojevima u radu.')}<div>${allow(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):goAudit()}</div></div>`;
+    if(allow(ctx)&&u.importing)return `<div class="d-grid"><div class="d-card d-stack"><h2>Nova tablica</h2>${review(ctx)?extract(ctx,u):''}${field('ev-name','Naziv skupa','','Npr. Odaziv po godinama') }${field('ev-origin','Podrijetlo podataka','','Naziv datoteke ili bilješka')}<input type="file" id="ev-upload" aria-label="Odaberi CSV" accept=".csv,.tsv,.txt,text/csv">${field('ev-raw','Ili zalijepi tablicu','','Skupina;Broj\nA;10\nB;15','area')}${note(review(ctx)?'Prvi red čine nazivi stupaca. Uvezi CSV ili TSV bez osobnih podataka. Spremanjem dodaješ sadržaj tablice u privatne bilješke uz ovaj rad.':'Prvi red čine nazivi stupaca. Koristi tabulator, zarez ili točku sa zarezom. Samo ogledni podaci bez osobnih podataka.')}<div class="d-row">${btn('confirm-table','Spremi tablicu','Check','primary')}${btn('cancel','Odustani','','quiet')}</div></div><div class="d-stack"><div class="d-card d-stack"><div class="d-between"><h2>Pregled</h2>${review(ctx)?'':btn('example','Isprobaj primjer')}</div><div id="ev-preview">${note('Prikazat će se prvih pet redaka.')}</div></div></div></div>`;
+    if(!s.sets.length)return `<div class="d-card d-stack"><h2>Još nema podataka</h2>${note(review(ctx)?'Uvezi vlastitu tablicu ili izdvoji brojeve iz odlomka. Veze i izmjene tablice ostaju privatne.':'Student može povezati retke iz tablice s pojedinim brojevima u radu.')}<div>${allow(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):goAudit()}</div></div>`;
     return '';
   }
 
@@ -137,9 +145,9 @@
     const logs=s.log.filter(a=>a.sid===d.id&&a.r===u.r&&a.c===u.c);
     const changes=ls.map(({link,block,t,status})=>`<div class="ev-part"><div class="d-between"><strong>${h(block?.heading||'Nepoznat odlomak')}</strong>${tag(status==='lost'?'Provjeri vezu':status==='diff'?t.raw+' → '+v:'Usklađeno')}</div>
       ${t?excerpt(block.text,t):note('Mjesto više nije jednoznačno. Provjeri odlomak i po potrebi ponovno poveži broj.')}
-      <div class="d-row">${status==='diff'&&ctx.canEdit&&w?btn('sync','U tekstu zamijeni '+t.raw+' s '+v,'Check','primary',{id:link.id}):''}${block?jump(link.pid):''}${w?btn('unlink','Odspoji broj','','quiet',{id:link.id}):''}</div></div>`).join('');
+      <div class="d-row">${status==='diff'&&!ctx.teacher&&ctx.canEdit&&w?btn('sync','U tekstu zamijeni '+t.raw+' s '+v,'Check','primary',{id:link.id}):''}${block?jump(link.pid):''}${w?btn('unlink','Odspoji broj','','quiet',{id:link.id}):''}</div></div>`).join('');
     return `<div class="d-stack">${top(ctx,s,d)}<div class="d-split"><div class="d-stack"><div class="d-card d-stack"><div class="d-between"><h2>Izvor vrijednosti</h2>${btn('evidence','O skupu','Table2','quiet',{sid:d.id})}</div>${table(d,u)}
-        ${v!==undefined?`<div class="ev-well d-stack"><span class="d-kicker">${h(label(d,u.r,u.c))}</span>${w?`<div class="ev-top">${field('ev-value','Vrijednost u tablici',v)}${btn('set-value','Spremi u tablicu','Check','primary')}</div>${note('Tekst ostaje isti dok ne potvrdiš pojedinu zamjenu.')}`:`<h2>${h(v)}</h2>${note('Student uređuje podatke i potvrđuje zamjene.') }`}</div>`:note('Ova tablica nema brojeva. Za vezu s cijelim odlomkom odaberi „O skupu”.')}
+        ${v!==undefined?`<div class="ev-well d-stack"><span class="d-kicker">${h(label(d,u.r,u.c))}</span>${w?`<div class="ev-top">${field('ev-value','Vrijednost u tablici',v)}${btn('set-value','Spremi u tablicu','Check','primary')}</div>${note(review(ctx)?'Promjena utječe samo na tvoju kopiju tablice. Tekst rada ostaje isti.':'Tekst ostaje isti dok ne potvrdiš pojedinu zamjenu.')}`:`<h2>${h(v)}</h2>${note('Student uređuje podatke i potvrđuje zamjene.') }`}</div>`:note('Ova tablica nema brojeva. Za vezu s cijelim odlomkom odaberi „O skupu”.')}
         ${logs.length?`<details><summary>Promjene u ćeliji · ${logs.length}</summary>${logs.map(a=>`<div class="ev-history"><strong>${h(a.old)} → ${h(a.v)}</strong>${note(a.when)}</div>`).join('')}</details>`:''}</div></div>
       <div class="d-stack"><div class="d-card d-stack"><div class="d-between"><h2>Broj u tekstu</h2>${tag(ls.length)}</div>${changes||note('Nijedno mjesto u radu nije povezano s ovom ćelijom.')}
       ${v!==undefined&&w&&chosen?`<details ${ls.length?'':'open'}><summary>Poveži još jedan broj</summary><div class="ev-well d-stack">${select('ev-pid','Odlomak',options(blocks),chosen.id)}<div id="ev-pick">${select('ev-token','Broj u odlomku',tokenOpts(chosen),nums(chosen.text).find(x=>nval(x.raw)===nval(v))?.at+'')}</div><div>${btn('link','Poveži s ćelijom','Link')}</div></div></details>`:''}</div></div></div></div>`;
@@ -248,7 +256,25 @@
     }
     if(!allow(ctx))return warn('Podatke uređuje student u otvorenoj inačici.');
     if(k==='new-table'){u.importing=true;return refresh();}
-    if(k==='example'){
+    if(k==='calculate'&&review(ctx)&&d){
+      const linked=s.links.find(l=>l.sid===d.id&&l.r===u.r&&l.c===u.c);
+      return ctx.go('calculations',{sid:d.id,block:linked?.pid||d.blocks[0]||ctx.selected});
+    }
+    if(k==='numbers'&&review(ctx)&&u.importing){
+      const b=find(ctx,read(ctx,'paragraph'));
+      if(!b)return warn('Odaberi odlomak.');
+      const raw=lookup(ctx,'raw');
+      if(raw.value.trim())return warn('Prije izdvajanja izbriši prethodni unos iz polja za tablicu.');
+      const values=nums(b.text).filter(t=>numeric(t.raw));
+      if(!values.length||values.length>200)return warn('Za izdvajanje odaberi odlomak s najviše 200 brojeva.');
+      const order=para(ctx).indexOf(b)+1;
+      raw.value=['Oznaka;Vrijednost',...values.map((t,i)=>'Broj '+(i+1)+';'+t.raw)].join('\n');
+      lookup(ctx,'origin').value='Prijepis brojeva iz odlomka '+order;
+      if(!read(ctx,'name'))lookup(ctx,'name').value='Brojevi iz odlomka '+order;
+      u.pid=b.id;ctx.pick(b.id);
+      return raw.oninput();
+    }
+    if(k==='example'&&!review(ctx)){
       lookup(ctx,'name').value='Odaziv po skupinama';
       lookup(ctx,'origin').value='Ogledni podaci';
       lookup(ctx,'raw').value='Skupina;Pozvani;Odazvali se\nA;40;23\nB;32;16';
@@ -257,7 +283,7 @@
     if(k==='confirm-table'){
       const name=read(ctx,'name');
       if(!name)return warn('Dodaj naziv skupa.');
-      if(s.sets.some(a=>lower(a.name)===lower(name)))return warn('Već postoji skup pod tim nazivom.');
+      if(s.sets.some(a=>lower(a.name)===lower(name))||review(ctx)&&ctx.data.science?.local?.some(a=>lower(a.name)===lower(name)))return warn('Već postoji skup pod tim nazivom.');
       let parsed;
       try{parsed=parseCSV(read(ctx,'raw'));}catch(e){return warn(e.message);}
       const sid=ctx.uid();
@@ -291,7 +317,7 @@
       return refresh('Broj je povezan.');
     }
     if(k==='unlink'){s.links=s.links.filter(a=>a.id!==data.id);return refresh('Veza s brojem je uklonjena.');}
-    if(k==='sync'&&ctx.canEdit){
+    if(k==='sync'&&!ctx.teacher&&ctx.canEdit){
       const all=links(ctx,s),a=all.find(x=>x.link.id===data.id);
       if(a?.status!=='diff')return warn('Provjeri vezu prije izmjene.');
       const {block,t,v}=a,after=block.text.slice(t.at+t.raw.length),before=block.text.slice(0,t.at);

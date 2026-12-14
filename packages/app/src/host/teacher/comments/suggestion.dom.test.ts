@@ -9,6 +9,8 @@ import type { CommentThread, SuggestionCommentOutcome } from "@/client/comments"
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { PlanContext } from "../n06/PlanContext";
+import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import { teacherCommentsMessages as t } from "./messages.hr";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
 
@@ -33,18 +35,21 @@ const S = "cccccccc-0000-4000-8000-000000000001";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-const render = async ({ missing = false, draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined }: {
+const render = async ({ missing = false, draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+  omitCreated?: (threadId: string) => void;
   missing?: boolean; draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
 } = {}) => {
   host ??= document.body.appendChild(document.createElement("div"));
   root ??= createRoot(host);
   await act(async () => {
-    root!.render(createElement(TeacherCommentsPanel, {
+    const panel = createElement(TeacherCommentsPanel, {
       documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
         { id: S as never, type: "paragraph", children: [{ type: "text", text: "  " + QUOTE + " ", marks: [] }] },
       ], draft, revision: 3,
       locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
-    }));
+    });
+    root!.render(omitCreated ? createElement(PlanContext.Provider,
+      { value: { included: () => true, toggle: vi.fn(), omitCreated } }, panel) : panel);
   });
 };
 const form = () => host!.querySelector("form")!;
@@ -61,6 +66,11 @@ const type = async (label: string, value: string) => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 };
+const category = () => field(bankText.kindFilter) as unknown as HTMLSelectElement;
+const chooseKind = (kind: string) => act(async () => {
+  category().value = kind;
+  category().dispatchEvent(new Event("change", { bubbles: true }));
+});
 const submit = () => [...form().querySelectorAll("button")].find((b) => b.getAttribute("type") === "submit") as HTMLButtonElement;
 const send = async () => { await act(async () => { submit().click(); }); };
 const alert = () => form().querySelector("[role=alert]")?.textContent ?? null;
@@ -79,6 +89,22 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
     expect(calls.revision).toHaveBeenCalledWith("d1", "Pojasnite odabir.", ANCHOR, 3, expect.any(Function));
     expect(calls.suggestion).not.toHaveBeenCalled();
     expect(done).toHaveBeenCalledOnce();
+  });
+
+  it("sends an explicitly selected inline kind alongside the suggestion and keeps both when refused", async () => {
+    calls.suggestion.mockResolvedValueOnce("invalid").mockResolvedValueOnce("ok");
+    await render();
+    expect(category().value).toBe("");
+    await chooseKind("must");
+    await type(t.suggestion.label, "Izmjena");
+    await send();
+    expect(calls.suggestion).toHaveBeenCalledExactlyOnceWith("d1", t.suggestion.body, ANCHOR, 3,
+      "Izmjena", expect.any(Function), undefined, undefined, "must");
+    expect(category().value).toBe("must");
+    expect(field(t.suggestion.label).value).toBe("Izmjena");
+    await send();
+    expect(calls.suggestion.mock.calls[1]?.at(-1)).toBe("must");
+    expect(calls.revision).not.toHaveBeenCalled();
   });
 
   it("a proposal alone may be sent; the comment then carries the prototype's text", async () => {
@@ -215,7 +241,7 @@ describe("the comment button without a marked passage", () => {
     await act(async () => { host!.querySelector("section")!.dispatchEvent(new CustomEvent("studio-new-comment")); });
     expect(field(t.wholeLabel).value).toBe("Pojasnite uvod.");
     await send();
-    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite uvod.", null, 3, expect.any(Function));
+    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite uvod.", null, 3, expect.any(Function), undefined, undefined, "q");
     expect(host!.querySelector("dialog")).toBeNull();
     await open();
     expect(field(t.wholeLabel).value).toBe("");
@@ -231,7 +257,66 @@ describe("the comment button without a marked passage", () => {
     await send();
     expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite odlomak.", {
       nodeId: S, startHint: 2, endHint: QUOTE.length + 2, prefix: "  ", quote: QUOTE, suffix: " ",
-    }, 3, expect.any(Function));
+    }, 3, expect.any(Function), undefined, undefined, "q");
+  });
+
+  it.each(["must", "sugg", "praise", "q"])("preserves %s across a closed dialog and forwards the plan choice", async (kind) => {
+    const omitCreated = vi.fn();
+    calls.revision.mockResolvedValue("ok");
+    await render({ draft: null, omitCreated });
+    await open();
+    await chooseKind(kind);
+    await type(t.wholeLabel, "Pojasnite.");
+    await act(async () => form().querySelector<HTMLButtonElement>(`[aria-label="${t.close}"]`)!.click());
+    await open();
+    expect(category().value).toBe(kind);
+    await send();
+    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite.", null, 3,
+      expect.any(Function), undefined, omitCreated, kind);
+    await open();
+    expect(category().value).toBe("q");
+    await chooseKind(kind);
+    await type(t.wholeLabel, "Za plan.");
+    await act(async () => form().querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+    await send();
+    expect(calls.revision).toHaveBeenLastCalledWith("d1", "Za plan.", null, 3,
+      expect.any(Function), undefined, undefined, kind);
+  });
+
+  it("offers a manual retry without a category, preserving the draft and the plan omission callback", async () => {
+    const omitCreated = vi.fn();
+    calls.revision.mockResolvedValueOnce("invalid").mockResolvedValueOnce("ok");
+    await render({ draft: null, omitCreated });
+    await open();
+    expect(category().value).toBe("q");
+    expect(category().options[0]?.textContent).toBe(t.uncategorized);
+    await type(t.wholeLabel, "Pojasnite uvod.");
+    await send();
+    expect(alert()).toContain(t.retryWithoutKind);
+    expect(category().value).toBe("q");
+    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite uvod.", null, 3,
+      expect.any(Function), undefined, omitCreated, "q");
+    await chooseKind("");
+    expect(alert()).toBeNull();
+    expect(field(t.wholeLabel).value).toBe("Pojasnite uvod.");
+    expect(calls.revision).toHaveBeenCalledOnce();
+    await send();
+    expect(calls.revision).toHaveBeenLastCalledWith("d1", "Pojasnite uvod.", null, 3,
+      expect.any(Function), undefined, omitCreated);
+    expect(host!.querySelector("dialog")).toBeNull();
+  });
+
+  it("omits both category and omission callback when including an untyped proposal in the plan", async () => {
+    calls.suggestion.mockResolvedValue("ok");
+    await render({ draft: null, omitCreated: vi.fn() });
+    await open();
+    await chooseParagraph();
+    await chooseKind("");
+    await type(t.suggestion.label, "Drugi navod");
+    await act(async () => form().querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+    await send();
+    expect(calls.suggestion).toHaveBeenCalledExactlyOnceWith("d1", t.suggestion.body,
+      expect.objectContaining({ nodeId: S, quote: QUOTE }), 3, "Drugi navod", expect.any(Function));
   });
 
   it("keeps the original quote and blocks submission if a new draft loses the selected paragraph", async () => {

@@ -8,6 +8,7 @@ import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { watchReviewUpdates } from "@/components/review-updates";
+import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
@@ -21,6 +22,7 @@ import { commentTop, type AnchorView } from "../marks/comment-anchors";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
 import { CommentsWalk, type WalkState } from "./walk";
+import { StudentResponse, initialResponse, studentBody, studentTopic, type ResponseDraft } from "./StudentResponse";
 import {
   KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
@@ -87,6 +89,11 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  // SessionComments remounts on a document or session change. Keep unsent exercises in this session only.
+  const [responses, setResponses] = useState<Record<string, ResponseDraft>>({});
+  // For a Studio question, draft is the initial quick-reply prefix (or empty). Keep each reply mode separate.
+  const responseKey = (id: string) => JSON.stringify([id, draft]);
+  const responseFor = (id: string) => responses[responseKey(id)] ?? initialResponse(draft);
   const [backFor, setBackFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
@@ -307,11 +314,25 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   };
 
   const sendReply = async (c: Comment) => {
-    if (!abilities(c, role, submitted).reply) return;
-    const body = bodyText(draft);
-    if (body === null) return;
+    if (writing.current || !abilities(c, role, submitted).reply) return;
+    if (c.role === "teacher" && c.text.startsWith(firstQuestion) && evidenceOnly(draft)) {
+      setMessage("Objasni kako odabrani dio rada odgovara na pitanje.");
+      return;
+    }
+    const topic = studentTopic(c, role);
+    const response = topic && studentBody(topic, responseFor(c.id));
+    if (response?.error) { setMessage(response.error); return; }
+    const body = response ? response.body : bodyText(draft);
+    if (!body) return;
     const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
-    if (answer?.kind === "ok") { setReplyFor(null); setDraft(""); }
+    if (answer?.kind === "ok") {
+      setReplyFor((active) => active === c.id ? null : active);
+      if (topic) setResponses((current) => {
+        const next = { ...current };
+        delete next[responseKey(c.id)];
+        return next;
+      });
+    }
   };
   const addHere = async (c: Comment) => {
     const place = usableSelection(selection(), now(), docSize());
@@ -464,6 +485,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
       <ul ref={listRef} className={styles.list} hidden={walk !== null}>
         {walk === null && shown.map((c) => {
           const can = abilities(c, role, submitted);
+          const topic = replyFor === c.id && can.reply ? studentTopic(c, role) : null;
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
@@ -503,10 +525,31 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
               )}
               {replyFor === c.id && can.reply ? (
                 <div>
-                  <label className={styles.label}>{t.replyLabel}
-                    <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
-                      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReplyFor(null); }} />
-                  </label>
+                  {role === "student" && c.role === "teacher" && c.text.startsWith(firstQuestion) && (
+                    <div className={styles.actions}>
+                      <Button tone="secondary" size="dense" disabled={busy} onClick={() => {
+                        const selected = selection();
+                        const quote = usableSelection(selected, now(), docSize())?.quote.trim();
+                        if (!quote || quote === c.place.quote.trim()) return setMessage("Označi drugi dio rada kao dokaz za ovu tvrdnju.");
+                        const position = selected?.evidencePosition?.();
+                        if (!position) return setMessage("Odaberi dio teksta unutar jednog odlomka.");
+                        const next = withEvidence(quote, draft, position);
+                        if (next.length >= 2000) return setMessage("Skrati citat ili obrazloženje na ukupno 2000 znakova.");
+                        setDraft(next);
+                        setMessage("Dokaz je u odgovoru. Dodaj obrazloženje i pošalji odgovor.");
+                      }}>Dodaj označeni dokaz iz rada</Button>
+                    </div>
+                  )}
+                  {topic ? (
+                    <StudentResponse topic={topic} value={responseFor(c.id)} busy={busy}
+                      onChange={(value) => setResponses((current) => ({ ...current, [responseKey(c.id)]: value }))}
+                      onSend={() => void sendReply(c)} onCancel={() => setReplyFor(null)} />
+                  ) : (
+                    <label className={styles.label}>{t.replyLabel}
+                      <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
+                        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReplyFor(null); }} />
+                    </label>
+                  )}
                   <div className={styles.actions}>
                     <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : t.send}</Button>
                     <Button tone="secondary" size="dense" onClick={() => setReplyFor(null)}>{t.cancel}</Button>

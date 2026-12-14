@@ -1,0 +1,291 @@
+// Run from the repository root with a local Next build and the original teacher dist.
+// CHROMIUM_PATH=/tmp/chromium node scripts/teacher-signed-actions.mjs /path/to/Nastavnik/dist http://127.0.0.1:9496
+import { createRequire } from "node:module";
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { resolve, sep } from "node:path";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+const { chromium, expect } = createRequire(resolve("packages/app/package.json"))("@playwright/test");
+const reference = resolve(process.argv[2]);
+const origin = new URL(process.argv[3]).origin;
+assert(["localhost","127.0.0.1"].includes(new URL(origin).hostname));
+const compare = process.env.COMPARE_SIGNED === "1";
+const prefix = "/aplikacija/studio60/";
+const out = resolve(process.env.REPORT_DIR || "viz-out/teacher-signed");
+mkdirSync(out, { recursive: true });
+const sha = bytes => createHash("sha256").update(bytes).digest("hex");
+const vectors = JSON.parse(readFileSync("src/client/migration-contract-vectors.generated.json","utf8"));
+const fixture = (route, name) => vectors.find(v => v.route === route && v.name === name).response.body;
+const signed = vectors.find(v => v.route === "teacher.submission-receipt.get" && v.response.body.state === "potvrdeno").response.body;
+const { documentId, principalId:studentId, assignmentId } = signed.receipt.payload;
+const profile = {...fixture("profile.me.get","teacher-without-name"),roles:["teacher"]};
+const errors = [], results = [];
+const opts = {viewport:{width:Number(process.env.VIEW_WIDTH || 1440),height:900},reducedMotion:"reduce",serviceWorkers:"block",locale:"hr-HR",timezoneId:"Europe/Zagreb"};
+async function open(browser, sample) {
+  const page = await browser.newPage(opts);
+  page.setDefaultTimeout(7500);
+  page.on("pageerror", e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date("2026-12-13T10:15:00Z"));
+  await page.route("**/*",route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (!sample) return route.continue();
+    if (!url.pathname.startsWith(prefix)) return route.abort();
+    const path = resolve(reference, url.pathname.slice(prefix.length));
+    assert(path.startsWith(reference + sep));
+    return route.fulfill({ path });
+  });
+  return page;
+}
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])]));
+}
+async function mountTeacher(page, model) {
+  const work = {...fixture("teacher.work.get","middle-work"),documentId,assignmentId,studentId,studentName:model.author,
+    prevDocumentId:null,nextDocumentId:null};
+  // Derive every paragraph directly from the original teacher manuscript, with the IDs required by the editor.
+  let seq = 0;
+  const node = (text, heading=false) => ({id:"00000000-0000-4000-8000-"+String(++seq).padStart(12,"0"),
+    ...(heading ? {type:"heading",level:1} : {type:"paragraph"}),children:[{type:"text",text,marks:[]}]});
+  const nodes = model.chapters.flatMap(ch => [node(ch.title,true), ...ch.blocks.map(b=>node(b.text))]);
+  const body = JSON.stringify(canonical({schemaVersion:3,sources:[],nodes}));
+  const course = {id:"00000000-0000-4000-8000-0000000000c1",name:"Fakultet političkih znanosti",academicYear:"2026/2027",aiPolicy:"partially_allowed",
+    assignments:[{id:assignmentId,title:model.title,workType:"master_thesis",opensAt:"2026-10-01T08:00:00.000Z",dueAt:"2026-12-20T22:59:00.000Z",currentVersion:1,enrolledStudents:1}]};
+  const versions = ["2026-12-11","2026-11-28","2026-11-17"].map((day,i)=>({kind:"submission",revision:3-i,savedMinute:day+"T12:00:00.000Z",afterDeadline:false}));
+  let studio = {scope:profile.journalScope,state:"{}",revision:0};
+  const replies = new Map([
+    ["/me",profile],["/teacher/access",{access:"allowed",scope:"a".repeat(64)}],["/teacher/courses",{courses:[course]}],
+    ["/profile/interface-locale",{locale:null}],["/comments/list",{comments:[]}],["/revision-requests/list",{requests:[]}],
+    ["/evidence/replay",{replayFormat:"ductus-evidence-replay-v1",segmentCount:0,head:null,from:0,next:null,startDocument:null,segments:[],resumeDocuments:{}}],
+    ["/teacher/works/"+documentId,work],["/teacher/assignments/"+assignmentId+"/students/"+studentId+"/submission",signed],
+    ["/works/"+documentId+"/consultation-records",{records:[]}],["/works/"+documentId+"/origin-composition",fixture("work.origin-composition.get","nothing-recorded")],
+    ["/works/"+documentId+"/milestones",{milestones:[]}],["/works/"+documentId+"/versions",{versions,nextBeforeRevision:null}],
+    ["/notifications",{notifications:[]}],
+  ]);
+  await page.route("**/api/v1/**",route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    const path = url.pathname.slice("/api/v1".length);
+    if (path === "/live/"+documentId) return route.fulfill({contentType:"application/json",body,headers:{...(compare ? {'ductus-live-state':'submitted'} : {}),etag:'"'+sha(body)+'"'}});
+    if (path === "/teacher/works/"+documentId+"/studio") {
+      if (route.request().method()==="PUT") {
+        const update = route.request().postDataJSON();
+        assert.equal(update.scope,studio.scope);
+        assert.equal(update.revision,studio.revision);
+        studio = {...studio,revision:studio.revision+1,state:update.state};
+      }
+      return route.fulfill({json:studio});
+    }
+    if (path === "/comments/create" || !["GET","POST"].includes(route.request().method())) errors.push("Unexpected write "+path);
+    return replies.has(path) ? route.fulfill({json:replies.get(path)}) : route.fulfill({status:404,json:{error:"not_found"}});
+  });
+  await page.goto(origin+"/aplikacija/nastavnik/rad/"+documentId);
+  await page.locator("p[data-node-id]").first().waitFor({timeout:15000});
+  await page.getByRole("button",{name:"Studio",exact:true}).click();
+  const live = page.frameLocator('iframe[title="Ductura Studio"]');
+  await live.getByRole("searchbox",{name:"Pretraži sve alate"}).waitFor();
+  const snapshot = await live.locator("body").evaluate(()=>D30.host.read());
+  assert.equal(snapshot.teacher,true);
+  assert.equal(snapshot.demo,false);
+  assert.equal(snapshot.canEdit,false);
+  assert.equal(snapshot.title,model.title);
+  assert.deepEqual(snapshot.chapters.map(c=>[c.title,...c.blocks.map(b=>b.text)]),model.chapters.map(c=>[c.title,...c.blocks.map(b=>b.text)]));
+  console.log("Matched",snapshot.chapters.length,"chapters and",snapshot.blocks.length,"paragraphs", snapshot.version);
+  return {live, state:()=>studio};
+}
+async function go(frame, n, expected) {
+  const search = frame.getByRole("searchbox",{name:"Pretraži sve alate"});
+  if (!await search.isVisible()) await frame.locator("button.d-logo").click();
+  await search.fill(String(n));
+  const hits = frame.locator(".d-directory button:not([hidden])");
+  assert.equal(await hits.count(),1);
+  assert.equal(await hits.getAttribute("data-dgo"),expected.id);
+  await search.press("Enter");
+  await frame.locator("#d30-title").waitFor();
+  assert.equal(await frame.locator("#d30-title").textContent(),expected.title);
+}
+async function inventory(frame) {
+  return frame.locator(".d-content").evaluate(el=>{
+    const visible = q=>[...el.querySelectorAll(q)].filter(x=>x.getClientRects().length);
+    return {buttons:[...new Set(visible("[data-do]:enabled").map(e=>e.dataset.do))],
+      fields:visible("input,textarea,select").map(e=>e.id || e.name), text:el.innerText.slice(0,200)};
+  });
+}
+const scenarios = {
+  1: ["rg-tags"], 2:["pdf","src-next","src-draw"], 3:["ev-new-table",{"ev-name":"Aktivnosti izvan mreže","ev-raw":"Praćenje objava;Ukupno;Aktivni\nSvaki dan;60;38\nRjeđe;60;24"},"ev-confirm-table","link38",{"ev-value":"39"},"ev-set-value"],
+  4:["moveDown","offerOrder"], 5:["ev-new",{"ev-term":"Sudjelovanje","ev-def":"Uključivanje u aktivnosti zajednice.","ev-trans":"Participation","ev-abbr":"Sudj."},"ev-save-term"],
+  6:["ev-edit",{"ev-forms":"sudjelovanja","ev-vars":"participacija"},"ev-save-term"],
+  7:[{"d-send-start":1},"packet","preview","release"],8:["src-sync","src-swap",{"src-search":"mlad"},"src-search"],
+  9:[{"src-caption":"Usporedba skupina"},"src-commit"],10:[{"rg-chapter":1},"rg-clear"],
+  11:["as-new",{"as-title":"Jasnoća","as-desc":"Navedi opseg i ograničenja."},"as-save-criterion","as-link","as-add-link"],
+  12:["as-pick","as-link",{"as-paragraph":1},"as-add-link"],13:["as-after",{"as-blind-note":"Provjeri obrazloženje."},"as-blind-draft"],
+  14:[{"cc-prompt":"Što se zaključuje?","cc-hint-1":"Pregledaj polazište.","cc-hint-2":"Usporedi uzorke.","cc-transfer":"Provjeri zaključak."},"cc-hint-create"],
+  15:["cc-hint-add"],16:[{"dcTranscript":"Posebno pripaziti na citat."},"sendAudio"],
+  17:["paint","zoom"],18:['?[data-do=as-std-form][data-id=new]',{"as-set-title":"Provjera rada","as-set-course":"Politika","as-set-kind":"Diplomski"},"as-std-save"],
+  19:['?[data-do=as-std-form][data-id=example]',{"as-example-title":"Primjer","as-example-text":"Usporedba dviju skupina.","as-example-why":"Uzorci se razlikuju."},"as-std-save"],
+  20:[{"cc-focus":"Dopuni uvod."},"cc-ready-save"],21:[{"cc-question":"Koje je istraživačko pitanje?","cc-premise":"Mijenjamo uzorak.","cc-what":"Mijenja li se rezultat?"},"cc-save-q"],
+  22:["cc-alt"],23:["rating","as-submit"],24:["rg-review-mark",{"rg-block":1,"rg-private":"Nalaz o uzorku treba poduprijeti."},"rg-review-save"],25:[{"cc-partner":"Drugi mentor","cc-topic":"Usporedba","cc-lead":"Navesti veličinu uzorka."},"cc-pair-create"],
+  26:[{"as-task":"Osvrt na metodologiju."},"as-task-save"],27:["ev-open-term"],28:["ev-attach","ev-audit"],
+  29:[{"dcTitle":"Uvod","dcBody":"Početna ideja."},"storeCard","zoom"],30:["cc-filter"],
+  31:["df-diff","df-whole"],32:["df-only-open"],
+  33:["lit-matrix","lit-row-add",{"lit-title":"Participation in America: Political Democracy and Social Equality","lit-author":"Verba, Sidney i Nie, Norman H.","lit-year":"1972"},"lit-row-save","@33","lit-link-save","lit-mute","lit-mute"],
+  34:["sc-import",{"sc-name":"Ispitanici","sc-raw":"Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12"},"sc-save-local",{"sc-label":"Analiza odaziva"},"sc-save"],
+  35:["df-glossary"],36:[{"df-active":1}],
+  37:[{"mn-mq":1,"mn-mm-first":6,"mn-mm-to":7,"mn-mr-first":9,"mn-mr-to":10},"mn-parts-save",{"mn-level":1,"mn-review":"Obrazložen je odabir uzorka."},"mn-method-save"],
+  38:[{"mn-meaning":"Usporedba skupina ispitanika."},"mn-meaning-confirm"],
+  39:[{"mn-group":"Seminar","mn-guide-title":"Uputa za grupu","mn-guide-body":"Zabilježi veličinu uzorka.","mn-steps":"Pripremi tablicu."},"mn-guide-draft","mn-guide-share"],
+  40:["mn-lens-go",{"mn-lens-text":"Provjeriti navode o uzorku."},"mn-lens-save"],
+  41:[{"mn-topic":"Usporedba","mn-opt-a":"Opiši uzorak.","mn-opt-b":"Dodaj tablicu."},"mn-advice-create"],
+  42:[{"mn-promised":"Dopuna uvoda."},"mn-proposal"],
+  43:["lit-row-add",{"lit-title":"A conceptual map of political participation","lit-author":"van Deth, Jan W.","lit-year":"2014"},"lit-row-save"],
+  44:["lit-rel-add",{"lit-first":0,"lit-second":1,"lit-reason":"Slična područja istraživanja."},"lit-rel-save"],45:[{"lit-page":"14","lit-quote":"Političko sudjelovanje."},"lit-cite-save"],46:["sc-add",{"sc-decision":"Usporedba skupina","sc-why":"Uzorci nisu iste veličine."},"sc-commit"],47:["sc-begin"],48:["sc-style","sc-cell"],
+  49:["wr-forward"],50:["in","wt-next","fit"],51:["add","wt-next","?.wt-presets summary",{"wt-preset":"Raspored za pripremu"},"save"],52:["wr-radial"],53:['?[data-do=wr-bar][aria-pressed=false]'],
+  54:[{"wrNote":"Pročitan uvod","wrNext":"Provjeri uzorak"},"wr-save"],
+  55:["cm-frag",{"cm-question":"Što podupire ovu tvrdnju?"}],56:[{"cm-source":1},"cm-frag"],57:["cm-whole",{"cm-question":"Kako biste obrazložili suprotan stav?"}],
+  58:["cm-add","cm-frag",{"cm-caption":"Uvod","cm-notes":"Privatne bilješke za pripremu"},"cm-save-slide","cm-present","cm-leave"],59:["next","magnify"],60:["add",{"wt-entry":"Uvod je pregledan."},"publish","exportFile"],
+};
+async function act(page, frame, step, actions) {
+  const panel=frame.locator(".d-content");
+  if (typeof step === "object") {
+    for(const [key,value] of Object.entries(step)) {
+      const field=panel.locator("#"+key);
+      if(typeof value==="number") await field.selectOption({index:value});
+      else await field.fill(value);
+    }
+    return;
+  }
+  if(step==="link38") {
+    await panel.locator('[data-do=ev-cell][data-r="0"][data-c="2"]').click();
+    for (const [id,part] of [["ev-pid","Među 60 studenata"],["ev-token","38 ·"]]) {
+      const field=panel.locator("#"+id);
+      const value=await field.locator("option").filter({hasText:part}).first().getAttribute("value");
+      assert(value);
+      await field.selectOption(value);
+    }
+    await panel.locator("[data-do=ev-link]").click();
+    await panel.locator("[data-do=ev-unlink]").first().waitFor();
+    return;
+  }
+  if(step==="release") return frame.locator("[data-sys=release]").click();
+  if(step==="exportFile") {
+    const [download] = await Promise.all([page.waitForEvent("download"),panel.locator("[data-do=export]").click()]);
+    const body=readFileSync(await download.path(),"utf8");
+    assert(body.includes("Uvod je pregledan."));
+    assert(!body.includes("Privatne bilješke za pripremu") && !body.includes("Nalaz o uzorku treba poduprijeti."));
+    return;
+  }
+  if(step==="as-pick" && await panel.locator("#as-choose").isVisible()) {
+    await panel.locator("#as-choose").selectOption({index:0});
+    return;
+  }
+  if(step==="rating") return panel.locator('[name="as-rating"]').first().check({force:true});
+  if(step==="pdf") {
+    await panel.locator("#src-upload").setInputFiles(resolve(reference,"studio/source-assets/ogledni-prilog.pdf"));
+    await panel.locator("canvas.src-sheet").waitFor({timeout:10000});
+    return;
+  }
+  if(step==="packet") {
+    const [download]=await Promise.all([page.waitForEvent("download"),panel.locator("[data-do=packet]").click()]);
+    const buffer=readFileSync(await download.path());
+    await panel.locator("#d-packet").setInputFiles({name:download.suggestedFilename(),mimeType:"application/json",buffer});
+    return;
+  }
+  if(step.startsWith("@")) return go(frame,+step.slice(1),actions[+step.slice(1)-1]);
+  await panel.locator(step.startsWith("?") ? step.slice(1) : '[data-do="'+step+'"]:enabled:visible').first().click({timeout:4000});
+}
+
+const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,
+  args:["--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--disable-partial-raster","--disable-partial-swap","--disable-skia-runtime-opts","--font-render-hinting=none","--force-color-profile=srgb"]});
+try {
+  const zip = await open(browser,true), app = await open(browser,false);
+  await zip.goto(origin+prefix+"index.html");
+  await zip.locator("#paper").waitFor();
+  const model = await zip.evaluate(()=>D30.host.read());
+  const actions = await zip.evaluate(()=>D30.entries.flatMap(({id,title,n})=>n.split(", ").map(v=>({id,title,n:+v}))).sort((a,b)=>a.n-b.n));
+  assert.deepEqual(actions.map(a=>a.n),Array.from({length:60},(_,i)=>i+1));
+  assert.equal(new Set(actions.map(x=>x.id)).size,49);
+  const {live,state} = await mountTeacher(app,model);
+  await zip.locator('[data-studio="home"]').first().click();
+  if (compare) {
+    // Keep all account-specific controls visible. These are measurements, not
+    // golden snapshots. Equal text does not imply equal permissions or data.
+    const distinct = new Set();
+    for (const action of actions) {
+      if (distinct.has(action.id)) continue;
+      distinct.add(action.id);
+      await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
+      const capture = async (page, frame, label) => {
+        await frame.locator(".d-content").evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
+        return sha(await page.screenshot({path:resolve(out,action.id+"-"+label+".png"),caret:"hide",animations:"disabled"}));
+      };
+      const [reference, actual] = await Promise.all([capture(zip,zip,"zip"),capture(app,live,"app")]);
+      results.push({...action, reference, actual, equal:reference === actual});
+    }
+    writeFileSync(resolve(out,"signed-comparison.json"),JSON.stringify({results,errors},null,2));
+    console.log("Compared",results.length,"matching",results.filter(r=>r.equal).length,"page errors",errors.length);
+    assert.equal(results.length,49);
+    assert.deepEqual(errors,[]);
+  } else {
+    for (const action of actions) {
+      await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
+      assert.equal(await live.locator("[data-sys=release]").count(),0);
+      const [ref,actual] = await Promise.all([inventory(zip),inventory(live)]);
+      const steps = [];
+      const readState=()=>live.locator(".d-content").evaluate(el=>({
+        html:el.innerHTML, inputs:[...el.querySelectorAll("input,textarea,select")].map(e=>[e.value,e.checked]),
+      })).then(data=>sha(JSON.stringify(data)));
+      const beforeHash=await readState();
+      let changed=false;
+      let missing;
+      for(const step of scenarios[action.n]) {
+        try {
+          await act(app,live,step,actions);
+          changed ||= beforeHash!==await readState();
+          if (step === "cm-present") {
+            const content=await live.locator(".d-content").innerText();
+            assert(content.includes("Uvod") && !content.includes("Privatne bilješke za pripremu"));
+          }
+          steps.push(step);
+        } catch (e) {
+          missing = [step,String(e).slice(0,145)];
+          break;
+        }
+      }
+      const after=await inventory(live);
+      if (action.n===30) assert.match(after.text,/Nema podijeljenih osvrta/);
+      if (action.n===3 && !missing) await expect(live.locator(".d-content")).toContainText("38 → 39");
+      if (action.n===28 && !missing) await expect(live.locator(".d-content")).toContainText("Za pregled · 1");
+
+      results.push({...action,ref,actual,steps,missing,after,changed});
+      console.log(action.n,action.id,steps.length,missing?JSON.stringify(missing):changed?"changed":"unchanged");
+      writeFileSync(resolve(out,"interactions.json"),JSON.stringify({results,errors},null,2));
+    }
+    // Check that a private exercise can prepare a comment without posting it.
+    await go(live,55,actions[54]);
+    const question="Što podupire ovu tvrdnju?";
+    await live.locator("[data-do=cm-frag]").first().click();
+    await live.locator("#cm-question").fill(question);
+    await live.locator("[data-do=cm-start]").click();
+    const draft=app.getByRole("form",{name:"Novi komentar"}).getByRole("textbox",{name:"Novi komentar",exact:true});
+    await expect(draft).toHaveValue(question, {timeout: 7000});
+    console.log("Verified defence question in native draft");
+    console.log("Total",results.length,"coverage",results.filter(x=>x.steps.length&&!x.missing).length,"saves",state().revision);
+    assert.deepEqual(errors,[]);
+    assert.equal(results.filter(x=>x.missing||!x.steps.length).length,0);
+    assert(results.every(x=>x.n===30 || x.changed));
+    assert(state().revision>0);
+    assert(state().state.includes("Nalaz o uzorku treba poduprijeti.") && state().state.includes("Privatne bilješke za pripremu"));
+    console.log("Actions",results.reduce((n,r)=>n+r.steps.length,0));
+    console.log("Unchanged",results.filter(x=>!x.changed).map(x=>x.n));
+    console.log("Private note",state().state.includes("Nalaz o uzorku treba poduprijeti."),"Slide", state().state.includes("Privatne bilješke za pripremu"));
+  }
+} catch (error) {
+  console.error(error,errors);
+  for (const p of browser.contexts().flatMap(c=>c.pages())) console.error((await p.locator("body").innerText({timeout:1000}).catch(()=>"")).slice(0,500));
+  process.exitCode = 1;
+} finally { await browser.close(); }

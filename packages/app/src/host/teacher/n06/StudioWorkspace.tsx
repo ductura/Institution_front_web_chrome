@@ -6,17 +6,22 @@ import { BASE_PATH } from "../../../bases";
 import { elementsById } from "../comments/along-text";
 import type { N11Version } from "../n11/model";
 import type { OutlineEntry } from "./outline-model";
+import type { StudioSource } from "./studio-sources";
 import { studioSync } from "./studio-sync";
+import { useDefence } from "./StudioDefence";
 import SentenceFocus, { type Sentence } from "./SentenceFocus";
+import PeerReview from "../peer-review/OverviewPage";
 import styles from "./studio-dialog.module.css";
 
 type Props = {
+  assignmentId: string;
   documentId: string;
   onComment: (id: string, quote: string, body: string, start?: number) => boolean;
   visible: boolean;
   manuscript: RefObject<HTMLDivElement | null>;
   title?: string;
   version?: number;
+  sources?: readonly StudioSource[];
   versions: readonly N11Version[];
   outline: readonly OutlineEntry[];
   selection?: TextAnchor | null;
@@ -25,11 +30,16 @@ type Props = {
   onTools: () => void;
 };
 
-function snapshot({ manuscript, title, version, selection, outline, versions, paper }: Props) {
+function manuscriptBlocks({ manuscript, outline }: Props) {
   const headings = new Map(outline.map((heading) => [heading.id, heading.level]));
-  const blocks = manuscript.current ? Array.from(elementsById(manuscript.current), ([id, element]) => ({
+  return manuscript.current ? Array.from(elementsById(manuscript.current), ([id, element]) => ({
     id, text: element.textContent ?? "", level: headings.get(id),
   })) : [];
+}
+
+function snapshot(props: Props) {
+  const { title, version, selection, versions, paper } = props;
+  const blocks = manuscriptBlocks(props);
   return {
     type: "studio-init", title, version, paper, theme: document.documentElement.dataset.theme,
     selected: selection?.nodeId, quote: selection?.quote, offset: selection?.startHint,
@@ -51,15 +61,19 @@ export default function StudioWorkspace(props: Props) {
     channel.current?.postMessage({ type: "studio-status", status });
   }));
   const [example, setExample] = useState(false);
+  const [peer, setPeer] = useState(false);
+  const defence = useDefence(props.visible, channel, () => manuscriptBlocks(props));
   const [sentence, setSentence] = useState<Sentence | null>(null);
   const sent = useRef(false);
+  const generation = useRef(0);
   const { visible, onClose, onTools, manuscript } = props;
 
   function resume() {
     setExample(false);
+    setPeer(false);
     requestAnimationFrame(() => {
       frame.current?.focus();
-      channel.current?.postMessage({ type: "studio-resume" });
+      channel.current?.postMessage({ type: "studio-resume", from: peer ? "peer" : "example" });
     });
   }
 
@@ -81,6 +95,7 @@ export default function StudioWorkspace(props: Props) {
       if (sent.current) channel.current?.postMessage({ type: "studio-hide" });
       sent.current = false;
       setExample(false);
+      setPeer(false);
       modal.close();
       return;
     }
@@ -92,15 +107,18 @@ export default function StudioWorkspace(props: Props) {
       if (sent.current || !target) return;
       sent.current = true;
       const input = snapshot(props);
-      void sync.open().then((saved) => {
-        if (target !== channel.current || !sent.current || !modal.open) return;
-        target.postMessage({ ...input, ...saved });
+      const request = ++generation.current;
+      void sync.open().then(saved => {
+        if (request !== generation.current || target !== channel.current || !sent.current || !modal.open) return;
+        target.postMessage({ ...input, ...saved, sources: props.sources ?? [], defence: defence.latest.current });
         frame.current?.focus();
       });
     };
     const handle = (event: MessageEvent) => {
       const message = event.data;
-      if (message?.type === "studio-save" && typeof message.state === "string") {
+      if (message?.type === "studio-defence-preview" && !peer && !example) {
+        defence.prepare(message);
+      } else if (message?.type === "studio-save" && typeof message.state === "string") {
         void sync.save(message.state);
       } else if (message?.type === "studio-retry") {
         void sync.retry();
@@ -116,7 +134,9 @@ export default function StudioWorkspace(props: Props) {
           modal.close();
         }
       } else if (message?.type === "studio-close") onClose();
-      else if (message?.type === "studio-example") setExample(true);
+      // The frame requests only the view. Assignment, identities and writes stay in the app.
+      else if (message?.type === "studio-peer" && !example) setPeer(true);
+      else if (message?.type === "studio-example" && !peer) setExample(true);
       else if (message?.type === "studio-tools") onTools();
       else if (message?.type === "studio-jump" && typeof message.id === "string" && manuscript.current) {
         const block = elementsById(manuscript.current).get(message.id);
@@ -148,15 +168,18 @@ export default function StudioWorkspace(props: Props) {
     init();
     const timer = setTimeout(() => { if (!channel.current) setFailed(true); }, 10000);
     return () => { if (channel.current) channel.current.onmessage = null; window.removeEventListener("message", receive); clearTimeout(timer); };
-  }, [props, visible, mounted, manuscript, onClose, onTools, sync]);
+  }, [props, defence, peer, example, visible, mounted, manuscript, onClose, onTools, sync]);
 
   return <>
     {sentence && !visible && <SentenceFocus sentence={sentence} clear={setSentence} />}
     <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={(event) => {
-      if (!example) return onClose();
+      if (event.target !== event.currentTarget) return;
+      if (!example && !peer) return onClose();
       event.preventDefault();
       resume();
     }}>
+    {visible && defence.dialog}
+    {peer && <PeerReview key={props.assignmentId} assignmentId={props.assignmentId} studio={{ title: props.title, back: resume }} />}
     {example && <section className={styles.sample}>
       <h2>Ogledni rad</h2>
       <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorene predaje i bilješke neće se prenijeti.</p>
@@ -167,7 +190,7 @@ export default function StudioWorkspace(props: Props) {
     </section>}
     {failed && <div role="alert">Studio se nije učitao. <button onClick={onTools}>Alati aplikacije</button>
       <button onClick={onClose}>Na rad</button></div>}
-    {mounted && <iframe hidden={example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
+    {mounted && <iframe hidden={peer || example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
       src={BASE_PATH + "/studio60/review.html"} />}
     </dialog>

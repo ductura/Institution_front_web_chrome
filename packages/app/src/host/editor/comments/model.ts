@@ -154,7 +154,7 @@ export function quickReply(which: "clarify" | "disagree"): string {
 }
 
 /** A remembered text selection is good for two minutes and only inside one paragraph. */
-export type Selection = { readonly from: number; readonly to: number; readonly quote: string; readonly at: number; readonly sameParagraph: boolean };
+export type Selection = { readonly from: number; readonly to: number; readonly quote: string; readonly at: number; readonly sameParagraph: boolean; readonly evidencePosition?: () => { paragraph: number; character: number } | null };
 export function usableSelection(sel: Selection | null, now: number, docSize: number): Place | null {
   if (!sel || now - sel.at > 120000 || !sel.sameParagraph || sel.to > docSize || sel.to <= sel.from) return null;
   return { from: sel.from, to: sel.to, quote: sel.quote, lost: false };

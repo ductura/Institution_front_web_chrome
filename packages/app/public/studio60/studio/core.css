@@ -175,3 +175,9 @@
 @media(max-width:760px){.d30 .d-graphic{opacity:.3}.d30 .d-hero>div:first-child{width:90%}.d30 .d-hero h1{font-size:clamp(2rem,7.85vw,2.8rem)}.d30 .d-hero p{max-width:90%}}
 @media(max-width:640px){.d30 .d-findbar{gap:11px;margin:17px 0 16px}.d30 .x60-switch,.d30 .d-findbar .d-search{width:100%;max-width:none}.d30 .d-search input[type=search]{flex:1;font-size:16px;min-width:0}.d30 .x60-switch button{flex:1;white-space:nowrap;min-height:37px}.d30 .x60-switch button:first-child{flex:1.55}.d30 .d-hero>div:first-child{width:100%}.d30 .d-hero button{padding-inline:7px}.d30 .d-hero p{max-width:100%}.d30 .d-hero .d-row{gap:3px}.d30 .d-local{margin-top:12px}.d30 .d-hero button:nth-child(2) svg{display:none}.d30 .d-directory button{min-height:46px}}
 @media(max-width:370px){.d30 .d-hero button svg{display:none}.d30 .d-hero .d-row button{padding-inline:8px;font-size:.81rem}.d30 .d-hero .d-row{margin-top:12px}.d30 .d-hero .d-kicker{font-size:.61rem}}
+
+.d30 .d-head:has(.d-teacher){position:relative}
+.d30 .d-teacher{position:absolute;z-index:20;inset-block-start:100%;inset-inline-end:12px;width:min(320px,calc(100% - 24px));max-height:calc(100dvh - 80px);overflow:auto;background:var(--panel);box-shadow:0 10px 24px #0003}
+.d30 .d-teacher:not([hidden]){display:grid;gap:7px}
+.d30 .d-teacher button{justify-content:flex-start;gap:10px;min-height:40px;text-align:start}
+.d30 .d-teacher [data-save-label]:empty,.d30 [data-save-warning][hidden],.d30 .d-teacher[hidden]{display:none}

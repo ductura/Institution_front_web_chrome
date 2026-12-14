@@ -110,6 +110,17 @@
     const result=[];
     const insert=x=>{if(!result.some(l=>l.source===x.source&&l.block===x.block&&l.target===x.target))result.push(x);};
     for(const x of d.links)insert(x);
+    // Read canonical citations from the current host snapshot, never from a
+    // previous edition's private notes. Only manual links can be changed here.
+    if(c.privateReview&&!c.imported){
+      for(const ref of c.sources||[]){
+        const row=d.rows.find(item=>item.ref===ref.id);
+        if(!row)continue;
+        for(const id of ref.blocks||[]){
+          if(block(c,id))insert({source:row.id,block:id,type:'context',from:'Citat u radu',target:''});
+        }
+      }
+    }
     for(const s of d.rows)for(const m of pdfMarks(c,s)){
       if(!result.some(l=>l.block===m.block&&l.source===s.id))insert({source:s.id,block:m.block,type:'context',from:'PDF',target:''});
     }

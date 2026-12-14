@@ -225,7 +225,14 @@ function render(y=0,fresh=false){
  const item=find(key),masked=key==='blind'||key==='peer',home=key==='home';
  head.innerHTML=`<button type="button" class="d-return" data-sys="close" aria-label="Natrag na rad">${icon('ArrowLeft',19)}<span>Na rad</span></button><button type="button" data-dgo="home" class="d-logo"><img src="swallow.svg" alt="" width="31">Studio</button>
  <div class="d-file">${masked?'Anonimni prikaz':h(ctx.title)}<span>${h(ctx.version)}</span></div>
- ${inReview()?`<button type="button" class="d-role" data-sys="native" aria-label="Alati aplikacije">${icon('GraduationCap',17)}<span>Alati aplikacije</span></button>`:` <button type="button" class="d-role" data-sys="role" title="Promijeni ulogu" aria-label="Prikaz ${ctx.teacher?'nastavnika':'studenta'}. Promijeni ulogu">${icon(ctx.teacher?'GraduationCap':'UserRound',17)}<span>${ctx.teacher?'Nastavnik':'Student'}</span>${icon('GitCompareArrows',15)}</button>`}
+ ${inReview()?`<button type="button" class="d-role" data-sys="teacher" aria-expanded="false" aria-controls="d-teacher" title="Alati nastavnika">${icon('GraduationCap',17)}<span>Nastavnik</span>${icon('GitCompareArrows',15)}</button>
+ <div id="d-teacher" class="d-teacher d-card" hidden>
+   <div class="d-note">Bilješke su privatne. Slanje komentara potvrđuješ zasebno.</div>
+   <div class="d-note" data-save-label></div>
+   <button type="button" data-sys="comment">${icon('MessageCircle',17)} Komentar studentu</button>
+   <button type="button" data-sys="example">${icon('GitCompareArrows',17)} Ogledni rad s obje uloge</button>
+   <button type="button" data-sys="native">${icon('GraduationCap',17)} Alati aplikacije</button>
+ </div>`:` <button type="button" class="d-role" data-sys="role" title="Promijeni ulogu" aria-label="Prikaz ${ctx.teacher?'nastavnika':'studenta'}. Promijeni ulogu">${icon(ctx.teacher?'GraduationCap':'UserRound',17)}<span>${ctx.teacher?'Nastavnik':'Student'}</span>${icon('GitCompareArrows',15)}</button>`}
  <button type="button" class="d-x" data-sys="close" aria-label="Zatvori Studio">${icon('X',20)}</button>`;
  shell.classList.toggle('d-home',home);
  rail.innerHTML=`<button data-dgo="home" class="d-toplink">${icon('LayoutGrid',18)} Svi alati</button>${groups.map(([group,i,sub],g)=>`<details ${g===item?.g?'open':''}><summary>${icon(i,17)}${group}${icon('ChevronDown',14)}</summary><div>${sub.map(([id])=>navLink(find(id),key===id)).join('')}</div></details>`).join('')}`;
@@ -236,8 +243,8 @@ function render(y=0,fresh=false){
  if(inReview()){
   for(const control of root.querySelectorAll('[data-do="as-toggle"],[data-do="mn-role"],[data-do="cc-role"],[data-do="cm-role"],[data-do="cm-pair"],[data-do="role"],[data-do="pair"]'))control.hidden=true;
   const intro=shell.querySelector('.d-intro');
-  intro.insertAdjacentHTML('afterbegin','<div class="d-note d-between"><span>Privatna radionica. Samo poslani komentari idu studentu. <span role="status" data-sync></span></span><button hidden data-sys="retry">Ponovi spremanje</button><button data-sys="comment">Komentar studentu</button><button data-sys="example">Ogledni rad s obje uloge</button></div>');
-  intro.querySelector('[data-sys=comment]').hidden=!!ctx.imported||!ctx.selected;
+  intro.insertAdjacentHTML('afterbegin','<div hidden class="d-note d-between" data-save-warning><span role="status" data-sync></span><button hidden data-sys="retry">Ponovi spremanje</button></div>');
+  head.querySelector('[data-sys=comment]').hidden=!!ctx.imported||!ctx.selected;
   D30.host.status();
  }
  if(!inReview()&&home&&ctx.host==='mentor'&&!ctx.teacher&&!ctx.imported){
@@ -259,11 +266,22 @@ function boot(){
  shell=document.querySelector('section.d30');root=shell.querySelector('.d-content');scroll=shell.querySelector('.d-scroll');notice=shell.querySelector('.d-toast');head=shell.querySelector('.d-head');rail=shell.querySelector('.d-rail');
  document.addEventListener('mousedown',e=>{if(e.target.closest('[data-studio]'))e.preventDefault()},true);
  document.addEventListener('click',e=>{const b=e.target.closest('[data-studio]');if(!b)return;e.stopPropagation();e.preventDefault();open(b.dataset.studio,b.dataset.dblock?{block:b.dataset.dblock}:{})},true);
+ function teacherMenu(show){
+  const button=head.querySelector('[data-sys=teacher]'),menu=head.querySelector('#d-teacher');
+  if(!menu)return;
+  menu.hidden=!show;
+  button.setAttribute('aria-expanded',String(show));
+ }
+ shell.addEventListener('focusin',e=>{
+  if(inReview()&&!e.target.closest('#d-teacher,[data-sys=teacher]'))teacherMenu(false);
+ });
  shell.addEventListener('click',e=>{
   e.stopPropagation();
+  if(inReview()&&!e.target.closest('#d-teacher,[data-sys=teacher]'))teacherMenu(false);
   const el=e.target.closest('[data-do],[data-sys],[data-dgo]');if(!el||el.disabled)return;e.preventDefault();
   const {sys,dgo}=el.dataset;
   if(sys==='close')return close();
+  if(sys==='teacher')return teacherMenu(el.getAttribute('aria-expanded')!=='true');
   if(sys==='role')return toggleRole();
   if(sys==='example')return D30.host.example();
   if(sys==='retry')return D30.host.retry();
@@ -276,6 +294,9 @@ function boot(){
  shell.addEventListener('keydown',e=>{
    e.stopPropagation();if(e.defaultPrevented)return;
    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();go('home');root.querySelector('[type=search]')?.focus();return}
+   if(e.key==='Escape'&&head.querySelector('#d-teacher:not([hidden])')){
+    e.preventDefault();teacherMenu(false);head.querySelector('[data-sys=teacher]').focus();return;
+   }
    if(e.key==='Escape'){e.preventDefault();if(key==='home')close();else go('home')}
    if(e.key==='Tab'){const list=[...shell.querySelectorAll('button:not(:disabled),[href],input:not(:disabled),select,textarea,summary,[tabindex="0"]')].filter(n=>n.getClientRects().length);
     if(!list.length)return;

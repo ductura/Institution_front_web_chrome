@@ -18,8 +18,8 @@
   }
   const labels = {
     ready: 'Privatno spremanje je uključeno.', saving: 'Spremam…', saved: 'Spremljeno.',
-    offline: 'Spremanje nije dostupno. Bilješke traju do izlaska iz pregleda.',
-    conflict: 'Druga je kartica spremila promjenu. Kopiraj svoje bilješke prije ponovnog učitavanja.',
+    offline: 'Bilješke nisu učitane. Ponovno otvori Studio za novi pokušaj.',
+    conflict: 'Spremljene bilješke razlikuju se od nacrta. Kopiraj svoje bilješke prije ponovnog učitavanja.',
     retry: 'Promjene nisu spremljene.', limit: 'Promjene nisu spremljene. Skrati bilješke.',
     expired: 'Provjeri prijavu. Nove bilješke nisu spremljene.'
   };
@@ -28,6 +28,10 @@
     const label = document.querySelector('[data-sync]');
     if (!label) return;
     label.textContent = labels[saved] || labels.offline;
+    const warning = !['ready','saving','saved'].includes(saved);
+    label.parentElement.hidden = !warning;
+    const menuLabel = document.querySelector('[data-save-label]');
+    if (menuLabel) menuLabel.textContent = warning ? '' : label.textContent;
     document.querySelector('[data-sys=retry]').hidden = saved !== 'retry';
   }
   function comment(id, body = '', span) {
@@ -47,6 +51,21 @@
 
   let model, anchor, visible = false, exitPending = false;
   const targets = new Map();
+  let defence = { rounds: [] };
+  let discussion = { available: false, submitted: false, topics: [] };
+  function acceptDefence(feed) {
+    if (!Array.isArray(feed?.rounds)) return;
+    const { topics = [], ...rest } = feed;
+    const next = { available: !!feed.available, submitted: !!feed.submitted,
+      topics: topics.map(topic => ({ ...topic, block: alias(topic.block) })) };
+    if (JSON.stringify(next) !== JSON.stringify(discussion)) {
+      discussion = next;
+      if (visible) window.dispatchEvent(new Event('studio-discussion'));
+    }
+    defence = { ...rest, rounds: feed.rounds.map(round => ({
+      ...round, claim: { ...round.claim, id: alias(round.claim.id) },
+    })) };
+  }
   function snapshot(input) {
     const title = text(input.title).trim() || 'Rad';
     const version = revision(input.version);
@@ -73,6 +92,12 @@
       Object.freeze(section.blocks);
       Object.freeze(section);
     }
+    const sources = Array.isArray(input.sources) ? input.sources.flatMap(item => {
+      if (!text(item?.id) || !text(item.name)) return [];
+      const cited = Array.isArray(item.blocks) ? item.blocks.map(id => alias(text(id))).filter(id => targets.has(id)) : [];
+      return [Object.freeze({ id: 'ref' + alias(item.id), name: text(item.name), who: text(item.who),
+        year: text(item.year), blocks: Object.freeze(cited) })];
+    }) : [];
     const selected = blocks.find(b => targets.get(b.id) === input.selected);
     const offset = Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= (selected?.text.length ?? 0)
       ? input.offset : 0;
@@ -85,7 +110,7 @@
     return Object.freeze({
       host: 'mentor', key: 'review.' + (version || 'live'), teacher: true, canEdit: false, frozen: true, demo: false,
       title, version, history: Object.freeze(history), chapters: Object.freeze(chapters), blocks: Object.freeze(blocks),
-      author: '', mentor: '', sources: Object.freeze([]), rules: Object.freeze([]), workTitles: Object.freeze([title]),
+      author: '', mentor: '', sources: Object.freeze(sources), rules: Object.freeze([]), workTitles: Object.freeze([title]),
     });
   }
 
@@ -102,8 +127,20 @@
     return original !== undefined && exit('studio-jump', { id: original });
   }
   D30.host = Object.freeze({
+    peerReview: () => post('studio-peer'),
+    discussion: () => discussion,
+    reply: (topic, body) => post('studio-defence-preview', {
+      op: 'discussion', number: topic.number, count: topic.count, body,
+    }),
+    defence: () => defence,
+    previewDefence: (number, count, op, question, review) =>
+      post('studio-defence-preview', { number, count, op, question, review }),
     status, comment, retry: () => post('studio-retry'),
-    save: state => post('studio-save', { state }),
+    save: state => {
+      // Preserve the local copy, including temporary media, across retries and conflicts.
+      hydrated = true;
+      post('studio-save', { state });
+    },
     scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
     teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
     jump: block => jump(block.id), goToWord: jump,
@@ -124,8 +161,22 @@
   };
   channel.port1.onmessage = event => {
     const input = event.data;
+    if (input?.type === 'studio-defence') {
+      acceptDefence(input.feed);
+      if (visible) window.dispatchEvent(new Event('studio-defence'));
+      return;
+    }
+    if (input?.type === 'studio-defence-error') {
+      D30.toast(input.invalid ? 'Provjeri poruku. Dopušteno je najviše 2000 znakova.' : 'Provjeri posljednji odgovor i pokušaj ponovno.');
+      return;
+    }
     if (input?.type === 'studio-status') { saved = input.status; status(); return; }
-    if (input?.type === 'studio-resume') { document.querySelector('[data-sys=example]')?.focus(); return; }
+    if (input?.type === 'studio-resume') {
+      const button = input.from === 'peer' ? '[data-do=as-peer-assignment]' :
+        document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
+      document.querySelector(button)?.focus();
+      return;
+    }
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
@@ -136,8 +187,9 @@
     if (input?.type !== 'studio-init' ||
         !Array.isArray(input.blocks) || visible) return;
     model = snapshot(input);
+    acceptDefence(input.defence);
     saved = input.status;
-    if (!hydrated) {
+    if (!hydrated && saved !== 'offline') {
       Object.assign(D30.memory(model.key), input.notes);
       hydrated = true;
     }

@@ -246,11 +246,13 @@ function createdThread(result: CommentResult | null, onCreated?: (threadId: stri
  */
 export async function createRevisionComment(
   documentId: string, body: string, anchor: TextAnchor | null, revision: number,
-  current: () => boolean = () => true, options: ApiOptions = {}, onCreated?: (threadId: string) => void,
+  current: () => boolean = () => true, options: ApiOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
 ): Promise<CreateOutcome> {
   if (!current()) return "signedOut";
-  if (!isRevision(revision)) return "invalid";
-  const result = await post("create", { documentId, body: body.normalize("NFC"), anchor, revision }, options);
+  if (!isRevision(revision) || (kind !== undefined && !KINDS.has(kind))) return "invalid";
+  const result = await post("create", {
+    documentId, body: body.normalize("NFC"), anchor, revision, ...(kind === undefined ? {} : { kind }),
+  }, options);
   const outcome = createdThread(result, onCreated);
   return outcome === "conflict" ? "unavailable" : outcome;
 }
@@ -264,13 +266,15 @@ export async function createRevisionComment(
  */
 export async function createSuggestionComment(
   documentId: string, body: string, anchor: TextAnchor, revision: number, suggestion: string,
-  current: () => boolean = () => true, options: ApiOptions = {}, onCreated?: (threadId: string) => void,
+  current: () => boolean = () => true, options: ApiOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
 ): Promise<SuggestionCommentOutcome> {
   if (!current()) return "signedOut";
   const text = suggestion.normalize("NFC");
-  if (!isRevision(revision) || text === "" || text === anchor.quote.normalize("NFC")
+  if (!isRevision(revision) || (kind !== undefined && !KINDS.has(kind)) || text === "" || text === anchor.quote.normalize("NFC")
     || [...text].length > SUGGESTION_MAX || REFUSED_CHARS.test(text)) return "invalid";
-  const result = await post("create", { documentId, body: body.normalize("NFC"), anchor, revision, suggestion: text }, options);
+  const result = await post("create", {
+    documentId, body: body.normalize("NFC"), anchor, revision, suggestion: text, ...(kind === undefined ? {} : { kind }),
+  }, options);
   return createdThread(result, onCreated);
 }
 

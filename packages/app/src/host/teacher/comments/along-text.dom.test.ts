@@ -184,7 +184,9 @@ it("shows verified chapter, category, linked quotes and only bookmarks open comm
   const next = PLACED[1]!;
   const first = PLACED[0]!;
   const placed: PlacedThread[] = [
-    { ...first, thread: { ...first.thread, kind: "sugg", also: [next.thread.anchor!] } },
+    { ...first, thread: { ...first.thread, kind: "sugg", also: [next.thread.anchor!],
+      comments: [{ id: "c1", role: "teacher", isOwn: true, body: "Dopuni metodologiju.",
+        createdWindow: "2026-12-10T12:00:00.000Z", deletedWindow: null }] } },
     { ...next, thread: { ...next.thread, state: "resolved" } },
   ];
   host = document.body.appendChild(document.createElement("div"));

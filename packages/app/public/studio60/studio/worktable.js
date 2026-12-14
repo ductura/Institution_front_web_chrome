@@ -475,13 +475,13 @@ register('preflight',{render:preflight,mount(c){
 }});
 
 
-// The passport only shows registered versions, deliberately shared decisions and milestones.
+// In a signed-in review, the passport and its export contain the teacher’s private entries.
 const phaseLabels={idea:'Početna ideja',review:'Dogovor o radu',defense:'Priprema obrane'};
 function milestones(c){
  const versions=(c.history||[]).map(v=>({phase:'version',title:v.version,detail:v.title,when:v.when}));
- const decisions=(c.events||[]).map(e=>{
+ const decisions=(c.events||[]).map((e,index)=>{
   const phase=e.title===phaseLabels.idea?'idea':e.title===phaseLabels.defense||/obran/i.test(e.title)?'defense':'review';
-  return {...e,phase}
+  return {...e,phase,index}
  });
  return [
   {id:'idea',label:'Ideja',icon:'Lightbulb',rows:decisions.filter(r=>r.phase==='idea')},
@@ -491,13 +491,16 @@ function milestones(c){
  ]
 }
 const gapTitles={idea:'Početna ideja još nije zapisana.',version:'Nema spremljenih inačica.',review:'Nema zajedničkih odluka za ovaj rad.',defense:'Nema javnih zapisa o pripremi obrane.'};
+const privateGaps={...gapTitles,review:'Nema zapisa o dogovorima i odlukama.',defense:'Nema zapisa o pripremi obrane.'};
+const passportGaps=c=>c.privateReview?privateGaps:gapTitles;
+const canPrepare=c=>c.privateReview&&c.teacher&&!!c.comment;
 function passportText(c){
  const section=milestones(c);
  return ['DUCTURA  /  PUTOVNICA RADA',c.title,'Otvorena inačica · '+c.version,'Izvoz · '+c.now(),
- 'Radni pregled u lokalnom prototipu. Ovaj dokument nije potvrda predaje ni obrane.',
+ c.privateReview?'Privatni pregled nastavnika. Sadrži zapise iz Studija. Ovaj dokument nije potvrda predaje ni obrane.':'Radni pregled u lokalnom prototipu. Ovaj dokument nije potvrda predaje ni obrane.',
  ...section.flatMap((s,i)=>['','0'+(i+1)+'   '+s.label.toLocaleUpperCase('hr'),
  ...(s.rows.length?s.rows.flatMap(r=>['',[r.when,r.role,r.title].filter(Boolean).join(' · '),r.detail||'',
- r.block&&find(c,r.block)?'Poglavlje · '+find(c,r.block).heading:''].filter(Boolean)):[gapTitles[s.id]])])].join('\n')
+ r.block&&find(c,r.block)?'Poglavlje · '+find(c,r.block).heading:''].filter(Boolean)):[passportGaps(c)[s.id]])])].join('\n')
 }
 function passport(c){
  const sections=milestones(c),u=state(c),events=c.events||[];
@@ -507,25 +510,25 @@ function passport(c){
  <header class="wt-band"><div class="d-stack">
  <span class="wt-gold">${icon('BookOpen',17)} DUCTURA · ${h(c.version)}</span>
  <h2>${h(c.title||'Bez naslova')}</h2>
- <div class="d-row"><span>Inačice · ${sections[1].rows.length}</span><span>Javni zapisi · ${events.length}</span></div>
+ <div class="d-row"><span>Inačice · ${sections[1].rows.length}</span><span>${c.privateReview?'Privatni zapisi':'Javni zapisi'} · ${events.length}</span></div>
  <div class="d-row">${button('export','Preuzmi putovnicu','Download','primary')+button('add','Zabilježi etapu','Plus','soft')}</div>
  </div>
  <svg class="wt-seal" viewBox="0 0 170 170" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="85" cy="85" r="79" stroke-width="1.5"/><circle cx="85" cy="85" r="72" stroke-dasharray="1 4"/>
  ${Array.from({length:12},(_,i)=>`<ellipse cx="85" cy="85" rx="38" ry="64" transform="rotate(${15*i} 85 85)" opacity=".32"/>`).join('')}
  <circle cx="85" cy="85" r="32" fill="#252922"/><path d="M66 74q8 -5 19 1 11 -6 19 -1v25q-8 -5 -19 0 -11 -5 -19 0zM85 75v24" stroke-width="2.1" stroke-linejoin="round"/></g></svg></header>
  ${u.stage?`<section class="d-card d-stack wt-stage"><div class="d-grid">${select('wt-stage','Etapa',phaseLabels,u.stage)+select('wt-linked','Povezani odlomak',paragraphOptions(c),find(c,c.selected)?.id||'')}</div>
- ${field('wt-entry','Javni zapis','','Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
- ${note('Zapis će biti vidljiv objema ulogama i u izvozu. Izostavi osobne podatke, privatne bilješke i povjerljive sadržaje.')}
- <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+button('cancel','Odustani','','quiet')}</div></section>`:''}
+ ${field('wt-entry',c.privateReview?'Privatni zapis':'Javni zapis','','Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
+ ${note(c.privateReview?'Zapis ostaje privatan u Studiju i ulazi u izvoz putovnice. Student ga vidi samo ako mu pošalješ komentar.':'Zapis će biti vidljiv objema ulogama i u izvozu. Izostavi osobne podatke, privatne bilješke i povjerljive sadržaje.')}
+ <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+(canPrepare(c)?button('prepare-entry','Pripremi komentar','MessageSquare','soft'):'')+button('cancel','Odustani','','quiet')}</div></section>`:''}
  <div class="d-split wt-timeline"><div class="d-stack">
  ${sections.filter(s=>active==='all'||s.id===active).map(s=>`<section class="wt-track"><div class="wt-node">${icon(s.icon,20)}</div><div class="d-stack">
  <div class="d-between"><h2>${h(s.label)}</h2><span class="d-tag">${s.rows.length}</span></div>
  ${s.rows.map(r=>`<article class="d-card d-stack wt-entry">
  <div class="d-between"><strong>${h(r.title)}</strong><small class="d-note">${h([r.when,r.role].filter(Boolean).join(' · '))}</small></div>
  ${r.detail?`<p>${h(r.detail)}</p>`:''}
- ${r.block&&find(c,r.block)?`<div>${jump(r.block,cut(find(c,r.block).heading,40))}</div>`:''}</article>`).join('')||note(gapTitles[s.id])}
+ ${r.block&&find(c,r.block)?`<div>${jump(r.block,cut(find(c,r.block).heading,40))}${canPrepare(c)&&r.detail&&phaseLabels[r.phase]===r.title?button('prepare-record','Pripremi komentar','MessageSquare','soft',attrs(r.index,'index')):''}</div>`:''}</article>`).join('')||note(passportGaps(c)[s.id])}
  ${s.id!=='version'?`<div>${button('add','Dodaj zapis','Plus','quiet',attrs(s.id))}</div>`:''}</div></section>`).join('')}</div>
- <aside class="d-stack"><section class="d-card d-stack">${select('wt-phase','Prikaži etape',selector,active)}${note('Inačice dolaze iz editora. Zajedničke odluke prikazane su po etapama. U izvoz ulaze sve etape bez teksta rada, privatnih bilješki i snimki.')}</section>
+ <aside class="d-stack"><section class="d-card d-stack">${select('wt-phase','Prikaži etape',selector,active)}${note(c.privateReview?'U izvoz ulaze sve etape i privatni zapisi iz putovnice. Provjeri sadržaj prije dijeljenja datoteke.':'Inačice dolaze iz editora. Zajedničke odluke prikazane su po etapama. U izvoz ulaze sve etape bez teksta rada, privatnih bilješki i snimki.')}</section>
  <div class="d-card d-stack"><h3>Dalje u radu</h3>${openTool('preflight','Proba predaje','FileCheck2')+openTool('live','Vježba obrane','GraduationCap')+openTool('agreements','Praćenje dogovora','CheckCheck')}</div>
  ${note('Putovnica je radni pregled. Ne potvrđuje predaju ili uspjeh na obrani.')}</aside></div></div>`
 }
@@ -535,11 +538,20 @@ register('passport',{render:passport,mount(c){
  const u=state(c);
  if(cmd==='add'){u.stage=el.dataset.id||'idea';c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});return q(c,'#wt-entry')?.focus({preventScroll:true})}
  if(cmd==='cancel'){u.stage='';return c.refresh()}
+ if((cmd==='prepare-entry'||cmd==='prepare-record')&&canPrepare(c)){
+  const saved=cmd==='prepare-record';
+  const record=saved?c.events[Number(el.dataset.index)]:null;
+  if(saved&&(!record||!Object.values(phaseLabels).includes(record.title)))return;
+  const detail=saved?record.detail:get(c,'entry'),block=saved?record.block:get(c,'linked');
+  if(!detail)return c.toast('Upiši tekst zapisa.');
+  if(!paras(c).some(b=>b.id===block))return c.toast('Za komentar odaberi povezani odlomak.');
+  return c.comment(block,detail)
+ }
  if(cmd==='publish'){
   const detail=get(c,'entry'),phase=get(c,'stage'),block=get(c,'linked');
   if(!detail)return c.toast('Upiši tekst zapisa.');
   c.record(phaseLabels[phase],detail,block);u.stage='';u.phase=phase;
-  return c.refresh('Zapis je dodan u putovnicu obiju uloga.')
+  return c.refresh(c.privateReview?'Zapis je dodan u privatnu putovnicu.':'Zapis je dodan u putovnicu obiju uloga.')
  }
  if(cmd==='export')return download('Ductura-putovnica.txt',passportText(c));
  common(c,cmd,el)

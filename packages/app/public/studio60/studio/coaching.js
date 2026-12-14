@@ -441,6 +441,7 @@
       (p.notes.length?fold('Razmjena mišljenja · '+p.notes.length,p.notes.map(x=>conversation(name(x.author),x.text,x.date)).join(''),!p.final):''));
     let area='';
     if(p.final)area=eyebrow('Zajednička uputa')+quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date)+
+      (c.privateReview?note(c.comment?'Uputa je privatna. U komentar se prenosi samo tekst upute uz odabrani odlomak. Student ga vidi tek nakon slanja komentara.':'Uputa ostaje privatna u Studiju.'):'')+
       (c.comment?row(actionBtn('pair-comment','Prenesi uputu u komentar','Send')):p.read?pill('Student je pročitao dogovor',true):c.teacher?row(flip(c)):row(actionBtn('pair-read','Jasno mi je','Check')+go('jump','Otvori odlomak','ArrowUpRight',p.pid)));
     else if(c.teacher){
       area=between(smallTitle('Piše '+name(who)),`<div class="cc-pills">${change('lead')+change('second')}</div>`);
@@ -491,7 +492,7 @@
         p.proposal=read(c,'consensus');p.author=who;return c.refresh('Prijedlog čeka drugu stranu.');
       case 'agree':case 'disagree':
         if(!p.proposal||p.author===who)return;
-        if(cmd==='agree'){p.final=p.proposal;p.date=time(c);return c.refresh('Student vidi zajedničku uputu.')}
+        if(cmd==='agree'){p.final=p.proposal;p.date=time(c);return c.refresh(c.privateReview?'Uputa je potvrđena u privatnom pregledu.':'Student vidi zajedničku uputu.')}
         if(!read(c,'objection'))return msg(c,'Objasni što treba uskladiti.','objection');
         p.notes.push({author:p.author,text:p.proposal,date:time(c)},{author:who,text:read(c,'objection'),date:time(c)});
         p.proposal='';p.author='';return c.refresh('Oba mentora mogu predložiti novu uputu.')

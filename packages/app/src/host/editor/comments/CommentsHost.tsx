@@ -9,6 +9,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { evidencePosition } from "../../defence";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, type TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
@@ -174,7 +175,9 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     const e = liveOf(editorRef);
     if (!e || submitted) return null;
     const { from, to, $from, $to } = e.state.selection;
-    return { from, to, quote: e.state.doc.textBetween(from, to, " "), at: Date.now(), sameParagraph: $from.sameParent($to) && $from.parent.isTextblock };
+    const selectionDoc = e.state.doc;
+    return { from, to, quote: selectionDoc.textBetween(from, to, " "), at: Date.now(), sameParagraph: $from.sameParent($to) && $from.parent.isTextblock,
+      evidencePosition: () => evidencePosition(selectionDoc, from, to) };
   }, [submitted]);
   const docSize = useCallback(() => liveOf(editorRef)?.state.doc.content.size ?? 0, []);
   const onJump = useCallback((place: Place) => {

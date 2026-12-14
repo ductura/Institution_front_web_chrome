@@ -11,7 +11,7 @@ import type { TextAnchor } from "../../packages/editor-core/src/document/collabo
 
 import type { ApiOptions } from "./api";
 import {
-  changeThreadState, createComment, createGeneralComment, createRevisionComment, listComments, replyComment, threadsFromList,
+  changeThreadState, createComment, createGeneralComment, createRevisionComment, createSuggestionComment, listComments, replyComment, threadsFromList,
 } from "./comments";
 
 const ORIGIN = "https://ductura.example.invalid";
@@ -187,6 +187,44 @@ describe("listComments and replyComment", () => {
       answer(status);
       expect(await createRevisionComment("doc-1", "Da.", anchor as TextAnchor, 1)).toBe(outcome);
     }
+  });
+
+  it.each(["must", "sugg", "q", "praise"] as const)("sends and reads the teacher's %s category with its revision", async (kind) => {
+    const created = vi.fn();
+    for (const target of [null, anchor as TextAnchor]) {
+      answer(200, { id: T2 });
+      expect(await createRevisionComment("doc-1", "Primjedba.", target, 2, undefined, {}, created, kind)).toBe("ok");
+      expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]!.body))).toEqual({
+        documentId: "doc-1", body: "Primjedba.", anchor: target, revision: 2, kind,
+      });
+      answer(200, { comments: [row(T2, 1, { kind, revision: 2, anchor: target })] });
+      expect(await listComments("doc-1")).toMatchObject({ kind: "ok", threads: [{ id: T2, kind, anchor: target, revision: 2 }] });
+    }
+    expect(created.mock.calls).toEqual([[T2], [T2]]);
+  });
+
+  it("keeps the selected category on a replacement and does not retry a refused category as an untyped write", async () => {
+    const created = vi.fn();
+    const publish = () => createSuggestionComment("doc-1", "Dopunite.", anchor as TextAnchor, 2, "vrta", undefined, {}, created, "must");
+    answer(422);
+    expect(await publish()).toBe("invalid");
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(created).not.toHaveBeenCalled();
+    answer(200, { id: T2 });
+    expect(await publish()).toBe("ok");
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]!.body))).toEqual({
+      documentId: "doc-1", body: "Dopunite.", anchor, revision: 2, kind: "must", suggestion: "vrta",
+    });
+    expect(created).toHaveBeenCalledExactlyOnceWith(T2);
+  });
+
+  it("rejects unknown categories before making either request", async () => {
+    answer(200, { id: T2 });
+    for (const bad of ["", "urgent", null] as never[]) {
+      expect(await createRevisionComment("doc-1", "Da.", null, 2, undefined, {}, undefined, bad)).toBe("invalid");
+      expect(await createSuggestionComment("doc-1", "Da.", anchor as TextAnchor, 2, "vrta", undefined, {}, undefined, bad)).toBe("invalid");
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("returns the created thread to the plan only on a successful write", async () => {

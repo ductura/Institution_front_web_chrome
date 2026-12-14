@@ -5,19 +5,23 @@ import { studioSync, type SaveStatus } from "./studio-sync";
 
 const scope = "9".repeat(64);
 const original = { V1: { events: ["earlier"] }, V2: { events: ["current"] } };
-function setup(fail = 0, state = JSON.stringify(original)) {
+function setup(fail = 0, state = JSON.stringify(original), offlineReads = 0) {
+  let reads = 0;
   notePagePerson(scope);
   const statuses: SaveStatus[] = [];
   const writes: { state: string; scope: string; revision: number }[] = [];
   const api = createApi({ baseUrl: "https://example.test", fetchImpl: async (url, init) => {
     expect(String(url)).toBe("https://example.test/api/v1/teacher/works/rad/studio");
-    if (init?.method === "GET") return Response.json({ revision: 3, state, scope });
+    if (init?.method === "GET") {
+      if (++reads <= offlineReads) return Response.json({ error: "unavailable" }, { status: 503 });
+      return Response.json({ revision: 3, state, scope });
+    }
     const data = JSON.parse(String(init?.body));
     writes.push(data);
     if (fail && writes.length === 1) return Response.json({ error: fail === 409 ? "conflict" : "unavailable" }, { status: fail });
     return Response.json({ ...data, revision: data.revision + 1 });
   } });
-  return { sync: studioSync("rad", 2, status => statuses.push(status), api), statuses, writes };
+  return { sync: studioSync("rad", 2, status => statuses.push(status), api), statuses, writes, reads: () => reads };
 }
 afterEach(() => notePagePerson(null));
 
@@ -65,4 +69,65 @@ it("refuses oversized UTF-8 data and never overwrites an unrecognized format", a
   expect((await bad.sync.open()).status).toBe("conflict");
   await bad.sync.save("{}");
   expect(bad.writes).toHaveLength(0);
+});
+
+it("retains the newest offline edit and shares one recovery read between concurrent retries and reopen", async () => {
+  const { sync, reads, writes, statuses } = setup(0, JSON.stringify({ V1: original.V1 }), 1);
+  expect(await sync.open()).toEqual({ notes: {}, status: "offline" });
+  expect(sync.dirty()).toBe(false);
+  await sync.save('{"a":1}');
+  expect(sync.dirty()).toBe(true);
+  expect(statuses.at(-1)).toBe("retry");
+  const recovering = sync.retry();
+  await Promise.all([recovering, sync.save('{"a":2}'), sync.retry(), sync.open()]);
+  expect(reads()).toBe(2);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ scope, revision: 3 });
+  expect(JSON.parse(writes[0]!.state)).toEqual({ V1: original.V1, V2: { a: 2 } });
+  expect(await sync.open()).toEqual({ notes: { a: 2 }, status: "saved" });
+  expect(sync.dirty()).toBe(false);
+});
+
+it("tries another read on reopening, even after a failed manual recovery", async () => {
+  const { sync, reads, writes, statuses } = setup(0, "{}", 2);
+  await sync.open();
+  await sync.save('{"note":"privatno"}');
+  await sync.retry();
+  expect(statuses.at(-1)).toBe("retry");
+  expect(sync.dirty()).toBe(true);
+  expect(writes).toEqual([]);
+  expect(await sync.open()).toEqual({ notes: { note: "privatno" }, status: "saved" });
+  expect(reads()).toBe(3);
+  expect(writes).toHaveLength(1);
+  expect(sync.dirty()).toBe(false);
+});
+
+it("restores existing notes on a clean reopen and refuses to replace them with a blind offline edit", async () => {
+  const clean = setup(0, JSON.stringify(original), 1);
+  await clean.sync.open();
+  expect(await clean.sync.open()).toEqual({ notes: original.V2, status: "ready" });
+  expect(clean.reads()).toBe(2);
+  expect(clean.writes).toHaveLength(0);
+
+  const changed = setup(0, JSON.stringify(original), 1);
+  await changed.sync.open();
+  await changed.sync.save('{"notes":["offline"]}');
+  await changed.sync.retry();
+  expect(await changed.sync.open()).toEqual({ notes: { notes: ["offline"] }, status: "conflict" });
+  await changed.sync.retry();
+  expect(changed.reads()).toBe(2);
+  expect(changed.writes).toHaveLength(0);
+  expect(changed.sync.dirty()).toBe(true);
+});
+
+it("does not recover or send another teacher's offline changes after switching accounts", async () => {
+  const { sync, reads, writes, statuses } = setup(0, "{}", 1);
+  await sync.open();
+  await sync.save('{"note":"privatno"}');
+  notePagePerson("8".repeat(64));
+  await sync.retry();
+  expect(statuses.at(-1)).toBe("expired");
+  expect(await sync.open()).toEqual({ status: "expired", notes: {} });
+  expect(reads()).toBe(1);
+  expect(writes).toHaveLength(0);
 });

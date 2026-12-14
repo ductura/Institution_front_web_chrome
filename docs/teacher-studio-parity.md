@@ -2,12 +2,12 @@
 
 ## Što je dostupno
 
-U nastavničkom pregledu odaberi **Studio**. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.
+U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.
 
 | Gdje | Što se može raditi | Pohrana |
 | --- | --- | --- |
 | Pregled predaje, izbornik **Alati aplikacije** | Dosadašnjih 17 odredišta za predani rad, od toga 15 i prije predaje. I dalje su dostupni komentari, zahtjev za doradu, usporedba, reprodukcija, konzultacije i ocjene. | Postojeći poslužiteljski postupci i ovlasti |
-| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Privatno za nastavnika po radu i verziji, uz [poslužitelj 1.351.0](https://github.com/ductura/Institution_server/pull/1666). Kad spremanje nije dostupno, Studio to prikazuje i unosi ostaju u memoriji otvorenog pregleda. |
+| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Privatno za nastavnika po radu i verziji, uz [poslužitelj 1.353.0](https://github.com/ductura/Institution_server/pull/1666). Nakon prekida veze **Ponovi spremanje** najprije provjerava postojeće bilješke. Pri sukobu nacrt ostaje u kartici. Zatvaranje kartice tada može izgubiti nespremljeni tekst. |
 | **Ogledni rad s obje uloge** → **Otvori mentorski pregled** | Izmišljeni diplomski rad, tri verzije, komentari i promjena uloge. Obrana može koristiti dvije kartice istog preglednika. | Lokalno u pregledniku. Učitani PDF može ostati u pregledniku do uklanjanja. |
 | **Otvori nacrt za pisanje** | Odvojena kopija za uređivanje, preslagivanje poglavlja, izmjene teksta, police, tablice i povrat izmjena. U oglednom Studiju može se otvoriti i iz studentskog prikaza. | Lokalne kopije po verziji, odvojene od zaključanih predaja |
 
@@ -19,7 +19,7 @@ Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/
 - **Komentar studentu** priprema komentar uz provjereni odlomak. U alatu **41 Smjerovi dorade** oba prijedloga mogu se prenijeti u obrazac. Nastavnik pregledava poruku i sam bira **Dodaj komentar**. Postojeći nacrt ima prednost.
 - U otvorenom radu paneli komentara i dorada traže novosti svakih pet sekundi dok je kartica vidljiva. U slučaju nedostupnosti poslužitelja razmak raste do minute. Studentovo pisanje obrazloženja privremeno zaustavlja osvježavanje dorada. Zvono obavijesti zadržava vlastiti interval.
 - Studio sprema do 256 KiB privatnog stanja po nastavniku i radu, s odvojenim unosima za nacrt i predaje. Zastarjela izmjena iz druge kartice ne prepisuje spremljene podatke. Zvuk i izvorni PDF ostaju u otvorenoj kartici. Kopije uvezene radi čitanja ne uključuju se u spremanje.
-- Ugovor za profile i privatne bilješke generira se naredbom `node scripts/studio-contracts.mjs ../Institution_server` nakon generiranja API-ja u poslužiteljskom projektu. Ukloniti privremeni izvadak kad objavljeni paket uključi ove rute i polja.
+- Ugovor za profile, privatne bilješke, vrstu komentara i vršnjačke recenzije generira se naredbom `node scripts/studio-contracts.mjs ../Institution_server` nakon generiranja API-ja u poslužiteljskom projektu. Ukloniti privremeni izvadak kad objavljeni paket uključi ove rute i polja.
 
 ## Unutarnji prikazi i radnje
 
@@ -34,11 +34,37 @@ Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/
 
 ### Razlike pri radu s prijavljenim računom
 
-- U prikazu verzija datum i vrijeme dolaze iz potvrde predaje. Popis s poslužitelja ne sadrži broj riječi po verziji. Otvaranje ranijeg teksta ne premješta komentare s trenutačne predaje.
-- U obrascu **Novi komentar** odabrana vrsta vrijedi za spremanje u banku. Poslužitelj za izravnu objavu prihvaća tekst, verziju, odlomak i mogući prijedlog izmjene. Plan prikazuje vrstu kad je poslužitelj vrati. Izbor za plan može se promijeniti knjižnom oznakom na kartici komentara.
+- Studio uzima odlomke i izvore iz istog provjerenog dokumenta. Bilješke uz otvoreni nacrt ne pripadaju prethodnoj potvrdi. Za predaju se koristi broj prikazane verzije. Kartice starijih predaja broje riječi u odlomcima iz dostupne usporedbe, bez naslova. Kad tekst nije dostupan, ostaju datum i vrijeme.
+- Vrsta komentara sprema se uz izravnu objavu, prijedlog izmjene i unos u banku. Plan prikazuje vrstu kad je poslužitelj vrati. Knjižna oznaka na kartici komentara mijenja izbor za plan. Završenu vježbu obrane treba ručno uključiti ako je potrebna u planu.
 - Potvrda plana u oglednom radu mijenja samo lokalni prikaz. Na prijavljenom radu nastavnik pregledava upute i rok u postojećem obrascu prije slanja. Nastavnik ne preuzima identitet studenta.
 
 U samostalnom primjeru **Izvor uz tekst** sprema priloženi PDF u lokalnu pohranu preglednika kada je dostupna. Izvornik se otvara u novoj kartici u čitaču aplikacije na označenoj stranici. Moguće ga je preuzeti ili ukloniti. PDF prijavljenog rada ostaje u memoriji kartice. Koristi samo izmišljene podatke u primjeru.
+
+### Što vidi druga osoba
+
+U pregledu stvarnog rada izričito poslane poruke pripadaju komentarima rada. Mogu ih pročitati sudionici s pristupom komentarima. Prikaz u Studiju povezuje samo prepoznate poruke nastavnika i odgovore studenta. Uređivanje naslova ili broja kruga u obrascu može prekinuti automatsko povezivanje. Komentari nisu zapečaćeni odgovori. Prije razmjene na zaključanom radu potrebno je omogućiti doradu.
+
+| Broj | Postupak |
+| --- | --- |
+| 1, 3, 28, 33, 34, 43 | Privatna analiza teksta, podataka i literature. Citat vodi samo do potvrđenog odlomka. Izvorni tekst i datoteke studenta ostaju nepromijenjeni. |
+| 19, 23 | Nastavnik bira primjer ili poziva na samoprocjenu. Student u komentarima bira razinu i upisuje obrazloženje. Studio prikazuje usporedbu nakon nastavnikove procjene. Dijeljenje nastavnikove razine traži potvrdu i izostavlja privatno obrazloženje. |
+| 24, 58 | Privatne bilješke o hipotezi i nastavnikovi slajdovi. Pitanje o slajdu vodi na izvorni tekst. Privatne bilješke ostaju izvan prikaza prezentacije. |
+| 26 | U **Upravljaj recenzijama zadatka** ispod vježbe za novi krug nastavnik može odabrati prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
+| 37, 38, 40 | Komentar uz metodologiju, poziv na tumačenje istog odlomka ili bilješka uz perspektivu čitanja prolaze kroz pregled prije slanja. Poziv za tumačenje ne uključuje nastavnikovu privatnu poruku. |
+| 55, 56, 57 | Student može uz obrazloženje izdvojiti dokaz iz rada. Kod ponovljenog navoda provjeravaju se odlomak i položaj. Običan odgovor ostaje čitljiv bez potvrđenog dokaza. Nastavnik može tražiti suprotno stajalište i zaključiti vježbu. |
+
+Za **25** isti nastavnik može pripremiti oba savjeta. Za **30** izvoz portfelja ne uključuje opozivo dijeljenje pojedinih studentskih osvrta s mentorom. Učitavanje privatnih priloga ili nacrta ne šalje ih automatski drugom računu. Pokrivenost ulaza u 60 funkcija stoga ne potvrđuje svaki korak između uloga.
+
+### Provjera prijavljenog pregleda s izmišljenim podacima
+
+`teacher-signed-actions.mjs` učitava sedam poglavlja i 18 odlomaka iz ZIP-a u nastavnički pregled uz simulirani API. Provjerava 60 brojeva, privatno spremanje i izvoz te pripremu komentara. Za portfelj očekuje prazan popis. Ova provjera mjeri ponašanje. Za usporedbu piksela na istom oglednom radu služe zasebne skripte niže.
+
+```sh
+node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+VIEW_WIDTH=400 REPORT_DIR=viz-out/teacher-signed-mobile node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+```
+
+Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `COMPARE_SIGNED=1` ispred svake naredbe. Skripta tada otvara 49 alata na predanoj V3 i uspoređuje neizrezane snimke. Obje strane imaju isti naslov, naslove poglavlja i tekst odlomaka. Studentski podaci, izvori, stanje alata i ovlasti mogu se razlikovati. Razlike ostaju u rezultatima. Ova provjera ne daje potvrdu potpune vizualne podudarnosti.
 
 ### Snimke nastavničkog pregleda s testnim podacima
 

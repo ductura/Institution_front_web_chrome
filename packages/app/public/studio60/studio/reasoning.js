@@ -19,6 +19,7 @@
   const roles = Object.fromEntries(Object.entries(types).map(([k,v])=>[k,v[0]]));
   const links = {grounds:'Daje temelj',supports:'Podupire',tests:'Provjerava',limits:'Ograničava',illustrates:'Ilustrira',connects:'Povezuje se'};
   const modeWrite = c => !c.teacher && !c.frozen;
+  const canMap = c => modeWrite(c) || teacherReview(c);
   const byId = (c,id) => c.blocks.find(b=>b.id===id);
   const candidates = c => c.blocks.filter(b=>b.text?.trim() && !/^h[1-6]$/.test(b.kind));
   const cut = (s,n=49) => s && s.length>n ? s.slice(0,n-1).trimEnd()+'…' : (s||'');
@@ -166,6 +167,16 @@
     const picker=c.root.querySelector('#rg-block');
     const sync=()=>{const preview=c.root.querySelector('.rg-picked');if(preview)preview.textContent=byId(c,picker.value)?.text||''};
     picker?.addEventListener('change',sync);
+    const review=c.root.querySelector('[data-hypothesis]');
+    const keepDraft=()=>{
+      const drafts=u.reviewDrafts??=new Map();
+      drafts.set(review.dataset.hypothesis,{
+        note:review.querySelector('#rg-private').value,
+        question:review.querySelector('#rg-question')?.value,
+        finding:picker?.value||''
+      });
+    };
+    review?.addEventListener('input',keepDraft);
     const filters=['chapter','role'].map(k=>c.root.querySelector('#rg-'+k)).filter(Boolean);
     const filter=event=>{
       u[event.target.id.slice(3)]=event.target.value;u.focus=event.target.id;c.refresh();
@@ -177,7 +188,7 @@
        const el=c.root.querySelector('.rg-'+seek);
        if(el && (seek!=='inspect'||!chart||c.root.clientWidth<=865||el.classList.contains('d-card')))el.scrollIntoView({block:seek==='inspect'||seek==='form'?'start':'nearest'});
     });
-    return ()=>{observer?.disconnect();if(raf)cancelAnimationFrame(raf);picker?.removeEventListener('change',sync);for(const f of filters)f.removeEventListener('change',filter)};
+    return ()=>{review?.removeEventListener('input',keepDraft);observer?.disconnect();if(raf)cancelAnimationFrame(raf);picker?.removeEventListener('change',sync);for(const f of filters)f.removeEventListener('change',filter)};
   }
   function nodeForm(c,d,u,fromTags){
     const n=d.nodes.find(x=>x.id===u.edit?.id),start=u.edit?.block||n?.block||c.selected;
@@ -212,7 +223,7 @@
       </aside>`;
   }
   function inspect(c,d,u,n){
-    const can=modeWrite(c),block=byId(c,n.block),siblings=neighbors(d,n.id),reg=d.registrations.at(-1);
+    const can=canMap(c),block=byId(c,n.block),siblings=neighbors(d,n.id),reg=d.registrations.at(-1);
     const flow=siblings.map(e=>{
       const to=lookup(d,related(e,n.id));if(!to)return '';
       let forward=e.from===n.id;
@@ -229,18 +240,20 @@
         ${n.registered?`<p class="rg-excerpt">${h(reg.hypothesis)}</p>`:paragraph(c,n.block,'rg-text')}
         ${block?`<div class="rg-open">${act('jump',block.heading||'U radu','ArrowUpRight','quiet',n.block)}</div>`:''}
       </div>
-      ${row([block&&act('defense',c.teacher?'Pitanje za obranu':'Vježbaj obranu','Speech','primary',n.block),n.type==='evidence'&&act('evidence','Podaci','Table2','soft',n.block)])}
+      ${row([block&&act('defense',c.teacher?'Pitanje za obranu':'Vježbaj obranu','Speech','primary',n.block),n.type==='evidence'&&act('evidence','Podaci','Table2','soft',n.block),
+        block&&teacherReview(c)&&act('comment','Komentar uz odlomak','MessageSquare','soft',n.block)])}
       <div class="d-card"><div class="d-between"><strong>Veze · ${siblings.length}</strong>${can&&allNodes(d).length>1?act('edge','Poveži','Link2','soft'):''}</div>
       ${flow||'<p class="d-note">Ovaj dio još nema veze s drugim dijelovima.</p>'}</div>
       <div class="rg-mobile-only">${act('back','Natrag na kartu','ArrowUp','quiet')}</div>
     </aside>`;
   }
   function map(c){
-    const [d,u]=store(c),n=activeNode(c,d,u),ns=allNodes(d),can=modeWrite(c);
+    const [d,u]=store(c),n=activeNode(c,d,u),ns=allNodes(d),can=canMap(c);
     const shown=!u.local||!n?null:new Set([n.id,...neighbors(d,n.id).map(e=>related(e,n.id))]);
     const edgeCount=shown?d.edges.filter(e=>shown.has(e.from)&&shown.has(e.to)).length:d.edges.length;
     const side=can&&u.edit?nodeForm(c,d,u,false):can&&u.edge&&n?edgeForm(c,d,u,n):n?inspect(c,d,u,n):'';
     return `<div class="rg-wrap d-stack">
+      ${teacherReview(c)?'<p class="d-note">Oznake i veze ostaju na tvojoj privatnoj karti. Tekst rada ostaje neizmijenjen.</p>':''}
       <div class="d-between">
        <div class="d-row">${act('tags','Oznake odlomaka','Bookmark','soft')}
        ${act('register','Prijava hipoteza','FileCheck2','quiet')}</div>
@@ -263,7 +276,7 @@
 
 
   function tags(c){
-    const [d,u]=store(c),can=modeWrite(c),ps=candidates(c);
+    const [d,u]=store(c),can=canMap(c),ps=candidates(c);
     const all=new Map(ps.map((b,i)=>[b.id,{b,i,tags:d.nodes.filter(n=>n.block===b.id)}]));
     const tagged=[...all.values()].filter(x=>x.tags.length).length;
     const chs=Object.fromEntries(c.chapters.map(x=>[x.id,x.title]));
@@ -293,7 +306,7 @@
               <small>${String(i+1).padStart(2,'0')}</small>
               <div><p>${h(b.text)}</p><div class="rg-taglist">${tagButtons(tags)}</div></div>
               <div class="rg-end">${can?act('new-tag',tags.length?'Još oznaka':'Označi','Plus','soft',b.id):c.teacher?act('defense','Pitanje','Speech','soft',b.id):''}
-              ${act('jump','U radu','ArrowUpRight','quiet',b.id)}</div>
+              ${teacherReview(c)?act('defense','Pitanje','Speech','soft',b.id):''}${act('jump','U radu','ArrowUpRight','quiet',b.id)}</div>
             </article>`;
         }).join('')||'<div class="d-empty">Nema odlomaka za prikaz.</div>'}
       </div>
@@ -337,8 +350,91 @@
         ${byId(c,o.block)?row([act('jump','U radu','ArrowUpRight','quiet',o.block),act('defense',c.teacher?'Pitanje za obranu':'Vježbaj obranu','Speech','soft',o.block)]):''}</div>`).join('')}
     </div>`;
   }
+  // Review annotations are private. A marked paragraph is not a student's registered plan.
+  const teacherReview=c=>c.privateReview&&c.teacher&&!c.imported;
+  function reviewHypotheses(c,d,u){
+    const marked=d.markedHypotheses||[];
+    const current=marked.find(x=>x.block===u.reviewBlock)||marked.at(-1);
+    const blocks=candidates(c);
+    const available=blocks.filter(b=>!marked.some(item=>item.block===b.id));
+    const candidate=available.find(b=>b.id===c.selected)||available[0];
+    const adding=!current||u.addHypothesis;
+    const timeline=marked.map((item,i)=>`<button type="button" class="rg-moment" data-do="rg-review-open"
+      ${attr(item.block)} aria-pressed="${!adding&&item===current}">
+      <span class="rg-dot">${icon('Lightbulb',16)}</span>
+      <span><small>Hipoteza ${i+1}</small><b>${h(cut(byId(c,item.block)?.text,58)||'Odlomak nije dostupan')}</b>
+      <time>${h(item.date)}</time></span></button>`).join('');
+    const choose=list=>Object.fromEntries(list.map(b=>[b.id,`${blocks.indexOf(b)+1}. ${cut(b.text,70)}`]));
+    let record;
+    if(adding){
+      record=candidate?`<div class="d-card d-stack rg-form">
+        <h2>Hipoteza u radu</h2>
+        ${select('rg-block','Odlomak s hipotezom',choose(available),candidate.id)}
+        <div class="d-quote rg-picked">${h(candidate.text)}</div>
+        ${row([act('review-mark','Označi hipotezu','Lightbulb','primary'),
+          current&&act('review-open','Odustani','X','quiet',current.block)])}
+      </div>`:'<div class="d-empty">Nema dostupnih odlomaka za označavanje.</div>';
+    }else{
+      const block=byId(c,current.block), draft=u.reviewDrafts?.get(current.block);
+      const findings=blocks.filter(b=>b!==block);
+      const finding=findings.find(b=>b.id===draft?.finding)||findings.find(b=>b.id===current.finding);
+      record=`<div class="rg-record d-stack">
+        <div class="d-paper rg-leaf">
+          <div class="d-between">${badge('hypothesis')}<span class="rg-date">${h(c.version)}</span></div>
+          <h2>${h(block?.heading||'Hipoteza u radu')}</h2>
+          ${paragraph(c,current.block,'rg-text')}
+          ${block?row([act('jump','Odlomak u radu','ArrowUpRight','quiet',block.id)]):''}
+        </div>
+        <div class="d-card d-stack" data-hypothesis="${h(current.block)}">
+          ${findings.length?`${select('rg-block','Usporedi s nalazom',{'':'Odaberi nalaz u radu',...choose(findings)},finding?.id||'')}
+          <div class="d-quote rg-picked">${h(finding?.text||'')}</div>`:''}
+          ${field('rg-private','Privatna bilješka',draft?.note??current.note,'Kako se nalaz odnosi na hipotezu?','area','maxlength="3000"')}
+          ${row([act('review-save','Spremi bilješku','BookMarked','primary',current.block)])}
+          ${block?`${field('rg-question','Pitanje studentu',draft?.question||'','Što treba pojasniti?','area','maxlength="2000"')}
+            <p class="d-note">U komentar se prenosi samo pitanje. Prije slanja možeš ga urediti.</p>
+            ${row([act('review-question','Pripremi komentar','MessageCircle','soft',current.block)])}`:''}
+          ${warning}
+        </div>
+      </div>`;
+    }
+    return `<div class="rg-wrap d-stack"><div class="rg-plans">
+      <aside class="d-stack">
+        <h2>Označene hipoteze</h2>
+        ${timeline?`<div class="rg-timeline">${timeline}</div>`:''}
+        ${!adding&&candidate?row([act('review-add','Dodaj hipotezu','Plus','soft')]):''}
+        <p class="d-note">Oznake i bilješke vidljive su samo tebi. Studentski rad ostaje nepromijenjen.</p>
+      </aside>${record}
+    </div></div>`;
+  }
+  function reviewAction(c,d,u,task,id){
+    if(!teacherReview(c))return;
+    const marked=d.markedHypotheses??=[];
+    if(task==='review-add'){u.addHypothesis=true;u.seek='form';return c.refresh()}
+    if(task==='review-mark'||task==='review-open'){
+      const block=task==='review-mark'?get(c,'block'):id;
+      if(!marked.some(item=>item.block===block)){
+        if(task!=='review-mark'||!byId(c,block))return;
+        marked.push({block,date:c.now(),note:''});
+      }
+      u.reviewBlock=block;u.addHypothesis=false;u.seek='record';c.pick(block);
+      return c.refresh();
+    }
+    const item=marked.find(x=>x.block===id);
+    if(!item||c.root.querySelector('[data-hypothesis]')?.dataset.hypothesis!==id)return;
+    if(task==='review-save'){
+      item.note=get(c,'private');
+      item.finding=get(c,'block');
+      return c.refresh();
+    }
+    if(task==='review-question'&&byId(c,id)&&c.comment){
+      const question=get(c,'question');
+      if(!question)return fail(c,'Upiši pitanje za studenta.');
+      return c.comment(id,question);
+    }
+  }
   function hypotheses(c){
     const [d,u]=store(c),can=modeWrite(c),rs=d.registrations;
+    if(teacherReview(c))return reviewHypotheses(c,d,u);
     const selected=rs.findIndex(x=>x.id===u.viewReg),i=selected!==-1?selected:rs.length-1;
     const r=rs[i],prior=rs[i-1],form=can&&u.form;
     const labels={hypothesis:'Hipoteza',method:'Uzorak i metoda',criterion:'Kriterij provjere'};
@@ -369,6 +465,7 @@
   function action(c,cmd,el){
     if(!cmd.startsWith('rg-'))return;
     const [d,u]=store(c),id=el.dataset.id,task=cmd.slice(3);
+    if(task.startsWith('review-'))return reviewAction(c,d,u,task,id);
     const close=()=>{delete u.edit;delete u.edge;delete u.confirm;delete u.suggest;delete u.form;delete u.compare;};
     const show=(seek,msg)=>{u.seek=seek;c.refresh(msg)};
     const openNode=n=>{if(n){u.active=n.id;if(byId(c,n.block))c.pick(n.block)}};
@@ -380,6 +477,7 @@
       case 'filter':u.local=!u.local;return c.refresh();
       case 'jump':return c.jump(id);
       case 'defense':c.pick(id);return c.go('defense',{block:id});
+      case 'comment':if(teacherReview(c)&&byId(c,id))return c.comment(id);return;
       case 'evidence':c.pick(id);return c.go('evidence',{block:id});
       case 'back':return c.root.querySelector('.rg-stage')?.scrollIntoView({block:'start'});
       case 'clear':u.chapter=u.role='';return c.refresh();
@@ -387,7 +485,9 @@
       case 'compare':close();u.viewReg=id;u.compare=true;return show('record');
       case 'cancel':case 'close-form':close();return c.refresh();
     }
-    if(!modeWrite(c))return;
+    // Private annotations share the graph editor. Registration and observation
+    // actions retain the student's original write gate.
+    if(!canMap(c))return;
     const prune=node=>{d.edges=d.edges.filter(e=>e.from!==node&&e.to!==node)};
     switch(task){
       case 'node':case 'new-tag':
@@ -429,14 +529,16 @@
         if(old)Object.assign(old,e);else d.edges.push(e);
         close();return show('inspect','Veza je spremljena.');
       }
-      case 'open-form':close();u.form=true;return show('form');
+      case 'open-form':if(!modeWrite(c))return;close();u.form=true;return show('form');
       case 'observe':{
+        if(!modeWrite(c))return;
         const reg=d.registrations.find(r=>r.id===u.viewReg),b=byId(c,get(c,'block')),note=get(c,'observation');
         if(!u.compare||!reg||!b||!note)return fail(c,'Odaberi nalaz i unesi svoje tumačenje.');
         (d.observations??=[]).push({reg:reg.id,block:b.id,anchor:b.text,note,date:c.now(),version:c.version});
         c.pick(b.id);return c.refresh('Usporedba je zabilježena uz odabranu prijavu.');
       }
       case 'lock':{
+        if(!modeWrite(c))return;
         if(!u.form)return;
         const latest=d.registrations.at(-1);
         const record=Object.fromEntries(['name','block','hypothesis','method','criterion','reason'].map(k=>[k,get(c,k)]));

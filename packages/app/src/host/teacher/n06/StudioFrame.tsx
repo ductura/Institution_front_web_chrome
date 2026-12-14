@@ -1,5 +1,6 @@
 "use client";
 
+import { defenceRound } from "../../defence";
 import VersionsDialog from "./VersionsDialog";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -18,6 +19,7 @@ import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
 import StudioDialog from "./StudioDialog";
 import { PlanContext } from "./PlanContext";
+import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
 import type { N11Version } from "../n11/model";
 import MarginMap from "./MarginMap";
@@ -26,6 +28,9 @@ import s from "./studio.module.css";
 export type StudioSlots = {
   comments?: ReactNode; connection?: ReactNode; changes?: ReactNode;
   readable?: boolean; versions?: readonly N11Version[];
+  studioEdition?: number | "live" | null;
+  sources?: readonly StudioSource[];
+  shownSubmission?: { revision: number; paragraphWords: number };
   placed?: readonly PlacedThread[]; selection?: TextAnchor | null;
   onStudioComment?: (id: string, quote: string, body: string, start?: number) => boolean;
 };
@@ -42,7 +47,7 @@ const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" }
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
 export default function StudioFrame({ documentId, prepareRevision, facts, context, outline, summary, workHref, backHref, details, banners,
-  aside, below, status, timeline, children, comments, changes, connection, readable, versions = [], placed = [], selection, onStudioComment }: Props) {
+  aside, below, status, timeline, children, comments, changes, connection, readable, versions = [], sources, studioEdition = "live", shownSubmission, placed = [], selection, onStudioComment }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
@@ -58,15 +63,20 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const paper = useSheetTheme();
   const submitted = isSubmitted(facts);
   const receipt = submitted ? facts.receipt : null;
-  const open = placed.filter(({ thread }) => thread.state !== "resolved");
-  const [omitted, setOmitted] = useState<readonly string[]>([]);
-  const byNumber = new Map(open.map(({ thread }) => [thread.number, thread.id]));
-  const included = (number: number) => !omitted.includes(byNumber.get(number) ?? "");
-  const plan = open.filter(({ thread }) => !omitted.includes(thread.id));
-  const omitCreated = (id: string) => setOmitted((list) => list.includes(id) ? list : [...list, id]);
+  const separate = receipt && typeof studioEdition === "number" && studioEdition !== receipt.version;
+  const open = placed.filter(({ thread }) => thread.state !== "resolved" && thread.comments[0]?.body?.trim());
+  // A finished defence stays readable as a discussion. Include it only by explicit choice.
+  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const byNumber = new Map(open.map(({ thread }) => [thread.number, thread]));
+  const included = (number: number) => {
+    const thread = byNumber.get(number);
+    return thread ? choices.get(thread.id) ?? (thread.comments[0]?.role === "teacher" && !defenceRound(thread)?.closed) : false;
+  };
+  const plan = open.filter(({ thread }) => included(thread.number));
+  const omitCreated = (id: string) => setChoices(list => new Map(list).set(id, false));
   const toggle = (number: number) => {
-    const id = byNumber.get(number);
-    if (id) setOmitted((list) => list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
+    const thread = byNumber.get(number);
+    if (thread) setChoices(list => new Map(list).set(thread.id, !included(number)));
   };
   const close = () => setDialog(null);
   const hide = () => setDrawer(null);
@@ -92,7 +102,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   function reveal(tool: Tool, number?: number) {
     hide();
-    if (tool === "studio" && !readable) return setDialog("native");
+    if (tool === "studio" && (!readable || studioEdition === null)) return setDialog("native");
     if (tool === "studio" || tool === "appearance" || tool === "search") return setDialog(tool);
     close();
     setFocus(false);
@@ -185,8 +195,9 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             <button className={s.desktop} disabled={reading} aria-label={collapsed ? "Pokaži sadržaj" : "Sakrij sadržaj"}
               onClick={() => setCollapsed(!collapsed)}><Icon name="panel" /></button>
             <button className={s.version} aria-haspopup={receipt ? "dialog" : undefined} onClick={() => receipt ? setDialog("versions") : reveal("facts")}>
-              <i />{receipt ? "Verzija " + receipt.version : submitted ? t.submittedAt : facts.state === "ceka" ? "Na čekanju" : t.stampLive}
-              {receipt && <small>Predano {shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
+              <i />{receipt ? "Verzija " + (separate ? studioEdition : receipt.version) : submitted ? t.submittedAt : facts.state === "ceka" ? "Na čekanju" : t.stampLive}
+              {receipt && <small>{separate ? "Potvrda V" + receipt.version : studioEdition === "live" && readable
+                ? "Otvoren nacrt" : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
             </button>
             <div className={s.spacer} />
             {submitted && <a className={s.prior} aria-label="Usporedi s ranijom verzijom" href={workHref + "/usporedba"}>
@@ -239,13 +250,14 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         }}><Icon name="plus" /></button>
       </div>}
       {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
+        edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
       {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
       <PlanDialog key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
-      {readable && <StudioWorkspace documentId={documentId} key={"studio:" + workHref + ":" + receipt?.version} visible={dialog === "studio"}
-        manuscript={manuscript} title={context?.title} version={receipt?.version} versions={versions}
+      {readable && studioEdition !== null && <StudioWorkspace documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}
+        manuscript={manuscript} title={context?.title} version={studioEdition === "live" ? undefined : studioEdition} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => setDialog("native")} />}
       {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
         version={receipt?.version} onClose={close} onTool={reveal} />}

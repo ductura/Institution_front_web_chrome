@@ -42,10 +42,157 @@
     const blocks=para(c);
     return select('as-'+id,label,Object.fromEntries(blocks.map((b,i)=>[b.id,(i+1)+' · '+short(b.heading||'Rad',20)+' — '+short(b.text,58)])),selected||blocks[0]?.id||'');
   }
+  // The host provides only conversations started by this mentor. Student answers
+  // are read on demand so deletion or correction also updates past comparisons.
+  // Never write a conversation, a reply draft or a student's level into k.answers.
+  const realReview=c=>c.privateReview&&c.teacher&&!c.imported;
+  const discussion=c=>realReview(c)&&window.D30.host.discussion?.();
+  const canSend=c=>discussion(c)?.available&&!discussion(c).submitted;
+  // The host polls comments across the whole work. A comment's anchor revision
+  // is an editor revision, not the ordinal of the submission shown in Studio.
+  const edition=c=>'Inačica rada: '+(c.version||'Radni nacrt');
+  const exampleHeader=c=>'Mjerila i primjeri\n'+edition(c)+'\n';
+  const topics=(c,kind)=>(discussion(c)?.topics||[]).filter(t=>{
+    if(t.kind!==kind)return false;
+    const line=t.body.split('\n',4)[kind==='rubric'?3:1]||'';
+    // Unlabelled invitations predate edition scoping and belong only to the draft.
+    return line.startsWith('Inačica rada:')?line===edition(c):!c.version;
+  });
+  const assessmentKey=(k,round)=>('Kriteriji i procjene\nKriterij: '+k.title+'\nKrug: '+round+'\n').normalize('NFC');
+  const forCriterion=(c,k,round=k.history.length+1)=>topics(c,'rubric')
+    .filter(t=>t.body.startsWith(assessmentKey(k,round))).sort((a,b)=>a.number-b.number);
+  const lockedCriterion=(c,k)=>Object.keys(k.answers).length>0||realReview(c)&&forCriterion(c,k).length>0;
+  const selfLevel=reply=>reply.role==='student'&&Object.keys(levels).find(key=>reply.body.split('\n')[0].trim()==='Samoprocjena: '+levels[key]);
+  function comparison(c,k,round){
+    if(!realReview(c))return k.answers;
+    const mentor=k.answers.mentor;
+    if(!mentor)return {};
+    for(const topic of forCriterion(c,k,round).slice().reverse()){
+      const response=topic.replies.findLast(selfLevel);
+      if(!response)continue;
+      return {mentor,student:{level:selfLevel(response),note:response.body.split('\n').slice(1).join('\n').trim(),
+        at:'Razgovor '+topic.number,version:c.version||'Radni nacrt'}};
+    }
+    return {mentor};
+  }
+  function blocked(c){
+    if(discussion(c)?.submitted)return small('Rad je predan. Za odgovor studenta najprije vrati rad na doradu.');
+    if(!discussion(c)?.available)return small('Razgovor trenutačno nije dostupan.');
+    if(!para(c).length)return small('Za komentar je potreban odlomak rada.');
+    return '';
+  }
+  function conversation(c,t,k){
+    const u=ui(c),level=k?.answers.mentor?.level;
+    const waiting=k&&!level;
+    const replies=waiting?small('Nakon svoje procjene ovdje možeš vidjeti odgovore studenta.'):
+      t.replies.map(r=>'<div class="as-entry"><span class="d-kicker">'+(r.role==='student'?'Student':'Mentor')+'</span>'+escLines(r.body)+'</div>').join('');
+    const share=level&&t.replies.some(selfLevel)&&!t.replies.some(r=>r.role==='teacher'&&r.body==='Procjena mentora: '+levels[level]);
+    const compose=!waiting&&!t.closed&&canSend(c);
+    return `<section class="d-card d-stack"><div class="d-between">${badge('Razgovor '+t.number,'MessageCircle')}${t.closed?badge('Zatvoreno'):''}</div>
+      ${t.quote?'<div class="d-quote">'+h(t.quote)+'</div>':''}${escLines(t.body)}
+      ${para(c).some(b=>b.id===t.block)?button('as-jump','Otvori u radu','ArrowUpRight','quiet',idAttr(t.block)):''}
+      ${replies||small('Još nema odgovora.')}
+      ${compose&&share?small('Možeš podijeliti samo svoju razinu. Privatno obrazloženje ostaje u Studiju.')+button('as-discussion-level','Pregledaj procjenu za studenta','Send','soft',idAttr(t.number)):''}
+      ${compose?field('as-reply-'+t.number,'Poruka studentu',u.replies?.[t.number]||'','Napiši odgovor','area','maxlength="2000" data-as-topic="'+t.number+'"')+
+        button('as-discussion-answer','Pregledaj odgovor','Send','soft',idAttr(t.number)):''}</section>`;
+  }
+  function rubricDiscussion(c,k){
+    if(!realReview(c))return '';
+    const threads=forCriterion(c,k),u=ui(c);
+    const invite=blocked(c)||(!threads.some(t=>!t.closed)?`<section class="d-card d-stack">
+      <h3>Samoprocjena studenta</h3>${paragraphSelect(c,'rubric-block','Odlomak za komentar',u.rubricBlock||k.links[0]?.id||c.selected)}
+      ${small('Poziv sadrži kriterij, broj kruga i inačicu rada. Za povezivanje odgovora zadrži prva četiri retka. Tvoja procjena i bilješke ostaju privatne.')}
+      ${button('as-discussion-invite','Pozovi na samoprocjenu','Send','soft')}</section>`:'');
+    return invite+threads.map(t=>conversation(c,t,k)).join('');
+  }
+  function exampleComposer(c,s,x){
+    if(!realReview(c))return '';
+    const u=ui(c),index=s.samples.indexOf(x);
+    if(u.example?.set!==s.id||u.example?.index!==index)return canSend(c)&&para(c).length?
+      button('as-discussion-share','Podijeli primjer','Send','soft',idAttr(index)):'';
+    if(blocked(c))return '';
+    return `<section class="d-card d-stack">${paragraphSelect(c,'example-block','Odlomak za komentar',u.example.block)}
+      ${field('as-example-message','Primjer i mjerilo za studenta',u.example.body,'','area','maxlength="2000"')}
+      ${small('Provjeri primjer i ukloni osobne podatke. U komentar se prenosi ovaj tekst s naslovom „Mjerila i primjeri” i inačicom rada.')}
+      <div class="d-row">${button('as-discussion-example','Pregledaj komentar','Send','primary',idAttr(index))}${button('as-discussion-cancel','Odustani','','quiet')}</div></section>`;
+  }
+  function exchange(c,cmd,id,kind){
+    if(!realReview(c)||!canSend(c))return;
+    const u=ui(c),k=kind==='rubric'?active(c):null;
+    const initial=(fieldName,body)=>{
+      const block=para(c).find(b=>b.id===read(c,fieldName));
+      if(!block)return err(c,'Odaberi odlomak.');
+      if(body.length>2000)return err(c,'Skrati komentar s naslovom na najviše 2000 znakova.');
+      return c.comment(block.id,body);
+    };
+    if(k&&cmd==='as-discussion-invite'){
+      if(forCriterion(c,k).some(t=>!t.closed))return;
+      return initial('rubric-block',assessmentKey(k,k.history.length+1)+edition(c)+'\n'+k.desc+'\n\nOdaberi razinu i obrazloži samoprocjenu.');
+    }
+    if(!k){
+      const s=selectedSet(c),x=s.samples[+id];
+      if(cmd==='as-discussion-cancel'){u.example=null;return c.refresh()}
+      if(x&&cmd==='as-discussion-share'){
+        const item=s.items.find(i=>i.title===x.criterion);
+        if(!item)return;
+        u.example={index:+id,set:s.id,block:c.selected,body:'Kriterij: '+item.title+'\n'+item.desc+'\n\n'+reviewTypes[x.kind]+'\n'+x.label+'\n„'+x.text+'”\n'+x.why+'\n\nŠto iz ovog primjera možeš primijeniti u radu?'};
+        c.refresh();c.root.querySelector('#as-example-message')?.focus();return;
+      }
+      if(x&&cmd==='as-discussion-example'&&u.example?.set===s.id&&u.example.index===+id){
+        const body=read(c,'example-message');
+        if(!body)return err(c,'Upiši primjer za studenta.');
+        return initial('example-block',exampleHeader(c)+body);
+      }
+    }
+    const topic=(k?forCriterion(c,k):topics(c,kind)).find(t=>t.number===+id);
+    if(!topic||topic.closed||k&&!k.answers.mentor)return;
+    if(cmd==='as-discussion-level'&&k&&topic.replies.some(selfLevel)){
+      return window.D30.host.reply(topic,'Procjena mentora: '+levels[k.answers.mentor.level]);
+    }
+    if(cmd==='as-discussion-answer'){
+      const body=read(c,'reply-'+topic.number);
+      if(!body)return err(c,'Upiši odgovor za studenta.');
+      return window.D30.host.reply(topic,body);
+    }
+  }
+  function listen(c,kind){
+    if(!realReview(c))return;
+    const u=ui(c);
+    if(kind==='standards'?u.stdForm:u.form||u.link)return;
+    c.root.querySelectorAll('[data-as-topic]').forEach(input=>input.oninput=()=>{
+      (u.replies??={})[input.dataset.asTopic]=input.value;
+    });
+    const picker=c.root.querySelector('#as-rubric-block'),message=c.root.querySelector('#as-example-message');
+    if(picker)picker.onchange=()=>{u.rubricBlock=picker.value};
+    if(message){
+      const select=c.root.querySelector('#as-example-block');
+      select.onchange=()=>{u.example.block=select.value};
+      message.oninput=()=>{u.example.body=message.value};
+    }
+    const snapshot=()=>JSON.stringify([discussion(c)?.available,discussion(c)?.submitted,topics(c,kind)]);
+    const oldCounts=new Map(topics(c,kind).map(t=>[t.number,t.count]));
+    const before=snapshot(),update=()=>{
+      if(before===snapshot())return;
+      for(const t of topics(c,kind)){
+        if(kind==='standards'&&u.example&&t.body===exampleHeader(c)+u.example.body.trim())u.example=null;
+        if(t.count===oldCounts.get(t.number))continue;
+        const last=t.replies.at(-1);
+        if(last?.role==='teacher'&&last.body===u.replies?.[t.number]?.trim())delete u.replies[t.number];
+      }
+      c.refresh();
+    };
+    window.addEventListener('studio-discussion',update);
+    return ()=>window.removeEventListener('studio-discussion',update);
+  }
   function pickCriterion(c,key){
-    const u=ui(c);u.picked=key;u.form='';u.confirm='';u.link=false;
+    const u=ui(c);u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
   }
   function status(k,role,c){
+    if(realReview(c)){
+      const threads=forCriterion(c,k);
+      if(threads.some(t=>t.replies.some(selfLevel)))return k.answers.mentor?'Usporedba':'Samoprocjena primljena';
+      if(threads.some(t=>!t.closed))return 'Čeka samoprocjenu';
+    }
     if(c.privateReview&&k.answers[role])return 'Privatna procjena';
     if(k.answers.student&&k.answers.mentor)return 'Usporedba';
     return k.answers[role]?'Predano':'Otvoreno'
@@ -58,11 +205,11 @@
     }).join('')+'</div>'
   }
   function evaluation(c,k){
-    const a=k.answers[who(c)],both=k.answers.student&&k.answers.mentor;
-    const past=k.history.length?`<details><summary>${c.privateReview?'Prethodne procjene':'Prethodne usporedbe'} · ${k.history.length}</summary>${k.history.map((v,i)=>`<h3>${i+1}. krug · ${h(v.title)}</h3>${small(v.desc)}${compare(k,v.answers)}`).join('')}</details>`:'';
+    const answers=comparison(c,k,k.history.length+1),a=answers[who(c)],both=answers.student&&answers.mentor;
+    const past=k.history.length?`<details><summary>${c.privateReview?'Prethodne procjene':'Prethodne usporedbe'} · ${k.history.length}</summary>${k.history.map((v,i)=>`<h3>${i+1}. krug · ${h(v.title)}</h3>${small(v.desc)}${compare(k,comparison(c,v,i+1))}`).join('')}</details>`:'';
     const intro=`<div class="d-between"><span class="d-kicker">${k.history.length+1}. krug</span>${icon(both?'Columns2':'ClipboardPenLine',20)}</div>`;
-    if(both)return `<aside class="d-card d-stack">${intro}<h2>Usporedba procjena</h2>${compare(k)}
-      ${small('Procjene su unijeli student i mentor. Svaka se odnosi na svoj trenutak pregleda.')}
+    if(both)return `<aside class="d-card d-stack">${intro}<h2>Usporedba procjena</h2>${compare(k,answers)}
+      ${small(realReview(c)?'Usporedba prikazuje posljednju samoprocjenu iz komentara i tvoju privatnu procjenu.':'Procjene su unijeli student i mentor. Svaka se odnosi na svoj trenutak pregleda.')}
       ${c.teacher?button('as-round','Otvori novi krug','RefreshCcw','soft'):''}${past}</aside>`;
     if(a)return `<aside class="d-card d-stack">${intro}<h2>${h(levels[a.level])}</h2>${escLines(a.note)}
       ${small(c.privateReview?'Privatna procjena u Studiju. Za službenu procjenu otvori Alate aplikacije.':'Tvoja je procjena predana. Druga će biti vidljiva kad obje strane potvrde ovaj kriterij.')}
@@ -81,10 +228,10 @@
       if(target)pickCriterion(c,target.id);
       u.lastArgs=c.args;
     }
-    const k=active(c),locked=Object.keys(k.answers).length>0;
+    const k=active(c),locked=lockedCriterion(c,k);
     const total=a.criteria.length,done=a.criteria.filter(x=>x.answers[role]).length;
     const spec=u.form==='edit'?k:null;
-    const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} predano</span></div>
+    const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} ${realReview(c)?'procijenjeno':'predano'}</span></div>
       <div class="as-steps" aria-hidden="true">${a.criteria.map(x=>`<i class="${x.answers[role]?'complete':''}"></i>`).join('')}</div>
       <div class="as-rail-list">${a.criteria.map((x,i)=>`<button type="button" class="as-nav" data-do="as-pick" ${idAttr(x.id)} aria-pressed="${x.id===k.id&&!u.form}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x.title)}<small>${h(status(x,role,c))} · Odlomci ${x.links.length}</small></span>${icon(x.answers[role]?'CircleCheck':'ChevronRight',16)}</button>`).join('')}</div>
       <div class="as-mobile-select">${select('as-choose','Prikaži kriterij',Object.fromEntries(a.criteria.map((x,i)=>[x.id,(i+1)+'. '+x.title+' · '+status(x,role,c)])),k.id)}</div>
@@ -109,11 +256,12 @@
       <section class="d-card d-stack"><div class="d-between"><span class="d-kicker">Kriterij ${a.criteria.indexOf(k)+1}</span>${canLink?button('as-edit','Uredi','PenLine','quiet'):''}</div>
       <h2>${h(k.title)}</h2>${escLines(k.desc)}
       <div class="d-between"><span class="d-note">Povezani odlomci · ${k.links.length}</span>${canLink&&list.length&&!u.link?button('as-link','Poveži odlomak','Plus','soft'):''}</div>
-      ${c.teacher&&locked?small('Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.'):''}</section>
-      ${attach}${passages?'<section class="d-paper as-read">'+passages+'</section>':empty('Nema povezanih odlomaka za ovaj kriterij.')}</div>${evaluation(c,k)}</div>`;
+      ${c.teacher&&locked?small(realReview(c)?'Nakon slanja poziva ili potvrde procjene kriterij i poveznice ostaju zaključani do sljedećeg kruga.':'Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.'):''}</section>
+      ${attach}${passages?'<section class="d-paper as-read">'+passages+'</section>':empty('Nema povezanih odlomaka za ovaj kriterij.')}${rubricDiscussion(c,k)}</div>${evaluation(c,k)}</div>`;
   }
   function rubricAction(c,cmd,el){
-    const a=state(c),u=ui(c),k=active(c),id=el.dataset.id,canEdit=c.teacher&&!Object.keys(k.answers).length;
+    const a=state(c),u=ui(c),k=active(c),id=el.dataset.id,canEdit=c.teacher&&!lockedCriterion(c,k);
+    if(cmd.startsWith('as-discussion-'))return exchange(c,cmd,id,'rubric');
     switch(cmd){
       case 'as-pick':pickCriterion(c,id);return c.refresh();
       case 'as-cancel':pickCriterion(c,k.id);return c.refresh();
@@ -145,7 +293,7 @@
         const level=scope(c).querySelector('input[name="as-rating"]:checked')?.value;
         if(!Object.hasOwn(levels,level))return err(c,'Odaberi jednu od tri mogućnosti.');
         k.answers[who(c)]={level,note:read(c,'explain'),at:c.now(),version:c.version};
-        delete u.drafts[which(c)];u.link=false;c.refresh('Procjena je spremljena u primjeru.');return
+        delete u.drafts[which(c)];u.link=false;c.refresh(c.privateReview?'Privatna procjena je spremljena.':'Procjena je spremljena u primjeru.');return
       }
       case 'as-round':if(c.teacher&&(c.privateReview||k.answers.student)&&k.answers.mentor){
         k.history.push({title:k.title,desc:k.desc,answers:k.answers});k.answers={};c.refresh('Prethodna usporedba ostaje dostupna.')
@@ -158,6 +306,7 @@
     root.querySelector('#as-paragraph')?.addEventListener('change',e=>{root.querySelector('#as-clip').textContent=para(c).find(x=>x.id===e.target.value)?.text||''});
     root.querySelector('#as-explain')?.addEventListener('input',e=>{draft(c).note=e.target.value});
     root.querySelectorAll('input[name="as-rating"]').forEach(x=>x.addEventListener('change',()=>{draft(c).level=x.value}));
+    return listen(c,'rubric');
   }});
 
 
@@ -256,7 +405,7 @@
   }
   function saveSets(c){
     const u=ui(c);
-    u.stdForm='';u.sampleFilter='';
+    u.stdForm='';u.sampleFilter='';u.example=null;
     if(c.privateReview)return c.refresh();
     try{window.localStorage.setItem(SETS,JSON.stringify(sets(c)));c.refresh('Zbirka je spremljena u ovom pregledniku.')}
     catch{c.refresh('Zbirka je dostupna samo dok je otvorena ova stranica.')}
@@ -296,14 +445,17 @@
       ${s.items.map((item,i)=>`<div class="as-entry"><h3><span class="as-number">${String(i+1).padStart(2,'0')}</span> ${h(item.title)}</h3>${escLines(item.desc)}</div>`).join('')||small('Dodaj prvi kriterij kako bi mogao povezati primjere.')}
       <div class="d-row">${c.teacher?button('as-std-form','Dodaj kriterij','Plus','soft',idAttr('criterion')):''}${button('as-to-rubric','Kriteriji rada','ArrowUpRight','quiet')}</div>
       ${c.teacher?(applied?badge('Odabrano za ovaj rad','Check'):s.items.length?`<div class="d-rule"></div>${small(c.privateReview?'Odabrani skup i primjeri spremaju se u privatnu radionicu za ovaj rad.':'Student vidi odabrani skup i njegove primjere. Novi se kriteriji dodaju radu, a postojeće procjene i kriteriji ostaju sačuvani.')}${button('as-std-use','Primijeni na ovaj rad','BookCheck','primary')}`:''):''}</section>`;
-    const cards=examples.map(x=>`<article class="d-paper as-read"><div class="as-index">${icon(x.kind==='good'?'Check':'PenLine',16)} ${h(reviewTypes[x.kind])} · ${h(x.criterion)}</div><h2>${h(x.label)}</h2><div class="as-citation">„${h(x.text)}”</div><div class="as-caption">${h(x.why)}</div></article>`).join('');
+    const cards=examples.map(x=>`<article class="d-paper as-read"><div class="as-index">${icon(x.kind==='good'?'Check':'PenLine',16)} ${h(reviewTypes[x.kind])} · ${h(x.criterion)}</div><h2>${h(x.label)}</h2><div class="as-citation">„${h(x.text)}”</div><div class="as-caption">${h(x.why)}</div></article>${exampleComposer(c,s,x)}`).join('');
     return `<div class="d-stack">${chooser}<div class="d-grid"><div class="d-stack">${intro}</div><div class="d-stack">
       <div class="d-between"><h2>Primjeri · ${s.samples.length}</h2>${c.teacher&&s.items.length?button('as-std-form','Dodaj primjer','Plus','soft',idAttr('example')):''}</div>
       <div class="d-row">${Object.entries({'':'Svi',...reviewTypes}).map(([key,title])=>button('as-std-filter',title,'',(u.sampleFilter||'')===key?'soft':'quiet',idAttr(key)+' aria-pressed="'+((u.sampleFilter||'')===key)+'"')).join('')}</div>
-      ${cards||empty('Nema primjera u ovom odabiru.')}</div></div></div>`;
+      ${cards||empty('Nema primjera u ovom odabiru.')}</div></div>
+      ${realReview(c)?blocked(c)+topics(c,'standards').map(t=>conversation(c,t)).join(''):''}</div>`;
   }
   register('standards',{render:standards,action(c,cmd,el){
     const a=state(c),u=ui(c),s=selectedSet(c),id=el.dataset.id;
+    if(cmd.startsWith('as-discussion-'))return exchange(c,cmd,id,'standards');
+    if(cmd==='as-jump'&&realReview(c))return c.jump(id);
     if(cmd==='as-toggle')return c.toggleRole();
     if(cmd==='as-to-rubric')return c.go('rubric');
     if(cmd==='as-std-filter'){u.sampleFilter=id;return c.refresh()}
@@ -317,7 +469,7 @@
         if(!a.criteria.some(x=>x.title.toLowerCase()===row.title.toLowerCase()))a.criteria.push(criteria(c,row.title,row.desc));
       }
       a.published=[JSON.parse(JSON.stringify(s))];a.publishedId=s.id;
-      return c.refresh('Student sada vidi ovaj skup i primjere.');
+      return c.refresh(c.privateReview?'Odabrano za privatnu radionicu.':'Student sada vidi ovaj skup i primjere.');
     }
     if(cmd!=='as-std-save')return;
     if(u.stdForm==='new'){
@@ -337,7 +489,9 @@
       s.samples.unshift({kind,criterion,label,text,why});
     }else return;
     saveSets(c)
-  },mount(c){c.root.querySelector('#as-set')?.addEventListener('change',e=>{ui(c).setId=e.target.value;ui(c).sampleFilter='';c.refresh()})}});
+  },mount(c){c.root.querySelector('#as-set')?.addEventListener('change',e=>{ui(c).setId=e.target.value;ui(c).sampleFilter='';ui(c).example=null;c.refresh()});
+    return listen(c,'standards');
+  }});
 
 
   // Both passages come from the supplied synthetic sample. The current paper is never shared.
@@ -387,10 +541,15 @@
       ${field('as-response','Tvoj odgovor u ulozi autora','','Što želiš promijeniti nakon čitanja osvrta?','area','maxlength="900"')}
       ${button('as-peer-reply','Spremi odgovor','Check','primary')}`}`;
     }
+    const assignment=c.privateReview&&!c.imported&&c.teacher?`<section class="d-card d-stack">
+      <div class="d-between"><h2>Recenzija među studentima</h2>${button('as-peer-assignment','Upravljaj recenzijama zadatka','Users','primary')}</div>
+      ${small('Postavi kriterije i rok, dodijeli recenzije i prati predaje za cijeli zadatak. Vježba s izmišljenim odlomcima iznad ostaje odvojena.')}
+      </section>`:'';
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${exercises.map((x,i)=>button('as-pair',x.code+' / '+x.reviewer,'Users',i===u.peer?'soft':'quiet',idAttr(i)+' aria-pressed="'+(i===u.peer)+'"')).join('')}</div>
-      ${badge('Vježba pod pseudonimom','EyeOff')}</div><div class="d-split">${paper}<aside class="d-card d-stack as-peer"><div class="d-kicker">${c.teacher?'Mentor':sent?'Autor · '+ex.code:'Recenzent · '+ex.reviewer}</div>${side}</aside></div></div>`;
+      ${badge('Vježba pod pseudonimom','EyeOff')}</div><div class="d-split">${paper}<aside class="d-card d-stack as-peer"><div class="d-kicker">${c.teacher?'Mentor':sent?'Autor · '+ex.code:'Recenzent · '+ex.reviewer}</div>${side}</aside></div>${assignment}</div>`;
   }
   register('peer',{render:peer,action(c,cmd,el){
+    if(cmd==='as-peer-assignment'&&c.privateReview&&!c.imported&&c.teacher)return window.D30.host.peerReview();
     const p=peerState(c),u=ui(c);
     if(cmd==='as-toggle')return c.toggleRole();
     if(cmd==='as-pair'&&exercises[+el.dataset.id]){u.peer=+el.dataset.id;return c.refresh()}

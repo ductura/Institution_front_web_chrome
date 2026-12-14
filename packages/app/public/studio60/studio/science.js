@@ -9,6 +9,7 @@ const tag=s=>`<span class="d-tag">${h(s)}</span>`;
 const note=s=>`<p class="d-note">${h(s)}</p>`;
 const Q=(c,k)=>c.root.querySelector('#sc-'+k);
 const val=(c,k)=>Q(c,k)?.value.trim()||'';
+const review=c=>c.privateReview&&c.teacher&&!c.imported;
 const role=c=>c.teacher?'Nastavnik':'Student';
 const paras=c=>c.blocks.filter(b=>b.kind==='p'&&b.text.trim());
 const para=(c,id)=>paras(c).find(b=>b.id===id);
@@ -106,18 +107,22 @@ function state(c){
     }
   }
   const d=set(u.sid)||set(c.ui.ev?.sid)||sets[0];
-  if(d&&u.form?.sid!==d.id){u.sid=d.id;u.form=setup(d);u.chart=null;}
+  if(d&&u.form?.sid!==d.id){
+    u.sid=d.id;u.form=setup(d);u.chart=null;
+    if(review(c)&&para(c,c.selected))u.form.pid=c.selected;
+  }
   if(d&&newArg&&c.args?.block&&para(c,c.args.block))u.form.pid=c.args.block;
+  if(review(c)&&newArg&&c.args?.sid){u.importing=false;u.table=false;}
   const saved=st.saved.find(x=>x.id===u.chosen)||st.saved[0];
   return {c,res,st,u,sets,d,set,saved,f:u.form};
 }
 function nav(x){
   const {c,sets,d}=x;
-  return `<div class="sc-top">${d?select('sc-set','Izvorna tablica',options(sets),d.id):''}<div class="d-row">${d?B('table','Pregled tablice','Table2','soft',{id:d.id}):''}${B('import',c.teacher||c.frozen?'Analiziraj CSV':'Uvezi tablicu','FileUp')}</div></div>`;
+  return `<div class="sc-top">${d?select('sc-set','Izvorna tablica',options(sets),d.id):''}<div class="d-row">${d?B('table','Pregled tablice','Table2','soft',{id:d.id}):review(c)?B('evidence','Podaci i dokazi','Table2'):''}${B('import',c.teacher||c.frozen?'Analiziraj CSV':'Uvezi tablicu','FileUp')}</div></div>`;
 }
 function landing(x){
   const {u,d}=x;
-  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note('Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
+  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note(review(x.c)?'Uvezi tablicu bez osobnih podataka. Otvaranjem dodaješ sadržaj u privatne bilješke uz ovaj rad i možeš ga koristiti u alatu Podaci i dokazi.':'Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
   if(!d)return `<div class="d-card d-stack"><h2>Odaberi podatke za analizu</h2>${note('Uvezi tablicu s barem jednim stupcem brojčanih vrijednosti.') }${nav(x)}</div>`;
   if(u.table&&d.local)return `<div class="d-card d-stack"><div class="d-between"><h2>${h(d.name)}</h2>${B('cancel','Natrag','ArrowLeft')}</div>${note(d.origin)}<div class="sc-table"><table><thead><tr><th></th>${d.headers.map(s=>`<th>${h(s)}</th>`).join('')}</tr></thead><tbody>${d.rows.map((row,r)=>`<tr><th>${r+2}</th>${row.map((v,col)=>`<td class="${u.cell===address(r,col)?'sc-hi':''}">${h(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${u.remove?`<div class="d-row">${note('Spremljeni izračuni zadržat će izvorne vrijednosti.') }${B('remove-local','Potvrdi uklanjanje','','danger')}${B('cancel','Odustani')}</div>`:B('remove','Ukloni lokalnu tablicu','Trash2','quiet')}</div>`;
   if(!d.rows.some(row=>row.some(valid)))return `<div class="d-stack">${nav(x)}${note('Nema odgovarajućih brojeva. Odaberi drugu tablicu.')}</div>`;
@@ -176,7 +181,7 @@ function journal(c){
   const form=u.entry?`<div class="d-card d-stack"><div class="d-between"><h2>${prev?'Dopuna odluke':'Nova odluka'}</h2>${tag(role(c))}</div>${prev?note('Prethodna odluka ostaje u dnevniku · '+prev.label):''}
     ${select('sc-kind','Područje',kinds,prev?.kind||u.kind)}${field('sc-decision','Što je odlučeno?', '', '', 'text','maxlength="180"') }${field('sc-why','Zašto?', '', 'Obrazloži odabir i njegova ograničenja.', 'area','maxlength="4000"') }${field('sc-alternative','Koja je druga mogućnost razmotrena?', '', 'Neobvezno','area','maxlength="2000"')}
     ${select('sc-block','Povezani odlomak',blockOpt(c),prev?.pid||u.block||c.selected)}${sets.length?select('sc-dataset','Skup podataka',{'':'Bez skupa',...options(sets)},prev?.sid||''):''}
-    <div class="d-row">${B('commit','Zabilježi odluku','Check','primary') }${B('cancel','Odustani')}</div>${note('Zapis je vidljiv objema ulogama. Naknadne promjene bilježe se kao dopune.')}</div>`:'';
+    <div class="d-row">${B('commit','Zabilježi odluku','Check','primary') }${B('cancel','Odustani')}</div>${note(review(c)?'Zapis ostaje privatan. Naknadne promjene bilježe se kao dopune.':'Zapis je vidljiv objema ulogama. Naknadne promjene bilježe se kao dopune.')}</div>`:'';
   const timeline=items.map(n=>{
     const d=set(n.sid),b=para(c,n.pid),before=st.notes.find(v=>v.id===n.prev);
     return `<article class="d-card d-stack sc-entry"><div class="d-between">${tag(n.kind)}${note(n.actor+' · '+n.when)}</div>${before?note('Dopuna · '+before.label):''}<h2>${h(n.label)}</h2><p class="sc-note">${h(n.why)}</p>
@@ -297,6 +302,7 @@ function action(c,cmd,el){
   const t=u.trial,p=u.chart,refresh=msg=>c.refresh(msg),warn=msg=>c.toast(msg);
   const record=(title,desc,pid='')=>c.record?.(title,desc,pid);
   if(k==='jump')return c.jump(id);
+  if(k==='evidence'&&review(c))return c.go('evidence');
   if(k==='import'){
     if(!c.frozen&&!c.teacher){
       u.sid=null;c.ui.ev={...c.ui.ev,role:'student',importing:true,remove:false};return c.go('evidence');
@@ -308,7 +314,11 @@ function action(c,cmd,el){
     let parsed;
     try{parsed=D.parseTable(val(c,'raw'));}catch(e){return warn(e.message);}
     if(!parsed.rows.some(row=>row.some(valid)))return warn('Za analizu uključi barem jedan broj.');
-    const sid=c.uid();st.local.push({...parsed,id:sid,name,origin:'Lokalna analitička kopija',blocks:[],local:true});
+    const sid=c.uid();
+    if(review(c)){
+      x.res.sets.push({...parsed,id:sid,name,origin:'Privatna analitička kopija',blocks:[],imported:true});
+      c.ui.ev={...c.ui.ev,role:'teacher',sid,r:undefined,c:undefined,importing:false,remove:false};
+    }else st.local.push({...parsed,id:sid,name,origin:'Lokalna analitička kopija',blocks:[],local:true});
     Object.assign(u,{importing:false,sid,table:false});return refresh('Tablica je dodana analizi.');
   }
   if(k==='remove'){u.remove=true;return refresh();}

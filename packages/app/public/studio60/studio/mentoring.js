@@ -58,6 +58,46 @@ function screen(name,render,onAction,mount){
   },mount});
 }
 
+// Published comments remain in the work conversation. Never copy a reply
+// into the teacher's private notebook (including a subsequently deleted one).
+const conversation=c=>c.privateReview&&c.teacher&&!c.imported&&c.comment?window.D30.host?.discussion?.():null;
+const canSend=(feed,topic)=>feed?.available&&!feed.submitted&&!topic?.closed;
+const unavailable=(feed,topic)=>!feed.available?'Provjeri vezu s komentarima.':feed.submitted?'Rad je predan.':topic?.closed?'Razgovor je riješen.':'';
+const roundTitle=(title,r,n)=>title+'\nKrug '+n+', '+(r.version||'nacrt')+'\n';
+function matchRound(feed,kind,block,text,prefix){
+  return feed?.topics.findLast(t=>t.kind===kind&&t.block===block&&t.body.startsWith(prefix)
+    &&t.quote&&text.normalize('NFC').startsWith(t.quote.normalize('NFC'),t.start));
+}
+function observeDiscussion(c,kind,block){
+  if(!conversation(c)||!block)return;
+  const snapshot=()=>{
+    const feed=conversation(c);
+    return JSON.stringify([feed.available,feed.submitted,feed.topics.filter(t=>t.kind===kind&&t.block===block)]);
+  };
+  const last=snapshot();
+  const update=()=>{
+    if(snapshot()===last)return;
+    const drafts=['after','method-reply','next'].flatMap(key=>{
+      const el=c.root.querySelector('#mn-'+key);
+      if(!el)return [];
+      return [{key,value:el.value,start:el.selectionStart,end:el.selectionEnd,focused:document.activeElement===el}];
+    });
+    c.refresh();
+    for(const draft of drafts){
+      const el=c.root.querySelector('#mn-'+draft.key);
+      if(!el)continue;
+      if(draft.key==='method-reply'){
+        const lastReply=methodDiscussion(c).topic?.replies.at(-1);
+        if(lastReply?.role==='teacher'&&lastReply.body===draft.value.trim().normalize('NFC'))continue;
+      }
+      el.value=draft.value;
+      if(draft.focused){el.focus({preventScroll:true});el.setSelectionRange(draft.start,draft.end)}
+    }
+  };
+  window.addEventListener('studio-discussion',update);
+  return ()=>window.removeEventListener('studio-discussion',update);
+}
+
 // 37. The selection contains only identifiers. Reveal a fixed copy after manual assessment.
 const methodOptions={ready:'Pristup je prikladan',clarify:'Treba pojasniti postupak',revise:'Treba promijeniti pristup'};
 function defaultParts(c){
@@ -79,6 +119,25 @@ function methodPicker(c,p){
 }
 const partText=(c,ids)=>ids.map(id=>get(c,id)?.text).filter(Boolean).join('\n\n');
 const methodDone=r=>`<section class="d-card d-stack">${mini('Procjena prije uvida u rezultate')}<h2>${h(methodOptions[r.level])}</h2>${txt(r.note)}${note(r.at+' · '+r.version)}</section>`;
+function methodDiscussion(c){
+  const m=state(c).method,r=m.round,feed=conversation(c);
+  if(!r||!feed||!m.parts)return {};
+  const block=m.parts.method[0],prefix=roundTitle('Prvo metodologija',r,m.past.length+1);
+  const topic=matchRound(feed,'method',block,r.method,prefix);
+  const same=r.method===partText(c,m.parts.method)&&r.question===get(c,m.parts.question)?.text;
+  return {feed,topic,block,prefix,same};
+}
+function methodExchange(c){
+  const {feed,topic,same}=methodDiscussion(c);
+  if(!feed)return '';
+  const status=unavailable(feed,topic);
+  const controls=topic?area('method-reply','Odgovor studentu')+action('method-reply','Pregledaj odgovor','MessageSquare'):
+    !same?note('Tekst se promijenio. Za novu procjenu otvori novi krug.'):
+    note('U komentar prelaze procjena i obrazloženje. Osvrt ostaje privatan.')+action('method-share','Pregledaj procjenu za studenta','MessageSquare');
+  return `<section class="d-card d-stack">${mini(topic?'Razgovor '+topic.number:'Procjena za studenta')}
+    ${topic?`<details><summary>Poslani komentar</summary>${txt(topic.body)}</details>${topic.replies.map(r=>mini(r.role==='student'?'Student':'Mentor')+txt(r.body)).join('')}`:''}
+    ${status?note(status):controls}</section>`;
+}
 function method(c){
   const list=rows(c),m=state(c).method,p=m.parts||defaultParts(c),u=ui(c);
   if(list.length<3&&!m.round)return empty('Za ovaj pregled trebaju tri odvojena odlomka. Odvoji pitanje, postupak i rezultate u radu.');
@@ -88,7 +147,7 @@ function method(c){
   const title=`<div class="d-between">${tag('Krug '+(m.past.length+1),'History')}${r?tag('Rezultati su vidljivi','Eye'):action('parts','Odaberi odlomke','SlidersHorizontal','quiet')}</div>`;
   const left=`<div class="d-stack">${paper(r?.question??get(c,p.question)?.text,'01 · Istraživačko pitanje')}${paper(r?.method??partText(c,p.method),'02 · Metodologija')}
     ${r?paper(r.results,'03 · Rezultati'):`<div class="mn-seal">${icon('LockKeyhole',20)}<div><strong>Rezultati su skriveni</strong>${note('U ovom se prikazu otvaraju nakon mentorove procjene.')}</div></div>`}</div>`;
-  const right=r?`<div class="d-stack">${methodDone(r)}
+  const right=r?`<div class="d-stack">${methodDone(r)}${methodExchange(c)}
     ${r.after?`<aside class="d-card d-stack">${mini('Nakon čitanja rezultata')}${txt(r.after)}</aside>`:c.teacher?`<aside class="d-card d-stack">
     ${area('after','Što nalazi mijenjaju u tvojoj procjeni?','','Zabilježi ostaje li procjena ista i zašto.')}
     ${action('after','Spremi osvrt','Check','primary')}</aside>`:''}
@@ -121,22 +180,58 @@ screen('method',method,(c,cmd)=>{
     record(c,'Procijenjena je metoda','Mentor je zabilježio procjenu prije otvaranja rezultata.',p.question);
     return c.refresh('Prva procjena je spremljena. Rezultati su sada vidljivi.');
   }
+  if((cmd==='method-share'||cmd==='method-reply')&&m.round){
+    const {feed,topic,block,prefix,same}=methodDiscussion(c);
+    if(!canSend(feed,topic))return;
+    if(cmd==='method-share'&&!topic&&same){
+      const body=prefix+methodOptions[m.round.level]+'\n\n'+m.round.note;
+      return c.comment(block,body);
+    }
+    if(cmd==='method-reply'&&topic){
+      const body=read(c,'method-reply');
+      return body?window.D30.host.reply(topic,body):c.toast('Upiši odgovor studentu.');
+    }
+    return;
+  }
   if(cmd==='after'&&m.round&&!m.round.after){
     const s=read(c,'after');if(!s)return c.toast('Upiši osvrt na rezultate.');
     m.round.after=s;return c.refresh('Osvrt je spremljen uz početnu procjenu.');
   }
   if(cmd==='method-next'&&m.round){m.past.push(m.round);delete m.round;return c.refresh('Rezultati su ponovno skriveni u ovom prikazu.')}
-});
+},c=>observeDiscussion(c,'method',methodDiscussion(c).block));
 
 
 // 38. Both contributors react to the same immutable excerpt, even if the editor changes.
 const clarity=(c,id)=>state(c).clarity.filter(x=>x.block===id);
 const both=r=>!!(r?.answers.student&&r?.answers.mentor);
 const questions={mentor:'Što sam razumio iz odlomka?',student:'Što želim reći ovim odlomkom?'};
+const interpretation='Moje tumačenje\n',jointNote='Zajednička bilješka\n';
+function meaningDiscussion(c,r,n){
+  const feed=conversation(c);
+  if(!feed||!r?.answers.mentor)return {round:r};
+  const prefix=roundTitle('Što smo razumjeli?',r,n);
+  const topic=matchRound(feed,'understanding',r.block,r.text,prefix);
+  const replies=topic?.replies||[];
+  const student=replies.filter(x=>x.role==='student').map(x=>x.body).join('\n\n');
+  const sent=prefix=>replies.some(x=>x.role==='teacher'&&x.body.startsWith(prefix));
+  const round={...r,answers:{mentor:r.answers.mentor,student:student?{text:student}:null}};
+  return {round,feed,prefix,topic,shared:sent(interpretation),published:sent(jointNote)};
+}
+function meaningExchange(c,detail){
+  const {feed,round:r,topic,shared,published}=detail;
+  if(!feed)return '';
+  const status=unavailable(feed,topic);
+  if(status)return note(status);
+  if(!topic)return r.text!==get(c,r.block)?.text?note('Odlomak se promijenio. Za poziv otvori novi krug.'):
+    `<div class="d-between">${note('Poziv sadrži samo pitanje. Tvoje tumačenje ostaje privatno.')}${action('meaning-invite','Pozovi studenta','MessageSquare')}</div>`;
+  if(!both(r))return note('Čeka se odgovor studenta u razgovoru '+topic.number+'. Tvoje tumačenje ostaje privatno.');
+  return `<div class="d-row">${shared?tag('Tumačenje poslano','Check'):action('meaning-share','Pregledaj tumačenje za studenta','MessageSquare')}
+    ${r.next?(published?tag('Bilješka poslana','Check'):action('meaning-publish','Pregledaj bilješku za studenta','MessageSquare')):''}</div>`;
+}
 function paired(c,r,side,d){
   const me=side===role(c),answer=r?.answers[side],visible=answer&&(me||both(r));
-  const body=visible?`${txt(answer.text)}${note('Potvrđeno · '+answer.at)}`:me?`${area('meaning','Tvoj privatni odgovor',d||'','Objasni glavnu misao vlastitim riječima.')}
-    ${note('Druga strana vidi tvoj odgovor tek nakon obje potvrde.')}${action('meaning-confirm','Potvrdi odgovor','LockKeyhole','primary')}`:
+  const body=visible?`${txt(answer.text)}${note(answer.at?'Potvrđeno · '+answer.at:'Potvrđeno u komentarima')}`:me?`${area('meaning','Tvoj privatni odgovor',d||'','Objasni glavnu misao vlastitim riječima.')}
+    ${note(conversation(c)?'Potvrdom spremaš privatno tumačenje. Nakon odgovora studenta možeš ga podijeliti.':'Druga strana vidi tvoj odgovor tek nakon obje potvrde.')}${action('meaning-confirm','Potvrdi odgovor','LockKeyhole','primary')}`:
     `<div class="mn-seal">${icon('LockKeyhole',20)}<div><strong>${answer?'Odgovor je zapečaćen':'Čeka se odgovor'}</strong>
     ${note('Usporedba se otvara nakon obje potvrde.')}</div></div>`;
   return `<article class="d-card d-stack mn-side mn-${side}"><div class="d-between">${tag(labelRole(side),side==='mentor'?'GraduationCap':'UserRound')}
@@ -146,7 +241,8 @@ const meaningBlock=c=>focus(c,'meaning',c.demo?'b':'');
 const meaningDraft=c=>'meaning:'+role(c)+':'+meaningBlock(c)?.id;
 function understanding(c){
   const b=meaningBlock(c);if(!b)return noText();
-  const series=clarity(c,b.id),r=series.at(-1),past=series.slice(0,-1),mine=r?.answers[role(c)];
+  const series=clarity(c,b.id),detail=meaningDiscussion(c,series.at(-1),series.length),r=detail.round,mine=r?.answers[role(c)];
+  const past=series.slice(0,-1).map((x,i)=>meaningDiscussion(c,x,i+1).round);
   const current=r?.text??b.text,complete=both(r),u=ui(c);
   const old=changed(current,b.text);
   const card=`<div class="mn-pair">${paired(c,r,'student',u.draft[meaningDraft(c)])}<span class="mn-bridge">${icon(complete?'Columns2':'LockKeyhole',19)}</span>
@@ -154,13 +250,13 @@ function understanding(c){
   const below=complete?`<section class="d-card d-stack"><div class="d-between"><h3>Gdje se razumijevanja razlikuju?</h3>
     ${action('meaning-next','Novi krug na aktualnom tekstu','RefreshCcw','soft')}</div>
     ${r.next?txt(r.next):`${area('next','Zajednička bilješka','','Što treba pojasniti prije sljedećeg čitanja?')}
-    <div>${action('meaning-next-note','Spremi bilješku','Check','primary')}</div>`}</section>`:mine?`<div class="d-between">${note('Tvoj odgovor ostaje zatvoren drugoj strani do njezine potvrde.') }${switchRole(c)}</div>`:'';
+    <div>${action('meaning-next-note','Spremi bilješku','Check','primary')}</div>`}</section>`:detail.feed?(old||detail.topic?.closed?action('meaning-next','Novi krug na aktualnom tekstu','RefreshCcw'):''):mine?`<div class="d-between">${note('Tvoj odgovor ostaje zatvoren drugoj strani do njezine potvrde.') }${switchRole(c)}</div>`:'';
   return `<div class="d-stack">${picker(c,'meaning-block',b,'Odlomak za neovisno čitanje',x=>{
-      const z=clarity(c,x.id).at(-1);return both(z)?' · Usporedba':z?' · U tijeku':''
+      const rounds=clarity(c,x.id),z=meaningDiscussion(c,rounds.at(-1),rounds.length).round;return both(z)?' · Usporedba':z?' · U tijeku':''
     })}
     ${paper(current,'Krug '+(series.length||1)+' · '+(r?.heading||b.heading||'Rad'),r?'Zajednička snimka · '+r.version:'Obje strane čitaju isti odlomak.')}
     <div class="d-between">${old?tag('U radu postoji novija izmjena','History'):tag(complete?'Oba odgovora potvrđena':'Neovisno čitanje',complete?'CheckCheck':'EyeOff')}${jump(b.id)}</div>
-    ${card}${below}
+    ${card}${meaningExchange(c,detail)}${below}
     ${past.length?`<details class="d-card"><summary>Raniji krugovi · ${past.length}</summary>${past.filter(both).map((x,i)=>`<div class="mn-item">${paper(x.text,'Krug '+(i+1))}<div class="d-grid">${paired(c,x,'student')}${paired(c,x,'mentor')}</div>${x.next?txt(x.next):''}</div>`).join('')}</details>`:''}</div>`;
 }
 screen('understanding',understanding,(c,cmd)=>{
@@ -173,15 +269,25 @@ screen('understanding',understanding,(c,cmd)=>{
     if(both(r))record(c,'Otvorena je usporedba','Student i mentor potvrdili su svoja neovisna čitanja.',b.id);
     return c.refresh(both(r)?'Oba odgovora sada su vidljiva.':'Odgovor je spremljen i skriven drugoj strani.');
   }
-  if(!both(r))return;
+  const detail=meaningDiscussion(c,r,clarity(c,b.id).length),{feed,topic,round}=detail;
+  if(cmd==='meaning-invite'&&canSend(feed,topic)&&!topic&&r.text===b.text){
+    return c.comment(b.id,detail.prefix+'Što želiš reći ovim odlomkom? Opiši glavnu misao vlastitim riječima.');
+  }
+  if(!both(round)&&!(feed&&cmd==='meaning-next'&&(topic?.closed||changed(r.text,b.text))))return;
+  if(topic&&canSend(feed,topic)){
+    if(cmd==='meaning-share'&&!detail.shared)return window.D30.host.reply(topic,interpretation+r.answers.mentor.text);
+    if(cmd==='meaning-publish'&&r.next&&!detail.published)return window.D30.host.reply(topic,jointNote+r.next);
+  }
   if(cmd==='meaning-next-note'&&!r.next){
     const t=read(c,'next');if(!t)return c.toast('Upiši što treba pojasniti.');
-    r.next=t;return c.refresh('Zajednička je bilješka spremljena.');
+    r.next=t;return c.refresh(feed?'Bilješka je spremljena privatno.':'Zajednička je bilješka spremljena.');
   }
   if(cmd==='meaning-next'){a.clarity.push({...stamp(c,b),answers:{}});return c.refresh('Novi krug je otvoren. Prethodna usporedba ostaje dostupna.')}
 },c=>{
   bind(c,'meaning-block',id=>pick(c,'meaning',id));
   c.root.querySelector('textarea#mn-meaning')?.addEventListener('input',e=>{ui(c).draft[meaningDraft(c)]=e.target.value});
+  const b=meaningBlock(c);
+  if(b&&clarity(c,b.id).at(-1)?.answers.mentor)return observeDiscussion(c,'understanding',b.id);
 });
 
 // 39. Group guidance is authored from scratch. No student work, names or private notes are imported.
@@ -248,7 +354,7 @@ function lensView(c){
   const tabs=`<div class="mn-tabs">${lenses.map((l,i)=>`<button type="button" class="mn-tab" data-do="mn-lens" data-id="${i}" aria-pressed="${i===u.lens}">${icon(l.icon,19)} ${h(l.name)}</button>`).join('')}</div>`;
   if(!b)return tabs+noText();
   const notes=state(c).notes.filter(x=>x.lens===u.lens&&isVisible(c,x));
-  const saved=notes.map(n=>`<div class="mn-item"><div class="d-between">${tag(n.visibility==='private'?'Samo za mene':labelRole(n.by)+' · podijeljeno',n.visibility==='private'?'LockKeyhole':'Users')}
+  const saved=notes.map(n=>`<div class="mn-item"><div class="d-between">${tag(c.privateReview||n.visibility==='private'?'Samo za mene':labelRole(n.by)+' · podijeljeno',c.privateReview||n.visibility==='private'?'LockKeyhole':'Users')}
     ${note(n.at)}</div>${txt(n.text)}<div class="d-quote">${h(short(n.snippet,140))}</div>
     ${get(c,n.block)?`<div>${action('lens-go','Vrati se na odlomak','ScanText','quiet',n.block)}</div>`:note('Odlomak je uklonjen.')}</div>`).join('');
   return `<div class="d-stack">${tabs}<div class="d-split"><div class="d-stack">
@@ -261,7 +367,7 @@ function lensView(c){
     </div><aside class="d-card d-stack">${mini(lens.name)}<h2>${h(lens.focus)}</h2>
     <div class="mn-prompts">${lens.checks.map((s,i)=>`<div><span>${num(i)}</span>${h(s)}</div>`).join('')}</div>
     ${area('lens-text','Bilješka uz odlomak',u.draft[lensDraft(c)]||'','Što primjećuješ pri ovom čitanju?')}
-    ${opt('privacy','Vidljivost',visibility,'private')}
+    ${opt('privacy','Vidljivost',c.privateReview?(c.comment?{private:visibility.private,shared:'Pripremi komentar za studenta'}:{private:visibility.private}):visibility,'private')}
     ${action('lens-save','Spremi bilješku','Check','primary')}${action('lens-other',lens.link,'ArrowUpRight','quiet')}</aside></div>
     ${saved?`<section class="d-card d-stack"><h2>Bilješke · ${h(lens.name)}</h2>${saved}</section>`:''}</div>`;
 }
@@ -275,10 +381,18 @@ screen('lenses',lensView,(c,cmd,id)=>{
   if(cmd==='lens-save'){
     const text=read(c,'lens-text');if(!text)return c.toast('Upiši bilješku uz odabrani odlomak.');
     const privacy=read(c,'privacy')==='shared'?'shared':'private';
+    if(c.privateReview&&privacy==='shared'){
+      if(!c.comment)return c.toast('Komentar možeš dodati samo uz odlomak otvorenog rada.');
+      return c.comment(b.id,text);
+    }
     state(c).notes.unshift({lens:u.lens,visibility:privacy,by:role(c),text,at:c.now(),block:b.id,snippet:short(b.text,190)});
     delete u.draft[lensDraft(c)];return c.refresh(privacy==='shared'?'Bilješka je vidljiva objema ulogama.':'Privatna bilješka je spremljena.');
   }
 },c=>{
+  if(c.privateReview)c.root.querySelector('#mn-privacy')?.addEventListener('change',()=>{
+    const button=c.root.querySelector('[data-do="mn-lens-save"]');
+    if(button)button.textContent=read(c,'privacy')==='shared'?'Pregledaj komentar':'Spremi bilješku';
+  });
   bind(c,'lens-pick',id=>pick(c,'lens'+ui(c).lens,id));
   c.root.querySelector('#mn-lens-text')?.addEventListener('input',e=>{ui(c).draft[lensDraft(c)]=e.target.value});
 });

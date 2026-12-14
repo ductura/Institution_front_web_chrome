@@ -3,12 +3,14 @@
 import { PageFrame, PageState } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { studioSources } from "../n06/studio-sources";
 import { createApi } from "@/client/api";
 import { routerPath } from "../../../bases";
 import { watchSessionEnd } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import { WorkMentorSections } from "@/components/editor/mentor/milestones/WorkMentorSections";
+import { DefenceContext } from "../n06/StudioDefence";
 import { RoundButton } from "./RoundButton";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
@@ -230,10 +232,14 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
-  // PRIKAZ-RADA-WEB: the word count of the text on screen, for the bottom bar.
-  const words = useMemo(() => {
+  // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
+  // Use only the verified bytes on the page. A receipt can predate the current draft.
+  const sources = useMemo(() => stopped ? [] : studioSources(view.document), [stopped, view.document]);
+  const { words, paragraphWords } = useMemo(() => {
     const blocks = stopped ? null : textBlocksOfDocument(view.document);
-    return blocks === null ? null : wordsOf(blocks.map((b) => b.text));
+    if (!blocks) return { words: null, paragraphWords: null };
+    const paragraphWords = wordsOf(blocks.filter((b) => !b.heading).map((b) => b.text));
+    return { words: paragraphWords + wordsOf(blocks.filter((b) => b.heading).map((b) => b.text)), paragraphWords };
   }, [stopped, view.document]);
   // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
   const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
@@ -245,7 +251,10 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
 
   return (
     <MobileReview>
+      <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+        sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
+        shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
         placed={placed} selection={draft}
         onStudioComment={(id, quote, body, startHint) => {
           if (stopped || !current() || !view.document || comments.outcome?.kind !== "ok") return false;
@@ -325,6 +334,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           </>}
         </>}
         below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />
+      </DefenceContext.Provider>
     </MobileReview>
   );
 }

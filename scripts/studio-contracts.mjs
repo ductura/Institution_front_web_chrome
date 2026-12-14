@@ -1,4 +1,4 @@
-// Refresh only the Studio and session contracts of the temporary migration extract.
+// Refresh only the Studio, peer review, teacher comment and session contracts of the temporary migration extract.
 // node scripts/studio-contracts.mjs ../Institution_server
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,28 +12,43 @@ const contracts = "migration-contracts.generated.json";
 const vectors = "migration-contract-vectors.generated.json";
 const operations = "migration-contract-types.generated.ts";
 const routes = JSON.parse(client(contracts));
-const current = JSON.parse(client(vectors)).filter(v => !v.route.startsWith("teacher.studio."));
+const peer = id => id.startsWith("peer-review.") || id.startsWith("student.peer-review");
+const peerIds = Object.values(paths).flatMap(methods => Object.values(methods).map(op => op.operationId).filter(id => id && peer(id)));
+const refreshed = id => peer(id) || id.startsWith("teacher.studio.") || id === "collaboration.comments.post";
+const previous = JSON.parse(client(vectors));
 const additions = JSON.parse(read("server/contracts/generated/fake-server/vectors.json"))
-  .filter(v => v.route.startsWith("teacher.studio."));
-if (!additions.length) throw Error("Missing Studio test vectors");
+  .filter(v => refreshed(v.route));
+const remaining = new Map(additions.map(v => [v.route + "/" + v.name, v]));
+const current = previous.map(v => {
+  if (!refreshed(v.route)) return v;
+  const key = v.route + "/" + v.name;
+  const next = remaining.get(key);
+  if (!next) throw Error("Missing test vector " + key);
+  remaining.delete(key);
+  return next;
+});
 let declarations = client(operations).replace(/^\/\/ Studio: .*\n/m, "")
-  .replace("export type MigrationOperations", "// Studio: teacher.studio.* and profile.me.get from Institution_server API " + info.version + ".\nexport type MigrationOperations");
-for (const id of ["teacher.studio.get", "teacher.studio.put", "profile.me.get"]) {
+  .replace("export type MigrationOperations", "// Studio: teacher.studio.*, peer review, collaboration.comments.post and profile.me.get from Institution_server API " + info.version + ".\nexport type MigrationOperations");
+for (const id of ["teacher.studio.get", "teacher.studio.put", "profile.me.get", "collaboration.comments.post", ...peerIds]) {
   const method = id.split(".").at(-1);
   const [path, methods] = Object.entries(paths).find(([, v]) => v[method]?.operationId === id);
   const { parameters, requestBody, responses } = methods[method];
-  if (id !== "profile.me.get" && (parameters.length !== 1 || parameters[0].name !== "documentId" || parameters[0].in !== "path")) throw Error(id);
+  const params = parameters ?? [];
+  if (params.some(p => p.in !== "path" || !p.required)) throw Error(id);
   const errors = {};
   for (const [status, response] of Object.entries(responses)) {
-    if (status === "200") continue;
+    if (status.startsWith("2")) continue;
     const schema = response.content["application/json"].schema;
     errors[status] = (schema.oneOf ?? [schema]).map(item => item.properties.error.const);
   }
   routes[id] = {
     path, method: method.toUpperCase(),
-    params: id === "profile.me.get" ? undefined : { additionalProperties: false, type: "object", required: ["documentId"], properties: { documentId: parameters[0].schema } },
+    params: !params.length ? undefined : {
+      type: "object", required: params.map(p => p.name),
+      properties: Object.fromEntries(params.map(p => [p.name, p.schema])), additionalProperties: false,
+    },
     body: requestBody?.content["application/json"].schema,
-    responses: { 200: responses[200] }, errors,
+    responses: Object.fromEntries(Object.entries(responses).filter(([status]) => status.startsWith("2"))), errors,
   };
   const start = types.indexOf('  "' + id + '": {');
   const end = types.indexOf("\n  };", start);
@@ -44,5 +59,5 @@ for (const id of ["teacher.studio.get", "teacher.studio.put", "profile.me.get"])
   else declarations = declarations.slice(0, position) + block + declarations.slice(declarations.indexOf("\n  };", position) + 5);
 }
 write(contracts, JSON.stringify(routes, null, 2) + "\n");
-write(vectors, JSON.stringify([...current, ...additions], null, 2) + "\n");
+write(vectors, JSON.stringify([...current, ...remaining.values()], null, 2) + "\n");
 write(operations, declarations);

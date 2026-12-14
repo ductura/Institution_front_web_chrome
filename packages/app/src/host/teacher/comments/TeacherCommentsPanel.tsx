@@ -124,7 +124,7 @@ function ThreadCard({ placed, chapter, visible, active, onActivate, current, rea
         <div className={studio.meta}>
           <span className={studio.tag}><span>{thread.number}</span>{kind ? bankText.kinds[kind] : t.comment}</span>
           <span className={studio.place}>{chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)}</span>
-          {plan && thread.state !== "resolved" && (
+          {plan && thread.state !== "resolved" && thread.comments[0]?.body?.trim() && (
             <button type="button" className={studio.bookmark} aria-label={label} title={label}
               aria-pressed={included} onClick={() => plan.toggle(thread.number)}><Icon name="bookmark" /></button>
           )}
@@ -251,10 +251,12 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
   }, [insert]);
   const [proposal, setProposal] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ outcome: Exclude<SuggestionCommentOutcome, "ok">; withProposal: boolean } | null>(null);
+  const [error, setError] = useState<{ outcome: Exclude<SuggestionCommentOutcome, "ok">; withProposal: boolean; withKind?: boolean } | null>(null);
   const plan = useContext(PlanContext);
   const [inPlan, setInPlan] = useState(false);
-  const [bankKind, setBankKind] = useState<BankKind>(pick ? "q" : "sugg");
+  // The dialog starts on Question. The inline form keeps the existing uncategorized
+  // request until the teacher chooses a kind. Only the bank requires a category.
+  const [kind, setKind] = useState<BankKind | "">(pick ? "q" : "");
   const [showBank, setShowBank] = useState(false);
   const [entries, setEntries] = useState<readonly BankEntry[] | null>(null);
   const [bankFailed, setBankFailed] = useState(false);
@@ -277,7 +279,7 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
   const saveToBank = async () => {
     if (bankBusy || busy || body.trim() === "") return;
     setBankBusy(true);
-    const result = await saveBankEntry(bank, { text: body, kind: bankKind, label: null });
+    const result = await saveBankEntry(bank, { text: body, kind: kind || "sugg", label: null });
     setBankBusy(false);
     if (!current()) return;
     setBankNote({ text: saveEntryMessage(result), saved: result.kind === "saved" });
@@ -292,7 +294,8 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
     if (revision === null) return setError({ outcome: "unavailable", withProposal });
     setBusy(true);
     const omit = pick && !inPlan ? plan?.omitCreated : undefined;
-    const creationOptions: [options?: undefined, onCreated?: typeof omit] = omit ? [undefined, omit] : [];
+    const creationOptions: [options?: undefined, onCreated?: typeof omit, kind?: BankKind] =
+      kind ? [undefined, omit, kind] : omit ? [undefined, omit] : [];
     const outcome = withProposal && anchor
       ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current, ...creationOptions)
       : await createRevisionComment(documentId, body, anchor, revision, current, ...creationOptions);
@@ -305,21 +308,24 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
       setError(null);
       setBankNote(null);
       setShowBank(false);
-      if (pick) setBankKind("q");
+      setKind(pick ? "q" : "");
       return onDone(true);
     }
-    setError({ outcome, withProposal });
+    setError({ outcome, withProposal, withKind: !!kind });
   };
   if (pick && !pick.open) return null;
   const empty = body.trim() === "" && (!anchor || proposal.trim() === "");
   const close = () => { if (!busy) { setShowBank(false); onDone(false); } };
   const paragraphs = pick?.blocks.filter((item): item is LiveBlock =>
     "type" in item && item.type !== "heading" && !!blockText(item).trim()) ?? [];
-  const kindField = <Select label={pick ? bankText.kindFilter : bankText.saveToBankKind} value={bankKind} busy={bankBusy}
-    title={bankText.saveToBankKind}
+  const kindField = <Select label={bankText.kindFilter} value={kind} disabled={busy || bankBusy}
+    placeholder={t.uncategorized}
     options={BANK_KINDS.map((value) => ({ value, label: bankText.kinds[value] }))}
-    onChange={(event) => setBankKind(event.target.value as BankKind)} />;
-  const saveButton = <Button tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>;
+    onChange={(event) => {
+      setKind(event.target.value as BankKind | "");
+      if (error?.outcome === "invalid" && error.withKind) setError(null);
+    }} />;
+  const saveButton = <Button title={kind ? bankText.saveToBank : t.bankDefault} tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>;
   const form = (
     <form className={studio.composer} onSubmit={(event) => void publish(event)}
       aria-labelledby={pick ? undefined : titleId} aria-label={pick ? t.newTitle : undefined}>
@@ -360,7 +366,7 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
               : <ul>{entries.map((item) => <li key={item.id}>
                 <button type="button" disabled={busy} onClick={() => {
                   setBody((text) => insertIntoComment(text, item.body, COMMENT_LIMIT));
-                  setBankKind(item.kind);
+                  setKind(item.kind);
                   setShowBank(false);
                   inputRef.current?.focus();
                 }}>{item.body}</button>
@@ -392,6 +398,7 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
         <p role="alert" className={styles.error}>
           {error.outcome === "conflict" ? t.suggestion.errors.conflict
             : error.outcome === "invalid" && error.withProposal ? t.suggestion.errors.invalid : tt.errors[error.outcome]}
+          {error.outcome === "invalid" && error.withKind && " " + t.retryWithoutKind}
         </p>
       ) : null}
     </form>
