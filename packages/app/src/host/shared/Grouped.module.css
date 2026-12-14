@@ -19,6 +19,17 @@
 .search {
   margin-bottom: 12px;
 }
+.empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 8px;
+}
+.empty p {
+  margin: 0;
+  color: var(--ink-2);
+}
 .controls select,
 .controls button,
 .pager button,

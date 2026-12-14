@@ -122,6 +122,7 @@ export const homeText = {
   plan: {
     heading: "Moj plan",
     note: "Koraci su samo Vaši i spremaju se u ovom pregledniku.",
+    temporary: "Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice.",
     listLabel: "Koraci plana",
     inputLabel: "Novi korak",
     inputPlaceholder: "Što je sljedeće?",

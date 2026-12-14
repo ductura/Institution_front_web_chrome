@@ -96,3 +96,21 @@ test("administrator can search by surname first and clear the list on a phone", 
   await expect(field).toHaveValue("");
   await expect(field).toBeFocused();
 });
+
+test("clearing an empty result keeps the administrator's status on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(screen => screen.path === "/ustanova/korisnici")!, "puno");
+  const list = page.locator('[data-group-scope="admin-roles"]');
+  const confirmed = list.getByRole("button", { name: "Potvrđeni", exact: true });
+  const field = list.getByRole("searchbox", { name: "Pretraži popis" });
+  await confirmed.click();
+  await field.fill("nema takvog korisnika");
+  const reset = list.getByRole("button", { name: "Izbriši upit" });
+  await expect(reset).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await reset.click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("");
+  await expect(confirmed).toHaveAttribute("aria-pressed", "true");
+  await expect(reset).toHaveCount(0);
+});

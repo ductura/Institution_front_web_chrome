@@ -185,18 +185,24 @@ export function NewCourseLink() {
   return <div className="acts"><a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}</a></div>;
 }
 
+// Grouped keeps collapsed cards mounted. Mount the team read only while
+// visible so reopening never reuses a previous enrolment count.
+function CourseEnrollment({ courseId }: { courseId: string }) {
+  const team = useTeam(courseId);
+  const enrolled = team.done ? enrolledText(team.view) : null;
+  return enrolled ? <span>{enrolled}</span> : null;
+}
+
 /**
  * Daniel 9. 12.: one course of N-01 as the student's "Moji kolegiji" card: the next deadline's leaf, the name,
  * one line (year, enrolled, tasks) and "Otvori kolegij", which leads to the course page with everything else.
  */
-export function CourseListCard({ course }: { course: TeacherCourse }) {
+export function CourseListCard({ course, expanded = true }: { course: TeacherCourse; expanded?: boolean }) {
   const { base } = useHost();
-  const team = useTeam(course.id);
   const [tasksOpen, setTasksOpen] = useReturnState("teacher-courses:tasks:" + course.id, false);
   const now = Date.now();
   const next = nextDeadline(course, now);
   const clock = next === null ? null : rowClock(next.dueAt, now);
-  const enrolled = team.done ? enrolledText(team.view) : null;
   return (
     <CalmRow title={course.name} headingLevel={2}
       details={course.assignments.length > 0 ? (
@@ -213,7 +219,7 @@ export function CourseListCard({ course }: { course: TeacherCourse }) {
       ) : undefined}
       meta={<>
         <span>{course.academicYear}</span>
-        {enrolled ? <span>{enrolled}</span> : null}
+        {expanded ? <CourseEnrollment courseId={course.id} /> : null}
         <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
         {next ? <span>{t.nextLine} {next.title}</span> : null}
       </>}
@@ -477,8 +483,8 @@ function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
       )}
         count={items=>items.reduce((sum,course)=>sum+course.assignments.length,0)}
         search={course=>[course.name,course.academicYear,...course.assignments.map(task=>task.title)].join(" ")}>
-        {courses=><CalmRows label={t.title}>
-        {courses.map((course) => <CourseListCard key={course.id} course={course} />)}
+        {(courses, expanded = true) => <CalmRows label={t.title}>
+        {courses.map((course) => <CourseListCard key={course.id} course={course} expanded={expanded} />)}
       </CalmRows>}
       </Grouped>
     </>

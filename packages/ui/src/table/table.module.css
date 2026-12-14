@@ -140,6 +140,7 @@
   background: transparent; color: var(--ink); font: inherit; border: 1px solid var(--rule-2);
   border-radius: var(--radius); padding-inline: var(--space-3);
 }
+.controls input[type="search"]::-webkit-search-cancel-button { display: none; }
 .controls :is(summary, button, label) { cursor: pointer; min-height: 44px; align-content: center; }
 .controls button { font: inherit; color: inherit; border: 0; background: none; padding: 0; text-decoration: underline; }
 .picker { margin-inline-start: auto; }

@@ -15,7 +15,7 @@ import { useHomeClock } from "./clock";
 import { rowClock } from "./format";
 import { flatRows, rowRoute, type TaskRow } from "./model";
 import { homeText as t } from "./messages.hr";
-import { loadSteps, PLAN_KEY_PREFIX, saveSteps, setDone, type Step } from "./plan";
+import { isTemporaryPlan, loadSteps, PLAN_KEY_PREFIX, saveSteps, setDone, type Step } from "./plan";
 import { TasksSkeleton } from "./TasksDesk";
 import { addDays, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
 import { SegmentedControl } from "@ductura/ui";
@@ -99,6 +99,7 @@ function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: 
           })}
         </ul>
       )}
+      {steps.some(({ row }) => isTemporaryPlan(row.id)) ? <p role="alert" className={styles.meta}>{t.plan.temporary}</p> : null}
       {steps.length === 0 ? null : (
         <ul className={styles.items} aria-label={`${w.steps}, ${longDay(day)}`}>
           {steps.map(({ row, step }) => (
