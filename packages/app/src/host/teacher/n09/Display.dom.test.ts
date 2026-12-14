@@ -11,6 +11,7 @@ import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps"
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
 import { N09Player } from "./ReplayPage";
+import { PALETTES } from "./display";
 import { displayMessages as dm } from "./display.messages.hr";
 import { n09Messages as m } from "./messages.hr";
 
@@ -82,14 +83,38 @@ describe("N09Player: how the window is shown", () => {
     act(() => look(host).click());
     act(() => byText(win(host), dm.lookFrameLight).click());
     act(() => byText(win(host), dm.lookPercent(0.9)).click());
-    expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ frame: "light", zoom: 0.9 });
+    expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ frame: "light", zoom: 0.9, palette: "graphite" });
   });
 
   it("starts from the stored choice", async () => {
     window.localStorage.setItem(DISPLAY_KEY, JSON.stringify({ frame: "light", zoom: 1.15 }));
     const host = await mount();
     expect(win(host).dataset.frame).toBe("light");
+    expect(win(host).dataset.palette).toBe("graphite");
     expect(stage(host).style.getPropertyValue("--tz")).toBe("1.15");
+  });
+
+  it.each(PALETTES)("keeps %s after reopening the shared player, without changing its text or controls", async (palette) => {
+    let host = await mount();
+    open(host);
+    act(() => win(host).querySelector<HTMLButtonElement>("button[data-play]")!.click());
+    const text = win(host).querySelector("[role=document]")!.textContent;
+    const controls = [...win(host).querySelectorAll<HTMLButtonElement>("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent);
+    act(() => look(host).click());
+    const dialog = win(host).querySelector<HTMLElement>("#rp-look")!;
+    const themes = dialog.querySelector('[aria-labelledby="rp-look-palette"]')!;
+    const selected = [...themes.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === dm.palette[palette])!;
+    act(() => selected.click());
+    expect(selected.getAttribute("aria-pressed")).toBe("true");
+    expect(themes.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+    expect(win(host).dataset.palette).toBe(palette);
+    expect(win(host).querySelector("[role=document]")!.textContent).toBe(text);
+    expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ frame: "dark", zoom: 1, palette });
+    act(() => byText(dialog, dm.dialogClose).click());
+    expect([...win(host).querySelectorAll<HTMLButtonElement>("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual(controls);
+    act(() => root!.unmount()); root = null; document.body.innerHTML = "";
+    host = await mount();
+    expect(win(host).dataset.palette).toBe(palette);
   });
 
   it("closes \"Aa\" with Escape and leaves the window open, and gives the focus back to the button", async () => {
@@ -243,6 +268,22 @@ describe("N09Player: the phone's change row and the drawer", () => {
     expect(byText(win(host), dm.drawerClose)).toBeDefined();
     press(byText(win(host), dm.drawerClose), "Escape");
     expect(win(host).querySelector("[data-rp-drawer][data-open]")).toBeNull();
+    expect(win(host).hidden).toBe(false);
+    expect(document.activeElement).toBe(row.querySelector("button"));
+  });
+
+  it.each(["button", "Escape"])("returns focus to the icon launcher when the drawer closes by %s", async (closeBy) => {
+    const host = await mount();
+    open(host);
+    act(() => win(host).querySelector<HTMLButtonElement>("button[data-play]")!.click());
+    const launcher = win(host).querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${dm.drawerOpen}"]`)!;
+    act(() => launcher.click());
+    const close = byText(win(host), dm.drawerClose);
+    expect(document.activeElement).toBe(close);
+    if (closeBy === "Escape") press(close, "Escape");
+    else act(() => close.click());
+    expect(win(host).querySelector("[data-rp-drawer][data-open]")).toBeNull();
+    expect(document.activeElement).toBe(launcher);
     expect(win(host).hidden).toBe(false);
   });
 

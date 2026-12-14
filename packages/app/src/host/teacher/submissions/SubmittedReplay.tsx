@@ -6,6 +6,7 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import type { ReplayOutcome } from "@/client/replay";
 import { loadSubmittedReplay, type SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
+import { usePasteThreshold } from "../n09/usePasteThreshold";
 import { submissionsMessages as text } from "./messages.hr";
 
 const Player = lazy(async () => ({ default: (await import("../n09/ReplayPage")).N09Player }));
@@ -15,6 +16,9 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
   const [outcome, setOutcome] = useState<ReplayOutcome | "loading" | null>(null);
   const watch = useRef<SessionWatch | null>(null);
   const request = useRef(0);
+  const verifiedCurrent = useRef<() => boolean>(() => false);
+  const pasteAbove = usePasteThreshold(target.documentId,
+    outcome !== "loading" && outcome?.kind === "ok" && outcome.player.total > 0, verifiedCurrent.current);
   useEffect(() => () => {
     request.current++;
     watch.current?.close();
@@ -37,6 +41,8 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
     });
     watch.current = listener;
     const current = () => run === request.current && !listener.ended();
+    // Keep this exact read's guard: a later request must never revive an older summary response.
+    verifiedCurrent.current = current;
     if (!current()) return;
     const result = await loadSubmittedReplay(target, current);
     if (current()) setOutcome(result);
@@ -47,7 +53,7 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
   if (outcome?.kind === "ok") {
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;
     return <Suspense fallback={<p role="status">{text.replayLoading}</p>}>
-      <Player player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} />
+      <Player player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} />
     </Suspense>;
   }
   return <>

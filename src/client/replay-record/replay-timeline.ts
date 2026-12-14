@@ -1,4 +1,5 @@
-import { replayMarks, type RestoreMark, type SuggestionMark } from "../replay-marks";
+import { replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
+export type { ReplayResolution } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
   EDIT_STEP_FORMAT_V3,
@@ -99,9 +100,6 @@ export type ReplayMarker =
    */
   | { kind: "resolution"; beforeIndex: number; conflictBaseRevision: number };
 
-/** A mark of the replay pages (`resolutions`), per segment hash; outside the signed chain. */
-export type ReplayResolution = { kind: "keep_local"; conflictBaseRevision: number };
-
 export type ReplayBlockChange = {
   index: number;
   before: string | null;
@@ -131,6 +129,8 @@ export type ReplayTimeline =
        * last step of each event is the document of that event's verified hash.
        */
       documentAt(index: number): JcsJsonValue;
+      /** The actual document before change 1..N, including the verified checkpoint after a gap. */
+      documentBefore(index: number): JcsJsonValue;
       blockHistory(blockId: string): ReplayBlockChange[];
     }
   | { ok: false; reason: ReplayTimelineFailure };
@@ -200,9 +200,10 @@ export async function buildReplayTimeline<TDocument>(
   const segments = input.segments.map((text) => JSON.parse(text) as EvidenceSegmentV2);
   // KR-V4-RESOLUTION: each mark must name a segment of this verified record, and be exactly a keep_local mark.
   const marks = new Map<number, number>();
-  const resolutions = Object.entries(input.resolutions ?? {});
+  const resolutionsByHash = replayResolutions(Object.hasOwn(input, "resolutions") ? input.resolutions : {}, segments.length);
   const annotations = replayMarks(input, segments.length);
-  if (annotations === null) return { ok: false, reason: "invalid_segment" };
+  if (annotations === null || resolutionsByHash === null) return { ok: false, reason: "invalid_segment" };
+  const resolutions = Object.entries(resolutionsByHash);
   const restores = Object.entries(annotations.restores);
   const suggestions = Object.entries(annotations.suggestions);
   const atSegment = new Map<number, ReplayAnnotation>();
@@ -211,7 +212,7 @@ export async function buildReplayTimeline<TDocument>(
     const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
       const at = byHash.get(hash) ?? -1;
-      if (at < 0 || mark.kind !== "keep_local" || !Number.isSafeInteger(mark.conflictBaseRevision) || mark.conflictBaseRevision < 0) {
+      if (at < 0) {
         return { ok: false, reason: "invalid_segment" };
       }
       marks.set(at, mark.conflictBaseRevision);
@@ -226,8 +227,8 @@ export async function buildReplayTimeline<TDocument>(
     }
     for (const [hash, { beforeRevision, authorRole }] of suggestions) {
       const at = byHash.get(hash);
-      if (at === undefined || atSegment.has(at)) return { ok: false, reason: "invalid_segment" };
-      atSegment.set(at, { suggestion: { beforeRevision, authorRole } });
+      if (at === undefined) return { ok: false, reason: "invalid_segment" };
+      atSegment.set(at, { ...atSegment.get(at), suggestion: { beforeRevision, authorRole } });
     }
   }
 
@@ -300,8 +301,8 @@ export async function buildReplayTimeline<TDocument>(
         markers.push({ kind: "resolution", beforeIndex: changes.length + 1, conflictBaseRevision });
       }
 
-      // Only the final transaction commits the annotated revision. Earlier
-      // edits in this segment keep their original, independent provenance.
+      // The accepted suggestion binds the segment's exact initial and final
+      // documents. A restore describes only its final unattributed event.
       const annotation = atSegment.get(segmentIndex);
       if (annotation && !segment.events.at(-1)?.steps.length) return { ok: false, reason: "invalid_segment" };
       for (const event of segment.events) {
@@ -327,7 +328,8 @@ export async function buildReplayTimeline<TDocument>(
             minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
             blockIds: [...applied.blockIds],
             segment: segmentIndex,
-            ...(event === segment.events.at(-1) ? annotation : undefined),
+            ...(annotation?.suggestion && { suggestion: annotation.suggestion }),
+            ...(annotation?.restore && event === segment.events.at(-1) && { restore: annotation.restore }),
           });
         }
         const after = await sha256WebCrypto(canonicalizeJcs(replayer.toCanonical(current as TDocument)));
@@ -352,6 +354,12 @@ export async function buildReplayTimeline<TDocument>(
     markers,
     end,
     documentAt: (index) => replayer.toView(at(index)),
+    documentBefore: (index) => {
+      if (!Number.isSafeInteger(index) || index < 1 || index > before.length) {
+        throw new RangeError("replay: no change with that index");
+      }
+      return replayer.toView(before[index - 1]!);
+    },
     blockHistory: (blockId) =>
       changes
         .filter((change) => change.blockIds.includes(blockId))

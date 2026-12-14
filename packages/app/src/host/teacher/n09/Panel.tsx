@@ -68,6 +68,7 @@ export function Panel(p: PanelProps) {
   const counts: Record<PanelTab, number> = { changes: p.changes.length, words: wordCount, sessions: p.spans.length, bookmarks: bookmarks.items.length };
 
   const marked = current !== null && bookmarks.has(current);
+  const resolved = current !== null && p.changes.some((change) => change.index === current && change.resolution !== undefined);
   const describe = (index: number) => {
     const c = p.changes.find((x) => x.index === index);
     const id = c?.blockIds[0];
@@ -113,6 +114,9 @@ export function Panel(p: PanelProps) {
           })}
         </div>
       )}
+      {resolved && <div className={replayStyles.gap} role="note" data-replay-resolution="">
+        <strong>{t.resolutionTitle}</strong><span>{t.resolutionText}</span><span>{t.resolutionNote}</span>
+      </div>}
       <div className={panel.tabs} role="tablist" aria-label={pm.tabsLabel} onKeyDown={move}>
         {TABS.map((id) => (
           <button key={id} ref={(el) => { tabRefs.current[id] = el; }} type="button" role="tab" id={`rp-tab-${id}`} aria-selected={tab === id} aria-controls="rp-tabpanel"

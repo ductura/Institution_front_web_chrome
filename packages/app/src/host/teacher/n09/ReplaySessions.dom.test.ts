@@ -3,6 +3,7 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import axe from "axe-core";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
@@ -64,6 +65,20 @@ const show = (host: HTMLElement, n: number) => act(() => tab(host, n).click());
 const jumpSelect =(host: HTMLElement) => [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(m.jump))!.querySelector("select")!;
 
 describe("N09Player mobile and desktop controls", () => {
+  it("keeps the pause switch named when the compact layout hides its visible words", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 2 });
+    const control = pop(host).querySelector<HTMLInputElement>('input[role="switch"]')!;
+    const words = control.parentElement!.querySelector<HTMLElement>("span:last-child")!;
+    expect(words.textContent).toBe(m.pauseAtMarks);
+    words.style.display = "none";
+    axe.setup(document);
+    try { expect(axe.commons.text.accessibleText(control)).toBe(m.pauseAtMarks); }
+    finally { axe.teardown(); }
+    const before = control.checked;
+    act(() => control.click());
+    expect(control.checked).toBe(!before);
+  });
+
   it("draws the recorded changes without inventing a session when sessions are absent", async () => {
     const host = await mount([], { kind: "step", index: 2 });
     expect(pop(host).querySelectorAll("#rl-paper rect")).toHaveLength(1);

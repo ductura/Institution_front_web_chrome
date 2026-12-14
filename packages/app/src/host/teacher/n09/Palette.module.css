@@ -1,0 +1,111 @@
+/* Values from the three supplied replay prototypes. The palette belongs to this
+   player, including its dialogs; it never changes the surrounding application. */
+.palette[data-palette] {
+  --rp-bg: #222321;
+  --rp-bar: #252624;
+  --rp-surface: #2b2c29;
+  --rp-raised: #333430;
+  --rp-hover: #383935;
+  --rp-border: #ffffff20;
+  --rp-weak: #ffffff13;
+  --rp-dim: #bcbcb4;
+  --rp-ink: #f8f7f1;
+  --rp-mid: #e1e0da;
+  --rp-accent: #d9b979;
+  --rp-line: #5e6059;
+  --rp-paper: #fcfbf7;
+  --rp-paper-ink: #252623;
+  --rp-high: #f3e2b9;
+  --rp-blue: #94bbe6;
+  --rp-teal: #9bcbbf;
+  --rp-play1: #eacd90;
+  --rp-play2: #ccac6e;
+  --rp-playInk: #252620;
+  --rp-ground: var(--rp-bg);
+  --rp-d-surface: var(--rp-surface);
+  --rp-d-bg: var(--rp-bg);
+  --rp-d-border: var(--rp-border);
+  --rp-d-weak: var(--rp-weak);
+  --rp-d-hover: var(--rp-hover);
+  --rp-d-ink: var(--rp-ink);
+  --rp-d-dim: var(--rp-dim);
+  --rp-d-accent: var(--rp-accent);
+  --rp-d-blue: var(--rp-blue);
+  --rp-d-line: var(--rp-line);
+  --rp-d-high: var(--rp-high);
+  --rp-d-text: var(--rp-paper-ink);
+}
+
+.palette[data-palette="studio"] {
+  --rp-bg: #132638;
+  --rp-bar: #14283b;
+  --rp-surface: #1e3347;
+  --rp-raised: #273d51;
+  --rp-hover: #30485e;
+  --rp-accent: #ffab85;
+  --rp-play1: #ffbf9d;
+  --rp-play2: #f28c65;
+}
+
+.palette[data-palette="studio-ii"] {
+  --rp-bg: #142e2b;
+  --rp-bar: #102824;
+  --rp-surface: #203d38;
+  --rp-raised: #2c4943;
+  --rp-hover: #38564f;
+  --rp-dim: #b0c3bc;
+  --rp-ink: #fffaf0;
+  --rp-mid: #dce8df;
+  --rp-accent: #f3c881;
+  --rp-line: #53756a;
+  --rp-paper: #fffcf5;
+  --rp-paper-ink: #212f29;
+  --rp-high: #ffe3a3;
+  --rp-blue: #b9d1e1;
+  --rp-teal: #9adebc;
+  --rp-play1: #ffe0a6;
+  --rp-play2: #ecb867;
+  --rp-playInk: #1b2e26;
+}
+
+/* Each source prototype offers this same light frame; paper remains a separate choice. */
+.palette[data-palette][data-frame="light"] {
+  --rp-bg: #eeede7;
+  --rp-bar: #f8f7f2;
+  --rp-surface: #fffefa;
+  --rp-raised: var(--rp-paper);
+  --rp-hover: #e6e5df;
+  --rp-border: #27282427;
+  --rp-weak: #2728241a;
+  --rp-dim: #605d55;
+  --rp-ink: #242422;
+  --rp-mid: #464843;
+  --rp-accent: #775814;
+  --rp-line: #b7b6ac;
+  --rp-blue: #346599;
+  --rp-teal: #2b7061;
+  --rp-play1: #8b6a2c;
+  --rp-play2: #6f5218;
+  --rp-playInk: #fffefa;
+}
+
+/* Older replay cards use the application token names. Bind those names to this frame only;
+   the surrounding page and the paper's own ink tokens retain their independent themes. */
+.palette[data-palette][data-rp-window] {
+  --ink: var(--rp-ink);
+  --ink-2: var(--rp-mid);
+  --ink-3: var(--rp-dim);
+  --rule: var(--rp-border);
+  --card: var(--rp-surface);
+  --well: var(--rp-raised);
+  --accent: var(--rp-accent);
+}
+
+.palette[data-palette] :global(.sheet[data-sheet-theme="light"]) {
+  background: var(--rp-paper);
+  color: var(--rp-paper-ink);
+}
+
+.palette[data-palette="studio-ii"] :global(.sheet[data-sheet-theme="light"]) :global([role="document"]) {
+  --rp-paste: #ffe3a3;
+}
