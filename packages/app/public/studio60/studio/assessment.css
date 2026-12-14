@@ -6,15 +6,7 @@
 /* Extend the touch target into the card padding without reflowing the text. */
 .d30 .as-lock button{display:inline-block;min-height:44px;padding-block:10px 14px;padding-inline:0;margin-block:-10px -14px;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{display:inline}
-/* The rating card also gets narrow in the three-column desktop layout. Keep
-   the full privacy notice in the same two lines when a level is selected. */
-.d30 .as-rubric>aside:has(.as-rating-privacy){container:rating / inline-size}
-@container rating (max-width:17.5rem){
- .d30 #as-rating-info{font-size:clamp(.75rem,5cqi,.8rem);line-height:calc(.86rem * 1.48);letter-spacing:-.015em}
-}
-@container rating (max-width:14.75rem){
- .d30 #as-rating-info{margin-inline:-.6rem}
-}
+.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))):has(.as-rating-privacy) .as-rating-intro{display:none}
 /* Reserve the wider badge before focus so the textarea stays under the fingertip. */
 .d30 .as-signature{display:grid;justify-items:end;align-items:center}
 .d30 .as-signature>.as-badge{grid-area:1/1}

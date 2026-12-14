@@ -83,6 +83,21 @@ test("the mobile import and chart source keep their layout and disclose private 
   await expect(frame.locator("#ev-set option")).toHaveCount(1);
 });
 
+test.describe("touch chart source", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 540 } });
+
+  test("the last cell keeps its full touch target after scrolling", async ({ page }) => {
+    const { frame, click, add } = await openAnalysis(page);
+    await add("Dugi uzorak", ["Redak;Broj", ...Array.from({ length: 60 }, (_, i) => `R${i};${i}`)].join("\n"));
+    await click("chart");
+    await frame.locator(".sc-bar").last().click();
+    await click("cell");
+    const source = frame.getByRole("button", { name: "Uredi ćeliju B61 · 59" });
+    await expect(source).toBeInViewport({ ratio: 0.99 });
+    expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test("keyboard users can correct a private import and return from a chart cell", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 900 });
   const { frame, field, click } = await openAnalysis(page);

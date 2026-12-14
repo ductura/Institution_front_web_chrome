@@ -37,6 +37,13 @@
 @media(max-width:350px){
   .d30 [data-do=cm-start]:has(+.cm-locked){flex-direction:column;padding:2px;gap:0}
 }
+/* Enlarged text can leave less room than a 320px phone at normal text size. */
+.d30 .d-card:has(>.d-row>.cm-locked){container:cm-question / inline-size}
+@container cm-question (max-width:16rem){
+  .d30 .d-row:has(>.cm-locked){flex-direction:column;align-items:flex-start}
+  .d30 [data-do=cm-start]:has(+.cm-locked){flex:none;flex-direction:row;padding:9px 13px;gap:7px}
+  .d30 .cm-locked{flex:none}
+}
 .d30 .cm-locked svg{display:inline;vertical-align:text-bottom;margin-right:5px}
 .d30 .cm-fold,.d30 .cm-pocket{border-top:1px solid var(--line);font-size:.91rem}
 .d30 .cm-fold summary,.d30 .cm-pocket summary{cursor:pointer;color:var(--sub);padding:12px 0 7px;font:550 .9rem/1.46 var(--ui)}

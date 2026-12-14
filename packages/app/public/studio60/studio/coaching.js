@@ -423,6 +423,16 @@
   }
   // A new exercise belongs to the current review only. Never restore an
   // unfinished prompt against a different text or a new explicit map target.
+  function captureDraft(field){
+    return {text:field.value,start:field.selectionStart,end:field.selectionEnd,
+      direction:field.selectionDirection,top:field.scrollTop,left:field.scrollLeft};
+  }
+  function restoreDraft(field,draft){
+    field.value=draft.text;
+    if(draft.start!=null)field.setSelectionRange(draft.start,draft.end,draft.direction);
+    field.scrollTop=draft.top;
+    field.scrollLeft=draft.left;
+  }
   function keepForm(c,key,names){
     const anchor=element(c,'anchor');
     if(!live(c)||!anchor)return false;
@@ -431,14 +441,20 @@
       paragraph(c,draft.pid)?.text===draft.text&&[...anchor.options].some(o=>o.value===draft.pid);
     if(restore){
       anchor.value=draft.pid;
-      fields.forEach((field,i)=>{field.value=draft.values[i]});
+      fields.forEach((field,i)=>restoreDraft(field,draft.values[i]));
     }
+    let active=restore?draft:null;
     const save=()=>{
       const pid=anchor.value;
-      u[key]={pid,text:paragraph(c,pid)?.text,values:fields.map(field=>field.value)};
+      active={pid,text:paragraph(c,pid)?.text,values:fields.map(captureDraft)};
+      u[key]=active;
     };
     anchor.addEventListener('change',save);
-    for(const field of fields)field.addEventListener('input',save);
+    for(const field of fields){
+      field.addEventListener('input',save);
+      // A teacher can move the selection or scroll after the last edit.
+      field.addEventListener('blur',()=>{if(active&&u[key]===active)save()});
+    }
     return !!restore;
   }
   function listen(c,kind){
@@ -462,20 +478,16 @@
       if(previous===snapshot())return;
       // Preserve unfinished forms. Never move a private draft into a public reply.
       const fields=[...c.root.querySelectorAll('input[id^=cc-],textarea[id^=cc-],select[id^=cc-]')].map(el=>({
-        id:el.id,value:el.value,label:el.closest('label')?.querySelector('span')?.textContent,
-        response:el.closest('[data-cc-response]')?.dataset.ccResponse,focused:document.activeElement===el,
-        start:el.selectionStart,end:el.selectionEnd,direction:el.selectionDirection
+        id:el.id,draft:captureDraft(el),label:el.closest('label')?.querySelector('span')?.textContent,
+        response:el.closest('[data-cc-response]')?.dataset.ccResponse,focused:document.activeElement===el
       }));
       c.refresh();
       for(const field of fields){
         const el=c.root.querySelector('#'+field.id);
         if(!el||field.label!==el.closest('label')?.querySelector('span')?.textContent)continue;
         if(field.response!==el.closest('[data-cc-response]')?.dataset.ccResponse)continue;
-        el.value=field.value;
-        if(field.focused){
-          el.focus({preventScroll:true});
-          if(field.start!=null)el.setSelectionRange(field.start,field.end,field.direction);
-        }
+        if(field.focused)el.focus({preventScroll:true});
+        restoreDraft(el,field.draft);
       }
     };
     window.addEventListener('studio-discussion',update);
@@ -737,11 +749,13 @@
     if(!p||!field||!c.teacher)return;
     const drafts=u.pairDrafts??=new WeakMap(),writer=u.second?'second':'lead';
     const byWriter=drafts.get(p)||{};
-    if(byWriter[writer]?.id===field.id)field.value=byWriter[writer].text;
-    field.addEventListener('input',()=>{
-      byWriter[writer]={id:field.id,text:field.value};
+    if(byWriter[writer]?.id===field.id)restoreDraft(field,byWriter[writer]);
+    const save=()=>{
+      byWriter[writer]={id:field.id,...captureDraft(field)};
       drafts.set(p,byWriter);
-    });
+    };
+    field.addEventListener('input',save);
+    field.addEventListener('blur',()=>{if(drafts.get(p)===byWriter)save()});
   }
   registerScreen('coMentor',renderPair,(c,cmd,id,el)=>{
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair),who=u.second?'second':'lead';

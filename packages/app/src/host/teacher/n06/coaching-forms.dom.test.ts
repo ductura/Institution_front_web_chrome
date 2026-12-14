@@ -31,7 +31,7 @@ function review(name: string) {
   let cleanup: (() => void) | undefined;
   const context = {
     host: "mentor", teacher: true, privateReview: true, title: "Test", version: "V1",
-    blocks, root, data: {}, ui: {}, selected: "p1", uid: () => "one", now: () => "Danas",
+    args: {} as { block?: string }, blocks, root, data: {}, ui: {}, selected: "p1", uid: () => "one", now: () => "Danas",
     comment: vi.fn(), go: vi.fn(), pick: vi.fn(), toast: vi.fn(),
     refresh() {
       cleanup?.();
@@ -62,8 +62,13 @@ it.each([
   context.refresh();
   fill("anchor", "p2");
   fill(key, "Privatna priprema.");
+  field(key).setSelectionRange(2, 8, "backward");
+  field(key).scrollTop = 34;
+  field(key).dispatchEvent(new Event("blur"));
   context.refresh();
   expect(field("anchor").value).toBe("p2");
+  expect([field(key).selectionStart, field(key).selectionEnd, field(key).selectionDirection]).toEqual([2, 8, "backward"]);
+  expect(field(key).scrollTop).toBe(34);
   expect(field(key).value).toBe("Privatna priprema.");
   expect(JSON.stringify(context.data)).not.toContain("Privatna priprema.");
   expect(context.comment).not.toHaveBeenCalled();
@@ -87,6 +92,21 @@ it("a discussion update preserves the teacher's selection while composing a hint
   } finally { context.root.remove(); }
 });
 
+it("tabbing through a different paragraph leaves the original question intact", () => {
+  const { context, field, fill } = review("defense");
+  context.args.block = "p1";
+  context.refresh();
+  fill("question", "Što želiš dokazati?");
+  context.args.block = "p2";
+  context.refresh();
+  expect(field("question").value).toBe("");
+  field("question").dispatchEvent(new Event("blur"));
+  context.args.block = "p1";
+  context.refresh();
+  expect(field("question").value).toBe("Što želiš dokazati?");
+  expect(context.comment).not.toHaveBeenCalled();
+});
+
 it("a defense draft never follows replaced text even if the paragraph identifier stays the same", () => {
   const { context, field, fill } = review("defense");
   context.refresh();
@@ -95,4 +115,24 @@ it("a defense draft never follows replaced text even if the paragraph identifier
   context.refresh();
   expect(field("question").value).toBe("");
   expect(context.comment).not.toHaveBeenCalled();
+});
+
+it("a second mentor returns to the same selection in a private recommendation", () => {
+  const { context, tool, field, fill } = review("coMentor");
+  context.refresh();
+  fill("partner", "Komentor");
+  fill("topic", "Odabir metode");
+  fill("lead", "Obrazloži odabir.");
+  tool.action(context, "cc-pair-create", context.root);
+  fill("view", "Novi prijedlog komentora.");
+  field("view").setSelectionRange(3, 10, "backward");
+  field("view").dispatchEvent(new Event("blur"));
+  for (const role of ["lead", "second"]) {
+    const button = context.root.querySelector<HTMLElement>(`[data-do="cc-side"][data-ccid="${role}"]`)!;
+    tool.action(context, "cc-side", button);
+    if (role === "lead") expect(field("view")).toBeNull();
+  }
+  expect(field("view").value).toBe("Novi prijedlog komentora.");
+  expect([field("view").selectionStart, field("view").selectionEnd, field("view").selectionDirection]).toEqual([3, 10, "backward"]);
+  expect(JSON.stringify(context.data)).not.toContain("Novi prijedlog komentora.");
 });

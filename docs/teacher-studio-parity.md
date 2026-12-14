@@ -108,6 +108,8 @@ COMPARE_SIGNED=steps VIEW_WIDTH=400 REPORT_DIR=viz-out/steps-mobile node scripts
 
 U datoteci `steps.json` svaki od 159 koraka ima broj funkcije i redni broj unutar nje. `immediate` uspoređuje neizrezane snimke nakon iscrtavanja. Ako je vidljiva privremena poruka, `status` bilježi novu usporedbu nakon što poruka sama nestane. Inače se zadržava prva usporedba. Rezultati se ne pribrajaju početnim zaslonima. Slijed zadržava posljedice ranijih radnji, uključujući odabrani odlomak, podatke i fokus.
 
+Kad se snimke razlikuju, `geometry` u istom zapisu prikazuje koliko kontrola imaju oba prikaza (`shared`), koje su dostupne samo u aplikaciji ili samo u prototipu (`appOnly`, `zipOnly`) te kojima se promijenio položaj ili veličina (`moved`). Četiri vrijednosti su vodoravni i okomiti položaj, širina i visina u CSS pikselima. Skripta uparuje elemente prema oznaci radnje, identifikatoru, nazivu ili vrsti elementa i rednom broju pojavljivanja. Ako se promijeni redoslijed, provjeri odgovaraju li parovi istim radnjama. Jednaki položaji ne mijenjaju rezultat usporedbe snimki.
+
 Početno mjerenje na reviziji `4e4c511d` obuhvatilo je 318 koraka na izmišljenoj predaji V3 u Chromiumu. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
 
 | Rezultat nakon radnje | 1440 × 900 | 400 × 900 |

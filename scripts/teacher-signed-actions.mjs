@@ -617,6 +617,20 @@ try {
         pressed:el.getAttribute("aria-pressed"),
       }))
     );
+    // Keep exact screenshots authoritative. Separately locate changes to shared
+    // controls, including shifts caused by wrapping or an extra private action.
+    const positions=frame=>frame.locator(".d-content").evaluate(panel=>{
+      const seen=new Map(),boxes={};
+      for(const el of panel.querySelectorAll("button,input,textarea,select,a[href]")){
+        if(!el.getClientRects().length||getComputedStyle(el).visibility==="hidden")continue;
+        const key=el.dataset.do||el.dataset.sys||el.id||el.name||el.localName;
+        const ordinal=(seen.get(key)||0)+1;
+        seen.set(key,ordinal);
+        const {x,y,width,height}=el.getBoundingClientRect();
+        boxes[key+"#"+ordinal]=[x,y,width,height];
+      }
+      return boxes;
+    });
     const slideEffects=[];
     const slideEffect=async (frame,step)=>{
       if(step==="cm-save-slide")return frame.locator(".cm-slide").first().evaluate(slide=>({
@@ -753,6 +767,15 @@ try {
           if(record.status==="different"){
             const [actual,reference]=await Promise.all([controls(live),controls(zip)]);
             record.controls={actual,reference};
+            const [a,b]=await Promise.all([positions(live),positions(zip)]);
+            const shared=Object.keys(a).filter(k=>Object.hasOwn(b,k));
+            record.geometry={
+              shared:shared.length,
+              appOnly:Object.keys(a).filter(k=>!Object.hasOwn(b,k)),
+              zipOnly:Object.keys(b).filter(k=>!Object.hasOwn(a,k)),
+              moved:shared.filter(k=>a[k].some((v,i)=>v!==b[k][i]))
+                .map(key=>({key,app:a[key],zip:b[key]})),
+            };
           }
         }
         if(action.n===3||step==="ev-attach"){

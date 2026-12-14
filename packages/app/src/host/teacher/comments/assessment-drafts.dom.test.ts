@@ -163,6 +163,21 @@ it("finds the paragraph from a blind draft across chapters and preserves the oth
   expect(field("blind-note").value).toBe("Drugi osvrt");
 });
 
+it("keeps keyboard navigation on the newest private blind draft after saving", () => {
+  const { c, click, field } = review("blind");
+  c.blocks = [{ id: "p1", chapter: 1, kind: "p", text: "Odlomak" }];
+  c.refresh();
+  for (const text of ["Prvi osvrt", "Drugi osvrt"]) {
+    field("blind-note").value = text;
+    c.root.querySelector<HTMLElement>("[data-do=as-blind-draft]")!.focus();
+    click("blind-draft");
+    const newest = c.root.querySelector(".as-entry")!;
+    expect(newest.textContent).toContain(text);
+    expect(document.activeElement).toBe(newest.querySelector("[data-do=as-blind-pick]"));
+    expect(field("blind-note").value).toBe("");
+  }
+});
+
 it("keeps keyboard focus on the active passage when navigating the blind review", () => {
   const { c, click } = review("blind");
   c.blocks = [1, 2, 2].map((chapter, i) => ({ id: "p" + i, kind: "p", chapter, text: "Dio " + i }));

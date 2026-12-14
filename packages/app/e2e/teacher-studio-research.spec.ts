@@ -401,6 +401,28 @@ async function feed(page: Page, kind: string, body: string, replies: { role: str
   }, { available: true, submitted, rounds: [], topics: [topic] });
 }
 
+test("the locked defence notice fits beside the action or below it with enlarged text", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { frame, go } = await openReview(page);
+  await go(55);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("test-discussion", {
+    detail: { available: true, submitted: true, topics: [], rounds: [] },
+  })));
+  const action = frame.getByRole("button", { name: "Prenesi pitanje u komentar" });
+  await expect(action).toHaveAccessibleDescription(/Predani rad je zaključan/);
+  for (const size of [16, 22]) {
+    await frame.locator("html").evaluate((root, px) => { root.style.fontSize = px + "px"; }, size);
+    await expect.poll(() => action.evaluate(async (button, px) => {
+      await document.fonts.ready;
+      const notice = button.parentElement!.querySelector(".cm-locked")!;
+      const a = button.getBoundingClientRect(), b = notice.getBoundingClientRect();
+      return a.left >= 0 && b.left >= 0 && Math.max(a.right, b.right) <= innerWidth &&
+        notice.scrollWidth <= notice.clientWidth && button.scrollWidth <= button.clientWidth &&
+        (px === 16 ? a.right <= b.left : a.bottom <= b.top);
+    }, size)).toBe(true);
+  }
+});
+
 test("a private rating opens the student example separately and keeps the real round available", async ({ page }) => {
   const { frame, click, go } = await openReview(page);
   const host = page.locator("body");
@@ -408,8 +430,16 @@ test("a private rating opens the student example separately and keeps the real r
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("test-discussion", {
     detail: { available: true, submitted: true, topics: [], rounds: [] },
   })));
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const note = frame.locator("#as-rating-info");
+  const height = await note.evaluate(async el => {
+    await document.fonts.ready;
+    return el.getBoundingClientRect().height;
+  });
   await frame.locator('[name=as-rating][value=met]').check();
   await expect(frame.locator(".as-rating-privacy")).toBeVisible();
+  await expect(note).toContainText("Procjena je privatna.");
+  await expect.poll(() => note.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
   await frame.locator("#as-explain").fill("Bilješka prvog kruga");
   await click("as-submit");
   await expect(frame.getByText(/Za odgovor studenta vrati rad na doradu/)).toHaveCount(1);

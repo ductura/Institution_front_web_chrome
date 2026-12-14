@@ -113,6 +113,16 @@ function publicationHint(c,cmd,fields,message,existing){
     el.addEventListener('focus',reveal,{once:true});
     el.addEventListener('input',reveal,{once:true});
   }
+  // Tabbing to an already visible button can leave its notice below the fold.
+  // Never scroll the focused control away on short screens or during a tap.
+  control.addEventListener('focus',()=>{
+    if(!control.matches(':focus-visible'))return;
+    const scroller=control.closest('.d-scroll');
+    if(!scroller)return;
+    const box=control.getBoundingClientRect(),info=hint.getBoundingClientRect();
+    const height=Math.max(box.bottom,info.bottom)-Math.min(box.top,info.top);
+    if(height<=scroller.clientHeight)hint.scrollIntoView({block:'nearest'});
+  });
   if(elements.some(el=>el.value))reveal();
   if(!line)return;
   return next=>{

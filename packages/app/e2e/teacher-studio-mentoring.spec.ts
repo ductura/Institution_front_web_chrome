@@ -346,3 +346,19 @@ test("a long pair of suggestions can be shortened for a comment without changing
   await expect(host).toHaveAttribute("data-notes", /Opiši uzorak\. Opiši uzorak\./);
   await expect(host).not.toHaveAttribute("data-notes", /Sažetak za studenta/);
 });
+
+test("keyboard focus keeps the advice confirmation and its publication notice together on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const { frame, field, go } = await review(page);
+  await go(41);
+  await field("topic").fill("Nacrt");
+  await field("opt-a").fill("Opiši uzorak.");
+  await field("opt-b").fill("Dodaj tablicu.");
+  const confirm = frame.locator("[data-do=mn-advice-create]");
+  await confirm.evaluate(el => el.scrollIntoView({ block: "end" }));
+  await field("opt-b").press("Tab");
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toBeInViewport({ ratio: 0.99 });
+  await expect(field("publication-advice-create")).toBeInViewport({ ratio: 0.99, timeout: 1500 });
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
+});

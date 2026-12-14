@@ -254,13 +254,14 @@
     if(a)return `<aside class="d-card d-stack">${intro}<h2>${h(levels[a.level])}</h2>${escLines(a.note)}
       ${small(c.privateReview?privacy:'Tvoja je procjena predana. Druga će biti vidljiva kad obje strane potvrde ovaj kriterij.')}
       ${c.privateReview&&!realReview(c)?nextRound():button('as-toggle',c.teacher?'Isprobaj kao student':'Isprobaj kao mentor','UserRound','soft')}${past}</aside>`;
+    const info=c.privateReview&&!realReview(c)?'Ova procjena ostaje privatna.':'Usporedba se prikazuje tek nakon obje potvrde za ovaj kriterij.';
     const d=draft(c);
     return `<aside class="d-card d-stack">${intro}<h2>${c.teacher?'Tvoja procjena':'Samoprocjena'}</h2>
       <div class="as-choices">${Object.entries(levels).map(([v,label])=>`<label class="as-choice"><input type="radio" name="as-rating" value="${v}" ${d.level===v?'checked':''}><span>${label}</span></label>`).join('')}</div>
       ${field('as-explain','Obrazloženje',d.note||'','Na čemu temeljiš ovu procjenu?','area','maxlength="2000"')}
       ${button('as-submit',c.teacher?'Potvrdi procjenu':'Predaj samoprocjenu','Check','primary','aria-describedby="as-rating-info"')}
-      <div class="d-note" id="as-rating-info">${icon('LockKeyhole',15)} ${c.privateReview&&!realReview(c)?'Ova procjena ostaje privatna.':'Usporedba se prikazuje tek nakon obje potvrde za ovaj kriterij.'}
-        ${realReview(c)?'<span class="as-rating-privacy">Procjena je privatna.</span>':''}</div>${past}</aside>`;
+      <div class="d-note" id="as-rating-info"><span class="as-rating-intro">${icon('LockKeyhole',15)} ${info}</span>${realReview(c)?
+        `<span class="as-rating-privacy">${icon('LockKeyhole',15)} Procjena je privatna. Usporedba slijedi nakon obje potvrde.</span>`:''}</div>${past}</aside>`;
   }
   const linkButton=()=>button('as-link','Poveži odlomak','Plus','soft');
   function firstRubricText(c,next){
@@ -479,8 +480,10 @@
       const text=mask(c,read(c,'blind-note'));
       if(!text)return err(c,'Upiši osvrt na označeni odlomak.');
       if(c.privateReview&&cmd==='as-blind-share')return c.comment?.(blindTarget(c).id,text);
+      const keyboard=realReview(c)&&el.matches?.(':focus-visible');
       notes.push({id:c.uid(),block:blindTarget(c).id,text,shared:cmd==='as-blind-share'});
       delete u.drafts[blindKey(c)];c.refresh(cmd==='as-blind-share'?'Osvrt je vidljiv studentu.':'Nacrt je spremljen.');
+      if(keyboard)c.root.querySelector('.as-entry [data-do=as-blind-pick]')?.focus();
     }
   },mount(c){
     c.root.querySelector('#as-ch')?.addEventListener('change',e=>{
