@@ -21,7 +21,7 @@ export const WATCH_MS = 5_000;
 /** While a document is linked, the records are read again this often, so new snapshots show without a reload. */
 export const PAIRED_WATCH_MS = 30_000;
 
-type Shown = { readonly deadline: number; readonly code: string; readonly until: string; readonly linkId: string };
+type Shown = { readonly hideAt: number; readonly deadline: number; readonly code: string; readonly until: string; readonly linkId: string };
 type Opened = { readonly recordId: string; readonly receivedAt: string; readonly read: Read<RecordText> | null };
 
 /**
@@ -39,6 +39,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const currentRead = useRef<"idle" | "reading" | "crossedExpiry">("idle");
   const [finalDue, setFinalDue] = useState(false);
   const expiryRetries = useRef(0);
+  const [expired, setExpired] = useState<number | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
   const [busy, setBusy] = useState<"code" | "end" | null>(null);
@@ -72,6 +73,17 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     // `call` and `here` are stable per visit; the attempt is what asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, assignmentId]);
+
+  // Issuance happened somewhere between request and response. Stop showing
+  // the code at the earliest expiry, but observe pairing until the latest.
+  useEffect(() => {
+    if (!shown || !stagingHost()) return;
+    const hide = () => setExpired(shown.hideAt);
+    const left = shown.hideAt - performance.now();
+    if (!(left > 0)) { hide(); return; }
+    const timer = window.setTimeout(hide, left);
+    return () => window.clearTimeout(timer);
+  }, [shown]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const linked = view?.kind === "ok" && view.value.link?.state === "paired";
@@ -142,6 +154,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     if (busy !== null) return;
     setNote(null);
     setBusy("code");
+    const requested = performance.now();
     const outcome = await newCode(call(), assignmentId);
     setBusy(null);
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
@@ -151,7 +164,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       // Both timestamps use the server clock. A fast client clock must not
       // stop watching while the issued code can still pair in Word.
       const lifetime = Date.parse(outcome.link.codeExpiresAt) - Date.parse(outcome.link.createdAt);
-      setShown({ deadline: performance.now() + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
+      setShown({ hideAt: requested + lifetime, deadline: performance.now() + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
       if (stagingHost() && document.hidden) { setView(null); return; }
     } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
     reload();
@@ -213,7 +226,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.stateTitle}>
         <p data-testid="addin-state">{stateLine(link)}</p>
-        {shown !== null && link?.state === "pending" && link.linkId === shown.linkId && link.codeExpiresAt === shown.until && (
+        {shown !== null && expired !== shown.hideAt && link?.state === "pending" && link.linkId === shown.linkId && link.codeExpiresAt === shown.until && (
           <Notice>
             <strong>{t.codeTitle}: </strong>
             <span data-testid="addin-code" aria-label={t.codeAria.replace("{code}", shown.code.split("").join(" "))}>{groupCode(shown.code)}</span>

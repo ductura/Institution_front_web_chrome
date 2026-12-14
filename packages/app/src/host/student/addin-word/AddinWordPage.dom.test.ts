@@ -155,6 +155,27 @@ describe("Poveži dokument iz Worda", () => {
       if (skew > 0) expect(stateText()).toContain("programa Word");
     });
 
+    it("hides the code at the earliest expiry but follows a delayed issue through its latest expiry", async () => {
+      let issued!: (answer: Answer) => void;
+      let finish!: (answer: Answer) => void;
+      const post = new Promise<Answer>(resolve => { issued = resolve; });
+      const read = new Promise<Answer>(resolve => { finish = resolve; });
+      let reads = 0;
+      const { call } = apiOf({
+        "student.addin-link.post": () => post,
+        "student.addin-link.get": () => ++reads === 1 ? ok(EMPTY) : reads === 2 ? read : ok({ ...EMPTY, link: PAIRED }),
+      });
+      await render(call);
+      await click(t.newCode);
+      await advance(2 * WATCH_MS);
+      await act(async () => { issued(ok({ code: "ABCDEFGH", link: PENDING }, 201)); });
+      await advance(Date.parse(LINK.codeExpiresAt) - Date.now() + 1);
+      await act(async () => { finish(ok({ ...EMPTY, link: PENDING })); });
+      expect(code()).toBeNull();
+      await advance(2 * WATCH_MS);
+      expect(stateText()).toContain("programa Word");
+    });
+
     it("notices pairing in Word after five idle minutes, then lets record polling sleep", async () => {
       const { update, calls } = await issue();
       await advance(300_000);
