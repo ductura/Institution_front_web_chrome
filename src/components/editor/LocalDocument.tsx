@@ -88,6 +88,7 @@ import { blockedLastSavedText } from "./blocked-notice";
 import { StoppedReport } from "./stopped-report/StoppedReport";
 import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
+import { scheduleOpeningPreview } from "./opening-preview";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 
 /** Quiet time after the last change before a candidate is proposed. */
@@ -679,6 +680,7 @@ export function LocalDocumentProvider({
       const { saver, evidence } = createDocumentSaver({
         journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 || sheet === 4 ? { schemaVersion: sheet } : {}),
       });
+      let publisher: LivePublisher | null = null;
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
       // old saver reports then must not come back as the next lock's notice.
       const unsubscribe = saver.subscribe((next) => {
@@ -695,11 +697,12 @@ export function LocalDocumentProvider({
         // sheet takes no more text, as nothing more would be kept or sent.
         if (writingClosed(next) && readyRef.current) {
           readyRef.current = false;
+          // Cancel queued and in-flight live writes as soon as the saver closes.
+          publisher?.stop();
           if (!editor.isDestroyed) editor.setEditable(false, false);
         }
       });
       // This run's own values: the refs are shared with the next run (F-125 t. 2).
-      let publisher: LivePublisher | null = null;
       let locked: LockedLogout | null = null;
       let offConfirmed: () => void = () => {};
       const origins = evidence ? new OriginReporter(createOriginSegmentsPort(), documentId) : null;
@@ -782,15 +785,23 @@ export function LocalDocumentProvider({
         // sheet publishes under exactly these rules (INT-26): the gate does not
         // read the version.
         const submitted = saver.snapshot().closedBy === "submission";
-        publisher = livePublishAllowed({ signedIn: markTag !== null, noticeAcknowledged: livePublish, submitted })
+        publisher = livePublishAllowed({ signedIn: markTag !== null, noticeAcknowledged: livePublish, submitted }) && readyRef.current
           ? createLivePublisher({
-            documentId, current: () => !ended(), held: () => heldRef.current,
+            documentId, current: () => !disposed && !ended(), held: () => heldRef.current || !readyRef.current,
             onRejectedChange: (rejected) => { if (!disposed) setLiveRejected(rejected); },
           }) : null;
         publisherRef.current = publisher;
         const own = publisher;
-        const shown = result.document ? liveOf(result.document) : null;
-        if (own && shown) own.offer(shown);
+        // A kept local version was applied before the publisher was installed.
+        // Offer that validated document instead of the superseded opening state.
+        const shown = kept ? sheetCandidate(editor, sheet)?.doc : result.document;
+        if (own && shown) {
+          scheduleOpeningPreview(abort.signal, editsNow, () => {
+            if (publisherRef.current === own && !writingClosed(saver.snapshot()) && !own.halted()) {
+              own.offer(liveOf(shown));
+            }
+          });
+        }
         // The teacher view holds it from the start: what was offered waits.
         if (!heldRef.current) own?.start();
         locked = {
@@ -814,7 +825,7 @@ export function LocalDocumentProvider({
               editor.setEditable(true, false);
             }
             // "Ostani" in the teacher view keeps the publisher held (#882).
-            if (!heldRef.current) own?.start();
+            if (readyRef.current && !heldRef.current) own?.start();
           },
           clear: async () => {
             try {
@@ -893,7 +904,7 @@ export function LocalDocumentProvider({
       window.removeEventListener("storage", recheck);
       window.removeEventListener("pageshow", recheck);
     };
-  }, [editor, scope, documentId, assignmentId, markTag, markAt, livePublish, sheet, reloadKey]);
+  }, [editor, scope, documentId, assignmentId, markTag, markAt, livePublish, sheet, reloadKey, editsNow]);
 
   // A change between writing and the teacher view (#882): the run's own
   // publisher stops at once, an answer in flight included, and starts again

@@ -6,12 +6,13 @@
 // the panel) and "Riješeno" / "Otvori ponovno" while the work can be written. Esc closes it.
 // The host reads the comments over the same port as the panel and lights their places in the text.
 import { Button, PillTag } from "@ductura/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
+import { watchReviewUpdates } from "@/components/review-updates";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
-import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { anchorRange, commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 
@@ -72,7 +73,14 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
 }
 
 /** Mounted beside the marks host, inside the work's editor: highlights and the card. */
-export function CommentCardHost({ documentId, session }: { documentId: string; session: SessionMark | null }) {
+type CardProps = { documentId: string; session: SessionMark | null };
+
+export function CommentCardHost(props: CardProps) {
+  if (useLocalSignedOut()) return null;
+  return <SessionCard key={JSON.stringify([props.documentId, props.session?.tag, props.session?.at])} {...props} />;
+}
+
+function SessionCard({ documentId, session }: CardProps) {
   const editor = useLocalEditor();
   const [sourceComments, setSourceComments] = useState<readonly Comment[]>([]);
   // Once typing pauses: the lit places follow the text by themselves (the plugin maps them), and lighting them again
@@ -84,14 +92,14 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
-  useEffect(() => {
-    const watch = watchSessionEnd(tag === null ? null : { tag, at }, () => setActiveId(null));
+  const clear = useCallback(() => { setSourceComments([]); setActiveId(null); }, []);
+  useLayoutEffect(() => {
+    const watch = watchSessionEnd(tag === null ? null : { tag, at }, clear);
     watchRef.current = watch;
     return () => { watch.close(); if (watchRef.current === watch) watchRef.current = null; };
-  }, [tag, at]);
-  const port = useMemo(() => commentsPort({
-    current: () => !(watchRef.current?.ended() ?? false),
-  }), []);
+  }, [tag, at, clear]);
+  const current = useCallback(() => watchRef.current !== null && !watchRef.current.ended(), []);
+  const port = useMemo(() => commentsPort({ current }), [current]);
   // The port remembers anchors by their original place object. Project new places without replacing those keys.
   const comments = useMemo(() => {
     if (!doc) return sourceComments;
@@ -102,14 +110,21 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
     });
   }, [doc, port, sourceComments]);
 
-  const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const read = useCallback(async () => {
-    let out;
-    try { out = await port.read(documentId); } catch { out = null; }
-    if (alive.current && out?.kind === "ready") setSourceComments(out.comments);
-  }, [port, documentId]);
-  useEffect(() => { if (editor && !editor.isDestroyed) void read(); }, [editor, read]);
+  const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const subscription = watchReviewUpdates({
+      current,
+      intervalMs: 15_000,
+      read: () => port.read(documentId),
+      receive: (result) => {
+        if (result.kind === "ready") setSourceComments(result.comments);
+        else if (result.kind !== "unavailable") clear();
+      },
+    });
+    updates.current = subscription;
+    return () => { subscription.stop(); updates.current = null; };
+  }, [editor, port, documentId, current, clear]);
 
   // The places of the open comments, lit in the text (the same decoration the marks host reads).
   useEffect(() => {
@@ -121,6 +136,8 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
   useEffect(() => {
     if (!editor || editor.isDestroyed || editor.state.doc !== doc || !commentHighlightKey.get(editor.state)) return;
     const ranges = openInText(comments).map((c) => ({ from: c.place.from, to: c.place.to }));
+    const placed = commentHighlightKey.getState(editor.state)?.find();
+    if (placed?.length === ranges.length && placed.every((item, i) => item.from === ranges[i]!.from && item.to === ranges[i]!.to)) return;
     editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, ranges).setMeta("addToHistory", false));
   }, [editor, doc, comments]);
 
@@ -161,12 +178,19 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
     }, 60);
   };
   const resolve = async (resolved: boolean) => {
-    if (busy) return;
+    if (busy || !editor.isEditable || !current()) return;
     setBusy(true);
-    try { await port.setResolved(documentId, active.id, resolved); } catch { /* the list read next says what holds */ }
-    if (!alive.current) return;
+    try {
+      const result = await port.setResolved(documentId, active.id, resolved);
+      if (result.kind === "signedOut") {
+        updates.current?.stop();
+        clear();
+        return;
+      }
+    } catch { /* the list read next says what holds */ }
+    if (!current()) return;
     setBusy(false);
-    await read();
+    await updates.current?.refresh();
   };
   return <CommentCard comment={active} comments={comments} submitted={!editor.isEditable} busy={busy}
     onClose={close} onStep={step} onReply={reply} onResolve={(r) => void resolve(r)} />;

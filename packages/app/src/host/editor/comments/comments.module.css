@@ -84,3 +84,8 @@
 .sugg del { color: var(--ink-3); }
 .sugg ins { text-decoration: none; background: var(--cmt-bg); }
 .suggNote { font-family: var(--ff-ui); margin-top: 4px; }
+
+.rehearsal { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-block: 8px; }
+.rehearsal > svg { width: 30px; height: 30px; transform: rotate(-90deg); fill: none; stroke: var(--rule-2); stroke-width: 3px; }
+.rehearsal circle + circle { stroke: var(--accent); stroke-linecap: round; }
+.rehearsal > span { font-size: 1rem; font-weight: 600; letter-spacing: -.02em; margin-right: auto; font-variant-numeric: tabular-nums; }

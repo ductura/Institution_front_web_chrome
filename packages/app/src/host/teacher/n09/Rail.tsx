@@ -1,0 +1,307 @@
+"use client";
+
+// The rail of the replay (REP-2, as the prototype's): the session labels over the track, a 46 px SVG track of paper and word
+// ticks with the part played in gold, the head, an invisible range on top for keys and assistive technology, the marks by
+// kind (paste, deletion, replacement) grouped into packs by the width there is, a preview of the text under the pointer, and
+// the legend. Nothing here speaks of time or of who wrote: the track runs over changes.
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+
+import { n09Messages as m } from "./messages.hr";
+import { railMessages as r } from "./rail.messages.hr";
+import type { SessionSpan } from "./model";
+import { excerptOf, markPercent, packMarks, railMarksOf, type Histories, type Pack, type RailMark, type RailMarkKind } from "./video";
+import { railBands } from "./rail-bands";
+import styles from "./Rail.module.css";
+
+type Point = { at: number; index: number; mark: RailMark };
+
+const KINDS: readonly RailMarkKind[] = ["paste", "delete", "replace"];
+const KIND_NAME: Record<RailMarkKind, string> = { paste: r.kindPaste, delete: r.kindDelete, replace: r.kindReplace };
+const LEGEND_NAME: Record<RailMarkKind, string> = { paste: r.legendPaste, delete: r.legendDelete, replace: r.legendReplace };
+const DOT: Record<RailMarkKind, string> = { paste: styles.paste!, delete: styles.delete!, replace: styles.replace! };
+const SHORT_BELOW_PX = 56;
+const TRACK_H = 32;
+const clamp = (x: number, low: number, high: number): number => Math.max(low, Math.min(x, high));
+
+/** The label of one mark: by its change and its characters only. */
+export const markLabel = (mark: RailMark): string =>
+  (mark.kind === "paste" ? m.markPaste : mark.kind === "delete" ? m.markDelete : r.markReplace)(mark.index, m.chars(mark.chars));
+
+type Preview = { x: number; head: string; removed: string; inserted: string; list: string[] };
+
+export function Rail({ steps, place, n, total, held, spans, histories, percent, session, onSeek }: {
+  steps: readonly number[]; place: number; n: number; total: number; held: boolean;
+  spans: readonly SessionSpan[]; histories: Histories; percent: number; session: number | null;
+  onSeek: (to: number | null) => void;
+}) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(980);
+  const [coarse] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse), (max-width: 620px)").matches);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [opened, setOpened] = useState<number | null>(null);
+  const [legend, setLegend] = useState<RailMarkKind | null>(null);
+  const drag = useRef<{ id: number; x: number; moved: boolean; tag: Element } | null>(null);
+  const after = useRef<Element | null>(null);
+  const dragging = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (bar === null) return;
+    const read = () => setWidth(bar.clientWidth || 980);
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(read);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, [steps.length]);
+
+  const railMarks = useMemo(() => railMarksOf(histories), [histories]);
+  const last = Math.max(1, steps.length - 1);
+  const points = useMemo<Point[]>(() => railMarks.flatMap((mark) => {
+    const at = markPercent(steps, mark.index);
+    return at === null ? [] : [{ at: at / 100, index: mark.index, mark }];
+  }), [railMarks, steps]);
+  const size = coarse || width <= 900 ? 44 : 34;
+  const packs = useMemo<Pack<Point>[]>(() => packMarks(points, width, size + 4), [points, width, size]);
+
+  // The track: one paper per session, the words of its changes as short strokes (a miniature of the text, not a measure).
+  const bands = useMemo(() => railBands(steps, spans), [steps, spans]);
+  const wordLengths = useMemo(() => {
+    const lengths = new Map<number, number[]>();
+    const selected = new Set(steps);
+    for (const history of histories.values()) for (const e of history) {
+      if (e.entry !== "change" || !selected.has(e.index)) continue;
+      const words = lengths.get(e.index) ?? [];
+      for (const word of (e.inserted || e.removed).split(/\s+/)) if (word) words.push(word.length);
+      lengths.set(e.index, words);
+    }
+    return lengths;
+  }, [steps, histories]);
+
+  const track = useMemo(() => {
+    const papers: { a: number; length: number }[] = [];
+    const strokes: string[] = [];
+    bands.forEach(({ from, left, right }, i) => {
+      const next = bands[i + 1];
+      const a = left * width;
+      const portion = (right - left) * width;
+      const length = next ? portion - Math.min(6, portion / 5) : portion;
+      papers.push({ a, length });
+      const words = steps.slice(from, next?.from).flatMap((step) => wordLengths.get(step) ?? []);
+      if (words.length === 0) return;
+      const wide = width > 600;
+      for (let row = 0; row < 4; row++) {
+        let x = a + 7;
+        let t = row * Math.ceil(Math.max(1, words.length) / 4);
+        let guard = 0;
+        while (x < a + length - 8 && guard++ < 300) {
+          const wordLength = words[t++ % words.length]!;
+          const sizeOf = Math.max(2, Math.min(wide ? 25 : 13, wordLength * (wide ? 2.45 : 1.55)));
+          const dx = Math.min(sizeOf, a + length - x - 6);
+          if (dx > 1) strokes.push(`M${x.toFixed(1)} ${(6.7 + row * 6.2).toFixed(1)}h${dx.toFixed(1)}`);
+          x += dx + (wide ? 4 : 2.6);
+        }
+      }
+    });
+    return { papers, d: strokes.join("") };
+  }, [bands, width, wordLengths, steps]);
+
+  const labelShort = width < 440 || bands.some(({ left, right }) => (right - left) * width < SHORT_BELOW_PX);
+
+  const placeAt = (clientX: number): number => {
+    const rect = barRef.current?.getBoundingClientRect();
+    if (rect === undefined) return 0;
+    return clamp(Math.round(((clientX - rect.left) * last) / Math.max(rect.width, 1)), 0, steps.length - 1);
+  };
+
+  const previewAt = (index: number, pack: Pack<Point> | null = null) => {
+    const j = clamp(Math.round(index), 0, steps.length - 1);
+    const change = steps[j];
+    const out: Preview = { x: pack?.x ?? (j * width) / last, head: r.previewStart, removed: "", inserted: "", list: [] };
+    if (pack !== null && pack.entries.length > 1) {
+      out.head = r.previewNear(pack.entries.length);
+      out.list = pack.entries.map((e) => `${e.index} ${KIND_NAME[e.mark.kind]}`);
+    } else if (change !== undefined && !held) {
+      out.head = r.previewChange(change);
+      Object.assign(out, excerptOf(histories, change));
+    }
+    setPreview(out);
+  };
+
+  const seekPlace = (j: number) => { const to = steps[j]; if (to !== undefined) onSeek(to); };
+
+  const onPointerDown = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    if (!ev.isPrimary || ev.button !== 0) return;
+    after.current = null;
+    const tag = (ev.target as Element).closest("[data-pack]");
+    if (tag === null) { dragging.current = true; return; }
+    drag.current = { id: ev.pointerId, x: ev.clientX, moved: false, tag };
+    try { tag.setPointerCapture(ev.pointerId); } catch { /* a pointer that is gone */ }
+  };
+  const onPointerMove = (ev: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d !== null && d.id === ev.pointerId) {
+      if (!d.moved && Math.abs(ev.clientX - d.x) < (ev.pointerType === "touch" ? 7 : 4)) return;
+      d.moved = true;
+      dragging.current = true;
+      setOpened(null);
+      const j = placeAt(ev.clientX);
+      seekPlace(j);
+      previewAt(j);
+      return;
+    }
+    if (ev.pointerType === "touch" && !dragging.current) return;
+    if (opened !== null) return;
+    const tag = (ev.target as Element).closest("[data-pack]");
+    if (tag !== null) {
+      const pack = packs[Number((tag as HTMLElement).dataset.pack)];
+      if (pack !== undefined) { const j = steps.indexOf(pack.entries[0]!.index); previewAt(j, pack); return; }
+    }
+    previewAt(placeAt(ev.clientX));
+  };
+
+  useEffect(() => {
+    const end = (ev: PointerEvent) => {
+      const d = drag.current;
+      if (d !== null && d.id === ev.pointerId) {
+        if (d.moved && ev.type === "pointerup") after.current = d.tag;
+        drag.current = null;
+      }
+      dragging.current = false;
+      setPreview(null);
+    };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => { window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end); };
+  }, []);
+
+  // A picker closes on a press outside it and on Escape.
+  useEffect(() => {
+    if (opened === null && legend === null) return;
+    const away = (ev: PointerEvent) => { if (!(ev.target instanceof Node && rootRef.current?.contains(ev.target))) { setOpened(null); setLegend(null); } };
+    const key = (ev: KeyboardEvent) => { if (ev.key === "Escape") { setOpened(null); setLegend(null); } };
+    window.addEventListener("pointerdown", away);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener("pointerdown", away); window.removeEventListener("keydown", key); };
+  }, [opened, legend]);
+
+  const progress = steps.length <= 1 ? 0 : place / (steps.length - 1);
+  const pw = Math.min(330, width * 0.9);
+  // The legend offers what is drawn: with the replay narrowed to one paragraph, only the marks that are on the track.
+  const legendMarks = legend === null ? [] : points.filter((p) => p.mark.kind === legend).map((p) => p.mark);
+  const picked = opened === null ? null : packs[opened] ?? null;
+  const picker = (items: readonly RailMark[], label: string, key: string, close: () => void) => (
+    <div className={styles.picker} role="group" aria-label={label} data-picker={key}>
+      {items.length === 0 ? <span className={styles.pickerEmpty}>{r.legendEmpty}</span> : items.map((mark) => (
+        <button key={mark.index} type="button" className={styles.pickerItem} aria-current={mark.index === n && !held ? "step" : undefined}
+          onClick={() => { onSeek(mark.index); close(); }}>
+          <i aria-hidden="true" className={`${styles.dot} ${DOT[mark.kind]}`} />
+          <span>{markLabel(mark)}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <div ref={rootRef} className={styles.root}
+      onKeyDown={(ev) => {
+        // Escape in an open picker closes the picker only; it does not reach the window's own Escape.
+        if (ev.key === "Escape" && (opened !== null || legend !== null)) { ev.stopPropagation(); setOpened(null); setLegend(null); }
+      }}>
+      {steps.length > 0 && (
+        <div className={styles.box} style={{ "--progress": `${progress * 100}%` } as CSSProperties}>
+          <div className={styles.parts}>
+            {bands.map(({ span, from, left, right }) => {
+              if (span === null) return null;
+              return (
+                <button key={span.number} type="button" className={styles.part} aria-current={span.number === session ? "true" : undefined}
+                  style={{ left: `${left * 100}%`, width: `${(right - left) * 100}%` }} aria-label={r.jumpToSession(span.number)}
+                  title={r.sessionLabel(span.number)} onClick={() => seekPlace(from)}>
+                  {labelShort ? r.sessionShort(span.number) : r.sessionLabel(span.number)}
+                </button>
+              );
+            })}
+          </div>
+          <div ref={barRef} className={styles.rail} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+            onPointerLeave={() => { if (!dragging.current) setPreview(null); }}
+            onClickCapture={(ev) => {
+              if (after.current !== null && ev.detail > 0 && after.current.contains(ev.target as Node)) { ev.stopPropagation(); ev.preventDefault(); }
+              after.current = null;
+            }}>
+            <div className={styles.score} aria-hidden="true">
+              <svg viewBox={`0 0 ${width} ${TRACK_H}`} preserveAspectRatio="none">
+                <defs>
+                  <g id="rl-paper">{track.papers.map((p, i) => <rect key={i} x={p.a} y={0} width={p.length} height={TRACK_H} rx={4} />)}</g>
+                  <path id="rl-words" strokeLinecap="round" strokeWidth={2.55} d={track.d} />
+                  <clipPath id="rl-done"><rect x={0} y={-1} width={progress * width} height={TRACK_H + 3} /></clipPath>
+                </defs>
+                <use href="#rl-paper" fill="var(--rl-weak)" />
+                <use href="#rl-words" stroke="var(--rl-dim)" opacity={0.42} />
+                <g clipPath="url(#rl-done)">
+                  <use href="#rl-paper" fill="var(--rl-accent)" opacity={0.15} />
+                  <use href="#rl-words" stroke="var(--rl-accent)" opacity={0.93} />
+                </g>
+                {track.papers.map((p, i) => <rect key={i} x={p.a} y={0} width={p.length} height={TRACK_H} rx={4} fill="none" stroke="var(--rl-weak)" />)}
+              </svg>
+            </div>
+            <div className={styles.head} aria-hidden="true" />
+            <label htmlFor="rp-r" className="visually-hidden">{m.slider}</label>
+            <input type="range" id="rp-r" className={styles.seek} min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, total)}
+              list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => { seekPlace(e.currentTarget.valueAsNumber); }} />
+            {packs.length > 0 && (
+              <ul className={styles.marks} aria-label={m.marksLabel}>
+                {packs.map((pack, i) => {
+                  const many = pack.entries.length > 1;
+                  const first = pack.entries[0]!;
+                  const label = many ? r.pack(pack.entries.length, first.index, pack.entries[pack.entries.length - 1]!.index) : markLabel(first.mark);
+                  const here = pack.entries.some((e) => e.index === n) && !held;
+                  return (
+                    <li key={first.index} style={{ left: `${pack.x}px` }}>
+                      <button type="button" className={`${styles.tag} ${here ? styles.on : ""}`} data-pack={i} aria-label={label} title={label}
+                        aria-current={here ? "step" : undefined} aria-expanded={many ? opened === i : undefined} aria-haspopup={many ? "true" : undefined}
+                        onClick={() => { if (many) { setOpened(opened === i ? null : i); setLegend(null); setPreview(null); } else onSeek(first.index); }}>
+                        {many ? <span className={styles.pack}>{pack.entries.length}</span> : <i aria-hidden="true" className={`${styles.dot} ${DOT[first.mark.kind]}`} />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {spans.length > 0 && (
+              <datalist id="rp-marks" aria-label={m.markersLabel}>
+                {bands.map(({ span, from }) => span === null ? null : (
+                  <option key={span.number} value={from} label={m.markerLabel(span.number)} />
+                ))}
+              </datalist>
+            )}
+          </div>
+          {preview !== null && opened === null && (
+            <div className={styles.preview} aria-hidden="true" style={{ left: `${clamp(preview.x - pw / 2, 0, Math.max(0, width - pw))}px` }}>
+              <small>{preview.head}</small>
+              <div className={styles.tipline}>
+                {preview.list.length > 0 ? preview.list.map((line, i) => <span key={i} className={styles.tipRow}>{line}</span>)
+                  : preview.removed === "" && preview.inserted === "" ? r.previewStart
+                    : <>{preview.removed !== "" && <del>{preview.removed}</del>}{preview.removed !== "" && preview.inserted !== "" ? " " : ""}{preview.inserted !== "" && <mark>{preview.inserted}</mark>}</>}
+              </div>
+            </div>
+          )}
+          {picked !== null && picker(picked.entries.map((e) => e.mark), r.packPicker, "pack", () => setOpened(null))}
+          {legend !== null && picker(legendMarks, LEGEND_NAME[legend], "legend", () => setLegend(null))}
+        </div>
+      )}
+      <div className={styles.strip}>
+        <div className={styles.legend} role="group" aria-label={r.legendLabel}>
+          {KINDS.map((kind) => (
+            <button key={kind} type="button" className={styles.lgbtn} aria-expanded={legend === kind} aria-haspopup="true"
+              onClick={() => { setLegend(legend === kind ? null : kind); setOpened(null); setPreview(null); }}>
+              <i aria-hidden="true" className={`${styles.dot} ${DOT[kind]}`} />{LEGEND_NAME[kind]}
+            </button>
+          ))}
+        </div>
+        <p className={styles.note}>{r.note}</p>
+      </div>
+      <span className="visually-hidden">{m.position(session, percent)}</span>
+    </div>
+  );
+}

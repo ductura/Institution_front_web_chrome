@@ -25,7 +25,7 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
   // No network: every read of the page fails before the server answers.
   createApi: () => async () => { throw new TypeError("Failed to fetch"); },
 }));
-vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar }: { topBar?: unknown }) => createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")) }));
+vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, noticeAcknowledged }: { topBar?: unknown; noticeAcknowledged?: boolean }) => createElement("div", { "data-live": String(noticeAcknowledged) }, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")) }));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,6 +75,7 @@ describe("WorkEditorPage offline", { timeout: 30000 }, () => {
     const el = await open();
     expect(el.textContent).toContain("TEKSTNI-UREDNIK");
     expect(el.textContent).toContain("Izmišljeni rad");
+    expect(el.querySelector("[data-live]")?.getAttribute("data-live")).toBe("false");
     expect(el.querySelector("[role='alert']")).toBeNull();
   });
 

@@ -104,6 +104,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // ORIG-VRSTA-WEB (SRV #1368): the package's origin-segments body names no `unknownInput` (a pasted_unknown range
   // entered without a confirmed key); the extract's route takes it. Ranges without it still go by the package.
   "work.origin-segments.post",
+  // The published client predates opt-in moderation and returned review attempts.
+  // Validate moderated and previousReviewId with the 1.353.0 extract.
+  "peer-review.round.put", "student.peer-review.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */

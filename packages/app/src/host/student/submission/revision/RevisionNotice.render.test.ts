@@ -78,3 +78,17 @@ describe("RevisionNotice (PR-16)", () => {
     expect((await render(async () => ({ ok: false, status: 503, code: "unavailable" }))).textContent).toBe("");
   });
 });
+
+it.each(["/predaja/slanje", null])("a confirmed whole-work return uses formal resubmission (%s)", async (resubmitHref) => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root!.render(createElement(RevisionNotice, {
+    assignmentId: ASSIGNMENT, resubmitHref, call: () => page([REQUEST]),
+    readDue: async () => ({ kind: "ready" as const, returned: { round: 1, revisionDueAt: REQUEST.revisionDueAt, returnedAt: REQUEST.createdAt } }),
+  })));
+  expect(host.querySelector("button")).toBeNull();
+  expect(host.textContent).toContain(REQUEST.comment);
+  if (resubmitHref) expect(host.querySelector("a")?.getAttribute("href")).toBe(resubmitHref);
+  else expect(host.textContent).toContain("Predaj rad");
+});

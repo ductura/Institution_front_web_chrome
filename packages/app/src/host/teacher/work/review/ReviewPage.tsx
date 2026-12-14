@@ -14,6 +14,7 @@ import MobileReview from "../../mobile-review/MobileReview";
 import type { MatchCall } from "../../provenance/contract";
 import ProvenanceMap from "../../provenance/ProvenanceMap";
 import type { ProvenanceCall } from "../../provenance/read";
+import { replayLink } from "../../n09/entry";
 import { isSubmitted } from "../../n06/model";
 import type { RhythmCall } from "../../review/rhythm/read";
 import RhythmSection from "../../review/rhythm/RhythmSection";
@@ -123,7 +124,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     { id: "reprodukcija", label: t.tabReplay, content: <div className={stack.cards}>
       {view(t.tabReplay, <>
         <p className="note">{t.replayNote}</p>
-        <p><a href={`${workHref}/reprodukcija`}>{t.replayOpen}</a></p>
+        <p><a href={replayLink(`${workHref}/reprodukcija`, "review")}>{t.replayOpen}</a></p>
       </>)}
       <Places documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
     </div> },

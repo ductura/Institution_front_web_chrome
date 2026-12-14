@@ -16,6 +16,7 @@ describe("ProcessTimeline (Daniel 9. 12.)", () => {
     expect(html).toContain(text.timeline);
     expect(html).toContain('id="odabrana-sesija"');
     expect(html).toContain(text.sReplay);
+    expect(html).toContain("/w/reprodukcija?iz=summary&amp;sesija=2026-10-28T08%3A30%3A00.000Z");
     expect(html).not.toContain(text.timelineMore);
   });
 

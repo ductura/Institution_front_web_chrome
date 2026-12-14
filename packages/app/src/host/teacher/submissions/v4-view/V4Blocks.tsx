@@ -6,7 +6,7 @@ import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import "./katex/katex.css";
 
 import type {
-  CanonicalDocumentV4, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
+  CanonicalDocumentV3, CanonicalDocumentV4, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { renderTex } from "../../../editor/formula/render.ts";
@@ -27,7 +27,7 @@ type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 const ReferencesContext = createContext<References>(NO_REFERENCES);
 
 export default function V4Blocks({ document, marks = [] }: {
-  document: CanonicalDocumentV4;
+  document: CanonicalDocumentV3 | CanonicalDocumentV4;
   marks?: readonly TextRange[];
 }) {
   const byBlock = new Map<string, TextRange[]>();
@@ -41,7 +41,7 @@ export default function V4Blocks({ document, marks = [] }: {
   const references = referencesOf(document);
   return (
     <ReferencesContext.Provider value={references}>
-      <article data-v4="true">
+      <article data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
           : <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}
@@ -86,11 +86,17 @@ export function Formula({ tex, display }: { tex: string; display: boolean }) {
   );
 }
 
-function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
+export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
   const has = (m: string) => node.marks.some((x) => (typeof x === "string" ? x : x.type) === m);
   let out: ReactNode = node.text;
   if (has("sup")) out = <sup>{out}</sup>;
   if (has("sub")) out = <sub>{out}</sub>;
+  if (has("underline")) out = <u>{out}</u>;
+  for (const mark of node.marks) {
+    if (typeof mark === "string") continue;
+    if (mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
+    if (mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color }}>{out}</mark>;
+  }
   if (has("italic")) out = <em>{out}</em>;
   if (has("bold")) out = <strong>{out}</strong>;
   return marked ? <mark className={commentStyles.mark}>{out}</mark> : out;
@@ -106,7 +112,10 @@ function Inline({ node }: { node: InlineNodeV4 }) {
       const number = references.footnoteNumbers.get(node);
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }
-    case "crossReference": return <span data-atom={node.type}>{text.crossReference}</span>;
+    case "crossReference": {
+      const number = references.chapterNumbers.get(node.targetId);
+      return <span data-atom={node.type}>{number === undefined ? text.crossReference : text.chapter(number)}</span>;
+    }
   }
 }
 

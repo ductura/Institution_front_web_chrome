@@ -168,6 +168,7 @@ export const toolbarBehaviourHr = {
   barHole: "Za provjeru",
   barHoleTip: "Za provjeru: nastavite pisati, vratite se poslije",
   barFocus: "Fokus",
+  readingView: "Čitanje",
   barFocusTip: "Fokus (Ctrl+.)",
   sendTitle: "Prije slanja mentoru",
   sendHole: ["mjesto za provjeru", "mjesta za provjeru", "mjesta za provjeru"],

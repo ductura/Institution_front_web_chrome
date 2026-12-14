@@ -75,7 +75,7 @@ describe("NF-5 sections of Pregled rada", () => {
     const reads = { summary: () => ok(SUMMARY), details: () => ok({ activeEditingMinutes: 1, keyEvents: [] }) } as unknown as ReviewReads;
     const el = await mount(h(Places, { documentId: DOC, reads, replayHref: "/aplikacija/nastavnik/rad/x/reprodukcija" }));
     expect(el.querySelectorAll("tbody tr")).toHaveLength(1);
-    expect(el.querySelector("a[data-jump]")?.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/x/reprodukcija");
+    expect(el.querySelector("a[data-jump]")?.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/x/reprodukcija?iz=review&mjesto=2026-11-10T09%3A40%3A00.000Z");
     expect(el.querySelector("[aria-live]")).toBeNull();
     expect(el.textContent).toContain("Lijepljenje, 420 znakova");
     expect(el.textContent).toContain("razmak");

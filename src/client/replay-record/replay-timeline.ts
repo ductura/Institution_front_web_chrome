@@ -1,3 +1,4 @@
+import { replayMarks, type RestoreMark, type SuggestionMark } from "../replay-marks";
 import {
   EDIT_STEP_FORMAT_V1,
   EDIT_STEP_FORMAT_V3,
@@ -65,7 +66,14 @@ export interface ReplayStepReplayer<TDocument> {
 
 export type ReplayChangeKind = "insert" | "delete" | "replace" | "format" | "structure";
 
-export type ReplayChange = {
+/** Explanatory metadata only. The signed source, steps and hashes never change.
+ * Never pass a private quote or the suggestion identifier to either player. */
+export type ReplayAnnotation = {
+  restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
+  suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
+};
+
+export type ReplayChange = ReplayAnnotation & {
   /** 1 to N, in chain order. */
   index: number;
   sequence: number;
@@ -138,6 +146,8 @@ export type ReplayTimelineInput = {
    * conflict. A mark for no segment of the record gives no timeline.
    */
   resolutions?: Readonly<Record<string, ReplayResolution>>;
+  restores?: Readonly<Record<string, RestoreMark>>;
+  suggestions?: Readonly<Record<string, SuggestionMark>>;
   /** P-01 (faculty configuration). */
   sessionBreakAboveMinutes: number;
 };
@@ -191,14 +201,33 @@ export async function buildReplayTimeline<TDocument>(
   // KR-V4-RESOLUTION: each mark must name a segment of this verified record, and be exactly a keep_local mark.
   const marks = new Map<number, number>();
   const resolutions = Object.entries(input.resolutions ?? {});
-  if (resolutions.length > 0) {
+  const annotations = replayMarks(input, segments.length);
+  if (annotations === null) return { ok: false, reason: "invalid_segment" };
+  const restores = Object.entries(annotations.restores);
+  const suggestions = Object.entries(annotations.suggestions);
+  const atSegment = new Map<number, ReplayAnnotation>();
+  if (resolutions.length + restores.length + suggestions.length > 0) {
     const hashes = await Promise.all(input.segments.map((text) => sha256WebCrypto(text)));
+    const byHash = new Map(hashes.map((hash, i) => [hash, i]));
     for (const [hash, mark] of resolutions) {
-      const at = hashes.indexOf(hash);
+      const at = byHash.get(hash) ?? -1;
       if (at < 0 || mark.kind !== "keep_local" || !Number.isSafeInteger(mark.conflictBaseRevision) || mark.conflictBaseRevision < 0) {
         return { ok: false, reason: "invalid_segment" };
       }
       marks.set(at, mark.conflictBaseRevision);
+    }
+    for (const [hash, { revision, restoredFromRevision }] of restores) {
+      const at = byHash.get(hash);
+      // Mirror the server's restoreShaped: typing old text is not a restore.
+      if (at === undefined || segments[at]?.events.at(-1)?.source !== "unattributed") {
+        return { ok: false, reason: "invalid_segment" };
+      }
+      atSegment.set(at, { restore: { revision, restoredFromRevision } });
+    }
+    for (const [hash, { beforeRevision, authorRole }] of suggestions) {
+      const at = byHash.get(hash);
+      if (at === undefined || atSegment.has(at)) return { ok: false, reason: "invalid_segment" };
+      atSegment.set(at, { suggestion: { beforeRevision, authorRole } });
     }
   }
 
@@ -271,6 +300,10 @@ export async function buildReplayTimeline<TDocument>(
         markers.push({ kind: "resolution", beforeIndex: changes.length + 1, conflictBaseRevision });
       }
 
+      // Only the final transaction commits the annotated revision. Earlier
+      // edits in this segment keep their original, independent provenance.
+      const annotation = atSegment.get(segmentIndex);
+      if (annotation && !segment.events.at(-1)?.steps.length) return { ok: false, reason: "invalid_segment" };
       for (const event of segment.events) {
         // The format check above makes this the format of the segment.
         const parsed = parseEditSteps(replayer.transactionFormat, event.steps) as
@@ -294,6 +327,7 @@ export async function buildReplayTimeline<TDocument>(
             minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
             blockIds: [...applied.blockIds],
             segment: segmentIndex,
+            ...(event === segment.events.at(-1) ? annotation : undefined),
           });
         }
         const after = await sha256WebCrypto(canonicalizeJcs(replayer.toCanonical(current as TDocument)));

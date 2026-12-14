@@ -7,7 +7,7 @@
 
 import type { DocumentNodeV3, InlineNodeV3 } from "@/domain/document";
 import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
-import type { ReplayChangeKind } from "@/client/replay-record/replay-timeline";
+import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import { tiptapToCanonical, tiptapToCanonicalV3 } from "@/editor";
 import { pluralHr } from "@/lib/i18n/hr";
@@ -82,6 +82,17 @@ export const characters = (text: string): number => Array.from(text).length;
 
 export const sourceLabel = (source: EvidenceSourceV2): string => t.sources[source];
 
+/** The server names the action, not the person or any quoted text. */
+export function annotationLabel({ restore, suggestion }: ReplayAnnotation = {}): string | null {
+  if (restore) return fill("Vraćena verzija {from} kao verzija {to}", { from: restore.restoredFromRevision, to: restore.revision });
+  if (suggestion) return "Prihvaćen prijedlog nastavnika";
+  return null;
+}
+
+export function changeSourceLabel(change: ReplayAnnotation & { source: EvidenceSourceV2 }): string {
+  return annotationLabel(change) ?? sourceLabel(change.source);
+}
+
 function counted(n: number, forms: { one: string; few: string; many: string }): string {
   return fill(pluralHr(n, forms.one, forms.few, forms.many), { count: n });
 }
@@ -93,7 +104,13 @@ function counted(n: number, forms: { one: string; few: string; many: string }): 
 export type ChangePart = { ordinal: number | null; removed: string; inserted: string };
 
 /** The line read out for change `index`: "Promjena 12: umetnut 1 znak u odlomku 2." */
-export function describeChange(index: number, kind: ReplayChangeKind, parts: readonly ChangePart[]): string {
+export function describeChange(index: number, kind: ReplayChangeKind, parts: readonly ChangePart[], annotation?: ReplayAnnotation): string {
+  const label = annotationLabel(annotation);
+  const description = describeParts(index, kind, parts);
+  return label === null ? description : `${label}. ${description}`;
+}
+
+function describeParts(index: number, kind: ReplayChangeKind, parts: readonly ChangePart[]): string {
   if (parts.length === 0) return fill(t.changeBare, { n: index });
   const said = parts.map(({ ordinal, removed, inserted }) => {
     const out = characters(removed);
@@ -218,7 +235,7 @@ export function historyRows(history: readonly ParagraphHistoryEntry[], at: numbe
       label: fill(label, { n: entry.index }),
       text: versionText(entry.after),
       replacedBy: replacedInGap ? t.historyInGap : next === undefined ? t.historyNotYet : fill(t.historyBy, { n: next.index }),
-      source: sourceLabel(entry.source),
+      source: changeSourceLabel(entry),
     });
     const before = resumedText(entry);
     if (before !== undefined) {
@@ -306,7 +323,8 @@ export function runEditOf(history: readonly ParagraphHistoryEntry[], n: number, 
   let i = changes.findIndex((e) => e.index === n);
   if (i < 0) return null;
   const last = changes[i]!;
-  while (i > 0 && changes[i - 1]!.index === changes[i]!.index - 1 && changes[i - 1]!.source === last.source) i--;
+  while (i > 0 && changes[i - 1]!.index === changes[i]!.index - 1 && changes[i - 1]!.source === last.source
+    && !last.restore && !last.suggestion && !changes[i - 1]!.restore && !changes[i - 1]!.suggestion) i--;
   return editOf(changes[i]!.before, last.after, shown);
 }
 

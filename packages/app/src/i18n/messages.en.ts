@@ -206,6 +206,7 @@ export const noticeReadEn = {
 export const teacherWorkEn = {
   loading: "Checking access to the work…",
   unavailable: "Access to the work cannot be checked right now.",
+  awaitingPublication: "The work was returned for revision. You’ll see the last submission until the student shares an updated draft.",
   liveUnavailable: "The text of the work is not available right now. Ductura is trying to reconnect.",
 };
 

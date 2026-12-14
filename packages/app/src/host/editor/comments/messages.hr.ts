@@ -11,6 +11,7 @@ export const commentsHr = {
   emptyHere: "U ovom poglavlju nema komentara.",
   moreElsewhere: (n: number) => `Još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "komentar" : "komentara"} u drugim poglavljima`,
   unavailable: "Komentare trenutačno nije moguće učitati.",
+  stale: "Osvježavanje nije uspjelo. Prikazani su posljednji učitani komentari.",
   signedOut: "Prijava je istekla. Prijavite se ponovno.",
   refresh: "Osvježi komentare",
   kinds: { must: "mora se popraviti", sugg: "prijedlog", q: "pitanje", praise: "pohvala" },

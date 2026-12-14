@@ -11582,6 +11582,26 @@
               "description": "The revision of the work the thread is written on: required of a teacher, optional for the owning student. It must exist for the document and be one the caller may read (a teacher's: up to the newest standing submission, or the current revision before there is one; not only the newest); otherwise 422.",
               "type": "integer"
             },
+            "kind": {
+              "anyOf": [
+                {
+                  "const": "must",
+                  "type": "string"
+                },
+                {
+                  "const": "sugg",
+                  "type": "string"
+                },
+                {
+                  "const": "q",
+                  "type": "string"
+                },
+                {
+                  "const": "praise",
+                  "type": "string"
+                }
+              ]
+            },
             "suggestion": {
               "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){0,2000}(?![\\s\\S])",
               "description": "ED-D-PRIJEDLOG-SRV: only a teacher of the work, only on a thread with an anchor. The same call writes the thread and a suggestion of this text for the anchor's quote (collaboration.suggestions), bound to the live state the anchor was checked on; the student owner decides it with /api/v1/suggestions/accept or /reject. A student is 403; a text equal to the quote is 422; a submitted work, a live state that changed and the 500th suggestion of the work are 409. Nothing is written on any refusal.",
@@ -11671,6 +11691,26 @@
               "maximum": 9007199254740991,
               "description": "The revision of the work the thread is written on: required of a teacher, optional for the owning student. It must exist for the document and be one the caller may read (a teacher's: up to the newest standing submission, or the current revision before there is one; not only the newest); otherwise 422.",
               "type": "integer"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "const": "must",
+                  "type": "string"
+                },
+                {
+                  "const": "sugg",
+                  "type": "string"
+                },
+                {
+                  "const": "q",
+                  "type": "string"
+                },
+                {
+                  "const": "praise",
+                  "type": "string"
+                }
+              ]
             }
           }
         }
@@ -54858,6 +54898,9 @@
                           "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
                           "type": "string"
                         },
+                        "moderated": {
+                          "type": "boolean"
+                        },
                         "opensAt": {
                           "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
                           "type": "string"
@@ -54999,6 +55042,9 @@
         "rubrics"
       ],
       "properties": {
+        "moderated": {
+          "type": "boolean"
+        },
         "opensAt": {
           "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
           "type": "string"
@@ -55082,6 +55128,9 @@
                     "roundId": {
                       "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
                       "type": "string"
+                    },
+                    "moderated": {
+                      "type": "boolean"
                     },
                     "opensAt": {
                       "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
@@ -55240,6 +55289,32 @@
                           {
                             "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
                             "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "moderated": {
+                        "type": "boolean"
+                      },
+                      "moderation": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "const": "awaiting",
+                                "type": "string"
+                              },
+                              {
+                                "const": "returned",
+                                "type": "string"
+                              },
+                              {
+                                "const": "approved",
+                                "type": "string"
+                              }
+                            ]
                           },
                           {
                             "type": "null"
@@ -55573,6 +55648,111 @@
                       "dueAt": {
                         "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
                         "type": "string"
+                      },
+                      "moderated": {
+                        "type": "boolean"
+                      },
+                      "moderation": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "const": "awaiting",
+                                "type": "string"
+                              },
+                              {
+                                "const": "returned",
+                                "type": "string"
+                              },
+                              {
+                                "const": "approved",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "reviewId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "byRubric": {
+                        "anyOf": [
+                          {
+                            "minItems": 1,
+                            "maxItems": 6,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "key",
+                                "label",
+                                "text"
+                              ],
+                              "properties": {
+                                "key": {
+                                  "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+                                  "type": "string"
+                                },
+                                "text": {
+                                  "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "general": {
+                        "anyOf": [
+                          {
+                            "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,600}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "response": {
+                        "anyOf": [
+                          {
+                            "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -55654,6 +55834,111 @@
                       }
                     }
                   }
+                },
+                "moderated": {
+                  "type": "boolean"
+                },
+                "moderation": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "const": "awaiting",
+                          "type": "string"
+                        },
+                        {
+                          "const": "returned",
+                          "type": "string"
+                        },
+                        {
+                          "const": "approved",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reviewId": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "byRubric": {
+                  "anyOf": [
+                    {
+                      "minItems": 1,
+                      "maxItems": 6,
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "label",
+                          "text"
+                        ],
+                        "properties": {
+                          "key": {
+                            "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "label": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "text": {
+                            "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "general": {
+                  "anyOf": [
+                    {
+                      "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,600}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "response": {
+                  "anyOf": [
+                    {
+                      "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "document": {
                   "additionalProperties": false,
@@ -55769,6 +56054,10 @@
         },
         "general": {
           "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+          "type": "string"
+        },
+        "previousReviewId": {
+          "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
           "type": "string"
         }
       }
@@ -55920,6 +56209,20 @@
                             }
                           }
                         }
+                      },
+                      "moderated": {
+                        "type": "boolean"
+                      },
+                      "response": {
+                        "anyOf": [
+                          {
+                            "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       },
                       "general": {
                         "anyOf": [
@@ -109261,6 +109564,1408 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.studio.get": {
+    "path": "/api/v1/teacher/works/{documentId}/studio",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the caller’s private Studio state",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "revision",
+                "state",
+                "scope"
+              ],
+              "properties": {
+                "revision": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "state": {
+                  "minLength": 2,
+                  "maxLength": 262144,
+                  "type": "string"
+                },
+                "scope": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.studio.put": {
+    "path": "/api/v1/teacher/works/{documentId}/studio",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "revision",
+        "state",
+        "scope"
+      ],
+      "properties": {
+        "revision": {
+          "minimum": 0,
+          "maximum": 9007199254740990,
+          "type": "integer"
+        },
+        "state": {
+          "minLength": 2,
+          "maxLength": 262144,
+          "type": "string"
+        },
+        "scope": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the saved state and its new revision",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "revision",
+                "state",
+                "scope"
+              ],
+              "properties": {
+                "revision": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "state": {
+                  "minLength": 2,
+                  "maxLength": 262144,
+                  "type": "string"
+                },
+                "scope": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "peer-review.moderation.post": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/peer-review/reviews/{reviewId}/moderation",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId",
+        "reviewId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reviewId": {
+          "minLength": 1,
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "const": "approve",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "action",
+            "reason"
+          ],
+          "properties": {
+            "action": {
+              "const": "return",
+              "type": "string"
+            },
+            "reason": {
+              "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,600}(?![\\s\\S])",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "responses": {
+      "201": {
+        "description": "the decided attempt",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "reviewId"
+              ],
+              "properties": {
+                "reviewId": {
+                  "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict",
+        "closed"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "peer-review.review.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/peer-review/reviews/{reviewId}",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId",
+        "reviewId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reviewId": {
+          "minLength": 1,
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the attempt under review",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "reviewId",
+                "byRubric",
+                "general",
+                "submittedAt",
+                "moderation",
+                "reason",
+                "response"
+              ],
+              "properties": {
+                "reviewId": {
+                  "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "byRubric": {
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "label",
+                      "text"
+                    ],
+                    "properties": {
+                      "key": {
+                        "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "label": {
+                        "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "text": {
+                        "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "general": {
+                  "anyOf": [
+                    {
+                      "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "submittedAt": {
+                  "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                  "type": "string"
+                },
+                "moderation": {
+                  "anyOf": [
+                    {
+                      "const": "awaiting",
+                      "type": "string"
+                    },
+                    {
+                      "const": "returned",
+                      "type": "string"
+                    },
+                    {
+                      "const": "approved",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,600}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "response": {
+                  "anyOf": [
+                    {
+                      "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.peer-review-response.post": {
+    "path": "/api/v1/student/assignments/{assignmentId}/peer-review/reviews/{reviewId}/response",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId",
+        "reviewId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reviewId": {
+          "minLength": 1,
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "response"
+      ],
+      "properties": {
+        "response": {
+          "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,4000}(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the review with a response",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "reviewId"
+              ],
+              "properties": {
+                "reviewId": {
+                  "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.studio-exchange.get": {
+    "path": "/api/v1/works/{documentId}/studio-exchange/{lane}",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "lane"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "lane": {
+          "anyOf": [
+            {
+              "const": "audio",
+              "type": "string"
+            },
+            {
+              "const": "portfolio",
+              "type": "string"
+            },
+            {
+              "const": "private",
+              "type": "string"
+            },
+            {
+              "const": "mentors",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "entries visible in one lane of the work",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "candidates",
+                "items"
+              ],
+              "properties": {
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "minLength": 1,
+                        "maxLength": 1800,
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "items": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
+                          "nodeId",
+                          "quote",
+                          "note",
+                          "audio",
+                          "own"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "audio",
+                            "type": "string"
+                          },
+                          "nodeId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "quote": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "note": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "audio": {
+                            "minLength": 18,
+                            "maxLength": 413360,
+                            "type": "string"
+                          },
+                          "own": {
+                            "type": "boolean"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
+                          "period",
+                          "skill",
+                          "text",
+                          "feedback"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "portfolio",
+                            "type": "string"
+                          },
+                          "period": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "skill": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "text": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "feedback": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
+                          "period",
+                          "skill",
+                          "text"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "private",
+                            "type": "string"
+                          },
+                          "period": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "skill": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "text": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
+                          "nodeId",
+                          "quote",
+                          "topic",
+                          "lead",
+                          "second",
+                          "proposal",
+                          "objection",
+                          "final",
+                          "side",
+                          "otherName",
+                          "proposedBy"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "mentors",
+                            "type": "string"
+                          },
+                          "nodeId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "quote": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "topic": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "lead": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "history": {
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "proposal",
+                                "proposedBy",
+                                "objection"
+                              ],
+                              "properties": {
+                                "proposal": {
+                                  "minLength": 1,
+                                  "maxLength": 1800,
+                                  "type": "string"
+                                },
+                                "proposedBy": {
+                                  "anyOf": [
+                                    {
+                                      "const": "lead",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "second",
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "objection": {
+                                  "minLength": 1,
+                                  "maxLength": 1800,
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "second": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "proposal": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "objection": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "final": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "side": {
+                            "anyOf": [
+                              {
+                                "const": "lead",
+                                "type": "string"
+                              },
+                              {
+                                "const": "second",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "otherName": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "proposedBy": {
+                            "anyOf": [
+                              {
+                                "const": "",
+                                "type": "string"
+                              },
+                              {
+                                "const": "lead",
+                                "type": "string"
+                              },
+                              {
+                                "const": "second",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.studio-exchange.post": {
+    "path": "/api/v1/works/{documentId}/studio-exchange/{lane}",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "lane"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "lane": {
+          "anyOf": [
+            {
+              "const": "audio",
+              "type": "string"
+            },
+            {
+              "const": "portfolio",
+              "type": "string"
+            },
+            {
+              "const": "private",
+              "type": "string"
+            },
+            {
+              "const": "mentors",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "nodeId",
+            "quote",
+            "note",
+            "audio",
+            "op"
+          ],
+          "properties": {
+            "lane": {
+              "const": "audio",
+              "type": "string"
+            },
+            "nodeId": {
+              "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+              "type": "string"
+            },
+            "quote": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "note": {
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "audio": {
+              "minLength": 18,
+              "maxLength": 413360,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "period",
+            "skill",
+            "text",
+            "op"
+          ],
+          "properties": {
+            "lane": {
+              "const": "portfolio",
+              "type": "string"
+            },
+            "period": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "skill": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "period",
+            "skill",
+            "text",
+            "op"
+          ],
+          "properties": {
+            "lane": {
+              "const": "private",
+              "type": "string"
+            },
+            "period": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "skill": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "nodeId",
+            "quote",
+            "topic",
+            "lead",
+            "op",
+            "otherId"
+          ],
+          "properties": {
+            "lane": {
+              "const": "mentors",
+              "type": "string"
+            },
+            "nodeId": {
+              "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+              "type": "string"
+            },
+            "quote": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "topic": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "lead": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            },
+            "otherId": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "anyOf": [
+                {
+                  "const": "audio",
+                  "type": "string"
+                },
+                {
+                  "const": "portfolio",
+                  "type": "string"
+                }
+              ]
+            },
+            "op": {
+              "const": "revoke",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "private",
+              "type": "string"
+            },
+            "op": {
+              "anyOf": [
+                {
+                  "const": "share",
+                  "type": "string"
+                },
+                {
+                  "const": "revoke",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "portfolio",
+              "type": "string"
+            },
+            "op": {
+              "const": "withdraw",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "portfolio",
+              "type": "string"
+            },
+            "op": {
+              "const": "feedback",
+              "type": "string"
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "mentors",
+              "type": "string"
+            },
+            "op": {
+              "anyOf": [
+                {
+                  "const": "second",
+                  "type": "string"
+                },
+                {
+                  "const": "propose",
+                  "type": "string"
+                },
+                {
+                  "const": "return",
+                  "type": "string"
+                }
+              ]
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "mentors",
+              "type": "string"
+            },
+            "op": {
+              "const": "approve",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "responses": {
+      "200": {
+        "description": "the change was applied",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "saved"
+              ],
+              "properties": {
+                "saved": {
+                  "const": true,
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
       ],
       "503": [
         "unavailable"

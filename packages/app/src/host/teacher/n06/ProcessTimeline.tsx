@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { reducedMotion } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import { replayLink } from "../n09/entry";
 import type { OriginComposition } from "../provenance/origin";
 import { readTeacherComposition } from "../provenance/composition-read";
 import { percentHr, teacherShareRows } from "../provenance/origin-model";
@@ -40,8 +41,9 @@ function Count({ n }: { n: number }) {
   return <b ref={ref}>{n}</b>;
 }
 
-export default function ProcessTimeline({ documentId, summary, replayHref, summaryHref = null }: {
+export default function ProcessTimeline({ documentId, summary, replayHref, replayOrigin = "summary", summaryHref = null }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null;
+  replayOrigin?: "summary" | "teacherView";
   /** Daniel 9. 12.: on the live work page only the figures and the share, with a link to the whole summary there. */
   summaryHref?: string | null;
 }) {
@@ -62,6 +64,17 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
   // Memoised so the curve is drawn again only when the record changes, not when a session is chosen.
   const rows = useMemo(() => (SAMPLE_ON ? sessionRows(sampleSessions, samplePastes, sampleWords)
     : read === null ? [] : sessionRows(read.sessions.items, read.pastes.listed)), [read]);
+  // A return from replay reselects the same session even if newer sessions have arrived.
+  const restored = useRef<string | null>(null);
+  useEffect(() => {
+    if (compact || rows.length === 0 || restored.current === documentId) return;
+    restored.current = documentId;
+    const requested = new URLSearchParams(window.location.search).get("sesija");
+    const back = rows.find((row) => row.from === requested);
+    if (!back) return;
+    setChosen(back.index);
+    document.getElementById("odabrana-sesija")?.focus();
+  }, [compact, documentId, rows]);
   const sum = totals(rows);
   const curve = useMemo(() => curveOf(rows, text.curveMonths), [rows]);
   // The last session is open until the teacher chooses another, so the panel is never empty.
@@ -91,14 +104,14 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
           <div><dt>{text.statDays(sum.days)}</dt><dd><Count n={sum.days} /></dd></div>
           {sum.perMinute !== null && <div><dt>{text.statSpeed}</dt><dd><Count n={sum.perMinute} /></dd></div>}
         </dl>
-        {!compact && curve !== null && <div className={styles.plot}><WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref} /></div>}
+        {!compact && curve !== null && <div className={styles.plot}><WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref === null ? null : replayLink(replayHref, replayOrigin)} /></div>}
         <div className={styles.pair}>
           {!compact && open !== null && (
             <section className={styles.detail} aria-labelledby="odabrana-sesija">
               <header className={styles.detailHead}>
                 {/* Announced when the arrows or the curve choose another session. */}
                 <div aria-live="polite">
-                  <h3 id="odabrana-sesija">{text.sessionOf(open.index + 1, rows.length)}</h3>
+                  <h3 id="odabrana-sesija" tabIndex={-1}>{text.sessionOf(open.index + 1, rows.length)}</h3>
                   <p>{open.day}, {open.time}</p>
                 </div>
                 <button type="button" className={styles.arrow} onClick={() => step(-1)} disabled={open.index === 0} aria-label={text.prevSession}>‹</button>
@@ -126,7 +139,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, summa
                   {rhythm !== null && rhythm.bursts > 0 && <li>{text.sRhythm}: {text.rhythmLine(countHr(rhythm.bursts, "niz", "niza", "nizova"), rhythm.medianGapMs)}</li>}
                   {open.pastes.map((p) => <li key={p.at.from} className={styles.paste}><i aria-hidden="true" />{text.sPastes}: {at(p.at.from)}, {characters(p.characters)}</li>)}
                 </ul>
-                {replayHref !== null && <a className={`btn ${styles.replay}`} href={replayHref}>{text.sReplay}<span aria-hidden="true">→</span></a>}
+                {replayHref !== null && <a className={`btn ${styles.replay}`} href={replayLink(replayHref, replayOrigin, SAMPLE_ON ? undefined : { kind: "session", at: open.from })}>{text.sReplay}<span aria-hidden="true">→</span></a>}
               </div>
             </section>
           )}

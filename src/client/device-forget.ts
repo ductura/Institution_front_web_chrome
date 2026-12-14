@@ -67,6 +67,8 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura:editor-help",
   "ductura.home.v1",
   "ductura-traka",
+  // REP-5: the replay window's frame and text size (no work data).
+  "ductura.replay.display",
   // The last signed checkpoint of the public evidence log this browser accepted (no personal data).
   "ductura.evidence-log.kept.v1",
   // QA-ODJAVA: a tab mark set after the sign-out, read once by the public home (./signout-incomplete); no personal data.

@@ -1,13 +1,12 @@
 "use client";
 
-// NF-3 PR-16 (E-7b, G-24): on steps 2 to 4, the teacher's request for revision as one whole: the
-// deadline beside the title, the comment, and "Pošalji doradu", which calls
-// `collaboration.revision-send.post` (PRE-R03) and shows the confirmed or failed outcome. A work without a request, or a request that
-// cannot be read, shows nothing here: the steps themselves do not change.
+// Steps 2 to 4 distinguish an open return of the submission from a request
+// about a passage. Formal resubmission always keeps the confirmation dialog.
 import { Button, StepKv, StepPanel } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { createApi } from "../../../../../../../src/client/api";
+import { readRevisionDue } from "../../../../../../../src/client/revision-due";
 import { sendRevisionStatus } from "../../../../../../../src/client/revision-send";
 import { atOf } from "../steps/time";
 import { readRevisionRequest, type RevisionCall, type RevisionRead } from "./contract";
@@ -19,21 +18,36 @@ export type RevisionNoticeProps = {
   readonly assignmentId: string;
   /** On the declaration step the block also asks to look at the declaration again (PR-14, option c). */
   readonly onDeclaration?: boolean;
+  /** A returned submission needs the normal confirmation step. Null means already there. */
+  readonly resubmitHref?: string | null;
+  readonly readDue?: typeof readRevisionDue;
   readonly call?: () => RevisionCall;
   /** The send of the revision; the HTTP status it reads (200 only for a confirmed round), null when unknown. */
   readonly send?: (documentId: string) => Promise<number | null>;
 };
 
-export default function RevisionNotice({ assignmentId, onDeclaration = false, call = defaultCall, send = (documentId) => sendRevisionStatus(documentId, "") }: RevisionNoticeProps) {
+export default function RevisionNotice({ assignmentId, onDeclaration = false, resubmitHref, readDue = readRevisionDue, call = defaultCall, send = (documentId) => sendRevisionStatus(documentId, "") }: RevisionNoticeProps) {
   const [read, setRead] = useState<RevisionRead | null>(null);
+  const [wholeWork, setWholeWork] = useState(false);
   const [sending, setSending] = useState<"idle" | "sending" | number | null>("idle");
   useEffect(() => {
     let live = true;
-    void readRevisionRequest(call(), assignmentId).then((next) => { if (live) setRead(next); });
+    setRead(null);
+    setSending("idle");
+    void readRevisionRequest(call(), assignmentId).then(async (next) => {
+      if (!live) return;
+      // The notification alone cannot distinguish a return of the submission from
+      // an individual revision request. Only the latter uses revision-send.
+      const due = resubmitHref !== undefined && next.kind === "ready" && next.request
+        ? await readDue(next.request.documentId) : null;
+      if (!live) return;
+      setWholeWork(due?.kind === "ready" && !!due.returned);
+      setRead(due?.kind === "signedOut" ? { kind: "session-expired" } : next);
+    });
     return () => { live = false; };
     // `call` is stable per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignmentId]);
+  }, [assignmentId, resubmitHref, readDue]);
   if (read === null || read.kind !== "ready" || read.request === null) return null;
   const { comment, dueAt, documentId } = read.request;
   const outcome = sending === "idle" || sending === "sending" ? null : sending;
@@ -56,10 +70,14 @@ export default function RevisionNotice({ assignmentId, onDeclaration = false, ca
       <StepKv label={t.comment}>{comment}</StepKv>
       <StepKv label={t.due}>{due ?? t.dueMissing}</StepKv>
       {onDeclaration && <p className="note">{t.declaration}</p>}
-      <p>
-        <Button tone="secondary" onClick={sendNow} aria-disabled={sending === "sending" || sending === 200 ? true : undefined}>{t.send}</Button>
-      </p>
-      <p className="meta" role="status" aria-live="polite">{notice}</p>
+      {wholeWork ? (
+        <p>{resubmitHref ? <a href={resubmitHref}>{t.reviewSubmission}</a> : t.confirmSubmission}</p>
+      ) : <>
+        <p>
+          <Button tone="secondary" onClick={sendNow} aria-disabled={sending === "sending" || sending === 200 ? true : undefined}>{t.send}</Button>
+        </p>
+        <p className="meta" role="status" aria-live="polite">{notice}</p>
+      </>}
     </StepPanel>
   );
 }

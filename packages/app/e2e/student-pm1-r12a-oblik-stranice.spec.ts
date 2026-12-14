@@ -28,7 +28,18 @@ test.use({ viewport: { width: 1280, height: 900 } });
 test("PM1-R12A: Prikaz opens the read-only page format, which closes again and passes axe", async ({ page }) => {
   await server(page);
   const sent: string[] = [];
-  await page.goto(PATH);
+  // The empty sheet is seeded asynchronously. The first publication can still be blank.
+  // Wait for the template itself before checking that view controls cause no further writes.
+  const [initial] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      if (request.method() !== "PUT" || !new URL(response.url()).pathname.startsWith("/api/v1/live/")) return false;
+      const { nodes } = request.postDataJSON() as { nodes: { children?: unknown[] }[] };
+      return nodes.some(node => node.children?.length);
+    }),
+    page.goto(PATH),
+  ]);
+  expect(initial.status()).toBe(200);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });

@@ -7,8 +7,11 @@
 // session ends, here or in another tab, no thread or typed reply stays on screen (F-093). A
 // submitted work is read only. Without an editor (the submitted view) no place is claimed.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { StudentPortfolio } from "../../student/portfolio/PortfolioReflections";
+import { StudentAudio } from "../../studio-audio/StudentAudio";
+import { evidencePosition } from "../../defence";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, type TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
@@ -132,18 +135,19 @@ export function anchorAt(doc: PmNode, place: Place): TextAnchor | null {
 
 const liveOf = (ref: { readonly current: Editor | null }): Editor | null => (ref.current && !ref.current.isDestroyed ? ref.current : null);
 
-export function CommentsHost(props: { editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
-  return <SessionComments key={props.session?.tag ?? ""} {...props} />;
+export function CommentsHost(props: { replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
+  return <SessionComments key={JSON.stringify([props.documentId, props.session?.tag, props.session?.at])} {...props} />;
 }
 
-function SessionComments({ editor, documentId, session, submitted, signedOut = false }: {
+function SessionComments({ replayHref, editor, documentId, session, submitted, signedOut = false }: {
+  replayHref?: string;
   editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
 }) {
   const [ended, setEnded] = useState(false);
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const watch = watchSessionEnd(tag === null ? null : { tag, at }, () => setEnded(true));
     watchRef.current = watch;
     return () => { watch.close(); if (watchRef.current === watch) watchRef.current = null; };
@@ -151,7 +155,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   const stopped = ended || signedOut;
   const stoppedRef = useRef(stopped);
   stoppedRef.current = stopped;
-  const current = useCallback(() => !stoppedRef.current && !(watchRef.current?.ended() ?? false), []);
+  const current = useCallback(() => !stoppedRef.current && watchRef.current !== null && !watchRef.current.ended(), []);
 
   const editorRef = useRef(editor);
   editorRef.current = editor;
@@ -174,9 +178,28 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     const e = liveOf(editorRef);
     if (!e || submitted) return null;
     const { from, to, $from, $to } = e.state.selection;
-    return { from, to, quote: e.state.doc.textBetween(from, to, " "), at: Date.now(), sameParagraph: $from.sameParent($to) && $from.parent.isTextblock };
+    const selectionDoc = e.state.doc;
+    return { from, to, quote: selectionDoc.textBetween(from, to, " "), at: Date.now(), sameParagraph: $from.sameParent($to) && $from.parent.isTextblock,
+      evidencePosition: () => evidencePosition(selectionDoc, from, to) };
   }, [submitted]);
+  // Recheck both passages in the live editor before attaching or sending a quote.
+  const examplePosition = useCallback((selected: Place, source: Place) => {
+    const doc = liveOf(editorRef)?.state.doc;
+    const anchor = port.anchorOf(source);
+    if (!doc || submitted || !anchor || selected.from < 0 || selected.to > doc.content.size ||
+      doc.textBetween(selected.from, selected.to, " ") !== selected.quote) return null;
+    const range = anchorRange(doc, anchor);
+    if (!range || doc.resolve(range.from).sameParent(doc.resolve(selected.from))) return null;
+    return evidencePosition(doc, selected.from, selected.to);
+  }, [port, submitted]);
   const docSize = useCallback(() => liveOf(editorRef)?.state.doc.content.size ?? 0, []);
+  const paragraphOf = useCallback((place: Place): string | null => {
+    if (!doc || submitted || place.lost || place.from < 0 || place.from >= place.to || place.to > doc.content.size) return null;
+    const anchor = port.anchorOf(place);
+    const start = doc.resolve(place.from);
+    return anchor && start.sameParent(doc.resolve(place.to)) && start.parent.type.name === "paragraph"
+      && start.parent.attrs[NODE_ID_ATTRIBUTE] === anchor.nodeId ? anchor.nodeId : null;
+  }, [doc, port, submitted]);
   const onJump = useCallback((place: Place) => {
     const e = liveOf(editorRef);
     if (!e) return;
@@ -224,10 +247,14 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
+      <CommentsPanel replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
+      <div className={styles.actions}>
+        <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
+        <StudentPortfolio documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
+      </div>
       <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} />
     </>
   );

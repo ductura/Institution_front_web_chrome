@@ -53,7 +53,7 @@ export function fromLocalInput(value: string): string | null {
 // ---- the round ---------------------------------------------------------------------------------------------
 
 export type RubricDraft = { readonly key: string; readonly label: string };
-export type RoundDraft = { readonly opensAt: string; readonly dueAt: string; readonly reviewsPerStudent: string; readonly rubrics: readonly RubricDraft[] };
+export type RoundDraft = { readonly moderated?: boolean; readonly opensAt: string; readonly dueAt: string; readonly reviewsPerStudent: string; readonly rubrics: readonly RubricDraft[] };
 export type RoundError = "date" | "order" | "perStudent" | "rubricCount" | "rubricLabel" | "rubricDuplicate";
 export type Checked =
   | { readonly ok: true; readonly value: RoundBody }
@@ -69,6 +69,7 @@ export const EMPTY_DRAFT: RoundDraft = { opensAt: "", dueAt: "", reviewsPerStude
 
 export const draftOf = (round: Round | null): RoundDraft =>
   round === null ? EMPTY_DRAFT : {
+    ...(round.moderated ? { moderated: true } : {}),
     opensAt: toLocalInput(round.opensAt), dueAt: toLocalInput(round.dueAt), reviewsPerStudent: String(round.reviewsPerStudent),
     rubrics: round.rubrics.map((r) => ({ key: r.key, label: r.label })),
   };
@@ -99,13 +100,16 @@ export function checkRound(draft: RoundDraft, saved: Round | null = null): Check
   const rubrics = draft.rubrics.map((r) => ({ key: r.key, label: r.label.trim() }));
   if (rubrics.some((r) => !checkLabel(r.label))) return { ok: false, field: "rubrics", error: "rubricLabel" };
   if (new Set(rubrics.map((r) => r.label.toLowerCase())).size !== rubrics.length) return { ok: false, field: "rubrics", error: "rubricDuplicate" };
-  return { ok: true, value: { opensAt, dueAt, reviewsPerStudent: per, rubrics } };
+  // Once created, a round keeps its original visibility rules. Do not send a
+  // new preference when editing dates, assignments or criteria.
+  const mode = saved === null && draft.moderated ? { moderated: true } : {};
+  return { ok: true, value: { opensAt, dueAt, reviewsPerStudent: per, rubrics, ...mode } };
 }
 
 /** Is the form what the server holds: allocating uses the saved round, so it is offered only when nothing is unsaved. */
 export const isSaved = (draft: RoundDraft, round: Round | null): boolean => {
   const saved = draftOf(round);
-  return draft.opensAt === saved.opensAt && draft.dueAt === saved.dueAt && draft.reviewsPerStudent === saved.reviewsPerStudent
+  return !!draft.moderated === !!saved.moderated && draft.opensAt === saved.opensAt && draft.dueAt === saved.dueAt && draft.reviewsPerStudent === saved.reviewsPerStudent
     && draft.rubrics.length === saved.rubrics.length && draft.rubrics.every((r, i) => r.key === saved.rubrics[i]!.key && r.label === saved.rubrics[i]!.label);
 };
 
@@ -130,7 +134,8 @@ export function inNameOrder(allocations: readonly Allocation[]): readonly Alloca
 }
 
 /** May this allocation's review be withdrawn: it was sent (and so has an id) and is not withdrawn already. */
-export const mayWithdraw = (a: Allocation): a is Allocation & { reviewId: string } => a.state === "submitted" && a.reviewId !== null;
+export const mayWithdraw = (a: Allocation): a is Allocation & { reviewId: string } => a.state === "submitted" && a.reviewId !== null
+  && (!a.moderated || a.moderation === "approved");
 
 export type ReasonError = "empty" | "tooLong" | "badChars";
 export function checkReason(raw: string): { readonly reason: string; readonly error: null } | { readonly reason: null; readonly error: ReasonError } {

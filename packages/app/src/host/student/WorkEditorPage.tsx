@@ -27,6 +27,7 @@ import { withMentoredAssignments } from "../../../../../src/components/student/m
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
 import { PracticeBadge, SaveState } from "@ductura/ui";
+import { replayLink } from "../teacher/n09/entry";
 import { studentHostHr } from "./i18n/messages.hr";
 import { practiceOf } from "./courses/model";
 import { nextPath } from "../../bases";
@@ -232,9 +233,14 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
       if (read.kind === "ready" && frame.variant === "puno") {
+        // Only a fresh answer for this assignment can enable live publishing.
+        // A kept offline frame lets the student keep writing, never grants consent.
+        const noticeAcknowledged = kept === null && read.workState !== "submitted" && assignmentsAnswer.ok &&
+          assignmentsAnswer.body.courses.some((course) => course.assignments.some((row) =>
+            row.id.toLowerCase() === assignmentId && row.noticeFirst === false));
         return setShown({
           kind: "page",
-          node: <EditorPageWork assignmentId={assignmentId} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
+          node: <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
@@ -252,7 +258,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
-                  replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)}
+                  replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "mentor")}
                   onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
                 {/* Keep Drive actions in the always available work group, inside the viewport. */}
@@ -268,7 +274,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
-                <CommentsHost editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
+                <CommentsHost replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
               hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
@@ -313,7 +319,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-108: after a paste, "Zalijepljeno. Što je ovo?": a quote, a source note, the stash or the text as it is. */}
               <PasteWhatHost documentId={documentId} workId={assignmentId} />
               {/* ED-16 (NF2-P14): the one "Povijest i usporedba" dialog, asked by the header, Prikaz, Ctrl+K and the left panel. */}
-              <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)} />
+              <WorkHistoryHost documentId={documentId} replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "history")} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />
@@ -331,6 +337,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             </>} />,
         });
       }
+      // Only a new text work shares the writing view's cover. StartWork still owns the first POST.
+      const preview = read.kind === "ready" && frame.variant === "prazno" && kind === "text" && !spreadsheet
+        ? { kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }
+        : undefined;
       const submission = frame.variant === "predano"
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
         : null;
@@ -345,7 +355,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             course={read.kind === "ready" ? read.course : null}
             title={title}
             topBar={topBar}
-            heading={frame.variant === "predano"}
+            heading={frame.variant === "predano" || preview !== undefined}
+            studentPreview={preview}
             banner={<>{practiceNote}{frame.variant === "predano"
               ? <SubmittedBanner assignmentId={assignmentId} base={base} lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />
               : frame.variant === "greska" ? null : <OfflineBanner />}</>}
