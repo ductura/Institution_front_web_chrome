@@ -16,6 +16,8 @@ for (const width of [1440, 390]) {
     }
     await modal.locator('[data-act="part"]').click();
     await expect(page.locator("#modalHeading")).toHaveText("Struktura rada");
+    await expect(modal.locator("header .ib")).toHaveCSS("border-radius", "8px");
+    await expect(modal.locator(".structRow input").first()).not.toHaveCSS("margin-left", "0px");
     await modal.locator('[data-act="chapter"]').click();
     await expect(page.locator("#modalHeading")).toHaveText("Dodaj poglavlje");
     const add = modal.locator('[data-act="addChapter"]');
@@ -72,4 +74,25 @@ test.describe("Mobilna tipkovnica", () => {
     await expect(editor).toContainText("72941386");
     await expect(page.locator("#modal")).not.toBeVisible();
   });
+});
+
+test("ogledni rad · papir zadržava vlastitu boju teksta uz svijetlo sučelje", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/aplikacija/ogledni-rad");
+  const text = page.locator("#writing p").first();
+  await expect(text).toBeVisible({ timeout: 20_000 });
+  const modal = page.locator("#modal");
+  for (const paper of ["dark", "light"]) {
+    await page.keyboard.press("Control+k");
+    await modal.locator('[data-act="settings"]').click();
+    await modal.locator("#themeUI").selectOption("light");
+    await modal.locator("#paperUI").selectOption(paper);
+    await modal.locator('[data-act="storeSettings"]').click();
+    await expect(text).toHaveCSS("color", paper === "dark" ? "rgb(243, 239, 230)" : "rgb(40, 40, 36)");
+    await page.keyboard.press("Control+k");
+    await expect(modal.locator("#toolQuery")).toHaveCSS("background-color", "rgb(244, 243, 239)");
+    await modal.locator('[data-act="structure"]').click();
+    await expect(modal.locator(".structRow input").first()).toHaveCSS("accent-color", "rgb(128, 91, 32)");
+    await modal.locator('header [data-act="close"]').click();
+  }
 });
