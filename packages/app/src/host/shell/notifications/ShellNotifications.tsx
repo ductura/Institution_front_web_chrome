@@ -36,6 +36,20 @@ export function removeLegacyKeys(open: () => Pick<Storage, "length" | "key" | "r
   }
 }
 
+// A rollback can restore a notification without a fresh inbox response.
+// Defer any dependent read until visible, and drop it if the entry changes.
+function whenVisible(read: () => void) {
+  if (!stagingHost() || !document.hidden) { read(); return; }
+  const stop = () => document.removeEventListener("visibilitychange", resume);
+  function resume() {
+    if (document.hidden) return;
+    stop();
+    read();
+  }
+  document.addEventListener("visibilitychange", resume);
+  return stop;
+}
+
 /** How many of the newest recorded submissions are checked against the history of their assignment. */
 const HISTORY_LIMIT = 5;
 
@@ -116,12 +130,14 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   const wantsDeadlines = state.items.some((item) => item.kind === "deadline_reminder");
   useEffect(() => {
     if (!wantsDeadlines || asked.current || transport !== undefined) return;
-    asked.current = true;
-    void readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]).then((read) => {
-      if (read.kind !== "ready" || !alive.current) return;
-      setDeadlines(new Map(read.courses.flatMap((course) => course.assignments.map((a) => [
-        a.id.toLowerCase(), { title: a.title, dueAt: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" ? a.extendedDueAt : a.dueAt },
-      ] as const))));
+    return whenVisible(() => {
+      asked.current = true;
+      void readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]).then((read) => {
+        if (read.kind !== "ready" || !alive.current) return;
+        setDeadlines(new Map(read.courses.flatMap((course) => course.assignments.map((a) => [
+          a.id.toLowerCase(), { title: a.title, dueAt: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" ? a.extendedDueAt : a.dueAt },
+        ] as const))));
+      });
     });
   }, [wantsDeadlines, transport]);
 
@@ -133,13 +149,15 @@ export default function ShellNotifications({ base, transport, owner, historyCall
     if (recordedKey === "" || (transport !== undefined && historyCall === undefined)) return;
     let live = true;
     const call = historyCall ?? (() => createApi() as unknown as HistoryCall);
-    void Promise.all(recordedKey.split(",").map(async (id) => {
-      const read = await readStudentHistory(call(), id);
-      return read.kind === "ready" && lastIsWithdrawal(read.history.events) ? id : null;
-    })).then((ids) => {
-      if (live && alive.current) setWithdrawn(new Set(ids.filter((id): id is string => id !== null)));
+    const cancel = whenVisible(() => {
+      void Promise.all(recordedKey.split(",").map(async (id) => {
+        const read = await readStudentHistory(call(), id);
+        return read.kind === "ready" && lastIsWithdrawal(read.history.events) ? id : null;
+      })).then((ids) => {
+        if (live && alive.current) setWithdrawn(new Set(ids.filter((id): id is string => id !== null)));
+      });
     });
-    return () => { live = false; };
+    return () => { live = false; cancel?.(); };
   }, [recordedKey, transport, historyCall]);
 
   const onOpenEntry = useCallback((entry: NotificationEntry) => {

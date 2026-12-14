@@ -59,8 +59,10 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       return () => document.removeEventListener("visibilitychange", resume);
     }
     const reading = ++generation.current;
+    const started = performance.now();
     currentRead.current = "reading";
-    const controller = stagingHost() ? new AbortController() : undefined;
+    const staging = stagingHost();
+    const controller = staging ? new AbortController() : undefined;
     void readLink(call(controller?.signal), assignmentId).then((result) => {
       if (reading !== generation.current) return;
       const crossedExpiry = currentRead.current === "crossedExpiry";
@@ -81,8 +83,15 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
       if (result.kind === "ok") {
         const link = result.value.link;
-        setShown((old) => old && link?.state === "pending" && link.linkId === old.linkId &&
-          link.codeExpiresAt === old.until ? old : null);
+        const received = performance.now();
+        setShown((old) => {
+          if (!old || link?.state !== "pending" || link.linkId !== old.linkId || link.codeExpiresAt !== old.until) return null;
+          // A slow POST may have delayed issuance. Only a check started
+          // after the conservative cutoff may confirm another interval.
+          if (!staging || started < old.hideAt) return old;
+          const hideAt = Math.min(started + WATCH_MS, old.deadline);
+          return received < hideAt ? { ...old, hideAt } : old;
+        });
       }
     });
     return () => { generation.current++; controller?.abort(); };
@@ -211,8 +220,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       // Both timestamps use the server clock. A fast client clock must not
       // stop watching while the issued code can still pair in Word.
       const lifetime = Date.parse(outcome.link.codeExpiresAt) - Date.parse(outcome.link.createdAt);
-      setShown({ hideAt: requested + lifetime, deadline: performance.now() + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
+      const received = performance.now();
+      const hideAt = requested + lifetime;
+      setShown({ hideAt, deadline: received + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
       if (stagingHost()) {
+        setExpired(received >= hideAt ? hideAt : null);
         setLinked(false);
         setFinalDue(false);
         expiryRetries.current = 0;

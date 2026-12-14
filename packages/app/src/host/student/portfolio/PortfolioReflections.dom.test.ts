@@ -366,6 +366,27 @@ describe("portfolio exchange", () => {
       expect(host.textContent).toContain("Privatni osvrt je spremljen.");
     });
 
+    it("releases a stalled wake check, ignores its late answer and allows a new explicit save", async () => {
+      const save = await idleStudent();
+      let finish!: () => void;
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
+        finish = () => resolve({ kind: "ok", data: { items: [example], candidates: [] } });
+      }));
+      await act(async () => { save.click(); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(12_001); });
+      expect(host.textContent).toContain("Osvrt nije poslan.");
+      expect(host.querySelector("textarea")?.readOnly).toBe(false);
+      expect(host.querySelector("textarea")?.value).toBe("Moj novi osvrt.");
+      const cancel = [...host.querySelectorAll("button")].find(b => b.textContent === "Odustani");
+      expect(cancel?.disabled).toBe(false);
+      await click("Osvježi");
+      await act(async () => { finish(); });
+      expect(host.textContent).not.toContain(example.text);
+      expect(write).not.toHaveBeenCalled();
+      await click("Spremi osvrt");
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+
     it("never saves on wake alone or after a failed private read", async () => {
       await idleStudent();
       await act(async () => { document.dispatchEvent(new Event("pointermove")); });
@@ -394,6 +415,25 @@ describe("portfolio exchange", () => {
       expect(save.disabled).toBe(false);
       await click("Spremi osvrt");
       expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    it("preserves focus before the first edit of existing feedback but drops it on withdrawal", async () => {
+      rows = [{ ...example, feedback: "Postojeći komentar." }];
+      await act(async () => root.render(h(TeacherPortfolio, { ...props, title: "Rad", onClose: vi.fn() })));
+      await click("Uredi komentar");
+      const field = host.querySelector("textarea")!;
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe("Postojeći komentar.");
+      expect(host.textContent).not.toContain(example.text);
+      expect(host.textContent).not.toContain("Spremi komentar");
+      await fill("Postojeći komentar. D");
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe("Postojeći komentar. D");
+      rows = [];
+      await tick();
+      expect(host.querySelector("textarea")).toBeNull();
+      expect(write).not.toHaveBeenCalled();
     });
 
     it("keeps the first keystroke during a slow resume but requires the latest feedback revision", async () => {

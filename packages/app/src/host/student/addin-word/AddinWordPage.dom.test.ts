@@ -180,6 +180,39 @@ describe("Poveži dokument iz Worda", () => {
       expect(stateText()).toContain("programa Word");
     });
 
+    it.each(["pending", "expired"])("respects a fresh %s check after slow server issuance", async (state) => {
+      let issueCode!: (answer: Answer) => void;
+      const post = new Promise<Answer>(resolve => { issueCode = resolve; });
+      let answer: Answer | Promise<Answer> = ok(EMPTY);
+      const { call, calls } = apiOf({
+        "student.addin-link.post": () => post,
+        "student.addin-link.get": () => answer,
+      });
+      const lifetime = Date.parse(LINK.codeExpiresAt) - Date.parse(LINK.createdAt);
+      vi.setSystemTime(Date.parse(LINK.createdAt) + 120_000);
+      await render(call);
+      await click(t.newCode);
+      await advance(2 * WATCH_MS);
+      answer = ok({ ...EMPTY, link: PENDING });
+      await act(async () => { issueCode(ok({ code: "ABCDEFGH", link: PENDING }, 201)); });
+      await advance(lifetime - 3 * WATCH_MS);
+      expect(code()).not.toBeNull();
+      let confirm!: (answer: Answer) => void;
+      answer = new Promise<Answer>(resolve => { confirm = resolve; });
+      await advance(WATCH_MS);
+      expect(code()).toBeNull();
+      await act(async () => { confirm(ok({ ...EMPTY, link: { ...PENDING, state } })); });
+      expect(Boolean(code())).toBe(state === "pending");
+      answer = ok({ ...EMPTY, link: PENDING });
+      await advance(WATCH_MS);
+      expect(Boolean(code())).toBe(state === "pending");
+      await advance(WATCH_MS);
+      expect(code()).toBeNull();
+      const count = calls.length;
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+    });
+
     it("defers the initial read of a hidden staging page until it is visible", async () => {
       const { calls, call } = apiOf({ "student.addin-link.get": () => ok(EMPTY) });
       await visibility(true);

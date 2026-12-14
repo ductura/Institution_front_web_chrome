@@ -28,6 +28,7 @@ const workOf = ({ text }: Reflection) => {
   return title.length <= 180 && !/[\r\n]/.test(title) ? title : "";
 };
 const workNames = (cards: readonly Reflection[]) => new Set(cards.map(workOf));
+const CREATE_READ_TIMEOUT_MS = 12_000;
 const unavailable = "Osvrte trenutačno nije moguće učitati.";
 const failure = {
   signedOut: "Sesija je završila.", denied: "Pristup portfelju više nije dostupan.",
@@ -43,17 +44,20 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   const focused = useRef<HTMLTextAreaElement | null>(null);
   const [held, setHeld] = useState<string | null>(null);
   const [canCreate, setCanCreate] = useState(false);
-  const queuedCreate = useRef<((snapshot: Cards) => void) | null>(null);
+  const queuedCreate = useRef<{ submit: (snapshot: Cards) => void; timer: number } | null>(null);
+  const takeCreate = useCallback(() => {
+    const pending = queuedCreate.current;
+    queuedCreate.current = null;
+    if (pending) window.clearTimeout(pending.timer);
+    return pending?.submit;
+  }, []);
   const [busy, setBusy] = useState(false);
   const setCards = useCallback((value: Cards | null, visibleIdle = false) => {
     if (!visibleIdle) setCanCreate(value !== null);
-    if (!value && queuedCreate.current) {
-      queuedCreate.current = null;
-      setBusy(false);
-    }
+    if (!value && takeCreate()) setBusy(false);
     setHeld(null);
     replaceCards(value);
-  }, []);
+  }, [takeCreate]);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -84,16 +88,14 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       const snapshot = { shared: shared.filter(latest), personal: personal.filter(latest) };
       setCards(snapshot);
       setError("");
-      const create = queuedCreate.current;
-      queuedCreate.current = null;
-      create?.(snapshot);
+      takeCreate()?.(snapshot);
     } else {
       setCards(null);
       const kinds = [feed.kind, own?.kind];
       setError(kinds.includes("signedOut") ? failure.signedOut : kinds.includes("denied") ? failure.denied : unavailable);
       if (kinds.includes("signedOut")) onSessionEnd?.();
     }
-  }, [documentId, current, onSessionEnd, open, student, setCards]);
+  }, [documentId, current, onSessionEnd, open, student, setCards, takeCreate]);
 
   useEffect(() => {
     if (!open) { setCards(null); setPaused(false); setError(""); setNotice(""); return; }
@@ -104,7 +106,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       // A shared card can be withdrawn during a visible idle pause too.
       invalidate(student && !document.hidden && current());
       // Keep just the focused local input mounted until the new read settles.
-      // No server text, card metadata or write controls survive a pause.
+      // Hide the student record and write controls, including when editing existing feedback.
       const field = focused.current;
       if (!student && !document.hidden && current() && field && field === document.activeElement) {
         setHeld(field.dataset.localDraft ?? null);
@@ -115,14 +117,11 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     return () => {
       version.current++;
       reading.current = false;
-      if (queuedCreate.current) {
-        queuedCreate.current = null;
-        setBusy(false);
-      }
+      if (takeCreate()) setBusy(false);
       stop();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [open, refresh, setCards, current, student]);
+  }, [open, refresh, setCards, current, student, takeCreate]);
 
   async function send(command: Command, message: string, done: () => void, snapshot = cards) {
     if (!open || lock.current || queuedCreate.current || document.hidden || !current()) return;
@@ -130,7 +129,16 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       // Pointer-down may already have started the wake read. Only an explicit
       // save of a new reflection can join it, never a change to an old card.
       if (!student || !canCreate || command.op !== "create") return;
-      queuedCreate.current = fresh => { void send(command, message, done, fresh); };
+      // Bound the preflight only. Once the write starts, never suggest retrying it on a timer.
+      const timer = window.setTimeout(() => {
+        if (queuedCreate.current?.timer !== timer) return;
+        version.current++;
+        reading.current = false;
+        setCards(null);
+        setNotice("Provjera traje predugo. Osvrt nije poslan. Osvježi popis i pokušaj ponovno.");
+      }, CREATE_READ_TIMEOUT_MS);
+      queuedCreate.current = { timer, submit: fresh => { void send(command, message, done, fresh); } };
+      setNotice("");
       setBusy(true);
       void refresh();
       return;
@@ -340,7 +348,7 @@ function MentorCard({ id, card, data, drafts, title }: {
       <TextArea autoFocus label="Komentar mentora" maxLength={1800} busy={data.busy}
         onFocus={event => { data.focused.current = event.currentTarget; }}
         onBlur={() => { data.focused.current = null; }}
-        data-local-draft={!draft.text || drafts.has(id) ? id : undefined}
+        data-local-draft={id}
         placeholder="Koji sljedeći korak predlažeš?" value={draft.text}
         onChange={event => setDraft({ ...draft, text: event.target.value })} />
       {stale && <p role="alert">Osvrt je promijenjen. Prije nastavka usporedi nacrt s novim komentarom.</p>}

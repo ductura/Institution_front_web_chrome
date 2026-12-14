@@ -420,6 +420,40 @@ describe("a recorded submission that was withdrawn", () => {
     }
   });
 
+  it("defers history reads for a failed archive rollback until the staging tab returns", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const historyCall = vi.fn(historyOf([sub]));
+    const transport: InboxTransport = {
+      ...server(503).transport,
+      list: async () => ({ ok: true, body: { notifications: [recorded], nextBefore: null } }),
+      archive: async () => { await delay.held; return { ok: false, status: 503 }; },
+    };
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, historyCall: historyCall as never })));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+      act(() => button("Obavijesti, nepročitanih: 1").click());
+      act(() => button("Arhiviraj").click());
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(2);
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
   it("does not say the submission is recorded once the latest event is a withdrawal", async () => {
     await mountWith([sub, wd]);
     expect(document.body.textContent).toContain("Predaja je povučena");
