@@ -320,13 +320,18 @@ export function editOf(before: string | null, after: string | null, shown: strin
  * keeps every key as a change, and one key alone would mark a single letter.
  */
 export function runEditOf(history: readonly ParagraphHistoryEntry[], n: number, shown: string): ParagraphEdit | null {
-  const changes = history.flatMap((e) => (e.entry === "change" ? [e] : []));
-  let i = changes.findIndex((e) => e.index === n);
-  if (i < 0) return null;
-  const last = changes[i]!;
-  while (i > 0 && changes[i - 1]!.index === changes[i]!.index - 1 && changes[i - 1]!.source === last.source
-    && !last.restore && !last.suggestion && !changes[i - 1]!.restore && !changes[i - 1]!.suggestion) i--;
-  return editOf(changes[i]!.before, last.after, shown);
+  let i = history.findIndex((e) => e.entry === "change" && e.index === n);
+  const last = history[i];
+  if (last?.entry !== "change") return null;
+  let first = last;
+  // Consecutive indices can straddle a gap. Never highlight unobserved edits as part of this run.
+  while (i > 0 && !last.restore && !last.suggestion) {
+    const previous = history[--i]!;
+    if (previous.entry !== "change" || previous.index !== first.index - 1
+      || previous.source !== last.source || previous.restore || previous.suggestion) break;
+    first = previous;
+  }
+  return editOf(first.before, last.after, shown);
 }
 
 /** Where each paragraph touched by change `n` was changed, for the word by word marking. */
