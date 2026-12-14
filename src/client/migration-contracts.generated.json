@@ -16999,6 +16999,119 @@
               "properties": {
                 "revoked": {
                   "type": "boolean"
+                },
+                "pendingTransfer": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "mentorships",
+                    "committees",
+                    "courses"
+                  ],
+                  "properties": {
+                    "mentorships": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "mentorshipId",
+                          "workType",
+                          "startedAt"
+                        ],
+                        "properties": {
+                          "mentorshipId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "workType": {
+                            "anyOf": [
+                              {
+                                "const": "bachelor_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "master_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "specialist_thesis",
+                                "type": "string"
+                              },
+                              {
+                                "const": "doctoral_thesis",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "startedAt": {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "committees": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "documentId",
+                          "role"
+                        ],
+                        "properties": {
+                          "documentId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "const": "chair",
+                                "type": "string"
+                              },
+                              {
+                                "const": "member",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "courses": {
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "courseId",
+                          "name",
+                          "academicYear",
+                          "holder"
+                        ],
+                        "properties": {
+                          "courseId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "name": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "academicYear": {
+                            "pattern": "^[0-9]{4}/[0-9]{4}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "holder": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -19607,6 +19720,11 @@
                           "maxLength": 256,
                           "type": "string"
                         }
+                      },
+                      "group": {
+                        "maxLength": 32,
+                        "pattern": "^[a-z][a-z0-9_]*$",
+                        "type": "string"
                       }
                     }
                   }
@@ -30013,7 +30131,7 @@
     },
     "responses": {
       "200": {
-        "description": "the changes of the round since the last review, between two submitted revisions. fromRevision is the last submission at or before reviewedRevision and toRevision is the last submission of the work. currentRevision reports how far the live text is. blocks and moves describe only the submitted range. If a submission is missing or the range is empty, changed is false and both lists are empty. The server always sends fromRevision and toRevision. moves names blocks that kept their id. moved means the same text at another position. changed means the same id with different text. changed is true if there is a move entry or a block is added or removed, including when moved blocks have identical text. from and to give the block index and nearest preceding heading (null before the first heading) in the two submitted revisions.",
+        "description": "the changes of the round since the last review, between two submitted revisions. fromRevision is the last submission at or before reviewedRevision and toRevision is the last submission of the work. currentRevision reports how far the live text is. blocks and moves describe only the submitted range. If a submission is missing or the range is empty, changed is false and both lists are empty. The server always sends fromRevision and toRevision. moves names blocks that kept their id. moved means the same text at another position. changed means the same id with different text. changed is true if there is a move entry or a block is added or removed, including when moved blocks have identical text. from and to give the block index and nearest preceding heading (null before the first heading) in the two submitted revisions. reviewedAt is when the caller last marked the work reviewed (the reviewedAt of work.review.post), null exactly when reviewedRevision is null; the server always sends it.",
         "content": {
           "application/json": {
             "schema": {
@@ -30032,6 +30150,17 @@
                       "minimum": 1,
                       "maximum": 9007199254740991,
                       "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reviewedAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
+                      "type": "string"
                     },
                     {
                       "type": "null"
@@ -46554,6 +46683,44 @@
                 "createdAt": {
                   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z(?![\\s\\S])",
                   "type": "string"
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "const": "agreement",
+                          "type": "string"
+                        },
+                        {
+                          "const": "student_task",
+                          "type": "string"
+                        },
+                        {
+                          "const": "teacher_task",
+                          "type": "string"
+                        },
+                        {
+                          "const": "open_question",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "dueOn": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -46681,6 +46848,44 @@
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z(?![\\s\\S])",
                         "type": "string"
+                      },
+                      "kind": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "const": "agreement",
+                                "type": "string"
+                              },
+                              {
+                                "const": "student_task",
+                                "type": "string"
+                              },
+                              {
+                                "const": "teacher_task",
+                                "type": "string"
+                              },
+                              {
+                                "const": "open_question",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "dueOn": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     }
                   }
@@ -46734,6 +46939,44 @@
         "text": {
           "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,500}(?![\\s\\S])",
           "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "const": "agreement",
+                  "type": "string"
+                },
+                {
+                  "const": "student_task",
+                  "type": "string"
+                },
+                {
+                  "const": "teacher_task",
+                  "type": "string"
+                },
+                {
+                  "const": "open_question",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dueOn": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -46796,6 +47039,44 @@
                 "createdAt": {
                   "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z(?![\\s\\S])",
                   "type": "string"
+                },
+                "kind": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "const": "agreement",
+                          "type": "string"
+                        },
+                        {
+                          "const": "student_task",
+                          "type": "string"
+                        },
+                        {
+                          "const": "teacher_task",
+                          "type": "string"
+                        },
+                        {
+                          "const": "open_question",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "dueOn": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -50373,12 +50654,24 @@
               "type": "string"
             }
           ]
+        },
+        "documentMode": {
+          "anyOf": [
+            {
+              "const": "separate_parts",
+              "type": "string"
+            },
+            {
+              "const": "shared_document",
+              "type": "string"
+            }
+          ]
         }
       }
     },
     "responses": {
       "200": {
-        "description": "the setting now in force",
+        "description": "the setting now in force, with its document mode (separate_parts or shared_document). Without documentMode in the body the mode in force stays. The mode can change only until a student first acknowledges the notice of the assignment; a change after that is 409 conflict.",
         "headers": {
           "cache-control": {
             "schema": {
@@ -50419,6 +50712,18 @@
                     },
                     {
                       "const": "teacher_assigned",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "documentMode": {
+                  "anyOf": [
+                    {
+                      "const": "separate_parts",
+                      "type": "string"
+                    },
+                    {
+                      "const": "shared_document",
                       "type": "string"
                     }
                   ]
@@ -50485,7 +50790,7 @@
     },
     "responses": {
       "200": {
-        "description": "the setting in force",
+        "description": "the setting in force, with its document mode; an assignment that never had one reads separate_parts",
         "headers": {
           "cache-control": {
             "schema": {
@@ -50529,6 +50834,18 @@
                       "type": "string"
                     }
                   ]
+                },
+                "documentMode": {
+                  "anyOf": [
+                    {
+                      "const": "separate_parts",
+                      "type": "string"
+                    },
+                    {
+                      "const": "shared_document",
+                      "type": "string"
+                    }
+                  ]
                 }
               }
             }
@@ -50566,7 +50883,7 @@
     },
     "responses": {
       "200": {
-        "description": "the student's team state",
+        "description": "the student's team state; none and member carry the document mode of the assignment and, with shared_document, the notice shared_document_members_see_changes (the team works in one shared document and its members see each other's changes)",
         "headers": {
           "cache-control": {
             "schema": {
@@ -50638,6 +50955,22 @@
                           }
                         }
                       }
+                    },
+                    "documentMode": {
+                      "anyOf": [
+                        {
+                          "const": "separate_parts",
+                          "type": "string"
+                        },
+                        {
+                          "const": "shared_document",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "documentNotice": {
+                      "const": "shared_document_members_see_changes",
+                      "type": "string"
                     }
                   }
                 },
@@ -50689,6 +51022,22 @@
                           }
                         }
                       }
+                    },
+                    "documentMode": {
+                      "anyOf": [
+                        {
+                          "const": "separate_parts",
+                          "type": "string"
+                        },
+                        {
+                          "const": "shared_document",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "documentNotice": {
+                      "const": "shared_document_members_see_changes",
+                      "type": "string"
                     }
                   }
                 }
@@ -50848,6 +51197,22 @@
                           }
                         }
                       }
+                    },
+                    "documentMode": {
+                      "anyOf": [
+                        {
+                          "const": "separate_parts",
+                          "type": "string"
+                        },
+                        {
+                          "const": "shared_document",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "documentNotice": {
+                      "const": "shared_document_members_see_changes",
+                      "type": "string"
                     }
                   }
                 },
@@ -50899,6 +51264,22 @@
                           }
                         }
                       }
+                    },
+                    "documentMode": {
+                      "anyOf": [
+                        {
+                          "const": "separate_parts",
+                          "type": "string"
+                        },
+                        {
+                          "const": "shared_document",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "documentNotice": {
+                      "const": "shared_document_members_see_changes",
+                      "type": "string"
                     }
                   }
                 }
@@ -73283,7 +73664,7 @@
     },
     "responses": {
       "200": {
-        "description": "Text, tables and code blocks from the two submitted revisions only. Tables carry rows and layout attributes, and code blocks preserve line breaks. Moves name stable block IDs and positions in the submitted revisions. When there is no submitted range, changed is false and both lists are empty. If a submitted block cannot be projected, the whole comparison is unavailable.",
+        "description": "Text, tables and code blocks from the two submitted revisions only. Tables carry rows and layout attributes, and code blocks preserve line breaks. Each block may name its node as blockId, the id a comment anchor names as nodeId: a removed block by its id in fromRevision, an added or unchanged block by its id in toRevision. Moves name stable block IDs and positions in the submitted revisions. When there is no submitted range, changed is false and both lists are empty. If a submitted block cannot be projected, the whole comparison is unavailable. reviewedAt is when the caller last marked the work reviewed (the reviewedAt of work.review.post), null exactly when reviewedRevision is null; the server always sends it.",
         "content": {
           "application/json": {
             "schema": {
@@ -73305,6 +73686,17 @@
                       "minimum": 1,
                       "maximum": 9007199254740991,
                       "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reviewedAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
+                      "type": "string"
                     },
                     {
                       "type": "null"
@@ -73393,6 +73785,10 @@
                                     "type": "string"
                                   }
                                 ]
+                              },
+                              "blockId": {
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                                "type": "string"
                               }
                             }
                           },
@@ -73433,6 +73829,10 @@
                                     "type": "string"
                                   }
                                 ]
+                              },
+                              "blockId": {
+                                "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                                "type": "string"
                               }
                             }
                           }
@@ -73561,6 +73961,10 @@
                                 "type": "string"
                               }
                             ]
+                          },
+                          "blockId": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                            "type": "string"
                           }
                         }
                       },
@@ -73601,6 +74005,10 @@
                                 "type": "string"
                               }
                             ]
+                          },
+                          "blockId": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                            "type": "string"
                           }
                         }
                       }
@@ -79618,6 +80026,28 @@
                                 "type": "integer"
                               }
                             }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "paragraphId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "threadId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
                           },
                           {
                             "type": "null"
@@ -89525,6 +89955,135 @@
                     }
                   }
                 },
+                "servers": {
+                  "minItems": 1,
+                  "maxItems": 1024,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "ordinal",
+                      "uptimeSeconds",
+                      "residentBytes",
+                      "cpuBusyPercent",
+                      "load1",
+                      "memoryUsedBytes",
+                      "diskTotalBytes",
+                      "diskUsedBytes",
+                      "networkReceivedBytesPerSecond",
+                      "networkSentBytesPerSecond"
+                    ],
+                    "properties": {
+                      "ordinal": {
+                        "minimum": 1,
+                        "maximum": 1024,
+                        "type": "integer"
+                      },
+                      "uptimeSeconds": {
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "residentBytes": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "cpuBusyPercent": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 100,
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "load1": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 1000000,
+                            "type": "number"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "memoryUsedBytes": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "diskTotalBytes": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "diskUsedBytes": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "networkReceivedBytesPerSecond": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "networkSentBytesPerSecond": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
                 "host": {
                   "additionalProperties": false,
                   "type": "object",
@@ -89663,6 +90222,54 @@
                       ]
                     },
                     "uptimeSeconds": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "diskTotalBytes": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "diskUsedBytes": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "networkReceivedBytesPerSecond": {
+                      "anyOf": [
+                        {
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "networkSentBytesPerSecond": {
                       "anyOf": [
                         {
                           "minimum": 0,
@@ -89892,6 +90499,42 @@
                         ]
                       },
                       "residentBytes": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "diskUsedBytes": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "networkReceivedBytesPerSecond": {
+                        "anyOf": [
+                          {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "networkSentBytesPerSecond": {
                         "anyOf": [
                           {
                             "minimum": 0,

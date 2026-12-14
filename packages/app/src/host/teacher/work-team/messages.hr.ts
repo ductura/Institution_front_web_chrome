@@ -3,6 +3,7 @@
 export const teacherTeamText = {
   title: "Timovi na zadatku",
   lead: "Uključite rad u timu za ovaj zadatak, odredite veličinu i način oblikovanja, a zatim vidite timove i studente bez tima. Svaki član piše vlastiti dio rada.",
+  sharedLead: "Zadatak se piše u zajedničkom radu tima. Ovdje određujete veličinu i način oblikovanja timova te vidite članove i studente bez tima.",
   back: "Natrag na kolegije",
   loading: "Učitavanje timova…",
   unavailable: "Timovi trenutačno nisu dostupni. Pokušajte ponovno.",
