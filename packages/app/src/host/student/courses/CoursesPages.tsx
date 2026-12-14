@@ -22,6 +22,8 @@ import { PinButton } from "../../shell/pins/PinButton";
 import { courseSlot } from "../home/desk";
 import { protoDateTime } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
+import { useAppearance } from "../../settings/display/Appearance";
+import { FocusList } from "../../shared/Grouped";
 import { CourseSearch } from "./CourseSearch";
 import { CourseSummary, nextDeadline } from "./CourseCard";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "./enrollments";
@@ -29,7 +31,7 @@ import { AddCourseSlot, MissingButton, MoreMenu, UnrecognisedNotice } from "./En
 import { numberHr } from "./courseRead";
 import { coursePageText, coursesText as t } from "./messages.hr";
 import { bySemester, groupSummary } from "./semesters";
-import { daysUntil, deadlineTagOf, effectiveDue, isNearDays, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
+import { rowKind, daysUntil, deadlineTagOf, effectiveDue, isNearDays, extensionText, groupLabels, nearTag, practiceOf, ROW_ACTION, submittedLine, workMeta, yearLabel, type ExtensionNote, type RowKind, type Submitted } from "./model";
 import { readCourses, readExtensions, serverHistory, type Assignment, type Course, type CoursesCall, type CoursesRead } from "./read";
 import own from "./courses.module.css";
 
@@ -184,6 +186,14 @@ function MyCourseCard({ c, states, now, heading }: { c: Course; states: Paramete
         slot={courseSlot(c.name)}
         leaf={next === null ? null : leafOf(next.dueAt, days !== null && isNearDays(days) ? "near" : undefined)}
         title={c.name}
+        detailsLabel={`Zadaci · ${c.name}`}
+        detailsId={`zadaci-${c.id}`}
+        details={c.assignments.length ? (
+          <TaskCardList label={c.name}>
+            {c.assignments.map(a => <TaskItem key={a.id} a={a} course={null}
+              kind={rowKind(a.noticeFirst, states?.get(a.id) ?? null)} now={now} />)}
+          </TaskCardList>
+        ) : undefined}
         heading={{ level: heading, id }}
         meta={<>
           {c.academicYear ? <span>{yearHr(c.academicYear)}</span> : null}
@@ -207,18 +217,22 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const [read, retry] = useCoursesRead(true);
   const now = new Date();
   const shown = read !== null && read.kind === "ready";
-  const groups = shown ? bySemester(read.courses) : null;
+  const focus = useAppearance().look === "Focus";
+  const [target, setTarget] = useState({ id: "", version: 0 });
+  const groups = shown && !focus ? bySemester(read.courses) : null;
   return (
     <Frame title={home.courses} lede={home.coursesLede} align="start">
       <State read={read} retry={retry} here="/student/moji-kolegiji" base={base} />
-      {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} /> : null}
+      {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} onFocusCourse={focus ? id => setTarget(old => ({ id, version: old.version + 1 })) : undefined} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (
         <PageState kind="empty" text={t.coursesEmpty} action={<EnrollLink base={base} />} />
 
       ) : null}
       {shown && groups === null && read.courses.length > 0 ? (
-        <TaskCardList label={home.courses}>{read.courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />)}</TaskCardList>
+        <FocusList items={read.courses} initialIndex={Math.max(0, read.courses.findIndex(c => c.id === target.id))} key={target.version}>
+          {courses => <TaskCardList label={home.courses}>{courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />)}</TaskCardList>}
+        </FocusList>
       ) : null}
       {shown && groups !== null ? groups.map((g) => {
         const id = `semestar-${g.semester ?? "ostali"}`;

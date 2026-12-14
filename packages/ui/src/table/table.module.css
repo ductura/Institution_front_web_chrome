@@ -70,3 +70,52 @@
     font-size: var(--fs-sm); font-weight: 600; color: var(--ink-3);
   }
 }
+
+/* The host uses the same separator and type scale as its task list. */
+.wrap { container-type: inline-size; }
+.disclose { border: 0; background: none; text-align: start; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0; overflow-wrap: anywhere; }
+.disclose span[aria-hidden] { color: var(--ink-3); padding-inline: 4px; }
+.disclose[data-mobile] { display: none; }
+:global(html[data-look]) .wrap[data-list-table] .scroll { border: 0; border-radius: 0; }
+:global(html[data-look]) .wrap[data-list-table] .table { border-collapse: separate; border-spacing: 0; font-size: var(--fs-md); }
+:global(html[data-look]) .wrap[data-list-table] .table tbody tr > * {
+  background: none; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.wrap[data-list-table] time { white-space: normal; }
+@container (min-width: 641px) {
+  .wrap[data-list-table] .scroll { max-height: 68dvh; }
+  .wrap[data-list-table] .table thead th { position: sticky; top: 0; background: var(--chrome); z-index: 1; padding-block: 10px; white-space: normal; }
+  .wrap[data-list-table] .table tbody td { padding-block: 15px; }
+  .wrap[data-list-table] .table tbody tr:hover { background: var(--hover); }
+}
+@container (max-width: 640px) {
+  .wrap[data-list-table] .table, .wrap[data-list-table] :is(thead,tbody,.caption,.detail,.detail td) { display: block; min-width: 0; }
+  .wrap[data-list-table] thead tr { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wrap[data-list-table] thead th:not([data-sortable]) { clip-path: inset(50%); position: absolute; width: 1px; height: 1px; overflow: hidden; }
+  .wrap[data-list-table] .table thead th { padding: 0; background: transparent; }
+  .wrap[data-list-table] .sort { min-height: 42px; margin: 0; white-space: normal; }
+  .wrap[data-list-table] .wide { display: none; }
+  .wrap[data-list-table] .disclose { display: block; width: 100%; }
+  .wrap[data-list-table] tbody tr[data-fold] {
+    display: grid; align-items: center; grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
+    padding: 10px 0; margin: 0; gap: 6px; border: 0; border-bottom: 1px solid var(--rule-2);
+    background: transparent; box-shadow: none; border-radius: 0;
+  }
+  :global(html[data-look]) .wrap[data-list-table] .table tbody tr[data-fold] > * { display: block; padding: 0; border: 0; min-width: 0; }
+  :global(html[data-look]) .wrap[data-list-table] .table tbody tr[data-fold="closed"] > td:not([data-summary]) { display: none; }
+  .wrap[data-list-table] tr[data-fold] td { grid-column: 1/-1; }
+  .wrap[data-list-table] tr[data-fold] td[data-summary] { grid-column: 2; grid-row: 1; text-align: end; color: var(--ink-2); }
+  .wrap[data-list-table] td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-sm); color: var(--ink-3); }
+  .wrap[data-list-table] td[data-summary]::before { display: none; }
+}
+
+.mobileSort { display: none; }
+@container (max-width: 640px) {
+  .wrap[data-list-table] .table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .wrap[data-list-table] .table thead button { display: none; }
+  .mobileSort { display: flex; align-items: center; gap: 8px; }
+  .mobileSort :is(button,select) { font: inherit; color: var(--ink); background: transparent; padding: 0 8px;
+    min-height: 44px; min-width: 0; max-width: 100%; border: 1px solid var(--rule-2); border-radius: 9px; }
+  .mobileSort option { background: Canvas; color: CanvasText; }
+}

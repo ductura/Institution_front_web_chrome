@@ -40,6 +40,19 @@ const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("b
 const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
 
 describe("Moj tjedan", () => {
+  it("keeps the selected deadline when switching from month to week and crosses the year boundary", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    await click(host.querySelector('button[aria-label*="23. prosinca"]'));
+    expect(host.querySelector("ol")?.textContent).toContain("Druga zadaća");
+    await click(button(host, "Sljedeći mjesec"));
+    expect(host.querySelector('button[aria-label*="1. siječnja 2027."]')).not.toBeNull();
+    await click(button(host, "Prethodni mjesec"));
+    await click(host.querySelector('button[aria-label*="23. prosinca"]'));
+    await click(button(host, "Tjedan"));
+    expect(day(host, "Srijeda").textContent).toContain("Druga zadaća");
+  });
+
   it("shows seven days with the deadline on its own day and today marked in words", async () => {
     const host = await mount();
     expect(host.textContent).toContain("Tjedan 14. do 20. prosinca 2026.");

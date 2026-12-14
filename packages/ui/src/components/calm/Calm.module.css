@@ -180,3 +180,5 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 :global(html[data-look="Minimal"]) .row { border-color: transparent; box-shadow: none; }
 :global(html[data-look="Glass"]) .row { background-color: var(--mist); }
 :global(html[data-look="Focus"]) .row { padding-block: 22px; }
+
+:global(html[data-look] [data-page="true"]) .row .title { font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); }

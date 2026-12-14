@@ -17,6 +17,8 @@ import { homeText as t } from "./messages.hr";
 import { loadSteps, PLAN_KEY_PREFIX, saveSteps, setDone, type Step } from "./plan";
 import { TasksSkeleton } from "./TasksDesk";
 import { addDays, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { SegmentedControl } from "@ductura/ui";
+import monthStyle from "./month.module.css";
 import styles from "./WeekPage.module.css";
 
 const w = t.week;
@@ -119,6 +121,8 @@ function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: 
 export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
   const todayDay = zagrebDayOf(now) ?? "1970-01-01";
   const [start, setStart] = useState(() => weekStart(todayDay));
+  const [monthly, setMonthly] = useState(false);
+  const [selected, select] = useState(todayDay);
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
   const { plans, toggle } = usePlans(rows);
@@ -126,6 +130,17 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
   const title = w.weekOf.replace("{title}", weekTitle(start));
   return (
     <section className={styles.desk} aria-label={w.heading}>
+      <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
+        options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
+        onChange={(mode) => {
+          if (mode === "month") select(weekStart(selected) === start ? selected : start);
+          else setStart(weekStart(selected));
+          setMonthly(mode === "month");
+        }} />
+      {monthly ? (
+        <Month rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
+          now={now} base={base} toggle={toggle} />
+      ) : <>
       <div className={styles.bar}>
         <h2 className={styles.weekTitle} aria-live="polite">{title}</h2>
         <div className={styles.nav} role="group" aria-label={w.nav}>
@@ -137,7 +152,52 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
       <ol className={styles.days} aria-label={w.daysLabel}>
         {items.map((entry) => <DayCard key={entry.day} items={entry} today={entry.day === todayDay} now={now} base={base} toggle={toggle} />)}
       </ol>
+      </>}
     </section>
+  );
+}
+
+function Month({ rows, plans, selected, select, today, now, base, toggle }: {
+  rows: readonly TaskRow[]; plans: ReadonlyMap<string, readonly Step[]>; selected: string;
+  select: (day: string) => void; today: string; now: number; base: Base;
+  toggle: (taskId: string, stepId: string, done: boolean) => void;
+}) {
+  const first = selected.slice(0, 7) + "-01";
+  const next = addDays(first, 31).slice(0, 7) + "-01";
+  const days = Array.from({ length: Number(addDays(next, -1).slice(-2)) }, (_, i) => addDays(first, i));
+  const entries = itemsByDay(days, rows, plans);
+  const offset = weekDays(weekStart(first)).indexOf(first);
+  const label = new Intl.DateTimeFormat("hr", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(first));
+  return (
+    <>
+      <div className={styles.bar}>
+        <h2 className={styles.weekTitle} aria-live="polite">{label}</h2>
+        <div className={styles.nav}>
+          <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => select(addDays(first, -1).slice(0, 7) + "-01")}>←</button>
+          <button type="button" className={styles.navBtn} onClick={() => select(today)}>Danas</button>
+          <button type="button" className={styles.navBtn} aria-label="Sljedeći mjesec" onClick={() => select(next)}>→</button>
+        </div>
+      </div>
+      <div className={monthStyle.month} data-appearance-card="">
+        {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map(d => <span key={d}>{d}</span>)}
+        {days.slice(0, offset).map(d => <span key={"pad" + d} />)}
+        {entries.map(({ day, deadlines, steps }) => {
+          const summary = deadlines[0]?.row.title ?? steps[0]?.step.text;
+          return (
+            <button key={day} type="button" aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
+              aria-label={`${weekdayName(day)}, ${longDay(day)}. Rokovi: ${deadlines.length}. Koraci: ${steps.length}.`}
+              onClick={() => select(day)}>
+              {Number(day.slice(-2))}
+              {summary && <small>{summary}</small>}
+            </button>
+          );
+        })}
+      </div>
+      <ol className={styles.days} aria-live="polite">
+        {entries.filter(item => item.day === selected).map(item =>
+          <DayCard key={selected} items={item} today={selected === today} now={now} base={base} toggle={toggle} />)}
+      </ol>
+    </>
   );
 }
 

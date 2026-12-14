@@ -124,7 +124,7 @@ export function AssignmentOverviewPage() {
   const { base } = useHost();
   return (
     <>
-      <N17Overview port={port} />
+      <N17Overview port={port} initialView="table" />
       <p><a href={appHref(base, BANK_PATH)} data-testid="poveznica-banka">{bankPageMessages.linkFromHome}</a></p>
     </>
   );

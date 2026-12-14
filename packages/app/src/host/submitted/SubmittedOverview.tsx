@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import type { ProcessSummaryV1 } from "@/client/process-summary";
 import { workFrameMessages as t } from "../teacher/n06/messages.hr";
+import { Icon } from "../teacher/n06/StudioIcons";
 import { sessionRows, totals } from "../teacher/n06/timeline-model";
 import { duration } from "../teacher/n10/model";
 import { replayLink } from "../teacher/n09/entry";
@@ -60,12 +61,11 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
     <section className={s.overview} aria-label="Pregled predanog rada" data-role-view={role}>
       {heading}
       <div className={s.row}>
-        <div><strong>Predana verzija V{revision}</strong>
+        <div><strong className={s.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
           <time className={s.time} dateTime={submittedAt}>{formatDateTimeHr(submittedAt)}</time>
         </div>
         <a className={s.play} href={replayLink(replayHref, origin)}>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2L14 8L3 14Z" stroke="currentColor" fill="none" strokeLinejoin="round" /></svg>
-          {t.linkReplay}
+          <Icon name="play" />{t.linkReplay}
         </a>
       </div>
       {sum && current && <>
@@ -93,15 +93,24 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
             {points.length > 6 && <input className={s.range} type="range" min={0} max={rows.length - 1}
               aria-label="Odaberi sesiju na grafikonu" value={current.index} onChange={event => choose(rows[Number(event.target.value)]!.from)} />}
           </div>
-          <figcaption>Zbroj minuta pisanja po sesijama</figcaption>
+          <figcaption>
+            <span>{rows[0]!.day}</span>
+            <span>Zbroj minuta pisanja po sesijama</span>
+            <span>{rows.at(-1)!.day}</span>
+          </figcaption>
         </figure>}
-        <div className={s.row}>
-          <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" value={current.from} onChange={event => choose(event.target.value)}>
-            {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day}</option>)}
-          </select>
-          <a href={replayLink(replayHref, origin, { kind: "session", at: current.from })}>Pokreni sesiju</a>
+        <div className={s.session}>
+          <div>
+            <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" aria-describedby={gradient + "-time"}
+              value={current.from} onChange={event => choose(event.target.value)}>
+              {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day}</option>)}
+            </select>
+            <span id={gradient + "-time"} className={s.time} aria-live="polite">{current.time} · {duration(current.minutes)}</span>
+          </div>
+          <a href={replayLink(replayHref, origin, { kind: "session", at: current.from })}>
+            <Icon name="play" />Pokreni sesiju
+          </a>
         </div>
-        <span className={s.time} aria-live="polite">{current.time} · {duration(current.minutes)}</span>
       </>}
       <nav className={s.tools} aria-label="Alati predanog rada">{children}</nav>
     </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppearance } from "../../settings/display/Appearance";
 import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
@@ -8,7 +9,6 @@ import { coverageMessages as t } from "./messages.hr";
 import { readFacultyRequests, sendFacultyRequest, type FacultyRequest, type ListOutcome, type SendOutcome } from "./requests";
 import { COVERAGES, asCoverageFilter, filterRows, summarize, type CoverageFilter, type UnitRow } from "./model";
 
-const pageSize = 20;
 const normalize = (value: string) => value.toLocaleLowerCase("hr").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
@@ -51,21 +51,21 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
     }
   }, [open]);
   const [query, setQuery] = useState("");
+  const pageSize = useAppearance().look === "Focus" ? 1 : 20;
   const [page, setPage] = useState(0);
   const term = normalize(query.trim());
   const matches = filterRows(rows, filter).filter((row) => normalize(row.name + " " + row.university).includes(term));
   const pages = Math.ceil(matches.length / pageSize);
   const index = Math.min(page, Math.max(0, pages - 1));
-  const shown = matches.slice(index * pageSize, (index + 1) * pageSize);
   const go = (next: number) => { setOpen(null); setPage(next); };
-  const opened = rows.find((r) => r.unitId === open) ?? null;
+  const opened = matches.find((r) => r.unitId === open) ?? null;
   const summary = summarize(rows);
 
   const columns: DataTableColumn<UnitRow>[] = [
-    { id: "unit", header: t.colUnit, cell: (r) => r.name, rowHeader: true },
-    { id: "university", header: t.colUniversity, cell: (r) => r.university },
-    { id: "status", header: t.colStatus, cell: (r) => t.status[r.status] },
-    { id: "studies", header: t.colStudies, cell: (r) => fill(t.studiesCount, { covered: r.coveredStudies, total: r.studies.length }) },
+    { id: "unit", sortValue: (r) => r.name, header: t.colUnit, cell: (r) => r.name, rowHeader: true },
+    { id: "university", sortValue: (r) => r.university, header: t.colUniversity, cell: (r) => r.university },
+    { id: "status", sortValue: (r) => t.status[r.status], header: t.colStatus, cell: (r) => t.status[r.status] },
+    { id: "studies", sortValue: (r) => r.coveredStudies, header: t.colStudies, cell: (r) => fill(t.studiesCount, { covered: r.coveredStudies, total: r.studies.length }) },
     {
       id: "action", header: t.colAction,
       cell: (r) => r.status === "none"
@@ -82,7 +82,7 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
   ];
 
   return (
-    <PageFrame title={title} lede={t.lead}>
+    <PageFrame align="start" title={title} lede={t.lead}>
       <Card level={2} title={t.summaryCaption}>
         <p>{fill(t.summary, { covered: summary.covered, total: summary.total, verified: summary.verifiedStudies })}</p>
         <TextField name="institution" label={t.search} value={query} onChange={(e) => { setQuery(e.target.value); go(0); }} />
@@ -99,8 +99,8 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
             <Button tone="secondary" disabled={index + 1 === pages} onClick={() => go(index + 1)}>{t.next}</Button>
           </nav>
         )}
-        <DataTable caption={t.tableCaption} columns={columns} rows={shown} rowKey={(r) => r.unitId} empty={t.empty} />
-        {shown.some((r) => r.status === "none") && <p role="note">{t.requestHint}</p>}
+        <DataTable caption={t.tableCaption} columns={columns} summaryColumn="status" rows={matches} range={{ start: index * pageSize, end: (index + 1) * pageSize }} rowKey={(r) => r.unitId} empty={t.empty} />
+        {matches.some((r) => r.status === "none") && <p role="note">{t.requestHint}</p>}
         {sending !== null && (
           <p role="status">
             {sending.state === "sending" ? fill(t.requestSending, { name: sending.name })

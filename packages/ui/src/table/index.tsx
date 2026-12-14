@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 
 import { Skeleton } from "../components/Skeleton";
 import { tableMessages as t } from "./messages.hr";
@@ -28,6 +28,11 @@ export type DataTableProps<R> = {
   loading?: boolean;
   loadingLabel?: string;
   initialSort?: SortState;
+  /** A plain row header and one summary remain visible when the mobile row folds. */
+  summaryColumn?: string;
+  /** Slice only after sorting the complete filtered result. */
+  range?: { start: number; end: number };
+  details?: (row: R) => ReactNode;
 };
 
 const ARROWS = { ascending: "↑", descending: "↓" } as const;
@@ -42,9 +47,10 @@ const ARROWS = { ascending: "↑", descending: "↓" } as const;
  * value; the explicit roles keep the table semantics once the parts are blocks.
  */
 export function DataTable<R>({
-  caption, columns, rows, rowKey, empty, loading = false, loadingLabel = t.loading, initialSort,
+  caption, columns, rows, rowKey, empty, loading = false, loadingLabel = t.loading, initialSort, summaryColumn, range, details,
 }: DataTableProps<R>) {
   const captionId = useId();
+  const sortable = columns.filter(c => c.sortValue);
   const [sort, setSort] = useState<SortState | null>(initialSort ?? null);
   const [announced, setAnnounced] = useState("");
 
@@ -59,21 +65,64 @@ export function DataTable<R>({
     setAnnounced(t.sortedBy.replace("{column}", column.header).replace("{direction}", t[next.direction]));
   }
 
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const shown = range ? sorted.slice(range.start, range.end) : sorted;
+  const fold = !!summaryColumn && columns.some(c => c.rowHeader) && columns.some(c => c.id === summaryColumn);
+  function toggle(id: string) {
+    setExpanded((old) => {
+      const next = new Set(old);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
   const numeric = (column: DataTableColumn<R>) => (column.numeric ? true : undefined);
   const body = loading
     ? <tr><td colSpan={columns.length}><Skeleton label={loadingLabel} /></td></tr>
     : sorted.length === 0
       ? <tr><td colSpan={columns.length} className={styles.empty}>{empty}</td></tr>
-      : sorted.map((row) => (
-        <tr key={rowKey(row)} role="row">
-          {columns.map((column) => column.rowHeader
-            ? <th key={column.id} scope="row" role="rowheader" data-numeric={numeric(column)}>{column.cell(row)}</th>
-            : <td key={column.id} role="cell" data-label={column.header} data-numeric={numeric(column)}>{column.cell(row)}</td>)}
-        </tr>
-      ));
+      : shown.map((row) => {
+        const id = rowKey(row);
+        const open = expanded.has(id);
+        return (
+          <Fragment key={id}>
+            <tr role="row" data-fold={fold ? (open ? "open" : "closed") : undefined}>
+              {columns.map((column) => column.rowHeader
+                ? <th key={column.id} scope="row" role="rowheader" data-numeric={numeric(column)}>
+                    {fold || details ? (
+                      <button type="button" className={styles.disclose} data-mobile={!details || undefined}
+                        aria-expanded={open} onClick={() => toggle(id)}>
+                        {column.cell(row)} <span aria-hidden="true">{open ? "−" : "+"}</span>
+                      </button>
+                    ) : null}
+                    {!details && (fold ? <span className={styles.wide}>{column.cell(row)}</span> : column.cell(row))}
+                  </th>
+                : <td key={column.id} role="cell" data-label={column.header} data-summary={fold && column.id === summaryColumn || undefined}
+                    data-numeric={numeric(column)}>{column.cell(row)}</td>)}
+            </tr>
+            {details && open && <tr role="row" className={styles.detail}><td role="cell" colSpan={columns.length}>{details(row)}</td></tr>}
+          </Fragment>
+        );
+      });
 
   return (
-    <div className={styles.wrap}>
+    <div className={styles.wrap} data-list-table={fold || undefined}>
+      {fold && sortable.length > 0 && (
+        <div className={styles.mobileSort}>
+          <select aria-label={t.sort} value={sort?.column ?? ""} onChange={(event) => {
+            const column = sortable.find(c => c.id === event.target.value);
+            if (column) press(column);
+            else { setSort(null); setAnnounced(""); }
+          }}>
+            <option value="">{t.sort}</option>
+            {sortable.map(c => <option key={c.id} value={c.id}>{c.header}</option>)}
+          </select>
+          {sort && <button type="button" aria-label={t.reverse} onClick={() => {
+            const column = sortable.find(c => c.id === sort.column);
+            if (column) press(column);
+          }}>{ARROWS[sort.direction]}</button>}
+        </div>
+      )}
       <div role="region" aria-labelledby={captionId} tabIndex={0} className={styles.scroll}>
         <table role="table" className={styles.table} aria-busy={loading || undefined}>
           <caption id={captionId} className={styles.caption}>{caption}</caption>

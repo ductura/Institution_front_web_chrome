@@ -1,7 +1,7 @@
 "use client";
 
 import { Grouped } from "../shared/Grouped";
-import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
+import { SegmentedControl, Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
@@ -165,6 +165,7 @@ const dateOf = (iso: string) => zagrebParts(iso)?.date ?? "";
 export function UsersPanel() {
   const t = messagesHr.teacherRoles;
   const [state, retry] = useRead(readTeacherRoles);
+  const [status, setStatus] = useState("all");
   const [step, setStep] = useState<RoleStep>({ kind: "idle" });
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
@@ -209,10 +210,12 @@ export function UsersPanel() {
       {transferLine !== null && <p role="note">{transferLine}</p>}
 
       <Grouped scope="admin-roles" label="Po statusu"
+        filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}
+          options={[{ value: "all", label: "Svi" }, { value: "pending", label: "Čekaju potvrdu" }, { value: "confirmed", label: "Potvrđeni" }]} />}
         items={[
           ...(pending.length ? pending : [null]).map(person => ({ status: t.pending.heading, person })),
           ...(confirmed.length ? confirmed : [null]).map(person => ({ status: t.confirmed.heading, person })),
-        ]}
+        ].filter(row => status === "all" || row.status === (status === "pending" ? t.pending.heading : t.confirmed.heading))}
         by={row => row.status}
         count={rows => rows.filter(row => row.person !== null).length}
         search={row => row.person ? displayName(row.person.name, t.unnamed) : ""}>

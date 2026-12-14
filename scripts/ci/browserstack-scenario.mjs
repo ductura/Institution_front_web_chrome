@@ -5,7 +5,7 @@ export async function exercise({ wait, tap, type, rotate, snapshot }) {
   const mentor = '#writing[contenteditable="false"]';
   const frame = '#replayVersions h3';
   const check = async (label, selector, text = '') => {
-    await wait(selector, text);
+    await wait(selector, text, label === 'student' ? 75000 : undefined);
     await snapshot(label);
   };
   await check('student', student, 'Uvod');
