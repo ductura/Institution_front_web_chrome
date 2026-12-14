@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import ShellNotifications, { removeLegacyKeys } from "./ShellNotifications";
@@ -60,6 +60,68 @@ function gate() {
 const VERSION_ROW = { ...row, id: "00000000-0000-4000-8000-000000002002", kind: "assignment_version" };
 
 describe("ShellNotifications over the server's archive", () => {
+  it("finishes an archive while hidden and verifies the change exactly once upon return", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const { transport, calls } = server(204);
+    const list = vi.fn(transport.list);
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      await mount({ ...transport, list, archive: async (id) => {
+        await delay.held;
+        return transport.archive!(id);
+      } });
+      act(() => button("Arhiviraj").click());
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(calls).toEqual([`archive ${ID}`]);
+      expect(list).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(views()[4]).toBe("Arhivirano (1)");
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
+  it("verifies a user archive that completes during visible idle without restarting the timer", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const { transport } = server(204);
+    const list = vi.fn(transport.list);
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      vi.useFakeTimers();
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      const delayed: InboxTransport = { ...transport, list, archive: async (id) => {
+        await delay.held;
+        return transport.archive!(id);
+      } };
+      await act(async () => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport: delayed })));
+      act(() => button("Obavijesti, nepročitanih: 1").click());
+      await act(async () => button("Arhiviraj").click());
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      const before = list.mock.calls.length;
+      await act(async () => delay.release());
+      expect(list).toHaveBeenCalledTimes(before + 1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(list).toHaveBeenCalledTimes(before + 1);
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
   it("archives through the server, reads again on 204 and shows the line under Arhivirano", async () => {
     const { transport, calls } = server(204);
     await mount(transport);
@@ -325,6 +387,72 @@ describe("a recorded submission that was withdrawn", () => {
     await flush();
     act(() => button("Obavijesti, nepročitanih: 1").click());
   };
+
+  it("does not start history reads from a response received while staging is hidden", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const historyCall = vi.fn(historyOf([sub]));
+    const transport: InboxTransport = {
+      ...server(204).transport,
+      list: async () => {
+        await delay.held;
+        return { ok: true, body: { notifications: [recorded], nextBefore: null } };
+      },
+    };
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, historyCall: historyCall as never })));
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(historyCall).not.toHaveBeenCalled();
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
+  it("defers history reads for a failed archive rollback until the staging tab returns", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const historyCall = vi.fn(historyOf([sub]));
+    const transport: InboxTransport = {
+      ...server(503).transport,
+      list: async () => ({ ok: true, body: { notifications: [recorded], nextBefore: null } }),
+      archive: async () => { await delay.held; return { ok: false, status: 503 }; },
+    };
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, historyCall: historyCall as never })));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+      act(() => button("Obavijesti, nepročitanih: 1").click());
+      act(() => button("Arhiviraj").click());
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(2);
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
 
   it("does not say the submission is recorded once the latest event is a withdrawal", async () => {
     await mountWith([sub, wd]);
