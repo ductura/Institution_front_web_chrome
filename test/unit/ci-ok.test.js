@@ -312,9 +312,8 @@ test('changes: app-build equals app and client implies ui, for every case', () =
 });
 
 // sistem runs on a pull request that changes the editor host, e2e/sistem/,
-// its config or the contract extract (ZEL-WEB-SISTEM-2711: a stale extract
-// refused the server's answer and only sistem saw it); other client files
-// leave it off.
+// its config, real server callers, and public authentication. A logout-only
+// change must exercise the actual stack, not only mocked browser APIs.
 const sistemCases = [
   [['src/client/migration-contracts.generated.json'], 'true'],
   [['src/client/migration-contract-types.generated.ts'], 'true'],
@@ -322,12 +321,30 @@ const sistemCases = [
   [['e2e/sistem/a.sistem.ts'], 'true'],
   [['playwright.sistem.config.ts'], 'true'],
   [['packages/app/src/host/editor/a.tsx'], 'true'],
-  [['src/client/api.ts'], 'false'],
+  [['src/client/api.ts'], 'true'],
+  [['src/client/logout-request.ts'], 'true'],
+  [['src/client/session.ts'], 'true'],
+  [['src/components/auth/SignInScreen.tsx'], 'true'],
+  [['src/components/shell/sign-in-state.ts'], 'true'],
+  [['src/middleware.ts'], 'true'],
+  [['src/lib/security/content-security-policy.ts'], 'true'],
+  [['packages/app/src/host/SignOut.tsx'], 'true'],
+  [['packages/app/src/host/public/landing/edge.ts'], 'true'],
+  [['packages/app/src/app/api/v1/[...path]/route.ts'], 'true'],
+  [['packages/app/src/host/teacher/work-team/read.ts'], 'true'],
+  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'true'],
+  [['e2e/staging-smoke/staging.ts'], 'true'],
+  [['e2e/contracts/canonical-server.test.ts'], 'true'],
+  [['e2e/contracts/fixtures/response.json'], 'true'],
+  [['src/client/vitest.config.ts'], 'true'],
+  [['src/components/public-verification/verify-receipt.ts'], 'false'],
   [['docs/x.md'], 'false'],
 ];
 for (const [files, expected] of sistemCases) {
   test(`changes: sistem ${expected === 'true' ? 'on' : 'off'} for ${files.join(', ')}`, () => {
-    assert.equal(changesFor(files).sistem, expected);
+    const selected = changesFor(files);
+    assert.equal(selected.sistem, expected);
+    if (expected === 'true') assert.equal(selected.build, 'true', 'Sistem needs the exact frontend build');
   });
 }
 
