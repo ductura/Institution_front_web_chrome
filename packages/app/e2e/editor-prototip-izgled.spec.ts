@@ -976,3 +976,18 @@ for (const state of ["not_started", "in_progress"] as const) {
     expect(await editor.textContent()).toBe(draft);
   });
 }
+
+test("writing leaves review when Mentor and Sources are hidden", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("ductura.editor.panel-layouts", JSON.stringify({
+    right: { layout: "a", mobile: "same", hideGroups: ["comments", "sources"] },
+  })));
+  const editor = await open(page);
+  const modes = page.getByRole("navigation", { name: "Način rada" });
+  await modes.getByText("Provjera").click();
+  await expect(page.locator("#right-tab-review")).toHaveAttribute("aria-selected", "true");
+  await modes.getByText("Pisanje").click();
+  await expect(modes.getByText("Pisanje")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#right-tab-work")).toHaveAttribute("aria-selected", "true");
+  await expect(editor).toBeFocused();
+});
