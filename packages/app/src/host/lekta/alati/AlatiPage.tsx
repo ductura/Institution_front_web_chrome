@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./tools.module.css";
 import { Button, Card, FieldGrid, Notice, PageFrame, PanelTabs, Select, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
@@ -230,13 +231,15 @@ export default function AlatiPage({ title = t.title, sourcesHref, reportHref, re
       {reportHref ? <p><a href={reportHref}>{izvjestajMessages.toolsLink}</a></p> : null}
       {repairHref ? <p><a href={repairHref}>{popravakMessages.toolsLink}</a></p> : null}
       {sourcesHref ? <p><a href={sourcesHref}>{izvoriMessages.toolsLink}</a></p> : null}
-      <PanelTabs label={t.tabsLabel} tabs={[
-        { id: "citation", label: t.tabs.citation, content: <CitationTool /> },
-        { id: "bibliography", label: t.tabs.bibliography, content: <BibliographyTool /> },
-        { id: "titlePage", label: t.tabs.titlePage, content: <TitlePageTool /> },
-        { id: "statement", label: t.tabs.statement, content: <StatementTool /> },
-        { id: "counter", label: t.tabs.counter, content: <CounterTool /> },
-      ]} />
+      <div className={styles.tools}>
+        <PanelTabs label={t.tabsLabel} tabs={[
+          { id: "citation", label: t.tabs.citation, content: <CitationTool /> },
+          { id: "bibliography", label: t.tabs.bibliography, content: <BibliographyTool /> },
+          { id: "titlePage", label: t.tabs.titlePage, content: <TitlePageTool /> },
+          { id: "statement", label: t.tabs.statement, content: <StatementTool /> },
+          { id: "counter", label: t.tabs.counter, content: <CounterTool /> },
+        ]} />
+      </div>
     </PageFrame>
   );
 }

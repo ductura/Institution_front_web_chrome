@@ -14,7 +14,7 @@ type Props<T> = {
   filters?: ReactNode;
   search?: (item: T) => string;
   count?: (items: readonly T[]) => number;
-  children: (items: readonly T[]) => ReactNode;
+  children: (items: readonly T[], expanded?: boolean) => ReactNode;
 };
 
 export function Grouped<T>({
@@ -66,7 +66,7 @@ export function Grouped<T>({
       </>
     );
   return (
-    <div className={css.root}>
+    <div className={css.root} data-group-scope={scope}>
       {search && (
         <input
           className={css.search}
@@ -136,7 +136,7 @@ export function Grouped<T>({
                 <strong>{group.label}</strong>
                 <span>{count ? count(group.items) : group.items.length}</span>
               </button>
-              <div hidden={!open}>{children(group.items)}</div>
+              <div hidden={!open}>{children(group.items, open)}</div>
             </section>
           );
         })

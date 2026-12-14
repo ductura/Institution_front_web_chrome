@@ -50,7 +50,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
     <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}</a></p>
   ) : null;
   return (
-    <TeacherPage title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
+    <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
       unavailable={text.unavailable} retryLabel={text.retry} notice={scope}
       ready={(cards) => cards.length === 0 ? (
         <section className="card center" aria-labelledby="n17-prazno">
@@ -90,7 +90,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
             identity={card=>card.courseId??card.courseName}
             search={card=>[card.title,card.courseName,...(card.rows??[]).map(row=>row.name)].join(" ")}
             alternative={{label:"Po statusu",by:card=>card.rows===null?"Nedostupno":card.rows.length===0?"Bez studenata":card.rows.every(row=>row.submitted)?"Svi predali":"Čeka predaje"}}>
-          {grouped=>grouped.map((card) => { const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, activeGroup(cards)); return (
+          {(grouped, expanded = true)=>grouped.map((card) => { const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, activeGroup(cards)); return (
             <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
               {cardDeadline(card, Date.now()) === null ? null : <p className="meta">{cardDeadline(card, Date.now())}</p>}
@@ -108,12 +108,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
               ) : card.rows.length === 0 ? <p className="note">{text.noStudents}</p> : (
                 <>
                   <p className="meta">{summaryLine(card.rows)}</p>
-                  {card.accommodationsUnavailable === true ? <p className="note" role="status">{text.accommodationsUnavailable}</p> : null}
-                  {shown(card.rows).length === 0 ? <p className="note" role="status">{text.filters.noMatch}</p> : (
-                    <TaskCardList label={text.tableLabel}>
-                      {sortedRows(shown(card.rows)).map((row) => <StudentCard key={row.studentId} row={row} base={base} assignmentId={card.assignmentId} />)}
-                    </TaskCardList>
-                  )}
+                  <MarkedRows card={card} rows={shown(card.rows)} active={expanded} base={base} />
                 </>
               )}
             </section>
@@ -144,5 +139,34 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
       action={href === null ? undefined : (
         <TaskCardLink href={appHref(base, href)} tone="secondary" aria-label={text.openFor(who)} aria-describedby={id}>{text.open}</TaskCardLink>
       )} />
+  );
+}
+
+function MarkedRows({ card, rows, active, base }: {
+  card: N17Card; rows: readonly N17Row[]; active: boolean; base: string;
+}) {
+  const [result, setResult] = useState<{ card: N17Card; marks: ReadonlyMap<string, boolean> | null }>();
+  useEffect(() => {
+    if (!active || !card.loadMarks) return;
+    let live = true;
+    void card.loadMarks().then((marks) => {
+      if (live) setResult({ card, marks });
+    });
+    return () => { live = false; };
+  }, [active, card]);
+  const marks = result?.card === card ? result.marks : undefined;
+  return (
+    <>
+      {card.loadMarks && marks === undefined && <p className="note" role="status">{text.loadingMarks}</p>}
+      {(card.accommodationsUnavailable || marks === null) && <p className="note" role="status">{text.accommodationsUnavailable}</p>}
+      {rows.length === 0 ? <p className="note" role="status">{text.filters.noMatch}</p> : (
+        <TaskCardList label={text.tableLabel}>
+          {sortedRows(rows).map((row) => {
+            const mark = marks?.get(row.studentId);
+            return <StudentCard key={row.studentId} row={mark === undefined ? row : { ...row, accommodation: mark }} base={base} assignmentId={card.assignmentId} />;
+          })}
+        </TaskCardList>
+      )}
+    </>
   );
 }

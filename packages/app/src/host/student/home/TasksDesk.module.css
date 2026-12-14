@@ -432,3 +432,24 @@ label.title { cursor: pointer; }
 
 :global(html[data-look=Minimal]) .disc,:global(html[data-look=Minimal]) .grule,:global(html[data-look=Minimal]) .gcount{display:none}
 :global(html[data-face]) .ghead{font-size:calc(15px * var(--appearance-zoom,1))}
+
+@container (max-width: 345px) {
+  :global(html[data-face][data-look]:not([data-look=Minimal])) .item:not([data-lead]) {
+    grid-template-columns: 58px minmax(0, 1fr);
+    row-gap: 5px;
+  }
+  :global(html[data-face][data-look]:not([data-look=Minimal])) .item:not([data-lead]) .body {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  :global(html[data-face][data-look]:not([data-look=Minimal])) .item:not([data-lead]) .clock {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: center;
+    justify-self: center;
+    min-width: 0;
+    justify-items: center;
+    align-items: center;
+    overflow-wrap: anywhere;
+  }
+}

@@ -113,6 +113,22 @@ describe("N-17 overview port (NZ-2, NZ-10)", () => {
     expect(read.cards.map((c) => [c.courseId, c.assignmentId])).toEqual([[K1, A1]]);
     expect(asked.some((p) => p.includes(A2) || p.includes(K2))).toBe(false);
   });
+  it("loads marks only for the opened assignment and shares a single read across reopenings", async () => {
+    const asked: string[] = [];
+    const read = await overviewPort({ course: null, task: null, deferMarks: true }, client({
+      ...ANSWERS,
+      [`/teacher/assignments/${A1}/students/${S1}/accommodation`]: { marked: true },
+      [`/teacher/assignments/${A1}/students/${S2}/accommodation`]: { marked: false },
+    }, asked)).read();
+    if (read.kind !== "ready") throw new Error(read.kind);
+    const calls = () => asked.filter((path) => path.endsWith("/accommodation"));
+    expect(calls()).toEqual([]);
+    const load = read.cards[0]!.loadMarks!;
+    expect(load()).toBe(load());
+    expect(await load()).toEqual(new Map([[S1, true], [S2, false]]));
+    expect(calls()).toHaveLength(2);
+    expect(calls().every((path) => path.includes(A1))).toBe(true);
+  });
   it("F4-PM2-R08: the marks the server holds are read per student, and each row says marked or unmarked", async () => {
     const asked: string[] = [];
     const answers = {
