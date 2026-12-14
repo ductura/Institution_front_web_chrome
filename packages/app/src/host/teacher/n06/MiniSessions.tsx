@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionColors } from "../session-colors";
 import { useEffect, useRef, useState } from "react";
 import type { TabId } from "../work/review/tabs";
 import { replayLink } from "../n09/entry";
@@ -10,7 +11,6 @@ import styles from "./mini-sessions.module.css";
 
 export type SessionOrigin = "summary" | "work" | "teacherView" | "review";
 const size = 4;
-const colours = ["#83c2ec", "#8cd7b5", "#b6a2f5", "#eebb83"] as const;
 
 /** The summary supplies minute spans, not keystrokes. Length shows the share of the
  * visible group's minutes. The regular marks are ruler ticks, not invented activity. */
@@ -31,9 +31,11 @@ function Clip({ offset, minutes, total, index }: {
       ctx.scale(2, 2);
       const span = Math.max(2, minutes * width / total);
       const left = Math.min(width - span, offset * width / total);
-      ctx.fillStyle = colours[index % size]!;
+      ctx.fillStyle = sessionColors[index % size]!;
       ctx.fillRect(left, 0, span, 30);
-      ctx.fillStyle = "#18212380";
+      ctx.strokeStyle = "#30281988";
+      ctx.strokeRect(left + 0.5, 0.5, span - 1, 29);
+      ctx.fillStyle = "#30281980";
       const every = Math.max(1, Math.ceil(4 * total / width));
       for (let t = every; t < minutes; t += every) {
         const height = t % (every * 5) === 0 ? 17 : 9;
@@ -79,7 +81,7 @@ export default function MiniSessions({ rows, replayHref, replayOrigin, reviewTab
       ))}
       <div className={styles.bar}>
         <span>{rows.length} {m.statSessions(rows.length)}</span>
-        <a href={replayLink(replayHref, replayOrigin, { kind: "step", index: 0 }, reviewTab)}>{m.stripOpen} <span aria-hidden="true">↗</span></a>
+        <a href={replayLink(replayHref, replayOrigin, { kind: "step", index: 0 }, reviewTab)}>{m.stripOpen} <span className={styles.arrow} aria-hidden="true" /></a>
       </div>
     </div>
   );

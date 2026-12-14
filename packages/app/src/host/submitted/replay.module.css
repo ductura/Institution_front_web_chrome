@@ -24,10 +24,10 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #242625;
-  color: #fff;
-  border: 1px solid #ffffff38;
-  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid transparent;
+  border-radius: 8px;
   padding: 11px 16px;
   min-height: 44px;
   max-width: 100%;
@@ -38,7 +38,7 @@
   cursor: pointer;
 }
 .strip .play svg, .version svg { flex: none; }
-.strip .play:hover { background: #344a41; }
+.strip .play:hover { background: var(--accent-hover); }
 .strip .play:focus-visible { outline: 2px solid var(--paper-ink, var(--ink)); outline-offset: 3px; }
 .player { flex: 1 0 100%; min-width: 0; }
 .sheet {

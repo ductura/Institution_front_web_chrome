@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionColors } from "../session-colors";
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { n09Messages as m } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
@@ -7,7 +8,6 @@ import { clipBars, sessionRow, trackWindow, type Row } from "./session-track";
 import type { SessionPiece } from "./video";
 import css from "./V5Timeline.module.css";
 
-const colors = ["#83c2ec", "#8cd7b5", "#b6a2f5", "#eebb83"];
 const levels = ["Sve sesije", "Sesija", "Odsječak", "Promjene", "Oznake i legenda"];
 const percent = (part: number, count: number) => (100 * part / count) + "%";
 
@@ -69,7 +69,7 @@ export function V5Timeline({ spans, pieces, large, n, total, session, seek, chil
         <div className={css.grid}>
           <div className={css.names}>
             {rows.map(({ span: s }) => <button key={s.number} type="button" aria-current={span === s ? "step" : undefined}
-              onClick={() => { seek(s.first); zoom(1); }} style={{ "--tint": colors[(s.number - 1) % 4] } as CSSProperties}>
+              onClick={() => { seek(s.first); zoom(1); }} style={{ "--tint": sessionColors[(s.number - 1) % 4] } as CSSProperties}>
               {m.markerLabel(s.number)}<small>{sessionDate(s.startedAt)}</small>
             </button>)}
           </div>
@@ -116,7 +116,7 @@ export function V5Timeline({ spans, pieces, large, n, total, session, seek, chil
                   const label = m.sessionChanges(bar.start, bar.end);
                   return <button type="button" key={bar.start} title={label} aria-label={m.markerLabel(s.number) + ", " + label}
                     aria-current={span === s && n >= bar.start && n <= bar.end ? "step" : undefined}
-                    style={{ left: percent(bar.start - first, length), width: percent(bar.end - bar.start + 1, length), background: colors[(s.number - 1) % 4] }}
+                    style={{ left: percent(bar.start - first, length), width: percent(bar.end - bar.start + 1, length), background: sessionColors[(s.number - 1) % 4] }}
                     onClick={e => { if (!dragged.current || e.detail === 0) { seek(bar.start); zoom(level + 1); } }}>
                     <span>{bar.kind === "delete" ? <del>{bar.label}</del> : bar.label || label}</span>
                     <svg aria-hidden="true" viewBox="0 0 100 20" preserveAspectRatio="none">

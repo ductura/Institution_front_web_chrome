@@ -43,12 +43,12 @@
   font-size: .875rem;
 }
 .replayActions .play {
-  background: #242625;
-  color: white;
+  background: var(--accent);
+  color: var(--accent-ink);
   padding-inline: 16px;
-  border-radius: 9px;
+  border-radius: 8px;
   font-weight: 500;
   text-decoration: none;
 }
-.replayActions .play:hover { background: #344a41; }
+.replayActions .play:hover { background: var(--accent-hover); }
 .replayActions .play:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }

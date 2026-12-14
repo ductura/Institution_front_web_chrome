@@ -1657,22 +1657,8 @@
   .pop .play { width: 44px; height: 44px; }
 }
 
-/* V5 keeps the desk dark regardless of the reader's frame and paper settings.
-   The original rail, dialogs and surrounding application keep their palettes. */
+/* Keep the transport in the same palette as the writing history. */
 .pop .bar:has([data-rp-v5]) {
-  color-scheme: dark;
-  --rp-bar: #202223;
-  --rp-surface: #333637;
-  --rp-raised: #393c3d;
-  --rp-hover: #424646;
-  --rp-border: #414344;
-  --rp-ink: #f8f8f5;
-  --rp-mid: #e3e3df;
-  --rp-dim: #b9bbbc;
-  --rp-accent: #a7e6cc;
-  --rp-line: #656969;
-  --rp-paper: #fff;
-  --rp-playInk: #161719;
   min-width: 0;
   padding-top: 0;
   box-shadow: 0 -4px 24px #12110f0a;
@@ -1681,13 +1667,15 @@
 .pop .bar:has([data-rp-v5]) .play {
   width: 44px;
   height: 44px;
-  background: #fff;
+  background: linear-gradient(var(--rp-play1), var(--rp-play2));
+  color: var(--rp-playInk);
+  border-radius: 50%;
   box-shadow: none;
   padding: 0;
 }
 
 .pop .bar:has([data-rp-v5]) .play:hover:not(:disabled) {
-  background: #e6e5df;
+  background: var(--rp-play1);
   scale: 1;
 }
 

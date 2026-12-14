@@ -394,17 +394,17 @@
   width: 100%;
   padding: 4px 24px;
   gap: 12px;
-  border-bottom: 1px solid #070708;
+  border-bottom: 1px solid var(--rp-border);
 }
 :global([data-rp-window]):has([data-rp-v5]) .count {
   padding: 9px 12px;
-  border: 1px solid #353837;
+  border: 1px solid var(--rp-border);
   border-radius: 7px;
-  background: #141616;
+  background: var(--rp-bg);
   font-size: .875rem;
   letter-spacing: .02em;
 }
-:global([data-rp-window]):has([data-rp-v5]) .count b { color: #fff; }
+:global([data-rp-window]):has([data-rp-v5]) .count b { color: var(--rp-accent); }
 :global([data-rp-window]):has([data-rp-v5]) .step { width: 44px; height: 44px; }
 :global([data-rp-window]):has([data-rp-v5]) .switch { font-size: .8125rem; }
 
