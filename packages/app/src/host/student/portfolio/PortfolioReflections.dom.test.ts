@@ -421,7 +421,28 @@ describe("portfolio exchange", () => {
       expect(host.textContent).not.toContain("Osvrt nije spremljen");
     });
 
-    it("asks for another explicit action when pointer-down wakes an expired card", async () => {
+    it("allows manual refresh to supersede a hung wake read and ignores the withdrawn card arriving late", async () => {
+      await mountTeacher();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      let finish!: () => void;
+      read.mockClear();
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
+        finish = () => resolve({ kind: "ok", data: { items: [example], candidates: [] } });
+      }));
+      await act(async () => { document.dispatchEvent(new Event("pointermove")); });
+      await tick();
+      expect(read).toHaveBeenCalledTimes(1);
+      rows = [];
+      await click("Osvježi");
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(host.textContent).toContain("Nema podijeljenih osvrta.");
+      await act(async () => { finish(); });
+      expect(host.textContent).not.toContain(example.text);
+      expect(host.textContent).toContain("Nema podijeljenih osvrta.");
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it.each(["pointerdown", "Enter", " "])("asks for another explicit action when %s wakes an expired card", async key => {
       privateRows = [personal];
       await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
       await click("Portfelj napretka");
@@ -433,11 +454,17 @@ describe("portfolio exchange", () => {
       read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
         finish = () => resolve({ kind: "ok", data: { items: [], candidates: [] } });
       }));
-      await act(async () => { button.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      button.focus();
+      const event = key === "pointerdown"
+        ? new Event("pointerdown", { bubbles: true, cancelable: true })
+        : new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      await act(async () => { button.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(true);
       expect(button.isConnected).toBe(false);
       expect(host.textContent).not.toContain("Popis je osvježen.");
       await act(async () => { finish(); });
       expect(host.textContent).toContain("Ponovno odaberi željenu radnju ako je još dostupna.");
+      await act(async () => { button.click(); });
       expect(write).not.toHaveBeenCalled();
       await click("Odustani");
       expect(host.textContent).not.toContain("Ponovno odaberi željenu radnju");

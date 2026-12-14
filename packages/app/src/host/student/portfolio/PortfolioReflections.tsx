@@ -68,9 +68,11 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   const lock = useRef(false);
   const version = useRef(0);
   const reading = useRef(false);
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (manual = false) => {
     if (!current()) { setCards(null); return; }
-    if (!open || document.hidden || lock.current || reading.current) return;
+    // A deliberate refresh supersedes a stuck wake read. Its generation
+    // invalidates any late answer without replacing a pending save check.
+    if (!open || document.hidden || lock.current || (reading.current && (!manual || queuedCreate.current))) return;
     setPaused(false);
     reading.current = true;
     const generation = ++version.current;
@@ -178,12 +180,20 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   }
   // The document-level wake handler may have retired the card between
   // pointer-down and click. Never replay a command against an old revision.
+  function retiredAction(event: React.SyntheticEvent<HTMLElement>) {
+    if (!resuming.current || !(event.target instanceof Element) || !event.target.closest("button")) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    setNotice(repeatAction);
+    return true;
+  }
   const cardEvents = {
-    onPointerDownCapture(event: React.PointerEvent<HTMLElement>) {
-      if (resuming.current && event.target instanceof Element && event.target.closest("button")) setNotice(repeatAction);
+    onPointerDownCapture: retiredAction,
+    onKeyDownCapture(event: React.KeyboardEvent<HTMLElement>) {
+      if (event.key === "Enter" || event.key === " ") retiredAction(event);
     },
-    onClickCapture() {
-      setNotice(previous => previous === repeatAction ? "" : previous);
+    onClickCapture(event: React.MouseEvent<HTMLElement>) {
+      if (!retiredAction(event)) setNotice(previous => previous === repeatAction ? "" : previous);
     },
   };
   return { cardEvents, focused, held, canCreate, items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
@@ -267,7 +277,7 @@ function StudentWork(props: StudentProps) {
         <div className={styles.row}>
           <h3>Moji osvrti</h3>
           {data.items && <strong>Radova · {works.size}</strong>}
-          <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh()}>Osvježi</Button>
+          <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh(true)}>Osvježi</Button>
           {!adding && <Button disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</Button>}
         </div>
         <p>Privatni osvrt sprema se uz rad i vidiš ga samo ti. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</p>
@@ -406,7 +416,7 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
     <header className={styles.row}>
       <Button tone="quiet" autoFocus onClick={onClose}>Natrag u Studio</Button>
       <span>{title}</span>
-      <Button tone="secondary" disabled={data.busy} onClick={() => void data.refresh()}>Osvježi</Button>
+      <Button tone="secondary" disabled={data.busy} onClick={() => void data.refresh(true)}>Osvježi</Button>
     </header>
     <div className={styles.wrap}>
       <h2>Portfelj napretka</h2>
