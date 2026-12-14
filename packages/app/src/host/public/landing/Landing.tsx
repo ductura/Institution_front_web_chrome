@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Download, SiteFooter } from "./Download";
 import { Hero } from "./Hero";
 import { How } from "./How";
@@ -13,12 +15,13 @@ import { Teacher } from "./Teacher";
  * by section from the top. Text: `messagesHr.landing`.
  */
 /** The links lead to the edge's absolute paths (./edge.ts), so the page takes no base; `base` stays for callers. */
-export function Landing(_: { base?: string }) {
+export function Landing({ notice }: { base?: string; notice?: ReactNode }) {
   return (
     <div className={styles.landing}>
       <SiteHeader />
       <div className={styles.backdrop} aria-hidden="true" />
       <main id="sadrzaj" className={styles.main}>
+        {notice}
         <div className={styles.opening}>
           <Hero />
         </div>

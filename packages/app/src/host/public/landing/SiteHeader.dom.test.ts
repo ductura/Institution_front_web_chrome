@@ -72,8 +72,9 @@ describe("the menu of the narrow header", () => {
 
   it("keeps sign-in in the bar outside the menu, at every width", async () => {
     await render();
-    expect(host.querySelectorAll('a[href="/ulaz"]')).toHaveLength(1);
-    expect(menu().querySelector('a[href="/ulaz"]')).toBeNull();
+    expect(host.querySelectorAll('a[href="/aplikacija/prijava"]')).toHaveLength(1);
+    expect(menu().querySelector('a[href="/aplikacija/prijava"]')).toBeNull();
+    expect(host.querySelector('a[href="/ulaz"]')).toBeNull();
   });
 
   it("Escape closes it and returns focus to its button", async () => {
