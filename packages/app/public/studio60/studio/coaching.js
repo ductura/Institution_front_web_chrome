@@ -425,13 +425,13 @@
   // unfinished prompt against a different text or a new explicit map target.
   function captureDraft(field){
     return {text:field.value,start:field.selectionStart,end:field.selectionEnd,
-      direction:field.selectionDirection,top:field.scrollTop,left:field.scrollLeft};
+      direction:field.selectionDirection,scrollTop:field.scrollTop,scrollLeft:field.scrollLeft};
   }
   function restoreDraft(field,draft){
     field.value=draft.text;
     if(draft.start!=null)field.setSelectionRange(draft.start,draft.end,draft.direction);
-    field.scrollTop=draft.top;
-    field.scrollLeft=draft.left;
+    field.scrollTop=draft.scrollTop;
+    field.scrollLeft=draft.scrollLeft;
   }
   function keepForm(c,key,names){
     const anchor=element(c,'anchor');
