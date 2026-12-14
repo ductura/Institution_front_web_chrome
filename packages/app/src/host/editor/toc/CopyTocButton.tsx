@@ -7,13 +7,13 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
-import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import { useWorkspaceEditor } from "@/components/editor/experience/WorkspaceDocument";
 
 import { tocHr as t } from "./messages.hr";
 import { tocCopyText } from "./toc-model";
 
 export function CopyTocButton({ label, title, className }: { label: string; title: string; className?: string }) {
-  const editor = useLocalEditor() as unknown as TocEditor | null;
+  const editor = useWorkspaceEditor() as unknown as TocEditor | null;
   const store = useMemo(() => createTocStore(editor), [editor]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");

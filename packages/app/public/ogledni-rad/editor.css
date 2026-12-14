@@ -20,7 +20,7 @@ body button.row:not(:hover):not(.current){background:none}
 #modal .field{gap:normal}
 #modal .field input:not([type=checkbox],[type=radio],[type=range],[type=color]){min-height:revert}
 #modal :is(input,textarea)::placeholder{color:revert}
-:root{--left:clamp(236px,18.3vw,292px);--right:clamp(326px,25.2vw,398px);--bar:68px;--pad:clamp(14px,1.35vw,25px);--sky:#aecbf0;--shade:color-mix(in srgb,var(--gold) 9%,var(--panel))}
+:root{--left:var(--work-rail-width);--right:var(--work-panel-width);--bar:var(--work-header-height);--pad:clamp(14px,1.35vw,25px);--sky:#aecbf0;--shade:color-mix(in srgb,var(--gold) 9%,var(--panel))}
 [data-theme=light]{--sky:#2b5b95}
 button,a,input,textarea,select{font:inherit;color:inherit}
 button,a,summary{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -63,12 +63,12 @@ i.rule,#bottom>i{height:17px;width:1px;background:var(--line2);display:block;fle
 #left,#right{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--panel);position:relative}
 #left{border-right:1px solid var(--line);grid-column:1;grid-row:1;padding-inline:var(--pad)}
 #right{border-left:1px solid var(--line);grid-column:3;grid-row:1}
-#stage{grid-column:2;grid-row:1;display:grid;position:relative;grid-template-rows:58px minmax(0,1fr) 43px;min-height:0;min-width:0;padding:0 clamp(16px,1.85vw,38px);overflow:hidden;background:var(--bg);container:stage / inline-size}
+#stage{grid-column:2;grid-row:1;display:grid;position:relative;grid-template-rows:var(--work-tools-height) minmax(0,1fr) var(--work-status-height);min-height:0;min-width:0;padding:0 var(--work-stage-padding);overflow:hidden;background:var(--bg);container:stage / inline-size;--ff-ui:var(--ui);--ff-manuscript:var(--serif);--tz:var(--scale,1)}
 .noLeft #desk{grid-template-columns:0 minmax(0,1fr) var(--right)}.noRight #desk{grid-template-columns:var(--left) minmax(0,1fr) 0}
 .noRight.noLeft #desk,.focus #desk{grid-template-columns:0 minmax(0,1fr) 0}
 .noLeft #left,.noRight #right,.focus #head,.focus #left,.focus #right{display:none}
 #app.focus{grid-template-rows:minmax(0,1fr) auto}
-#app.focus #stage{--middle:875px}
+#app.focus #stage{--work-paper-width:var(--work-focus-paper-width);--middle:var(--work-paper-width)}
 .asideTitle{min-height:99px;border-bottom:1px solid var(--line)}
 .institution{width:100%;gap:11px;text-align:left;justify-content:flex-start;padding:7px 3px}.institution:hover{background:none!important}
 .institution>span,.person>span:nth-child(2){min-width:0;flex:1}.institution small,.institution b,.person small,.person b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -102,19 +102,14 @@ i.rule,#bottom>i{height:17px;width:1px;background:var(--line2);display:block;fle
 #bottom{gap:5px;color:var(--muted)}.micro,.zoom{font:490 .8rem var(--ui);color:var(--muted);min-height:28px;padding:4px;gap:6px}
 #bottom .ruleTag svg{color:var(--gold)}
 #scroller{overflow:auto;min-height:0;position:relative;overscroll-behavior:contain;scrollbar-width:none;container:sheet / inline-size;border-radius:7px 7px 0 0;scroll-padding-block:60px 115px}
-#paper{position:relative;overflow:hidden;margin:auto;width:100%;max-width:var(--middle);background:var(--paper);color:var(--exercise-ink);border-radius:7px;min-height:100%;--pp:clamp(46px,8.85cqw,82px);padding:0 var(--pp) 110px;box-shadow:var(--shadow);overflow-wrap:anywhere;--ring:var(--etched)}
-#mast{position:relative;padding:clamp(42px,8cqw,76px) 0 5.3cqw;border-bottom:1px solid var(--linepaper);margin-bottom:5.7cqw}
-.engraving{position:absolute;width:60%;height:auto;top:0;right:calc(-1 * var(--pp));pointer-events:none;color:var(--etched);opacity:.84}
-.kicker,.author{font:500 .86rem/1.55 var(--ui);color:var(--ink2);display:flex;align-items:center;gap:9px;position:relative;flex-wrap:wrap}
-.kicker{font-size:.7625rem;color:var(--paperaccent);letter-spacing:.145em;text-transform:uppercase;font-weight:600}
-.kicker i{width:25px;height:1.5px;background:var(--etched)}.author i{width:3px;height:3px;background:currentColor;border-radius:50%;opacity:.8}
-#paper h1{font:500 calc(clamp(2rem,5.7cqw,3.05rem)*min(var(--scale),1.1))/1.105 var(--serif);text-wrap:balance;letter-spacing:-.042em;margin:3.2cqw 0 2.7cqw;position:relative}
-#writing{outline:none;font:400 calc(clamp(1.09rem,2.77cqw,1.32rem)*var(--scale))/var(--leading) var(--writing);caret-color:var(--paperaccent);letter-spacing:-.003em;min-height:30vh;white-space:pre-wrap;tab-size:4}
-#writing :is(h2,h3,h4){margin-block:1.55em .72em;font-family:var(--serif);font-weight:520;line-height:1.25;letter-spacing:-.025em;scroll-margin-top:24px}
-#writing>:first-child{margin-top:0}
-#writing h2{font-size:1.54em}#writing h3{font-size:1.27em}#writing h4{font-size:1.13em}
+/* Manuscript geometry, masthead and type come from StudentManuscript.module.css.
+   These rules belong to the standalone editor's content and interaction model. */
+#paper{overflow:hidden;--pp:var(--edge);box-shadow:var(--shadow);--ring:var(--etched)}
+#mast{display:contents}
+#writing{outline:none;font-weight:400;white-space:pre-wrap}
 #writing :is(h2,h3,h4)[data-num]:not([data-num=""]):before{content:attr(data-num) " ";user-select:none}
-#writing>p,#writing>div,#writing>blockquote,#writing>ul,#writing>ol,#writing>pre,#writing>figure,#writing>table{margin:0 0 1.05em;min-height:1em}
+#writing>p{margin-top:0;min-height:1em}
+#writing>div,#writing>blockquote,#writing>ul,#writing>ol,#writing>pre,#writing>figure,#writing>table{margin:0 0 1.05em;min-height:1em}
 #writing ul,#writing ol{padding-inline-start:1.55em}
 #writing p:has(>br:only-child):focus-within{min-height:1.65em}
 #writing blockquote{border:1px solid color-mix(in srgb,var(--etched) 45%,transparent);color:var(--ink2);padding:.25em 0 .25em 1.25em}

@@ -5,6 +5,7 @@
 // Everything stays in this browser (localStorage); nothing here reads or writes the document or calls the server.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button, Checkbox, Dialog, SegmentedControl, Select } from "@ductura/ui";
+import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
 import { ReadingModeControls } from "../reading-mode/ReadingModeControls";
@@ -59,6 +60,7 @@ export type ReadingViewControls = {
   readonly toggles: readonly { readonly id: string; readonly label: string; readonly checked: boolean; readonly onToggle: () => void }[];
 };
 export function ReadingSettingsDialog({ open, onClose, store = readingStore(), view }: { open: boolean; onClose: () => void; store?: ReadingStore; view?: ReadingViewControls }) {
+  const sheetTheme = useSheetTheme();
   const prefs = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
   const [resetDone, setResetDone] = useState(false);
@@ -94,6 +96,8 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
         </>
       ) : (
         <>
+          <Select label={t.view.sheet} value={sheetTheme} options={[{ value: "light", label: t.view.sheetLight }, { value: "dark", label: t.view.sheetDark }]}
+            onChange={(e) => setSheetTheme(e.currentTarget.value === "dark" ? "dark" : "light")} />
           <h3 className={dialogStyles.fieldTitle}>{t.font.label}</h3>
           <SegmentedControl label={t.font.label} options={FONT_OPTIONS} value={prefs.font}
             onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />

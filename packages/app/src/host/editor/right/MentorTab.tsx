@@ -20,7 +20,7 @@ const m = editorPanelLayoutsHr.mentorTab;
  * are the Comments card's (comments/CommentsPanel), which keeps every function; only the view is filtered here
  * (data-show on the root, data-resolved on a card) and the foot calls the card's own step and ask requests.
  */
-export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode }) {
+export function MentorTab({ children, onOpenPlan, chrome, canAsk = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode; canAsk?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
   const [more, setMore] = useState(false);
@@ -93,7 +93,7 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
     <div className="mentor-tab__person">
       <span className="mentor-tab__avatar" aria-hidden="true">{m.initials}</span>
       <span className="mentor-tab__who"><b>{m.name}</b><small>{m.card}</small></span>
-      <button type="button" className="mentor-tab__write" aria-label={m.ask} title={m.ask} onClick={() => askComment("")}>
+      <button type="button" className="mentor-tab__write" aria-label={m.ask} title={m.ask} disabled={!canAsk} onClick={() => askComment("")}>
         <StudentPanelIcon name="write" />
       </button>
     </div>
@@ -119,7 +119,7 @@ export function MentorTab({ children, onOpenPlan, chrome }: { children: ReactNod
         <StudentPanelIcon name="next" />
       </button>
       <span>{m.topics(visible)}</span>
-      <button type="button" className="mentor-tab__ask" onClick={() => askComment("")}>
+      <button type="button" className="mentor-tab__ask" disabled={!canAsk} onClick={() => askComment("")}>
         <StudentPanelIcon name="ask" />{m.ask}
       </button>
     </div>

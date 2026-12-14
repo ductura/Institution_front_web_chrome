@@ -6,6 +6,7 @@ import { editorPanelLayoutsHr as t } from "../../../lib/i18n/messages.hr";
 
 import sheet from "../EditorPage.module.css";
 import manuscript from "./StudentManuscript.module.css";
+import "../experience/work-experience.css";
 
 export type StudentByline = {
   kind?: string | null;
@@ -21,7 +22,7 @@ export function StudentMasthead({ title, kind, author, institution, course }: St
       <Engraving />
       <span className={manuscript.kind}>{kind?.trim() || t.groups.work}</span>
     </div>
-    <h1 className={sheet.title}>{title}</h1>
+    <h1 className={sheet.title} data-work-title>{title}</h1>
     <div className={manuscript.byline}>
       {author && <span>{author}</span>}
       {institution && <span>{institution}</span>}

@@ -11,7 +11,7 @@ import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
 import { createEditorExtensionsV2 } from "@/editor";
 
 const local = vi.hoisted(() => ({ editor: null as unknown, target: undefined as { min: number | null; max: number | null } | undefined }));
-vi.mock("../LocalDocument", () => ({ useLocalEditor: () => local.editor }));
+vi.mock("../LocalDocument", () => ({ useLocalEditor: () => local.editor, useLocalEditorIfAny: () => local.editor }));
 vi.mock("../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => ({ get: () => local.target }) }));
 import { onChapterMenuRequest } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
 import { barPercent, insertChapter, LeftPanel } from "./LeftPanel";
