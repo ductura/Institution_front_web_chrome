@@ -241,7 +241,13 @@ function render(y=0,fresh=false){
  const tool=screens.get(key);
  root.innerHTML=tool.render(ctx);
  if(inReview()){
-  for(const control of root.querySelectorAll('[data-do="as-toggle"],[data-do="mn-role"],[data-do="cc-role"],[data-do="cm-role"],[data-do="cm-pair"],[data-do="role"],[data-do="pair"]'))control.hidden=true;
+  // A role preview always starts in a separate sample. It cannot change the viewer of a submission.
+  for(const control of root.querySelectorAll('[data-do="as-toggle"],[data-do="mn-role"],[data-do="cc-role"],[data-do="cm-role"],[data-do="role"]')){
+   control.dataset.sys='preview';
+   control.title='Isprobaj na oglednom radu';
+   control.setAttribute('aria-haspopup','dialog');
+  }
+  for(const control of root.querySelectorAll('[data-do="cm-pair"],[data-do="pair"]'))control.hidden=true;
   const intro=shell.querySelector('.d-intro');
   intro.insertAdjacentHTML('afterbegin','<div hidden class="d-note d-between" data-save-warning><span role="status" data-sync></span><button hidden data-sys="retry">Ponovi spremanje</button></div>');
   head.querySelector('[data-sys=comment]').hidden=!!ctx.imported||!ctx.selected;
@@ -283,6 +289,7 @@ function boot(){
   if(sys==='close')return close();
   if(sys==='teacher')return teacherMenu(el.getAttribute('aria-expanded')!=='true');
   if(sys==='role')return toggleRole();
+  if(sys==='preview'&&inReview())return D30.host.example(key);
   if(sys==='example')return D30.host.example();
   if(sys==='retry')return D30.host.retry();
   if(sys==='comment')return D30.host.comment(ctx.selected);

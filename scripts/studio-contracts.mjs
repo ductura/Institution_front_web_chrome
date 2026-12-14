@@ -14,7 +14,7 @@ const operations = "migration-contract-types.generated.ts";
 const routes = JSON.parse(client(contracts));
 const peer = id => id.startsWith("peer-review.") || id.startsWith("student.peer-review");
 const peerIds = Object.values(paths).flatMap(methods => Object.values(methods).map(op => op.operationId).filter(id => id && peer(id)));
-const refreshed = id => peer(id) || id.startsWith("teacher.studio.") || id === "collaboration.comments.post";
+const refreshed = id => peer(id) || id.startsWith("work.studio-exchange.") || id.startsWith("teacher.studio.") || id === "collaboration.comments.post";
 const previous = JSON.parse(client(vectors));
 const additions = JSON.parse(read("server/contracts/generated/fake-server/vectors.json"))
   .filter(v => refreshed(v.route));
@@ -28,8 +28,8 @@ const current = previous.map(v => {
   return next;
 });
 let declarations = client(operations).replace(/^\/\/ Studio: .*\n/m, "")
-  .replace("export type MigrationOperations", "// Studio: teacher.studio.*, peer review, collaboration.comments.post and profile.me.get from Institution_server API " + info.version + ".\nexport type MigrationOperations");
-for (const id of ["teacher.studio.get", "teacher.studio.put", "profile.me.get", "collaboration.comments.post", ...peerIds]) {
+  .replace("export type MigrationOperations", "// Studio: teacher.studio.*, work.studio-exchange.*, peer review, collaboration.comments.post and profile.me.get from Institution_server API " + info.version + ".\nexport type MigrationOperations");
+for (const id of ["work.studio-exchange.get", "work.studio-exchange.post", "teacher.studio.get", "teacher.studio.put", "profile.me.get", "collaboration.comments.post", ...peerIds]) {
   const method = id.split(".").at(-1);
   const [path, methods] = Object.entries(paths).find(([, v]) => v[method]?.operationId === id);
   const { parameters, requestBody, responses } = methods[method];

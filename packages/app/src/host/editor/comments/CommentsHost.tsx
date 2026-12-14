@@ -9,6 +9,8 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { StudentPortfolio } from "../../student/portfolio/PortfolioReflections";
+import { StudentAudio } from "../../studio-audio/StudentAudio";
 import { evidencePosition } from "../../defence";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
@@ -241,6 +243,10 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
+      <div className={styles.actions}>
+        <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
+        <StudentPortfolio documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
+      </div>
       <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} />
     </>
   );

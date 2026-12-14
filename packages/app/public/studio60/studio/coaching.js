@@ -622,7 +622,10 @@
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair);
     const rail=card(between(smallTitle('Dogovori uz rad'),pill(String(m.pairs.length)))+
       (m.pairs.map((y,i)=>menuItem('pair',y.id,i+1,y.topic,nameOf(c,y.pid)+' · '+(y.final?'Dogovoreno':y.proposal?'Čeka potvrdu':'Otvoreno'),y===p&&!u.addPair,!!y.final)).join('')||blank('Još nema dogovora.'))+
-      row((c.teacher?b('pair-add','Nova rasprava','Plus'):'')+flip(c)));
+      row((c.teacher?b('pair-add','Nova rasprava','Plus'):'')+flip(c))+
+      (live(c)&&window.D30.host?.mentors?row(actionBtn('pair-open','Dogovor s drugim nastavnikom','Users'))+
+        note('Za zajedničku uputu odaberi nastavnika koji ima pristup ovom radu.'):''));
+
     if(c.teacher&&(!p||u.addPair))return split(newPair(c),rail);
     if(!p)return split(card(title('Zajednička uputa')+note('Kad mentori usklade preporuke, ovdje ćeš vidjeti dogovor.')),rail);
     const who=u.second?'second':'lead',name=k=>k==='lead'?c.mentor||'Mentor':p.partner;
@@ -648,6 +651,7 @@
   }
   registerScreen('coMentor',renderPair,(c,cmd,id)=>{
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair),who=u.second?'second':'lead';
+    if(cmd==='pair-open'&&live(c))return window.D30.host.mentors(read(c,'anchor')||p?.pid||first(c));
     if(cmd==='pair'){u.pair=id;u.addPair=false;focusBlock(c,pick(m.pairs,id)?.pid);return c.refresh()}
     if(!c.teacher){
       if(cmd==='pair-read'&&p?.final){p.read=true;return c.refresh('Dogovor je pročitan.')}
@@ -714,6 +718,13 @@
     </article>`
   }
   function renderPortfolio(c){
+    // Revocable reflections stay in the host, never in the teacher's private
+    // workbook or a simulated student profile.
+    if(c.privateReview&&!c.imported&&c.teacher&&window.D30.host?.portfolio){
+      return split(between(smallTitle('Podijeljeni osvrti'),actionBtn('portfolio-open','Otvori podijeljene osvrte','ArrowUpRight'))+
+        blank('Otvori osvrte za ovaj rad.'),
+        card(eyebrow('Osvrti po vještini')+note('Student odlučuje koje osvrte dijeli. Dijeljenje može opozvati.')));
+    }
     const u=ui(c),m=model(c);
     if(c.args?.block&&u.lastArgs!==c.args&&!c.teacher){u.origin=c.args.block;u.addCard=true;u.lastArgs=c.args}
     const all=m.cards.filter(t=>!c.teacher||t.shared),works=[...new Set(all.map(t=>t.work))];
@@ -729,6 +740,10 @@
     return split(main,panel)
   }
   registerScreen('portfolio',renderPortfolio,(c,cmd,id)=>{
+    if(c.privateReview&&!c.imported&&c.teacher&&window.D30.host?.portfolio){
+      if(cmd==='portfolio-open')window.D30.host.portfolio();
+      return;
+    }
     const m=model(c),u=ui(c),t=m.cards.find(y=>y.id===id);
     if(cmd==='filter'){u.skill=id;return c.refresh()}
     if(c.teacher){

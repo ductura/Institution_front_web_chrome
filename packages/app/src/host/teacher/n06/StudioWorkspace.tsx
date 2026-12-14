@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useEffect, useRef, useState, type RefObject } from "react";
 import type { TextAnchor } from "@/domain/collaboration";
 import { BASE_PATH } from "../../../bases";
 import { elementsById } from "../comments/along-text";
@@ -8,10 +8,18 @@ import type { N11Version } from "../n11/model";
 import type { OutlineEntry } from "./outline-model";
 import type { StudioSource } from "./studio-sources";
 import { studioSync } from "./studio-sync";
-import { useDefence } from "./StudioDefence";
+import { StudioRecorder } from "./StudioRecorder";
+import { TeacherAudio } from "../../studio-audio/TeacherAudio";
+import { TeacherPortfolio } from "../../student/portfolio/PortfolioReflections";
+import { MentorPairs } from "./MentorPairs";
+import { DefenceContext, useDefence } from "./StudioDefence";
 import SentenceFocus, { type Sentence } from "./SentenceFocus";
 import PeerReview from "../peer-review/OverviewPage";
 import styles from "./studio-dialog.module.css";
+
+type Clip = { nodeId: string; quote: string; note: string; audio: string };
+type Exchange = { lane: "mentors"; nodeId: string } | { lane: "portfolio" } | { lane: "audio"; initial?: Clip };
+const inactive = () => false;
 
 type Props = {
   assignmentId: string;
@@ -60,7 +68,10 @@ export default function StudioWorkspace(props: Props) {
   const [sync] = useState(() => studioSync(props.documentId, props.version, (status) => {
     channel.current?.postMessage({ type: "studio-status", status });
   }));
-  const [example, setExample] = useState(false);
+  const [example, setExample] = useState<string | false>(false);
+  const [recording, setRecording] = useState<{ port: MessagePort; ticket: number } | null>(null);
+  const [exchange, setExchange] = useState<Exchange | null>(null);
+  const current = useContext(DefenceContext)?.current ?? inactive;
   const [peer, setPeer] = useState(false);
   const defence = useDefence(props.visible, channel, () => manuscriptBlocks(props));
   const [sentence, setSentence] = useState<Sentence | null>(null);
@@ -68,12 +79,19 @@ export default function StudioWorkspace(props: Props) {
   const generation = useRef(0);
   const { visible, onClose, onTools, manuscript } = props;
 
+  function verify(nodeId: string, quote: string) {
+    if (!current() || !props.manuscript.current || !quote.trim()) return false;
+    const block = manuscriptBlocks(props).find(b => b.id === nodeId && !b.level);
+    return !!block && (block.text.startsWith(quote) || block.text.trimStart().startsWith(quote));
+  }
+
   function resume() {
+    setExchange(null);
     setExample(false);
     setPeer(false);
     requestAnimationFrame(() => {
       frame.current?.focus();
-      channel.current?.postMessage({ type: "studio-resume", from: peer ? "peer" : "example" });
+      channel.current?.postMessage({ type: "studio-resume", from: exchange?.lane ?? (peer ? "peer" : example && example !== "home" ? "preview" : "example") });
     });
   }
 
@@ -96,6 +114,8 @@ export default function StudioWorkspace(props: Props) {
       sent.current = false;
       setExample(false);
       setPeer(false);
+      setRecording(null);
+      setExchange(null);
       modal.close();
       return;
     }
@@ -116,6 +136,30 @@ export default function StudioWorkspace(props: Props) {
     };
     const handle = (event: MessageEvent) => {
       const message = event.data;
+      if (exchange) return;
+      if (!peer && !example && !recording && !defence.dialog) {
+        if (message?.type === "studio-portfolio") return setExchange({ lane: "portfolio" });
+        if (message?.type === "studio-mentors") {
+          return setExchange({ lane: "mentors", nodeId: typeof message.nodeId === "string" ? message.nodeId : "" });
+        }
+        if (message?.type === "studio-audio") {
+          const clip = message.initial;
+          if (clip === undefined) return setExchange({ lane: "audio" });
+          if (typeof clip?.nodeId !== "string" || typeof clip.quote !== "string" || typeof clip.note !== "string" ||
+              typeof clip.audio !== "string" || clip.audio.length > 440000 || !verify(clip.nodeId, clip.quote)) {
+            channel.current?.postMessage({ type: "studio-moved" });
+            return;
+          }
+          return setExchange({ lane: "audio", initial: {
+            nodeId: clip.nodeId, quote: clip.quote, note: clip.note, audio: clip.audio,
+          } });
+        }
+      }
+      if (message?.type === "studio-microphone" && Number.isSafeInteger(message.ticket) && channel.current) {
+        if (!peer && !example && !recording && !defence.dialog) setRecording({ port: channel.current, ticket: message.ticket });
+        return;
+      }
+      if (recording) return;
       if (message?.type === "studio-defence-preview" && !peer && !example) {
         defence.prepare(message);
       } else if (message?.type === "studio-save" && typeof message.state === "string") {
@@ -136,7 +180,10 @@ export default function StudioWorkspace(props: Props) {
       } else if (message?.type === "studio-close") onClose();
       // The frame requests only the view. Assignment, identities and writes stay in the app.
       else if (message?.type === "studio-peer" && !example) setPeer(true);
-      else if (message?.type === "studio-example" && !peer) setExample(true);
+      else if (message?.type === "studio-example" && !peer) {
+        const tool = typeof message.tool === "string" && /^[A-Za-z]{1,32}$/.test(message.tool) ? message.tool : "home";
+        setExample(tool);
+      }
       else if (message?.type === "studio-tools") onTools();
       else if (message?.type === "studio-jump" && typeof message.id === "string" && manuscript.current) {
         const block = elementsById(manuscript.current).get(message.id);
@@ -157,6 +204,7 @@ export default function StudioWorkspace(props: Props) {
       if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== "null" ||
           event.data?.type !== "studio-ready" || !event.ports[0]) return;
       channel.current?.close();
+      setRecording(null);
       channel.current = event.ports[0];
       channel.current.onmessage = handle;
       setFailed(false);
@@ -168,21 +216,38 @@ export default function StudioWorkspace(props: Props) {
     init();
     const timer = setTimeout(() => { if (!channel.current) setFailed(true); }, 10000);
     return () => { if (channel.current) channel.current.onmessage = null; window.removeEventListener("message", receive); clearTimeout(timer); };
-  }, [props, defence, peer, example, visible, mounted, manuscript, onClose, onTools, sync]);
+  }, [props, exchange, current, recording, defence, peer, example, visible, mounted, manuscript, onClose, onTools, sync]);
 
   return <>
     {sentence && !visible && <SentenceFocus sentence={sentence} clear={setSentence} />}
     <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={(event) => {
       if (event.target !== event.currentTarget) return;
-      if (!example && !peer) return onClose();
+      if (!example && !peer && !exchange) return onClose();
       event.preventDefault();
       resume();
     }}>
+    {visible && recording && <StudioRecorder close={clip => {
+      if (recording.port === channel.current) {
+        recording.port.postMessage({ type: "studio-microphone-result", ticket: recording.ticket, clip });
+        frame.current?.focus();
+      }
+      setRecording(null);
+    }} />}
     {visible && defence.dialog}
+    {visible && exchange?.lane === "audio" && <TeacherAudio documentId={props.documentId}
+      initial={exchange.initial} verify={verify} current={current} onClose={resume} />}
+    {visible && exchange?.lane === "portfolio" && <TeacherPortfolio documentId={props.documentId}
+      title={props.title ?? "Rad"} current={current} onClose={resume} />}
+    {visible && exchange?.lane === "mentors" && <MentorPairs documentId={props.documentId}
+      title={props.title ?? "Rad"} blocks={manuscriptBlocks(props)} initial={exchange.nodeId}
+      current={current} verify={verify} onClose={resume}
+      onComment={(id, quote, text) => !props.selection && props.onComment(id, quote, text)} />}
     {peer && <PeerReview key={props.assignmentId} assignmentId={props.assignmentId} studio={{ title: props.title, back: resume }} />}
     {example && <section className={styles.sample}>
       <h2>Ogledni rad</h2>
       <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorene predaje i bilješke neće se prenijeti.</p>
+      {example !== "home" && <a href={BASE_PATH + "/studio60/index.html?studio=" + example + "&preview=student"}
+        target="_blank" rel="noopener noreferrer">{example === "peer" ? "Isprobaj kao recenzent" : "Isprobaj kao student"} ↗</a>}
       <a href={BASE_PATH + "/studio60/index.html"} target="_blank" rel="noopener noreferrer">Otvori mentorski pregled ↗</a>
       <a href={BASE_PATH + "/studio60/draft.html"} target="_blank" rel="noopener noreferrer">Otvori nacrt za pisanje ↗</a>
       <div><button onClick={resume} autoFocus>Natrag u Studio</button>
@@ -190,7 +255,7 @@ export default function StudioWorkspace(props: Props) {
     </section>}
     {failed && <div role="alert">Studio se nije učitao. <button onClick={onTools}>Alati aplikacije</button>
       <button onClick={onClose}>Na rad</button></div>}
-    {mounted && <iframe hidden={peer || example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
+    {mounted && <iframe hidden={!!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
       src={BASE_PATH + "/studio60/review.html"} />}
     </dialog>

@@ -252,12 +252,14 @@
     const shown=!u.local||!n?null:new Set([n.id,...neighbors(d,n.id).map(e=>related(e,n.id))]);
     const edgeCount=shown?d.edges.filter(e=>shown.has(e.from)&&shown.has(e.to)).length:d.edges.length;
     const side=can&&u.edit?nodeForm(c,d,u,false):can&&u.edge&&n?edgeForm(c,d,u,n):n?inspect(c,d,u,n):'';
+    const add=can?act('node','Dodaj na kartu','Plus','primary'):'';
+    const privacy=teacherReview(c)?'<p class="d-note">Oznake i veze ostaju na tvojoj privatnoj karti. Tekst rada ostaje neizmijenjen.</p>':'';
+    const welcome=privacy&&!side;
     return `<div class="rg-wrap d-stack">
-      ${teacherReview(c)?'<p class="d-note">Oznake i veze ostaju na tvojoj privatnoj karti. Tekst rada ostaje neizmijenjen.</p>':''}
       <div class="d-between">
        <div class="d-row">${act('tags','Oznake odlomaka','Bookmark','soft')}
        ${act('register','Prijava hipoteza','FileCheck2','quiet')}</div>
-       ${can?act('node','Dodaj na kartu','Plus','primary'):''}
+       ${welcome?'':privacy+add}
       </div>
       ${u.suggest&&can&&!u.edit?`<div class="d-card d-between"><p class="d-note">Odabrani odlomak još nema mjesto na karti.</p>${act('new-tag','Označi odlomak','Plus','soft',u.suggest)}</div>`:''}
       <div class="rg-map">
@@ -269,7 +271,7 @@
            ${n?renderGraph(c,d,u,n):`<div class="d-empty">Karta je prazna. ${can?'Dodaj prvi odlomak ili prijavi hipotezu.':'Oznake će se pojaviti kad student poveže odlomke.'}</div>`}
            ${n?'<div class="rg-legend"><span>Veza</span><span>Ograničenje</span></div>':''}
         </div>
-        ${side}
+        ${welcome?`<aside class="d-stack">${privacy}<div>${add}</div></aside>`:side}
       </div>
     </div>`;
   }
@@ -301,12 +303,17 @@
       <div class="rg-register">
         ${here.map(({b,i,tags})=>{
           const heading=b.chapter!==last;last=b.chapter;
+          const label=tags.length?'Još oznaka':'Označi';
+          const description=tags.length?`Još oznaka za odlomak ${i+1}`:`Označi odlomak ${i+1}`;
+          const marker=teacherReview(c)?
+            `<button class="d-btn soft rg-mark" type="button" data-do="rg-new-tag" ${attr(b.id)} aria-label="${description}" title="${description}">${icon('Plus')}<span>${label}</span></button>`:
+            can?act('new-tag',label,'Plus','soft',b.id):'';
           return `${heading?`<h2>${h(b.heading||chs[b.chapter]||'Rad')}</h2>`:''}
             <article class="rg-entry ${u.tagBlock===b.id?'rg-entry-selected':''}" data-rg-block="${h(b.id)}">
               <small>${String(i+1).padStart(2,'0')}</small>
               <div><p>${h(b.text)}</p><div class="rg-taglist">${tagButtons(tags)}</div></div>
-              <div class="rg-end">${can?act('new-tag',tags.length?'Još oznaka':'Označi','Plus','soft',b.id):c.teacher?act('defense','Pitanje','Speech','soft',b.id):''}
-              ${teacherReview(c)?act('defense','Pitanje','Speech','soft',b.id):''}${act('jump','U radu','ArrowUpRight','quiet',b.id)}</div>
+              <div class="rg-end">${marker}${c.teacher?act('defense','Pitanje','Speech','soft',b.id):''}
+              ${act('jump','U radu','ArrowUpRight','quiet',b.id)}</div>
             </article>`;
         }).join('')||'<div class="d-empty">Nema odlomaka za prikaz.</div>'}
       </div>

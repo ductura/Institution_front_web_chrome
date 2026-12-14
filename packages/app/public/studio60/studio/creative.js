@@ -53,6 +53,9 @@ function shareableTranscript(c,a,b){
  return !!(c.privateReview&&c.teacher&&!c.imported&&c.comment&&a&&a.role===author(c)&&a.note&&
    typeof a.note==='string'&&a.note.trim()&&b&&b.text===a.text);
 }
+function shareableAudio(c,a,b){
+ return !!(c.privateReview&&c.teacher&&!c.imported&&D30.host.audio&&a&&a.role===author(c)&&safeAudio(a.clip)&&b&&b.text===a.text);
+}
 function soundCards(c){
  let list=db(c).voice;
  if(!list.length)return '<p class="d-empty">Ovdje će se pojaviti komentari uz odlomke rada.</p>';
@@ -63,8 +66,9 @@ function soundCards(c){
   ${!b||b.text!==a.text?'<small class="d-note">Izvorni je ulomak promijenjen. Provjeri kontekst.</small>':''}
   ${safeAudio(a.clip)?`<audio controls preload="metadata" aria-label="Glasovni komentar" src="${h(a.clip)}"></audio>`:''}
   ${a.note?`<div><div class="d-kicker">${a.clip?'Ručni prijepis':'Bilješka'}</div><p class="dc-pre">${h(a.note)}</p></div>`:''}
+  ${shareableAudio(c,a,b)?button('shareVoice','Podijeli snimku','Send','soft',`data-i="${i}"`):''}
   ${shareableTranscript(c,a,b)?button('prepareTranscript','Pripremi tekst za studenta','MessageSquareText','soft',`data-i="${i}"`)+
-    '<small class="d-note">Prije slanja pregledaj komentar. Zvučna snimka ostaje u ovoj kartici.</small>':''}
+    '<small class="d-note">Prije slanja pregledaj komentar. Prijenos teksta ne uključuje zvuk.</small>':''}
   <div class="d-between">${b?button('jump',cut(b.heading||'U radu',32),'ArrowUpRight','quiet',`data-id="${h(b.id)}"`):'<small>Odlomak uklonjen</small>'}
   ${a.role===author(c)?button('removeVoice','Ukloni','Trash2','quiet',`data-i="${i}"`):''}</div></section>`
  }).join('')
@@ -84,9 +88,11 @@ function renderVoice(c){
   </div>
   ${field('dcTranscript','Ručni prijepis ili bilješka','','Upiši poruku uz odlomak…','area','maxlength="1800"')}
   <div class="d-between">${button('sendAudio','Dodaj komentar','MessageSquareText','primary')+button('goInk','Označi rukom','PenLine','quiet')}</div>
-  <p class="d-note">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici do izlaska iz pregleda. Spremiti se može samo tekst privatne bilješke.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
+  <p class="d-note">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici dok ga izričito ne podijeliš. Tekst bilješke ostaje privatan dok ne potvrdiš slanje.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
  </section>`:none}</div>
- <div class="d-stack dc-rail"><div class="d-between"><h3>Uz ovaj rad</h3><span class="d-tag">${db(c).voice.length}</span></div>${soundCards(c)}</div></div>`
+ <div class="d-stack dc-rail"><div class="d-between"><h3>Uz ovaj rad</h3><span class="d-tag">${db(c).voice.length}</span></div>
+ ${c.privateReview&&c.teacher&&!c.imported&&D30.host.audio?button('sharedVoice','Podijeljene snimke','Headphones','quiet'):''}
+ ${soundCards(c)}</div></div>`
 }
 function mountVoice(c){
  picker(c);
@@ -129,7 +135,7 @@ function mountVoice(c){
   control('uploadAudio').disabled=busy||!!draft;
   control('sendAudio').disabled=busy;
   control('goInk').disabled=busy;
-  if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"]'))button.disabled=busy||!!draft;
+  if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"],[data-do="sharedVoice"]'))button.disabled=busy||!!draft;
   control('clearAudio').hidden=!draft;
   paragraph.disabled=busy||!!draft;
   get('.dc-rec').classList.toggle('dc-on',recording)
@@ -156,8 +162,19 @@ function mountVoice(c){
   };
   reader.readAsDataURL(blob.slice(0,blob.size,type))
  }
+ let cancelHost;
  async function start(){
   if(busy||draft)return;
+  if(D30.host.recordVoice){
+   toggle(false,true);
+   cancelHost=D30.host.recordVoice(clip=>{
+    if(!live)return;
+    if(clip instanceof Blob)prepare(clip);
+    else{toggle();msg('Snimanje je otkazano.')}
+    control('record').focus()
+   });
+   return
+  }
   if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia){msg('Preglednik ne podržava snimanje. Dodaj zvučnu datoteku ili upiši bilješku.');return}
   toggle(false,true);msg('Čekam dopuštenje za mikrofon…');
   try{
@@ -180,7 +197,7 @@ function mountVoice(c){
   if(rec?.state==='recording'){toggle(false,true);rec.stop();cleanup();msg('Pripremam zvuk za preslušavanje…')}
  }
  function close(){
-  live=false;cancelled=true;
+  live=false;cancelled=true;cancelHost?.();
   if(rec?.state==='recording')rec.stop();
   audio.pause();cleanup();audioState.delete(c.root);
   document.removeEventListener('visibilitychange',hide);window.removeEventListener('pagehide',close)
@@ -195,13 +212,19 @@ function mountVoice(c){
   notes?.delete(b.id);
   db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});c.refresh('Komentar je dodan uz odlomak.')
  }});
- meter();toggle();if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia)msg('Ako preglednik ne može snimati, dodaj datoteku do 310 kB ili upiši bilješku.');
+ meter();toggle();if(!D30.host.recordVoice&&(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia))msg('Ako preglednik ne može snimati, dodaj datoteku do 310 kB ili upiši bilješku.');
  return close
 }
 register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
  if(cmd==='jump')return hop(c,el);
  if(cmd==='goInk')return c.go('ink');
  if((cmd==='prepareTranscript'||cmd==='removeVoice')&&c.privateReview&&audioState.get(c.root)?.pending())return;
+ if(cmd==='sharedVoice'&&c.privateReview&&c.teacher&&!c.imported)return D30.host.audio();
+ if(cmd==='shareVoice'){
+  const a=db(c).voice[Number(el.dataset.i)],b=a&&find(c,a.pid);
+  if(!shareableAudio(c,a,b))return c.toast('Provjeri snimku i odlomak prije dijeljenja.');
+  return D30.host.audio(b.id,Array.from(b.text.trim()).slice(0,1800).join('').trimEnd(),a.note||'',a.clip)
+ }
  if(cmd==='prepareTranscript'){
   const a=db(c).voice[Number(el.dataset.i)],b=a&&find(c,a.pid);
   if(!shareableTranscript(c,a,b))return c.toast('Provjeri bilješku i odlomak prije slanja.');

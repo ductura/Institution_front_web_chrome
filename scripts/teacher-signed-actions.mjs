@@ -9,9 +9,10 @@ const { chromium, expect } = createRequire(resolve("packages/app/package.json"))
 const reference = resolve(process.argv[2]);
 const origin = new URL(process.argv[3]).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(origin).hostname));
-const compare = process.env.COMPARE_SIGNED === "1";
+const diagnostic = process.env.COMPARE_SIGNED === "same-input";
+const compare = diagnostic || process.env.COMPARE_SIGNED === "1";
 const prefix = "/aplikacija/studio60/";
-const out = resolve(process.env.REPORT_DIR || "viz-out/teacher-signed");
+const out = resolve(process.env.REPORT_DIR || (diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
 mkdirSync(out, { recursive: true });
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const vectors = JSON.parse(readFileSync("src/client/migration-contract-vectors.generated.json","utf8"));
@@ -63,6 +64,7 @@ async function mountTeacher(page, model) {
     ["/works/"+documentId+"/consultation-records",{records:[]}],["/works/"+documentId+"/origin-composition",fixture("work.origin-composition.get","nothing-recorded")],
     ["/works/"+documentId+"/milestones",{milestones:[]}],["/works/"+documentId+"/versions",{versions,nextBeforeRevision:null}],
     ["/notifications",{notifications:[]}],
+    ["/works/"+documentId+"/studio-exchange/portfolio",{items:[],candidates:[]}],
   ]);
   await page.route("**/api/v1/**",route => {
     const url = new URL(route.request().url());
@@ -127,8 +129,8 @@ const scenarios = {
   19:['?[data-do=as-std-form][data-id=example]',{"as-example-title":"Primjer","as-example-text":"Usporedba dviju skupina.","as-example-why":"Uzorci se razlikuju."},"as-std-save"],
   20:[{"cc-focus":"Dopuni uvod."},"cc-ready-save"],21:[{"cc-question":"Koje je istraživačko pitanje?","cc-premise":"Mijenjamo uzorak.","cc-what":"Mijenja li se rezultat?"},"cc-save-q"],
   22:["cc-alt"],23:["rating","as-submit"],24:["rg-review-mark",{"rg-block":1,"rg-private":"Nalaz o uzorku treba poduprijeti."},"rg-review-save"],25:[{"cc-partner":"Drugi mentor","cc-topic":"Usporedba","cc-lead":"Navesti veličinu uzorka."},"cc-pair-create"],
-  26:[{"as-task":"Osvrt na metodologiju."},"as-task-save"],27:["ev-open-term"],28:["ev-attach","ev-audit"],
-  29:[{"dcTitle":"Uvod","dcBody":"Početna ideja."},"storeCard","zoom"],30:["cc-filter"],
+  26:["preview-role",{"as-task":"Osvrt na metodologiju."},"as-task-save"],27:["ev-open-term"],28:["ev-attach","ev-audit"],
+  29:[{"dcTitle":"Uvod","dcBody":"Početna ideja."},"storeCard","zoom"],30:["cc-portfolio-open"],
   31:["df-diff","df-whole"],32:["df-only-open"],
   33:["lit-matrix","lit-row-add",{"lit-title":"Participation in America: Political Democracy and Social Equality","lit-author":"Verba, Sidney i Nie, Norman H.","lit-year":"1972"},"lit-row-save","@33","lit-link-save","lit-mute","lit-mute"],
   34:["sc-import",{"sc-name":"Ispitanici","sc-raw":"Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12"},"sc-save-local",{"sc-label":"Analiza odaziva"},"sc-save"],
@@ -148,6 +150,24 @@ const scenarios = {
 };
 async function act(page, frame, step, actions) {
   const panel=frame.locator(".d-content");
+  if(step==="preview-role") {
+    await panel.getByRole("button",{name:"Isprobaj kao recenzent"}).click();
+    const href=await page.getByRole("link",{name:/Isprobaj kao recenzent/}).getAttribute("href");
+    assert.equal(href,prefix+"index.html?studio=peer&preview=student");
+    const [demo]=await Promise.all([
+      page.waitForEvent("popup",{timeout:7500}),
+      page.getByRole("link",{name:/Isprobaj kao recenzent/}).click(),
+    ]);
+    try {
+      await demo.waitForURL(origin+href,{timeout:7500});
+      await expect(demo.locator("#d30-title")).toHaveText("Vršnjački pregled");
+      assert.deepEqual(await demo.evaluate(()=>[D30.host.read().demo,D30.host.teacher()]),[true,false]);
+    } finally { await demo.close(); }
+    await page.getByRole("button",{name:"Natrag u Studio"}).click();
+    await expect(panel).toBeVisible();
+    assert.deepEqual(await panel.evaluate(()=>[D30.host.read().demo,D30.host.teacher()]),[false,true]);
+    return;
+  }
   if (typeof step === "object") {
     for(const [key,value] of Object.entries(step)) {
       const field=panel.locator("#"+key);
@@ -192,6 +212,15 @@ async function act(page, frame, step, actions) {
     await panel.locator("#d-packet").setInputFiles({name:download.suggestedFilename(),mimeType:"application/json",buffer});
     return;
   }
+  if(step==="cc-portfolio-open"){
+    await panel.locator('[data-do="cc-portfolio-open"]').click();
+    const portfolio=page.getByRole("region",{name:"Portfelj napretka",exact:true});
+    await expect(portfolio).toContainText("Nema podijeljenih osvrta.");
+    await portfolio.getByRole("button",{name:/Sve vještine/}).click();
+    await portfolio.getByRole("button",{name:"Natrag u Studio"}).click();
+    await expect(panel.locator('[data-do="cc-portfolio-open"]')).toBeVisible();
+    return;
+  }
   if(step.startsWith("@")) return go(frame,+step.slice(1),actions[+step.slice(1)-1]);
   await panel.locator(step.startsWith("?") ? step.slice(1) : '[data-do="'+step+'"]:enabled:visible').first().click({timeout:4000});
 }
@@ -207,6 +236,19 @@ try {
   assert.deepEqual(actions.map(a=>a.n),Array.from({length:60},(_,i)=>i+1));
   assert.equal(new Set(actions.map(x=>x.id)).size,49);
   const {live,state} = await mountTeacher(app,model);
+  if (diagnostic) {
+    // Diagnostic only. Feed the original ZIP renderer the test submission instead of
+    // its sample project. Do not copy UI, saved notes, callbacks or permissions.
+    const input=await live.locator("body").evaluate(()=>({work:D30.host.read(),anchor:D30.host.prepare()}));
+    for (const k of ["host","title","version","teacher","canEdit","frozen"]) assert.equal(input.work[k],model[k]);
+    await zip.evaluate(({work,anchor})=>{
+      const original=D30.host.read();
+      const prepare=D30.host.prepare.bind(D30.host);
+      const {key,history,chapters,blocks,author,mentor,sources,rules,workTitles}=work;
+      D30.host.read=()=>({...original,key,history,chapters,blocks,author,mentor,sources,rules,workTitles,demo:false});
+      D30.host.prepare=()=>{prepare();return {...anchor};};
+    },input);
+  }
   await zip.locator('[data-studio="home"]').first().click();
   if (compare) {
     // Keep all account-specific controls visible. These are measurements, not
@@ -221,13 +263,13 @@ try {
           await document.fonts.ready;
           await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         });
-        return sha(await page.screenshot({path:resolve(out,action.id+"-"+label+".png"),caret:"hide",animations:"disabled"}));
+        return sha(await page.screenshot({path:resolve(out,(diagnostic?"input-":"")+action.id+"-"+label+".png"),caret:"hide",animations:"disabled"}));
       };
       const [reference, actual] = await Promise.all([capture(zip,zip,"zip"),capture(app,live,"app")]);
       results.push({...action, reference, actual, equal:reference === actual});
     }
-    writeFileSync(resolve(out,"signed-comparison.json"),JSON.stringify({results,errors},null,2));
-    console.log("Compared",results.length,"matching",results.filter(r=>r.equal).length,"page errors",errors.length);
+    writeFileSync(resolve(out,diagnostic?"same-input-comparison.json":"signed-comparison.json"),JSON.stringify({results,errors},null,2));
+    console.log(diagnostic?"ZIP with submission data":"Original ZIP","Compared",results.length,"matching",results.filter(r=>r.equal).length,"page errors",errors.length);
     assert.equal(results.length,49);
     assert.deepEqual(errors,[]);
   } else {
@@ -257,7 +299,7 @@ try {
         }
       }
       const after=await inventory(live);
-      if (action.n===30) assert.match(after.text,/Nema podijeljenih osvrta/);
+      if (action.n===30) assert.match(after.text,/Otvori podijeljene osvrte/);
       if (action.n===3 && !missing) await expect(live.locator(".d-content")).toContainText("38 → 39");
       if (action.n===28 && !missing) await expect(live.locator(".d-content")).toContainText("Za pregled · 1");
 

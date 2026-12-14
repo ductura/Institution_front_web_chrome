@@ -109478,5 +109478,666 @@
         "unavailable"
       ]
     }
+  },
+  "work.studio-exchange.get": {
+    "path": "/api/v1/works/{documentId}/studio-exchange/{lane}",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "lane"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "lane": {
+          "anyOf": [
+            {
+              "const": "audio",
+              "type": "string"
+            },
+            {
+              "const": "portfolio",
+              "type": "string"
+            },
+            {
+              "const": "mentors",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "entries visible in one lane of the work",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "candidates",
+                "items"
+              ],
+              "properties": {
+                "candidates": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "minLength": 1,
+                        "maxLength": 1800,
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "items": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
+                          "nodeId",
+                          "quote",
+                          "note",
+                          "audio",
+                          "own"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "audio",
+                            "type": "string"
+                          },
+                          "nodeId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "quote": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "note": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "audio": {
+                            "minLength": 18,
+                            "maxLength": 413360,
+                            "type": "string"
+                          },
+                          "own": {
+                            "type": "boolean"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
+                          "period",
+                          "skill",
+                          "text",
+                          "feedback"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "portfolio",
+                            "type": "string"
+                          },
+                          "period": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "skill": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "text": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "feedback": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
+                          "nodeId",
+                          "quote",
+                          "topic",
+                          "lead",
+                          "second",
+                          "proposal",
+                          "objection",
+                          "final",
+                          "side",
+                          "otherName",
+                          "proposedBy"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "mentors",
+                            "type": "string"
+                          },
+                          "nodeId": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "quote": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "topic": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "lead": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "second": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "proposal": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "objection": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "final": {
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "side": {
+                            "anyOf": [
+                              {
+                                "const": "lead",
+                                "type": "string"
+                              },
+                              {
+                                "const": "second",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "otherName": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          },
+                          "proposedBy": {
+                            "anyOf": [
+                              {
+                                "const": "",
+                                "type": "string"
+                              },
+                              {
+                                "const": "lead",
+                                "type": "string"
+                              },
+                              {
+                                "const": "second",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.studio-exchange.post": {
+    "path": "/api/v1/works/{documentId}/studio-exchange/{lane}",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "lane"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "lane": {
+          "anyOf": [
+            {
+              "const": "audio",
+              "type": "string"
+            },
+            {
+              "const": "portfolio",
+              "type": "string"
+            },
+            {
+              "const": "mentors",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "nodeId",
+            "quote",
+            "note",
+            "audio",
+            "op"
+          ],
+          "properties": {
+            "lane": {
+              "const": "audio",
+              "type": "string"
+            },
+            "nodeId": {
+              "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+              "type": "string"
+            },
+            "quote": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "note": {
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "audio": {
+              "minLength": 18,
+              "maxLength": 413360,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "period",
+            "skill",
+            "text",
+            "op"
+          ],
+          "properties": {
+            "lane": {
+              "const": "portfolio",
+              "type": "string"
+            },
+            "period": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "skill": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "nodeId",
+            "quote",
+            "topic",
+            "lead",
+            "op",
+            "otherId"
+          ],
+          "properties": {
+            "lane": {
+              "const": "mentors",
+              "type": "string"
+            },
+            "nodeId": {
+              "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+              "type": "string"
+            },
+            "quote": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "topic": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "lead": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            },
+            "otherId": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "anyOf": [
+                {
+                  "const": "audio",
+                  "type": "string"
+                },
+                {
+                  "const": "portfolio",
+                  "type": "string"
+                }
+              ]
+            },
+            "op": {
+              "const": "revoke",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "portfolio",
+              "type": "string"
+            },
+            "op": {
+              "const": "feedback",
+              "type": "string"
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op",
+            "text"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "mentors",
+              "type": "string"
+            },
+            "op": {
+              "anyOf": [
+                {
+                  "const": "second",
+                  "type": "string"
+                },
+                {
+                  "const": "propose",
+                  "type": "string"
+                },
+                {
+                  "const": "return",
+                  "type": "string"
+                }
+              ]
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "mentors",
+              "type": "string"
+            },
+            "op": {
+              "const": "approve",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "responses": {
+      "200": {
+        "description": "the change was applied",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "saved"
+              ],
+              "properties": {
+                "saved": {
+                  "const": true,
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }

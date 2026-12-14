@@ -126,8 +126,22 @@
     const original = targets.get(id);
     return original !== undefined && exit('studio-jump', { id: original });
   }
+  let micTicket = 0, onRecording = null;
   D30.host = Object.freeze({
+    recordVoice: done => {
+      onRecording = done;
+      post('studio-microphone', { ticket: ++micTicket });
+      return () => { if (onRecording === done) onRecording = null; };
+    },
     peerReview: () => post('studio-peer'),
+    portfolio: () => post('studio-portfolio'),
+    mentors: id => post('studio-mentors', { nodeId: targets.get(id) }),
+    audio: (id, quote, note, audio) => {
+      if(id===undefined)return post('studio-audio');
+      const nodeId=targets.get(id);
+      if(nodeId)return post('studio-audio', { initial: { nodeId, quote, note, audio } });
+      D30.toast('Provjeri označeni odlomak prije dijeljenja.');
+    },
     discussion: () => discussion,
     reply: (topic, body) => post('studio-defence-preview', {
       op: 'discussion', number: topic.number, count: topic.count, body,
@@ -145,7 +159,7 @@
     teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
-    nativeTools: () => exit('studio-tools'), example: () => post('studio-example'),
+    nativeTools: () => exit('studio-tools'), example: tool => post('studio-example', { tool }),
     toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
   });
 
@@ -161,6 +175,14 @@
   };
   channel.port1.onmessage = event => {
     const input = event.data;
+    if (input?.type === 'studio-microphone-result') {
+      if (input.ticket === micTicket && visible) {
+        const done = onRecording;
+        onRecording = null;
+        done?.(input.clip);
+      }
+      return;
+    }
     if (input?.type === 'studio-defence') {
       acceptDefence(input.feed);
       if (visible) window.dispatchEvent(new Event('studio-defence'));
@@ -172,7 +194,11 @@
     }
     if (input?.type === 'studio-status') { saved = input.status; status(); return; }
     if (input?.type === 'studio-resume') {
-      const button = input.from === 'peer' ? '[data-do=as-peer-assignment]' :
+      const button = input.from === 'preview' ? '[data-sys=preview]' :
+        input.from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
+        input.from === 'mentors' ? '[data-do=cc-pair-open]' :
+        input.from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
+        input.from === 'peer' ? '[data-do=as-peer-assignment]' :
         document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
       document.querySelector(button)?.focus();
       return;
