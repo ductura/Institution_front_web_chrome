@@ -135,6 +135,17 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(document.activeElement).toBe(menu);
   });
 
+  it("keyboard activation of Izbornik focuses the current destination, or the first when absent", () => {
+    const { side, menu } = mount({ current: ITEMS[1]!.href });
+    menu.focus();
+    act(() => menu.click());
+    expect(document.activeElement).toBe(side.querySelector('nav a[aria-current="page"]'));
+    act(() => menu.click());
+    act(() => root!.render(shell({ current: "/student/drugo" })));
+    act(() => menu.click());
+    expect(document.activeElement).toBe(side.querySelector("nav a"));
+  });
+
   it("names the person at the drawer's foot and reads the page's theme when the account menu opens", () => {
     document.documentElement.setAttribute("data-theme", "light");
     const { side, menu } = mount({ person: { name: "Ana Ivić", role: "Student" } });

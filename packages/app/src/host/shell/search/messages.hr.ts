@@ -15,6 +15,7 @@ export const searchText = {
     admin: "Osoba, kolegij ili stranica",
     operator: "Naziv stranice",
   },
+  clearQuery: "Očisti upit",
   empty: "Ništa ne odgovara upitu.",
   loading: "Učitavanje…",
   incompleteRosters: "Neki popisi studenata nisu dostupni. Rezultati mogu biti nepotpuni.",
