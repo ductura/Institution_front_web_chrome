@@ -91,12 +91,17 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   ] as const) {
     await player.getByRole('button', { name: legend, exact: true }).click();
     const mark = player.locator('[data-picker="legend"]').getByRole('button');
-    await expect(mark).toHaveCount(1);
-    await expect(mark).toContainText(annotation);
-    await mark.click();
+    // A restore replaces the complete paragraph in several steps. All of them
+    // belong to one confirmed segment. Its last step shows the restored text.
+    const restoring = legend === railMessages.legendRestore;
+    await expect(mark).toHaveCount(restoring ? 3 : 1);
+    for (const item of await mark.all()) await expect(item).toContainText(annotation);
+    await mark.last().click();
     const sheet = player.getByRole('document');
-    await expect(sheet.locator('del')).toBeVisible();
-    await expect(sheet.locator('ins')).toBeVisible();
+    if (!restoring) {
+      await expect(sheet.locator('del')).toBeVisible();
+      await expect(sheet.locator('ins')).toBeVisible();
+    }
     // At the selected change the sheet also displays the removed text, crossed out. Read the
     // current text from a detached copy; keep those visible decorations in the actual player.
     await expect.poll(() => sheet.evaluate((element) => {
