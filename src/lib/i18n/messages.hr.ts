@@ -2232,8 +2232,10 @@ export const hr = {
       purpose: "Prikaz uživo i reprodukcija služit će praćenju nastanka rada i komentarima, nikad ocjeni ni rangiranju.",
       history: "Povijest verzija i sažetak procesa, isti kao što ga vidite Vi.",
       // DAN-235 (D-130, PRODUCT §5 rules 5 and 17): the mentor's working records by kind.
-      // Rubric, report draft and grade publication are conditional (D-135, D-136): stated as unavailable, never promised.
-      workingNotes: `Mentor (nastavnik zadatka) moći će voditi i radne zapise o Vašem radu: oznaku zadnjeg pregleda s vremenom, privatne bilješke i predloške komentara. Oni nisu prikaz rada: nećete ih vidjeti u aplikaciji, ali ćete ih moći zatražiti pravom pristupa. U njima nema mjera ni zaključaka koje je izračunala ${APP_NAME}. Ne ulaze u sažetak, izvoz ni predaju, brišu se kad i rad i ne smiju utjecati na kašnjenje ni ocjenu. Rubrika i nacrt izvješća također bi bili radni zapisi, ali se u Ducturi zasad ne vode. Ni objava ocjene u Ducturi zasad nije dostupna.`,
+      // Private working records stay separate from the published assessment and working grade.
+      workingNotes: `Mentor (nastavnik zadatka) moći će voditi i radne zapise o Vašem radu: oznaku zadnjeg pregleda s vremenom, privatne bilješke i predloške komentara. Oni nisu prikaz rada: nećete ih vidjeti u aplikaciji, ali ćete ih moći zatražiti pravom pristupa. U njima nema mjera ni zaključaka koje je izračunala ${APP_NAME}. Ne ulaze u sažetak, izvoz ni predaju, brišu se kad i rad i ne smiju utjecati na kašnjenje ni ocjenu. Nacrt izvješća u Ducturi se zasad ne vodi.`,
+      rubric: "Ako nastavnik postavi rubriku, u aplikaciji vidite kriterije i opise razina. Odabrane razine za Vaš rad i obrazloženje vidite tek kada ih nastavnik objavi. Privatne bilješke uz kriterije ne objavljuju se.",
+      workingGrade: "Za predani rad koji se ocjenjuje nastavnik može objaviti radnu ocjenu. Vidite posljednju objavljenu radnu ocjenu; nova neobjavljena izmjena ne mijenja taj prikaz. Radna ocjena nije konačna. Službena ocjena vodi se u ISVU-u.",
       noVerdict: `${APP_NAME} ne procjenjuje autorstvo ni korištenje AI-ja.`,
     },
     // D-05, PRODUCT §6 "Profili evidencije": only for the extended profile.
@@ -2247,7 +2249,7 @@ export const hr = {
     confirmed: "Potvrđeno {time}. Zapis počinje s prvom izmjenom.",
     openEditor: "Otvori editor",
     errors: {
-      stale: "Nastavnik je u međuvremenu objavio novu verziju zadatka. Ponovno učitajte stranicu i pročitajte je.",
+      stale: "Obavijest se u međuvremenu promijenila. Ponovno učitajte stranicu i pročitajte je.",
       unauthorized: "Prijava nije valjana. Prijavite se ponovno.",
       forbidden: "Ovaj račun ne može potvrditi obavijest za ovaj zadatak.",
       invalid: "Potvrda nije prihvaćena. Ponovno učitajte stranicu.",

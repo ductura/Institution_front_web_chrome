@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card asks, records and shows the conversation.
 // Invented assignment, invented server: the request route answers as the contract says and the
 // conversation route returns what was recorded.
@@ -15,7 +16,7 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const ANSWER = "Izmišljeni odgovor: rečenica je jasna, zarez nakon uvoda nije potreban.";
 
 const noticeBody = (over: Record<string, unknown> = {}) => ({
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni esej o gradskim vrtovima",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Izmišljeni esej o gradskim vrtovima",
   instructions: "Opišite izmišljeni vrt.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["formatting", "proofreading", "transcription"], evidenceProfile: "basic",

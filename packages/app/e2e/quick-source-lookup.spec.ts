@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-14 (NF2-P7, P2-10a): "Brzi izvor" looks a DOI or an ISBN up over the server, `sources.lookup.post`.
 // Invented assignment, invented server: only the identifier leaves the browser, the form is filled and the
 // student checks it before saving; not found, a refused identifier, an unavailable lookup and no network each
@@ -15,7 +16,7 @@ const DOI = "10.1234/izmisljeno.2026.7";
 const openWork = JSON.parse(generatedDefaults().operation("POST", "/api/v1/evidence/open")!.answer!.body!);
 
 const notice = {
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni esej o čitanju naglas",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Izmišljeni esej o čitanju naglas",
   instructions: "Opišite izmišljeno čitanje.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "not_allowed", aiPurposes: [], evidenceProfile: "basic",
   wordMin: 500, wordMax: 1500, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z",
