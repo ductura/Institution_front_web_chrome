@@ -42,14 +42,21 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   const [cards, replaceCards] = useState<Cards | null>(null);
   const focused = useRef<HTMLTextAreaElement | null>(null);
   const [held, setHeld] = useState<string | null>(null);
-  const setCards = useCallback((value: Cards | null) => {
+  const [canCreate, setCanCreate] = useState(false);
+  const queuedCreate = useRef<((snapshot: Cards) => void) | null>(null);
+  const [busy, setBusy] = useState(false);
+  const setCards = useCallback((value: Cards | null, visibleIdle = false) => {
+    if (!visibleIdle) setCanCreate(value !== null);
+    if (!value && queuedCreate.current) {
+      queuedCreate.current = null;
+      setBusy(false);
+    }
     setHeld(null);
     replaceCards(value);
   }, []);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const version = useRef(0);
   const reading = useRef(false);
@@ -74,8 +81,12 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       const newer = new Map<string, number>();
       for (const card of [...shared, ...personal]) newer.set(card.id, Math.max(card.revision, newer.get(card.id) ?? 0));
       const latest = (card: PortfolioItem | PrivateItem) => newer.get(card.id) === card.revision;
-      setCards({ shared: shared.filter(latest), personal: personal.filter(latest) });
+      const snapshot = { shared: shared.filter(latest), personal: personal.filter(latest) };
+      setCards(snapshot);
       setError("");
+      const create = queuedCreate.current;
+      queuedCreate.current = null;
+      create?.(snapshot);
     } else {
       setCards(null);
       const kinds = [feed.kind, own?.kind];
@@ -86,12 +97,12 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
 
   useEffect(() => {
     if (!open) { setCards(null); setPaused(false); setError(""); setNotice(""); return; }
-    const invalidate = () => { version.current++; reading.current = false; setCards(null); };
+    const invalidate = (visibleIdle = false) => { version.current++; reading.current = false; setCards(null, visibleIdle); };
     const visibility = () => { if (document.hidden) invalidate(); else void refresh(); };
     void refresh();
     const stop = backgroundPoll(() => { void refresh(); }, 5000, () => {
       // A shared card can be withdrawn during a visible idle pause too.
-      invalidate();
+      invalidate(student && !document.hidden && current());
       // Keep just the focused local input mounted until the new read settles.
       // No server text, card metadata or write controls survive a pause.
       const field = focused.current;
@@ -104,13 +115,26 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     return () => {
       version.current++;
       reading.current = false;
+      if (queuedCreate.current) {
+        queuedCreate.current = null;
+        setBusy(false);
+      }
       stop();
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [open, refresh, setCards, current, student]);
 
-  async function send(command: Command, message: string, done: () => void) {
-    if (!open || lock.current || document.hidden || !current() || !cards) return;
+  async function send(command: Command, message: string, done: () => void, snapshot = cards) {
+    if (!open || lock.current || queuedCreate.current || document.hidden || !current()) return;
+    if (!snapshot) {
+      // Pointer-down may already have started the wake read. Only an explicit
+      // save of a new reflection can join it, never a change to an old card.
+      if (!student || !canCreate || command.op !== "create") return;
+      queuedCreate.current = fresh => { void send(command, message, done, fresh); };
+      setBusy(true);
+      void refresh();
+      return;
+    }
     lock.current = true;
     setBusy(true);
     version.current++;
@@ -126,9 +150,9 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     } else {
       const destination = command.op === "create" ? command.lane :
         command.op === "share" ? "portfolio" : command.op === "withdraw" ? "private" : null;
-      const limit = destination === "private" && cards.personal.length >= 100
+      const limit = destination === "private" && snapshot.personal.length >= 100
         ? "Već imaš 100 privatnih osvrta. Prvo izbriši jedan od njih."
-        : destination === "portfolio" && cards.shared.length >= 100
+        : destination === "portfolio" && snapshot.shared.length >= 100
           ? "Već imaš 100 podijeljenih osvrta. Prvo opozovi dijeljenje jednog od njih." : "";
       setNotice(outcome === "conflict" && limit ? limit : failure[outcome]);
       if (outcome === "signedOut") onSessionEnd?.();
@@ -137,7 +161,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     if (student && outcome !== "invalid") setCards(null);
     await refresh();
   }
-  return { focused, held, items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
+  return { focused, held, canCreate, items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
 }
 
 function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { feedback?: string }; currentTitle?: string }) {
@@ -242,7 +266,7 @@ function StudentWork(props: StudentProps) {
           <Checkbox label="Prikaži i mentoru" checked={share} disabled={data.busy} onChange={e => setShare(e.target.checked)} />
           <div className={styles.row}>
             <Button tone="quiet" disabled={data.busy} onClick={() => { setAdding(false); setShare(false); }}>Odustani</Button>
-            <Button busy={data.busy} disabled={!data.items} onClick={save}>Spremi osvrt</Button>
+            <Button busy={data.busy} disabled={!data.canCreate} onClick={save}>Spremi osvrt</Button>
           </div>
         </section>}
         <Select label="Osvrti po vještini" options={[{ value: "", label: "Sve vještine" }, ...choices]} value={filter}

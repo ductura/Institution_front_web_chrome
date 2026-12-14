@@ -137,10 +137,14 @@ describe("Poveži dokument iz Worda", () => {
         "student.addin-link.get": () => link instanceof Error || link instanceof Promise ? link : ok({ ...EMPTY, link }),
         "student.addin-link.post": () => { link = PENDING; return ok({ code: "ABCDEFGH", link }, 201); },
       });
-      await render(call);
+      const signals: AbortSignal[] = [];
+      await render(signal => {
+        if (signal) signals.push(signal);
+        return call();
+      });
       await click(t.newCode);
       expect(code()).not.toBeNull();
-      return { calls, update: (next: unknown) => { link = next; } };
+      return { calls, signals, update: (next: unknown) => { link = next; } };
     }
 
     it.each([-120_000, 120_000])("uses the server lifetime when the device clock is off by %i ms", async (skew) => {
@@ -238,6 +242,36 @@ describe("Poveži dokument iz Worda", () => {
       expect(code()).toBeNull();
       await act(async () => { resolveFresh(ok({ ...EMPTY, link: PAIRED })); });
       expect(stateText()).toContain("programa Word");
+    });
+
+    it("shows a replacement code when an old check fails during issuance and the next hangs", async () => {
+      let issued = false;
+      let checks = 0;
+      let finish!: (answer: Answer) => void;
+      const replacement = new Promise<Answer>(resolve => { finish = resolve; });
+      const { call } = apiOf({
+        "student.addin-link.get": () => {
+          if (!issued) return ok(EMPTY);
+          checks++;
+          if (checks === 1) return ok({ ...EMPTY, link: PENDING });
+          if (checks === 2) return new Error("offline");
+          return new Promise<Answer>(() => {});
+        },
+        "student.addin-link.post": () => {
+          if (issued) return replacement;
+          issued = true;
+          return ok({ code: "ABCDEFGH", link: PENDING }, 201);
+        },
+      });
+      await render(call);
+      await click(t.newCode);
+      await click(t.newCodeAgain);
+      await advance(WATCH_MS);
+      expect(host.textContent).toContain(t.unavailable);
+      await act(async () => { finish(ok({ code: "JKLMNPQR", link: { ...PENDING, linkId: "new" } }, 201)); });
+      await advance(WATCH_MS);
+      expect(checks).toBe(3);
+      expect(code()?.textContent).toContain("JKLM");
     });
 
     it("shows the issued code immediately and replaces a stalled first check before expiry", async () => {
@@ -421,7 +455,7 @@ describe("Poveži dokument iz Worda", () => {
     });
 
     it("recovers a stalled background refresh after pairing without stacking more reads", async () => {
-      const { calls, update } = await issue();
+      const { calls, update, signals } = await issue();
       update(PAIRED);
       await advance(WATCH_MS);
       expect(stateText()).toContain("programa Word");
@@ -431,10 +465,13 @@ describe("Poveži dokument iz Worda", () => {
       const count = calls.length;
       await advance(30_000);
       expect(host.textContent).toContain(t.unavailable);
-      await advance(60_000);
+      const stalled = signals.at(-1);
+      expect(stalled?.aborted).toBe(false);
       expect(calls).toHaveLength(count);
       update(PAIRED);
-      await click(t.retry);
+      await advance(PAIRED_WATCH_MS);
+      expect(stalled?.aborted).toBe(true);
+      expect(calls).toHaveLength(count + 1);
       await act(async () => { finish(ok(EMPTY)); });
       expect(stateText()).toContain("programa Word");
       await advance(PAIRED_WATCH_MS);

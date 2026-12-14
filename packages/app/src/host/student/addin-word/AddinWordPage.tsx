@@ -39,7 +39,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
   const [linked, setLinked] = useState(false);
-  const currentRead = useRef<"idle" | "reading" | "crossedExpiry" | "stalled">("idle");
+  const currentRead = useRef<"idle" | "reading" | "crossedExpiry">("idle");
   const [finalDue, setFinalDue] = useState(false);
   const expiryRetries = useRef(0);
   const [expired, setExpired] = useState<number | null>(null);
@@ -93,7 +93,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   // Supersede a stalled pending read at most once per 30 seconds. The
   // previous transport is aborted by the read effect before its replacement.
   useEffect(() => {
-    if (!stagingHost() || finalDue || currentRead.current === "idle" || currentRead.current === "stalled") return;
+    if (!stagingHost() || finalDue || currentRead.current === "idle") return;
     const reading = generation.current;
     const timer = window.setTimeout(() => {
       if (reading !== generation.current || currentRead.current === "idle") return;
@@ -104,12 +104,13 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       // A slow answer is still useful until another attempt supersedes it.
       // Only a read started before expiry is known to be stale already.
       if (currentRead.current === "crossedExpiry") generation.current++;
-      currentRead.current = linked ? "stalled" : "idle";
+      // The next active paired tick may now replace the stalled request.
+      currentRead.current = "idle";
       // A timeout consumes the same bounded retry budget as any failed read.
       setView({ kind: "unavailable" });
     }, 30_000);
     return () => window.clearTimeout(timer);
-  }, [attempt, assignmentId, view, shown, finalDue, linked]);
+  }, [attempt, assignmentId, view, shown, finalDue]);
 
   // Issuance happened somewhere between request and response. Stop showing
   // the code at the earliest expiry, but observe pairing until the latest.
@@ -196,7 +197,8 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   }, [view, retry, finalDue]);
 
   async function askCode() {
-    if (busy !== null) return;
+    if (busy !== null || view?.kind !== "ok") return;
+    const beforeIssue = view.value;
     setNote(null);
     setBusy("code");
     const requested = performance.now();
@@ -211,10 +213,16 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       const lifetime = Date.parse(outcome.link.codeExpiresAt) - Date.parse(outcome.link.createdAt);
       setShown({ hideAt: requested + lifetime, deadline: performance.now() + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
       if (stagingHost()) {
+        setLinked(false);
+        setFinalDue(false);
+        expiryRetries.current = 0;
         if (document.hidden) { setView(null); return; }
         // The successful POST already confirms this link. Do not wait for
         // another round trip to show the only copy of the issued code.
-        setView(old => old?.kind === "ok" ? { kind: "ok", value: { ...old.value, link: outcome.link } } : old);
+        setView(old => ({
+          kind: "ok",
+          value: { ...(old?.kind === "ok" ? old.value : beforeIssue), link: outcome.link },
+        }));
       }
     } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
     reload();

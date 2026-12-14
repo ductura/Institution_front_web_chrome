@@ -91,6 +91,37 @@ describe("ShellNotifications over the server's archive", () => {
     }
   });
 
+  it("verifies a user archive that completes during visible idle without restarting the timer", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const { transport } = server(204);
+    const list = vi.fn(transport.list);
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      vi.useFakeTimers();
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      const delayed: InboxTransport = { ...transport, list, archive: async (id) => {
+        await delay.held;
+        return transport.archive!(id);
+      } };
+      await act(async () => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport: delayed })));
+      act(() => button("Obavijesti, nepročitanih: 1").click());
+      await act(async () => button("Arhiviraj").click());
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      const before = list.mock.calls.length;
+      await act(async () => delay.release());
+      expect(list).toHaveBeenCalledTimes(before + 1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(list).toHaveBeenCalledTimes(before + 1);
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
   it("archives through the server, reads again on 204 and shows the line under Arhivirano", async () => {
     const { transport, calls } = server(204);
     await mount(transport);

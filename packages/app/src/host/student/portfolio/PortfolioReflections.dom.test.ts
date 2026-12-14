@@ -335,6 +335,67 @@ describe("portfolio exchange", () => {
     beforeEach(() => { dom.reconfigure({ url: "https://ductura-staging.vercel.app" }); });
     afterEach(() => { dom.reconfigure({ url: original }); });
 
+    async function idleStudent() {
+      privateRows = [personal];
+      await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+      await click("Portfelj napretka");
+      await click("Novi osvrt");
+      await fill("Moj novi osvrt.");
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(host.textContent).not.toContain(personal.text);
+      const save = [...host.querySelectorAll("button")].find(b => b.textContent === "Spremi osvrt")!;
+      expect(save.disabled).toBe(false);
+      return save;
+    }
+
+    it("saves once on the first click even if the wake read started on pointer-down", async () => {
+      const save = await idleStudent();
+      let finish!: () => void;
+      read.mockClear();
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
+        finish = () => resolve({ kind: "ok", data: { items: [], candidates: [] } });
+      }));
+      await act(async () => { save.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      expect(save.disabled).toBe(false);
+      await act(async () => { save.click(); save.click(); });
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(write).not.toHaveBeenCalled();
+      await act(async () => { finish(); });
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(write.mock.calls[0]?.[1]).toMatchObject({ lane: "private", op: "create", text: "Moj novi osvrt." });
+      expect(host.textContent).toContain("Privatni osvrt je spremljen.");
+    });
+
+    it("never saves on wake alone or after a failed private read", async () => {
+      await idleStudent();
+      await act(async () => { document.dispatchEvent(new Event("pointermove")); });
+      expect(write).not.toHaveBeenCalled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      read.mockResolvedValueOnce({ kind: "ok", data: { items: [], candidates: [] } }).mockResolvedValueOnce({ kind: "denied" });
+      await click("Spremi osvrt");
+      await tick();
+      expect(write).not.toHaveBeenCalled();
+      expect(host.querySelector("textarea")?.value).toBe("Moj novi osvrt.");
+    });
+
+    it("cancels the pending save on hide even if access is restored later", async () => {
+      const save = await idleStudent();
+      let finish!: () => void;
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
+        finish = () => resolve({ kind: "ok", data: { items: [], candidates: [] } });
+      }));
+      await act(async () => { save.click(); });
+      for (const hidden of [true, false]) {
+        vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+        await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      }
+      await act(async () => { finish(); });
+      expect(write).not.toHaveBeenCalled();
+      expect(save.disabled).toBe(false);
+      await click("Spremi osvrt");
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+
     it("keeps the first keystroke during a slow resume but requires the latest feedback revision", async () => {
       await mountTeacher();
       await click("Ostavi komentar");
