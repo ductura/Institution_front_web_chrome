@@ -96,7 +96,8 @@ test("NZ-18: the aggregate links each submitted work, and the extension lists th
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/zbirni-pregled");
   await page.getByRole("button", { name: "Proširi sve" }).click();
-  await expect(main(page).getByRole("link", { name: "Demo Kompost" }).first()).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
+  await main(page).getByRole("button", { name: /Demo Kompost/ }).first().click();
+  await expect(main(page).getByRole("link", { name: /Otvori rad: Demo Kompost/ }).first()).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
   await expect(main(page).getByRole("link", { name: "Produljenje" }).first()).toBeVisible();
   await axe(page, info, "zbirni");
   await page.goto(`/aplikacija/nastavnik/zadatak/${T1}/produljenje`);

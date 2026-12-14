@@ -4,7 +4,8 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
-import { Button, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
+import { FocusList } from "../../shared/Grouped";
+import { Button, CalmGroup, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -136,6 +137,7 @@ type Item = ReturnType<typeof worksOf>[number];
 function WorkGroups({ current, late, kindOf, card }: {
   current: readonly Item[]; late: readonly Item[]; kindOf: (item: Item) => RowKind; card: (item: Item, foot?: ReactNode) => ReactNode;
 }) {
+  const [mode, setMode] = useState("state");
   const numbers = useMyNumbers("/student/moji-radovi");
   const stages = useCourseStages({ here: "/student/moji-radovi" });
   const figuresOf = new Map(numbers.view?.kind === "ready" ? numbers.view.items.map((n) => [n.work.assignmentId, n] as const) : []);
@@ -155,8 +157,17 @@ function WorkGroups({ current, late, kindOf, card }: {
     <>
       <NumbersStatus read={numbers} />
       <StagesStatus stages={stages} />
-      {GROUPS.map((g) => {
-        const rows = current.filter((item) => g.has(kindOf(item)));
+      <Select label="Grupiranje" value={mode} onChange={(event) => setMode(event.target.value)}
+        options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
+      <FocusList items={current}>
+      {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>
+        : mode === "course" ? Array.from(new Set(visible.map(item => item.courseName))).map(name => {
+          const list = visible.filter(item => item.courseName === name);
+          return <CalmGroup key={name} heading={name} headingLevel={2} count={list.length}>
+            <TaskCardList label={name}>{list.map(withFoot)}</TaskCardList>
+          </CalmGroup>;
+        }) : GROUPS.map((g) => {
+        const rows = visible.filter((item) => g.has(kindOf(item)));
         return rows.length === 0 ? null : (
           <section key={g.key} aria-labelledby={`radovi-${g.key}`}>
             <h2 id={`radovi-${g.key}`} className={own.groupTitle}>{`${t.filterStates[g.key]}: ${hrCount(rows.length, t.workForms)}`}</h2>
@@ -164,6 +175,7 @@ function WorkGroups({ current, late, kindOf, card }: {
           </section>
         );
       })}
+      </FocusList>
       {late.length === 0 ? null : (
         <Details open className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
           <TaskCardList label={t.filterStates.prosao}>{late.map(withFoot)}</TaskCardList>

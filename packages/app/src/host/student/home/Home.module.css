@@ -83,7 +83,7 @@
 
 
  :global(html[data-face]) .wrap {--ff-ui:var(--appearance-ui);--ff-display:var(--appearance-head);font-family:var(--appearance-ui);container-type:inline-size}
- :global(html[data-face]) .hero h1{font-family:var(--appearance-head);font-size:calc(clamp(2rem,4vw,2.85rem)*var(--appearance-zoom,1));letter-spacing:-.03em}
+ :global(html[data-face]) .hero h1{font-family:var(--appearance-head);font-size:calc(clamp(1.875rem,4vw,3rem)*var(--appearance-zoom,1));letter-spacing:-.03em}
 :global(html[data-face]) .today{font-size:calc(15px*var(--appearance-zoom,1))}
  :global(html[data-face]) .hero{min-height:54px;padding-inline-end:292px}
 :global(html[data-face][data-look=Minimal]) .today{display:none}

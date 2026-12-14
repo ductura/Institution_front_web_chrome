@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useContext, createContext, useRef, type ReactNode } from "react";
 import { browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
-export const looks = ["Original", "Minimal", "Focus", "Compact", "Glass"] as const;
+export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
 export const faces = [
   "Ductura",
   "Newsreader",
@@ -17,9 +17,9 @@ export const faces = [
 const symbols = [
   "M4 5h16M4 12h3m4 0h9M4 19h3m4 0h9",
   "M4 8h16M4 16h10",
-  "M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 12h6",
   "M4 5h16M4 10h16M4 15h16M4 20h16",
   "M4 4h12v12H4zM9 16v4h11V9h-4",
+  "M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 12h6",
 ];
 function Icon({ d }: { d: string }) {
   return (
@@ -65,6 +65,25 @@ export function parseAppearance(raw: string | null, previousTheme: string | null
   return out;
 }
 const Appearance = createContext(defaults);
+const SetAppearance = createContext<((prefs: Preferences) => void) | null>(null);
+export function ProfileAppearance() {
+  const prefs = useAppearance();
+  const set = useContext(SetAppearance);
+  if (!set) return null;
+  return (
+    <div className="profileAppearance">
+      <div className="modes" role="group" aria-label="Stil prikaza">
+        {looks.map((name, i) => <button type="button" key={name} onClick={() => set({ ...prefs, look: name })}
+          aria-pressed={prefs.look === name}><Icon d={symbols[i]!} />{name}</button>)}
+      </div>
+      <label>Font
+        <select value={prefs.face} onChange={event => set({ ...prefs, face: event.target.value })}>
+          {faces.map(face => <option key={face}>{face}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
 export function useAppearance() {
   return useContext(Appearance);
 }
@@ -162,7 +181,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   );
   return (
     <Appearance.Provider value={prefs}>
-      {children}
+      <SetAppearance.Provider value={set}>{children}</SetAppearance.Provider>
       {open && <Panel prefs={prefs} set={set} close={close} />}
     </Appearance.Provider>
   );

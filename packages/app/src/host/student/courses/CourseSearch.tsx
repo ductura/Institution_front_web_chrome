@@ -11,7 +11,7 @@ import { useEnrolRoute } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
 import { matchCourses } from "./model";
 
-export function CourseSearch({ base, courses }: { base: Base; courses: readonly { id: string; name: string }[] }) {
+export function CourseSearch({ base, courses, onFocusCourse }: { base: Base; onFocusCourse?: ((id: string) => void) | undefined; courses: readonly { id: string; name: string }[] }) {
   const enrol = useEnrolRoute(base);
   const [query, setQuery] = useState("");
   const hits = matchCourses(courses, query);
@@ -27,12 +27,17 @@ export function CourseSearch({ base, courses }: { base: Base; courses: readonly 
       emptyText={shown === "" ? undefined : t.searchNone.replace("{q}", shown)}
       emptyAction={{ label: t.searchEnrol, onSelect: enrol }}
       onSelectSuggestion={(item) => {
-        const target = document.getElementById(`kolegij-${item.id}`);
-        if (!target) return;
-        target.scrollIntoView({ block: "start" });
-        target.setAttribute("tabindex", "-1");
-        // The field takes the focus back right after this callback; move it on once that has happened.
-        queueMicrotask(() => target.focus({ preventScroll: true }));
+        onFocusCourse?.(item.id);
+        const focusCourse = () => {
+          const target = document.getElementById(`kolegij-${item.id}`);
+          if (!target) return;
+          target.scrollIntoView({ block: "start" });
+          target.setAttribute("tabindex", "-1");
+          // The field takes the focus back right after this callback; move it on once that has happened.
+          queueMicrotask(() => target.focus({ preventScroll: true }));
+        };
+        if (onFocusCourse) requestAnimationFrame(focusCourse);
+        else focusCourse();
       }}
     />
   );

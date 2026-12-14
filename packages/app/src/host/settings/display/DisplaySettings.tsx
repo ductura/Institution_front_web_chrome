@@ -8,7 +8,7 @@ import {
 } from "@ductura/ui";
 
 import { useLocale } from "../../../i18n";
-import { AppearanceButton } from "./Appearance";
+import { AppearanceButton, ProfileAppearance } from "./Appearance";
 import styles from "./display-settings.module.css";
 
 /**
@@ -50,6 +50,7 @@ export function DisplaySettings() {
   return (
     <Card level={2} title={d.heading}>
       <p>{d.hint}</p>
+      <ProfileAppearance />
       <AppearanceButton />
       <div className={styles.rows}>
         {row("textSize", d.textSize.label, pick("seg", d.textSize.label, TEXT_SIZES, d.textSize.options, prefs.textSize, (v) => change("textSize", v)))}

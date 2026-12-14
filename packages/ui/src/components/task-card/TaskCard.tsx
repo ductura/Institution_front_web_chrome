@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import styles from "./TaskCard.module.css";
 
@@ -82,6 +82,7 @@ export type TaskCardProps = {
  * time left under it, and everything else behind a chevron.
  */
 export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, tools, foot, as: Item = "div", marks }: TaskCardProps) {
+  const toggleId = useId();
   const [open, setOpen] = useState(false);
   // A part that is not given is not drawn and keeps no column: the card closes up around the parts it has.
   const hasLine = Boolean(course || meta || state);
@@ -97,12 +98,16 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
         </span>
       ) : null}
       <div className={styles.body}>
-        <Title className={styles.title} id={heading?.id}>{title}</Title>
+        <Title className={styles.title} id={heading?.id}>
+          {details && typeof title === "string" ? (
+            <label className={styles.titleButton} htmlFor={toggleId}>{title}</label>
+          ) : title}
+        </Title>
         {hasLine ? <span className={styles.when} id={metaId}>{course}{meta}{state}</span> : null}
       </div>
       {hasTools ? <span className={styles.tools}>
         {details ? (
-          <button type="button" className={styles.more} aria-expanded={open} aria-controls={detailsId}
+          <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={detailsId}
             aria-label={detailsLabel} title={detailsLabel} onClick={() => setOpen((was) => !was)}>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
