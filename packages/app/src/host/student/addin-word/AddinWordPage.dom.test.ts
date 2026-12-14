@@ -53,7 +53,7 @@ afterEach(async () => {
 });
 
 let renders = 0;
-async function render(call: () => never) {
+async function render(call: (signal?: AbortSignal) => never) {
   // Each render is a new visit of the page (a new key), as a reload would be.
   renders++;
   await act(async () => root.render(h(AddinWordPage, { key: renders, assignmentId: A, call })));
@@ -240,9 +240,77 @@ describe("Poveži dokument iz Worda", () => {
       expect(stateText()).toContain("programa Word");
     });
 
-    async function slowReturn() {
+    it("shows the issued code immediately and replaces a stalled first check before expiry", async () => {
+      let reads = 0;
+      let finish!: (answer: Answer) => void;
+      const stalled = new Promise<Answer>(resolve => { finish = resolve; });
+      const { call } = apiOf({
+        "student.addin-link.get": () => {
+          reads++;
+          if (reads === 1) return ok(EMPTY);
+          return reads === 2 ? stalled : ok({ ...EMPTY, link: PAIRED });
+        },
+        "student.addin-link.post": () => ok({ code: "ABCDEFGH", link: PENDING }, 201),
+      });
+      const signals: AbortSignal[] = [];
+      await render(signal => {
+        if (signal) signals.push(signal);
+        return call();
+      });
+      await click(t.newCode);
+      expect(code()).not.toBeNull();
+      await advance(25_000);
+      expect(reads).toBe(2);
+      await advance(5_000);
+      expect(reads).toBe(3);
+      expect(signals[1]?.aborted).toBe(true);
+      expect(stateText()).toContain("programa Word");
+      await act(async () => { finish(ok({ ...EMPTY, link: PENDING })); });
+      expect(code()).toBeNull();
+      expect(stateText()).toContain("programa Word");
+    });
+
+    it.each(["visible", "activity"])("resumes paired records after a transient error on %s", async (resume) => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      update(new Error("offline"));
+      await advance(PAIRED_WATCH_MS);
+      expect(host.textContent).toContain(t.unavailable);
+      if (resume === "visible") await visibility(true);
+      else await advance(300_000);
+      const count = calls.length;
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+      update(PAIRED);
+      if (resume === "visible") await visibility(false);
+      else await act(async () => { document.dispatchEvent(new Event("keydown")); });
+      expect(calls).toHaveLength(count + 1);
+      expect(stateText()).toContain("programa Word");
+    });
+
+    it("rechecks a paired request hidden before its timeout and rejects its stale answer", async () => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      await advance(PAIRED_WATCH_MS);
+      const count = calls.length;
+      await visibility(true);
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+      update(PAIRED);
+      await visibility(false);
+      expect(calls).toHaveLength(count + 1);
+      await act(async () => { finish(ok(EMPTY)); });
+      expect(stateText()).toContain("programa Word");
+    });
+
+    async function slowReturn(nearExpiry = false) {
       const session = await issue();
       await visibility(true);
+      if (nearExpiry) await advance(Date.parse(PENDING.codeExpiresAt) - Date.now() - WATCH_MS);
       let resolve!: (answer: Answer) => void;
       session.update(new Promise<Answer>(done => { resolve = done; }));
       await visibility(false);
@@ -264,6 +332,7 @@ describe("Poveži dokument iz Worda", () => {
 
     it("removes a visible code on time even while a pending response is delayed", async () => {
       const { calls, update } = await issue();
+      await advance(Date.parse(PENDING.codeExpiresAt) - Date.now() - 2 * WATCH_MS);
       let resolve!: (answer: Answer) => void;
       update(new Promise<Answer>(done => { resolve = done; }));
       await advance(WATCH_MS);
@@ -281,7 +350,7 @@ describe("Poveži dokument iz Worda", () => {
     });
 
     it("queues a fresh expiry check behind a slow read and waits for visibility", async () => {
-      const { calls, finish, update } = await slowReturn();
+      const { calls, finish, update } = await slowReturn(true);
       const count = calls.length;
       await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
       expect(calls).toHaveLength(count);
@@ -314,7 +383,7 @@ describe("Poveži dokument iz Worda", () => {
     });
 
     it("offers a manual retry if a read hangs across expiry and ignores its late response", async () => {
-      const { calls, finish, update } = await slowReturn();
+      const { calls, finish, update } = await slowReturn(true);
       const count = calls.length;
       await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
       await advance(30_000);

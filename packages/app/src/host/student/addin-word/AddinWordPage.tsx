@@ -5,7 +5,7 @@ import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Card, DataTable, Dialog, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
 
-import { createApi, goToSignIn } from "@/client/api";
+import { browserTransport, createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
@@ -15,7 +15,9 @@ import { addinWordPath, charactersOf, groupCode, kindOf, sourceOf, stateLine, ti
 import { endLink, newCode, readLink, readRecord, type AddinRecord, type LinkView, type Read, type RecordText } from "./read";
 
 type Api = ReturnType<typeof createApi>;
-const defaultCall = (): Api => createApi();
+const defaultCall = (signal?: AbortSignal): Api => signal
+  ? createApi({ fetchImpl: (input, init) => browserTransport(input, { ...init, signal }) })
+  : createApi();
 /** While a code is shown, the link is read again this often, so pairing in Word shows here without a reload. */
 export const WATCH_MS = 5_000;
 /** While a document is linked, the records are read again this often, so new snapshots show without a reload. */
@@ -30,13 +32,14 @@ type Opened = { readonly recordId: string; readonly receivedAt: string; readonly
  * only), the state of the link, ending it after a confirmation, and everything the add-in sent, each snapshot with
  * its text. All of it is marked as text written outside Ductura (C-45). `call` is for tests.
  */
-export default function AddinWordPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
+export default function AddinWordPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: (signal?: AbortSignal) => Api }) {
   const { base } = useHost();
   const here = appHref(base, addinWordPath(assignmentId));
   const [view, setView] = useState<Read<LinkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
-  const currentRead = useRef<"idle" | "reading" | "crossedExpiry">("idle");
+  const [linked, setLinked] = useState(false);
+  const currentRead = useRef<"idle" | "reading" | "crossedExpiry" | "stalled">("idle");
   const [finalDue, setFinalDue] = useState(false);
   const expiryRetries = useRef(0);
   const [expired, setExpired] = useState<number | null>(null);
@@ -57,7 +60,8 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     }
     const reading = ++generation.current;
     currentRead.current = "reading";
-    void readLink(call(), assignmentId).then((result) => {
+    const controller = stagingHost() ? new AbortController() : undefined;
+    void readLink(call(controller?.signal), assignmentId).then((result) => {
       if (reading !== generation.current) return;
       const crossedExpiry = currentRead.current === "crossedExpiry";
       currentRead.current = "idle";
@@ -68,7 +72,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         return;
       }
       if (result.kind !== "unavailable") expiryRetries.current = 0;
-      if (result.kind === "signedOut") { goToSignIn(here); return; }
+      if (result.kind === "signedOut") { setLinked(false); goToSignIn(here); return; }
+      // A transient failure says nothing about whether pairing ended.
+      if (result.kind !== "unavailable" || !stagingHost()) {
+        setLinked(result.kind === "ok" && result.value.link?.state === "paired");
+      }
       setView(result);
       // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
       if (result.kind === "ok") {
@@ -77,27 +85,31 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           link.codeExpiresAt === old.until ? old : null);
       }
     });
-    return () => { generation.current++; };
+    return () => { generation.current++; controller?.abort(); };
     // `call` and `here` are stable per visit; the attempt is what asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, assignmentId]);
 
-  // Bound stalled reads both during loading and after pairing. A pending
-  // code has its own expiry timer, after which this limit also applies.
+  // Supersede a stalled pending read at most once per 30 seconds. The
+  // previous transport is aborted by the read effect before its replacement.
   useEffect(() => {
-    if (!stagingHost() || shown !== null || finalDue || currentRead.current === "idle") return;
+    if (!stagingHost() || finalDue || currentRead.current === "idle" || currentRead.current === "stalled") return;
     const reading = generation.current;
     const timer = window.setTimeout(() => {
       if (reading !== generation.current || currentRead.current === "idle") return;
+      if (shown) {
+        if (!document.hidden && performance.now() < shown.deadline) setAttempt((n) => n + 1);
+        return;
+      }
       // A slow answer is still useful until another attempt supersedes it.
       // Only a read started before expiry is known to be stale already.
       if (currentRead.current === "crossedExpiry") generation.current++;
-      currentRead.current = "idle";
+      currentRead.current = linked ? "stalled" : "idle";
       // A timeout consumes the same bounded retry budget as any failed read.
       setView({ kind: "unavailable" });
     }, 30_000);
     return () => window.clearTimeout(timer);
-  }, [attempt, assignmentId, view, shown, finalDue]);
+  }, [attempt, assignmentId, view, shown, finalDue, linked]);
 
   // Issuance happened somewhere between request and response. Stop showing
   // the code at the earliest expiry, but observe pairing until the latest.
@@ -111,11 +123,19 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   }, [shown]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  const linked = view?.kind === "ok" && view.value.link?.state === "paired";
   useEffect(() => {
     // A scheduled check must not invalidate a slow read on every tick.
     const poll = () => { if (currentRead.current === "idle") reload(); };
-    if (!shown) return linked ? backgroundPoll(stagingHost() ? poll : reload, PAIRED_WATCH_MS) : undefined;
+    if (!shown) {
+      if (!linked) return;
+      if (!stagingHost()) return backgroundPoll(reload, PAIRED_WATCH_MS);
+      return backgroundPoll(poll, PAIRED_WATCH_MS, () => {
+        // On return, let a fresh read supersede even a request that
+        // started just before the page went into the background.
+        generation.current++;
+        currentRead.current = "idle";
+      });
+    }
     if (!stagingHost()) return backgroundPoll(reload, WATCH_MS);
 
     // Activity happens in Word, so web inactivity is not a reason to stop
@@ -190,7 +210,12 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       // stop watching while the issued code can still pair in Word.
       const lifetime = Date.parse(outcome.link.codeExpiresAt) - Date.parse(outcome.link.createdAt);
       setShown({ hideAt: requested + lifetime, deadline: performance.now() + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
-      if (stagingHost() && document.hidden) { setView(null); return; }
+      if (stagingHost()) {
+        if (document.hidden) { setView(null); return; }
+        // The successful POST already confirms this link. Do not wait for
+        // another round trip to show the only copy of the issued code.
+        setView(old => old?.kind === "ok" ? { kind: "ok", value: { ...old.value, link: outcome.link } } : old);
+      }
     } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
     reload();
   }
@@ -202,6 +227,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     const outcome = await endLink(call(), assignmentId);
     setBusy(null);
     setConfirming(false);
+    if (outcome.kind === "ok") setLinked(false);
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
     setShown(null);
     setNote(outcome.kind === "ok" ? { tone: "status", text: t.ended } : { tone: "alert", text: outcome.kind === "notFound" ? t.gone : t.endFailed });

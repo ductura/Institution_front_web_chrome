@@ -335,10 +335,58 @@ describe("portfolio exchange", () => {
     beforeEach(() => { dom.reconfigure({ url: "https://ductura-staging.vercel.app" }); });
     afterEach(() => { dom.reconfigure({ url: original }); });
 
+    it("keeps the first keystroke during a slow resume but requires the latest feedback revision", async () => {
+      await mountTeacher();
+      await click("Ostavi komentar");
+      await fill("Moj nacrt");
+      const field = host.querySelector("textarea")!;
+      expect(document.activeElement).toBe(field);
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(document.activeElement).toBe(field);
+      expect(host.textContent).not.toContain(example.text);
+      expect(host.textContent).not.toContain("Spremi komentar");
+      let finish!: () => void;
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => {
+        const updated = { ...example, revision: 2, feedback: "Novi komentar." };
+        finish = () => resolve({ kind: "ok", data: { items: [updated], candidates: [] } });
+      }));
+      await act(async () => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "!", bubbles: true })); });
+      expect(document.activeElement).toBe(field);
+      await fill("Moj nacrt!");
+      expect(host.textContent).not.toContain("Spremi komentar");
+      await act(async () => { finish(); });
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe("Moj nacrt!");
+      expect(host.textContent).toContain("Novi komentar.");
+      expect(host.textContent).not.toContain("Spremi komentar");
+      expect(write).not.toHaveBeenCalled();
+      await click("Zadrži moj nacrt");
+      await click("Spremi komentar");
+      expect(write.mock.calls[0]?.[1]).toMatchObject({ text: "Moj nacrt!", revision: 2, id: example.id });
+    });
+
+    it("clears even a focused draft when hidden during idle, then respects withdrawal", async () => {
+      await mountTeacher();
+      await click("Ostavi komentar");
+      await fill("Nacrt");
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(host.querySelector("textarea")?.value).toBe("Nacrt");
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(host.querySelector("textarea")).toBeNull();
+      rows = [];
+      hidden.mockReturnValue(false);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(host.querySelector("textarea")).toBeNull();
+      expect(host.textContent).not.toContain(example.text);
+      expect(write).not.toHaveBeenCalled();
+    });
+
     it("explains an idle pause and shows no withdrawn card or draft on resume", async () => {
       await mountTeacher();
       await click("Ostavi komentar");
       await fill("Nedovršena misao.");
+      host.querySelector("textarea")!.blur();
       await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
       expect(host.textContent).toContain("Osvježavanje osvrta je pauzirano.");
       expect(host.textContent).not.toContain("Učitavam osvrte");

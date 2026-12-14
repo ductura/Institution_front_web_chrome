@@ -60,6 +60,37 @@ function gate() {
 const VERSION_ROW = { ...row, id: "00000000-0000-4000-8000-000000002002", kind: "assignment_version" };
 
 describe("ShellNotifications over the server's archive", () => {
+  it("finishes an archive while hidden and verifies the change exactly once upon return", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const { transport, calls } = server(204);
+    const list = vi.fn(transport.list);
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      await mount({ ...transport, list, archive: async (id) => {
+        await delay.held;
+        return transport.archive!(id);
+      } });
+      act(() => button("Arhiviraj").click());
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(calls).toEqual([`archive ${ID}`]);
+      expect(list).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(views()[4]).toBe("Arhivirano (1)");
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
   it("archives through the server, reads again on 204 and shows the line under Arhivirano", async () => {
     const { transport, calls } = server(204);
     await mount(transport);

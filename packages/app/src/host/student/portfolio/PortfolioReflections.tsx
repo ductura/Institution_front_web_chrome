@@ -39,7 +39,13 @@ const failure = {
 // Read only while the user is looking at this portfolio. Never keep displaying
 // a stale teacher copy after a failed refresh or restore from a background tab.
 function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boolean, student = false) {
-  const [cards, setCards] = useState<Cards | null>(null);
+  const [cards, replaceCards] = useState<Cards | null>(null);
+  const focused = useRef<HTMLTextAreaElement | null>(null);
+  const [held, setHeld] = useState<string | null>(null);
+  const setCards = useCallback((value: Cards | null) => {
+    setHeld(null);
+    replaceCards(value);
+  }, []);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -76,7 +82,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       setError(kinds.includes("signedOut") ? failure.signedOut : kinds.includes("denied") ? failure.denied : unavailable);
       if (kinds.includes("signedOut")) onSessionEnd?.();
     }
-  }, [documentId, current, onSessionEnd, open, student]);
+  }, [documentId, current, onSessionEnd, open, student, setCards]);
 
   useEffect(() => {
     if (!open) { setCards(null); setPaused(false); setError(""); setNotice(""); return; }
@@ -86,6 +92,12 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     const stop = backgroundPoll(() => { void refresh(); }, 5000, () => {
       // A shared card can be withdrawn during a visible idle pause too.
       invalidate();
+      // Keep just the focused local input mounted until the new read settles.
+      // No server text, card metadata or write controls survive a pause.
+      const field = focused.current;
+      if (!student && !document.hidden && current() && field && field === document.activeElement) {
+        setHeld(field.dataset.localDraft ?? null);
+      }
       setPaused(true);
     });
     if (!stagingHost()) document.addEventListener("visibilitychange", visibility);
@@ -95,7 +107,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       stop();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [open, refresh]);
+  }, [open, refresh, setCards, current, student]);
 
   async function send(command: Command, message: string, done: () => void) {
     if (!open || lock.current || document.hidden || !current() || !cards) return;
@@ -125,7 +137,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     if (student && outcome !== "invalid") setCards(null);
     await refresh();
   }
-  return { items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
+  return { focused, held, items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
 }
 
 function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { feedback?: string }; currentTitle?: string }) {
@@ -288,31 +300,34 @@ function StudentWork(props: StudentProps) {
 }
 
 type FeedbackDraft = { text: string; revision: number };
-function MentorCard({ card, data, drafts, title }: {
-  card: PortfolioItem; data: AccessState; drafts: Map<string, FeedbackDraft>; title: string;
+function MentorCard({ id, card, data, drafts, title }: {
+  id: string; card: PortfolioItem | null; data: AccessState; drafts: Map<string, FeedbackDraft>; title: string;
 }) {
-  const [draft, edit] = useState<FeedbackDraft | null>(() => drafts.get(card.id) ?? null);
+  const [draft, edit] = useState<FeedbackDraft | null>(() => drafts.get(id) ?? null);
   const setDraft = (value: FeedbackDraft | null) => {
-    if (value) drafts.set(card.id, value);
-    else drafts.delete(card.id);
+    if (value) drafts.set(id, value);
+    else drafts.delete(id);
     edit(value);
   };
-  const stale = draft !== null && draft.revision !== card.revision;
+  const stale = card !== null && draft !== null && draft.revision !== card.revision;
   return <article className={styles.card}>
-    <RecordText card={card} currentTitle={title} />
+    {card && <RecordText card={card} currentTitle={title} />}
     {draft ? <>
       <TextArea autoFocus label="Komentar mentora" maxLength={1800} busy={data.busy}
+        onFocus={event => { data.focused.current = event.currentTarget; }}
+        onBlur={() => { data.focused.current = null; }}
+        data-local-draft={!draft.text || drafts.has(id) ? id : undefined}
         placeholder="Koji sljedeći korak predlažeš?" value={draft.text}
         onChange={event => setDraft({ ...draft, text: event.target.value })} />
       {stale && <p role="alert">Osvrt je promijenjen. Prije nastavka usporedi nacrt s novim komentarom.</p>}
       <div className={styles.row}>
         <Button tone="quiet" disabled={data.busy} onClick={() => setDraft(null)}>Odustani</Button>
-        {stale ? <Button onClick={() => setDraft({ ...draft, revision: card.revision })}>Zadrži moj nacrt</Button> :
+        {card && (stale ? <Button onClick={() => setDraft({ ...draft, revision: card.revision })}>Zadrži moj nacrt</Button> :
           <Button busy={data.busy} disabled={!draft.text.trim()} onClick={() => void data.send({
-            lane: "portfolio", op: "feedback", id: card.id, revision: draft.revision, text: draft.text.trim().normalize("NFC"),
-          }, "Komentar je dostupan studentu.", () => setDraft(null))}>Spremi komentar</Button>}
+            lane: "portfolio", op: "feedback", id, revision: draft.revision, text: draft.text.trim().normalize("NFC"),
+          }, "Komentar je dostupan studentu.", () => setDraft(null))}>Spremi komentar</Button>)}
       </div>
-    </> : <Button tone="secondary" disabled={data.busy}
+    </> : card && <Button tone="secondary" disabled={data.busy}
       onClick={() => edit({ text: card.feedback, revision: card.revision })}>
       {card.feedback ? "Uredi komentar" : "Ostavi komentar"}
     </Button>}
@@ -335,6 +350,7 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
   }, [data.items, data.error, drafts]);
   const items = data.items ?? [];
   const [skill, setSkill] = useState("");
+  const slots = data.held ? [{ id: data.held, card: null }] : items.map(card => ({ id: card.id, card }));
   const names = Array.from(new Set(items.map(item => item.skill)));
   const selected = names.includes(skill) ? skill : "";
   return <section className={styles.teacher} aria-label="Portfelj napretka">
@@ -351,8 +367,8 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
           <h3>Podijeljeni osvrti</h3>
           {data.items && !items.length && <p>Nema podijeljenih osvrta.</p>}
           <div className={styles.timeline}>
-            {items.map(item => <div key={item.id} hidden={!!selected && selected !== item.skill}>
-              <MentorCard card={item} data={data} drafts={drafts} title={title} />
+            {slots.map(({ id, card }) => <div key={id} hidden={!!selected && selected !== card?.skill}>
+              <MentorCard id={id} card={card} data={data} drafts={drafts} title={title} />
             </div>)}
           </div>
         </div>
