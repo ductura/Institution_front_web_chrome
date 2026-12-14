@@ -156,6 +156,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         )}
         {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
         {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {hasPlan && plan.temporary && !open ? <span className={styles.dnote} role="alert">{t.plan.temporary}</span> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}

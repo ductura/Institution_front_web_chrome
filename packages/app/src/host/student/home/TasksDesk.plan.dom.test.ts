@@ -141,3 +141,19 @@ describe("Moj plan in the instructions panel", () => {
     expect(host.textContent).not.toContain("Moj plan");
   });
 });
+
+it("warns about a temporary change on the card and in the plan until the next successful edit", async () => {
+  seed([{ id: "s1", text: "Lektura", done: false }]);
+  const host = await mount(row("rad"));
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
+  await click(button(host, "Označi kao dovršeno: Lektura"));
+  write.mockRestore();
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene");
+  expect(loadSteps(ID)[0]?.done).toBe(true);
+  await click(button(host, "Moj plan:"));
+  expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  expect(host.textContent).not.toContain("spremaju se u ovom pregledniku");
+  await click(button(host, "Poništi"));
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(loadSteps(ID)[0]?.done).toBe(false);
+});

@@ -220,3 +220,15 @@ describe("Moj tjedan", () => {
     expect(day).not.toMatch(/background|border-radius|border:|border-left|border-inline-start/);
   });
 });
+it("warns when a weekly checkmark was kept only in memory", async () => {
+  window.localStorage.setItem(planKey(A), JSON.stringify([{ id: "s1", text: "Lektura", done: false, day: "2026-12-15" }]));
+  const host = await mount();
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
+  const box = day(host, "Utorak").querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  await click(box);
+  write.mockRestore();
+  expect(box.checked).toBe(true);
+  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene");
+  await click(box);
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});

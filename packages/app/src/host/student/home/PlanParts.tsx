@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { homeText as t } from "./messages.hr";
-import { addStep, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDay, setDone, type Step } from "./plan";
+import { addStep, isTemporaryPlan, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDay, setDone, type Step } from "./plan";
 import styles from "./TasksDesk.module.css";
 
 export type PlanState = {
+  readonly temporary: boolean;
   readonly steps: readonly Step[];
   /** The step just marked from the card, offered once for undo. */
   readonly last: Step | null;
@@ -26,9 +27,11 @@ export type PlanState = {
  */
 export function usePlan(taskId: string): PlanState {
   const [steps, setSteps] = useState<readonly Step[]>([]);
+  const [temporary, setTemporary] = useState(false);
   const [last, setLast] = useState<Step | null>(null);
   useEffect(() => {
     setSteps(loadSteps(taskId));
+    setTemporary(isTemporaryPlan(taskId));
     // Another tab of this browser changed the same plan (or cleared the store): show what is saved now.
     const onStorage = (event: StorageEvent) => {
       if (event.key === null || event.key === planKey(taskId)) setSteps(loadSteps(taskId));
@@ -41,9 +44,11 @@ export function usePlan(taskId: string): PlanState {
     const next = edit(loadSteps(taskId));
     setSteps(next);
     saveSteps(taskId, next);
+    setTemporary(isTemporaryPlan(taskId));
   }, [taskId]);
   return {
     steps,
+    temporary,
     last,
     add: (text) => { setLast(null); change((saved) => addStep(saved, text)); },
     remove: (id) => { setLast(null); change((saved) => removeStep(saved, id)); },
@@ -115,7 +120,7 @@ export function HeroPlan({ plan, title, panelId, open, onOpen, unknown = false }
             onClick={() => { focusAfter.current = "undo"; plan.complete(); }}>{t.plan.markDone}</button>
         </>
       )}
-      <span className={styles.sr} role="status" aria-live="polite">{last === null ? "" : t.plan.undone.replace("{text}", last.text)}</span>
+      <span className={styles.sr} role="status" aria-live="polite">{last === null || plan.temporary ? "" : t.plan.undone.replace("{text}", last.text)}</span>
       {last === null ? null : (
         <button ref={undoRef} type="button" className={styles.planAct} aria-label={t.plan.undoFor.replace("{text}", last.text)}
           onClick={() => { focusAfter.current = "mark"; plan.undo(); }}>{t.plan.undo}</button>
@@ -143,7 +148,7 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
     // aria-live off: the panel around it is a live region for the instructions; editing steps must not re-read them.
     <section className={styles.planBox} aria-labelledby={headingId} aria-live="off">
       <h4 id={headingId} className={styles.planHead}>{t.plan.heading}</h4>
-      <p className={styles.dnote}>{t.plan.note}</p>
+      {plan.temporary ? <p className={styles.dnote} role="alert">{t.plan.temporary}</p> : <p className={styles.dnote}>{t.plan.note}</p>}
       {plan.steps.length === 0 ? <p className={styles.dnote}>{t.plan.empty}</p> : (
         <ul className={styles.steps} aria-label={t.plan.listLabel}>
           {plan.steps.map((step) => (

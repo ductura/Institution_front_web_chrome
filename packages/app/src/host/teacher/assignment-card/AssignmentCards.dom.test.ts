@@ -22,9 +22,12 @@ const role = { value: "holder" as "holder" | "assistant" | "forbidden" };
 const teamReads = vi.hoisted(() => ({ count: 0 }));
 vi.mock("../../../../../../src/client/teaching-team", () => ({
   createTeachingTeam: () => ({
-    read: async () => role.value === "forbidden" ? (teamReads.count++, { kind: "forbidden" }) : ({ kind: "ready", view: role.value === "holder"
-      ? { role: "holder", students: [], groups: [], assistantIds: [] }
-      : { role: "assistant", groups: [] } }),
+    read: async () => {
+      teamReads.count++;
+      return role.value === "forbidden" ? { kind: "forbidden" } : { kind: "ready", view: role.value === "holder"
+        ? { role: "holder", students: [], groups: [], assistantIds: [] }
+        : { role: "assistant", groups: [] } };
+    },
   }),
 }));
 
@@ -264,6 +267,28 @@ describe("N-01 compact course list", () => {
     await act(async () => heading.click());
     expect(host.querySelector("a")?.closest("[hidden]")).toBeNull();
     expect(host.querySelector("li button")).toBeNull();
+  });
+
+  it("reads only the expanded course team and drops the previous count on reopening", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    teamReads.count = 0;
+    const courses = [COURSE, { ...COURSE, id: "k2", name: "Drugi kolegij" }];
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses })));
+    });
+    expect(teamReads.count).toBe(0);
+    const heading = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    await act(async () => heading.click());
+    expect(teamReads.count).toBe(1);
+    expect(host.textContent).toContain(`0 ${t.students.many}`);
+    await act(async () => heading.click());
+    expect(teamReads.count).toBe(1);
+    role.value = "forbidden";
+    await act(async () => heading.click());
+    expect(teamReads.count).toBe(2);
+    expect(host.textContent).not.toContain(`0 ${t.students.many}`);
   });
 
   it("offers the views with their counts from two courses and filters by them", async () => {

@@ -1,5 +1,5 @@
 "use client";
-import { SearchField, hrCount, searchMatcher } from "@ductura/ui";
+import { Button, SearchField, hrCount, searchMatcher } from "@ductura/ui";
 import { useReturnScroll, useReturnState } from "./return-state";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
@@ -51,6 +51,7 @@ export function Grouped<T>({
   const [query, find] = useReturnState(storage + ":query", initialQuery);
   const pager = useReturnState(storage + ":position", 0);
   const [, resetPosition] = pager;
+  const field = useRef<HTMLInputElement>(null);
   const previousTarget = useRef({ initialQuery, queryTrigger });
   const [animate, transition] = useState(false);
   useReturnScroll(items.length > 0);
@@ -63,6 +64,11 @@ export function Grouped<T>({
     find(initialQuery);
     foldHits(previous => previous.size ? new Set() : previous);
   }, [initialQuery, queryTrigger, find, foldHits, resetPosition]);
+  const updateQuery = (value: string) => {
+    find(value);
+    resetPosition(0);
+    foldHits(new Set());
+  };
   const term = query.trim().toLocaleLowerCase("hr");
   const match = searchMatcher(term);
   const visible = search && term ? items.filter(item => {
@@ -101,11 +107,8 @@ export function Grouped<T>({
           resultCount={visible.length}
           countText={n => hrCount(n, ["rezultat", "rezultata", "rezultata"])}
           value={query}
-          onChange={(value) => {
-            find(value);
-            resetPosition(0);
-            foldHits(new Set());
-          }}
+          inputRef={field}
+          onChange={updateQuery}
         />
       )}
       {filters}
@@ -138,7 +141,13 @@ export function Grouped<T>({
         )}
       </div>
       {visible.length === 0 ? (
-        <p role="status">Nema rezultata za ovaj odabir.</p>
+        <div className={css.empty}>
+          <p role="status">Nema rezultata za ovaj odabir.</p>
+          <Button tone="secondary" onClick={() => {
+            updateQuery("");
+            field.current?.focus();
+          }}>Izbriši upit</Button>
+        </div>
       ) : focus ? (
         <FocusList key={mode + query} items={sequence} pager={pager}>
           {subset => children(subset, true, term)}

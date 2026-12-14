@@ -124,3 +124,40 @@ it("keeps all words within one student's result on a multi-student card", async 
   expect(host.textContent).toContain("1 rezultat");
   await act(async () => root.unmount());
 });
+
+it("clears a failed search without resetting filters or grouping and restores focus", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(h(Grouped<string>, {
+      items: ["Iva Horvat"],
+      label: "Po statusu",
+      scope: "empty-query",
+      by: () => "Potvrđeni",
+      filters: h("input", { type: "checkbox" }),
+      search: item => item,
+      initialQuery: "nepoznato",
+      children: items => h("p", null, items.join("")),
+    })));
+    const select = host.querySelector("select")!;
+    await act(async () => {
+      select.value = "flat";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+    const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
+    const clear = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Izbriši upit");
+    expect(clear).toBeDefined();
+    await act(async () => clear!.click());
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe("");
+    expect(select.value).toBe("flat");
+    expect(host.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked).toBe(true);
+    expect(host.textContent).toContain("Iva Horvat");
+    expect(host.textContent).not.toContain("Izbriši upit");
+  } finally {
+    await act(async () => root.unmount());
+    localStorage.removeItem("ductura.group.empty-query");
+    host.remove();
+  }
+});
