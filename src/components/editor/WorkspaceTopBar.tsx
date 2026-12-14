@@ -110,6 +110,8 @@ export function TopBarButton({ onClick, title, icon, children }: { onClick: () =
 /** STUD-3: the package's mode tabs and the Mentor toggle (its `renderTop`); the words are the package's. */
 export const ReadingSlot = createContext<{ active: boolean; change: (active: boolean) => void } | null>(null);
 
+export const ReviewSlot = createContext<{ active: boolean; resume: () => void } | null>(null);
+
 const MODES = { label: "Način rada", write: "Pisanje", read: "Čitanje", check: "Provjera", mentor: "Mentor", submit: "Predaj rad", teacher: "Kako vidi nastavnik" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
@@ -146,6 +148,8 @@ export function WorkspaceTopBarView({
   const end = useContext(TopBarEndSlot);
   const center = useContext(TopBarCenterSlot);
   const reading = useContext(ReadingSlot);
+  const review = useContext(ReviewSlot);
+  const mode = reading?.active ? "read" : review?.active ? "check" : "write";
   if (center !== null) {
     return (
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
@@ -165,12 +169,13 @@ export function WorkspaceTopBarView({
         </span>
         <div className={styles.center}>{center}</div>
         <nav className={styles.tabs} aria-label={MODES.label}>
-          <button type="button" className={reading?.active ? styles.tab : `${styles.tab} ${styles.tabOn}`}
-            onClick={() => reading?.change(false)} aria-current={reading?.active ? undefined : "page"}><Icon name="pen" />{MODES.write}</button>
+          <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+            onClick={review?.resume ?? (() => reading?.change(false))} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
           <button type="button" className={reading?.active ? `${styles.tab} ${styles.tabOn}` : styles.tab}
             disabled={!reading} onClick={() => reading?.change(true)} aria-current={reading?.active ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
           {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
-          <button type="button" className={styles.tab} onClick={() => { reading?.change(false); requestPanel("review"); }}
+          <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+            aria-current={mode === "check" ? "page" : undefined} onClick={() => { reading?.change(false); requestPanel("review"); }}
             aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
             title={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
             <Icon name="check" />{MODES.check}
