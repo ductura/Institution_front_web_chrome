@@ -1,3 +1,4 @@
+import type { RestoreMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
@@ -94,6 +95,8 @@ export type ReplayPlayer =
 
 /** The whole record as the replay pages gave it; no time, no reader. */
 export type ReplayRecord = {
+  restores?: Readonly<Record<string, RestoreMark>>;
+  suggestions?: Readonly<Record<string, SuggestionMark>>;
   startDocument: string | null;
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;

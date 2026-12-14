@@ -123,6 +123,31 @@ describe("parseReplayPage (DAN-537)", () => {
   });
 });
 
+describe("new server replay annotations", () => {
+  const page = pageOf(one, 0, 3);
+  const restore = { kind: "restore", revision: 3, restoredFromRevision: 1 };
+  const suggestion = {
+    kind: "accepted_suggestion", suggestionId: "12345678-1234-1234-1234-123456789abc", authorRole: "teacher",
+    beforeRevision: 1, anchor: { nodeId: "a", prefix: "", suffix: "", quote: "x", startHint: 0, endHint: 1 },
+  };
+  it("reads empty or populated maps without changing the signed bytes", async () => {
+    const read = (fields: object) => fetchReplayRecord(DOC, () => true, scripted([ok({ ...page, ...fields })]).fetcher);
+    expect(await read({ restores: {}, suggestions: {} })).toStrictEqual(await read({}));
+    const marks = { restores: { [one.hashes[2]]: restore }, suggestions: { [one.hashes[1]]: suggestion } };
+    expect(await read(marks)).toMatchObject({ kind: "ok", record: { ...marks, segments: one.segments } });
+    expect(await read({ restores: { ["d".repeat(64)]: restore } })).toEqual({ kind: "unavailable" });
+    expect(await read({ suggestions: { ["d".repeat(64)]: suggestion } })).toEqual({ kind: "unavailable" });
+  });
+  it("refuses malformed annotations and unrelated properties", () => {
+    for (const fields of [
+      { restores: null }, { suggestions: [] }, { restores: { bad: restore } }, { unexpected: {} },
+      { restores: { [one.hashes[0]]: { ...restore, restoredFromRevision: 3 } } },
+      { suggestions: { [one.hashes[1]]: { ...suggestion, authorRole: "student" } } },
+      { suggestions: { [one.hashes[1]]: { ...suggestion, anchor: { ...suggestion.anchor, extra: true } } } },
+    ]) expect(parseReplayPage({ ...page, ...fields }, 0, null)).toBeNull();
+  });
+});
+
 describe("fetchReplayRecord (DAN-537)", () => {
   it("joins the pages of one record, and every page after the first names the pinned head", async () => {
     const { fetcher, bodies } = scripted([ok(pageOf(one, 0, 1)), ok(pageOf(one, 1, 1)), ok(pageOf(one, 2, 1))]);

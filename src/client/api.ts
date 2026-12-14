@@ -19,6 +19,7 @@ import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json"
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
+import { replayMarkSchemas } from "./replay-marks";
 import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
@@ -272,11 +273,13 @@ function onlyNamed(names: ReadonlySet<string> | null, value: unknown): boolean {
   return names === null || typeof value !== "object" || value === null || Object.keys(value).every((key) => names.has(key));
 }
 
-// Institution_server 5e51ed5, server/contracts/routes/profile.ts. The pin for
-// v4 works also adds these two optional fields. Remove this supplement when
+// Institution_server 5e51ed5, server/contracts/routes/{profile,evidence}.ts.
+// The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
-function currentProfileSchema(schema: Schema): Schema {
+function currentResponseSchema(id: string, schema: Schema): Schema {
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
+  if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
+  if (id !== "profile.me.get") return schema;
   return {
     ...schema,
     properties: {
@@ -308,7 +311,7 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
   // A declared non-JSON body (the JPEG proof image, WEB-2133B) is bytes the client does not read.
   const bytes = Object.keys(spec.content ?? {}).some((type) => type !== "application/json");
   if (schema === undefined) return body === undefined && (bytes || bodyBytes === 0);
-  const expected = id === "profile.me.get" && status === 200 ? currentProfileSchema(schema) : schema;
+  const expected = status === 200 ? currentResponseSchema(id, schema) : schema;
   return body !== undefined && matchesSchema(expected, body);
 }
 
