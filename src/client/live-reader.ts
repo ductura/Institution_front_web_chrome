@@ -44,7 +44,9 @@ export type LiveRead =
   | { kind: "empty" }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
-const ETAG = /^"([0-9a-f]{64})"$/;
+// A proxy can prefix a compressed representation's ETag with W/. The digest
+// still has to match the verified canonical bytes (or the held hash on 304).
+const ETAG = /^(?:W\/)?"([0-9a-f]{64})"$/;
 
 /**
  * The header the route sets on the bytes of the submitted revision (DAN-332,
