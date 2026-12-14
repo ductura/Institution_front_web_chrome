@@ -245,6 +245,7 @@ export class EvidenceSession {
   private stepping: Promise<void> | null = null;
   private stepAgain = false;
   private opening: Promise<void> | null = null;
+  private reconnectPending = false;
   private timer: unknown = null;
   private unlisten: () => void = () => {};
   private unwatch: () => void = () => {};
@@ -298,6 +299,7 @@ export class EvidenceSession {
   async load(): Promise<LoadResult<SheetDocument>> {
     if (this.loaded || this.halted) throw new Error("EvidenceSession.load() runs once");
     const { journal } = this.deps;
+    const startedOffline = !this.deps.network.online();
     let contents: Contents;
     let opened: OpenOutcome;
     try {
@@ -375,11 +377,15 @@ export class EvidenceSession {
     this.sessionId = this.newId();
     this.unwatch = this.deps.watchSubmission?.(() => this.closeBySubmission()) ?? (() => {});
     const unOnline = this.deps.network.onOnline(() => {
-      this.retryOpen();
+      // A stale request can still be waiting for its failure on reconnect.
+      if (this.opening && !this.paused) this.reconnectPending = true;
+      else this.retryOpen();
       this.kick();
     });
     const unOffline = this.deps.network.onOffline?.(() => this.leftOffline()) ?? (() => {});
     this.unlisten = () => { unOnline(); unOffline(); };
+    // A reconnect during the initial journal read preceded the listener.
+    if (startedOffline && opened.status === "unavailable") this.retryOpen();
     this.emit();
     this.kick();
     return { kind: "ready", document: document.doc };
@@ -465,6 +471,7 @@ export class EvidenceSession {
   /** Stops starting drain steps (sign-out dialog); saves still run. */
   pause(): void {
     this.paused = true;
+    this.reconnectPending = false;
     this.clearTimer();
   }
 
@@ -735,7 +742,9 @@ export class EvidenceSession {
    */
   private retryOpen(): void {
     if (this.work || this.opening || this.paused || this.ended || !this.deps.network.online()) return;
+    let unavailable = false;
     this.opening = this.openSafely().then(async (opened) => {
+      unavailable = opened.status === "unavailable";
       if (opened.status !== "opened" || this.closed) return;
       // PIL-K-V3-BEZ-MREZE: a v3 work opened from its stored opening is
       // verified again against the server's answer, which takes its place.
@@ -760,6 +769,9 @@ export class EvidenceSession {
       this.kick();
     }).finally(() => {
       this.opening = null;
+      const retry = unavailable && this.reconnectPending;
+      this.reconnectPending = false;
+      if (retry) this.retryOpen();
       this.emit();
     });
   }

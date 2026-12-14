@@ -195,6 +195,52 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     expect(after.snapshot?.document).toMatchObject({ schemaVersion: 4 });
   });
 
+  it.each(["initial load", "retry"] as const)("drains the restored v4 edit if the network returns during %s", async (phase) => {
+    const journal = openJournal();
+    const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
+    const saved = await typedV4(first, "Nacrt prije prekida");
+    first.close();
+
+    let online = false;
+    let reconnect: () => void = () => {};
+    let calls = 0;
+    const heldCall = phase === "initial load" ? 1 : 2;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const { session } = sessionFor(journal, 4, [], {
+      network: {
+        online: () => online,
+        onOnline: (listen) => { reconnect = listen; return () => { reconnect = () => {}; }; },
+      },
+      open: async () => {
+        const call = ++calls;
+        if (call === heldCall) await held;
+        return call <= heldCall ? { status: "unavailable" } : opened(revisionZeroV4());
+      },
+    });
+    const loading = ready(session);
+    if (phase === "retry") {
+      await loading;
+      online = true;
+      reconnect();
+      online = false;
+    }
+    online = true;
+    reconnect();
+    reconnect();
+    expect(calls).toBe(heldCall);
+    release();
+    expect(await loading).toEqual(saved);
+    await session.settled();
+    expect(calls).toBe(heldCall + 1);
+    expect(session.snapshot().state).toBe("SYNCED");
+    const final = await journal.readEvidence(DOC, await verifiedZero());
+    expect(final.pending).toHaveLength(0);
+    expect(final.snapshot?.revision).toBe(1);
+    expect(final.snapshot?.document).toEqual(saved);
+    session.close();
+  });
+
   it("a v4 session never opens on an answer that is not a confirmed v4 work, nor on a stored v3 opening", async () => {
     const unconfirmed = [
       revisionZeroV3(),
