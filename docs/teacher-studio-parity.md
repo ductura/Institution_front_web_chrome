@@ -74,6 +74,19 @@ Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `CO
 
 Za dodatnu dijagnostiku koristi `COMPARE_SIGNED=same-input`. U toj provjeri izvorni prikaz iz ZIP-a u memoriji čita model iste testne predaje bez unaprijed unesenih oglednih sadržaja. Ovlasti, naredbe, stilovi i prikaz ostaju odvojeni. Snimke i rezultati imaju zasebna imena. U toj usporedbi potpuno se podudaralo 40 od 49 prikaza na računalu i 42 od 49 na mobitelu. Rezultat se ne ubraja u izravnu usporedbu s izvornim ZIP-om.
 
+### Usporedba nakon radnji
+
+Za ponavljanje usporedbe unutarnjih prikaza na istoj testnoj predaji pokreni obje naredbe iz korijena repozitorija uz pokrenutu lokalnu aplikaciju. Podaci su izmišljeni.
+
+```sh
+COMPARE_SIGNED=steps VIEW_WIDTH=1440 REPORT_DIR=viz-out/steps-desktop node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+COMPARE_SIGNED=steps VIEW_WIDTH=400 REPORT_DIR=viz-out/steps-mobile node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+```
+
+U datoteci `steps.json` svaki od 159 koraka ima broj funkcije i redni broj unutar nje. `immediate` uspoređuje neizrezane snimke nakon iscrtavanja. Ako je vidljiva privremena poruka, `status` bilježi novu usporedbu nakon što poruka sama nestane. Inače se zadržava prva usporedba. Rezultati se ne pribrajaju početnim zaslonima. Slijed zadržava posljedice ranijih radnji, uključujući odabrani odlomak, podatke i fokus.
+
+Koraci bez usporedivog para snimki navode se posebno. `app` označava provjeru posebne radnje prijavljenog korisnika. `different-flow` znači da ista naredba u ZIP-u nije bila dostupna ili nije izvršena u zadanom roku. `previous` označava sljedeće korake iste funkcije nakon tog prekida. Aplikacija nastavlja svoj slijed i pri izostanku para. Za provjeru spremanja, dijaloga i povratka fokusa i dalje pokreni i provjeru bez `COMPARE_SIGNED`.
+
 ### Preostale razlike pri istoj predaji
 
 Na računalu se razlikuju alati 1, 3, 13, 16, 24, 28, 55, 58 i 60. Na mobitelu se 16 i 55 podudaraju na prvom zaslonu. Karta i hipoteze opisuju stvarne privatne oznake nastavnika, a uvoz u alatima 3 i 28 ne pretpostavlja da je student povezao broj s retkom tablice. Oznaka rada u slijepom pregledu generira se zasebno. Snimke, zaključana predaja, sastavljanje vlastitih slajdova i privatna putovnica imaju upute za prijavljenu ulogu. Usporedba čuva te razlike. Ulaz u svaki alat ne dokazuje da je svaka moguća radnja jednaka.

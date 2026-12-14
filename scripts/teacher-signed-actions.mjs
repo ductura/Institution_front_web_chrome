@@ -9,10 +9,11 @@ const { chromium, expect } = createRequire(resolve("packages/app/package.json"))
 const reference = resolve(process.argv[2]);
 const origin = new URL(process.argv[3]).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(origin).hostname));
-const diagnostic = process.env.COMPARE_SIGNED === "same-input";
+const compareSteps = process.env.COMPARE_SIGNED === "steps";
+const diagnostic = compareSteps || process.env.COMPARE_SIGNED === "same-input";
 const compare = diagnostic || process.env.COMPARE_SIGNED === "1";
 const prefix = "/aplikacija/studio60/";
-const out = resolve(process.env.REPORT_DIR || (diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
+const out = resolve(process.env.REPORT_DIR || (compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
 mkdirSync(out, { recursive: true });
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const vectors = JSON.parse(readFileSync("src/client/migration-contract-vectors.generated.json","utf8"));
@@ -135,7 +136,7 @@ const scenarios = {
   31:["df-diff","df-whole"],32:["df-only-open"],
   33:["lit-matrix","lit-row-add",{"lit-title":"Participation in America: Political Democracy and Social Equality","lit-author":"Verba, Sidney i Nie, Norman H.","lit-year":"1972"},"lit-row-save","@33","lit-link-save","lit-mute","lit-mute"],
   34:["sc-import",{"sc-name":"Ispitanici","sc-raw":"Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12"},"sc-save-local",{"sc-label":"Analiza odaziva"},"sc-save"],
-  35:["df-glossary"],36:[{"df-active":1}],
+  35:["df-glossary"],36:["shelf-paragraph"],
   37:[{"mn-mq":1,"mn-mm-first":6,"mn-mm-to":7,"mn-mr-first":9,"mn-mr-to":10},"mn-parts-save",{"mn-level":1,"mn-review":"Obrazložen je odabir uzorka."},"mn-method-save"],
   38:[{"mn-meaning":"Usporedba skupina ispitanika."},"mn-meaning-confirm"],
   39:[{"mn-group":"Seminar","mn-guide-title":"Uputa za grupu","mn-guide-body":"Zabilježi veličinu uzorka.","mn-steps":"Pripremi tablicu."},"mn-guide-draft","mn-guide-share"],
@@ -151,6 +152,15 @@ const scenarios = {
 };
 async function act(page, frame, step, actions) {
   const panel=frame.locator(".d-content");
+  if(step==="shelf-paragraph"){
+    const field=panel.locator("#df-active");
+    const before=await field.inputValue();
+    const next=await field.evaluate(el=>el.options[el.selectedIndex===0?1:0].value);
+    assert.notEqual(next,before);
+    await field.selectOption(next);
+    await expect(field).toHaveValue(next);
+    return;
+  }
   if(step==="assessment-info"){
     const menu=frame.locator("[data-sys=teacher]");
     await menu.click();
@@ -282,7 +292,71 @@ try {
     },input);
   }
   await zip.locator('[data-studio="home"]').first().click();
-  if (compare) {
+  if (compareSteps) {
+    // Use the same submission model and the real control names on each side.
+    // These are diagnostics. Never count an unavailable prototype action as a match.
+    const aliases={"d-send-start":"d-send-from","mn-mm-first":"mn-mm-from","mn-mr-first":"mn-mr-from"};
+    const appOnly=new Set(["assessment-info","blind-notice","preview-role","cc-portfolio-open"]);
+    const menuOnly=new Set(["ev-new-table","rg-review-add"]);
+    const capture=async (page,frame,name)=>{
+      await frame.locator("body").evaluate(async ()=>{
+        await document.fonts.ready;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      });
+      return sha(await page.screenshot({path:resolve(out,name+".png"),caret:"hide",animations:"disabled"}));
+    };
+    zip.setDefaultTimeout(1800);
+    for(const action of actions){
+      await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
+      let blocked=false;
+      for(const [index,step] of scenarios[action.n].entries()){
+        const j=index+1,record={...action,j,step};
+        const runPrototype=async ()=>{
+          if(blocked)return "previous";
+          if(appOnly.has(step))return "app";
+          if(menuOnly.has(step))return "different-flow";
+          const other=typeof step==="object" ? Object.fromEntries(
+            Object.entries(step).map(([field,value])=>[aliases[field]||field,value])
+          ) : step;
+          try {
+            await act(zip,zip,other,actions);
+          } catch(error) {
+            if(error.name!=="TimeoutError")throw error;
+            record.why=String(error).slice(0,160);
+            return "different-flow";
+          }
+        };
+        const [,skip]=await Promise.all([act(app,live,step,actions),runPrototype()]);
+        if(skip){
+          record.status=skip;
+          if(skip==="different-flow")blocked=true;
+        }else{
+          const pair=suffix=>Promise.all([
+            capture(app,live,action.n+"-"+j+suffix+"-app"),
+            capture(zip,zip,action.n+"-"+j+suffix+"-zip"),
+          ]);
+          const messages=await Promise.all([live,zip].map(f=>f.locator(".d-toast:visible").allTextContents()));
+          [record.app,record.zip]=await pair("");
+          record.status=record.immediate=record.app===record.zip?"equal":"different";
+          if(messages.some(items=>items.length)){
+            record.notices=messages;
+            await Promise.all([live,zip].map(f=>f.locator(".d-toast").waitFor({state:"hidden",timeout:6000})));
+            [record.endApp,record.endZip]=await pair("-end");
+            record.status=record.endApp===record.endZip?"equal":"different";
+          }
+        }
+        results.push(record);
+        writeFileSync(resolve(out,"steps.json"),JSON.stringify({results,errors},null,2));
+        console.log(action.n+"-"+j,action.id,record.status);
+      }
+    }
+    assert.equal(results.length,Object.values(scenarios).flat().length);
+    assert.deepEqual(errors,[]);
+    const pairs=results.filter(item=>item.immediate);
+    console.log("Total",results.length,"paired",pairs.length,"equal immediately",
+      pairs.filter(item=>item.immediate==="equal").length,"after notices",
+      pairs.filter(item=>item.status==="equal").length,"unpaired",results.length-pairs.length);
+  } else if (compare) {
     // Keep all account-specific controls visible. These are measurements, not
     // golden snapshots. Equal text does not imply equal permissions or data.
     const distinct = new Set();
