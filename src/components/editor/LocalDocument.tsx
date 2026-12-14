@@ -40,7 +40,7 @@
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
-  createContext, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
+  createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
@@ -465,6 +465,9 @@ export function LocalDocumentProvider({
     if (live) publisherRef.current?.offer(live);
   });
 
+  // The schema and observers belong to the sheet. Saving and recounting words
+  // should not rebuild every extension on each render of the provider.
+  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -474,7 +477,7 @@ export function LocalDocumentProvider({
     // DashEllipsis: " - " becomes " – " and "..." becomes "…" (ED-48).
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
-    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension],
+    extensions,
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -533,7 +536,10 @@ export function LocalDocumentProvider({
     const typing = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
     editor.emit = function deferredEmit(this: typeof editor, ...args: Parameters<typeof emit>) {
       const event = typeof window === "undefined" ? undefined : window.event;
-      if (!deferred.has(args[0] as string) || !event || !typing.has(event.type)) return emit.apply(this, args);
+      // Formatting and undo change the save indicator in the same event as the document.
+      // Keep IME and AltGr input on the ordinary typing path.
+      const command = event?.type === "keydown" && event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing;
+      if (!deferred.has(args[0] as string) || !event || command || !typing.has(event.type)) return emit.apply(this, args);
       let out!: ReturnType<typeof emit>;
       startTransition(() => { out = emit.apply(this, args); });
       return out;
@@ -676,10 +682,15 @@ export function LocalDocumentProvider({
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
       // old saver reports then must not come back as the next lock's notice.
       const unsubscribe = saver.subscribe((next) => {
-        if (disposed) return;
-        // A transition (Daniel 7. 12.: at most 20 ms a letter): the first letter after a pause changes the saving
-        // state inside the browser's input event, where React would draw the whole page before the letter.
-        startTransition(() => setSnapshot((old) => (sameSnapshot(old, next) ? old : next)));
+        // load() publishes its final snapshot below together with the document.
+        // Avoid a second render for intermediate notifications before it is attached.
+        if (disposed || saverRef.current !== saver) return;
+        // A command must retire the previous receipt as soon as its change appears.
+        // Ordinary typing already runs in deferredEmit's transition. Background
+        // notifications can still yield to input (20 ms per letter).
+        const publish = () => setSnapshot((old) => (sameSnapshot(old, next) ? old : next));
+        if (next.state === "EDITING" || next.state === "SAVING_LOCAL") publish();
+        else startTransition(publish);
         // A submission closed the package, or the server's work differs: the
         // sheet takes no more text, as nothing more would be kept or sent.
         if (writingClosed(next) && readyRef.current) {

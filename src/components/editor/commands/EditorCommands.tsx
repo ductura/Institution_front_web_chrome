@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditorState } from "@tiptap/react";
 import { Button, CommandPalette, ShortcutsDialog } from "@ductura/ui";
 
@@ -31,10 +31,12 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   // Ctrl+F and the toolbar's "Traži" (ED-34): open the row, or move into it when it is already open.
   // Merged into the one top bar, the row stands under it (BelowBar), outside the toolbar's own parent.
   const belowBar = useContext(BelowBarTarget);
-  const openFind = () => {
+  // The target may attach after the editor. Ctrl+F must use the same
+  // current row as the toolbar button when the search is already open.
+  const openFind = useCallback(() => {
     setFinding(true);
     (belowBar ?? toolbar.current?.parentElement)?.querySelector<HTMLInputElement>("[data-find-replace] input[type='search']")?.focus();
-  };
+  }, [belowBar]);
 
   useEffect(() => {
     if (!editor) return;
@@ -70,7 +72,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
     };
     document.addEventListener("keydown", keyDown);
     return () => document.removeEventListener("keydown", keyDown);
-  }, [editor, dialog]);
+  }, [editor, dialog, openFind]);
 
   // STUD-2: the rail (outside this tree) asks for the palette and the shortcut list; the host's list goes first, as on Ctrl+/.
   useDialogRequest("palette", () => setDialog("palette"), !!editor);
