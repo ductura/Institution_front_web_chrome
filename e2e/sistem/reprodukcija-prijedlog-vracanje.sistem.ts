@@ -94,7 +94,16 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
     await expect(mark).toHaveCount(1);
     await expect(mark).toContainText(annotation);
     await mark.click();
-    await expect(player.getByRole('document')).toHaveText(document);
+    const sheet = player.getByRole('document');
+    await expect(sheet.locator('del')).toBeVisible();
+    await expect(sheet.locator('ins')).toBeVisible();
+    // At the selected change the sheet also displays the removed text, crossed out. Read the
+    // current text from a detached copy; keep those visible decorations in the actual player.
+    await expect.poll(() => sheet.evaluate((element) => {
+      const current = element.cloneNode(true) as HTMLElement;
+      current.querySelectorAll('del').forEach((removed) => removed.remove());
+      return current.textContent?.trim() ?? '';
+    })).toBe(document);
     await expect(player.locator('[data-rp-mobile-row]')).toContainText(annotation);
   }
   await player.getByRole('button', { name: replayText.last, exact: true }).click();
@@ -143,7 +152,9 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       // Creating a suggestion reads live state. Wait for the ordinary publisher, without writing a
       // snapshot from this test or assuming that the evidence receipt alone means live is current.
       await expect.poll(async () => {
-        const live = await teacher.request.get(`/api/v1/live/${encodeURIComponent(documentId)}`);
+        const live = await teacher.request.get(`/api/v1/live/${encodeURIComponent(documentId)}`, {
+          headers: { 'ductus-protocol': '1' },
+        });
         return live.status() === 200 ? sha256(await live.body()) : null;
       }, { timeout: 30_000 }).toBe(original.documentHash);
       const paragraph = editorOf(student).locator('p[data-node-id]').filter({ hasText: before });
