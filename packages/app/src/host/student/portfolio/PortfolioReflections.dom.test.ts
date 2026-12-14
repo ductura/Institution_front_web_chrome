@@ -481,7 +481,7 @@ describe("portfolio exchange", () => {
       expect(write).not.toHaveBeenCalled();
     });
 
-    it.each(["pointerdown", "Enter", " "])("asks for another explicit action when %s wakes an expired card", async key => {
+    it.each(["pointerdown", "Enter", " ", "detached"])("asks for another explicit action when %s wakes an expired card", async key => {
       privateRows = [personal];
       await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
       await click("Portfelj napretka");
@@ -494,11 +494,13 @@ describe("portfolio exchange", () => {
         finish = () => resolve({ kind: "ok", data: { items: [], candidates: [] } });
       }));
       button.focus();
-      const event = key === "pointerdown"
+      // Simulate a retired node that cannot receive React capture.
+      if (key === "detached") document.addEventListener("pointerdown", e => e.stopPropagation(), { capture: true, once: true });
+      const event = key === "pointerdown" || key === "detached"
         ? new Event("pointerdown", { bubbles: true, cancelable: true })
         : new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
       await act(async () => { button.dispatchEvent(event); });
-      expect(event.defaultPrevented).toBe(true);
+      if (key !== "detached") expect(event.defaultPrevented).toBe(true);
       expect(button.isConnected).toBe(false);
       expect(host.textContent).not.toContain("Popis je osvježen.");
       await act(async () => { finish(); });

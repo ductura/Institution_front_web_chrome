@@ -54,10 +54,23 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const [shown, setShown] = useState<Shown | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
   const [busy, setBusy] = useState<"code" | "end" | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const pairedPaused = useRef(false);
+  const [canEnd, setCanEnd] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const checkEnd = useRef<AbortController | null>(null);
+  const cancelConfirmation = useCallback(() => {
+    setConfirming(null);
+    if (checkEnd.current) {
+      checkEnd.current.abort();
+      checkEnd.current = null;
+      setBusy(null);
+    }
+  }, []);
+  useEffect(() => () => { checkEnd.current?.abort(); }, [assignmentId]);
   const [opened, setOpened] = useState<Opened | null>(null);
 
   useEffect(() => {
+    if (pairedId !== null && pairedPaused.current) return;
     if (stagingHost() && document.hidden) {
       // No link is known on first mount, so no poller can wake this read.
       const resume = () => {
@@ -91,10 +104,12 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       }
       setRefreshFailed(false);
       setView(result);
-      if (result.kind === "signedOut") { goToSignIn(here); return; }
+      pairedPaused.current = false;
+      setCanEnd(result.kind === "ok" && result.value.link?.state === "paired");
+      if (result.kind === "signedOut") { cancelConfirmation(); goToSignIn(here); return; }
       if (result.kind !== "ok" || (pairedId !== null &&
         (result.value.link?.state !== "paired" || result.value.link.linkId !== pairedId))) {
-        setConfirming(false);
+        cancelConfirmation();
         setOpened(null);
       } else {
         setOpened(old => old && result.value.records.some(record => record.recordId === old.recordId) ? old : null);
@@ -163,7 +178,13 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     if (!shown) {
       if (!linked) return;
       if (!stagingHost()) return backgroundPoll(reload, PAIRED_WATCH_MS);
-      return backgroundPoll(poll, PAIRED_WATCH_MS, () => {
+      return backgroundPoll(() => {
+        pairedPaused.current = false;
+        poll();
+      }, PAIRED_WATCH_MS, () => {
+        pairedPaused.current = true;
+        setCanEnd(false);
+        cancelConfirmation();
         // On return, let a fresh read supersede even a request that
         // started just before the page went into the background.
         generation.current++;
@@ -206,7 +227,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [shown, linked, reload]);
+  }, [shown, linked, reload, cancelConfirmation]);
 
   const retry = useCallback(() => { setView(null); setAttempt((n) => n + 1); }, []);
 
@@ -265,12 +286,43 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   }
 
   async function end() {
-    if (busy !== null) return;
+    if (pairedPaused.current || busy !== null || !canEnd || !confirming || confirming !== pairedId || document.hidden || checkEnd.current) return;
     setNote(null);
     setBusy("end");
+    // DELETE addresses the assignment only. Recheck the confirmed pairing
+    // immediately before dispatch, and discard checks invalidated by a pause.
+    const check = new AbortController();
+    checkEnd.current = check;
+    const timeout = window.setTimeout(() => {
+      cancelConfirmation();
+      setRefreshFailed(true);
+    }, 30_000);
+    check.signal.addEventListener("abort", () => window.clearTimeout(timeout), { once: true });
+    const status = await readLink(call(check.signal), assignmentId);
+    window.clearTimeout(timeout);
+    if (check.signal.aborted) return;
+    checkEnd.current = null;
+    if (document.hidden || status.kind !== "ok" || status.value.link?.state !== "paired" ||
+      status.value.link.linkId !== confirming) {
+      setBusy(null);
+      cancelConfirmation();
+      setCanEnd(false);
+      generation.current++;
+      currentRead.current = "idle";
+      if (status.kind === "signedOut") { setView(null); goToSignIn(here); return; }
+      if (status.kind === "unavailable") setRefreshFailed(true);
+      else {
+        setOpened(null);
+        setRefreshFailed(false);
+        setView(status);
+        setCanEnd(!document.hidden && status.kind === "ok" && status.value.link?.state === "paired");
+        setNote({ tone: "alert", text: t.endFailed });
+      }
+      return;
+    }
     const outcome = await endLink(call(), assignmentId);
     setBusy(null);
-    setConfirming(false);
+    cancelConfirmation();
     if (outcome.kind === "ok" || outcome.kind === "notFound" || outcome.kind === "signedOut") {
       generation.current++;
       setView(null);
@@ -343,7 +395,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           </p>
         )}
         {paired && (
-          <p><Button tone="danger" busy={busy === "end"} disabled={busy !== null} onClick={() => setConfirming(true)}>{busy === "end" ? t.ending : t.end}</Button></p>
+          <p><Button tone="danger" busy={busy === "end"} disabled={busy !== null || !canEnd} onClick={() => setConfirming(pairedId)}>{busy === "end" ? t.ending : t.end}</Button></p>
         )}
       </Card>
       <Card level={2} title={t.whatTitle}>
@@ -368,13 +420,13 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         )}
       </Card>
       <Dialog
-        open={confirming}
+        open={confirming !== null && confirming === pairedId && canEnd}
         title={t.confirmEnd.title}
-        onClose={() => setConfirming(false)}
+        onClose={cancelConfirmation}
         dismissible={busy === null}
         actions={(
           <>
-            <Button tone="quiet" disabled={busy !== null} onClick={() => setConfirming(false)}>{t.confirmEnd.no}</Button>
+            <Button tone="quiet" disabled={busy !== null} onClick={cancelConfirmation}>{t.confirmEnd.no}</Button>
             <Button tone="danger" busy={busy === "end"} onClick={() => void end()}>{t.confirmEnd.yes}</Button>
           </>
         )}

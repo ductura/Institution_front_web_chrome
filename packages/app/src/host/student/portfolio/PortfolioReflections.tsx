@@ -120,10 +120,15 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
         wokeAt.current = performance.now();
       }
       void refresh();
-    }, 5000, () => {
+    }, 5000, event => {
       sleeping.current = true;
       // A shared card can be withdrawn during a visible idle pause too.
-      if (document.hidden && queuedCreate.current) setNotice(interruptedSave);
+      // Record the interrupted action here, before React can unmount its target.
+      const activating = event?.type === "pointerdown" ||
+        (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " "));
+      const target = activating && event?.target instanceof Element ? event.target.closest("button") : null;
+      if (target?.closest("[data-portfolio-card]") && !target.hasAttribute("data-discard-draft")) setNotice(repeatAction);
+      else if (document.hidden && queuedCreate.current) setNotice(interruptedSave);
       else setNotice(previous => previous === repeatAction ? "" : previous);
       invalidate(student && !document.hidden && current());
       resuming.current = !document.hidden;
@@ -206,6 +211,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     return true;
   }
   const cardEvents = {
+    "data-portfolio-card": "",
     onPointerDownCapture: retiredAction,
     onKeyDownCapture(event: React.KeyboardEvent<HTMLElement>) {
       if (event.key === "Enter" || event.key === " ") retiredAction(event);

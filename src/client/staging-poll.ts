@@ -7,7 +7,7 @@ export function stagingHost() {
 }
 
 // The caller keeps its initial read and existing visibility handling outside staging.
-export function backgroundPoll(read: () => void, period: number, pause?: () => void) {
+export function backgroundPoll(read: () => void, period: number, pause?: (event?: Event) => void) {
   if (!stagingHost()) {
     const interval = setInterval(read, period);
     return () => clearInterval(interval);
@@ -30,14 +30,14 @@ export function backgroundPoll(read: () => void, period: number, pause?: () => v
     schedule();
     read();
   }
-  function resume() {
+  function resume(event?: Event) {
     if (document.hidden) return;
     const now = performance.now();
     // Input can be dispatched before an overdue idle timer. Drop stale
     // data and any old in-flight read before requesting a fresh snapshot.
     if (timer !== undefined && now - last >= IDLE_MS) {
       stop();
-      pause?.();
+      pause?.(event);
     }
     last = now;
     if (timer === undefined) tick();

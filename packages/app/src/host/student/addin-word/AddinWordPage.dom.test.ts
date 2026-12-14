@@ -476,6 +476,41 @@ describe("Poveži dokument iz Worda", () => {
       expect(code()).toBeNull();
     });
 
+    it.each(["hidden", "idle"])("invalidates confirmation while %s until a fresh pairing is read", async (pause) => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      await click(t.end);
+      if (pause === "hidden") await visibility(true);
+      else await advance(300_000);
+      expect(host.querySelector("dialog[open]")).toBeNull();
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      if (pause === "hidden") await visibility(false);
+      else await act(async () => { document.dispatchEvent(new Event("keydown")); });
+      await click(t.end);
+      expect(host.querySelector("dialog[open]")).toBeNull();
+      await act(async () => { finish(ok({ ...EMPTY, link: { ...PAIRED, linkId: "replacement" } })); });
+      await click(t.end);
+      expect(host.querySelector("dialog[open]")).not.toBeNull();
+      expect(calls.some(c => c.id === "student.addin-link.delete")).toBe(false);
+    });
+
+    it.each(["changed", "hidden", "failed"])("does not end a link after a %s confirmation check", async (reason) => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      await click(t.end);
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      await click(t.confirmEnd.yes);
+      if (reason === "hidden") await visibility(true);
+      const link = reason === "changed" ? { ...PAIRED, linkId: "replacement" } : PAIRED;
+      await act(async () => { finish(reason === "failed" ? fail(503, "unavailable") : ok({ ...EMPTY, link })); });
+      expect(calls.some(c => c.id === "student.addin-link.delete")).toBe(false);
+      expect(host.querySelector("dialog[open]")).toBeNull();
+    });
+
     it.each(["timeout", "failure"])("keeps the dialog and open record during a paired refresh %s", async (failure) => {
       const paired = ok({ link: PAIRED, records: [RECORD], recordCount: 1 });
       let answer: Answer | Promise<Answer> = paired;
