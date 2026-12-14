@@ -258,7 +258,12 @@ describe("N-01 compact course list", () => {
     expect(host.textContent).toContain("Kućno kompostiranje");
     const open = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(open).toEqual([[t.openCourse, `/aplikacija/nastavnik/moji-kolegiji/${K1}`]]);
-    expect(host.querySelector("button")).toBeNull();
+    const heading = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    expect(heading.getAttribute("aria-expanded")).toBe("false");
+    expect(host.querySelector("a")?.closest("[hidden]")).not.toBeNull();
+    await act(async () => heading.click());
+    expect(host.querySelector("a")?.closest("[hidden]")).toBeNull();
+    expect(host.querySelector("li button")).toBeNull();
   });
 
   it("offers the views with their counts from two courses and filters by them", async () => {

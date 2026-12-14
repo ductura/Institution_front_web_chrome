@@ -181,7 +181,7 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/moji-kolegiji$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
-  await expect(page.getByText("Izmišljeni kolegij nastavnika")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Izmišljeni kolegij nastavnika/ })).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   await axe(page);
 
@@ -413,6 +413,7 @@ test("the administrator's Ductus pages open at their addresses, and only for the
   await page.getByRole("navigation", { name: "Glavna navigacija" }).getByRole("link", { name: "Korisnici" }).click();
   await expect(page).toHaveURL(/\/aplikacija\/ustanova\/korisnici$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Korisnici");
+  await page.getByRole("button", { name: "Proširi sve", exact: true }).click();
   await expect(page.getByText("Ana Izmišljena")).toBeVisible();
   await expect(page.getByRole("button", { name: "Potvrdi ulogu" })).toBeVisible();
   expect(seen.me).toBe(1);

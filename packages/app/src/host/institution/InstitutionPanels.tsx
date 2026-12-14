@@ -1,5 +1,6 @@
 "use client";
 
+import { Grouped } from "../shared/Grouped";
 import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -207,12 +208,24 @@ export function UsersPanel() {
       <div role="alert">{line !== null && step.kind === "done" && step.outcome !== "confirmed" && step.outcome !== "revoked" ? <p>{line}</p> : null}</div>
       {transferLine !== null && <p role="note">{transferLine}</p>}
 
-      <Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
+      <Grouped scope="admin-roles" label="Po statusu"
+        items={[
+          ...(pending.length ? pending : [null]).map(person => ({ status: t.pending.heading, person })),
+          ...(confirmed.length ? confirmed : [null]).map(person => ({ status: t.confirmed.heading, person })),
+        ]}
+        by={row => row.status}
+        count={rows => rows.filter(row => row.person !== null).length}
+        search={row => row.person ? displayName(row.person.name, t.unnamed) : ""}>
+        {rows => {
+          const names = rows.map(row => row.status);
+          const people = new Set(rows.map(row => row.person));
+          return <>
+      {names.includes(t.pending.heading)&&<Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
         {pending.length === 0 ? undefined : (
           <>
             <p>{t.pending.note}</p>
             <TaskCardList label={t.pending.heading}>
-              {pending.map((p) => {
+              {pending.filter(p => people.has(p)).map((p) => {
                 const name = displayName(p.name, t.unnamed);
                 return (
                   <TaskCard key={p.personId} as="li" title={name}
@@ -223,12 +236,12 @@ export function UsersPanel() {
             </TaskCardList>
           </>
         )}
-      </Card>
+      </Card>}
 
-      <Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
+      {names.includes(t.confirmed.heading)&&<Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
         {confirmed.length === 0 ? undefined : (
           <TaskCardList label={t.confirmed.heading}>
-            {confirmed.map((c) => {
+            {confirmed.filter(c => people.has(c)).map((c) => {
               const name = displayName(c.name, t.unnamed);
               return (
                 <TaskCard key={c.personId} as="li" title={name}
@@ -242,7 +255,10 @@ export function UsersPanel() {
             })}
           </TaskCardList>
         )}
-      </Card>
+      </Card>}
+          </>;
+        }}
+      </Grouped>
       <Dialog
         open={open}
         title={copy.title}

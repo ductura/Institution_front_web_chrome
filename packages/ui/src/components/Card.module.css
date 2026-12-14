@@ -43,3 +43,9 @@
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .card[aria-disabled="true"] { background: var(--well); border-style: dashed; color: var(--ink-3); }
 @media (max-width: 640px) { .card { padding: var(--space-4); } }
+
+:global(html[data-look="Minimal"]) .card { background: transparent; box-shadow: none; border-color: transparent; }
+:global(html[data-look="Minimal"]) .card::after { display: none; }
+:global(html[data-look="Glass"]) .card { background: var(--glass-fill), var(--glass-card); }
+:global(html[data-look="Compact"]) .card { padding-block: 10px; gap: 8px; }
+:global(html[data-surface="off"]) .card { background: var(--card); }

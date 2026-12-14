@@ -45,7 +45,7 @@ async function mount() {
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
 
 const text = () => host!.textContent ?? "";
-const rows = () => [...host!.querySelectorAll("table")].find((table) => table.querySelector("caption")?.textContent === t.table)?.querySelectorAll("tbody tr").length ?? 0;
+const rows = () => [...host!.querySelectorAll("table")].filter((table) => table.querySelector("caption")?.textContent === t.table).reduce((n, table) => n + table.querySelectorAll("tbody tr").length, 0);
 const button = (label: string) => [...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(label));
 const selects = () => [...host!.querySelectorAll("select")];
 const choose = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); }); };

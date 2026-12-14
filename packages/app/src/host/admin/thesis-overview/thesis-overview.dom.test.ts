@@ -188,6 +188,7 @@ describe("Završni i diplomski radovi", () => {
       return Response.json({ confirmed: [] });
     });
     await mount();
+    await click("Proširi sve");
     const second = [...host!.querySelectorAll("button")].filter((b) => b.textContent === "Povjerenstvo")[1]!;
     await act(async () => { second.click(); });
     await settle();

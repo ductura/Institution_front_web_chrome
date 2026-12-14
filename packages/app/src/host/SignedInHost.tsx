@@ -29,6 +29,7 @@ import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 import { statusLabel } from "./settings/profile/ProfileFaceSettings";
+import { AppearanceButton } from "./settings/display/Appearance";
 import { useOwnFace } from "./settings/profile/own-face";
 
 /**
@@ -147,7 +148,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             // Daniel 3. 12.: "Moja prava" had no way in for any role.
             { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
           ]}
-          help={(linkClass, art) => <ProblemReportHelp triggerClass={linkClass} art={art} />}
+          help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
           tools={<>{role === "student" && <StudentSearch navigate={navigate} />}<ShellNotifications base={base} owner={owner} /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}

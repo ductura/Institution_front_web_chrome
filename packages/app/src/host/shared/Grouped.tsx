@@ -1,0 +1,176 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import { useAppearance } from "../settings/display/Appearance";
+import css from "./Grouped.module.css";
+
+type Bucket<T> = { label: string; items: T[] };
+type Props<T> = {
+  items: readonly T[];
+  scope: string;
+  label: string;
+  by: (item: T) => string;
+  identity?: (item: T) => string;
+  alternative?: { label: string; by: (item: T) => string };
+  filters?: ReactNode;
+  search?: (item: T) => string;
+  count?: (items: readonly T[]) => number;
+  children: (items: readonly T[]) => ReactNode;
+};
+
+export function Grouped<T>({
+  items,
+  scope,
+  label,
+  by,
+  identity,
+  alternative,
+  filters,
+  search,
+  count,
+  children,
+}: Props<T>) {
+  const focus = useAppearance().look === "Focus";
+  const [mode, select] = useState("primary");
+  const [expanded, expand] = useState<Set<string>>(new Set());
+  const [query, find] = useState("");
+  const [animate, transition] = useState(false);
+  const storage = "ductura.group." + scope;
+  useEffect(() => {
+    try {
+      const kept = localStorage.getItem(storage);
+      if (kept === "flat" || (kept === "secondary" && alternative)) select(kept);
+    } catch {
+      /* optional */
+    }
+  }, [storage]);
+  const term = query.trim().toLocaleLowerCase("hr");
+  const visible = search && term ? items.filter((item) => search(item).toLocaleLowerCase("hr").includes(term)) : items;
+  const flat = mode === "flat";
+  const groups = new Map<string, Bucket<T>>();
+  for (const item of visible) {
+    const name = flat ? "" : mode === "secondary" && alternative ? alternative.by(item) : by(item);
+    const id = mode === "primary" && identity ? identity(item) : name;
+    const group = groups.get(id) ?? { label: name, items: [] };
+    group.items.push(item);
+    groups.set(id, group);
+  }
+  const entries = Array.from(groups);
+  const all = entries.every(([key]) => expanded.has(key));
+  const sequence = entries.flatMap(([, group]) => group.items);
+
+  if (!items.length)
+    return (
+      <>
+        {filters}
+        {children(items)}
+      </>
+    );
+  return (
+    <div className={css.root}>
+      {search && (
+        <input
+          className={css.search}
+          type="search"
+          aria-label="Pretraži popis"
+          placeholder="Pretraži popis"
+          value={query}
+          onChange={(event) => {
+            find(event.target.value);
+          }}
+        />
+      )}
+      {filters}
+      <div className={css.controls}>
+        <select
+          aria-label="Grupiranje"
+          value={mode}
+          onChange={(event) => {
+            const next = event.target.value;
+            transition(next === "flat");
+            select(next);
+            expand(new Set());
+            try {
+              localStorage.setItem(storage, next);
+            } catch {
+              /* optional */
+            }
+          }}
+        >
+          <option value="primary">{label}</option>
+          {alternative && <option value="secondary">{alternative.label}</option>}
+          <option value="flat">Bez grupiranja</option>
+        </select>
+        {!focus && !flat && entries.length > 0 && (
+          <button type="button" onClick={() => expand(new Set(all ? [] : groups.keys()))}>
+            {all ? "Sažmi sve" : "Proširi sve"}
+          </button>
+        )}
+      </div>
+      {visible.length === 0 ? (
+        <p role="status">Nema rezultata za ovaj odabir.</p>
+      ) : focus ? (
+        <FocusList key={mode + query} items={sequence}>
+          {children}
+        </FocusList>
+      ) : flat ? (
+        <div className={animate ? css.reveal : undefined}>{children(visible)}</div>
+      ) : (
+        entries.map(([id, group]) => {
+          const open = expanded.has(id);
+          return (
+            <section className={css.group} key={id} data-appearance-card="">
+              <button
+                type="button"
+                className={css.heading}
+                aria-expanded={open}
+                onClick={() => {
+                  const next = new Set(expanded);
+                  if (open) next.delete(id);
+                  else next.add(id);
+                  expand(next);
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+                <strong>{group.label}</strong>
+                <span>{count ? count(group.items) : group.items.length}</span>
+              </button>
+              <div hidden={!open}>{children(group.items)}</div>
+            </section>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+/** Keep the full set available for export and bulk actions outside the pager. */
+export function FocusList<T>({
+  items,
+  children,
+}: {
+  items: readonly T[];
+  children: (items: readonly T[]) => ReactNode;
+}) {
+  const [position, move] = useState(0);
+  const focus = useAppearance().look === "Focus";
+  if (!focus || items.length < 2) return <>{children(items)}</>;
+  const index = Math.min(position, items.length - 1);
+  return (
+    <>
+      <div className={css.pager}>
+        <button type="button" aria-label="Prethodno" onClick={() => move((index + items.length - 1) % items.length)}>
+          ←
+        </button>
+        <span aria-live="polite">
+          {index + 1} od {items.length}
+        </span>
+        <button type="button" aria-label="Sljedeće" onClick={() => move((index + 1) % items.length)}>
+          →
+        </button>
+      </div>
+      {children([items[index]!])}
+    </>
+  );
+}
