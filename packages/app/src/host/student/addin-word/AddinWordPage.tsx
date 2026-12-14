@@ -1,8 +1,8 @@
 "use client";
 
-import { backgroundPoll } from "@/client/staging-poll";
+import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Card, DataTable, Dialog, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
@@ -21,7 +21,7 @@ export const WATCH_MS = 5_000;
 /** While a document is linked, the records are read again this often, so new snapshots show without a reload. */
 export const PAIRED_WATCH_MS = 30_000;
 
-type Shown = { readonly code: string; readonly until: string };
+type Shown = { readonly code: string; readonly until: string; readonly linkId: string };
 type Opened = { readonly recordId: string; readonly receivedAt: string; readonly read: Read<RecordText> | null };
 
 /**
@@ -35,6 +35,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const here = appHref(base, addinWordPath(assignmentId));
   const [view, setView] = useState<Read<LinkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const generation = useRef(0);
   const [shown, setShown] = useState<Shown | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
   const [busy, setBusy] = useState<"code" | "end" | null>(null);
@@ -42,27 +43,58 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const [opened, setOpened] = useState<Opened | null>(null);
 
   useEffect(() => {
-    let live = true;
+    const reading = ++generation.current;
     void readLink(call(), assignmentId).then((result) => {
-      if (!live) return;
+      if (reading !== generation.current) return;
       if (result.kind === "signedOut") { goToSignIn(here); return; }
       setView(result);
       // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
-      if (result.kind === "ok" && result.value.link?.state !== "pending") setShown(null);
+      if (result.kind === "ok") {
+        const link = result.value.link;
+        setShown((old) => old && link?.state === "pending" && link.linkId === old.linkId &&
+          link.codeExpiresAt === old.until ? old : null);
+      }
     });
-    return () => { live = false; };
+    return () => { generation.current++; };
     // `call` and `here` are stable per visit; the attempt is what asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, assignmentId]);
 
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const linked = view?.kind === "ok" && view.value.link?.state === "paired";
   useEffect(() => {
-    const every = shown !== null ? WATCH_MS : linked ? PAIRED_WATCH_MS : null;
-    if (every === null) return undefined;
-    return backgroundPoll(() => setAttempt((n) => n + 1), every);
-  }, [shown, linked]);
+    if (!shown) return linked ? backgroundPoll(reload, PAIRED_WATCH_MS) : undefined;
+    if (!stagingHost()) return backgroundPoll(reload, WATCH_MS);
 
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+    // Activity happens in Word, so web inactivity is not a reason to stop
+    // waiting. Only a visible tab may poll, bounded by the code's lifetime.
+    const expiry = Date.parse(shown.until);
+    let timer: number | undefined;
+    const schedule = () => {
+      if (document.hidden) return;
+      const left = expiry - Date.now();
+      if (!(left > 0)) { setShown(null); return; }
+      timer = window.setTimeout(refresh, Math.min(WATCH_MS, left));
+    };
+    function refresh() {
+      window.clearTimeout(timer);
+      if (document.hidden) {
+        // Do not redisplay a code until a fresh read confirms the same link.
+        generation.current++;
+        setView(null);
+        return;
+      }
+      schedule();
+      reload();
+    }
+    schedule();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [shown, linked, reload]);
+
   const retry = useCallback(() => { setView(null); setAttempt((n) => n + 1); }, []);
 
   async function askCode() {
@@ -72,8 +104,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     const outcome = await newCode(call(), assignmentId);
     setBusy(null);
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
-    if (outcome.kind === "ok") setShown({ code: outcome.code, until: outcome.link.codeExpiresAt });
-    else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
+    if (outcome.kind === "ok") {
+      generation.current++;
+      setShown({ code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
+      if (stagingHost() && document.hidden) { setView(null); return; }
+    } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
     reload();
   }
 
@@ -133,7 +168,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.stateTitle}>
         <p data-testid="addin-state">{stateLine(link)}</p>
-        {shown !== null && link?.state === "pending" && (
+        {shown !== null && link?.state === "pending" && link.linkId === shown.linkId && link.codeExpiresAt === shown.until && (
           <Notice>
             <strong>{t.codeTitle}: </strong>
             <span data-testid="addin-code" aria-label={t.codeAria.replace("{code}", shown.code.split("").join(" "))}>{groupCode(shown.code)}</span>

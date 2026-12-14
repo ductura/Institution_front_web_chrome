@@ -112,6 +112,112 @@ describe("Poveži dokument iz Worda", () => {
     expect(host.textContent).toContain(t.sourceWord);
   });
 
+  describe("pending Word pairing on staging", () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const original = location.href;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(LINK.createdAt));
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    });
+    afterEach(() => {
+      dom.reconfigure({ url: original });
+      vi.restoreAllMocks();
+    });
+    const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const visibility = (hidden: boolean) => act(async () => {
+      vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const code = () => host.querySelector("[data-testid=addin-code]");
+    async function issue() {
+      let link: unknown = null;
+      const { call, calls } = apiOf({
+        "student.addin-link.get": () => ok({ ...EMPTY, link }),
+        "student.addin-link.post": () => { link = PENDING; return ok({ code: "ABCDEFGH", link }, 201); },
+      });
+      await render(call);
+      await click(t.newCode);
+      expect(code()).not.toBeNull();
+      return { calls, update: (next: unknown) => { link = next; } };
+    }
+
+    it("notices pairing in Word after five idle minutes, then lets record polling sleep", async () => {
+      const { update, calls } = await issue();
+      await advance(300_000);
+      update(PAIRED);
+      await advance(WATCH_MS);
+      expect(code()).toBeNull();
+      expect(stateText()).toContain("programa Word");
+      await advance(300_000);
+      const count = calls.length;
+      await advance(PAIRED_WATCH_MS * 2);
+      expect(calls).toHaveLength(count);
+    });
+
+    it("does not poll hidden tabs and rejects a different pending link on return", async () => {
+      const { update, calls } = await issue();
+      const count = calls.length;
+      await visibility(true);
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+      update({ ...PENDING, linkId: "another" });
+      await visibility(false);
+      expect(calls).toHaveLength(count + 1);
+      expect(code()).toBeNull();
+      await advance(WATCH_MS * 3);
+      expect(calls).toHaveLength(count + 1);
+    });
+
+    it("does not restore a pre-hide response while the fresh status is pending", async () => {
+      let resolveOld!: (answer: Answer) => void;
+      let resolveFresh!: (answer: Answer) => void;
+      const old = new Promise<Answer>(resolve => { resolveOld = resolve; });
+      const fresh = new Promise<Answer>(resolve => { resolveFresh = resolve; });
+      let reads = 0;
+      const call = () => (async (id: string) => {
+        if (id === "student.addin-link.post") return ok({ code: "ABCDEFGH", link: PENDING }, 201);
+        reads++;
+        if (reads === 1) return ok(EMPTY);
+        if (reads === 2) return ok({ ...EMPTY, link: PENDING });
+        return reads === 3 ? old : fresh;
+      }) as never;
+      await render(call);
+      await click(t.newCode);
+      await advance(WATCH_MS);
+      await visibility(true);
+      await act(async () => { resolveOld(ok({ ...EMPTY, link: PENDING })); });
+      await visibility(false);
+      expect(code()).toBeNull();
+      await act(async () => { resolveFresh(ok({ ...EMPTY, link: PAIRED })); });
+      expect(stateText()).toContain("programa Word");
+    });
+
+    it("retires the code at expiry even if the last read still reports pending", async () => {
+      const { calls } = await issue();
+      await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
+      expect(code()).toBeNull();
+      const count = calls.length;
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+    });
+
+    it("reads just once after a hidden code expired", async () => {
+      const { calls, update } = await issue();
+      const count = calls.length;
+      await visibility(true);
+      update({ ...PENDING, state: "expired" });
+      await advance(660_000);
+      expect(calls).toHaveLength(count);
+      await visibility(false);
+      expect(stateText()).toBe(t.expired);
+      expect(code()).toBeNull();
+      await advance(WATCH_MS * 3);
+      expect(calls).toHaveLength(count + 1);
+    });
+  });
+
   it("while a document is linked, reads the records again so new snapshots show without a reload", async () => {
     vi.useFakeTimers();
     let records = [RECORD];
