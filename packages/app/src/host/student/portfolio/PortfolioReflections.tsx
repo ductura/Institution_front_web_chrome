@@ -199,7 +199,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   // The document-level wake handler may have retired the card between
   // pointer-down and click. Never replay a command against an old revision.
   function retiredAction(event: React.SyntheticEvent<HTMLElement>) {
-    if (!resuming.current || !(event.target instanceof Element) || !event.target.closest("button")) return false;
+    if (!resuming.current || !(event.target instanceof Element) || !event.target.closest("button") || event.target.closest("[data-discard-draft]")) return false;
     event.preventDefault();
     event.stopPropagation();
     setNotice(repeatAction);
@@ -398,7 +398,7 @@ function MentorCard({ id, card, data, drafts, title }: {
         onChange={event => setDraft({ ...draft, text: event.target.value })} />
       {stale && <p role="alert">Osvrt je promijenjen. Prije nastavka usporedi nacrt s novim komentarom.</p>}
       <div className={styles.row}>
-        <Button tone="quiet" disabled={data.busy} onClick={() => setDraft(null)}>Odustani</Button>
+        <Button data-discard-draft="" tone="quiet" disabled={data.busy} onClick={() => setDraft(null)}>Odustani</Button>
         {card && (stale ? <Button onClick={() => setDraft({ ...draft, revision: card.revision })}>Zadrži moj nacrt</Button> :
           <Button busy={data.busy} disabled={!draft.text.trim()} onClick={() => void data.send({
             lane: "portfolio", op: "feedback", id, revision: draft.revision, text: draft.text.trim().normalize("NFC"),

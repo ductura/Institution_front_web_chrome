@@ -476,6 +476,44 @@ describe("Poveži dokument iz Worda", () => {
       expect(code()).toBeNull();
     });
 
+    it.each(["timeout", "failure"])("keeps the dialog and open record during a paired refresh %s", async (failure) => {
+      const paired = ok({ link: PAIRED, records: [RECORD], recordCount: 1 });
+      let answer: Answer | Promise<Answer> = paired;
+      const { call } = apiOf({
+        "student.addin-link.get": () => answer,
+        "student.addin-record.get": () => ok({ ...RECORD, text: "Sačuvani tekst" }),
+      });
+      await render(call);
+      await click(t.showText);
+      await click(t.end);
+      const dialog = host.querySelector("dialog");
+      const record = host.querySelector("[data-testid=addin-text]");
+      expect(dialog?.open).toBe(true);
+      expect(record?.textContent).toContain("Sačuvani tekst");
+      let finish!: (answer: Answer) => void;
+      const delayed = new Promise<Answer>(resolve => { finish = resolve; });
+      answer = failure === "timeout" ? delayed : fail(503, "unavailable");
+      await advance(PAIRED_WATCH_MS);
+      if (failure === "timeout") await advance(30_000);
+      expect(host.textContent).toContain(t.unavailable);
+      expect(host.querySelector("dialog")).toBe(dialog);
+      expect(dialog?.open).toBe(true);
+      expect(host.querySelector("[data-testid=addin-text]")).toBe(record);
+      await click(t.confirmEnd.no);
+      answer = paired;
+      await click(t.retry);
+      await act(async () => { finish(ok(EMPTY)); });
+      expect(host.textContent).not.toContain(t.unavailable);
+      expect(host.querySelector("[data-testid=addin-text]")).toBe(record);
+      expect(stateText()).toContain("programa Word");
+      await click(t.end);
+      answer = ok(EMPTY);
+      await advance(PAIRED_WATCH_MS);
+      expect(host.querySelector("dialog[open]")).toBeNull();
+      expect(host.querySelector("[data-testid=addin-text]")).toBeNull();
+      expect(stateText()).toBe(t.none);
+    });
+
     it("accepts a slow paired response before a manual retry and resumes record polling", async () => {
       const { calls, update } = await issue();
       update(PAIRED);

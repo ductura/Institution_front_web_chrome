@@ -44,7 +44,9 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const [view, setView] = useState<Read<LinkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
-  const [linked, setLinked] = useState(false);
+  const pairedId = view?.kind === "ok" && view.value.link?.state === "paired" ? view.value.link.linkId : null;
+  const linked = pairedId !== null;
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const currentRead = useRef<"idle" | "reading" | "crossedExpiry">("idle");
   const [finalDue, setFinalDue] = useState(false);
   const expiryRetries = useRef(0);
@@ -81,12 +83,22 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         return;
       }
       if (result.kind !== "unavailable") expiryRetries.current = 0;
-      if (result.kind === "signedOut") { setLinked(false); goToSignIn(here); return; }
-      // A transient failure says nothing about whether pairing ended.
-      if (result.kind !== "unavailable" || !stagingHost()) {
-        setLinked(result.kind === "ok" && result.value.link?.state === "paired");
+      // Preserve the last confirmed pairing, including open controls,
+      // only while a background read has a transient failure.
+      if (staging && pairedId !== null && result.kind === "unavailable") {
+        setRefreshFailed(true);
+        return;
       }
+      setRefreshFailed(false);
       setView(result);
+      if (result.kind === "signedOut") { goToSignIn(here); return; }
+      if (result.kind !== "ok" || (pairedId !== null &&
+        (result.value.link?.state !== "paired" || result.value.link.linkId !== pairedId))) {
+        setConfirming(false);
+        setOpened(null);
+      } else {
+        setOpened(old => old && result.value.records.some(record => record.recordId === old.recordId) ? old : null);
+      }
       // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
       if (result.kind === "ok") {
         const link = result.value.link;
@@ -106,7 +118,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       }
     });
     return () => { generation.current++; controller?.abort(); };
-    // `call` and `here` are stable per visit; the attempt is what asks again.
+    // Capture the pairing at request start. A result changing it must not start another read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, assignmentId]);
 
@@ -127,10 +139,11 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       // The next active paired tick may now replace the stalled request.
       currentRead.current = "idle";
       // A timeout consumes the same bounded retry budget as any failed read.
-      setView({ kind: "unavailable" });
+      if (linked) setRefreshFailed(true);
+      else setView({ kind: "unavailable" });
     }, 30_000);
     return () => window.clearTimeout(timer);
-  }, [attempt, assignmentId, view, shown, finalDue]);
+  }, [attempt, assignmentId, view, shown, finalDue, linked]);
 
   // Issuance happened somewhere between request and response. Stop showing
   // the code at the earliest expiry, but observe pairing until the latest.
@@ -236,7 +249,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       setShown({ hideAt, deadline: received + lifetime, code: outcome.code, until: outcome.link.codeExpiresAt, linkId: outcome.link.linkId });
       if (stagingHost()) {
         setExpired(received >= hideAt ? hideAt : null);
-        setLinked(false);
+        setRefreshFailed(false);
         setFinalDue(false);
         expiryRetries.current = 0;
         if (document.hidden) { setView(null); return; }
@@ -258,7 +271,12 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     const outcome = await endLink(call(), assignmentId);
     setBusy(null);
     setConfirming(false);
-    if (outcome.kind === "ok") setLinked(false);
+    if (outcome.kind === "ok" || outcome.kind === "notFound" || outcome.kind === "signedOut") {
+      generation.current++;
+      setView(null);
+      setRefreshFailed(false);
+      setOpened(null);
+    }
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
     setShown(null);
     setNote(outcome.kind === "ok" ? { tone: "status", text: t.ended } : { tone: "alert", text: outcome.kind === "notFound" ? t.gone : t.endFailed });
@@ -307,6 +325,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     <>
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.stateTitle}>
+        {paired && refreshFailed && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />}
         <p data-testid="addin-state">{stateLine(link)}</p>
         {shown !== null && expired !== shown.hideAt && link?.state === "pending" && link.linkId === shown.linkId && link.codeExpiresAt === shown.until && (
           <Notice>

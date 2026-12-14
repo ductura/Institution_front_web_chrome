@@ -529,6 +529,24 @@ describe("portfolio exchange", () => {
       expect(write).not.toHaveBeenCalled();
     });
 
+    it("allows local cancellation of a held draft while the wake read is stalled", async () => {
+      await mountTeacher();
+      await click("Ostavi komentar");
+      await fill("Moj nacrt");
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      read.mockImplementationOnce(() => new Promise<Awaited<ReturnType<typeof readExchange>>>(() => {}));
+      const cancel = [...host.querySelectorAll("button")].find(b => b.textContent === "Odustani")!;
+      await act(async () => { cancel.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+      await act(async () => { cancel.click(); });
+      expect(host.querySelector("textarea")).toBeNull();
+      expect(write).not.toHaveBeenCalled();
+      await click("Osvježi");
+      await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+      await click("Osvježi");
+      expect(host.querySelector("textarea")).toBeNull();
+      expect(host.textContent).toContain("Ostavi komentar");
+    });
+
     it("keeps the first keystroke during a slow resume but requires the latest feedback revision", async () => {
       await mountTeacher();
       await click("Ostavi komentar");
