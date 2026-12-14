@@ -236,7 +236,7 @@ for (const theme of ["dark", "light"] as const) {
     await expect(receipt).toHaveAttribute("href", `${PATH}/predaja/potvrda`);
     for (const size of VIEWS) {
       sameManuscript(await view(page, info, "submitted", theme, size), reference.get(size.width)!, `submitted/${theme}/${size.width}`);
-      await expect(receipt).toBeInViewport({ ratio: .99 });
+      await expect(receipt, `receipt/${theme}/${size.width}`).toBeInViewport({ ratio: .99 });
       if (size.width === 1440) await expect(page.locator('aside[aria-label="Struktura rada"]').getByText(CHAPTER, { exact: false }).first()).toBeVisible();
       if (size.width === 1440) await expect(page.locator("footer")).toContainText("18 riječi");
     }
