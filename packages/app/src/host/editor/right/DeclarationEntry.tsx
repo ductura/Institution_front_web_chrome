@@ -8,7 +8,7 @@ import { Button } from "@ductura/ui";
 import { lazy, Suspense, useEffect, useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
-import { appHref } from "../../../../../../src/components/index.ts";
+import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import { requestRevisionAction, requestedRevisionAction, REVISION_ACTION_EVENT } from "../../../../../../src/components/editor/review/revision-action";
 import { declarationEntryHr as t } from "./messages.hr";
 
