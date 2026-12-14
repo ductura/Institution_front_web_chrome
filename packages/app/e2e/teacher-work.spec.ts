@@ -555,6 +555,13 @@ for (const width of [400, 1440]) {
     });
     expect(tools.every(Boolean)).toBe(true);
     expect(new Set(tools).size).toBe(49);
+    await search.fill("24");
+    await search.press("Enter");
+    await studio.getByRole("button", { name: "označi hipotezu", exact: true }).click();
+    await expect(studio.locator(".d-empty")).toContainText("Nema dostupnih odlomaka");
+    await expect(studio.locator("[data-do=rg-review-mark]")).toHaveCount(0);
+    await studio.getByRole("button", { name: "Natrag", exact: true }).click();
+    await studio.locator("button.d-logo").click();
     await search.fill("5");
     await search.press("Enter");
     await studio.getByRole("button", { name: "Dodaj pojam" }).click();

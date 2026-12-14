@@ -317,8 +317,13 @@ function Menu({ label, tool, items, onSelect }: {
       <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
-        // Folded into Više, the menu opens under Više (anchorBox).
-        onClick={(e) => { const b = anchorBox(e.currentTarget); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label}<span data-menu-caret="" aria-hidden="true"> ▾</span></Button>
+        // When the menu flips left, its opening animation still needs to overlap Više.
+        onClick={(e) => {
+          const b = anchorBox(e.currentTarget);
+          const folded = e.currentTarget.hasAttribute("data-folded");
+          e.currentTarget.focus({ preventScroll: true });
+          setAnchor({ x: folded ? b.left + b.width / 2 : b.left, y: b.bottom });
+        }}>{label}<span data-menu-caret="" aria-hidden="true"> ▾</span></Button>
       {layer ? createPortal(menu, layer) : menu}
     </>
   );

@@ -371,7 +371,7 @@
         <p class="d-note">Ovdje će se prikazati hipoteze koje označiš u radu.</p>
         <p class="d-note">Oznake i bilješke vidljive su samo tebi. Rad ostaje neizmijenjen. Pitanje za studenta možeš zasebno pripremiti kao komentar.</p>
       </aside>
-      <div class="d-card d-stack"><h2>Plan prije analize</h2><p>${c.blocks.length?'Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-review-add">označi hipotezu</button>.':'Hipotezu možeš označiti kad student napiše prvi odlomak.'}</p></div>
+      <div class="d-card d-stack"><h2>Plan prije analize</h2><p>${c.blocks.length?'Odaberi odlomak i':'Kad student napiše prvi odlomak,'} <button type="button" class="rg-inline" data-do="rg-review-add">označi hipotezu</button>.</p></div>
     </div></div>`;
     const current=marked.find(x=>x.block===u.reviewBlock)||marked.at(-1);
     const blocks=candidates(c);
