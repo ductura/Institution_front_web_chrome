@@ -93,3 +93,23 @@ test("the calendar is an item of the teacher's navigation", async ({ page }) => 
   await page.goto("/aplikacija/nastavnik/moji-kolegiji");
   await expect(page.getByRole("link", { name: "Kalendar", exact: true }).first()).toHaveAttribute("href", "/aplikacija/nastavnik/kalendar");
 });
+
+test("clear both calendar filters on a phone without changing period or rereading", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const seen: string[] = [];
+  await teacher(page, { status: 200, body: { items: ITEMS } }, seen);
+  await page.goto("/aplikacija/nastavnik/kalendar");
+  const calendar = main(page);
+  const course = calendar.getByLabel("Kolegij", { exact: true });
+  const kind = calendar.getByLabel("Vrsta", { exact: true });
+  await course.selectOption({ label: "Ekologija grada" });
+  await kind.selectOption("extension");
+  const before = seen.length;
+  await calendar.getByRole("button", { name: "Poništi filtre" }).click();
+  await expect(course).toBeFocused();
+  await expect(course).toHaveValue("");
+  await expect(kind).toHaveValue("");
+  await expect(calendar.getByRole("link", { name: /^Otvori: / })).toHaveCount(3);
+  expect(seen).toHaveLength(before);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

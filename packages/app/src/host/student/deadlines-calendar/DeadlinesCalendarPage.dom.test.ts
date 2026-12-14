@@ -28,6 +28,7 @@ describe("DeadlinesCalendarPage in the browser", () => {
   beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); works.mockReset(); });
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   const render = async () => { await act(async () => { root?.render(h(DeadlinesCalendarPage)); }); };
+  const weekLinks = () => host.querySelectorAll('a[href="/aplikacija/student/moj-tjedan"]');
   const buttons = () => [...host.querySelectorAll("button")].map((b) => b.textContent);
 
   it("shows the heading, the lead and the export button once the works are read", async () => {
@@ -36,11 +37,28 @@ describe("DeadlinesCalendarPage in the browser", () => {
     expect(host.querySelector("h1")?.textContent).toBe(t.title);
     expect(host.textContent).toContain(t.lead);
     expect(buttons()).toContain(homeText.icsButton);
+    expect(weekLinks()).toHaveLength(1);
+  });
+
+  it("offers a single way to the week even when there are no deadlines to export", async () => {
+    works.mockResolvedValue({ ...READY, courses: [] });
+    await render();
+    expect(host.querySelector("button")?.getAttribute("aria-disabled")).toBe("true");
+    expect(weekLinks()).toHaveLength(1);
+    expect(weekLinks()[0]?.textContent).toContain("Moj tjedan");
+    expect(host.querySelector('a[href="/aplikacija/student/moji-zadaci"]')).not.toBeNull();
+  });
+
+  it.each(["denied", "signedOut"])("omits the week link when the read is %s", async kind => {
+    works.mockResolvedValue({ kind });
+    await render();
+    expect(weekLinks()).toHaveLength(0);
   });
 
   it("says it is loading while the read is open", async () => {
     works.mockReturnValue(new Promise(() => undefined));
     await render();
+    expect(weekLinks()).toHaveLength(0);
     expect(host.querySelector("[aria-busy='true'][role='status']")?.textContent).toBe(homeText.loading);
   });
 
@@ -48,8 +66,10 @@ describe("DeadlinesCalendarPage in the browser", () => {
     works.mockResolvedValueOnce({ kind: "unavailable" }).mockResolvedValueOnce(READY);
     await render();
     expect(host.querySelector("[role='alert']")).not.toBeNull();
+    expect(weekLinks()).toHaveLength(0);
     const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === homeText.retry)!;
     await act(async () => { retry.click(); });
     expect(buttons()).toContain(homeText.icsButton);
+    expect(weekLinks()).toHaveLength(1);
   });
 });

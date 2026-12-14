@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, PageState, Select } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { TeacherFrame } from "../shell/TeacherPage";
 import { hostText } from "../../../text";
 import { messagesHr as hr } from "../../../../../../locales/hr";
 import { calendarText as t } from "./messages.hr";
 import {
-  applyFilters, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_FILTERS, rangeOf, stepAnchor,
+  applyFilters, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, NO_FILTERS, rangeOf, stepAnchor,
   timeText, weekdayText, weekStart, type CalendarItem, type Filters, type ViewMode,
 } from "./model";
 import { readCalendar, type CalendarCall, type CalendarRead } from "./port";
@@ -49,9 +50,10 @@ function Days({ items }: { items: readonly CalendarItem[] }) {
  */
 export default function TeacherCalendarPage({ client, today, leave }: { client?: () => CalendarCall; today?: string; leave?: (href: string) => void }) {
   const { base } = useHost();
-  const [mode, setMode] = useState<ViewMode>("week");
-  const [anchor, setAnchor] = useState(() => weekStart(today ?? zagrebToday()));
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const filterGroup = useRef<HTMLDivElement>(null);
+  const [mode, setMode] = useReturnState<ViewMode>("teacher-calendar:mode", "week");
+  const [anchor, setAnchor] = useReturnState("teacher-calendar:anchor", () => weekStart(today ?? zagrebToday()));
+  const [filters, setFilters] = useReturnState<Filters>("teacher-calendar:filters", NO_FILTERS);
   const [read, setRead] = useState<CalendarRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const range = useMemo(() => rangeOf(anchor, mode), [anchor, mode]);
@@ -67,9 +69,15 @@ export default function TeacherCalendarPage({ client, today, leave }: { client?:
     return () => { live = false; };
   }, [range, client, base, attempt, leave]);
 
+  useReturnScroll(read?.kind === "ready");
   const items = read?.kind === "ready" ? read.items : [];
   const shown = useMemo(() => applyFilters(items, filters), [items, filters]);
-  const courses = useMemo(() => courseOptions(items), [items]);
+  const courses = useMemo(() => {
+    const options = courseOptions(items);
+    // Keep an active filter visible when the new period has no matching course.
+    if (!filters.course || options.some(option => option.value === filters.course)) return options;
+    return [{ value: filters.course, label: filters.course === NO_COURSE ? t.filters.noCourse : t.filters.missingCourse }, ...options];
+  }, [items, filters.course]);
   const heading = mode === "week" ? t.weekOf(dayText(range.from), dayText(range.to)) : t.listOf(dayText(range.from), dayText(range.to));
 
   let body;
@@ -77,7 +85,14 @@ export default function TeacherCalendarPage({ client, today, leave }: { client?:
   else if (read.kind === "notTeacher") body = <PageState kind="empty" text={hr.teacher.signedOut} />;
   else if (read.kind === "unavailable") body = <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => setAttempt((n) => n + 1)} />;
   else if (items.length === 0) body = <PageState kind="empty" text={t.empty} />;
-  else if (shown.length === 0) body = <PageState kind="empty" text={t.emptyFiltered} />;
+  else if (shown.length === 0) body = (
+    <PageState kind="empty" text={t.emptyFiltered} action={
+      <Button tone="secondary" onClick={() => {
+        setFilters(NO_FILTERS);
+        filterGroup.current?.querySelector("select")?.focus();
+      }}>{t.filters.reset}</Button>
+    } />
+  );
   else body = <><p role="status">{t.resultCount(shown.length)}</p><Days items={shown} /></>;
 
   return (
@@ -92,7 +107,7 @@ export default function TeacherCalendarPage({ client, today, leave }: { client?:
         <Button tone="secondary" onClick={() => setAnchor((a) => stepAnchor(a, mode, 1))}>{t.nav.next}</Button>
       </div>
       <h2>{heading}</h2>
-      <div role="group" aria-label={t.filters.label}>
+      <div ref={filterGroup} role="group" aria-label={t.filters.label}>
         <Select label={t.filters.course} value={filters.course} onChange={(e) => setFilters((f) => ({ ...f, course: e.target.value }))}
           placeholder={t.filters.allCourses} options={courses} />
         <Select label={t.filters.kind} value={filters.kind} onChange={(e) => setFilters((f) => ({ ...f, kind: e.target.value }))}

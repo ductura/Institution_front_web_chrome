@@ -174,6 +174,11 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
     return (place: Place) => port.projectPlace(place, locate);
   }, [doc, port]);
 
+  const matchesSelection = useCallback((place: Place) => {
+    const current = liveOf(editorRef)?.state.doc;
+    return !!current && place.from >= 0 && place.to <= current.content.size &&
+      current.textBetween(place.from, place.to, " ") === place.quote;
+  }, []);
   const selection = useCallback((): Selection | null => {
     const e = liveOf(editorRef);
     if (!e || submitted) return null;
@@ -247,7 +252,7 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
+      <CommentsPanel replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />

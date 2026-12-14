@@ -134,6 +134,21 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
   const days = useMemo(() => weekDays(start), [start]);
   const { plans, toggle } = usePlans(rows);
   const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const nextDay = useMemo(() => {
+    if (monthly || items.some(item => item.deadlines.length || item.steps.length)) return null;
+    // Scan actual dates, independently of how many empty weeks lie between them.
+    const after = addDays(start, 7);
+    let next: string | null = null;
+    for (const row of rows) {
+      const due = zagrebDayOf(row.dueAt);
+      if (due && due >= after && (!next || due < next)) next = due;
+      for (const { day } of plans.get(row.id) ?? []) {
+        if (day && day >= after && (!next || day < next)) next = day;
+      }
+    }
+    return next;
+  }, [monthly, items, start, rows, plans]);
   const title = w.weekOf.replace("{title}", weekTitle(start));
   return (
     <section className={styles.desk} aria-label={w.heading}>
@@ -149,13 +164,20 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
           now={now} base={base} toggle={toggle} />
       ) : <>
       <div className={styles.bar}>
-        <h2 className={styles.weekTitle} aria-live="polite">{title}</h2>
+        <h2 ref={heading} tabIndex={-1} className={styles.weekTitle} aria-live="polite">{title}</h2>
         <div className={styles.nav} role="group" aria-label={w.nav}>
           <button type="button" className={styles.navBtn} aria-label={w.previous} onClick={() => setStart(addDays(start, -7))}>{w.previousShort}</button>
           <button type="button" className={styles.navBtn} disabled={start === thisWeek} onClick={() => setStart(thisWeek)}>{w.thisWeek}</button>
           <button type="button" className={styles.navBtn} aria-label={w.next} onClick={() => setStart(addDays(start, 7))}>{w.nextShort}</button>
         </div>
       </div>
+      {nextDay && (
+        <button type="button" className={`${styles.navBtn} ${styles.jump}`} onClick={() => {
+          setStart(weekStart(nextDay));
+          select(nextDay);
+          heading.current?.focus();
+        }}>Preskoči na {longDay(nextDay)}</button>
+      )}
       <ol className={styles.days} aria-label={w.daysLabel}>
         {items.map((entry) => <DayCard key={entry.day} items={entry} today={entry.day === todayDay} now={now} base={base} toggle={toggle} />)}
       </ol>
