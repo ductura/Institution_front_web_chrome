@@ -65,3 +65,13 @@ it("retains the original interval off staging", () => {
   vi.advanceTimersByTime(600_000);
   expect(read).toHaveBeenCalledTimes(10);
 });
+
+it("still pauses after five idle minutes when the wall clock moves backwards", () => {
+  dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+  const { read, pause } = start();
+  vi.advanceTimersByTime(60_000);
+  vi.setSystemTime(Date.now() - 3_600_000);
+  vi.advanceTimersByTime(600_000);
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(pause).toHaveBeenCalledTimes(1);
+});

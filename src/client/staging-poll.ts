@@ -13,17 +13,17 @@ export function backgroundPoll(read: () => void, period: number, pause?: () => v
     return () => clearInterval(interval);
   }
   let timer: number | undefined;
-  let last = Date.now();
+  let last = performance.now();
   function stop() {
     window.clearTimeout(timer);
     timer = undefined;
   }
   function schedule() {
-    timer = window.setTimeout(tick, Math.min(period, Math.max(0, last + IDLE_MS - Date.now())));
+    timer = window.setTimeout(tick, Math.min(period, Math.max(0, last + IDLE_MS - performance.now())));
   }
   function tick() {
     stop();
-    if (document.hidden || Date.now() - last >= IDLE_MS) {
+    if (document.hidden || performance.now() - last >= IDLE_MS) {
       pause?.();
       return;
     }
@@ -32,8 +32,8 @@ export function backgroundPoll(read: () => void, period: number, pause?: () => v
   }
   function resume() {
     if (document.hidden) return;
-    const stale = timer === undefined || Date.now() - last >= IDLE_MS;
-    last = Date.now();
+    const stale = timer === undefined || performance.now() - last >= IDLE_MS;
+    last = performance.now();
     if (stale) tick();
   }
   function visibility() {
