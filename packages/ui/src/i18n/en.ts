@@ -114,6 +114,8 @@ export const uiMessagesEn = {
     ascending: "ascending",
     descending: "descending",
     sortedBy: "Sorted by column {column}, {direction}.",
+    sort: "Sort by",
+    reverse: "Reverse order",
     loading: "Loading…",
   },
 };
