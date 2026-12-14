@@ -66,8 +66,10 @@ export default function StudioWorkspace(props: Props) {
   const [mounted, setMounted] = useState(false);
   const [failed, setFailed] = useState(false);
   const channel = useRef<MessagePort | null>(null);
+  const saveTicket = useRef<number | undefined>(undefined);
   const [sync] = useState(() => studioSync(props.documentId, props.version, (status) => {
-    channel.current?.postMessage({ type: "studio-status", status });
+    // "saved" is emitted only after the synchronizer drains all pending writes.
+    channel.current?.postMessage({ type: "studio-status", status, ticket: saveTicket.current });
   }));
   const [example, setExample] = useState<string | false>(false);
   const [recording, setRecording] = useState<{ port: MessagePort; ticket: number } | null>(null);
@@ -177,6 +179,7 @@ export default function StudioWorkspace(props: Props) {
       if (message?.type === "studio-defence-preview" && !peer && !example) {
         defence.prepare(message);
       } else if (message?.type === "studio-save" && typeof message.state === "string") {
+        saveTicket.current = Number.isSafeInteger(message.ticket) ? message.ticket : undefined;
         void sync.save(message.state);
       } else if (message?.type === "studio-retry") {
         void sync.retry();

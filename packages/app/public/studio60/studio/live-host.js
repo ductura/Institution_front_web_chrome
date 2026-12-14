@@ -24,6 +24,20 @@
     expired: 'Provjeri prijavu. Nove bilješke nisu spremljene.'
   };
   let saved = 'offline', hydrated = false;
+  let saveTicket = 0, pendingNotice = null;
+  // Only confirm actions that describe private server saves. The sample also
+  // has messages about local storage, changing roles and publication.
+  const confirmations = new Set([
+    'Pojam je spremljen.', 'Popis je ažuriran.', 'Kriterij je spremljen.', 'Odlomak je povezan.',
+    'Nacrt je spremljen.', 'Privatna procjena je spremljena.', 'Vježba je dodana.',
+    'Dodana je nova točka pripreme.', 'Uputa je spremljena.', 'Kartica je spremljena.',
+    'Izvor je spremljen u matrici.', 'Veza je spremljena u karti.', 'Tablica je dodana analizi.',
+    'Spremljene su vrijednosti i postupak za provjeru.', 'Odabir je spremljen.',
+    'Prva procjena je spremljena. Rezultati su sada vidljivi.', 'Privatna bilješka je spremljena.',
+    'Nacrt je spremljen u nastavničkom prikazu.', 'Odnos je spremljen.', 'Izvadak je spremljen za provjeru.',
+    'Zapis je dodan u dnevnik.', 'Kartica je na vrhu stola.', 'Raspored je spremljen.',
+    'Mjesto i podsjetnik su spremljeni.', 'Zapis je dodan u privatnu putovnicu.',
+  ]);
   function status() {
     const label = document.querySelector('[data-sync]');
     if (!label) return;
@@ -161,16 +175,18 @@
     previewDefence: (number, count, op, question, review) =>
       post('studio-defence-preview', { number, count, op, question, review }),
     status, comment, retry: () => post('studio-retry'),
-    save: state => {
+    save: (state, message, current) => {
       // Preserve the local copy, including temporary media, across retries and conflicts.
       hydrated = true;
-      post('studio-save', { state });
+      pendingNotice = confirmations.has(message) ? { message, current } : null;
+      post('studio-save', { state, ticket: ++saveTicket });
     },
     scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
     teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
-    nativeTools: () => exit('studio-tools'), example: tool => post('studio-example', { tool }),
+    nativeTools: () => exit('studio-tools'),
+    example: tool => { source = document.activeElement; post('studio-example', { tool }); },
     toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
   });
 
@@ -203,7 +219,16 @@
       D30.toast(input.invalid ? 'Provjeri poruku. Dopušteno je najviše 2000 znakova.' : 'Provjeri posljednji odgovor i pokušaj ponovno.');
       return;
     }
-    if (input?.type === 'studio-status') { saved = input.status; status(); return; }
+    if (input?.type === 'studio-status') {
+      saved = input.status;
+      status();
+      if (input.ticket === saveTicket && saved !== 'saving') {
+        const notice = pendingNotice;
+        pendingNotice = null;
+        if (visible && saved === 'saved' && notice?.current()) D30.toast(notice.message);
+      }
+      return;
+    }
     if (input?.type === 'studio-portfolio-summary') {
       if (!visible || input.ticket !== summaryTicket) return;
       const count = input.count;
@@ -215,8 +240,8 @@
       return;
     }
     if (input?.type === 'studio-resume') {
-      if (input.from === 'portfolio') {
-        requestPortfolioSummary();
+      if (input.from === 'portfolio') requestPortfolioSummary();
+      if (['portfolio','preview','example'].includes(input.from)) {
         const previous = source;
         source = null;
         if (previous?.isConnected && previous.getClientRects().length) {
@@ -237,6 +262,7 @@
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
       ++summaryTicket;
+      pendingNotice = null;
       source = summary = null;
       visible = false;
       D30.close();

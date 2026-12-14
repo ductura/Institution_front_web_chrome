@@ -121,7 +121,8 @@ function saveAt(k,msg){
   const snapshot={...doc};
   if(doc.creative?.voice) snapshot.creative={...doc.creative,voice:doc.creative.voice
     .filter(entry=>entry.note).map(({clip,...entry})=>entry)};
-  D30.host.save(JSON.stringify(snapshot));
+  const tool=key;
+  D30.host.save(JSON.stringify(snapshot),msg,()=>tool===key);
   return true
  }
  try{

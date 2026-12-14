@@ -178,7 +178,7 @@ function method(c){
     `<aside class="d-card d-stack">${mini('Prije rezultata')}<h2>Što metoda može pokazati?</h2>
       ${c.teacher?`${opt('level','Tvoja procjena',{'':'Odaberi procjenu',...methodOptions},'')}
       ${area('review','Obrazloženje','','Odgovara li postupak na pitanje? Što ostaje izvan njegova dosega?')}
-      ${note(c.privateReview?'Ova procjena ostaje privatna uz snimku rada.':'Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
+      ${note(c.privateReview?'Nakon potvrde procjena ostaje privatna uz ovu snimku rada.':'Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
       ${action('method-save','Potvrdi i otkrij rezultate','Eye','primary')}`:`${note('Provjeri jesu li odlomci ispravno odabrani. Mentor prvo procjenjuje pristup, a zatim čita rezultate.') }${switchRole(c)}`}</aside>`;
   return `<div class="d-stack">${title}<div class="d-split">${left}${right}</div>
     ${m.past.length?`<details class="d-card"><summary>Prethodne procjene · ${m.past.length}</summary>${m.past.map((x,i)=>`<div class="mn-item"><h3>Krug ${i+1}</h3>${methodDone(x)}${x.after?txt(x.after):''}</div>`).join('')}</details>`:''}</div>`;
@@ -467,7 +467,7 @@ function advice(c){
     <div class="d-between"><span class="mn-letter">${i?'B':'A'}</span>${chosen?.index===i?tag('Odabrano','Check'):mini('Prijedlog '+(i?'B':'A'))}</div>${txt(s)}</article>`).join('');
   const question=`<div class="d-stack"><div class="d-between"><h2>${h(r.title)}</h2>${sampleTag(r)}</div>${paper(r.text,r.heading+' · '+r.version)}
     ${!live?note('Izvorni je odlomak uklonjen.'):changed(live.text,r.text)?note('U radu postoji noviji odlomak. Savjeti se odnose na ovu snimku.'):''}</div>`;
-  const result=real?`<div class="d-between">${note('Prijedlozi su privatni. Prije slanja pregledaj i potvrdi komentar.')}${live&&!changed(live.text,r.text)?action('advice-comment','Prenesi oba prijedloga u komentar','ArrowRight','primary'):''}</div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
+  const result=real?`<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}${live&&!changed(live.text,r.text)?action('advice-comment','Prenesi oba prijedloga u komentar','ArrowRight','primary'):''}</div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
     <div class="d-between">${note('Izbor je povezan s prijedlogom dogovora.')}${action('advice-open','Otvori dogovor','ArrowRight','primary',chosen.link)}</div></section>`:c.teacher?`<div class="d-between">${note('Student bira smjer i obrazlaže izbor.')}${switchRole(c)}</div>`:
     `<section class="d-card d-stack"><h3>Koji smjer želiš predložiti mentoru?</h3>
       ${opt('choice','Moj izbor',{'':'Odaberi smjer',a:'Prijedlog A',b:'Prijedlog B'},'')}

@@ -109,7 +109,9 @@ function state(c){
   const d=set(u.sid)||set(c.ui.ev?.sid)||sets[0];
   if(d&&u.form?.sid!==d.id){
     u.sid=d.id;u.form=setup(d);u.chart=null;
-    if(review(c)&&para(c,c.selected))u.form.pid=c.selected;
+    // The host falls back to the first paragraph even when no text was selected.
+    const selected=c.args?.block===c.selected||c.quote||c.selected!==c.blocks[0]?.id;
+    if(review(c)&&selected&&para(c,c.selected))u.form.pid=c.selected;
   }
   if(d&&newArg&&c.args?.block&&para(c,c.args.block))u.form.pid=c.args.block;
   if(review(c)&&newArg&&c.args?.sid){u.importing=false;u.table=false;}

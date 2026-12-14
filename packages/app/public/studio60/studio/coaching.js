@@ -356,6 +356,7 @@
   const sharedStatus=d=>d.decision==='ok'?'ready':d.waiting?'asked':'practice';
   function sharedPanel(c,item,prefix,d){
     const hints=d.kind==='hints',exercise=prefix!=='ready'&&prefix!=='read';
+    if(exercise&&!d.topic&&d.submitted)return row(note(d.locked+' Vježba je privatna.')+flip(c));
     if(!d.topic)return d.locked?note(d.locked):note(hints?
       'U komentar prelaze samo pitanje i zadatak. Tragove otkrivaš pojedinačno na zahtjev studenta.':
       d.kind==='practice'?'Studentu se šalje samo početno pitanje. Promijenjena pretpostavka ostaje privatna.':
@@ -493,8 +494,10 @@
     const relevant=m.questions.filter(x=>x.pid===r.pid);
     const practiceLink=relevant.map(q=>`<button class="cc-related" type="button" data-do="cc-practice" ${attr(q.id)}>${icon('GraduationCap',19)}<span>${h(q.body)}<small>${h(practiceStatus(c,q,false))}${q.what?' · Što ako? '+h(practiceStatus(c,q,true)):''}</small></span>${icon('ArrowUpRight',15)}</button>`).join('');
     const comment=r.shared?.topic?sharedPanel(c,r,'ready',r.shared):c.teacher?
-      (r.shared?sharedPanel(c,r,'ready',r.shared)+note('Odluka ispod ostaje privatna.'): '')+input('comment','Uputa ili obrazloženje','Što je uvjerljivo, a što treba još uvježbati?',r.comment)+
-      row(actionBtn('ready-ok','Potvrdi spremnost','Check')+b('ready-again','Za vježbu','RotateCcw')) :
+      (r.shared&&!r.shared.submitted?sharedPanel(c,r,'ready',r.shared)+note('Odluka ispod ostaje privatna.'): '')+
+      input('comment','Uputa ili obrazloženje','Što je uvjerljivo, a što treba još uvježbati?',r.comment)+
+      row(actionBtn('ready-ok','Potvrdi spremnost','Check')+b('ready-again','Za vježbu','RotateCcw')+
+        (r.shared?.submitted?note(r.shared.locked+' Odluka ostaje privatna.') : '')) :
       (r.comment?conversation(c.mentor||'Mentor',r.comment,r.updated):'')+
       (r.status==='practice'?input('reason','Kako se pripremaš?','Ukratko opiši što je sada jasnije ili gdje trebaš pomoć.',r.reflection)+row(actionBtn('ready-ask','Zatraži pregled','Send')) :
        r.status==='asked'?row(note('Mentor još nije pregledao ovu točku.')+flip(c)):row(go('portfolio','Dodaj osvrt','BookmarkPlus',r.pid)));
@@ -715,7 +718,7 @@
         p.proposal='';p.author='';return c.refresh('Oba mentora mogu predložiti novu uputu.')
     }
   },c=>{
-    if(c.privateReview)privateGuidance(c,'partner','Vježba je privatna. Oba prijedloga upisuješ samostalno.');
+    if(c.privateReview)privateGuidance(c,'partner','Vježba je privatna. Pišeš oba prijedloga.');
   });
 
   // One portfolio belongs to this local project. Other works are referenced by title only.
