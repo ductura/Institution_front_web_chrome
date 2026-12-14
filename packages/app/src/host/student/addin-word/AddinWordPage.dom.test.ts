@@ -511,6 +511,24 @@ describe("Poveži dokument iz Worda", () => {
       expect(host.querySelector("dialog[open]")).toBeNull();
     });
 
+    it("keeps an earlier link's snapshot outside the page until the active pairing changes", async () => {
+      const earlier = { ...RECORD, linkId: "previous" };
+      let answer = ok({ link: PAIRED, records: [earlier], recordCount: 1 });
+      const { call } = apiOf({
+        "student.addin-link.get": () => answer,
+        "student.addin-record.get": () => ok({ ...earlier, text: "Ranija snimka" }),
+      });
+      await render(call);
+      await click(t.showText);
+      const newer = { ...RECORD, recordId: "r2" };
+      answer = ok({ link: PAIRED, records: [newer], recordCount: 2 });
+      await advance(PAIRED_WATCH_MS);
+      expect(host.querySelector("[data-testid=addin-text]")?.textContent).toContain("Ranija snimka");
+      answer = ok({ link: { ...PAIRED, linkId: "replacement" }, records: [newer], recordCount: 2 });
+      await advance(PAIRED_WATCH_MS);
+      expect(host.querySelector("[data-testid=addin-text]")).toBeNull();
+    });
+
     it.each(["close", "complete", "replacement"])("keeps a snapshot outside a truncated page until %s", async (reason) => {
       let answer = ok({ link: PAIRED, records: [RECORD], recordCount: 1 });
       const { call, calls } = apiOf({

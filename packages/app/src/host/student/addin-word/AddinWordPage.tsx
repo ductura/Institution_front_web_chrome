@@ -119,7 +119,9 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           const row = records.find(record => record.recordId === old.recordId);
           if (row) return row.linkId === old.linkId && row.kind === "snapshot" ? old : null;
           // New snapshots can push an open one out of the newest page.
-          return pairedId === old.linkId && recordCount > records.length ? old : null;
+          // The assignment history includes earlier links too. The active
+          // pairing was checked above, independently of the snapshot's origin.
+          return pairedId !== null && recordCount > records.length ? old : null;
         });
       }
       // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
