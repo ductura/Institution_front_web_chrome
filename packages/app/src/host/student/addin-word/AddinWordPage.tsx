@@ -36,6 +36,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   const [view, setView] = useState<Read<LinkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const generation = useRef(0);
+  const expiryRetries = useRef(0);
   const [shown, setShown] = useState<Shown | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
   const [busy, setBusy] = useState<"code" | "end" | null>(null);
@@ -46,6 +47,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     const reading = ++generation.current;
     void readLink(call(), assignmentId).then((result) => {
       if (reading !== generation.current) return;
+      if (result.kind !== "unavailable") expiryRetries.current = 0;
       if (result.kind === "signedOut") { goToSignIn(here); return; }
       setView(result);
       // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
@@ -73,7 +75,12 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     const schedule = () => {
       if (document.hidden) return;
       const left = expiry - Date.now();
-      if (!(left > 0)) { setShown(null); return; }
+      if (!(left > 0)) {
+        expiryRetries.current = 2;
+        setShown(null);
+        setView(null);
+        return;
+      }
       timer = window.setTimeout(refresh, Math.min(WATCH_MS, left));
     };
     function refresh() {
@@ -96,6 +103,24 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   }, [shown, linked, reload]);
 
   const retry = useCallback(() => { setView(null); setAttempt((n) => n + 1); }, []);
+
+  // Word may have paired just before expiry. Retry only transient failures
+  // of that final read, without keeping the code or polling indefinitely.
+  useEffect(() => {
+    if (view?.kind !== "unavailable" || expiryRetries.current === 0) return;
+    function recover() {
+      window.clearTimeout(timer);
+      if (document.hidden || expiryRetries.current === 0) return;
+      expiryRetries.current--;
+      retry();
+    }
+    const timer = document.hidden ? undefined : window.setTimeout(recover, WATCH_MS);
+    document.addEventListener("visibilitychange", recover);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", recover);
+    };
+  }, [view, retry]);
 
   async function askCode() {
     if (busy !== null) return;

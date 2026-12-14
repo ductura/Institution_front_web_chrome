@@ -134,7 +134,7 @@ describe("Poveži dokument iz Worda", () => {
     async function issue() {
       let link: unknown = null;
       const { call, calls } = apiOf({
-        "student.addin-link.get": () => ok({ ...EMPTY, link }),
+        "student.addin-link.get": () => link instanceof Error ? link : ok({ ...EMPTY, link }),
         "student.addin-link.post": () => { link = PENDING; return ok({ code: "ABCDEFGH", link }, 201); },
       });
       await render(call);
@@ -201,6 +201,44 @@ describe("Poveži dokument iz Worda", () => {
       const count = calls.length;
       await advance(60_000);
       expect(calls).toHaveLength(count);
+    });
+
+    async function failExpiryRead() {
+      const session = await issue();
+      await advance(Date.parse(PENDING.codeExpiresAt) - Date.now() - WATCH_MS);
+      session.update(new Error("offline"));
+      await advance(WATCH_MS);
+      expect(code()).toBeNull();
+      expect(host.textContent).toContain(t.unavailable);
+      return session;
+    }
+
+    it("recovers a pairing after a failed expiry read without retrying while hidden", async () => {
+      const { calls, update } = await failExpiryRead();
+      const count = calls.length;
+      await visibility(true);
+      update(PAIRED);
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+      await visibility(false);
+      expect(calls).toHaveLength(count + 1);
+      expect(stateText()).toContain("programa Word");
+      expect(code()).toBeNull();
+    });
+
+    it("limits expiry retries to two even after returning, then allows a manual retry", async () => {
+      const { calls, update } = await failExpiryRead();
+      const count = calls.length;
+      await advance(WATCH_MS);
+      await advance(WATCH_MS);
+      expect(calls).toHaveLength(count + 2);
+      await visibility(true);
+      await visibility(false);
+      await advance(60_000);
+      expect(calls).toHaveLength(count + 2);
+      update(PAIRED);
+      await click(t.retry);
+      expect(stateText()).toContain("programa Word");
     });
 
     it("reads just once after a hidden code expired", async () => {
