@@ -1,5 +1,7 @@
 "use client";
 
+import { backgroundPoll, stagingHost } from "@/client/staging-poll";
+
 import { useEffect, useRef, useState } from "react";
 
 import { isStaleAt, type Moment, POLL_MS, type PublicStatus } from "@/lib/status/public-status";
@@ -38,17 +40,18 @@ export default function StatusBoard() {
       settled: () => setNow(moment()),
     });
     load.current = mounted;
-    void mounted();
-    const poll = setInterval(() => void mounted(), POLL_MS);
+    if (!stagingHost() || !document.hidden) void mounted();
+    const stopPoll = backgroundPoll(() => void mounted(), POLL_MS);
     const tick = setInterval(() => setNow(moment()), TICK_MS);
     const stopWake = onWake(window, document, () => {
+      if (stagingHost() && document.hidden) return;
       setNow(moment());
       void mounted();
-    });
+    }, !stagingHost());
     return () => {
       controller.abort();
       stopWake();
-      clearInterval(poll);
+      stopPoll();
       clearInterval(tick);
     };
   }, []);

@@ -1,5 +1,7 @@
 "use client";
 
+import { backgroundPoll, stagingHost } from "@/client/staging-poll";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
@@ -79,12 +81,12 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     const invalidate = () => { version.current++; reading.current = false; setCards(null); };
     const visibility = () => { if (document.hidden) invalidate(); else void refresh(); };
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 5000);
-    document.addEventListener("visibilitychange", visibility);
+    const stop = backgroundPoll(() => { void refresh(); }, 5000, invalidate);
+    if (!stagingHost()) document.addEventListener("visibilitychange", visibility);
     return () => {
       version.current++;
       reading.current = false;
-      window.clearInterval(timer);
+      stop();
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [open, refresh]);

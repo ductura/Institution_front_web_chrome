@@ -1,5 +1,7 @@
 "use client";
 
+import { backgroundPoll } from "@/client/staging-poll";
+
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button, Card, DataTable, Dialog, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
 
@@ -57,8 +59,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
   useEffect(() => {
     const every = shown !== null ? WATCH_MS : linked ? PAIRED_WATCH_MS : null;
     if (every === null) return undefined;
-    const id = setInterval(() => setAttempt((n) => n + 1), every);
-    return () => clearInterval(id);
+    return backgroundPoll(() => setAttempt((n) => n + 1), every);
   }, [shown, linked]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);

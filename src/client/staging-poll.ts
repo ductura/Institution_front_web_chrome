@@ -1,0 +1,53 @@
+// Only background reads opt in. Never gate writes, sync, or explicit user actions.
+const IDLE_MS = 5 * 60_000;
+const activity = ["keydown", "pointerdown", "pointermove", "wheel", "touchstart", "input"] as const;
+
+export function stagingHost() {
+  return window.location.hostname === "ductura-staging.vercel.app";
+}
+
+// The caller keeps its initial read and existing visibility handling outside staging.
+export function backgroundPoll(read: () => void, period: number, pause?: () => void) {
+  if (!stagingHost()) {
+    const interval = setInterval(read, period);
+    return () => clearInterval(interval);
+  }
+  let timer: number | undefined;
+  let last = Date.now();
+  function stop() {
+    window.clearTimeout(timer);
+    timer = undefined;
+  }
+  function schedule() {
+    timer = window.setTimeout(tick, Math.min(period, Math.max(0, last + IDLE_MS - Date.now())));
+  }
+  function tick() {
+    stop();
+    if (document.hidden || Date.now() - last >= IDLE_MS) {
+      pause?.();
+      return;
+    }
+    schedule();
+    read();
+  }
+  function resume() {
+    if (document.hidden) return;
+    const stale = timer === undefined || Date.now() - last >= IDLE_MS;
+    last = Date.now();
+    if (stale) tick();
+  }
+  function visibility() {
+    if (document.hidden) {
+      stop();
+      pause?.();
+    } else resume();
+  }
+  if (!document.hidden) schedule();
+  document.addEventListener("visibilitychange", visibility);
+  for (const event of activity) document.addEventListener(event, resume, { capture: true, passive: true });
+  return () => {
+    stop();
+    document.removeEventListener("visibilitychange", visibility);
+    for (const event of activity) document.removeEventListener(event, resume, true);
+  };
+}

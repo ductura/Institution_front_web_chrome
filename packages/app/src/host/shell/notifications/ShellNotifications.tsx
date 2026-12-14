@@ -1,5 +1,7 @@
 "use client";
 
+import { backgroundPoll, stagingHost } from "@/client/staging-poll";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
@@ -84,13 +86,13 @@ export default function ShellNotifications({ base, transport, owner, historyCall
 
   useEffect(() => {
     alive.current = true;
-    void refresh();
-    const timer = setInterval(() => void refresh(), POLL_MS);
+    if (!stagingHost() || !document.hidden) void refresh();
+    const stop = backgroundPoll(() => void refresh(), POLL_MS);
     const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
-    document.addEventListener("visibilitychange", onVisible);
+    if (!stagingHost()) document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive.current = false;
-      clearInterval(timer);
+      stop();
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);
