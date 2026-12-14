@@ -178,6 +178,15 @@ describe("F-8 3c: the commit envelope", () => {
     expect(decodeBase64("QR==")).toBeNull();
     expect(decodeBase64("QQ==\n")).toBeNull();
   });
+
+  it("preserves every byte of a large document across base64 chunks and both padding lengths", () => {
+    for (const length of [240_001, 240_002]) {
+      const bytes = Uint8Array.from({ length }, (_, i) => i % 256);
+      const encoded = Buffer.from(bytes).toString("base64");
+      expect(decodeBase64(encoded)).toEqual(bytes);
+      expect(encodeBase64(bytes)).toBe(encoded);
+    }
+  });
 });
 
 describe("ED-D-VEZA: a v4 segment goes to the v4 commit (SRV #1314)", () => {
