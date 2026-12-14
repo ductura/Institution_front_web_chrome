@@ -1,4 +1,5 @@
 "use client";
+import { useReturnScroll, useReturnState } from "./return-state";
 import { useEffect, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
 import css from "./Grouped.module.css";
@@ -12,6 +13,8 @@ type Props<T> = {
   identity?: (item: T) => string;
   alternative?: { label: string; by: (item: T) => string };
   filters?: ReactNode;
+  initialQuery?: string;
+  queryTrigger?: object;
   search?: (item: T) => string;
   count?: (items: readonly T[]) => number;
   children: (items: readonly T[], expanded?: boolean, term?: string) => ReactNode;
@@ -25,25 +28,33 @@ export function Grouped<T>({
   identity,
   alternative,
   filters,
+  initialQuery = "",
+  queryTrigger,
   search,
   count,
   children,
 }: Props<T>) {
   const focus = useAppearance().look === "Focus";
-  const [mode, select] = useState("primary");
-  const [expanded, expand] = useState<Set<string>>(new Set());
-  const [foldedHits, foldHits] = useState<Set<string>>(new Set());
-  const [query, find] = useState("");
-  const [animate, transition] = useState(false);
   const storage = "ductura.group." + scope;
-  useEffect(() => {
+  const [mode, select] = useReturnState<string>(storage, () => {
     try {
       const kept = localStorage.getItem(storage);
-      if (kept === "flat" || (kept === "secondary" && alternative)) select(kept);
+      if (kept === "flat" || (kept === "secondary" && alternative)) return kept;
     } catch {
       /* optional */
     }
-  }, [storage]);
+    return "primary";
+  });
+  const [expanded, expand] = useReturnState<Set<string>>(storage + ":open", () => new Set());
+  const [foldedHits, foldHits] = useReturnState<Set<string>>(storage + ":fold", () => new Set());
+  const [query, find] = useReturnState(storage + ":query", initialQuery);
+  const [animate, transition] = useState(false);
+  useReturnScroll(items.length > 0);
+  useEffect(() => {
+    if (!initialQuery) return;
+    find(initialQuery);
+    foldHits(previous => previous.size ? new Set() : previous);
+  }, [initialQuery, queryTrigger, find, foldHits]);
   const term = query.trim().toLocaleLowerCase("hr");
   const visible = search && term ? items.filter((item) => search(item).toLocaleLowerCase("hr").includes(term)) : items;
   const flat = mode === "flat";

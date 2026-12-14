@@ -67,13 +67,15 @@ export type CalmGroupProps = {
   readonly note?: ReactNode;
   /** The group folds under its head (open at first); off for a group that always shows. */
   readonly foldable?: boolean;
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
   /** The head's heading level (3 by default); 2 when the group sits right under the page's h1. */
   readonly headingLevel?: 2 | 3;
   readonly children: ReactNode;
 };
 
 /** A group of rows under a head that runs on as a hairline; it folds by default. */
-export function CalmGroup({ heading, count, countText, note, foldable = true, headingLevel = 3, children }: CalmGroupProps) {
+export function CalmGroup({ heading, count, countText, note, foldable = true, open = true, onOpenChange, headingLevel = 3, children }: CalmGroupProps) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const head = (
     <>
@@ -90,7 +92,7 @@ export function CalmGroup({ heading, count, countText, note, foldable = true, he
     </>
   );
   return foldable ? (
-    <details className={styles.group} open>
+    <details className={styles.group} open={open} onToggle={event => onOpenChange?.(event.currentTarget.open)}>
       <summary className={styles.head}>{head}</summary>
       {children}
     </details>

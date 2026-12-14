@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { MyAssignmentsRead } from "../../../../../../src/components/student/my-assignments-read.ts";
 import type { InboxAnswer, InboxTransport } from "../notifications/inbox";
@@ -98,5 +98,64 @@ describe("STU-PRETRAGA student search", () => {
     await flush();
     expect(calls.assignments).toBe(2);
     expect(document.body.textContent).toContain("Esej o tržištu");
+  });
+});
+
+const roles = vi.hoisted(() => ({ readRoleItems: vi.fn(), readPeople: vi.fn() }));
+vi.mock("./role-items", () => roles);
+
+describe("role palette", () => {
+  function mountRole(role: "operator" | "teacher" | "admin") {
+    const navigate = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(createElement(StudentSearch, {
+      role, navigate, pages: [{ href: "/profil", label: "Profil" }],
+    })));
+    return navigate;
+  }
+  it("opens operator navigation with Cmd+K without reading student or staff data", async () => {
+    const navigate = mountRole("operator");
+    act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true })); });
+    await flush();
+    act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
+    expect(navigate).toHaveBeenCalledWith("/profil");
+    expect(roles.readRoleItems).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
+  });
+  it("searches teacher rosters only after typing and never saves person hits", async () => {
+    const navigate = mountRole("teacher");
+    const index = { commands: [], routes: new Map() };
+    roles.readRoleItems.mockResolvedValue(index);
+    roles.readPeople.mockResolvedValue({
+      commands: [{ id: "student:1:2", label: "Primjer", group: "Studenti" }],
+      routes: new Map([["student:1:2", "/nastavnik/popis"]]),
+    });
+    act(() => searchButton().click());
+    await flush();
+    await flush();
+    expect(roles.readRoleItems).toHaveBeenCalledWith("teacher");
+    expect(roles.readPeople).not.toHaveBeenCalled();
+    const input = document.querySelector<HTMLInputElement>("dialog input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Primjer");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+    expect(roles.readPeople).toHaveBeenCalledWith("teacher", index, expect.any(Function));
+    act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
+    expect(navigate).toHaveBeenCalledWith("/nastavnik/popis");
+    expect(localStorage.length).toBe(0);
+  });
+  it("keeps admin navigation available on read failure", async () => {
+    roles.readRoleItems.mockRejectedValueOnce(new Error("offline"));
+    const navigate = mountRole("admin");
+    ctrlK();
+    await flush();
+    await flush();
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("nije dostupna");
+    act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
+    expect(navigate).toHaveBeenCalledWith("/profil");
   });
 });

@@ -7,6 +7,7 @@ import { searchText } from "./messages.hr";
 
 /** What the student's search reads once, on the first open: the courses with their tasks, and the newest notifications. */
 export type SearchData = {
+  readonly works?: ReadonlyMap<string, string> | undefined;
   readonly courses: readonly MyCourse[];
   readonly notifications: readonly InboxItem[];
   /** Tasks whose latest submission event is a withdrawal; their recorded-submission line says so, as in the bell. */
@@ -47,11 +48,20 @@ export function searchIndex(data: SearchData, now: number): SearchIndex {
     routes.set(id, `/zadaci/kolegiji/${encodeURIComponent(course.id)}`);
     return { id, label: course.name, hint: searchText.taskCount(course.assignments.length), group: searchText.groups.courses };
   });
+  const works: Command[] = [];
+  for (const { a, course } of tasks) {
+    const state = data.works?.get(a.id);
+    if (state !== "submitted" && (state !== "in_progress" || a.noticeFirst)) continue;
+    const id = `work:${a.id}`;
+    const submitted = state === "submitted";
+    routes.set(id, `/student/radni-prostor/${encodeURIComponent(a.id)}${submitted ? "/predaja/potvrda" : ""}`);
+    works.push({ id, label: a.title, hint: `${course.name}, ${submitted ? "predano" : "u izradi"}`, group: "Radovi", searchOnly: true });
+  }
   const deadlines: Deadlines = new Map(tasks.map(({ a }) => [a.id.toLowerCase(), { title: a.title, dueAt: due(a) }]));
   const noticeLines: Command[] = data.notifications.map((n) => {
     const id = `notice:${n.id}`;
     routes.set(id, inboxRoute(n));
     return { id, label: textOf(n, deadlines, data.withdrawn), hint: formatDateTime(n.createdAt, "hr"), group: searchText.groups.notices, searchOnly: true };
   });
-  return { commands: [...taskLines, ...courseLines, ...noticeLines], routes };
+  return { commands: [...taskLines, ...courseLines, ...works, ...noticeLines], routes };
 }

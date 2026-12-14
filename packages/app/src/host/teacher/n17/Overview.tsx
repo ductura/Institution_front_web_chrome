@@ -1,5 +1,7 @@
 "use client";
 
+import { useReturnState } from "../../shared/return-state";
+import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
 import { useEffect, useState } from "react";
 
@@ -23,12 +25,12 @@ import styles from "./overview.module.css";
  * sorted by surname, no ranking and no grade. A failed read says so with a button, never an empty list.
  */
 export default function N17Overview({ port = unavailablePort, initialView = "list" }: { port?: N17Port; initialView?: "table" | "list" }) {
-  const [view, setView] = useState<string>(initialView);
+  const [view, setView] = useReturnState<string>("overview:view", initialView);
   const { base } = useHost();
   const [read, setRead] = useState<N17Read | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [stateFilter, setStateFilter] = useState<N17StateFilter>("");
-  const [groupFilter, setGroupFilter] = useState("");
+  const [stateFilter, setStateFilter] = useReturnState<N17StateFilter>("overview:state", "");
+  const [groupFilter, setGroupFilter] = useReturnState("overview:group", "");
   // A chosen group that the read no longer has counts as "all": the select, the rows and "Očisti filtre" agree.
   const activeGroup = (cards: readonly N17Card[]): string => groupFilterOptions(allRows(cards)).some((o) => o.value === groupFilter) ? groupFilter : "";
 
@@ -152,6 +154,7 @@ function MarkedRows({ card, rows, active, base, table }: {
   table: boolean;
   card: N17Card; rows: readonly N17Row[]; active: boolean; base: string;
 }) {
+  const tableVisit = useTableVisit("overview:" + card.assignmentId);
   const [result, setResult] = useState<{ card: N17Card; marks: ReadonlyMap<string, boolean> | null }>();
   useEffect(() => {
     if (!active || !card.loadMarks) return;
@@ -169,11 +172,13 @@ function MarkedRows({ card, rows, active, base, table }: {
       {rows.length === 0 ? <p className="note" role="status">{text.filters.noMatch}</p> : table ? (
         <DataTable<N17Row> caption={text.tableLabel} rows={sortedRows(rows)} empty={text.filters.noMatch}
           rowKey={row => row.studentId} summaryColumn="state"
+          columnPicker={{ scope: "teacher-overview", optional: ["deadline", "submitted"] }} showCount
+          {...tableVisit}
           columns={[
             { id: "student", header: text.columns.student, rowHeader: true, sortValue: row => row.name,
               cell: row => <>{row.name ?? text.noName}{(marks?.get(row.studentId) ?? row.accommodation) && <> {text.accommodation}</>}</> },
-            { id: "deadline", header: text.columns.deadline, cell: deadlineText },
-            { id: "submitted", header: text.columns.submittedAt, cell: timeText },
+            { id: "deadline", header: text.columns.deadline, cell: deadlineText, sortValue: row => row.dueAt ? Date.parse(row.dueAt) : null },
+            { id: "submitted", header: text.columns.submittedAt, cell: timeText, sortValue: row => row.submitted && row.requestedMinute ? Date.parse(row.requestedMinute) : null },
             { id: "state", header: text.columns.state, cell: stateText, sortValue: stateText },
           ]}
           details={row => (

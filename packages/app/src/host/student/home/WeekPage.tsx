@@ -8,6 +8,7 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { readMyWorks, type WorksRead } from "../read/works.ts";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { useHost } from "../../context";
 import type { Base } from "../../../bases";
 import { useHomeClock } from "./clock";
@@ -29,14 +30,18 @@ export type DayItems = { readonly day: string; readonly deadlines: readonly DayD
 
 /** The deadlines due on each day and the steps planned for it, in the order of the day (deadlines by time). */
 export function itemsByDay(days: readonly string[], rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>): DayItems[] {
-  return days.map((day) => ({
-    day,
-    deadlines: rows
-      .filter((row) => zagrebDayOf(row.dueAt) === day)
-      .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))
-      .map((row) => ({ row })),
-    steps: rows.flatMap((row) => (plans.get(row.id) ?? []).filter((step) => step.day === day).map((step) => ({ row, step }))),
-  }));
+  const buckets = new Map(days.map(day => [day, { day, deadlines: [] as DayDeadline[], steps: [] as DayStep[] }]));
+  for (const row of rows) {
+    const due = zagrebDayOf(row.dueAt);
+    if (due) buckets.get(due)?.deadlines.push({ row });
+    for (const step of plans.get(row.id) ?? []) {
+      if (step.day) buckets.get(step.day)?.steps.push({ row, step });
+    }
+  }
+  for (const { deadlines } of buckets.values()) {
+    deadlines.sort((a, b) => Date.parse(a.row.dueAt) - Date.parse(b.row.dueAt));
+  }
+  return [...buckets.values()];
 }
 
 /** The steps saved for each task of the list. Read after mount, so the server's markup and the first render agree. */
@@ -120,9 +125,10 @@ function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: 
  */
 export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
   const todayDay = zagrebDayOf(now) ?? "1970-01-01";
-  const [start, setStart] = useState(() => weekStart(todayDay));
-  const [monthly, setMonthly] = useState(false);
-  const [selected, select] = useState(todayDay);
+  const [start, setStart] = useReturnState("week:start", () => weekStart(todayDay));
+  const [monthly, setMonthly] = useReturnState("week:monthly", false);
+  const [selected, select] = useReturnState("week:selected", todayDay);
+  useReturnScroll();
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
   const { plans, toggle } = usePlans(rows);
@@ -157,15 +163,26 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
   );
 }
 
+const arrowStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
+
 function Month({ rows, plans, selected, select, today, now, base, toggle }: {
   rows: readonly TaskRow[]; plans: ReadonlyMap<string, readonly Step[]>; selected: string;
   select: (day: string) => void; today: string; now: number; base: Base;
   toggle: (taskId: string, stepId: string, done: boolean) => void;
 }) {
+  const [preview, setPreview] = useState<string | null>(null);
   const first = selected.slice(0, 7) + "-01";
   const next = addDays(first, 31).slice(0, 7) + "-01";
-  const days = Array.from({ length: Number(addDays(next, -1).slice(-2)) }, (_, i) => addDays(first, i));
-  const entries = itemsByDay(days, rows, plans);
+  // Hover should not convert every task to a Zagreb date again.
+  const entries = useMemo(() => {
+    const days = Array.from({ length: Number(addDays(next, -1).slice(-2)) }, (_, i) => addDays(first, i));
+    return itemsByDay(days, rows, plans);
+  }, [first, next, rows, plans]);
+  const active = entries.find(item => item.day === preview) ?? entries.find(item => item.day === selected);
+  const choose = (day: string) => {
+    setPreview(null);
+    select(day);
+  };
   const offset = weekDays(weekStart(first)).indexOf(first);
   const label = new Intl.DateTimeFormat("hr", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(first));
   return (
@@ -173,29 +190,51 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
       <div className={styles.bar}>
         <h2 className={styles.weekTitle} aria-live="polite">{label}</h2>
         <div className={styles.nav}>
-          <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => select(addDays(first, -1).slice(0, 7) + "-01")}>←</button>
-          <button type="button" className={styles.navBtn} onClick={() => select(today)}>Danas</button>
-          <button type="button" className={styles.navBtn} aria-label="Sljedeći mjesec" onClick={() => select(next)}>→</button>
+          <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => choose(addDays(first, -1).slice(0, 7) + "-01")}>←</button>
+          <button type="button" className={styles.navBtn} onClick={() => choose(today)}>Danas</button>
+          <button type="button" className={styles.navBtn} aria-label="Sljedeći mjesec" onClick={() => choose(next)}>→</button>
         </div>
       </div>
-      <div className={monthStyle.month} data-appearance-card="">
+      <div className={monthStyle.legend}>
+        <span className={monthStyle.due}>{w.deadlines}</span>
+        <span className={monthStyle.plan}>{w.steps}</span>
+      </div>
+      <div className={monthStyle.month} data-appearance-card="" onPointerLeave={() => setPreview(null)}>
         {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map(d => <span key={d}>{d}</span>)}
-        {days.slice(0, offset).map(d => <span key={"pad" + d} />)}
+        {entries.slice(0, offset).map(({ day }) => <span key={"pad" + day} />)}
         {entries.map(({ day, deadlines, steps }) => {
           const summary = deadlines[0]?.row.title ?? steps[0]?.step.text;
+          const count = deadlines.length + steps.length;
           return (
             <button key={day} type="button" aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
-              aria-label={`${weekdayName(day)}, ${longDay(day)}. Rokovi: ${deadlines.length}. Koraci: ${steps.length}.`}
-              onClick={() => select(day)}>
-              {Number(day.slice(-2))}
+              aria-label={`${weekdayName(day)}, ${longDay(day)} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
+              aria-controls="month-agenda" tabIndex={day === selected ? 0 : -1}
+              onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(day); }}
+              onFocus={() => setPreview(day)} onBlur={() => setPreview(null)}
+              onKeyDown={event => {
+                if (event.key === "Escape") setPreview(null);
+                const step = arrowStep.get(event.key);
+                if (step === undefined || event.altKey || event.metaKey || event.ctrlKey) return;
+                event.preventDefault();
+                const buttons = event.currentTarget.parentElement?.querySelectorAll("button");
+                buttons?.[Number(day.slice(-2)) - 1 + step]?.focus();
+              }}
+              onClick={() => choose(day)}>
+              <span className={monthStyle.date}>
+                {Number(day.slice(-2))}
+                {count > 0 && <span aria-hidden="true" className={monthStyle.marks}>
+                  {deadlines.length > 0 && <span className={monthStyle.due} />}
+                  {steps.length > 0 && <span className={monthStyle.plan} />}
+                  {count > 1 && <span>{count > 99 ? "99+" : count}</span>}
+                </span>}
+              </span>
               {summary && <small>{summary}</small>}
             </button>
           );
         })}
       </div>
-      <ol className={styles.days} aria-live="polite">
-        {entries.filter(item => item.day === selected).map(item =>
-          <DayCard key={selected} items={item} today={selected === today} now={now} base={base} toggle={toggle} />)}
+      <ol id="month-agenda" className={styles.days} aria-live="polite">
+        {active && <DayCard key={active.day} items={active} today={active.day === today} now={now} base={base} toggle={toggle} />}
       </ol>
     </>
   );

@@ -36,7 +36,8 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .course { padding: 20px 24px; gap: 10px; }
-.course h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
+.openCourse { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-underline-offset: .2em; }
+.course h2 { overflow-wrap: anywhere; margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
 .card h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
 .card h3 { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); letter-spacing: 0; }
 .center { text-align: center; justify-items: center; }

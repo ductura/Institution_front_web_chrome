@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { PlaceArt } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
@@ -57,15 +56,18 @@ function Empty() {
  * page; a new course is enrolled at /upis and on Kolegiji.
  */
 function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
+  const { base } = useHost();
   return (
     <>
       {courses.length > 1 ? <h2 className={styles.hidden}>{t.coursesWithoutTask}</h2> : null}
       {courses.map((course) => (
-        <div className={styles.course} key={course.id} data-place-art-host>
-          <PlaceArt name="courses" />
+        <div className={styles.course} key={course.id}>
           <span className={styles.eyebrow}>{t.courseLabel}</span>
           <h2>{course.name}</h2>
           <p className={styles.note}>{t.noTask}</p>
+          <a className={styles.openCourse} href={appHref(base, `/student/moji-kolegiji/${encodeURIComponent(course.id)}`)}>
+            {t.openCourse}<span className={styles.hidden}> {course.name}</span>
+          </a>
         </div>
       ))}
     </>
