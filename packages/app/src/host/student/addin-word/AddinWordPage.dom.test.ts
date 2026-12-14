@@ -295,14 +295,38 @@ describe("Poveži dokument iz Worda", () => {
       expect(stateText()).toContain("programa Word");
     });
 
+    it("retries a timed-out final read only on return, and ignores a late answer", async () => {
+      const { calls, update } = await issue();
+      await advance(Date.parse(PENDING.codeExpiresAt) - Date.now() - WATCH_MS);
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      await advance(WATCH_MS);
+      const count = calls.length;
+      await visibility(true);
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+      update(PAIRED);
+      await visibility(false);
+      expect(calls).toHaveLength(count + 1);
+      expect(stateText()).toContain("programa Word");
+      await act(async () => { finish(ok(EMPTY)); });
+      expect(stateText()).toContain("programa Word");
+    });
+
     it("offers a manual retry if a read hangs across expiry and ignores its late response", async () => {
       const { calls, finish, update } = await slowReturn();
       const count = calls.length;
       await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
       await advance(30_000);
       expect(host.textContent).toContain(t.unavailable);
+      for (let retry = 1; retry <= 2; retry++) {
+        await advance(WATCH_MS);
+        expect(calls).toHaveLength(count + retry);
+        await advance(30_000);
+        expect(host.textContent).toContain(t.unavailable);
+      }
       await advance(60_000);
-      expect(calls).toHaveLength(count);
+      expect(calls).toHaveLength(count + 2);
       update(PAIRED);
       await click(t.retry);
       expect(stateText()).toContain("programa Word");

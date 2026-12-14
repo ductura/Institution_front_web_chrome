@@ -91,7 +91,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       if (reading !== generation.current || currentRead.current === "idle") return;
       generation.current++;
       currentRead.current = "idle";
-      expiryRetries.current = 0;
+      // A timeout consumes the same bounded retry budget as any failed read.
       setView({ kind: "unavailable" });
     }, 30_000);
     return () => window.clearTimeout(timer);
