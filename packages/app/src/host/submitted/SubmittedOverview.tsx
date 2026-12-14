@@ -90,8 +90,9 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
                 onClick={() => choose(rows[i]!.from)} />)}
             {points.length > 6 && <span aria-hidden="true" className={s.point} data-marker=""
               style={{ left: points[current.index]!.x + "%", insetBlockStart: points[current.index]!.y + "%" }} />}
-            {points.length > 6 && <input className={s.range} type="range" min={0} max={rows.length - 1}
-              aria-label="Odaberi sesiju na grafikonu" value={current.index} onChange={event => choose(rows[Number(event.target.value)]!.from)} />}
+            {points.length > 6 && <input className={s.range} type="range" min={1} max={rows.length}
+              aria-label="Odaberi sesiju na grafikonu" aria-valuetext={t.sessionOf(current.index + 1, rows.length) + " · " + current.day}
+              value={current.index + 1} onChange={event => choose(rows[event.target.valueAsNumber - 1]!.from)} />}
           </div>
           <figcaption>
             <span>{rows[0]!.day}</span>
