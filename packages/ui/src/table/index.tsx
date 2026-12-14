@@ -17,6 +17,8 @@ export type DataTableColumn<R> = {
   /** The column that names the row (e.g. the student): its cells are row headers. */
   rowHeader?: boolean;
   numeric?: boolean;
+  /** Short visible context for a mobile summary value, e.g. a count without units. */
+  mobileSummaryLabel?: string;
 };
 
 export type DataTableProps<R> = {
@@ -139,7 +141,12 @@ export function DataTable<R>({
                     {!details && (canExpand ? <span className={styles.wide}>{column.cell(row)}</span> : column.cell(row))}
                   </th>
                 : <td key={column.id} role="cell" data-label={column.header} data-summary={fold && column.id === summaryColumn || undefined}
-                    data-numeric={numeric(column)}>{column.cell(row)}</td>)}
+                    data-numeric={numeric(column)}>
+                    {fold && column.id === summaryColumn && column.mobileSummaryLabel && (
+                      <span className={styles.summaryLabel} aria-hidden="true">{column.mobileSummaryLabel} </span>
+                    )}
+                    {column.cell(row)}
+                  </td>)}
             </tr>
             {details && open && <tr role="row" className={styles.detail}><td role="cell" colSpan={columns.length}>{details(row)}</td></tr>}
           </Fragment>

@@ -14,6 +14,9 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await page.keyboard.press("Control+k");
+    await dialog.getByRole("button", { name: "Zatvori pretragu" }).click();
+    await expect(dialog).toBeHidden();
   });
 }
 
@@ -23,12 +26,20 @@ test("Back restores the teacher's filtered list and expanded course", async ({ p
   const first = page.locator("section[data-appearance-card] > button[aria-expanded]").first();
   await search.fill("Kolegij A");
   await expect(first).toHaveAttribute("aria-expanded", "true");
+  const soon = page.getByRole("button", { name: /^S rokom/ });
+  await soon.click();
+  const tasks = page.locator("section[data-appearance-card] summary").filter({ hasText: "Zadaci" }).first();
+  await tasks.click();
+  const submissions = page.getByRole("link", { name: /^Predaje za/ }).first();
+  await expect(submissions).toBeVisible();
   const link = page.locator("section[data-appearance-card] a[href]:visible").first();
   const href = await link.getAttribute("href");
   await link.click();
   await expect(page).toHaveURL(url => url.pathname === href?.split("?")[0]);
   await page.goBack();
   await expect(search).toHaveValue("Kolegij A");
+  await expect(soon).toHaveAttribute("aria-pressed", "true");
+  await expect(submissions).toBeVisible();
   await expect(first).toHaveAttribute("aria-expanded", "true");
 });
 
@@ -59,4 +70,14 @@ test("column preferences survive refresh on the institution list", async ({ page
   await expect(first).not.toBeChecked();
   await picker.getByRole("button", { name: "Prikaži sve stupce" }).click();
   await expect(first).toBeChecked();
+});
+
+test("Back restores the administrator's status filter", async ({ page }) => {
+  await otvori(page, SCREENS.find(screen => screen.path === "/ustanova/korisnici")!, "puno");
+  const confirmed = page.getByRole("main").getByRole("button", { name: "Potvrđeni", exact: true });
+  await confirmed.click();
+  await page.locator('a[href="/aplikacija/ustanova/kolegiji"]:visible').first().click();
+  await expect(page).toHaveURL(/ustanova\/kolegiji/);
+  await page.goBack();
+  await expect(confirmed).toHaveAttribute("aria-pressed", "true");
 });

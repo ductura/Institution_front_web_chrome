@@ -17,6 +17,7 @@ export const searchText = {
   },
   empty: "Ništa ne odgovara upitu.",
   loading: "Učitavanje…",
+  incompleteRosters: "Neki popisi studenata nisu dostupni. Rezultati mogu biti nepotpuni.",
   peopleUnavailable: "Pretraga osoba trenutačno nije dostupna.",
   unavailable: "Pretraga trenutačno nije dostupna. Pokušajte ponovno.",
   due: "rok",

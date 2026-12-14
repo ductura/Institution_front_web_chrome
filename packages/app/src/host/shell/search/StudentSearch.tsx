@@ -108,7 +108,7 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
   usePaletteShortcut(useCallback(() => show(!open), [show, open]));
 
   // Delay rosters until there is a real query. Read them only once per search.
-  const includePeople = open && query.trim().length >= 2;
+  const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
   const peopleReady = people.kind === "ready";
   useEffect(() => {
     if (!includePeople || peopleReady || status.kind !== "ready" || (role !== "teacher" && role !== "admin")) return;
@@ -138,7 +138,8 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
   const message = status.kind === "unavailable" ? searchText.unavailable
     : status.kind === "loading" ? searchText.loading
     : includePeople && people.kind === "unavailable" ? searchText.peopleUnavailable
-    : includePeople && people.kind === "loading" ? searchText.loading : undefined;
+    : includePeople && people.kind === "ready" && people.data.incompleteRosters ? searchText.incompleteRosters
+    : includePeople && !peopleReady ? searchText.loading : undefined;
   const label = searchText.labels[role];
 
   return (

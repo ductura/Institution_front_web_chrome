@@ -21,11 +21,14 @@ function entry(mark = false): string | undefined {
   // Older browsers: preserve the router's own state when marking an entry.
   try {
     const saved = window.history.state;
-    if (typeof saved?.ducturaVisit === "string") return saved.ducturaVisit;
+    // A router can copy the previous state to a different route. Scope only
+    // the in-memory key, keeping the route out of the history marker.
+    const scoped = (id: string) => JSON.stringify([id, window.location.pathname, window.location.search]);
+    if (typeof saved?.ducturaVisit === "string") return scoped(saved.ducturaVisit);
     if (!mark) return;
-    const id = "v" + ++serial;
+    const id = window.crypto?.randomUUID?.() ?? `v${Date.now()}-${++serial}`;
     window.history.replaceState({ ...saved, ducturaVisit: id }, "");
-    return id;
+    return scoped(id);
   } catch {
     return;
   }

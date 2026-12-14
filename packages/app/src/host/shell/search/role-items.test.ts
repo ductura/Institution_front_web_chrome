@@ -21,6 +21,7 @@ it("offers the teacher's own tasks and submissions first, then loads each roster
     .mockResolvedValueOnce({ ok: false, status: 403 });
   const result = await readPeople("teacher", base);
   expect(api).toHaveBeenCalledTimes(3);
+  expect(result.incompleteRosters).toBe(true);
   expect(result.commands.at(-1)).toMatchObject({ label: "Una Primjer", searchOnly: true });
   expect(result.routes.get("student:c:s")).toBe("/nastavnik/moji-kolegiji/c/popis-studenata");
   expect(base.routes.has("student:c:s")).toBe(false);
@@ -40,6 +41,15 @@ it("resolves the institution's newest academic year and unnamed accounts never e
   expect(result.routes.get("user:d")).toBe("/ustanova/korisnici");
   expect(result.routes.has("user:p")).toBe(false);
   expect(api.mock.calls.every(([id]) => id.startsWith("institution."))).toBe(true);
+});
+
+it("distinguishes an empty roster from failed reads and expired sessions", async () => {
+  const base = { commands: [{ id: "course:c", label: "Dizajn", group: "Kolegiji" }], routes: new Map() };
+  api.mockResolvedValueOnce(ok({ students: [] })).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ ok: false, status: 401 });
+  expect((await readPeople("teacher", base)).incompleteRosters).toBe(false);
+  await expect(readPeople("teacher", base)).rejects.toThrow("rostersUnavailable");
+  await expect(readPeople("teacher", base)).rejects.toThrow("signedOut");
 });
 
 it("refuses an unavailable role read", async () => {

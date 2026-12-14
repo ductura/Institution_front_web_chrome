@@ -24,6 +24,7 @@ it("restores only the matching visit, after loading, without storing the query i
   const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.stubGlobal("scrollY", 640);
   const previous = history.state;
+  const url = location.href;
   try {
     history.replaceState({ router: 1 }, "");
     await draw(true);
@@ -33,7 +34,11 @@ it("restores only the matching visit, after loading, without storing the query i
     expect(state.router).toBe(1);
     expect(JSON.stringify(state)).not.toContain("Pokus");
     await draw(false);
-    history.replaceState({ router: 2 }, "");
+    history.replaceState(state, "", "/other-list");
+    await draw(true);
+    expect(host.textContent).toBe("");
+    await draw(false);
+    history.replaceState({ router: 2 }, "", url);
     await draw(true);
     expect(host.textContent).toBe("");
     await draw(false);
@@ -50,6 +55,6 @@ it("restores only the matching visit, after loading, without storing the query i
     await act(async () => root.unmount());
     scroll.mockRestore();
     vi.unstubAllGlobals();
-    history.replaceState(previous, "");
+    history.replaceState(previous, "", url);
   }
 });

@@ -22,3 +22,25 @@
 .empty { padding: 12px 10px; color: var(--ink-3); }
 .foot { color: var(--ink-3); font-size: 12px; }
 @media (max-width: 640px) { .item { min-height: 44px; } }
+
+.content, .field { min-width: 0; }
+.search { display: flex; align-items: center; }
+.close {
+  flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-sm);
+  color: var(--ink); background: transparent; font: inherit; font-size: 22px; cursor: pointer;
+}
+.close:hover { background: var(--hover); }
+.close:focus-visible { outline: var(--focus-width) solid var(--focus-ring); }
+:global(:root[data-editor-look]) .close { display: none; }
+
+@media (max-width: 640px), (max-height: 480px), (pointer: coarse) {
+  :global(:root:not([data-editor-look])) dialog:has(.content) {
+    margin-block: 12px auto;
+  }
+  :global(:root:not([data-editor-look])) dialog > div:has(> .foot) { display: none; }
+  :global(:root:not([data-editor-look])) .list {
+    max-height: clamp(88px, calc(var(--palette-height, 100dvh) / var(--shell-zoom, 1) - 160px), calc(50dvh / var(--shell-zoom, 1)));
+    overscroll-behavior: contain;
+  }
+  .empty { margin: 0; }
+}

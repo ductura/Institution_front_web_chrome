@@ -45,6 +45,10 @@ describe("Opterećenje mentora", () => {
     expect(urls.some((u) => u.endsWith("/institution/mentor-workload"))).toBe(true);
     expect(host!.querySelector("h1")?.textContent).toBe("Opterećenje mentora");
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
+    const summaries = host!.querySelectorAll("td[data-summary]");
+    expect(Array.from(summaries, cell => cell.textContent)).toEqual(["Za pregled 2", "Za pregled 0"]);
+    expect(summaries[0]?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe("Za pregled");
+    expect(summaries[0]?.getAttribute("data-label")).toBe("Radovi koji čekaju pregled");
     expect(text()).toContain("Ana Mentora");
     expect(text()).toContain("Bez prikazanog imena");
     expect(text()).toContain("Stanje na dan:");

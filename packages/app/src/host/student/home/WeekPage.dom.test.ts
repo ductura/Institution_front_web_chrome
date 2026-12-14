@@ -87,6 +87,35 @@ describe("Moj tjedan", () => {
     expect(loadSteps(B)[0]?.done).toBe(true);
   });
 
+  it("carries keyboard focus across year boundaries without committing a preview", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label*="${label}"]`)!;
+    const key = (key: string) => act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    const last = date("31. prosinca 2026.");
+    await click(last);
+    act(() => last.focus());
+    key("ArrowRight");
+    expect(document.activeElement).toBe(date("1. siječnja 2027."));
+    expect(date("1. siječnja 2027.").getAttribute("aria-pressed")).toBe("false");
+    expect(host.querySelectorAll('button[aria-controls="month-agenda"][tabindex="0"]')).toHaveLength(1);
+    key("ArrowUp");
+    expect(document.activeElement).toBe(date("25. prosinca 2026."));
+    key("ArrowDown");
+    expect(document.activeElement).toBe(date("1. siječnja 2027."));
+    key("Escape");
+    expect(document.activeElement).toBe(date("31. prosinca 2026."));
+    expect(date("31. prosinca 2026.").getAttribute("aria-pressed")).toBe("true");
+    key("ArrowRight");
+    await click(date("1. siječnja 2027."));
+    key("ArrowLeft");
+    expect(document.activeElement).toBe(date("31. prosinca 2026."));
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(date("1. siječnja 2027.").getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("restores only a chosen date, not the last preview, on returning to this visit", async () => {
     const host = document.createElement("div");
     document.body.append(host);

@@ -129,6 +129,7 @@ describe("role palette", () => {
     const index = { commands: [], routes: new Map() };
     roles.readRoleItems.mockResolvedValue(index);
     roles.readPeople.mockResolvedValue({
+      incompleteRosters: true,
       commands: [{ id: "student:1:2", label: "Primjer", group: "Studenti" }],
       routes: new Map([["student:1:2", "/nastavnik/popis"]]),
     });
@@ -143,10 +144,31 @@ describe("role palette", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Neki popisi studenata");
     expect(roles.readPeople).toHaveBeenCalledWith("teacher", index, expect.any(Function));
     act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
     expect(navigate).toHaveBeenCalledWith("/nastavnik/popis");
     expect(localStorage.length).toBe(0);
+  });
+  it("keeps admin course matches when people cannot be read", async () => {
+    roles.readRoleItems.mockResolvedValueOnce({
+      commands: [{ id: "adminCourse:c", label: "Dizajn", group: "Kolegiji" }],
+      routes: new Map([["adminCourse:c", "/ustanova/kolegiji"]]),
+    });
+    roles.readPeople.mockRejectedValueOnce(new Error("offline"));
+    const navigate = mountRole("admin");
+    ctrlK();
+    await flush();
+    await flush();
+    const input = document.querySelector<HTMLInputElement>("dialog input")!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Dizajn");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)); });
+    expect(document.querySelector('[role="status"]')?.textContent).toContain("Pretraga osoba");
+    act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
+    expect(navigate).toHaveBeenCalledWith("/ustanova/kolegiji");
   });
   it("keeps admin navigation available on read failure", async () => {
     roles.readRoleItems.mockRejectedValueOnce(new Error("offline"));

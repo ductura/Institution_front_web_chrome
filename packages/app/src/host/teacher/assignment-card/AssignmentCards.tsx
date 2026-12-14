@@ -1,6 +1,7 @@
 "use client";
 
 import { Grouped } from "../../shared/Grouped";
+import { useReturnState } from "../../shared/return-state";
 import {
   Button, CalmFilters, CalmRow, CalmRows, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
   hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
@@ -191,7 +192,7 @@ export function NewCourseLink() {
 export function CourseListCard({ course }: { course: TeacherCourse }) {
   const { base } = useHost();
   const team = useTeam(course.id);
-  const [tasksOpen, setTasksOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useReturnState("teacher-courses:tasks:" + course.id, false);
   const now = Date.now();
   const next = nextDeadline(course, now);
   const clock = next === null ? null : rowClock(next.dueAt, now);
@@ -199,7 +200,7 @@ export function CourseListCard({ course }: { course: TeacherCourse }) {
   return (
     <CalmRow title={course.name} headingLevel={2}
       details={course.assignments.length > 0 ? (
-        <details onToggle={event => setTasksOpen(event.currentTarget.open)}>
+        <details open={tasksOpen} onToggle={event => setTasksOpen(event.currentTarget.open)}>
           <summary className={styles.taskToggle}>Zadaci ({course.assignments.length})</summary>
           {tasksOpen && course.assignments.map(a => (
             <div key={a.id} className={styles.taskLine}>
@@ -458,9 +459,10 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
  * surface, because no course is "the" most important one. The views and their counts show from two courses.
  */
 function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
-  const [view, setView] = useState<CoursesView>("all");
+  const [chosenView, setView] = useReturnState<CoursesView>("teacher-courses:deadline", "all");
   const now = Date.now();
   const { counts, matches } = courseViews(courses, now);
+  const view = courses.length > 1 && counts[chosenView] ? chosenView : "all";
   const shown = byNextDeadline(courses, now).filter((course) => matches(course, view));
   return (
     <>

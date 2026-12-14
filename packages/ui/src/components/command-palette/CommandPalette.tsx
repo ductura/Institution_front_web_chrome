@@ -32,13 +32,16 @@ export type CommandPaletteProps = {
 export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
-  const [active, setActive] = useState(-1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const keyboardSelection = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
   const listId = useId();
   const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
+    setSelectedId(null);
     setRecent(rememberRecent ? readRecent() : []);
   }, [open, rememberRecent]);
 
@@ -46,7 +49,32 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
   const groups = useMemo(() => sections(items, query, recent), [items, query, recent]);
   // Display order follows the groups, so keyboard order does too.
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
-  useEffect(() => setActive(flat.findIndex((c) => !c.disabled)), [flat]);
+  // Late results can insert a group before the option the user chose.
+  const selected = flat.findIndex((c) => c.id === selectedId && !c.disabled);
+  const active = selected >= 0 ? selected : flat.findIndex((c) => !c.disabled);
+
+  useEffect(() => {
+    keyboardSelection.current = false;
+    if (list.current) list.current.scrollTop = 0;
+  }, [query, open]);
+
+  useEffect(() => {
+    if (keyboardSelection.current && active >= 0) {
+      document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [active, listId]);
+
+  useEffect(() => {
+    if (!open || !list.current) return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    // Mobile keyboards often resize the visual viewport without changing dvh.
+    const element = list.current;
+    const resize = () => element.style.setProperty("--palette-height", `${viewport.height}px`);
+    resize();
+    viewport.addEventListener("resize", resize);
+    return () => viewport.removeEventListener("resize", resize);
+  }, [open]);
 
   const run = (command: Command | undefined) => {
     if (!command || command.disabled) return;
@@ -64,8 +92,8 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const next = moveIndex(flat, active, event.key === "ArrowDown" ? 1 : -1);
-      setActive(next);
-      document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: "nearest" });
+      keyboardSelection.current = true;
+      setSelectedId(flat[next]?.id ?? null);
     } else if (event.key === "Enter") {
       event.preventDefault();
       run(flat[active]);
@@ -75,14 +103,17 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
   return (
     <Dialog open={open} title={title} onClose={onClose} initialFocus={field}
       actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
-      <div onKeyDown={onKeyDown}>
-        <input ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
-          aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
-          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          placeholder={placeholder} autoComplete="off" value={query}
-          onChange={(e) => { setQuery(e.target.value); onQueryChange?.(e.target.value); }} />
+      <div className={styles.content}>
+        <div className={styles.search}>
+          <input onKeyDown={onKeyDown} ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
+            aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            placeholder={placeholder} autoComplete="off" value={query}
+            onChange={(e) => { setSelectedId(null); setQuery(e.target.value); onQueryChange?.(e.target.value); }} />
+          <button type="button" className={styles.close} aria-label="Zatvori pretragu" onClick={onClose}>×</button>
+        </div>
         {status && flat.length > 0 ? <p className={styles.empty} role="status">{status}</p> : null}
-        <div id={listId} role="listbox" aria-label={title} className={styles.list}>
+        <div ref={list} id={listId} role="listbox" aria-label={title} className={styles.list}>
           {flat.length === 0 ? <p className={styles.empty}>{emptyText}</p> : null}
           {groups.map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>
@@ -92,7 +123,7 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
                 return (
                   <div key={c.id} id={`${listId}-${i}`} role="option" className={styles.item}
                     aria-selected={i === active} aria-disabled={c.disabled || undefined}
-                    onMouseMove={() => { if (!c.disabled) setActive(i); }}
+                    onMouseMove={() => { if (!c.disabled) { keyboardSelection.current = false; setSelectedId(c.id); } }}
                     onClick={() => run(c)}>
                     <span>{c.label}</span>{c.hint ? <small>{c.hint}</small> : null}
                   </div>

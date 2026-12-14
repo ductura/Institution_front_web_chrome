@@ -55,6 +55,7 @@ async function students(add: Add, existing: SearchIndex, live: () => boolean) {
   // One roster read per course, never one per student or assignment.
   const courses = existing.commands.filter(c => c.id.startsWith("course:"))
     .map(c => ({ id: c.id.slice("course:".length), name: c.label }));
+  let missing = 0;
   for (let i = 0; i < courses.length && live(); i += 3) {
     const rows = await Promise.all(courses.slice(i, i + 3).map(async (course) => {
       const response = await call("teacher.course-students.get",
@@ -63,13 +64,18 @@ async function students(add: Add, existing: SearchIndex, live: () => boolean) {
     }));
     for (const { course, response } of rows) {
       if (response?.status === 401) throw new Error("signedOut");
-      if (!response?.ok) continue;
+      if (!response?.ok) {
+        missing++;
+        continue;
+      }
       for (const s of response.body.students) {
         const name = [s.givenName, s.familyName].filter(Boolean).join(" ");
         if (name) add("student:" + course.id + ":" + s.studentId, name, "Studenti", course.name, rosterPath(course.id), true);
       }
     }
   }
+  if (missing > 0 && missing === courses.length) throw new Error("rostersUnavailable");
+  return missing > 0;
 }
 
 function index(existing?: SearchIndex) {
@@ -93,7 +99,7 @@ export async function readRoleItems(role: "teacher" | "admin"): Promise<SearchIn
 /** Fetch people only after a typed query. No names are cached between searches. */
 export async function readPeople(role: "teacher" | "admin", existing: SearchIndex, live = () => true): Promise<SearchIndex> {
   const { commands, routes, add } = index(existing);
-  if (role === "teacher") await students(add, existing, live);
-  else if (role === "admin") await users(add);
-  return { commands, routes };
+  const incompleteRosters = role === "teacher" && await students(add, existing, live);
+  if (role === "admin") await users(add);
+  return { commands, routes, incompleteRosters };
 }
