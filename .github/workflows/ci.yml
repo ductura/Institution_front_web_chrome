@@ -109,7 +109,7 @@ jobs:
           u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|scripts/tekst-lint/|locales/)')"
           a="$(hit '^(packages/|src/|locales/|scripts/ci/pw-shard-)')"
           b="$(hit '^(catalog/|packages/ui/)')"
-          s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$|src/client/migration-contract)')"
+          s="$(hit '^(packages/app/src/|e2e/(sistem|staging-smoke|contracts)/|playwright\.(sistem|staging-smoke)\.config\.ts$|src/client/|src/components/(auth|shell)/|src/middleware\.ts$|src/lib/security/)')"
           # A train pull request (branch vlak/*) always runs the system pass,
           # whatever paths it changes: a train carries many changes, and a
           # skipped sistem on it left the base red (train #1166). head_ref is
@@ -770,9 +770,9 @@ jobs:
 
   # The system pass on the real stack (INT-08, INT-10): sistem.yml as a
   # reusable workflow (Daniel 25. 11. 2026, option 1 on WEB#682). It runs on
-  # every push to the base, on a pull request that changes the editor host,
-  # e2e/sistem/ or its config, the contract extract src/client/migration-contract*
-  # (ZEL-WEB-SISTEM-2711: a stale extract broke sistem unseen), and on
+  # every push to the base, and on changes to host callers, client contracts,
+  # public authentication, session handling, CSP or the system/staging tests.
+  # An auth-only change must exercise the actual stack. Also runs on
   # everything that runs every job.
   # ci-ok needs it.
   sistem:

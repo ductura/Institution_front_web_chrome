@@ -1291,6 +1291,7 @@ export const hr = {
     outcome: {
       confirmed: "Uloga nastavnika je potvrđena. Osoba je sada među potvrđenim nastavnicima.",
       revoked: "Uloga nastavnika je opozvana.",
+      pendingTransfer: "Za prijenos još ostaju: mentorstva {mentorships}, članstva u povjerenstvima {committees}, kolegiji {courses}.",
       notCandidate: "Potvrda nije moguća. Ova osoba više ne čeka potvrdu na vašoj ustanovi. Popis je osvježen.",
       notConfirmed: "Opoziv nije potreban. Ova osoba više nema potvrđenu ulogu na vašoj ustanovi. Popis je osvježen.",
       unknownConfirm: "Ishod nije poznat. Veza s poslužiteljem prekinula se prije odgovora, pa nije sigurno je li uloga potvrđena. Provjerite stanje prije nego što pokušate ponovno.",

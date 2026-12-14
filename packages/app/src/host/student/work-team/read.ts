@@ -2,16 +2,13 @@
 // through the contract only (student.work-team.get/post, student.work-team-contribution.get). A refusal is
 // never an empty answer: "not found" (another course's or an unknown assignment reads the same), "signed
 // out" and "unavailable" are states of their own.
-import type { createApi, Input } from "@/client/api";
+import type { ApiResult, createApi, Input } from "@/client/api";
 
 type Api = ReturnType<typeof createApi>;
 export type Formation = "student_choice" | "teacher_assigned";
 export type Category = "written" | "ai_transferred" | "pasted" | "imported" | "unattributed";
 
-export type TeamView =
-  | { readonly state: "disabled" }
-  | { readonly state: "none"; readonly formation: Formation; readonly openTeams: readonly { readonly teamId: string; readonly memberCount: number }[] }
-  | { readonly state: "member"; readonly team: { readonly teamId: string; readonly members: readonly { readonly givenName: string; readonly familyName: string }[] } };
+export type TeamView = Extract<ApiResult<"student.work-team.get">, { ok: true }>["body"];
 export type TeamRead =
   | { readonly kind: "ok"; readonly view: TeamView }
   | { readonly kind: "notFound" }

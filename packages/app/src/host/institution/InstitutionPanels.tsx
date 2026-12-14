@@ -142,7 +142,7 @@ export function OverviewPanel() {
 type RoleStep =
   | { kind: "idle" }
   | { kind: "asking" | "working"; action: RoleAction; personId: string; name: string }
-  | { kind: "done"; action: RoleAction; personId: string; name: string; outcome: RoleOutcome["kind"] };
+  | { kind: "done"; action: RoleAction; personId: string; name: string; outcome: RoleOutcome["kind"]; pendingTransfer?: RoleOutcome["pendingTransfer"] };
 
 const outcomeLine = (action: RoleAction, kind: RoleOutcome["kind"]): string => {
   const o = messagesHr.teacherRoles.outcome;
@@ -173,10 +173,10 @@ export function UsersPanel() {
     inFlight.current = true;
     const { action, personId, name } = step;
     setStep({ ...step, kind: "working" });
-    const { kind } = await changeTeacherRole(action, personId);
+    const { kind, pendingTransfer } = await changeTeacherRole(action, personId);
     inFlight.current = false;
     // Only an unknown outcome keeps the dialog: it offers "Provjeri stanje". Any other closes it and the lists are read again.
-    setStep({ kind: "done", action, personId, name, outcome: kind });
+    setStep({ kind: "done", action, personId, name, outcome: kind, pendingTransfer });
     if (kind !== "unknown") retry();
   }, [step, retry]);
 
@@ -189,6 +189,11 @@ export function UsersPanel() {
   const open = step.kind === "asking" || working || unknown;
   const copy = step.kind !== "idle" && "revoke" === step.action ? t.revokeDialog : t.confirmDialog;
   const line = step.kind === "done" && !unknown ? outcomeLine(step.action, step.outcome) : null;
+  const transfer = step.kind === "done" ? step.pendingTransfer : undefined;
+  const transferLine = transfer && transfer.mentorships.length + transfer.committees.length + transfer.courses.length > 0
+    ? t.outcome.pendingTransfer.replace("{mentorships}", String(transfer.mentorships.length))
+      .replace("{committees}", String(transfer.committees.length)).replace("{courses}", String(transfer.courses.length))
+    : null;
   const ask = (action: RoleAction, personId: string, name: string) => setStep({ kind: "asking", action, personId, name });
   const leave = () => setStep({ kind: "idle" });
   const check = () => {
@@ -200,6 +205,7 @@ export function UsersPanel() {
     <div>
       <div role="status">{line !== null && step.kind === "done" && (step.outcome === "confirmed" || step.outcome === "revoked") ? <p>{line}</p> : null}</div>
       <div role="alert">{line !== null && step.kind === "done" && step.outcome !== "confirmed" && step.outcome !== "revoked" ? <p>{line}</p> : null}</div>
+      {transferLine !== null && <p role="note">{transferLine}</p>}
 
       <Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
         {pending.length === 0 ? undefined : (
