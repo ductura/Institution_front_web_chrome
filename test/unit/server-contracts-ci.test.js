@@ -2,7 +2,11 @@
 // never a duplicated frontend fixture. Included by pnpm test:helpers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseDocument } from 'yaml';
 
 const doc = parseDocument(readFileSync(new URL('../../.github/workflows/sistem.yml', import.meta.url), 'utf8'), { uniqueKeys: true });
@@ -21,4 +25,41 @@ test('canonical responses are checked against the exact server checkout before t
   assert.equal(job.steps[gate].if, undefined, 'cannot silently skip the compatibility gate');
   assert.equal(job.steps[gate]['continue-on-error'], undefined, 'incompatible responses fail Sistem and ci-ok');
   assert.equal(job.steps[gate]['working-directory'], 'Institution_front_web_chrome');
+});
+
+test('Playwright discovers every browser spec without loading the Vitest contract suite', () => {
+  const root = new URL('../../', import.meta.url);
+  const temp = mkdtempSync(join(tmpdir(), 'ductura-playwright-discovery-'));
+  try {
+    const reportFile = join(temp, 'report.json');
+    const discovery = spawnSync(process.execPath, [
+      fileURLToPath(new URL('node_modules/@playwright/test/cli.js', root)),
+      'test', '--list', '--reporter=json', '--project=chromium',
+    ], {
+      cwd: root,
+      // Register the stack/fixture specs too; --list never starts their servers.
+      env: {
+        ...process.env, CI: 'true', PLAYWRIGHT_JSON_OUTPUT_FILE: reportFile,
+        DUCTURA_STOG: '1', DUCTURA_VAL5_FIXTURE: '1', DUCTURA_PREDAJE_FIXTURE: '1',
+        DUCTURA_ETAPE_OBLAK_FIXTURE: '1', DUCTURA_ETAPE_VERZIJE_FIXTURE: '1',
+      },
+      encoding: 'utf8', timeout: 30_000,
+    });
+    assert.equal(discovery.status, 0, discovery.stderr || discovery.stdout);
+    const report = JSON.parse(readFileSync(reportFile, 'utf8'));
+    assert.deepEqual(report.errors, [], 'each discovered file must load in its own runner');
+    const found = new Set();
+    function collect(suite) {
+      for (const spec of suite.specs ?? []) found.add(spec.file);
+      for (const child of suite.suites ?? []) collect(child);
+    }
+    collect(report);
+    const expected = readdirSync(new URL('e2e/', root), { recursive: true })
+      .filter((file) => /\.spec\.[cm]?[jt]sx?$/.test(file))
+      .map((file) => file.replaceAll('\\', '/'));
+    assert.ok(expected.length > 0);
+    assert.deepEqual([...found].sort(), expected.sort(), 'runner isolation must retain every browser spec');
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 });

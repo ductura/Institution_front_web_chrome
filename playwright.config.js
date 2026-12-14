@@ -29,6 +29,8 @@ const matrix = [
 
 export default defineConfig({
   testDir: './e2e',
+  // Sistem runs this server-contract suite with Vitest before starting the stack.
+  testIgnore: ['**/e2e/contracts/canonical-server.test.ts'],
   retries: ci ? 1 : 0,
   forbidOnly: ci,
   // Svi stupci dijele jedan memorijski oponašatelj API-ja i isti dokument,
