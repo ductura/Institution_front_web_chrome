@@ -292,7 +292,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
               in the pilot the student saves only the PDF with the QR code, so neither the package for the
               registrar nor the portable record is shown here. */}
           {receipt.kind === "potvrdeno"
-            ? <SubmittedReceipt read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
+            ? <SubmittedReceipt key={receipt.receipt.payload.submissionId} title={title} course={course} read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} onSignIn={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />
             : <ReceiptScreen read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} withdrawn={withdrawn} />}

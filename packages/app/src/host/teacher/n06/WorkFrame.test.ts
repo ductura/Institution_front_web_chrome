@@ -30,8 +30,10 @@ import WorkFrame from "./WorkFrame";
 let root: Root | null = null;
 let el: HTMLElement | null = null;
 
-async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null, resumeReturnedWork?: (round: number) => void) {
-  frame.facts = { ...facts, state };
+async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null, resumeReturnedWork?: (round: number) => void, edition?: number | "live") {
+  frame.facts = { ...facts, state, receipt: edition === undefined ? null : {
+    version: 3, submittedAt: "2026-11-02T10:00:00.000Z", dueAt: "2026-11-03T10:00:00.000Z", afterDeadline: false, record: "continuous",
+  } };
   courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Izmišljeni seminar", workType: "seminar_paper", dueAt });
   el = document.createElement("div");
   document.body.append(el);
@@ -39,7 +41,9 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
   await act(async () => {
     root!.render(
       h(HostContext.Provider, { value: { base: "" } as never },
-        h(WorkFrame, { liveSubmitted: !!resumeReturnedWork, resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
+        h(WorkFrame, { ...(edition === undefined ? {} : { readable: true, studioEdition: edition,
+          shownSubmission: typeof edition === "number" ? { revision: edition, paragraphWords: 20 } : undefined }),
+          liveSubmitted: !!resumeReturnedWork, resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
     );
   });
   return el;
@@ -123,4 +127,13 @@ describe("WorkFrame late mark (N-06 variant nakon-roka)", () => {
   it("shows no tag for a work submitted in time", async () => {
     expect((await show("2999-01-01T10:00:00.000Z", "predano")).textContent).not.toContain("Nakon roka");
   });
+});
+
+it.each([3, 2, "live"] as const)("shows submitted tools only on the receipt edition, open %s", async (edition) => {
+  // jsdom does not implement the native close method used by the mounted Studio.
+  HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+  const view = await show(null, "predano", null, undefined, edition);
+  const overview = view.querySelector('[aria-label="Pregled predanog rada"]');
+  expect(!!overview).toBe(edition === 3);
+  if (edition === 3) expect(overview?.querySelector('a[href$="/reprodukcija?iz=submitted"]')).not.toBeNull();
 });
