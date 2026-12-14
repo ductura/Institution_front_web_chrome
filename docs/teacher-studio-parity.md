@@ -53,9 +53,39 @@ Datoteka `practice.json` sadrži broj radnje, korak, SHA-256 obiju snimki i isho
 
 U provjeri prijavljenog nastavnika s testnom predajom V3, istim tekstom i istom tablicom (`COMPARE_SIGNED=steps`, `STUDENT_DIST=../Ductura_Studio_60/Student/dist`) nakon nestanka prolaznih poruka piksel po piksel podudara se 120 od 141 para na mobitelu (400 × 900) i 110 od 141 na računalu (1440 × 900). Od 282 para razlikuje se 52. Još 18 koraka po širini nema usporedivu nastavničku radnju u prototipu. To je zasebna provjera od vježbe na oglednom radu.
 
-Na 52 različite snimke provjereno je 449 pojavljivanja zajedničkih kontrola u sadržaju alata (170 na mobitelu i 279 na računalu). Sve imaju jednak položaj i veličinu. Broje se gumbi, polja, padajući popisi i poveznice s istim ključem i rednim brojem. Zasebne radnje aplikacije nisu dio tog broja. Na ove dvije širine provjera s istim prilogom prijavljuje pomak zajedničkih kontrola ili različitu snimku radnog stola kao pogrešku.
+Na 52 različite snimke provjereno je 455 pojavljivanja zajedničkih kontrola u sadržaju alata (173 na mobitelu i 282 na računalu). Sve imaju jednak položaj i veličinu. Broje se gumbi, polja, padajući popisi, poveznice i zaglavlja sklopivih izbornika s istim ključem i rednim brojem. Zasebne radnje aplikacije nisu dio tog broja. Na ove dvije širine provjera s istim prilogom prijavljuje pomak zajedničkih kontrola ili različitu snimku radnog stola kao pogrešku.
 
 U prethodnom mjerenju s istim prilogom razlikovao se 61 par. Na prvom otvaranju radnog stola tablica iz rada ima prednost, a ako je nema, otvara se prva tablica povezana s odlomkom. Uvoz bez poveznice ne dodaje se automatski. Spremljeni raspored i ručno uklanjanje ostaju sačuvani. Razlike i dalje uključuju privatnost bilježaka, stanje predaje, oznaku slijepog pregleda i izbornike uz pojedine zapise.
+
+### Dvije reference za istu predaju
+
+Prva usporedba zadržava izvorni ZIP. Druga provjerava kako bi izgledao s porukama i radnjama za zaključanu predaju. To je prilagodba prototipa izrađena za ovu provjeru. Kod aplikacije i izvorni ZIP ostaju nepromijenjeni.
+
+Pokreni lokalnu aplikaciju i upotrijebi isti Chromium za oba prolaza. U primjeru se obje distribucije nalaze u susjednom direktoriju.
+
+```sh
+set -e
+for width in 400 1440; do
+  export VIEW_WIDTH="$width" REPORT_DIR="viz-out/submitted-$width"
+  SIGNED_REFERENCE=1 COMPARE_SIGNED=steps STUDENT_DIST=../Ductura_Studio_60/Student/dist \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+  COMPARE_SIGNED=reference \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+Prvi prolaz sprema izvorne snimke i rezultate u `steps.json`. Za različite parove dodatno pomiče pokazivač izvan kontrola na obje stranice i sprema stanje prikaza ZIP-a, uključujući položaj klizača i vrijednosti polja. Koristi samo sintetičke podatke.
+
+Drugi prolaz provjerava SHA-256 snimki. Već jednaki parovi ostaju u izvornom obliku. Za svaki različiti par mora najprije reproducirati istu snimku ZIP-a s pomaknutim pokazivačem. U toj kopiji zamjenjuje poruke o vježbi, privatnosti i stanju predaje, dodaje izbornike uz zapise te koristi šifru istog rada za slijepi pregled. Snimka aplikacije uspoređuje se cijela, bez maskiranja i tolerancije. Nova razlika izvan pregledanih koraka, neuspjela reprodukcija ili odstupanje od prilagođene reference prekida provjeru s pogreškom. Rezultat je u `submitted.json`.
+
+Rezultati od 14. prosinca 2026. za testnu predaju V3 nakon nestanka prolaznih poruka
+
+| Prozor | Izvorni ZIP | Ponovljene snimke ZIP-a prije prilagodbe | Prilagođene snimke | Ukupno s prilagodbama |
+| --- | ---: | ---: | ---: | ---: |
+| 400 × 900 | 120/141 | 21/21 | 21/21 | 141/141 |
+| 1440 × 900 | 110/141 | 31/31 | 31/31 | 141/141 |
+
+Rezultati vrijede za ove korake, testne podatke i Chromium. Svaki od 18 koraka po širini bez odgovarajuće radnje u ZIP-u ostaje izvan oba zbroja. Nakon ponovnog učitavanja na obje su širine provjereni privatna hipoteza, nacrt slijepog pregleda i slajd.
 
 ## Što je dostupno
 

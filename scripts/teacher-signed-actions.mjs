@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
+import { snapshot } from "./teacher-reference/snapshot.mjs";
 import assert from "node:assert/strict";
 const { chromium, expect } = createRequire(resolve("packages/app/package.json"))("@playwright/test");
 const reference = resolve(process.argv[2]);
@@ -399,9 +400,31 @@ async function verifyPrivateAction(panel,n,step,before,state){
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,
   args:[...(rehearsal?["--disable-threaded-animation","--disable-extensions","--num-raster-threads=1","--disable-background-timer-throttling","--js-flags=--max-old-space-size=180"]:[]),"--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--disable-partial-raster","--disable-partial-swap","--disable-skia-runtime-opts","--font-render-hinting=none","--force-color-profile=srgb"]});
 try {
-  const zip = await open(browser,true), app = await open(browser,false);
+  await run();
+} catch (error) {
+  console.error(error,errors);
+  for (const p of browser.contexts().flatMap(c=>c.pages())) console.error((await p.locator("body").innerText({timeout:1000}).catch(()=>"")).slice(0,500));
+  process.exitCode = 1;
+} finally { await browser.close(); }
+
+async function run(){
+  const zip = await open(browser,true);
   await zip.goto(origin+prefix+"index.html");
   await zip.locator("#paper").waitFor();
+  const capture=async (page,frame,name)=>{
+    await frame.locator("body").evaluate(async ()=>{
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    return sha(await page.screenshot({path:resolve(out,name+".png"),caret:"hide",animations:"disabled"}));
+  };
+  if(process.env.COMPARE_SIGNED==="reference"){
+    const { compareReference }=await import("./teacher-reference/compare.mjs");
+    await compareReference(zip,out,capture,sha);
+    assert.deepEqual(errors,[]);
+    return;
+  }
+  const app = await open(browser,false);
   const model = await zip.evaluate(()=>D30.host.read());
   const actions = await zip.evaluate(()=>D30.entries.flatMap(({id,title,n})=>n.split(", ").map(v=>({id,title,n:+v}))).sort((a,b)=>a.n-b.n));
   assert.deepEqual(actions.map(a=>a.n),Array.from({length:60},(_,i)=>i+1));
@@ -421,13 +444,6 @@ try {
     },input);
   }
   await zip.locator('[data-studio="home"]').first().click();
-  const capture=async (page,frame,name)=>{
-    await frame.locator("body").evaluate(async ()=>{
-      await document.fonts.ready;
-      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    });
-    return sha(await page.screenshot({path:resolve(out,name+".png"),caret:"hide",animations:"disabled"}));
-  };
   if (comparePractice) {
     // Exercise the real entry point. The reference keeps its original data and code.
     await live.locator("[data-sys=teacher]").click();
@@ -695,22 +711,23 @@ try {
     // A pixel difference alone cannot identify a missing action. Keep the
     // ordered controls from both panels, including repeats and disabled states.
     const controls=frame=>frame.locator(".d-content").evaluate(panel=>
-      [...panel.querySelectorAll("button,input,textarea,select,a[href]")].filter(el=>
+      [...panel.querySelectorAll("button,input,textarea,select,a[href],summary")].filter(el=>
         el.getClientRects().length && getComputedStyle(el).visibility==="visible"
       ).map(el=>({
         tag:el.localName,key:el.dataset.do||el.dataset.sys||el.id,
         label:el.getAttribute("aria-label")||el.labels?.[0]?.querySelector("span")?.innerText||
-          (el.matches("button,a")?el.innerText.trim():el.placeholder),
+          (el.matches("button,a,summary")?el.innerText.trim():el.placeholder),
         value:el.matches("input,textarea,select")?el.value:undefined,
         disabled:el.matches(":disabled"),checked:el.checked,
         pressed:el.getAttribute("aria-pressed"),
+        expanded:el.matches("summary")?el.parentElement.open:undefined,
       }))
     );
     // Keep exact screenshots authoritative. Separately locate changes to shared
     // controls, including shifts caused by wrapping or an extra private action.
     const positions=frame=>frame.locator(".d-content").evaluate(panel=>{
       const seen=new Map(),boxes={};
-      for(const el of panel.querySelectorAll("button,input,textarea,select,a[href]")){
+      for(const el of panel.querySelectorAll("button,input,textarea,select,a[href],summary")){
         if(!el.getClientRects().length||getComputedStyle(el).visibility==="hidden")continue;
         const key=el.dataset.do||el.dataset.sys||el.id||el.name||el.localName;
         const ordinal=(seen.get(key)||0)+1;
@@ -903,6 +920,17 @@ try {
             record.status=record.endApp===record.endZip?"equal":"different";
           }
           if(record.status==="different"){
+            if(process.env.SIGNED_REFERENCE==="1"){
+              const name=action.n+"-"+j;
+              await Promise.all([app.mouse.move(0,0),zip.mouse.move(0,0)]);
+              const copy=await zip.evaluate(snapshot);
+              if(action.n===13){
+                copy.code=(await live.locator(".as-index").innerText()).trim().split(/\s/)[0];
+                assert.match(copy.code,/^R-[A-Z0-9]{4}$/);
+              }
+              [copy.actual,copy.original]=await pair("-neutral");
+              writeFileSync(resolve(out,name+"-reference.json"),JSON.stringify(copy));
+            }
             const [actual,reference]=await Promise.all([controls(live),controls(zip)]);
             record.controls={actual,reference};
             const [a,b]=await Promise.all([positions(live),positions(zip)]);
@@ -1102,8 +1130,4 @@ try {
     console.log("Unchanged",results.filter(x=>!x.changed).map(x=>x.n));
     console.log("Private note",state().state.includes("Nalaz o uzorku treba poduprijeti."),"Slide", state().state.includes("Privatne bilješke za pripremu"));
   }
-} catch (error) {
-  console.error(error,errors);
-  for (const p of browser.contexts().flatMap(c=>c.pages())) console.error((await p.locator("body").innerText({timeout:1000}).catch(()=>"")).slice(0,500));
-  process.exitCode = 1;
-} finally { await browser.close(); }
+}
