@@ -863,7 +863,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
             ) : (
             <>
             {spans.length > 0 && (
-              <p>{spans.length} {m.totalsSessions(spans.length)} · {player.total} {m.totalsChanges(player.total)}</p>
+              <p>{spans.length} {m.totalsSessions(spans.length)}, {player.total} {m.totalsChanges(player.total)}</p>
             )}
             <dl className={styles.legendList}>
               <div><dt><i aria-hidden="true" className={styles.keyPaste} /></dt><dd><b>{m.popKeyPaste}</b>{m.popKeyPasteNote}</dd></div>

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 
-import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
+import { editorPanelLayoutsHr as t } from "../../../lib/i18n/messages.hr";
 
 import sheet from "../EditorPage.module.css";
 import manuscript from "./StudentManuscript.module.css";
