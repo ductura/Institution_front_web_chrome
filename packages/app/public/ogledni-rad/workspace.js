@@ -19,13 +19,16 @@ const footer=(a,t,ic='',back='',label='Odustani')=>'<div class="foot">'+(back||l
 const titleRow=(t,more='')=>'<div class="flex between"><h3>'+esc(t)+'</h3>'+more+'</div>';
 const infoBox=(t,b)=>'<div class="infoBox"><b>'+esc(t)+'</b><p>'+esc(b)+'</p></div>';
 const val=id=>$('#'+id)?.value.trim()||'';
-const small=()=>matchMedia('(max-width:760px)').matches;
-const narrow=()=>matchMedia('(max-width:1090px)').matches;
-const shortside=()=>matchMedia('(max-width:920px)').matches;
+const small=()=>matchMedia('(max-width:'+window.ducturaWorkExperience.breakpoints.grid+'px)').matches;
+const narrow=()=>matchMedia('(max-width:'+window.ducturaWorkExperience.breakpoints.rail+'px)').matches;
+const shortside=()=>matchMedia('(max-width:'+window.ducturaWorkExperience.breakpoints.panel+'px)').matches;
 const htmlNode=html=>{let node=document.createElement('div');node.innerHTML=html;return node};
 const asText=html=>[...htmlNode(html).children].map(n=>n.textContent).join('\n');
 const resolve=id=>id?document.getElementById(id):null;
-const tabs=[['mentor','MessagesSquare','Mentor'],['sources','BookOpen','Izvori'],['check','ListChecks','Pregled'],['work','FileText','Rad'],['assist','Lightbulb','Pomoćnik']];
+const experience=window.ducturaWorkExperience;
+const tabs=experience.panels.map(({sampleId,sampleIcon,label})=>[sampleId,sampleIcon,label]);
+const panelId=id=>experience.panels.find(panel=>panel.sampleId===id)?.id;
+const samplePanelId=id=>experience.panels.find(panel=>panel.id===id)?.sampleId;
 let toastTimer,oldFocus,displayHeads=[],overlay='',pendingScroll=0,paintTimer=0,saveTimer=0,selection=null,playing=null;
 function toast(t){
  $('#toast').innerHTML=svg('Info',16)+'<span>'+esc(t)+'</span>';clearTimeout(toastTimer);
@@ -47,11 +50,11 @@ function closeModal(refocus=true){
 }
 function hide(){
  overlay='';$('#desk').removeAttribute('data-open');$('#stage').inert=false;$('#veil').hidden=true;
- $('#right').inert=$('#left').inert=false;
+ $('#right').inert=$('#left').inert=false;renderTop();
 }
 function drawer(side){
  hide();overlay=side;$('#desk').dataset.open=side;$('#stage').inert=true;$('#veil').hidden=false;
- $('#'+(side==='left'?'right':'left')).inert=true;$('#'+side+' .closePanel')?.focus({preventScroll:true})
+ $('#'+(side==='left'?'right':'left')).inert=true;$('#'+side+' .closePanel')?.focus({preventScroll:true});renderTop()
 }
 function openRight(t){
  if(t)tab=t;focusMode=false;prefs.hideRight=false;looks();renderRight();renderTop();if(shortside())drawer('right');else hide()
@@ -62,6 +65,7 @@ function toggleLeft(){
 }
 function looks(){
  const root=document.documentElement;root.dataset.theme=prefs.theme;root.dataset.paper=prefs.paper;
+ $('#paper').dataset.sheetTheme=prefs.paper;
  root.style.setProperty('--scale',prefs.scale/100);root.style.setProperty('--writing',prefs.font+',Georgia,serif');
  root.style.setProperty('--leading',prefs.line);
  const app=$('#app');app.className=[prefs.pilcrow?'pilcrow':'',prefs.hideLeft?'noLeft':'',prefs.hideRight?'noRight':'',focusMode?'focus':'',mentor?'teacher':'',prefs.layout==='compact'?'compact':'',prefs.pages?'pages':'',prefs.typewriter&&editable()?'typewriter':''].join(' ');
@@ -72,9 +76,11 @@ function looks(){
  if(themeColor)themeColor.content=prefs.theme==='light'?'#faf9f6':'#222323'
 }
 function renderTop(){
- const currentTab=mode==='write'&&!mentor&&tab==='check'&&!prefs.hideRight?'review':mode;
+ const reviewing=mode==='write'&&tab==='check'&&!focusMode&&(shortside()?overlay==='right':!prefs.hideRight);
+ const activeMode=mentor?mode:experience.activeMode(mode==='read'||(work.frozen&&!reviewing),reviewing);
+ const currentTab=activeMode==='check'?'review':activeMode;
  const mark='<img src="./ogledni-rad/swallow.svg" width="36" height="32" alt=""><span>Ductura</span>';
- let actions=mentor?[['write','FileText','Pregled'],['compare','Columns2','Usporedba'],['replay','CirclePlay','Reprodukcija']]:[['write','PenLine','Pisanje'],['read','BookOpen','Čitanje'],['review','ListChecks','Provjera']];
+ let actions=mentor?[['write','FileText','Pregled'],['compare','Columns2','Usporedba'],['replay','CirclePlay','Reprodukcija']]:experience.modes.map(({id,sampleIcon,label})=>[id==='check'?'review':id,sampleIcon,label]);
  $('#head').innerHTML='<div class="logoArea">'+icon('left','Menu','Sadržaj i alati','headMenu')+btn('about',mark,'','brand','Ductura · o oglednom radu i povratak na Moje radove')+'</div><nav class="tabs" aria-label="Način rada">'+actions.map(([key,i,t])=>btn('mode:'+key,'<span>'+t+'</span>',i,currentTab===key?'current':'',t,currentTab===key?'aria-current="page"':'')).join('')+'</nav><div class="headActions">'+btn('saveState','<span id="saveLabel">'+(memoryOnly?'U memoriji':'Spremljeno')+'</span>',memoryOnly?'CircleAlert':'CloudCheck','saved','Stanje lokalne pohrane')+'<i class="rule"></i>'+btn('role','<span>'+(mentor?'Student':'Mentor')+'</span>','Eye','role',mentor?'Povratak studentu':'Prikaz mentora')+primary(mentor?'plan':work.frozen?'receipt':'submit',mentor?'Plan dorade':work.frozen?'Predano':'Predaj rad',mentor?'ClipboardCheck':work.frozen?'CircleCheck':'Send')+'</div>';
 }
 const toolsMap={undo:['Undo2','Poništi'],redo:['Redo2','Ponovi'],bold:['Bold','Podebljano'],italic:['Italic','Kurziv'],underline:['Underline','Podcrtano'],strike:['Strikethrough','Precrtano'],sub:['Subscript','Indeks'],sup:['Superscript','Eksponent'],list:['List','Popis'],number:['ListOrdered','Numerirani popis'],quote:['Quote','Blok-citat'],cite:['AtSign','Navod'],insert:['Plus','Umetni'],newComment:['MessageSquareText','Komentiraj'],highlight:['Highlighter','Marker'],clean:['RemoveFormatting','Ukloni oblikovanje'],link:['Link','Poveznica'],table:['Table2','Tablica'],footnote:['Asterisk','Fusnota'],image:['Image','Slika'],readAloud:['Volume2','Čitaj naglas'],dictate:['Mic','Diktiranje'],find:['Search','Pronađi'],structure:['ListTree','Struktura'],hole:['SquarePen','Mjesto za dopunu'],math:['Sigma','Formula'],code:['CodeXml','Kôd'],chars:['Omega','Znakovi']};
@@ -99,11 +105,12 @@ function dock(){
  const quick=editable()&&document.body.classList.contains('typing');
  const m=(a,i,t)=>btn(a,'<span>'+t+'</span>',i,'mob',t);
  $('#dock').innerHTML=quick?icon('undo','Undo2','Poništi')+icon('bold','Bold','Podebljano')+icon('style','Type','Stil odlomka')+icon('cite','AtSign','Umetni navod')+icon('insert','Plus','Umetni')+icon('newComment','MessageSquareText','Pitanje mentoru')+icon('commands','Ellipsis','Svi alati')+icon('keyboard','KeyboardOff','Spusti tipkovnicu'):
- m('left','ListTree','Sadržaj')+m('right:sources','BookOpen','Izvori')+m(mentor?'newComment':editable()?'startWriting':'mode:write',mentor?'Plus':'PenLine',mentor?'Komentar':'Piši')+m('right:mentor','MessagesSquare',mentor?'Komentari':'Mentor')+m('right:check','ListChecks','Provjera')
+ m('left','ListTree','Sadržaj')+m('right:sources','BookOpen','Izvori')+m(mentor?'newComment':work.frozen?'mode:read':editable()?'startWriting':'mode:write',mentor?'Plus':work.frozen?'BookOpen':'PenLine',mentor?'Komentar':work.frozen?'Čitaj':'Piši')+m('right:mentor','MessagesSquare',mentor?'Komentari':'Mentor')+m('right:check','ListChecks','Provjera')
 }
 function renderMast(){
  const p=profile(),s=school(p);
- $('#mast').innerHTML=lineArt()+'<div class="kicker"><i></i>'+esc(types[work.kind])+'</div><h1 id="paperTitle">'+esc(work.name)+'</h1><div class="author"><span>'+esc(work.author)+'</span><i></i><span>'+esc(s.n)+'</span></div>';
+ const m=window.ducturaWorkExperience.manuscript;
+ $('#mast').innerHTML='<div class="'+m.mast+'">'+lineArt(m.engraving)+'<span class="'+m.kind+'">'+esc(types[work.kind])+'</span></div><h1 id="paperTitle" data-work-title>'+esc(work.name)+'</h1><div class="'+m.byline+'"><span>'+esc(work.author)+'</span><span>'+esc(s.n)+'</span></div>';
  if(editable())$('#paperTitle').setAttribute('title','Dvoklik za uređivanje naslova');
  $('#tail').innerHTML=editable()?btn('chapter','Dodaj poglavlje','Plus','paperAction'):'<span>Kraj rada</span>'
 }
@@ -171,7 +178,7 @@ function bottom(){
 function renderRight(keep=false){
  const r=$('#right'),savedScroll=$('.rightScroll')?.scrollTop||0;
  let view=mentor?'mentor':tab;
- const list=mentor?[['mentor','MessagesSquare','Komentari'],['sources','BookOpen','Izvori'],['work','FileText','Rad']]:[...new Set([...panelLayout().right,tab])].map(k=>tabs.find(t=>t[0]===k)).filter(Boolean);
+ const list=mentor?[['mentor','MessagesSquare','Komentari'],['sources','BookOpen','Izvori'],['work','FileText','Rad']]:experience.availablePanels(panelLayout().right.map(panelId).filter(Boolean),panelId(tab),true).map(id=>tabs.find(t=>t[0]===samplePanelId(id))).filter(Boolean);
  if(mentor&&list.some(x=>x[0]===tab))view=tab;
  let bar=list.map(([t,ic,title])=>btn('right:'+t,'<span>'+title+'</span>',ic,t===view?'current':'',title,'aria-pressed="'+(view===t)+'"')).join('');
  r.innerHTML='<nav class="rightTabs" aria-label="Uz tekst">'+bar+icon('hide','X','Zatvori ploču','closePanel')+'</nav><div class="rightScroll">'+({mentor:commentsPane,sources:sourcesPane,check:checkPane,work:workPane,assist:assistPane})[view]()+'</div>'+

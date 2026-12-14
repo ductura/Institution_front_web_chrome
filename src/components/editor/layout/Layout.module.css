@@ -141,8 +141,12 @@
 .onlyNarrow, .onlyMid { display: none; }
 .norail .rail { display: none; }
 
-/* The drawer breakpoints are layout-settings.ts BREAKPOINTS (rail 1090, panel 1160); CSS cannot read them, so they are repeated here. */
-@media (min-width: 1161px) { .panel { width: var(--panel-w, 300px); } }
+/* The generic page-fit shell uses BREAKPOINTS. Continuous student work follows
+   WORK_EXPERIENCE_BREAKPOINTS: the right column remains useful down to 920 px. */
+@media (min-width: 921px) { .panel { width: var(--panel-w, 300px); } }
+@media (min-width: 921px) {
+  .app[data-work-experience]:not([data-focus="true"]) > .body > .panel:not([hidden]) { display: flex; }
+}
 
 /* Prototip .ib (36 px, 44 px up to 640) u `header.top` (padding 0 14px, razmak 12): the ≡ and ▥ buttons are the first and last child of the
    row, but they are laid over the row's padding (absolute, centred), and the bar (`header`) carries the room for them as its own padding, so the
@@ -242,4 +246,19 @@
   :global(:root[data-editor-look]:not([data-theme="light"])) .app.framed [data-above-sheet]:has([data-student-tools]) {
     background: var(--ground) !important;
   }
+}
+
+/* Shared continuous-work geometry; saved side widths still come from --rail-w
+   and --panel-w. The sample consumes these same tokens in editor.css. */
+.app.framed[data-work-experience] > .top:has([data-one-bar]) { min-height: var(--work-header-height); }
+.app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) {
+  min-height: var(--work-tools-height);
+  padding-inline: var(--work-stage-padding);
+}
+.app.framed[data-work-experience] > .status {
+  min-height: var(--work-status-height);
+  padding-inline: var(--work-stage-padding);
+}
+@media (max-width: 760px) {
+  .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 5px; }
 }

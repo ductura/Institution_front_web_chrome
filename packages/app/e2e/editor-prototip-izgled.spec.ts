@@ -856,6 +856,12 @@ test("student editor visual evidence", async ({ page }) => {
   await expect(page.locator("#right [data-thread]").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.locator('#head [data-act="mode:review"]').click();
+  await expect(page.locator('#head [data-act="mode:review"]')).toHaveAttribute("aria-current", "page");
+  await page.locator('#tools [data-act="right"]').click();
+  await expect(page.locator('#head [data-act="mode:write"]')).toHaveAttribute("aria-current", "page");
+  await page.locator('#tools [data-act="right"]').click();
+  await expect(page.locator('#head [data-act="mode:review"]')).toHaveAttribute("aria-current", "page");
   await page.locator('[data-act="mode:read"]').first().click();
   await expect(page.locator("#writing")).toHaveAttribute("contenteditable", "false");
   await page.locator('[data-act="mode:write"]').first().click();

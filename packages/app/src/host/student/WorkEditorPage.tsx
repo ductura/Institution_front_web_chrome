@@ -82,6 +82,7 @@ import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbrevia
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
 import { leftSectionsFor, RailFooter, StartWorkHost } from "../editor/left/LeftSectionsHost";
 import { StartWork } from "./start-work/StartWork";
+import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
 import { startWorkText } from "./start-work/messages.hr";
 import { readTemplate } from "./start-work/template-port";
 import { startContentFor } from "./start-work/template";
@@ -96,6 +97,7 @@ import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
+import { SubmittedWorkWorkspace } from "./submission/SubmittedWorkWorkspace";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
 import { DeniedState } from "../states/States";
@@ -209,14 +211,19 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // Design alignment 27. 11. 2026. (S-07): "{kolegij}, {vrsta}, rok {rok}", the extended deadline when there is one.
       const subtitle = read.kind === "ready" ? workspaceSubtitle(read) : null;
       // WEB-NUZ-PREDAJA-1 (P-17): only the full editor has the text the count reads, so only it counts.
+      const kind = workKindOf(assignments, assignmentId);
+      const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
         context={read.kind === "ready" ? workspaceContext(read) : null} dueAt={read.kind === "ready" ? workspaceDueAt(read) : null}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska"} compact={frame.variant === "puno"}
+        readOnly={frame.variant === "predano"} inert={frame.variant === "greska" || frame.variant === "prazno"} compact={frame.variant === "puno"}
         // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
         useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
-      const topBar = frame.variant === "puno" ? <ShellView teacherHref={appHref(base, `/student/radni-prostor/${assignmentId}/kako-vidi-nastavnik`)}>{bar}</ShellView> : bar;
+      const topBar = frame.variant !== "greska" && kind === "text" && !spreadsheet
+        ? <ShellView editable={frame.variant === "puno"} historyAvailable={frame.variant === "puno"}
+          teacherHref={frame.variant === "prazno" ? undefined : appHref(base, `/student/radni-prostor/${assignmentId}/kako-vidi-nastavnik`)}>{bar}</ShellView>
+        : bar;
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
       const practiceNote = practice ? <PracticeNote /> : null;
@@ -225,9 +232,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const length = { words: null, range: frame.range };
       // WEB-V13-UREDNIK: a slides work in progress opens the slides editor, anything else the text editor below.
       // Its top bar is the plain one: the shell view switches and the history buttons only work on the text editor.
-      const kind = workKindOf(assignments, assignmentId);
       // WEB-V14-SHEET-PAGE: a spreadsheet work (`workKind ?? documentKind`) opens the grid; the slides branch below is unchanged.
-      const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       if (read.kind === "ready" && frame.variant === "puno" && spreadsheet) {
         return setShown({ kind: "page", node: <SheetPage assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} title={title} subtitle={subtitle} />} length={length} unreadable={false} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
@@ -339,10 +344,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             </>} />,
         });
       }
-      // Only a new text work shares the writing view's cover. StartWork still owns the first POST.
-      const preview = read.kind === "ready" && frame.variant === "prazno" && kind === "text" && !spreadsheet
-        ? { kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }
-        : undefined;
+      if (read.kind === "ready" && frame.variant === "prazno" && kind === "text" && !spreadsheet) {
+        return setShown({ kind: "page", node: <StartWorkWorkspace assignmentId={assignmentId} base={base} title={read.title}
+          byline={{ kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }}
+          header={topBar} headerNote={practiceNote} onOpened={() => setAttempt((n) => n + 1)}
+          status={<FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={workText.newWork} />} length={length} withNet />} /> });
+      }
       const submission = frame.variant === "predano"
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
         : null;
@@ -350,6 +357,28 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       if (submission?.kind === "session-expired") return goToSignIn(here);
       const receipt = submission?.kind === "potvrdeno" ? submission.receipt.payload : undefined;
       const submittedAt = receipt?.requestedAt === undefined ? null : momentHr(receipt.requestedAt);
+      if (frame.variant === "predano" && kind === "text" && !spreadsheet) {
+        return setShown({ kind: "page", node: <SubmittedWorkWorkspace assignmentId={assignmentId}
+          documentId={receipt?.documentId} revision={receipt?.revision} base={base} title={title ?? t.workspace.title}
+          byline={{ kind: read.kind === "ready" ? workKindLabel(read.workType) : undefined, institution,
+            course: read.kind === "ready" ? read.course : null, author: kept === null ? displayName : null }}
+          header={topBar} headerNote={practiceNote}
+          banner={<SubmittedBanner assignmentId={assignmentId} base={base}
+            lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />}
+          status={(words) => submittedAt !== null
+            ? <FrameStatus chip={<SaveState state="SYNCED" label={workText.submittedStatus.replace("{at}", submittedAt)} />} note={t.workspace.readOnly} length={{ ...length, words }} />
+            : <StatusBar save={null} readOnly length={{ ...length, words }} />}
+          leftSections={{ requirements: <NoticeInstructions assignmentId={assignmentId} /> }}
+          rightSections={{
+            commentsAvailable: false,
+            comments: <><ReadOnlyMentor role="student" submitted documentId={receipt?.documentId} submittedAt={receipt?.requestedAt} />
+              {receipt?.documentId === undefined ? null : <CommentsHost editor={null} documentId={receipt.documentId} session={null} submitted />}</>,
+            review: <>{receipt?.documentId === undefined ? null : exerciseFeedback(receipt.documentId)}
+              {receipt?.documentId === undefined ? null : <PublishedAssessment key={receipt.documentId} documentId={receipt.documentId} here={here} />}</>,
+            work: <>{receipt?.documentId === undefined ? null : <DirectEditSettingHost documentId={receipt.documentId} here={here} submitted />}
+              <SubmittedAttachments assignmentId={assignmentId} onSignedOut={() => goToSignIn(here)} /></>,
+          }} /> });
+      }
       setShown({
         kind: "page",
         node: (
@@ -357,8 +386,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             course={read.kind === "ready" ? read.course : null}
             title={title}
             topBar={topBar}
-            heading={frame.variant === "predano" || preview !== undefined}
-            studentPreview={preview}
+            heading={frame.variant === "predano"}
             banner={<>{practiceNote}{frame.variant === "predano"
               ? <SubmittedBanner assignmentId={assignmentId} base={base} lead={submittedAt === null ? undefined : workText.submittedLead.replace("{at}", submittedAt)} />
               : frame.variant === "greska" ? null : <OfflineBanner />}</>}
