@@ -228,7 +228,7 @@ it("warns when a weekly checkmark was kept only in memory", async () => {
   await click(box);
   write.mockRestore();
   expect(box.checked).toBe(true);
-  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene");
+  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice");
   await click(box);
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });

@@ -148,7 +148,7 @@ it("warns about a temporary change on the card and in the plan until the next su
   const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
   await click(button(host, "Označi kao dovršeno: Lektura"));
   write.mockRestore();
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice");
   expect(loadSteps(ID)[0]?.done).toBe(true);
   await click(button(host, "Moj plan:"));
   expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
