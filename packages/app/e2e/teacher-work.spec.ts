@@ -1234,6 +1234,43 @@ test("Studio retries an offline first read and hydrates a clean frame on reopeni
   expect(writes).toBe(1);
 });
 
+test("a private note survives phone rotation and reload on a proxy-compressed live work", async ({ page }) => {
+  const { seen } = await fakeServer(page);
+  // Browsers expose the decoded JSON while a compression proxy can retain the weak tag.
+  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: { etag: "W/" + etag },
+  }));
+  const portrait = { width: 390, height: 844 };
+  await page.setViewportSize(portrait);
+  await page.goto(work);
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  const openNotes = async () => {
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Studio", exact: true }).click();
+    const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
+    await search.fill("40");
+    await search.press("Enter");
+  };
+  await openNotes();
+  const field = studio.locator("#mn-lens-text");
+  const save = studio.locator("[data-do=mn-lens-save]");
+  await save.click();
+  await expect(field).toBeFocused();
+  const note = "Privatna priprema za razgovor o vrtovima.";
+  await field.fill(note);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(field).toHaveValue(note);
+  await expect(studio.locator("#mn-privacy")).toHaveValue("private");
+  await expect.poll(() => save.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await save.click();
+  await expect(studio.locator("[data-sync]")).toHaveText("Spremljeno.");
+  await page.setViewportSize(portrait);
+  await page.reload();
+  await openNotes();
+  await expect(studio.getByText(note, { exact: true })).toBeVisible();
+  expect(seen).not.toContain("/api/v1/comments/create");
+});
+
 test("a shared reading perspective previews the anchored comment before sending", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.goto(work);

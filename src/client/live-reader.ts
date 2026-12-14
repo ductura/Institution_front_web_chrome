@@ -46,7 +46,9 @@ export type LiveRead =
 
 // A proxy can prefix a compressed representation's ETag with W/. The digest
 // still has to match the verified canonical bytes (or the held hash on 304).
-const ETAG = /^(?:W\/)?"([0-9a-f]{64})"$/;
+export function liveDocumentDigest(tag: string | null): string | null {
+  return /^(?:W\/)?"([0-9a-f]{64})"$/.exec(tag ?? "")?.[1] ?? null;
+}
 
 /**
  * The header the route sets on the bytes of the submitted revision (DAN-332,
@@ -93,7 +95,7 @@ export async function readLiveState(
   const answer = raw as RawAnswer | null;
   // Nothing went out (the contract refused the id) or the client found the answer outside the contract.
   if (answer === null) return { kind: "unavailable" };
-  const etag = ETAG.exec(answer.etag ?? "")?.[1] ?? null;
+  const etag = liveDocumentDigest(answer.etag);
   const submitted = answer.state === "submitted";
   if (!result.ok) {
     if (answer.status === 401) return { kind: "signedOut" };
