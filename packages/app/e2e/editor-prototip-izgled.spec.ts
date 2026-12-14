@@ -1028,7 +1028,7 @@ test.describe("Student revision item", () => {
     await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
     const sheet = page.locator('dialog[data-drawer-side="right"]');
     await sheet.locator(".mentor-tab__plan").tap();
-    const plan = sheet.getByRole("region", { name: "Plan dorade" });
+    const plan = sheet.getByRole("region", { name: "Odgovori na komentare" });
     await plan.getByRole("button", { name: /Dopuni zaključak/ }).tap();
     await plan.getByRole("button", { name: "Dodaj označeni dio rada" }).tap();
     await expect(plan.getByText("„Uređeni vrt”")).toBeVisible();

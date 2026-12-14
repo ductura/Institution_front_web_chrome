@@ -230,7 +230,7 @@ export { ListSkeleton as TasksSkeleton } from "../../states/ListSkeleton";
 
 /**
  * DIZ-ZADACI-SREDINA (DAN-1623): the order as a quiet button at the end of the bar that opens a small menu of
- * the two orders; Escape or a click outside closes it and gives the focus back.
+ * the two orders. Escape and selection restore focus. Moving outside keeps focus at its destination.
  */
 function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) => void }) {
   const [open, setOpen] = useState(false);
@@ -238,14 +238,22 @@ function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) =
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); toggle.current?.focus(); } };
+    const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
   }, [open]);
   return (
-    <div className={styles.order} ref={root}>
+    <div className={styles.order} ref={root} onKeyDown={event => {
+      if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      toggle.current?.focus();
+    }}>
       <button ref={toggle} type="button" className={styles.orderBtn} aria-expanded={open} aria-controls="po-poredak"
         aria-label={`${t.orderLabel}: ${t.orders[order]}`} onClick={() => setOpen((was) => !was)}>
         <span aria-hidden="true">{t.orders[order]}</span>

@@ -74,10 +74,10 @@ export function StudentPlan({ comments, ...actions }: Actions & { comments: read
   const items = comments.filter(c => c.role === "teacher" && !c.resolved && c.kind !== "praise" && c.text.trim() &&
     c.text !== commentsHr.deleted && !c.text.startsWith(firstQuestion) && !topicKind(c.text));
   if (!items.length) return null;
-  const plan = <section className={s.plan} aria-label="Plan dorade">
-    <h3>Plan dorade</h3>
+  const plan = <section className={s.plan} aria-label="Odgovori na komentare">
+    <h3>Odgovori na komentare</h3>
     {actions.stale && <p role="status">{commentsHr.stale}</p>}
-    <p>Otvori komentar i pošalji opis izmjene nastavniku. Rad se predaje zasebno.</p>
+    <p>Ovdje odgovaraš nastavniku. Stavke zajedničkog plana šalješ na pregled u tom planu.</p>
     {items.map(c => <Task key={c.id} comment={c} {...actions} />)}
   </section>;
   return target === "inline" ? plan : createPortal(plan, target);
