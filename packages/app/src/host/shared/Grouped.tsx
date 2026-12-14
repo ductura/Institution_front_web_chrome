@@ -79,13 +79,26 @@ export function Grouped<T>({
   const groups = new Map<string, Bucket<T>>();
   for (const item of visible) {
     const name = flat ? "" : mode === "secondary" && alternative ? alternative.by(item) : by(item);
-    const id = mode === "primary" && identity ? identity(item) : name;
+    const id = mode + ":" + (mode === "primary" && identity ? identity(item) : name);
     const group = groups.get(id) ?? { label: name, items: [] };
     group.items.push(item);
     groups.set(id, group);
   }
   const entries = Array.from(groups);
   const isOpen = (id: string) => term ? !foldedHits.has(id) : expanded.has(id);
+  // Filters may temporarily hide groups. Keep their choices until they return.
+  const setOpen = (ids: readonly string[], open: boolean) => {
+    const update = term ? foldHits : expand;
+    const include = term ? !open : open;
+    update(previous => {
+      const next = new Set(previous);
+      for (const id of ids) {
+        if (include) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
   const all = entries.every(([key]) => isOpen(key));
   const sequence = entries.flatMap(([, group]) => group.items);
 
@@ -121,8 +134,6 @@ export function Grouped<T>({
             transition(next === "flat");
             select(next);
             resetPosition(0);
-            foldHits(new Set());
-            expand(new Set());
             try {
               localStorage.setItem(storage, next);
             } catch {
@@ -135,7 +146,7 @@ export function Grouped<T>({
           <option value="flat">Bez grupiranja</option>
         </select>
         {!focus && !flat && entries.length > 0 && (
-          <button type="button" onClick={() => term ? foldHits(new Set(all ? groups.keys() : [])) : expand(new Set(all ? [] : groups.keys()))}>
+          <button type="button" onClick={() => setOpen(Array.from(groups.keys()), !all)}>
             {all ? "Sažmi sve" : "Proširi sve"}
           </button>
         )}
@@ -163,19 +174,7 @@ export function Grouped<T>({
                 type="button"
                 className={css.heading}
                 aria-expanded={open}
-                onClick={() => {
-                  if (term) {
-                    const folded = new Set(foldedHits);
-                    if (open) folded.add(id);
-                    else folded.delete(id);
-                    foldHits(folded);
-                    return;
-                  }
-                  const next = new Set(expanded);
-                  if (open) next.delete(id);
-                  else next.add(id);
-                  expand(next);
-                }}
+                onClick={() => setOpen([id], !open)}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />

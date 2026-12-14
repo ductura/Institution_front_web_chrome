@@ -54,6 +54,13 @@ test("month preview is temporary, selection survives a change of view", async ({
   await expect(agenda).not.toHaveText(previous);
   await expect(day).toHaveAttribute("aria-pressed", "false");
   await day.click();
+  const selectedLabel = await day.getAttribute("aria-label");
+  await day.press("PageDown");
+  await expect(day).not.toHaveAttribute("aria-label", selectedLabel!);
+  await expect(day).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(day).toHaveAttribute("aria-label", selectedLabel!);
+  await expect(day).toBeFocused();
   await page.getByRole("button", { name: "Tjedan", exact: true }).click();
   await calendar.click();
   await expect(day).toHaveAttribute("aria-pressed", "true");
@@ -65,6 +72,9 @@ test("column preferences survive refresh on the institution list", async ({ page
   const first = picker.getByRole("checkbox").first();
   await picker.locator("summary").click();
   await first.uncheck();
+  await first.press("Escape");
+  await expect(picker.locator("summary")).toBeFocused();
+  await expect(first).toBeHidden();
   await page.reload();
   await picker.locator("summary").click();
   await expect(first).not.toBeChecked();
@@ -113,4 +123,19 @@ test("clearing an empty result keeps the administrator's status on a narrow phon
   await expect(field).toHaveValue("");
   await expect(confirmed).toHaveAttribute("aria-pressed", "true");
   await expect(reset).toHaveCount(0);
+});
+
+test("an unbroken course query fits on a narrow phone and Escape returns focus", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-kolegiji")!, "puno");
+  const field = page.getByLabel("Traži među kolegijima", { exact: true });
+  await field.fill("abc".repeat(60));
+  const enrol = page.getByRole("button", { name: "Upiši ga kodom" });
+  await expect(enrol).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await enrol.focus();
+  await page.keyboard.press("Escape");
+  await expect(enrol).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("abc".repeat(60));
 });

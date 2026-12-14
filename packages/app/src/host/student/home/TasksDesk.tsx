@@ -309,8 +309,17 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
     ...(anyLate || filter === "late" ? [{ value: "late" as const, label: t.desk.filterLate, n: count.late }] : []),
     { value: "submitted", label: t.desk.filterSubmitted, n: count.submitted, disabled: rows.every((row) => row.kind !== "predano") },
   ];
-  const narrowed = query.trim() !== "" || filter !== "all";
-  const showAll = () => { setQuery(""); setFilter("all"); };
+  const searchField = useRef<HTMLInputElement>(null);
+  const filterBar = useRef<HTMLDivElement>(null);
+  const searching = query.trim() !== "";
+  const matchesElsewhere = searching && shown.length === 0 && searched.length > 0;
+  const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
+  const recover = () => {
+    if (!matchesElsewhere) setQuery("");
+    if (!clearQueryOnly) setFilter("all");
+    if (clearQueryOnly) searchField.current?.focus();
+    else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
+  };
   return (
     <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
@@ -323,6 +332,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {/* DAN-1623: the search stands at the top right, level with the title. */}
       <SearchField
         className={styles.search}
+        inputRef={searchField}
         label={t.desk.search}
         placeholder={t.desk.search}
         value={query}
@@ -335,7 +345,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
       {/* DAN-1623: the views as underlined tabs over a rule, each with its count; the order at the end. */}
-      <div className={styles.bar}>
+      <div ref={filterBar} className={styles.bar}>
         {/* Daniel 13. 12.: the views keep our sliding switch. */}
         <SegmentedControl
           slide
@@ -349,11 +359,16 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       </div>
       {shown.length === 0 ? (
         <div className={styles.empty}>
-          <p role="status">{query.trim() ? t.desk.noMatches
+          <p role="status">{matchesElsewhere ? t.desk.outsideView
+            : searching ? t.desk.noMatches
             : filter === "week" ? t.desk.noWeek
             : filter === "late" && !onRetryStates ? t.desk.noLate
             : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
-          {narrowed ? <Button tone="secondary" onClick={showAll}>{t.desk.showAll}</Button> : null}
+          {searching || filter !== "all" ? (
+            <Button tone="secondary" onClick={recover}>
+              {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
+            </Button>
+          ) : null}
         </div>
       ) : (
         <>

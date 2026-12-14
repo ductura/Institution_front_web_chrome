@@ -149,6 +149,8 @@ function WorkGroups({ current, late, kindOf, card }: {
 }) {
   useReturnScroll();
   const [mode, setMode] = useReturnState("works:mode", "state");
+  const [picked, pick] = useReturnState("works:focus", "");
+  const index = Math.max(0, current.findIndex(item => item.assignmentId === picked));
   const [lateOpen, setLateOpen] = useReturnState("works:late", true);
   const [closed, setClosed] = useReturnState<Set<string>>("works:closed", () => new Set());
   const numbers = useMyNumbers("/student/moji-radovi");
@@ -172,7 +174,7 @@ function WorkGroups({ current, late, kindOf, card }: {
       <StagesStatus stages={stages} />
       <Select label="Grupiranje" value={mode} onChange={(event) => setMode(event.target.value)}
         options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
-      <FocusList items={current}>
+      <FocusList items={current} pager={[index, next => pick(current[next]!.assignmentId)]}>
       {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>
         : mode === "course" ? Array.from(new Set(visible.map(item => item.courseName))).map(name => {
           const list = visible.filter(item => item.courseName === name);

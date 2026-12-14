@@ -116,6 +116,30 @@ describe("Moj tjedan", () => {
     expect(date("1. siječnja 2027.").getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("previews month and week boundaries and keeps selection until confirmation", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label*="${label}"]`)!;
+    const move = (key: string, label: string) => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      act(() => { document.activeElement?.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(date(label));
+    };
+    const last = date("31. prosinca 2026.");
+    await click(last);
+    act(() => last.focus());
+    move("Home", "28. prosinca 2026.");
+    move("End", "3. siječnja 2027.");
+    move("Escape", "31. prosinca 2026.");
+    move("PageDown", "31. siječnja 2027.");
+    move("PageDown", "28. veljače 2027.");
+    move("PageUp", "28. siječnja 2027.");
+    expect(date("28. siječnja 2027.").getAttribute("aria-pressed")).toBe("false");
+    move("Escape", "31. prosinca 2026.");
+    expect(date("31. prosinca 2026.").getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("restores only a chosen date, not the last preview, on returning to this visit", async () => {
     const host = document.createElement("div");
     document.body.append(host);
