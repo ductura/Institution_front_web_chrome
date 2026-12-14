@@ -1,5 +1,6 @@
 // The same exchange as INT-04, with both workspaces already open in isolated
 // browser contexts. Only the institution's responses are shared between them.
+import { editorPanelLayoutsHr } from "../../../src/lib/i18n/messages.hr";
 import { commentsHr as studentText } from "../src/host/editor/comments/messages.hr";
 import { teacherCommentsMessages as teacherText } from "../src/host/teacher/comments/messages.hr";
 import { ZIVI_ETAG, ZIVI_TEKST } from "../test-fakes/viz-nastavnik";
@@ -94,7 +95,9 @@ test("an anchored teacher comment and the student's reply reach both open worksp
     await student.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await skipGuide(student);
     await expect(student.locator(".ProseMirror").first()).toContainText(quote);
-    await student.getByRole("tab", { name: /^Komentari/ }).click();
+    const commentsTab = student.getByRole("tab", { name: editorPanelLayoutsHr.groups.comments, exact: true });
+    await commentsTab.click();
+    await expect(commentsTab).toHaveAttribute("aria-selected", "true");
     const panel = student.locator("[data-comments-root]");
     await expect(panel.getByText(studentText.empty, { exact: true })).toBeVisible();
 
