@@ -2,7 +2,7 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readExchange, writeExchange, type PortfolioItem } from "@/client/studio-exchange";
+import { readExchange, writeExchange, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
 import { StudentPortfolio, TeacherPortfolio } from "./PortfolioReflections";
 
 vi.mock("@/client/studio-exchange", () => ({ readExchange: vi.fn(), writeExchange: vi.fn() }));
@@ -14,6 +14,9 @@ const example: PortfolioItem = {
   id: "ref1", lane: "portfolio", revision: 1, skill: "method", text: "Provjeri opažanja.",
   period: "Proljeće", feedback: "",
 };
+const personal: PrivateItem = {
+  id: "personal1", lane: "private", revision: 1, skill: "method", text: "Moj privatni osvrt.", period: "Proljeće",
+};
 const read = vi.mocked(readExchange);
 const write = vi.mocked(writeExchange);
 const props = { documentId: "work1", current: () => true };
@@ -21,15 +24,25 @@ const select = () => ({ quote: "Primjer iz teksta.", sameParagraph: true });
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let rows: PortfolioItem[];
+let privateRows: PrivateItem[];
 let current: boolean;
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   rows = [];
+  privateRows = [];
   current = true;
-  read.mockImplementation(async () => ({ kind: "ok", data: { items: rows, candidates: [] } }));
-  write.mockResolvedValue("ok");
+  read.mockImplementation(async (_, lane) => ({
+    kind: "ok", data: { items: lane === "private" ? privateRows : rows, candidates: [] },
+  }));
+  write.mockImplementation(async (_, command) => {
+    if (command.lane === "private" && command.op === "create") {
+      const { period, skill, text } = command;
+      privateRows = [{ ...personal, period, skill, text }, ...privateRows];
+    }
+    return "ok";
+  });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -87,15 +100,19 @@ describe("portfolio exchange", () => {
     await fillTitle("Izborni sustavi");
     await click("Spremi osvrt");
     expect(host.textContent).toContain("Radova · 2");
-    expect(write).not.toHaveBeenCalled();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0]?.[1]).toEqual({
+      lane: "private", op: "create", skill: "argument", period: expect.any(String),
+      text: "Drugi rad · Izborni sustavi\n\nMoja privatna bilješka.",
+    });
     await click("Novi osvrt");
     await changeWork("#Izborni sustavi");
     await fill("Moj osvrt.");
     await act(async () => { consent().click(); });
     expect(host.textContent).toContain("Naslov uz osvrt · Izborni sustavi");
     await click("Spremi osvrt");
-    expect(write).toHaveBeenCalledTimes(1);
-    expect(write.mock.calls[0]?.[1]).toEqual({
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls[1]?.[1]).toEqual({
       lane: "portfolio", op: "create", skill: "argument", period: expect.any(String),
       text: "Drugi rad · Izborni sustavi\n\nMoj osvrt.",
     });
@@ -142,22 +159,144 @@ describe("portfolio exchange", () => {
     await click("Spremi osvrt");
     await click("Prikaži mentoru");
     await click("Odustani");
-    expect(write).not.toHaveBeenCalled();
-    await click("Prikaži mentoru");
-    rows = [{ ...example, revision: 3, feedback: "Navedi izvor." }];
-    await click("Potvrdi dijeljenje");
+    expect(write).toHaveBeenCalledTimes(1);
     expect(write.mock.calls[0]?.[1]).toEqual({
-      lane: "portfolio", op: "create", skill: "argument", period: expect.any(String), text: example.text,
+      lane: "private", op: "create", skill: "argument", period: expect.any(String), text: example.text,
+    });
+    const saved = privateRows[0]!;
+    await click("Prikaži mentoru");
+    privateRows = [];
+    rows = [{ ...saved, lane: "portfolio", revision: 3, feedback: "Navedi izvor." }];
+    await click("Potvrdi dijeljenje");
+    expect(write.mock.calls[1]?.[1]).toEqual({
+      lane: "private", op: "share", id: saved.id, revision: 1,
     });
     expect(host.textContent).toContain("Navedi izvor.");
     await click("Sakrij od mentora");
-    expect(write).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledTimes(2);
     rows = [];
+    privateRows = [{ ...saved, revision: 4 }];
     await click("Potvrdi opoziv");
-    expect(write.mock.calls[1]?.[1]).toEqual({ lane: "portfolio", op: "revoke", id: "ref1", revision: 3 });
+    expect(write.mock.calls[2]?.[1]).toEqual({ lane: "portfolio", op: "withdraw", id: saved.id, revision: 3 });
     expect(host.textContent).toContain(example.text);
     expect(host.textContent).not.toContain("Navedi izvor.");
     expect(host.textContent).toContain("Samo u studentskom prikazu");
+  });
+
+  it("offers a separately confirmed permanent revocation when all private slots are occupied", async () => {
+    privateRows = Array.from({ length: 100 }, (_, i) => ({ ...personal, id: "card" + i }));
+    rows = [example];
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    await click("Portfelj napretka");
+    await click("Sakrij od mentora");
+    expect(host.textContent).toContain("100 privatnih osvrta");
+    expect(host.textContent).not.toContain("Potvrdi opoziv");
+    await click("Opozovi i izbriši osvrt");
+    expect(host.textContent).toContain("neće ostati privatna kopija");
+    await click("Odustani");
+    expect(write).not.toHaveBeenCalled();
+    await click("Sakrij od mentora");
+    await click("Opozovi i izbriši osvrt");
+    expect(write).not.toHaveBeenCalled();
+    rows = [];
+    await click("Potvrdi trajno brisanje");
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(write.mock.calls[0]?.[1]).toEqual({ lane: "portfolio", op: "revoke", id: example.id, revision: example.revision });
+    expect(host.textContent).not.toContain(example.text);
+    expect(host.querySelectorAll("article")).toHaveLength(100);
+  });
+
+  it("restores a saved private card after editor remount and requires confirmation before deleting", async () => {
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    await click("Portfelj napretka");
+    await click("Novi osvrt");
+    await fill(personal.text);
+    await click("Spremi osvrt");
+    expect(host.textContent).toContain("Privatni osvrt je spremljen.");
+    await act(async () => root.render(null));
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    await click("Portfelj napretka");
+    expect(host.textContent).toContain(personal.text);
+    await click("Izbriši osvrt");
+    await click("Odustani");
+    expect(write).toHaveBeenCalledTimes(1);
+    await click("Izbriši osvrt");
+    privateRows = [];
+    await click("Potvrdi brisanje");
+    expect(write.mock.calls[1]?.[1]).toEqual({ lane: "private", op: "revoke", id: personal.id, revision: 1 });
+    expect(host.textContent).not.toContain(personal.text);
+    expect(host.textContent).toContain("Zabilježi prvi osvrt o radu.");
+  });
+
+  it("never reads the private lane in a teacher panel", async () => {
+    privateRows = [personal];
+    await mountTeacher();
+    await tick();
+    expect(read.mock.calls.map(call => call[1])).toEqual(["portfolio", "portfolio"]);
+    expect(host.textContent).not.toContain(personal.text);
+  });
+
+  it("discards private cards and confirmations when a session ends or the document changes", async () => {
+    privateRows = [personal];
+    const access = { ...props, current: () => current, selection: select };
+    await act(async () => root.render(h(StudentPortfolio, access)));
+    await click("Portfelj napretka");
+    await click("Prikaži mentoru");
+    current = false;
+    await click("Potvrdi dijeljenje");
+    await tick();
+    expect(write).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain(personal.text);
+    current = true;
+    privateRows = [];
+    await act(async () => root.render(h(StudentPortfolio, { ...access, documentId: "work2" })));
+    await click("Portfelj napretka");
+    expect(host.textContent).not.toContain("Potvrdi dijeljenje");
+    expect(host.textContent).not.toContain(personal.text);
+  });
+
+  it("ignores an older shared copy if a card has moved between reads", async () => {
+    rows = [{ ...example, id: personal.id, feedback: "Stari komentar." }];
+    privateRows = [{ ...personal, revision: 2 }];
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    await click("Portfelj napretka");
+    expect(host.textContent).not.toContain("Stari komentar.");
+    expect(host.textContent).toContain(personal.text);
+    await click("Izbriši osvrt");
+    privateRows = [{ ...personal, revision: 3 }];
+    await tick();
+    expect(host.textContent).not.toContain("Potvrdi brisanje");
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("ignores an earlier private response when returning to the tab", async () => {
+    let finish!: (value: Awaited<ReturnType<typeof readExchange>>) => void;
+    const pending = new Promise<Awaited<ReturnType<typeof readExchange>>>(resolve => { finish = resolve; });
+    read.mockResolvedValueOnce({ kind: "ok", data: { items: [], candidates: [] } }).mockReturnValueOnce(pending);
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    await click("Portfelj napretka");
+    for (const hidden of [true, false]) {
+      vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    }
+    expect(host.textContent).toContain("Zabilježi prvi osvrt o radu.");
+    await act(async () => { finish({ kind: "ok", data: { items: [personal], candidates: [] } }); });
+    expect(host.textContent).not.toContain(personal.text);
+    expect(host.textContent).toContain("Zabilježi prvi osvrt o radu.");
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("retains the unsaved private text and identifies the limit on conflict", async () => {
+    privateRows = Array.from({ length: 100 }, (_, i) => ({ ...personal, id: "card" + i }));
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    await click("Portfelj napretka");
+    await click("Novi osvrt");
+    await fill(personal.text);
+    write.mockResolvedValueOnce("conflict");
+    await click("Spremi osvrt");
+    expect(host.textContent).toContain("100 privatnih osvrta");
+    expect(host.querySelector("textarea")?.value).toBe(personal.text);
+    expect(host.textContent).not.toContain("Privatni osvrt je spremljen.");
   });
 
   it("keeps the form after an unsuccessful explicit share", async () => {

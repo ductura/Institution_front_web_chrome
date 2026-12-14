@@ -323,7 +323,8 @@
     const changed=!block||(item.text!==undefined&&item.text!==block.text)||
       (item.version!==undefined&&item.version!==c.version)||
       (topic&&(!topic.quote||!block.text.startsWith(topic.quote,topic.start)));
-    const locked=!feed?.available?'Razgovor trenutačno nije dostupan.':feed.submitted?'Rad je predan.':
+    const submitted=feed?.available&&feed.submitted;
+    const locked=!feed?.available?'Razgovor trenutačno nije dostupan.':submitted?'Rad je predan.':
       changed?'Odlomak se promijenio. Provjeri rad prije nove vježbe.':
       matches.length>1?'Više je razgovora o istoj vježbi. Provjeri komentare uz rad.':
       topic?.closed?'Razgovor je riješen.':'';
@@ -349,7 +350,7 @@
     const exhausted=requested&&count>=item.steps.length;
     const reveal=requested&&!exhausted?('Trag '+(count+1)+'\n'+item.steps[count]).normalize('NFC'):'';
     const key=topic?topic.number+'-'+topic.count:'';
-    return {kind,body,topic,locked,proof,decision,waiting,reveal,exhausted,count,key};
+    return {kind,body,topic,locked,submitted,proof,decision,waiting,reveal,exhausted,count,key};
   }
   const whole=c=>({whole:true,pid:paragraphs(c)[0]?.id,focus:'Pregled cijelog rada\nJe li rad spreman za čitanje?'});
   const sharedStatus=d=>d.decision==='ok'?'ready':d.waiting?'asked':'practice';
@@ -439,6 +440,23 @@
     return ()=>window.removeEventListener('studio-discussion',update);
   }
 
+  // Describe private actions to assistive technology and show the explanation
+  // as soon as the teacher starts interacting with the form.
+  function privateGuidance(c,id,description){
+    const form=element(c,id)?.closest('.d-stack');
+    if(!form)return;
+    for(const control of form.querySelectorAll('input,textarea,select,button')){
+      control.setAttribute('aria-description',description);
+      control.title=description;
+    }
+    form.addEventListener('focusin',()=>{
+      const notice=form.querySelector('.d-note')||form.appendChild(document.createElement('p'));
+      notice.className='d-note';
+      notice.setAttribute('role','status');
+      notice.textContent=description;
+    },{once:true});
+  }
+
   // A preparation item only turns green when a mentor explicitly marks it ready.
   function reading(c){
     const m=model(c),r=m.reading,latest=r?.version===c.version;
@@ -448,7 +466,7 @@
     const body=d?.topic?sharedPanel(c,item,'read',d):c.teacher?
       input('read-note','Napomena uz odluku','Što treba provjeriti pri čitanju ili još doraditi?')+
       row(actionBtn('read-ok','Spremno za pregled','Check')+b('read-again','Zatraži doradu','RotateCcw'))+
-      (d&&item.pid?note('Odluka se sprema privatno.')+sharedPanel(c,item,'read',d):''):
+      (d&&item.pid&&!d.submitted?note('Odluka se sprema privatno.')+sharedPanel(c,item,'read',d):''):
       latest&&r.status!=='practice'?row(flip(c)):
       input('read-request','Napomena uz zahtjev','Što želiš da mentor posebno pogleda?')+
       row(actionBtn('read-ask','Zatraži odluku','Send'));
@@ -508,7 +526,7 @@
       if(!message&&cmd==='read-again')return msg(c,'Napiši što još treba doraditi.','read-note');
       const request=m.reading?.version===c.version?m.reading.request:'';
       m.reading={request,message,status:cmd==='read-ok'?'ready':'practice',version:c.version,date:time(c)};
-      return c.refresh('Odluka je zabilježena uz '+c.version+'.')
+      return c.refresh((live(c)?'Odluka je privatno zabilježena uz ':'Odluka je zabilježena uz ')+c.version+'.')
     }
     if(cmd==='ready-save'&&c.teacher){
       const pid=read(c,'anchor'),focus=read(c,'focus');
@@ -530,7 +548,11 @@
       Object.assign(r,{comment,status:cmd==='ready-ok'?'ready':'practice',updated:time(c)});
       c.refresh(live(c)?'Odluka je spremljena privatno.':cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
     }
-  },c=>listen(c,'readiness'));
+  },c=>{
+    const d=exchange(c,'readiness',whole(c));
+    if(d?.submitted&&!d.topic)privateGuidance(c,'read-note','Odluka se sprema privatno. '+d.locked);
+    return listen(c,'readiness');
+  });
 
   // Progressive prompts are written by the mentor. A different target is required for transfer.
   function newHint(c){
@@ -615,7 +637,7 @@
        input('partner','Ime komentora','Ime i prezime',model(c).partner,'text')+
        input('topic','O čemu želite dogovor?','Jedna odluka vezana uz ovaj odlomak.','','text')+
        input('lead','Mentorski prijedlog','Kako predlažete da se pitanje riješi?')+
-       row(actionBtn('pair-create','Otvori raspravu','Users'))+note(c.privateReview?'Vježba je privatna. Oba prijedloga upisuješ samostalno.':'U ovom primjeru uloge se izmjenjuju na uređaju.'):
+       row(actionBtn('pair-create','Otvori raspravu','Users'))+note('U ovom primjeru uloge se izmjenjuju na uređaju.'):
        blank('Prvo dodaj odlomak u rad.')))
   }
   function renderPair(c){
@@ -692,6 +714,8 @@
         p.notes.push({author:p.author,text:p.proposal,date:time(c)},{author:who,text:read(c,'objection'),date:time(c)});
         p.proposal='';p.author='';return c.refresh('Oba mentora mogu predložiti novu uputu.')
     }
+  },c=>{
+    if(c.privateReview)privateGuidance(c,'partner','Vježba je privatna. Oba prijedloga upisuješ samostalno.');
   });
 
   // One portfolio belongs to this local project. Other works are referenced by title only.
@@ -715,31 +739,66 @@
       between(note(t.shared?'Prikazano mentoru':'Samo u studentskom prikazu'),go('card-share',t.shared?'Sakrij od mentora':'Prikaži mentoru',t.shared?'EyeOff':'Eye',t.id))}
     </article>`
   }
+  const sharedPortfolio=c=>c.privateReview&&!c.imported&&c.teacher&&window.D30.host?.portfolio;
+  const portfolioPrivacy='Student odlučuje koje osvrte dijeli. Dijeljenje može opozvati.';
+  function sharedCount(){
+    const summary=window.D30.host.portfolioSummary?.();
+    if(summary===null)return null;
+    return summary?.available&&Number.isSafeInteger(summary.count)&&summary.count>=0?summary.count:undefined;
+  }
+  function mountPortfolio(c){
+    // Only the number of shared reflections crosses into the workbook. Keep
+    // active controls and focus in place when the teacher's access changes.
+    const filter=c.root.querySelector('.cc-filter');
+    const status=c.root.querySelector('.d-empty');
+    const works=c.root.querySelector('.d-tag');
+    const info=c.root.querySelector('.d-note');
+    status.setAttribute('role','status');
+    filter.setAttribute('aria-description',portfolioPrivacy);
+    const update=()=>{
+      const count=sharedCount();
+      status.textContent=count===null?'Učitavanje podijeljenih osvrta…':
+        count===undefined?'Podijeljeni osvrti trenutačno nisu dostupni.':
+        count===0?'Nema podijeljenih osvrta.':'Za pregled odaberi Sve vještine.';
+      // The number of distinct works cannot be inferred from a positive count.
+      works.hidden=count!==0;
+      works.textContent=count===0?'Radova · 0':'';
+      filter.querySelector('b').textContent=count??'–';
+      filter.title=count===0?'Osvježi podijeljene osvrte':'Otvori podijeljene osvrte';
+      info.textContent=count===0?'Ovdje su osvrti koje student želi pokazati.':portfolioPrivacy;
+    };
+    // The host invalidates pending requests while hidden and fetches on return.
+    const refresh=()=>window.D30.host.requestPortfolioSummary?.();
+    window.addEventListener('studio-portfolio-summary',update);
+    document.addEventListener('visibilitychange',refresh);
+    update();
+    refresh();
+    return ()=>{
+      document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('studio-portfolio-summary',update);
+    };
+  }
   function renderPortfolio(c){
-    // Revocable reflections stay in the host, never in the teacher's private
-    // workbook or a simulated student profile.
-    if(c.privateReview&&!c.imported&&c.teacher&&window.D30.host?.portfolio){
-      return split(smallTitle('Podijeljeni osvrti')+
-        blank('Za pregled odaberi Nastavnik pa Otvori podijeljene osvrte.'),
-        card(eyebrow('Osvrti po vještini')+note('Student odlučuje koje osvrte dijeli. Dijeljenje može opozvati.')+row(flip(c))));
-    }
+    // Never use private practice cards to fill a live teacher's portfolio.
+    const shared=sharedPortfolio(c);
     const u=ui(c),m=model(c);
     if(c.args?.block&&u.lastArgs!==c.args&&!c.teacher){u.origin=c.args.block;u.addCard=true;u.lastArgs=c.args}
-    const all=m.cards.filter(t=>!c.teacher||t.shared),works=[...new Set(all.map(t=>t.work))];
+    const all=shared?[]:m.cards.filter(t=>!c.teacher||t.shared),works=[...new Set(all.map(t=>t.work))];
     const bySkill=Object.entries(skills).filter(([id])=>all.some(t=>t.skill===id));
     const filter=bySkill.some(([s])=>s===u.skill)?u.skill:'';
     const list=filter?all.filter(t=>t.skill===filter):all;
     const action=(id,key,name,n)=>`<button type="button" class="cc-filter" data-do="cc-${id}" ${attr(key)} aria-pressed="${filter===key}"><span>${h(name)}</span><b>${n}</b></button>`;
-    const panel=card(between(eyebrow('Osvrti po vještini'),pill('Radova · '+works.length))+
-      `<div class="cc-filters">${action('filter','','Sve vještine',all.length)+bySkill.map(([k,label])=>action('filter',k,label,all.filter(x=>x.skill===k).length)).join('')}</div>`+
+    const panel=card(between(eyebrow('Osvrti po vještini'),pill(shared?'':'Radova · '+works.length))+
+      `<div class="cc-filters">${action('filter','','Sve vještine',shared?'–':all.length)+bySkill.map(([k,label])=>action('filter',k,label,all.filter(x=>x.skill===k).length)).join('')}</div>`+
       note(c.teacher?'Ovdje su osvrti koje student želi pokazati.':'Portfelj se čuva uz ovaj rad na uređaju. Drugi rad možeš povezati naslovom.')+row(flip(c)));
     const main=(!c.teacher&&u.addCard?addCard(c):between(smallTitle(c.teacher?'Podijeljeni osvrti':'Moji osvrti'),c.teacher?'':actionBtn('card-add','Novi osvrt','Plus')))+
-      (list.length?`<div class="cc-timeline">${list.map(t=>showCard(c,t)).join('')}</div>`:blank(c.teacher?'Nema podijeljenih osvrta.':'Zabilježi prvi osvrt o radu.'));
+      (list.length?`<div class="cc-timeline">${list.map(t=>showCard(c,t)).join('')}</div>`:blank(shared?'':c.teacher?'Nema podijeljenih osvrta.':'Zabilježi prvi osvrt o radu.'));
     return split(main,panel)
   }
   registerScreen('portfolio',renderPortfolio,(c,cmd,id)=>{
-    if(c.privateReview&&!c.imported&&c.teacher&&window.D30.host?.portfolio){
-      if(cmd==='portfolio-open')window.D30.host.portfolio();
+    if(sharedPortfolio(c)){
+      if(cmd==='filter'&&sharedCount()===0)return window.D30.host.requestPortfolioSummary?.();
+      if(cmd==='portfolio-open'||cmd==='filter')window.D30.host.portfolio();
       return;
     }
     const m=model(c),u=ui(c),t=m.cards.find(y=>y.id===id);
@@ -765,6 +824,7 @@
       u.addCard=false;u.skill='';u.origin='';c.refresh('Osvrt je spremljen u portfelj.')
     }
   },c=>{
+    if(sharedPortfolio(c))return mountPortfolio(c);
     const v=element(c,'work');if(v)v.onchange=()=>{element(c,'custom').hidden=v.value!=='custom';element(c,'origin').hidden=v.value!=='work0'}
   });
 })();

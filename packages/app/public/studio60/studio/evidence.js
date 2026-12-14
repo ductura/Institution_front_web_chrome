@@ -117,7 +117,7 @@
   }
   function initial(ctx,s,u){
     if(allow(ctx)&&u.importing)return `<div class="d-grid"><div class="d-card d-stack"><h2>Nova tablica</h2>${review(ctx)?extract(ctx,u):''}${field('ev-name','Naziv skupa','','Npr. Odaziv po godinama') }${field('ev-origin','Podrijetlo podataka','','Naziv datoteke ili bilješka')}<input type="file" id="ev-upload" aria-label="Odaberi CSV" accept=".csv,.tsv,.txt,text/csv">${field('ev-raw','Ili zalijepi tablicu','','Skupina;Broj\nA;10\nB;15','area')}${note(review(ctx)?'Prvi red čine nazivi stupaca. Uvezi CSV ili TSV bez osobnih podataka. Spremanjem dodaješ sadržaj tablice u privatne bilješke uz ovaj rad.':'Prvi red čine nazivi stupaca. Koristi tabulator, zarez ili točku sa zarezom. Samo ogledni podaci bez osobnih podataka.')}<div class="d-row">${btn('confirm-table','Spremi tablicu','Check','primary')}${btn('cancel','Odustani','','quiet')}</div></div><div class="d-stack"><div class="d-card d-stack"><div class="d-between"><h2>Pregled</h2>${review(ctx)?'':btn('example','Isprobaj primjer')}</div><div id="ev-preview">${note('Prikazat će se prvih pet redaka.')}</div></div></div></div>`;
-    if(!s.sets.length)return `<div class="d-card d-stack"><h2>Još nema podataka</h2>${note(review(ctx)?'Uvezi vlastitu tablicu ili izdvoji brojeve iz odlomka. Veze i izmjene tablice ostaju privatne.':'Student može povezati retke iz tablice s pojedinim brojevima u radu.')}<div>${allow(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):goAudit()}</div></div>`;
+    if(!s.sets.length)return `<div class="d-card d-stack"><h2>Još nema podataka</h2>${note(review(ctx)?'U izborniku Nastavnik uvezi tablicu ili izdvoji brojeve iz rada.':'Student može povezati retke iz tablice s pojedinim brojevima u radu.')}<div>${allow(ctx)&&!review(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):goAudit()}</div></div>`;
     return '';
   }
 
@@ -228,7 +228,13 @@
     const term=terms.find(t=>t.id===u.term)||terms[0];
     if(k==='jump')return ctx.jump(data.pid);
     if(k==='audit')return ctx.go('audit');
-    if(k==='cancel'){Object.assign(u,{importing:false,remove:false,edit:null,confirm:false});return refresh();}
+    if(k==='cancel'){
+      const returnToMenu=review(ctx)&&u.importing&&!s.sets.length;
+      Object.assign(u,{importing:false,remove:false,edit:null,confirm:false});
+      refresh();
+      if(returnToMenu)document.querySelector('[data-sys=teacher]')?.focus();
+      return;
+    }
     if(['values','cell','evidence'].includes(k)){
       pick(u,data.sid||d?.id,data.r===undefined?undefined:+data.r,data.c===undefined?undefined:+data.c);
       if(k==='cell'&&lookup(ctx,'value'))return refresh();
@@ -255,7 +261,12 @@
       u.edit=null;u.term=n.id;return refresh('Pojam je spremljen.');
     }
     if(!allow(ctx))return warn('Podatke uređuje student u otvorenoj inačici.');
-    if(k==='new-table'){u.importing=true;return refresh();}
+    if(k==='new-table'){
+      u.importing=true;
+      refresh();
+      if(review(ctx))ctx.root.querySelector('#ev-paragraph,#ev-name')?.focus();
+      return;
+    }
     if(k==='calculate'&&review(ctx)&&d){
       const linked=s.links.find(l=>l.sid===d.id&&l.r===u.r&&l.c===u.c);
       return ctx.go('calculations',{sid:d.id,block:linked?.pid||d.blocks[0]||ctx.selected});

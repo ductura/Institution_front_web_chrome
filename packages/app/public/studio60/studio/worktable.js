@@ -528,7 +528,7 @@ function passport(c){
  ${r.detail?`<p>${h(r.detail)}</p>`:''}
  ${r.block&&find(c,r.block)?`<div>${jump(r.block,cut(find(c,r.block).heading,40))}${canPrepare(c)&&r.detail&&phaseLabels[r.phase]===r.title?button('prepare-record','Pripremi komentar','MessageSquare','soft',attrs(r.index,'index')):''}</div>`:''}</article>`).join('')||note(passportGaps(c)[s.id])}
  ${s.id!=='version'?`<div>${button('add','Dodaj zapis','Plus','quiet',attrs(s.id))}</div>`:''}</div></section>`).join('')}</div>
- <aside class="d-stack"><section class="d-card d-stack">${select('wt-phase','Prikaži etape',selector,active)}${note(c.privateReview?'U izvoz ulaze sve etape i privatni zapisi iz putovnice. Provjeri sadržaj prije dijeljenja datoteke.':'Inačice dolaze iz editora. Zajedničke odluke prikazane su po etapama. U izvoz ulaze sve etape bez teksta rada, privatnih bilješki i snimki.')}</section>
+ <aside class="d-stack"><section class="d-card d-stack">${select('wt-phase','Prikaži etape',selector,active)}${note(c.privateReview?'Inačice odgovaraju predajama rada. U izvoz ulaze sve etape i privatni zapisi iz putovnice. Provjeri sadržaj prije dijeljenja datoteke.':'Inačice dolaze iz editora. Zajedničke odluke prikazane su po etapama. U izvoz ulaze sve etape bez teksta rada, privatnih bilješki i snimki.')}</section>
  <div class="d-card d-stack"><h3>Dalje u radu</h3>${openTool('preflight','Proba predaje','FileCheck2')+openTool('live','Vježba obrane','GraduationCap')+openTool('agreements','Praćenje dogovora','CheckCheck')}</div>
  ${note('Putovnica je radni pregled. Ne potvrđuje predaju ili uspjeh na obrani.')}</aside></div></div>`
 }

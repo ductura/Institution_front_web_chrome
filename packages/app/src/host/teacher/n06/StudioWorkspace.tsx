@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useEffect, useRef, useState, type RefObject } from "react";
+import { readExchange } from "@/client/studio-exchange";
 import type { TextAnchor } from "@/domain/collaboration";
 import { BASE_PATH } from "../../../bases";
 import { elementsById } from "../comments/along-text";
@@ -138,6 +139,19 @@ export default function StudioWorkspace(props: Props) {
       const message = event.data;
       if (exchange) return;
       if (!peer && !example && !recording && !defence.dialog) {
+        if (message?.type === "studio-portfolio-summary" && Number.isSafeInteger(message.ticket)) {
+          const port = channel.current;
+          const generationAtStart = generation.current;
+          const active = () => generation.current === generationAtStart && channel.current === port && modal.open && current();
+          // Only a count of explicitly shared entries crosses into the Studio frame.
+          void readExchange(props.documentId, "portfolio", active).then(result => {
+            if (channel.current === port && generation.current === generationAtStart && modal.open) {
+              port?.postMessage({ type: "studio-portfolio-summary", ticket: message.ticket,
+                count: active() && result.kind === "ok" ? result.data.items.length : null });
+            }
+          });
+          return;
+        }
         if (message?.type === "studio-portfolio") return setExchange({ lane: "portfolio" });
         if (message?.type === "studio-mentors") {
           return setExchange({ lane: "mentors", nodeId: typeof message.nodeId === "string" ? message.nodeId : "" });

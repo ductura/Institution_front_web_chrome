@@ -510,7 +510,10 @@ test("the teacher can review both alternatives as a single unsent draft", async 
   await studio.locator("#mn-topic").fill("Odabir uzorka");
   await studio.locator("#mn-opt-a").fill("Opiši dva vrta.");
   await studio.locator("#mn-opt-b").fill("Usporedi četiri vrta.");
-  await studio.getByRole("button", { name: "Spremi prijedloge" }).click();
+  await expect(studio.getByText(/Student će ih vidjeti tek kad ih preneseš u komentar/)).toBeVisible();
+  await studio.getByRole("button", { name: "Prikaži studentu", exact: true }).click();
+  await expect(studio.getByText(/Prijedlozi su privatni/)).toBeVisible();
+  expect(seen).not.toContain("/api/v1/comments/create");
   await studio.getByRole("button", { name: "Prenesi oba prijedloga u komentar" }).click();
   const form = page.getByRole("form", { name: comments.newTitle });
   await expect(form.getByRole("textbox", { name: comments.newLabel, exact: true })).toHaveValue(

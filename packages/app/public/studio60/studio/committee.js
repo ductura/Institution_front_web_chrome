@@ -223,9 +223,10 @@ function stage(label,body,sub,reverse=false){
    <h2>${h(body)}</h2><div class="cm-rim">${h(sub)}</div></section>`
 }
 function pair(c){
-  if(c.privateReview)return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Pregled</span>`+
+  // The current draft can be previewed inline. Only the sample opens in another role.
+  if(c.privateReview)return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Isti uređaj</span>`+
      go('preview-role',ui(c).preview?'Prikaži kao nastavnik':'Prikaži kao student','GitCompareArrows'))}
-     ${act('example','Otvori ogledni rad','ExternalLink')}</div>`;
+     ${button('cm-example','Otvori karticu za studenta','ExternalLink','soft','data-sys="preview" title="Isprobaj obranu na oglednom radu" aria-haspopup="dialog"')}</div>`;
   const partner=c.teacher?'studenta':'nastavnika';
   return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Isti uređaj</span>`+roleSwitch(c))}
    ${!c.imported&&typeof c.openPair==='function'?act('pair','Otvori karticu za '+partner,'ExternalLink'):''}</div>`
@@ -253,7 +254,9 @@ function rail(c,r){
       history.map((x,i)=>details(finished(x)+' · '+cut(excerpt(x.claim),52),
         proof(c,x.claim)+previous(c,x,true)+
         (x.closed==='ended'&&c.events?.some(e=>e.title===decision&&e.block===x.pid)?row(go('passport','Otvori putovnicu rada','BookMarked',x.pid)):''),!r&&i===0)).join('')):'')+
-    card((c.privateReview?heading('Vježba obrane')+small('Pitanja i odgovori stižu kroz komentare uz rad. Student uz obrazloženje može priložiti odabrani navod.'):heading('Dvije uloge na uređaju')+small(c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.'))+
+    card(heading('Dvije uloge na uređaju')+small(c.privateReview?
+      'U istom pregledniku otvori još jednu karticu s oglednim radom. O predaji razgovaraj u komentarima.':
+      c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.')+
       row(go('open-slides','Slajdovi','LayoutTemplate')+go('rehearse','Samostalna proba','Speech')))
 }
 function waitRoom(c){
@@ -266,7 +269,7 @@ function waitRoom(c){
     title('Odaberi tvrdnju')+(c.args?.span&&!matches(c.args.span,get(c,c.args.span.pid))?small('Tekst iza slajda se promijenio. Odaberi novu tvrdnju iz rada.'):'')+picker(c,d)+
     edit('question','Pitanje povjerenstva','Što treba obrazložiti?',d.question??(c.demo?defaultPrompt:''))+
     (c.privateReview?small(source?.submitted?'Predani rad je zaključan. Za odgovor studenta najprije vrati rad na doradu.':
-      !source?.available?'Razgovor trenutačno nije dostupan.':'Potvrdi slanje u komentarima. Zadrži naslov vježbe kako bi se odgovori vidjeli ovdje.'):'')+
+      !source?.available?'Razgovor trenutačno nije dostupan.':'Potvrdi slanje u komentarima. Zadrži naslov vježbe kako bi se odgovori vidjeli ovdje. Student uz obrazloženje može priložiti odabrani navod.'):'')+
     row(c.privateReview?((source?.available&&!source.submitted?primary('invite','Postavi pitanje','Send'):'')+
       act('start','Prenesi pitanje u komentar','MessageSquare')):primary('start','Postavi pitanje','Send')));
   const waiting=card(heading('Povjerenstvo bira tvrdnju')+
@@ -324,7 +327,6 @@ function liveAction(c,cmd,elClicked){
   if(c.privateReview&&op==='preview-role'){
     ui(c).preview=!ui(c).preview;return c.refresh();
   }
-  if(c.privateReview&&op==='example')return window.D30.host.example();
   if(op==='pair'&&!c.imported)return c.openPair?.('live');
   if(op==='rehearse')return c.go('defense');
   const m=club(c),r=running(c),t=r?.turns.at(-1),d=pending(c);
@@ -457,7 +459,7 @@ function listing(c,list,item){
     (list.length?`<div class="cm-list">${list.map((x,i)=>`<button type="button" class="cm-entry" data-do="cm-slide" data-cmid="${h(x.id)}" aria-pressed="${item===x&&!ui(c).editSlide}">
       <span class="cm-mini cm-theme-${Object.hasOwn(themes,x.theme)?x.theme:'paper'}">${two(i+1)}<i></i></span>
       <span><b>${h(cut(x.title,70))}</b><small>${h(cut(excerpt(x.span),64))}</small></span>${icon('ChevronRight',15)}</button>`).join('')}</div>`:small('Slajdovi će se pojaviti kad odabereš prvi ulomak.'))+
-    (canCompose(c)?row(act('add','Dodaj slajd','Plus')):'')+
+    (canCompose(c)&&(!mentorDeck(c)||list.length)?row(act('add','Dodaj slajd','Plus')):'')+
     (deck(c).example?small('Ogledni slajdovi koriste odlomke iz ovog rada.'):''))
 }
 function slideForm(c,d){
@@ -468,7 +470,7 @@ function slideForm(c,d){
     edit('caption','Naslov slajda','Ako ostaviš prazno, koristit će se naslov poglavlja.',d.caption,true)+
     select('cm-theme','Izgled',themes,d.theme)+
     edit('notes','Privatne bilješke za izlaganje','Što želiš dodatno objasniti usmeno?',d.notes)+
-    small(mentorDeck(c)?'Bilješke su privatne. Ne prikazuju se tijekom izlaganja.':'Bilješke su vidljive samo u studentskom prikazu na ovom uređaju. U prezentaciji ostaju skrivene.')+
+    small(mentorDeck(c)?'Slajdovi i bilješke ostaju privatni i ne mijenjaju studentski rad. Bilješke se ne prikazuju tijekom izlaganja.':'Bilješke su vidljive samo u studentskom prikazu na ovom uređaju. U prezentaciji ostaju skrivene.')+
     row(primary('save-slide',d.id?'Spremi izmjene':'Dodaj u izlaganje','Check')+go('cancel','Odustani')))
 }
 function slideView(c){
@@ -478,12 +480,11 @@ function slideView(c){
     if(canCompose(c)&&c.args?.block)beginSlide(c)
   }
   if(u.present&&item)return presentation(c,item,index,n);
-  const rail=listing(c,list,item)+card(mentorDeck(c)?
-    small('Sastavi vlastito izlaganje iz odlomaka rada. Slajdovi ostaju privatni i ne mijenjaju studentski rad.'):
+  const rail=listing(c,list,item)+card(
     small(c.teacher?'Iz odabranog slajda možeš otvoriti pitanje za obranu.':'Svaki slajd prikazuje izvorni tekst. Uredi naslov i odaberi odlomak ili jednu rečenicu.')+row(roleSwitch(c)));
   if(canCompose(c)&&u.editSlide)return split(slideForm(c,u.editSlide),rail);
   if(!item)return split(stage('Izlaganje','Odaberi prvi ulomak','Izvorni tekst · vlastite bilješke')+card(
-    canCompose(c)?row(primary('add','Sastavi slajd','Plus')):row(primary('role','Uredi kao student','PenLine'))),rail);
+    canCompose(c)?row(primary('add','Sastavi slajd',mentorDeck(c)?'PenLine':'Plus')):row(primary('role','Uredi kao student','PenLine'))),rail);
   const own=deck(c).notes[item.id];
   const questionBtns=c.teacher?(running(c)?row(act('open-live','Nastavi obranu','GraduationCap')):row(act('question','Pitanje o ovom slajdu','GraduationCap'))):'';
   const editBtns=canCompose(c)?row(act('edit','Uredi','PenLine')+

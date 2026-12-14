@@ -99,11 +99,23 @@
   function rubricDiscussion(c,k){
     if(!realReview(c))return '';
     const threads=forCriterion(c,k),u=ui(c);
-    const invite=blocked(c)||(!threads.some(t=>!t.closed)?`<section class="d-card d-stack">
+    const reason=blocked(c);
+    if(reason&&!threads.length&&!k.answers.mentor)return '';
+    const invite=reason||(!threads.some(t=>!t.closed)?`<section class="d-card d-stack">
       <h3>Samoprocjena studenta</h3>${paragraphSelect(c,'rubric-block','Odlomak za komentar',u.rubricBlock||k.links[0]?.id||c.selected)}
       ${small('Poziv sadrži kriterij, broj kruga i inačicu rada. Za povezivanje odgovora zadrži prva četiri retka. Tvoja procjena i bilješke ostaju privatne.')}
       ${button('as-discussion-invite','Pozovi na samoprocjenu','Send','soft')}</section>`:'');
     return invite+threads.map(t=>conversation(c,t,k)).join('');
+  }
+  function assessmentInfo(c){
+    if(!realReview(c))return;
+    // Keep an unfinished criterion or response intact while the teacher reads the guidance.
+    c.root.querySelector('#as-info')?.remove();
+    c.root.insertAdjacentHTML('afterbegin',`<section id="as-info" tabindex="-1" aria-labelledby="as-info-title" class="d-card d-stack">
+      <div class="d-between"><h2 id="as-info-title">Privatnost i samoprocjena</h2>${button('as-close-info','Zatvori','X','quiet')}</div>
+      ${small('Tvoja procjena i obrazloženje ostaju privatni. Nakon samoprocjene studenta možeš zasebno podijeliti svoju razinu u komentaru.')}
+      ${blocked(c)||small('Odaberi kriterij i odlomak za poziv na samoprocjenu. Usporedba se prikazuje nakon tvoje potvrde i odgovora studenta.')}</section>`);
+    c.root.querySelector('#as-info').focus();
   }
   function exampleComposer(c,s,x){
     if(!realReview(c))return '';
@@ -218,8 +230,9 @@
     return `<aside class="d-card d-stack">${intro}<h2>${c.teacher?'Tvoja procjena':'Samoprocjena'}</h2>
       <div class="as-choices">${Object.entries(levels).map(([v,label])=>`<label class="as-choice"><input type="radio" name="as-rating" value="${v}" ${d.level===v?'checked':''}><span>${label}</span></label>`).join('')}</div>
       ${field('as-explain','Obrazloženje',d.note||'','Na čemu temeljiš ovu procjenu?','area','maxlength="2000"')}
-      ${button('as-submit',c.teacher?'Potvrdi procjenu':'Predaj samoprocjenu','Check','primary')}
-      <div class="d-note">${icon('LockKeyhole',15)} ${c.privateReview?'Ova procjena ostaje privatna.':'Usporedba se prikazuje tek nakon obje potvrde za ovaj kriterij.'}</div>${past}</aside>`;
+      ${button('as-submit',c.teacher?'Potvrdi procjenu':'Predaj samoprocjenu','Check','primary','aria-describedby="as-rating-info"')}
+      <div class="d-note" id="as-rating-info">${icon('LockKeyhole',15)} ${c.privateReview&&!realReview(c)?'Ova procjena ostaje privatna.':'Usporedba se prikazuje tek nakon obje potvrde za ovaj kriterij.'}
+        ${realReview(c)?'<span class="as-rating-privacy">Ova procjena ostaje privatna.</span>':''}</div>${past}</aside>`;
   }
   function rubric(c){
     const a=state(c),u=ui(c),role=who(c);
@@ -231,7 +244,7 @@
     const k=active(c),locked=lockedCriterion(c,k);
     const total=a.criteria.length,done=a.criteria.filter(x=>x.answers[role]).length;
     const spec=u.form==='edit'?k:null;
-    const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} ${realReview(c)?'procijenjeno':'predano'}</span></div>
+    const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} ${realReview(c)&&done?'procijenjeno':'predano'}</span></div>
       <div class="as-steps" aria-hidden="true">${a.criteria.map(x=>`<i class="${x.answers[role]?'complete':''}"></i>`).join('')}</div>
       <div class="as-rail-list">${a.criteria.map((x,i)=>`<button type="button" class="as-nav" data-do="as-pick" ${idAttr(x.id)} aria-pressed="${x.id===k.id&&!u.form}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x.title)}<small>${h(status(x,role,c))} · Odlomci ${x.links.length}</small></span>${icon(x.answers[role]?'CircleCheck':'ChevronRight',16)}</button>`).join('')}</div>
       <div class="as-mobile-select">${select('as-choose','Prikaži kriterij',Object.fromEntries(a.criteria.map((x,i)=>[x.id,(i+1)+'. '+x.title+' · '+status(x,role,c)])),k.id)}</div>
@@ -263,6 +276,10 @@
     const a=state(c),u=ui(c),k=active(c),id=el.dataset.id,canEdit=c.teacher&&!lockedCriterion(c,k);
     if(cmd.startsWith('as-discussion-'))return exchange(c,cmd,id,'rubric');
     switch(cmd){
+      case 'as-assessment-info':return assessmentInfo(c);
+      case 'as-close-info':
+        c.root.querySelector('#as-info')?.remove();
+        return c.root.closest('.d30')?.querySelector('[data-sys=teacher]')?.focus();
       case 'as-pick':pickCriterion(c,id);return c.refresh();
       case 'as-cancel':pickCriterion(c,k.id);return c.refresh();
       case 'as-go-standards':return c.go('standards');
@@ -327,7 +344,9 @@
     const {code,notes}=state(c).blind,list=para(c),focus=blindTarget(c),u=ui(c);
     const chapters=[...new Set(list.map(b=>b.chapter))];
     const visible=notes.filter(x=>x.shared||c.teacher);
-    const publish=c.comment?'Prenesi osvrt u komentar':'Prikaži studentu';
+    const publish='Prikaži studentu';
+    const notice='Nacrt je privatan. Komentar u radu ima tvoje ime i šalje se tek nakon potvrde.';
+    const preview=c.comment?'aria-describedby="as-comment-info" title="'+h(notice)+'"':'';
     const current=chapters.indexOf(focus?.chapter);
     const body=focus?`<section class="d-stack">
       ${select('as-ch','Dio rada',Object.fromEntries(chapters.map((n,i)=>[i,'Dio '+(i+1)+' · '+mask(c,list.find(x=>x.chapter===n).heading||'Tekst')])),current)}
@@ -336,14 +355,15 @@
       <div class="d-between">${current?button('as-before','Prethodni dio','ArrowLeft','soft'):'<span></span>'}${current+1<chapters.length?button('as-after','Sljedeći dio','ArrowRight','soft'):''}</div></section>`:empty('U radu još nema odlomaka za čitanje.');
     const form=c.teacher&&focus?`<aside class="d-card d-stack"><div class="d-between"><h3>Odlomak ${list.indexOf(focus)+1}</h3>${badge('Bez potpisa','EyeOff')}</div>
       <div class="d-quote">${h(short(mask(c,focus.text),134))}</div>
-      ${field('as-blind-note','Povratna informacija',mask(c,u.drafts[blindKey(c)]),'Što bi čitatelju pomoglo da bolje razumije ovaj dio?','area','maxlength="2000"')}
-      <div class="d-row">${c.comment?small('Nacrt je privatan. Komentar u radu ima tvoje ime i šalje se tek nakon potvrde.'):''}${c.privateReview&&!c.comment?'':button('as-blind-share',publish,'Check','primary')}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div></aside>`:'';
+      ${field('as-blind-note','Povratna informacija',mask(c,u.drafts[blindKey(c)]),'Što bi čitatelju pomoglo da bolje razumije ovaj dio?','area','maxlength="2000" '+preview)}
+      <div class="d-row">${c.privateReview&&!c.comment?'':button('as-blind-share',publish,'Check','primary',preview)}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>
+      ${c.comment?'<p id="as-comment-info" class="d-note '+(visible.length?'':'as-blind-privacy')+'">'+h(notice)+'</p>':''}</aside>`:'';
     const feed=visible.slice().reverse().map(n=>{
       const idx=list.findIndex(x=>x.id===n.block);
       return `<section class="as-entry"><div class="d-between"><strong>${idx===-1?'Uklonjen odlomak':'Odlomak '+(idx+1)}</strong>${badge(!c.privateReview&&n.shared?'Podijeljeno':'Nacrt')}</div>
         ${escLines(mask(c,n.text))}<div class="d-row">
         ${idx===-1?'':button('as-blind-pick','Pronađi','ScanText','quiet',idAttr(idx))}
-        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)):''}</div></section>`;
+        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',c.comment?'Prenesi osvrt u komentar':publish,'Eye','soft',idAttr(n.id)+' '+preview):''}</div></section>`;
     }).join('');
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${badge('Rad '+code,'EyeOff')}${small('Prikaz skriva poznata imena i adrese e-pošte. Sadržaj može odati identitet.')}</div></div>
       <div class="d-split">${body}<div class="d-stack">${form}<section class="d-card d-stack"><h2>Osvrti · ${visible.length}</h2>

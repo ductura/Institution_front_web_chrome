@@ -109504,6 +109504,10 @@
               "type": "string"
             },
             {
+              "const": "private",
+              "type": "string"
+            },
+            {
               "const": "mentors",
               "type": "string"
             }
@@ -109656,6 +109660,48 @@
                           "id",
                           "revision",
                           "lane",
+                          "period",
+                          "skill",
+                          "text"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lane": {
+                            "const": "private",
+                            "type": "string"
+                          },
+                          "period": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "skill": {
+                            "minLength": 1,
+                            "maxLength": 120,
+                            "type": "string"
+                          },
+                          "text": {
+                            "minLength": 1,
+                            "maxLength": 1800,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "revision",
+                          "lane",
                           "nodeId",
                           "quote",
                           "topic",
@@ -109700,6 +109746,43 @@
                             "minLength": 1,
                             "maxLength": 1800,
                             "type": "string"
+                          },
+                          "history": {
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "proposal",
+                                "proposedBy",
+                                "objection"
+                              ],
+                              "properties": {
+                                "proposal": {
+                                  "minLength": 1,
+                                  "maxLength": 1800,
+                                  "type": "string"
+                                },
+                                "proposedBy": {
+                                  "anyOf": [
+                                    {
+                                      "const": "lead",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "const": "second",
+                                      "type": "string"
+                                    }
+                                  ]
+                                },
+                                "objection": {
+                                  "minLength": 1,
+                                  "maxLength": 1800,
+                                  "type": "string"
+                                }
+                              }
+                            }
                           },
                           "second": {
                             "maxLength": 1800,
@@ -109798,6 +109881,10 @@
               "type": "string"
             },
             {
+              "const": "private",
+              "type": "string"
+            },
+            {
               "const": "mentors",
               "type": "string"
             }
@@ -109861,6 +109948,42 @@
           "properties": {
             "lane": {
               "const": "portfolio",
+              "type": "string"
+            },
+            "period": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "skill": {
+              "minLength": 1,
+              "maxLength": 120,
+              "type": "string"
+            },
+            "text": {
+              "minLength": 1,
+              "maxLength": 1800,
+              "type": "string"
+            },
+            "op": {
+              "const": "create",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lane",
+            "period",
+            "skill",
+            "text",
+            "op"
+          ],
+          "properties": {
+            "lane": {
+              "const": "private",
               "type": "string"
             },
             "period": {
@@ -109963,6 +110086,72 @@
             },
             "op": {
               "const": "revoke",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "private",
+              "type": "string"
+            },
+            "op": {
+              "anyOf": [
+                {
+                  "const": "share",
+                  "type": "string"
+                },
+                {
+                  "const": "revoke",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
+            "revision",
+            "lane",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "revision": {
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            },
+            "lane": {
+              "const": "portfolio",
+              "type": "string"
+            },
+            "op": {
+              "const": "withdraw",
               "type": "string"
             }
           }

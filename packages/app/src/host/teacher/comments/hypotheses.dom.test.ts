@@ -57,6 +57,11 @@ function review(data = {}, options = {}) {
 
 it("keeps the teacher's notes with each hypothesis and hands only the explicit question to the verified comment form", () => {
   const page = review();
+  expect(page.input("block")).toBeNull();
+  page.click("review-add");
+  page.click("review-cancel");
+  expect(page.input("block")).toBeNull();
+  page.click("review-add");
   page.click("review-mark");
   expect(page.root.textContent).toContain(blocks[0].text);
   page.fill("block", "p2");
@@ -88,6 +93,7 @@ it("keeps the teacher's notes with each hypothesis and hands only the explicit q
 
 it("keeps an orphan note private when its paragraph vanishes and offers no question on an imported copy", () => {
   const page = review();
+  page.click("review-add");
   page.click("review-mark");
   page.fill("private", "Privatno.");
   page.click("review-save");
@@ -95,7 +101,10 @@ it("keeps an orphan note private when its paragraph vanishes and offers no quest
   expect(reopened.input("private").value).toBe("Privatno.");
   expect(reopened.input("question")).toBeNull();
   expect(reopened.root.querySelector("[data-do=rg-jump]")).toBeNull();
-  expect(review({}, { blocks: [] }).root.querySelector("[data-do=rg-review-mark]")).toBeNull();
+  const empty = review({}, { blocks: [] });
+  empty.click("review-add");
+  expect(empty.root.querySelector("[data-do=rg-review-mark]")).toBeNull();
+  expect(empty.root.textContent).toContain("Nema dostupnih odlomaka");
   expect(review({}, { imported: true }).root.querySelector("[data-do=rg-review-mark]")).toBeNull();
   const sample = review({}, { demo: true, privateReview: false });
   expect(sample.root.textContent).toContain("Polazište istraživanja");

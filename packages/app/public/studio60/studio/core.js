@@ -224,7 +224,14 @@ const navLink=(t,active=false)=>`<button type="button" data-dgo="${t.id}" ${acti
 // Keep each command in its screen action handler, including its access checks.
 function teacherTool(tool,c){
  if(c.imported||!c.teacher)return '';
+ const importer=!c.data.research?.sets?.length&&!c.ui.ev?.importing?['ev-new-table','Plus','Uvezi tablicu']:null;
  const entry={
+  rubric:['as-assessment-info','ClipboardPenLine','Privatnost i samoprocjena'],
+  map:['rg-node','Plus','Dodaj na kartu'],
+  tags:['rg-new-tag','Plus','Označi odlomak'],
+  hypotheses:['rg-review-add','Plus','Označi hipotezu'],
+  values:importer,
+  evidence:importer,
   peer:['as-peer-assignment','Users','Upravljaj recenzijama zadatka'],
   portfolio:['cc-portfolio-open','ArrowUpRight','Otvori podijeljene osvrte'],
   coMentor:['cc-pair-open','Users','Dogovor s drugim nastavnikom'],
@@ -313,6 +320,10 @@ function boot(){
   if(sys==='native')return D30.host.nativeTools();
   if(sys==='release'){mem.delete(storageKey);ui={};return go('home')}
   if(dgo)return go(dgo,el.dataset.dblock?{block:el.dataset.dblock}:el.hasAttribute('data-on-selection')?{block:ctx.selected}:{});
+  if(inReview()&&el.closest('#d-teacher')&&['ev-new-table','rg-node','rg-new-tag','rg-review-add'].includes(el.dataset.do)){
+   teacherMenu(false);
+   head.querySelector('[data-sys=teacher]').focus();
+  }
   screens.get(key)?.action?.(ctx,el.dataset.do,el,e);
  });
  shell.addEventListener('keydown',e=>{

@@ -143,3 +143,20 @@ it("discards private notes and unsent drafts when the confirmed person changes",
   await click("Osvježi");
   expect(panel.querySelector("textarea")?.value).toBe("");
 });
+
+it("restores every returned round on first load, without copying private history into the final comment", async () => {
+  const item: MentorItem = { ...pair, revision: 8, proposal: "Uvrsti godinu.", final: "Uvrsti godinu.", history: [
+    { proposal: "Prvi savjet", proposedBy: "lead", objection: "Navedi razdoblje." },
+    { proposal: "Drugi savjet", proposedBy: "second", objection: "Nedostaje godina." },
+  ] };
+  const { click, panel, onComment } = await view(item);
+  const history = () => panel.querySelector("details summary + div")?.textContent ?? "";
+  expect(history()).toContain("Ti, PrijedlogPrvi savjet");
+  expect(history()).toContain("Drugi mentor, Napomena za doraduNavedi razdoblje.");
+  expect(history()).toContain("Drugi mentor, PrijedlogDrugi savjet");
+  expect(history()).toContain("Ti, Napomena za doraduNedostaje godina.");
+  await click("Osvježi");
+  expect(history().split("Prvi savjet")).toHaveLength(2);
+  await click("Prenesi uputu u komentar");
+  expect(onComment).toHaveBeenCalledExactlyOnceWith(pair.nodeId, pair.quote, item.final);
+});
