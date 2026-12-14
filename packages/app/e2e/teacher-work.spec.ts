@@ -1351,3 +1351,47 @@ test.describe("Touch navigation", () => {
     expect(seen).not.toContain("/api/v1/comments/create");
   });
 });
+
+for (const width of [400, 1440]) {
+  test(`submission rehearsal at ${width} keeps the private draft, discards practice records and sends nothing`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { seen } = await fakeServer(page);
+    const writes: string[] = [];
+    page.on("request", request => {
+      if (request.method() === "PUT" && request.url().endsWith("/studio")) writes.push(request.url());
+    });
+    await page.goto(work);
+    await expect(page.getByText(comments.empty)).toBeVisible();
+    await page.getByRole("button", { name: "Studio", exact: true }).click();
+    const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    const copy = page.frameLocator('iframe[title="Vježba na kopiji predaje"]');
+    const menu = studio.locator("[data-sys=teacher]");
+    const launch = async () => {
+      await menu.click();
+      await studio.getByRole("button", { name: "Vježba na kopiji predaje" }).click();
+      await expect(page.getByText(/Ništa se ne šalje ni trajno sprema/)).toBeVisible();
+    };
+    await studio.getByRole("searchbox").fill("13");
+    await studio.getByRole("searchbox").press("Enter");
+    const note = studio.locator("#as-blind-note");
+    await note.fill("Samo nastavniku");
+    await launch();
+    await page.getByRole("button", { name: "Odustani", exact: true }).click();
+    await expect(menu).toBeFocused();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await launch();
+      await page.getByRole("button", { name: "Pokreni vježbu" }).click();
+      await expect(copy.locator("#as-blind-note")).toHaveValue("");
+      await expect(copy.locator(".d-content")).toContainText(text);
+      await expect(copy.locator(".d-content")).not.toContainText("Samo vježba");
+      await copy.locator("#as-blind-note").fill("Samo vježba");
+      await copy.locator("[data-do=as-blind-draft]").click();
+      await expect(copy.locator(".d-content")).toContainText("Samo vježba");
+      await copy.locator(".d-x").click();
+      await expect(menu).toBeFocused();
+      await expect(note).toHaveValue("Samo nastavniku");
+    }
+    expect(writes).toEqual([]);
+    expect(seen).not.toContain("/api/v1/comments/create");
+  });
+}

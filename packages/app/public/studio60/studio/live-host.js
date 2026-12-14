@@ -6,6 +6,41 @@
   const origin = new URL(document.baseURI).origin;
   if (origin === 'null') return;
 
+  // The rehearsal is a fresh, opaque iframe. It never opens the review
+  // channel, receives private notes or installs server callbacks.
+  if (new URL(location.href).searchParams.has('rehearsal')) {
+    const copy = new MessageChannel();
+    const port = copy.port1;
+    port.onmessage = ({ data: { work, anchor, tool, theme, paper } }) => {
+      port.onmessage = null;
+      let teacher = true;
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.paper = paper;
+      document.title = 'Vježba na kopiji predaje';
+      D30.host = Object.freeze({
+        rehearsal: true, teacher: () => teacher, toggleRole: () => { teacher = !teacher; },
+        scope: () => work.key, prepare: () => ({ ...anchor }),
+        read: () => ({ ...work, teacher, frozen: true, canEdit: false, demo: false }),
+        editor: () => document.getElementById('paper'), contextBlock: () => null,
+        jump: () => {}, goToWord: () => false, replace: () => false, reorder: () => false,
+        canWrite: () => false, typing: () => false, resume: () => false,
+      });
+      D30.boot();
+      D30.installWriting?.();
+      D30.onExit = () => parent.postMessage({ type: 'rehearsal-close' }, origin);
+      D30.open(tool);
+    };
+    parent.postMessage({ type: 'rehearsal-ready' }, origin, [copy.port2]);
+    return;
+  }
+
+  function rehearse(tool, selected) {
+    if (!visible || !model.blocks.length) return;
+    const { theme, paper } = document.documentElement.dataset;
+    const start = selected && selected !== anchor.id ? { id: selected, offset: 0, quote: '' } : anchor;
+    post('studio-rehearse', { work: model, anchor: start, tool, theme, paper });
+  }
+
   const channel = new MessageChannel();
   const post = (type, extra = {}) => channel.port1.postMessage({ type, ...extra });
   const readonly = () => false;
@@ -181,7 +216,7 @@
     defence: () => defence,
     previewDefence: (number, count, op, question, review) =>
       post('studio-defence-preview', { number, count, op, question, review }),
-    status, comment, retry: () => post('studio-retry'),
+    rehearse, status, comment, retry: () => post('studio-retry'),
     save: (state, message, current) => {
       // Preserve the local copy, including temporary media, across retries and conflicts.
       hydrated = true;
@@ -253,6 +288,10 @@
       return;
     }
     if (input?.type === 'studio-resume') {
+      if (input.from === 'rehearsal') {
+        document.querySelector('[data-sys=teacher]')?.focus();
+        return;
+      }
       if (input.from === 'portfolio') requestPortfolioSummary();
       if (['portfolio','preview','example'].includes(input.from)) {
         const previous = source;

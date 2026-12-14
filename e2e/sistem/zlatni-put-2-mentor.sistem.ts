@@ -284,7 +284,14 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       await expect(linked).toContainText(quote.slice(0, 50));
       await expect(linked).not.toContainText(UNCONFIRMED_V2);
       await expect(studio.locator('.wt-stage')).toContainText('Privatni zapis');
-      await expect(studio.locator('[data-do=prepare-entry]')).toBeVisible();
+      const draftMenu = studio.locator('.wt-stage .wt-actions > summary');
+      const prepare = studio.locator('.wt-stage [data-do=prepare-entry]');
+      await expect(prepare).toBeHidden();
+      await draftMenu.click();
+      await expect(prepare).toBeVisible();
+      await draftMenu.press('Escape');
+      await expect(prepare).toBeHidden();
+      await expect(draftMenu).toBeFocused();
       await studio.locator('.wt-stage [data-do=cancel]').click();
       await studio.locator('button.d-logo').click();
       await search.fill('13');

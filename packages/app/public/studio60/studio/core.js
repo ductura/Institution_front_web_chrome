@@ -90,6 +90,17 @@ const snapshots=new Map();
 // The review frame never writes text or teacher notes to browser storage.
 const inReview=()=>!!window.D30?.host?.nativeTools;
 function download(file,name){
+ if(D30.host?.rehearsal){
+  // Let the transfer exercise reopen its packet without writing a file.
+  const input=document.querySelector('#d-packet');
+  if(name==='Ductura_nastavak.json'&&input){
+   const files=new DataTransfer();
+   files.items.add(new File([file],name,{type:file.type}));
+   input.files=files.files;
+   input.dispatchEvent(new Event('change'));
+  }
+  return toast('Vježba na kopiji · datoteka se ne sprema.');
+ }
  const reader=new FileReader();
  reader.onload=()=>{
   const box=document.createElement('div');
@@ -103,7 +114,7 @@ function download(file,name){
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function dataFor(k){
  if(!mem.has(k)){
-  let x={};if(!inReview())try{x=JSON.parse(localStorage.getItem(k))||{}}catch{}
+  let x={};if(!inReview()&&!D30.host?.rehearsal)try{x=JSON.parse(localStorage.getItem(k))||{}}catch{}
   mem.set(k,x);snapshots.set(k,JSON.stringify(x))
  }
  return mem.get(k)
@@ -114,6 +125,7 @@ function noteDecision(data,teacher,title,detail,block=''){
  if(data.events.length>120)data.events.splice(0,data.events.length-120);
 }
 function saveAt(k,msg){
+ if(D30.host?.rehearsal){if(msg)toast('Samo u ovoj vježbi');return true}
  if(inReview()){
   if(k!=='ductura.studio30.v1.'+D30.host.scope()){if(msg)toast('Kopija u ovoj sesiji');return true}
   const doc=mem.get(k);
@@ -159,6 +171,7 @@ function receivePair(e){
 }
 function openPair(tool){
  if(ctx.imported||tool!=='live')return;
+ if(D30.host?.rehearsal)return toggleRole();
  if(inReview())return toast('Za probu u dvije kartice otvori ogledni rad.');
  if(!saveAt(storageKey))return;
  const address=new URL(document.baseURI);address.search='';address.hash='';
@@ -335,6 +348,7 @@ function render(y=0,fresh=false){
     ?'<button type="button" data-do="wr-replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija odlomka</button>'
     :'<button type="button" data-sys="replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija</button>'}
    <button type="button" data-sys="comment">${icon('MessageCircle',17)} Komentar studentu</button>
+   ${!ctx.imported&&ctx.blocks.length&&D30.host.rehearse?'<button type="button" data-sys="rehearse" aria-haspopup="dialog">'+icon('BookOpen',17)+' Vježba na kopiji predaje</button>':''}
    <button type="button" data-sys="example">${icon('GitCompareArrows',17)} Ogledni rad s obje uloge</button>
    <button type="button" data-sys="native">${icon('GraduationCap',17)} Alati aplikacije</button>
  </div>`:` <button type="button" class="d-role" data-sys="role" title="Promijeni ulogu" aria-label="Prikaz ${ctx.teacher?'nastavnika':'studenta'}. Promijeni ulogu">${icon(ctx.teacher?'GraduationCap':'UserRound',17)}<span>${ctx.teacher?'Nastavnik':'Student'}</span>${icon('GitCompareArrows',15)}</button>`}
@@ -405,6 +419,10 @@ function boot(){
   if(sys==='teacher')return teacherMenu(el.getAttribute('aria-expanded')!=='true');
   if(sys==='role')return toggleRole();
   if(sys==='preview'&&inReview())return D30.host.example(key,el);
+  if(sys==='rehearse'&&inReview()&&!ctx.imported){
+   teacherMenu(false);
+   return D30.host.rehearse(key,ctx.selected);
+  }
   if(sys==='example')return D30.host.example(find(key)?.id,el);
   if(sys==='retry')return D30.host.retry();
   if(sys==='replay'&&inReview()&&!ctx.imported)return D30.host.replay(ctx.selected);

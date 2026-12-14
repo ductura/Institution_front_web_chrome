@@ -11,6 +11,23 @@
 
 Ogledni rad ima odvojeno lokalno spremanje. Nacrt u kolegiju koristi vlastiti dokument, izvore, pravila i zapise pisanja. Student može pregledati podrijetlo teksta prije predaje. Ako učitavanje popisa verzija ne uspije, u povijesti rada ostaje poveznica za reprodukciju.
 
+## Vježba na kopiji otvorene predaje
+
+U Studiju otvori **Nastavnik → Vježba na kopiji predaje → Pokreni vježbu**. Vježba se otvara u istom alatu s tekstom rada i odabranim odlomkom. Dostupna je kad rad ima tekst. Na uvezenoj kopiji vrati se u pregled izvornog rada. Zatvori vježbu križićem za povratak u otvoreni pregled. Privatni nacrt ostaje u pregledu.
+
+Ovo je privremena simulacija obiju uloga. Javni zapis, odgovor studenta i ostale potvrde vrijede samo unutar vježbe. Okvir dobiva snimku teksta s poglavljima, izvorima i podacima o inačicama. Privatne bilješke, komentari i razgovori ostaju izvan vježbe. Nema veze za spremanje ili slanje. Izvoz ne stvara datoteku na uređaju, a prijenos teksta učitava pripremljeni paket unutar iste vježbe. Ponovnim otvaranjem počinješ ispočetka.
+
+### Provjera kopije s istim sadržajem
+
+```sh
+for width in 400 1440; do
+  COMPARE_SIGNED=rehearsal VIEW_WIDTH="$width" REPORT_DIR="viz-out/rehearsal-$width" \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+Test otvara vježbu iz nastavničkog pregleda s izmišljenom predajom V3 i simuliranim odgovorima poslužitelja. Izvorni prikaz iz ZIP-a dobiva isti tekst, poglavlja, izvore, povijest i početni odabir. Vrijeme i oznake su ponovljivi. Nakon prolaznih poruka uspoređuju se cijele snimke PNG, tekst i vrijednosti polja. Na 400 × 900 i 1440 × 900 px u Chromiumu podudaraju se svih 205 parova ulaza i koraka po širini (60 ulaza i 145 koraka). Test provjerava i da se revizija privatnih bilježaka nije promijenila. Provjera spremanja i stvarne razmjene zasebna je od vizualne provjere vježbe.
+
 ## Vježba na oglednom radu
 
 U bočnom izborniku nastavničkog pregleda odaberi **Vježba na oglednom radu**. Na mobitelu najprije otvori **Sadržaj i alati**. Nova kartica prikazuje svih 60 radnji izvornog Studija na oglednom radu. Gumbom **Nastavnik** možeš prijeći u ulogu studenta.

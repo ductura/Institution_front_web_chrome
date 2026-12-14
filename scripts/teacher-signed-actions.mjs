@@ -11,14 +11,15 @@ const { chromium, expect } = createRequire(resolve("packages/app/package.json"))
 const reference = resolve(process.argv[2]);
 const origin = new URL(process.argv[3]).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(origin).hostname));
-const comparePractice = process.env.COMPARE_SIGNED === "practice";
+const rehearsal = process.env.COMPARE_SIGNED === "rehearsal";
+const comparePractice = rehearsal || process.env.COMPARE_SIGNED === "practice";
 const comparePreviews = process.env.COMPARE_SIGNED === "previews";
 const compareSteps = process.env.COMPARE_SIGNED === "steps";
-const diagnostic = compareSteps || process.env.COMPARE_SIGNED === "same-input";
+const diagnostic = rehearsal || compareSteps || process.env.COMPARE_SIGNED === "same-input";
 const compareTables = process.env.COMPARE_SIGNED === "tables";
 const compare = compareTables || comparePreviews || diagnostic || process.env.COMPARE_SIGNED === "1";
 const prefix = "/aplikacija/studio60/";
-const out = resolve(process.env.REPORT_DIR || (comparePractice ? "viz-out/teacher-practice" : comparePreviews ? "viz-out/teacher-previews" : compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
+const out = resolve(process.env.REPORT_DIR || (rehearsal ? "viz-out/teacher-rehearsal" : comparePractice ? "viz-out/teacher-practice" : comparePreviews ? "viz-out/teacher-previews" : compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
 mkdirSync(out, { recursive: true });
 const sha = bytes => createHash("sha256").update(bytes).digest("hex");
 const vectors = JSON.parse(readFileSync("src/client/migration-contract-vectors.generated.json","utf8"));
@@ -32,11 +33,13 @@ async function open(browser, sample, root = reference) {
   const page = await browser.newPage(opts);
   page.setDefaultTimeout(7500);
   page.on("pageerror", e => errors.push(e.message));
+  if(rehearsal)await page.clock.install();
   await page.clock.setFixedTime(new Date("2026-12-13T10:15:00Z"));
   // The two sample pages generate independent blind-review codes. Use
   // repeatable, unique fixture IDs in the local sample pages only.
   if (comparePractice || comparePreviews) await page.context().addInitScript(studioPath => {
-    if (location.pathname !== studioPath || window !== window.top) return;
+    const copy=location.pathname===studioPath.replace("index.html","review.html")&&location.search==="?rehearsal";
+    if (!copy && (location.pathname !== studioPath || window !== window.top)) return;
     let counter = 0;
     let seed = 127;
     Math.random = () => (seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -209,7 +212,7 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
       step==="preview-blind"?"Pogledaj kao student":"Isprobaj kao student";
     const launch=panel.getByRole("button",{name:label,exact:true});
     await launch.click();
-    if(frame===page){
+    if(frame===page||rehearsal){
       await expect(frame.locator(".d-role")).toHaveText("Student");
       await frame.locator("[data-sys=role]").click();
       await expect(frame.locator(".d-role")).toHaveText("Nastavnik");
@@ -256,6 +259,11 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
     return;
   }
   if(step==="release") return frame.locator("[data-sys=release]").click();
+  if(rehearsal && frame!==page && (step==="exportFile"||step==="packet")){
+    await panel.locator(step==="packet"?"[data-do=packet]":"[data-do=export]").click();
+    if(step==="packet")await expect(panel.locator("[data-do=preview]")).toBeVisible();
+    return;
+  }
   if(step==="exportFile") {
     const [download] = await Promise.all([page.waitForEvent("download"),panel.locator("[data-do=export]").click()]);
     const body=readFileSync(await download.path(),"utf8");
@@ -280,7 +288,7 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
     await panel.locator("#d-packet").setInputFiles({name:download.suggestedFilename(),mimeType:"application/json",buffer});
     return;
   }
-  if(step==="ev-new-table" || step==="rg-review-add" || (step==="cm-add" && frame!==page)){
+  if(step==="ev-new-table" || step==="rg-review-add" || (step==="cm-add" && frame!==page && !rehearsal)){
     await frame.locator("[data-sys=teacher]").click();
     await frame.locator('#d-teacher [data-do="'+step+'"]').click();
     return;
@@ -389,7 +397,7 @@ async function verifyPrivateAction(panel,n,step,before,state){
 }
 
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,
-  args:["--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--disable-partial-raster","--disable-partial-swap","--disable-skia-runtime-opts","--font-render-hinting=none","--force-color-profile=srgb"]});
+  args:[...(rehearsal?["--disable-threaded-animation","--disable-extensions","--num-raster-threads=1","--disable-background-timer-throttling","--js-flags=--max-old-space-size=180"]:[]),"--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--disable-partial-raster","--disable-partial-swap","--disable-skia-runtime-opts","--font-render-hinting=none","--force-color-profile=srgb"]});
 try {
   const zip = await open(browser,true), app = await open(browser,false);
   await zip.goto(origin+prefix+"index.html");
@@ -423,23 +431,37 @@ try {
   if (comparePractice) {
     // Exercise the real entry point. The reference keeps its original data and code.
     await live.locator("[data-sys=teacher]").click();
-    await live.getByRole("button",{name:"Ogledni rad s obje uloge"}).click();
-    const launch=app.getByRole("link",{name:/Otvori svih 60 radnji/});
-    await expect(launch).toHaveAttribute("href",prefix+"index.html?studio=home");
-    const [practice]=await Promise.all([app.context().waitForEvent("page"),launch.click()]);
-    practice.on("pageerror",e=>errors.push(e.message));
-    await expect(practice.locator(".d-role")).toHaveText("Nastavnik");
-    assert.deepEqual(await practice.evaluate(()=>[window.opener===null,document.referrer,D30.host.read().demo]),[true,"",true]);
+    let practice;
+    const before=state().revision;
+    if(rehearsal){
+      await live.locator("[data-sys=rehearse]").click();
+      await app.getByRole("button",{name:"Pokreni vježbu"}).click();
+      practice=app.frameLocator('iframe[title="Vježba na kopiji predaje"]');
+      await expect(practice.locator(".d-role")).toHaveText("Nastavnik");
+      const copy=await practice.locator("body").evaluate(()=>D30.host.read());
+      assert.deepEqual(copy,await live.locator("body").evaluate(()=>D30.host.read()));
+    }else{
+      await live.getByRole("button",{name:"Ogledni rad s obje uloge"}).click();
+      const launch=app.getByRole("link",{name:/Otvori svih 60 radnji/});
+      await expect(launch).toHaveAttribute("href",prefix+"index.html?studio=home");
+      [practice]=await Promise.all([app.context().waitForEvent("page"),launch.click()]);
+      practice.on("pageerror",e=>errors.push(e.message));
+      await expect(practice.locator(".d-role")).toHaveText("Nastavnik");
+      assert.deepEqual(await practice.evaluate(()=>[window.opener===null,document.referrer,D30.host.read().demo]),[true,"",true]);
+    }
+    const owner=frame=>rehearsal&&frame===practice?app:frame;
     const pages=[zip,practice];
     // The sample uses the original field names on the reference side.
     const aliases={"d-send-start":"d-send-from","mn-mm-first":"mn-mm-from","mn-mr-first":"mn-mr-from"};
     const compareScreen=async (action,j)=>{
       const label=action.n+"-"+j;
+      // Run the same timers in both documents, including transient notices.
+      if(rehearsal)await Promise.all(pages.map(frame=>owner(frame).clock.fastForward(4000)));
       const [a,b]=await Promise.all(pages.map(async (page,i)=>{
-        await page.mouse.move(0,0);
+        await owner(page).mouse.move(0,0);
         await page.locator(".d-toast").waitFor({state:"hidden",timeout:7000});
         const data=await page.locator(".d-content").evaluate(el=>[el.innerText,...[...el.querySelectorAll("input,textarea,select")].map(x=>[x.value,x.checked])]);
-        return {data,hash:await capture(page,page,label+(i?"-practice":"-zip"))};
+        return {data,hash:await capture(owner(page),page,label+(i?"-practice":"-zip"))};
       }));
       const record={...action,j,reference:a.hash,practice:b.hash,pixels:a.hash===b.hash,state:JSON.stringify(a.data)===JSON.stringify(b.data)};
       if(!record.pixels||!record.state)console.log("Difference",label,record.pixels,record.state);
@@ -455,7 +477,7 @@ try {
         9:"src-add",14:"cc-hint-add",20:"cc-ready-add",21:"cc-ask",25:"cc-pair-add",
         37:"mn-parts",41:"mn-advice-new",42:"mn-new-proposal",45:"lit-cite-add",
       }[n];
-      if(setup)await Promise.all(pages.map(page=>act(page,page,setup,actions)));
+      if(setup&&!rehearsal)await Promise.all(pages.map(page=>act(page,page,setup,actions)));
       for(const [index,step] of scenarios[n].entries()){
         // These commands exist only on a real review. Keep their signed checks separate.
         if(n===3||n===24||n===30||["assessment-info","blind-notice","ev-attach"].includes(step))continue;
@@ -464,13 +486,19 @@ try {
           for(const page of pages)await expect(page.locator(".d-role")).toHaveText(index?"Nastavnik":"Student");
         }
         const original=typeof step==="object"?Object.fromEntries(Object.entries(step).map(([k,v])=>[aliases[k]||k,v])):step;
-        await Promise.all([act(zip,zip,original,actions),act(practice,practice,step,actions)]);
+        await Promise.all([act(zip,zip,original,actions),act(owner(practice),practice,step,actions)]);
         await compareScreen(action,index+1);
       }
       console.log(n,action.id,results.length);
     }
-    await practice.close();
-    await app.getByRole("button",{name:"Natrag u Studio"}).click();
+    if(rehearsal){
+      await practice.locator(".d-x").click();
+      await expect(app.locator('iframe[title="Vježba na kopiji predaje"]')).toHaveCount(0);
+      assert.equal(state().revision,before);
+    }else{
+      await practice.close();
+      await app.getByRole("button",{name:"Natrag u Studio"}).click();
+    }
     await expect(live.getByRole("searchbox")).toBeVisible();
     assert.deepEqual(errors,[]);
     assert.equal(results.filter(x=>x.j===0).length,60);

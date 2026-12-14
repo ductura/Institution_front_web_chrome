@@ -202,7 +202,7 @@
           <div class="src-controls">
             ${button('src-draw',u.drawing?'Odustani':'Označi','Highlighter',u.drawing?'primary':'soft','aria-pressed="'+!!u.drawing+'"'+(missing?' disabled':''))}
             ${pageLink?`<a class="src-original" href="${h(pageLink)}" target="_blank" rel="noopener" title="Otvori izvornik" aria-label="Otvori izvornik">${icon('ExternalLink',17)}</a>`:
-              ctx.privateReview&&!ctx.imported?`<button type="button" class="src-original" data-do="src-preview" title="Otvori izvornik" aria-label="Otvori izvornik" ${missing?'disabled':''}>${icon('ExternalLink',17)}</button>`:
+              (ctx.privateReview||D30.host.rehearsal)&&!ctx.imported?`<button type="button" class="src-original" data-do="src-preview" title="Otvori izvornik" aria-label="Otvori izvornik" ${missing?'disabled':''}>${icon('ExternalLink',17)}</button>`:
               navig('src-original','Download','Preuzmi izvornik')}
             ${sample?'':navig('src-confirm','Trash2','Ukloni lokalni PDF')}
           </div>
@@ -216,7 +216,7 @@
         </div>
         ${missing&&!file.digest?`<label class="d-note"><input type="checkbox" id="src-same-file"> Potvrđujem da biram isti PDF. Za ovaj stariji prilog mogu se provjeriti samo naziv i broj stranica.</label>`:''}
         ${missing?`<label class="src-upload">${icon('FileUp',16)} Ponovno poveži PDF<input id="src-restore" type="file" ${file.digest?'':'disabled'} accept=".pdf,application/pdf" aria-label="Ponovno poveži PDF"></label>`:''}
-        <div class="src-status d-note">${missing?'Za spremljene oznake odaberi isti PDF s uređaja.':u.drawing?'Povuci okvir oko podatka ili dodirni redak.':sample?'Ogledni prilog sa simuliranim podacima.':file.temporary&&!ctx.privateReview?'PDF je dostupan do ponovnog učitavanja.':'Datoteka ostaje u ovom pregledniku.'}</div>`:
+        <div class="src-status d-note">${missing?'Za spremljene oznake odaberi isti PDF s uređaja.':u.drawing?'Povuci okvir oko podatka ili dodirni redak.':sample?'Ogledni prilog sa simuliranim podacima.':file.temporary&&!ctx.privateReview&&!D30.host.rehearsal?'PDF je dostupan do ponovnog učitavanja.':'Datoteka ostaje u ovom pregledniku.'}</div>`:
         '<div class="d-empty">Odaberi lokalni PDF za povezivanje s odlomkom. Datoteka ostaje u pregledniku.</div>'}
       </section>
       <aside class="d-stack src-links">

@@ -79,6 +79,8 @@ export default function StudioWorkspace(props: Props) {
     // "saved" is emitted only after the synchronizer drains all pending writes.
     channel.current?.postMessage({ type: "studio-status", status, ticket: saveTicket.current });
   }));
+  const copy = useRef<HTMLIFrameElement>(null);
+  const [rehearsal, setRehearsal] = useState<{ input: unknown; running: boolean } | null>(null);
   const [example, setExample] = useState<string | false>(false);
   const [recording, setRecording] = useState<{ port: MessagePort; ticket: number } | null>(null);
   const [exchange, setExchange] = useState<Exchange | null>(null);
@@ -122,10 +124,11 @@ export default function StudioWorkspace(props: Props) {
   function resume() {
     setExchange(null);
     setExample(false);
+    setRehearsal(null);
     setPeer(false);
     requestAnimationFrame(() => {
       frame.current?.focus();
-      channel.current?.postMessage({ type: "studio-resume", from: exchange?.lane ?? (peer ? "peer" : example && example !== "home" ? "preview" : "example") });
+      channel.current?.postMessage({ type: "studio-resume", from: rehearsal ? "rehearsal" : exchange?.lane ?? (peer ? "peer" : example && example !== "home" ? "preview" : "example") });
     });
   }
 
@@ -148,6 +151,7 @@ export default function StudioWorkspace(props: Props) {
       sent.current = false;
       setWaitingForText(false);
       setExample(false);
+      setRehearsal(null);
       setPeer(false);
       setRecording(null);
       setExchange(null);
@@ -178,6 +182,9 @@ export default function StudioWorkspace(props: Props) {
       if (message?.type === "studio-wheel-end") modal.removeAttribute("data-wheel");
       if (exchange) return;
       if (!peer && !example && !recording && !defence.dialog) {
+        if (message?.type === "studio-rehearse" && !rehearsal && current()) {
+          return setRehearsal({ input: message, running: false });
+        }
         if (message?.type === "studio-replay" && current()) {
           const nodeId = typeof message.nodeId === "string" && message.nodeId.length <= 160 ? message.nodeId : "";
           return setExchange({ lane: "replay", nodeId });
@@ -259,6 +266,20 @@ export default function StudioWorkspace(props: Props) {
     };
     // Transfer no text to a WindowProxy. Only the original document holds the paired port.
     const receive = (event: MessageEvent) => {
+      // Only the private review can request a rehearsal. Its sibling has
+      // no access to the Studio command handler, even after changing roles.
+      if (rehearsal?.running && copy.current && event.source === copy.current.contentWindow &&
+          event.origin === "null" && event.data?.type === "rehearsal-ready" && event.ports[0]) {
+        if (current()) {
+          event.ports[0].postMessage(rehearsal.input);
+          copy.current.focus();
+        }
+        event.ports[0].close();
+        return;
+      }
+      if (copy.current && event.source === copy.current.contentWindow && event.data?.type === "rehearsal-close") {
+        return resume();
+      }
       if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== "null" ||
           event.data?.type !== "studio-ready" || !event.ports[0]) return;
       channel.current?.close();
@@ -274,13 +295,13 @@ export default function StudioWorkspace(props: Props) {
     init();
     const timer = setTimeout(() => { if (!channel.current) setFailed(true); }, 10000);
     return () => { if (channel.current) channel.current.onmessage = null; window.removeEventListener("message", receive); clearTimeout(timer); };
-  }, [props, exchange, current, recording, defence, peer, example, visible, mounted, manuscript, onClose, onTools, sync]);
+  }, [props, rehearsal, exchange, current, recording, defence, peer, example, visible, mounted, manuscript, onClose, onTools, sync]);
 
   return <>
     {sentence && !visible && <SentenceFocus sentence={sentence} clear={setSentence} />}
     <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={(event) => {
       if (event.target !== event.currentTarget) return;
-      if (!example && !peer && !exchange) return onClose();
+      if (!rehearsal && !example && !peer && !exchange) return onClose();
       event.preventDefault();
       resume();
     }}>
@@ -303,6 +324,16 @@ export default function StudioWorkspace(props: Props) {
       current={current} verify={verify} onClose={resume}
       onComment={(id, quote, text) => !props.selection && props.onComment(id, quote, text)} />}
     {peer && <PeerReview key={props.assignmentId} assignmentId={props.assignmentId} studio={{ title: props.title, back: resume }} />}
+    {visible && rehearsal && (rehearsal.running
+      ? <iframe ref={copy} title="Vježba na kopiji predaje" referrerPolicy="no-referrer"
+          sandbox="allow-scripts" src={BASE_PATH + "/studio60/review.html?rehearsal"} />
+      : <section className={styles.sample} data-practice aria-label="Vježba na kopiji predaje">
+          <h2>Vježba na kopiji predaje</h2>
+          <p>Vježba koristi tekst ove predaje bez privatnih bilježaka. Javni zapisi i odgovori studenta samo su dio vježbe.</p>
+          <p>Ništa se ne šalje ni trajno sprema. Zatvaranjem vježbe gubiš izmjene i vraćaš se u pregled predaje.</p>
+          <div><button autoFocus onClick={() => setRehearsal({ ...rehearsal, running: true })}>Pokreni vježbu</button>
+            <button onClick={resume}>Odustani</button></div>
+        </section>)}
     {example && <section className={styles.sample} data-practice aria-label="Vježba na oglednom radu">
       <h2>Vježba na oglednom radu</h2>
       <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorenog rada i privatne bilješke ostaju ovdje.</p>
@@ -320,7 +351,7 @@ export default function StudioWorkspace(props: Props) {
     </section>}
     {failed && <div role="alert">Studio se nije učitao. <button onClick={onTools}>Alati aplikacije</button>
       <button onClick={onClose}>Na rad</button></div>}
-    {mounted && <iframe hidden={!!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
+    {mounted && <iframe hidden={!!rehearsal || !!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
       src={BASE_PATH + "/studio60/review.html"} />}
     </dialog>
