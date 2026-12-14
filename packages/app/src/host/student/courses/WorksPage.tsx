@@ -4,6 +4,7 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
+import { useReturnState, useReturnScroll } from "../../shared/return-state";
 import { FocusList } from "../../shared/Grouped";
 import { Button, CalmGroup, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
 
@@ -137,7 +138,10 @@ type Item = ReturnType<typeof worksOf>[number];
 function WorkGroups({ current, late, kindOf, card }: {
   current: readonly Item[]; late: readonly Item[]; kindOf: (item: Item) => RowKind; card: (item: Item, foot?: ReactNode) => ReactNode;
 }) {
-  const [mode, setMode] = useState("state");
+  useReturnScroll();
+  const [mode, setMode] = useReturnState("works:mode", "state");
+  const [lateOpen, setLateOpen] = useReturnState("works:late", true);
+  const [closed, setClosed] = useReturnState<Set<string>>("works:closed", () => new Set());
   const numbers = useMyNumbers("/student/moji-radovi");
   const stages = useCourseStages({ here: "/student/moji-radovi" });
   const figuresOf = new Map(numbers.view?.kind === "ready" ? numbers.view.items.map((n) => [n.work.assignmentId, n] as const) : []);
@@ -163,7 +167,14 @@ function WorkGroups({ current, late, kindOf, card }: {
       {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>
         : mode === "course" ? Array.from(new Set(visible.map(item => item.courseName))).map(name => {
           const list = visible.filter(item => item.courseName === name);
-          return <CalmGroup key={name} heading={name} headingLevel={2} count={list.length}>
+          return <CalmGroup key={name} heading={name} headingLevel={2} count={list.length}
+            open={!closed.has(name)} onOpenChange={open => setClosed(previous => {
+              if (previous.has(name) === !open) return previous;
+              const next = new Set(previous);
+              if (open) next.delete(name);
+              else next.add(name);
+              return next;
+            })}>
             <TaskCardList label={name}>{list.map(withFoot)}</TaskCardList>
           </CalmGroup>;
         }) : GROUPS.map((g) => {
@@ -177,7 +188,7 @@ function WorkGroups({ current, late, kindOf, card }: {
       })}
       </FocusList>
       {late.length === 0 ? null : (
-        <Details open className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
+        <Details open={lateOpen} onToggle={event => setLateOpen(event.currentTarget.open)} className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
           <TaskCardList label={t.filterStates.prosao}>{late.map(withFoot)}</TaskCardList>
         </Details>
       )}

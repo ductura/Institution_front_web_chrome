@@ -1,5 +1,7 @@
 "use client";
 
+import { useTableVisit } from "../../shared/useTableVisit";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { useAppearance } from "../../settings/display/Appearance";
 import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
@@ -40,7 +42,8 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
     setSending({ unitId, name, state: out.kind });
     if (out.kind === "sent") setAttempt((n) => n + 1);
   };
-  const [filter, setFilter] = useState<CoverageFilter>("");
+  const [filter, setFilter] = useReturnState<CoverageFilter>("coverage.filter", "");
+  const tableVisit = useTableVisit("coverage");
   const [open, setOpen] = useState<string | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLDivElement>(null);
@@ -50,9 +53,10 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
       detail.current?.scrollIntoView?.({ block: "start" });
     }
   }, [open]);
-  const [query, setQuery] = useState("");
+  useReturnScroll();
+  const [query, setQuery] = useReturnState("coverage.query", "");
   const pageSize = useAppearance().look === "Focus" ? 1 : 20;
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useReturnState("coverage.page", 0);
   const term = normalize(query.trim());
   const matches = filterRows(rows, filter).filter((row) => normalize(row.name + " " + row.university).includes(term));
   const pages = Math.ceil(matches.length / pageSize);
@@ -99,7 +103,8 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
             <Button tone="secondary" disabled={index + 1 === pages} onClick={() => go(index + 1)}>{t.next}</Button>
           </nav>
         )}
-        <DataTable caption={t.tableCaption} columns={columns} summaryColumn="status" rows={matches} range={{ start: index * pageSize, end: (index + 1) * pageSize }} rowKey={(r) => r.unitId} empty={t.empty} />
+        <DataTable {...tableVisit} columnPicker={{ scope: "coverage", optional: ["university", "studies"] }}
+          caption={t.tableCaption} columns={columns} summaryColumn="status" rows={matches} range={{ start: index * pageSize, end: (index + 1) * pageSize }} rowKey={(r) => r.unitId} empty={t.empty} />
         {matches.some((r) => r.status === "none") && <p role="note">{t.requestHint}</p>}
         {sending !== null && (
           <p role="status">

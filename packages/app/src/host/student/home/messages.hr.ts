@@ -34,6 +34,10 @@ export const homeText = {
     filterLate: "Rok prošao",
     filterSubmitted: "Predano",
     empty: "Nema zadataka za ovaj prikaz.",
+    noMatches: "Nema zadataka koji odgovaraju pretrazi i odabranom prikazu.",
+    noWeek: "U idućih sedam dana nema rokova.",
+    noLate: "Nema zadataka s prošlim rokom.",
+    noSubmitted: "Još nema predanih zadataka.",
     showAll: "Prikaži sve",
     listLabel: "Popis zadataka",
     // Daniel 4. 12. (1): one sentence above the cards on what the week holds.
@@ -62,6 +66,7 @@ export const homeText = {
     introSkip: "Preskoči",
     introDone: "Završi",
   },
+  openCourse: coursesText.openCourse,
   coursesWithoutTask: "Kolegiji bez zadatka",
   due: "Rok: {due}",
   submitted: "Predano",

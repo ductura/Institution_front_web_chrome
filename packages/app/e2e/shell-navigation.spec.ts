@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { SCREENS } from "./a11y/screens";
+import { otvori } from "./viz/otvori";
+
+for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustanova/korisnici", "/operater/mjerila-pilota"]) {
+  test("shell search opens and closes at phone width on " + path, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
+    await page.keyboard.press("Control+k");
+    const dialog = page.getByRole("dialog", { name: "Pretraga" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("input")).toBeFocused();
+    await expect(dialog.getByRole("option").first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  });
+}
+
+test("Back restores the teacher's filtered list and expanded course", async ({ page }) => {
+  await otvori(page, SCREENS.find(screen => screen.path === "/nastavnik/moji-kolegiji")!, "puno");
+  const search = page.getByRole("searchbox", { name: "Pretraži popis" });
+  const first = page.locator("section[data-appearance-card] > button[aria-expanded]").first();
+  await search.fill("Kolegij A");
+  await expect(first).toHaveAttribute("aria-expanded", "true");
+  const link = page.locator("section[data-appearance-card] a[href]:visible").first();
+  const href = await link.getAttribute("href");
+  await link.click();
+  await expect(page).toHaveURL(url => url.pathname === href?.split("?")[0]);
+  await page.goBack();
+  await expect(search).toHaveValue("Kolegij A");
+  await expect(first).toHaveAttribute("aria-expanded", "true");
+});
+
+test("month preview is temporary, selection survives a change of view", async ({ page }) => {
+  await otvori(page, { name: "Moj tjedan", path: "/student/moj-tjedan", role: "student" }, "puno");
+  const calendar = page.getByRole("button", { name: "Kalendar", exact: true });
+  await calendar.click();
+  const day = page.locator('button[aria-controls="month-agenda"]').nth(14);
+  const agenda = page.locator("#month-agenda");
+  const previous = await agenda.innerText();
+  await day.hover();
+  await expect(agenda).not.toHaveText(previous);
+  await expect(day).toHaveAttribute("aria-pressed", "false");
+  await day.click();
+  await page.getByRole("button", { name: "Tjedan", exact: true }).click();
+  await calendar.click();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
+});
+
+test("column preferences survive refresh on the institution list", async ({ page }) => {
+  await otvori(page, { name: "Pokrivenost", path: "/ustanova/pokrivenost-profila", role: "institution_admin" }, "puno");
+  const picker = page.locator("main details").filter({ has: page.locator("summary", { hasText: "Stupci" }) }).first();
+  const first = picker.getByRole("checkbox").first();
+  await picker.locator("summary").click();
+  await first.uncheck();
+  await page.reload();
+  await picker.locator("summary").click();
+  await expect(first).not.toBeChecked();
+  await picker.getByRole("button", { name: "Prikaži sve stupce" }).click();
+  await expect(first).toBeChecked();
+});

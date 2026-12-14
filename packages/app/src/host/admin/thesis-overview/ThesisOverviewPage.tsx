@@ -1,5 +1,6 @@
 "use client";
 
+import { useReturnState } from "../../shared/return-state";
 import { Grouped } from "../../shared/Grouped";
 import { Button, Card, DataTable, PageFrame, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -29,7 +30,7 @@ type Open = { documentId: string; student: string; read: { kind: "loading" } | {
  */
 export default function ThesisOverviewPage({ title = t.title }: { title?: string }) {
   const { base, role } = useHost();
-  const [filter, setFilter] = useState<StageFilter>("");
+  const [filter, setFilter] = useReturnState<StageFilter>("thesis.stage", "");
   const [rows, setRows] = useState<readonly ThesisRow[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -101,13 +102,13 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   };
 
   const columns: DataTableColumn<ThesisRow>[] = [
-    { id: "type", header: t.colType, cell: (r) => t.workTypes[r.workType] },
-    { id: "student", header: t.colStudent, cell: (r) => nameText(r.studentName, t.unnamed), rowHeader: true },
-    { id: "mentor", header: t.colMentor, cell: (r) => nameText(r.mentorName, t.unnamed) },
-    { id: "stage", header: t.colStage, cell: (r) => t.stages[r.stage] },
-    { id: "defense", header: t.colDefense, cell: (r) => defenseText(r.defenseAt) },
+    { id: "type", sortValue: (r) => t.workTypes[r.workType], header: t.colType, cell: (r) => t.workTypes[r.workType] },
+    { id: "student", sortValue: (r) => nameText(r.studentName, t.unnamed), header: t.colStudent, cell: (r) => nameText(r.studentName, t.unnamed), rowHeader: true },
+    { id: "mentor", sortValue: (r) => nameText(r.mentorName, t.unnamed), header: t.colMentor, cell: (r) => nameText(r.mentorName, t.unnamed) },
+    { id: "stage", sortValue: (r) => t.stages[r.stage], header: t.colStage, cell: (r) => t.stages[r.stage] },
+    { id: "defense", sortValue: (r) => r.defenseAt ? new Date(r.defenseAt) : null, header: t.colDefense, cell: (r) => defenseText(r.defenseAt) },
     { id: "topic", header: t.colTopic, cell: (r) => t.topics[r.topicState] },
-    { id: "committee", header: t.colCommittee, cell: (r) => (r.committeeSize === 0 ? t.committeeNone : pluralMembers(r.committeeSize, t.committeeCount)) },
+    { id: "committee", sortValue: (r) => r.committeeSize, header: t.colCommittee, cell: (r) => (r.committeeSize === 0 ? t.committeeNone : pluralMembers(r.committeeSize, t.committeeCount)) },
     {
       id: "action", header: t.colAction,
       cell: (r) => r.documentId === null ? t.noDocument : (
@@ -142,6 +143,8 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
               alternative={{label:"Po vrsti rada",by:row=>t.workTypes[row.workType]}}>
               {items=><DataTable
               caption={t.caption} columns={columns} rows={items}
+              columnPicker={{ scope: "theses", optional: ["type", "mentor", "defense", "topic", "committee"] }}
+              summaryColumn="stage"
               rowKey={(r) => r.documentId ?? `${r.workType}:${r.studentName?.familyName ?? ""}:${r.defenseAt ?? ""}:${rows.indexOf(r)}`}
               empty={filter === "" ? t.emptyAll : t.empty}
             />}

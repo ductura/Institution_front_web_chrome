@@ -1,5 +1,6 @@
 "use client";
 
+import { focusHit, useRoleTarget } from "../shell/search/role-target";
 import { Grouped } from "../shared/Grouped";
 import { SegmentedControl, Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -166,6 +167,8 @@ export function UsersPanel() {
   const t = messagesHr.teacherRoles;
   const [state, retry] = useRead(readTeacherRoles);
   const [status, setStatus] = useState("all");
+  const hit = useRoleTarget("user:");
+  useEffect(() => { if (hit) setStatus("all"); }, [hit]);
   const [step, setStep] = useState<RoleStep>({ kind: "idle" });
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
@@ -186,6 +189,7 @@ export function UsersPanel() {
   if (state.kind !== "ok") return <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />;
 
   const { pending, confirmed } = state.value;
+  const target = hit && [...pending, ...confirmed].find(person => person.personId === hit.id);
   const working = step.kind === "working";
   const unknown = step.kind === "done" && step.outcome === "unknown";
   const open = step.kind === "asking" || working || unknown;
@@ -210,6 +214,7 @@ export function UsersPanel() {
       {transferLine !== null && <p role="note">{transferLine}</p>}
 
       <Grouped scope="admin-roles" label="Po statusu"
+        initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
         filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}
           options={[{ value: "all", label: "Svi" }, { value: "pending", label: "Čekaju potvrdu" }, { value: "confirmed", label: "Potvrđeni" }]} />}
         items={[
@@ -362,6 +367,8 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   const t = messagesHr.institutionCourses;
   const unnamed = messagesHr.teacherRoles.unnamed;
   const [asked, setAsked] = useState<string | null>(null);
+  const hit = useRoleTarget("adminCourse:");
+  useEffect(() => { if (hit) setAsked(null); }, [hit]);
   const [state, retry] = useRead<CoursesRead>(async () => {
     // The teachers are read whether or not a year exists: the first course of an institution needs a holder.
     const [years, roles] = await Promise.all([readAcademicYears(), readTeacherRoles()]);
@@ -396,6 +403,13 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
     if (here !== undefined) goToSignIn(here);
     setChange({ ok: false, text: h.signedOut });
   }, [here]);
+  const focused = useRef<typeof hit>(null);
+  useEffect(() => {
+    if (hit && hit !== focused.current && state.kind === "ok" && state.value.courses.some(course => course.courseId === hit.id)) {
+      focusHit(document.getElementById("kolegij-" + hit.id));
+      focused.current = hit;
+    }
+  }, [hit, state]);
   // A year picked in the list asks again for its own courses.
   const first = useRef(true);
   useEffect(() => {

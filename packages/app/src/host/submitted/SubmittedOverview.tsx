@@ -33,6 +33,8 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
   const sum = totals(rows);
   const [chosen, choose] = useState<string | null>(null);
   const current = rows.find(row => row.from === chosen) ?? rows.at(-1);
+  const previous = current && rows[current.index - 1];
+  const next = current && rows[current.index + 1];
   const origin = role === "student" ? "receipt" : "submitted";
   const restored = useRef(false);
   useEffect(() => {
@@ -102,11 +104,22 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
         </figure>}
         <div className={s.session}>
           <div>
-            <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" aria-describedby={gradient + "-time"}
-              value={current.from} onChange={event => choose(event.target.value)}>
-              {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day}</option>)}
-            </select>
-            <span id={gradient + "-time"} className={s.time} aria-live="polite">{current.time} · {duration(current.minutes)}</span>
+            <div className={s.picker}>
+              {rows.length > 1 && <button type="button" aria-label={t.prevSession} disabled={!previous}
+                onClick={() => previous && choose(previous.from)}><Icon name="right" /></button>}
+              <div className={s.choice}>
+                <span aria-hidden="true">{t.sessionOf(current.index + 1, rows.length)}<Icon name="down" /></span>
+                <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" aria-describedby={gradient + "-time"}
+                  value={current.from} onChange={event => choose(event.target.value)}>
+                  {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day} · {r.time}</option>)}
+                </select>
+              </div>
+              {rows.length > 1 && <button type="button" aria-label={t.nextSession} disabled={!next}
+                onClick={() => next && choose(next.from)}><Icon name="right" /></button>}
+            </div>
+            <span id={gradient + "-time"} className={s.time} aria-live="polite" aria-atomic="true">
+              {current.day} · {current.time} · {duration(current.minutes)}
+            </span>
           </div>
           <a href={replayLink(replayHref, origin, { kind: "session", at: current.from })}>
             <Icon name="play" />Pokreni sesiju

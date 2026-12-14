@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
+import { focusHit, useRoleTarget } from "../../shell/search/role-target";
 import { useHost } from "../../context";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
@@ -47,6 +48,17 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   const [group, setGroup] = useState("");
   const [state, setState] = useState<StateFilter>("");
   const [order, setOrder] = useState<StudentOrder>("surname");
+  const hit = useRoleTarget("student:" + courseId + ":");
+  useEffect(() => {
+    if (hit) { setGroup(""); setState(""); }
+  }, [hit]);
+  const focused = useRef<typeof hit>(null);
+  useEffect(() => {
+    if (hit && hit !== focused.current && read?.kind === "ready" && !group && !state) {
+      focusHit(document.getElementById("n04-name-" + hit.id));
+      focused.current = hit;
+    }
+  }, [hit, read, group, state]);
 
   const [ask, setAsk] = useState<{ op: StudentChangeAction; studentId: string; name: string } | null>(null);
   const [working, setWorking] = useState(false);
@@ -186,7 +198,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
               // open, and the removal and the return behind the chevron (DIZ-KARTICE-STUDENTI).
               return (
                 <TaskCard key={student.studentId} as="li" slot={slot} marks={{ "data-testid": "n04-student" }}
-                  title={<span className="title">{name}{student.group ? `, ${student.group}` : ""}</span>}
+                  title={<span id={`n04-name-${student.studentId}`} className="title">{name}{student.group ? `, ${student.group}` : ""}</span>}
                   meta={student.works.length === 0 ? <span>{text.noWorks}</span> : student.works.map((work) => {
                     const waits = revisionLine(work);
                     const extended = extensionLine(work);

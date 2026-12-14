@@ -116,6 +116,12 @@ export const uiMessagesEn = {
     sortedBy: "Sorted by column {column}, {direction}.",
     sort: "Sort by",
     reverse: "Reverse order",
+    search: "Search table",
+    clear: "Clear search",
+    count: "Results: {count}",
+    columns: "Columns",
+    showAll: "Show all columns",
+    noMatch: "No matching results.",
     loading: "Loading…",
   },
 };

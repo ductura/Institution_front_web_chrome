@@ -88,6 +88,9 @@ describe("Opterećenje mentora", () => {
     await mount();
     expect(text()).toContain("Prijenos mentorstva i zamjena");
     expect(text()).toContain("još nisu dostupni");
-    expect(host!.querySelectorAll("button")).toHaveLength(0);
+    const note = [...host!.querySelectorAll("h2")].find((h) => h.textContent?.includes("Prijenos mentorstva"));
+    expect(note).toBeDefined();
+    expect(note!.parentElement!.querySelectorAll("button")).toHaveLength(0);
+    expect([...host!.querySelectorAll("button")].some(b => /prenes|zamijen|prijenos|zamjena/i.test(b.textContent ?? ""))).toBe(false);
   });
 });

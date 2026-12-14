@@ -66,6 +66,8 @@ export type TaskCardProps = {
   detailsLabel?: string;
   /** The id of the region the chevron opens. */
   detailsId?: string;
+  /** A list can own expansion so a history visit restores the same open cards. */
+  expansion?: { open: boolean; onChange: (open: boolean) => void };
   /** Quiet controls beside the chevron (the pin of "Moji zadaci"). */
   tools?: ReactNode;
   /** What stays open under the card, always seen (the supplements and disputes of a summary's event). */
@@ -81,9 +83,10 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, tools, foot, as: Item = "div", marks }: TaskCardProps) {
+export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, expansion, tools, foot, as: Item = "div", marks }: TaskCardProps) {
   const toggleId = useId();
-  const [open, setOpen] = useState(false);
+  const [localOpen, setOpen] = useState(false);
+  const open = expansion?.open ?? localOpen;
   // A part that is not given is not drawn and keeps no column: the card closes up around the parts it has.
   const hasLine = Boolean(course || meta || state);
   const hasTools = Boolean(details || tools);
@@ -108,7 +111,7 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
       {hasTools ? <span className={styles.tools}>
         {details ? (
           <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={detailsId}
-            aria-label={detailsLabel} title={detailsLabel} onClick={() => setOpen((was) => !was)}>
+            aria-label={detailsLabel} title={detailsLabel} onClick={() => expansion ? expansion.onChange(!open) : setOpen(was => !was)}>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         ) : null}

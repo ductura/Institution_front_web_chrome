@@ -6,10 +6,23 @@
   display: flex; flex-direction: column; align-items: start; gap: 6px;
 }
 .month button[aria-current] { color: var(--gold); font-weight: 650; }
-.month button:hover, .month button[aria-pressed=true] { border-radius: 9px; background: color-mix(in srgb,var(--ink) 12%,transparent); }
+.month button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .month button:hover { background: var(--hover); } }
+.legend, .date, .marks, .due, .plan { display: flex; align-items: center; }
+.legend { flex-wrap: wrap; gap: 6px 16px; font: 500 13px/1.35 var(--ff-ui); color: var(--ink-2); }
+.date { gap: 4px; justify-content: space-between; width: 100%; }
+.marks { flex-wrap: wrap; justify-content: center; gap: 3px; font: 600 12px/1 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink); }
+.legend > span { gap: 6px; }
+.due::before, .plan::before { content: ""; width: 7px; height: 7px; box-sizing: border-box; }
+.due::before { border-radius: 50%; background: var(--gold); }
+.plan::before { border-radius: 1px; border: 1.5px solid var(--ink-2); }
+.month button[aria-pressed=true] { border-radius: 9px; background: color-mix(in srgb,var(--ink) 12%,transparent); }
 .month small { color: var(--gold); width: 100%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; text-align: start; }
 :global(html[data-look=Compact]) .month button { min-height: 48px; }
 @container (max-width: 650px) {
   .month button { min-height: 48px; padding: 6px 0; align-items: center; }
-  .month small { font-size: 0; width: 6px; height: 6px; background: var(--gold); border-radius: 50%; }
+  .date { flex-direction: column; }
+  .month small { display: none; }
+  .marks { gap: 2px; font-size: 11px; }
+  .marks .due::before, .marks .plan::before { width: 5px; height: 5px; }
 }

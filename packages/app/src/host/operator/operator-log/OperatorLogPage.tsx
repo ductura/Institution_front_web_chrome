@@ -1,5 +1,7 @@
 "use client";
 
+import { useTableVisit } from "../../shared/useTableVisit";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { useAppearance } from "../../settings/display/Appearance";
 import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +26,8 @@ type ListProps = { page: Page; filter: LogFilter; at: number; moreFailed: boolea
 
 /** Filters (institution, action) and pages over the entries loaded so far. */
 function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset, onAt, onOlder }: ListProps) {
+  useReturnScroll();
+  const tableVisit = useTableVisit("operator-actions");
   const rows = rowsOf(page.entries);
   const matching = filterRows(rows, filter);
   const view = pageOf(matching, at, useAppearance().look === "Focus" ? 1 : undefined);
@@ -38,7 +42,8 @@ function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset
         ? <Card title={t.noMatchTitle} level={3} empty={t.noMatchBody} />
         : (
           <>
-            <DataTable caption={t.table} columns={columns} summaryColumn="action" rows={matching} range={{ start: view.from - 1, end: view.to }} rowKey={(row) => row.id} empty="" />
+            <DataTable {...tableVisit} columnPicker={{ scope: "operator-actions", optional: ["actor", "subject"] }}
+              caption={t.table} columns={columns} summaryColumn="action" rows={matching} range={{ start: view.from - 1, end: view.to }} rowKey={(row) => row.id} empty="" />
             <p role="status">{t.shown.replace("{from}", String(view.from)).replace("{to}", String(view.to)).replace("{total}", String(view.total))}</p>
             {view.pages > 1 && (
               <nav aria-label={t.paging}>
@@ -64,12 +69,12 @@ function LogList({ page, filter, at, moreFailed, loadingOlder, onFilter, onReset
  */
 export default function OperatorLogPage() {
   const { role } = useHost();
-  const [period, setPeriod] = useState<Period>(() => defaultPeriod());
+  const [period, setPeriod] = useReturnState<Period>("operator.period", () => defaultPeriod());
   const [draft, setDraft] = useState<Period>(period);
   const [view, setView] = useState<OperatorLogState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState<LogFilter>(NO_FILTER);
-  const [at, setAt] = useState(1);
+  const [filter, setFilter] = useReturnState<LogFilter>("operator-actions.filter", NO_FILTER);
+  const [at, setAt] = useReturnState("operator.page", 1);
   const [moreFailed, setMoreFailed] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   // A read of older entries in flight: a second click (or a click before the button is disabled) starts nothing.
