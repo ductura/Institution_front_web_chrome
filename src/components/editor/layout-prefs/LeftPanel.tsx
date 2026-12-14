@@ -1,8 +1,8 @@
 "use client";
 
-import { Button, Details, PanelTabs } from "@ductura/ui";
+import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -18,19 +18,73 @@ import { chapterWords } from "../../../../packages/app/src/host/editor/left/word
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
 import { progressRatio } from "../../../../packages/app/src/host/editor/left/left-model";
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
+import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
+import { requestDialog, useDialogOffered } from "../commands/dialog-request";
 import { useLocalEditor } from "../LocalDocument";
 import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
 import { layoutPrefsHr as prefsHr } from "./messages.hr";
 import { onRevealSection } from "./reveal-section";
-import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart } from "./preferences";
+import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart, type SubMode } from "./preferences";
 
 const w = messagesHr.workspace;
 /** The chapter's sheet (facts, role, goal, tasks) stands among the lower parts; the prototype opens it from "⋯" instead. */
 const chapterSheetLabel = "Ovo poglavlje";
+type RailGroup = "structure" | "notes" | "history";
+/** Opens a section of the column and the package row (`data-rail-group`) that holds it, or it would open out of sight. */
+const openSection = (section: HTMLDetailsElement) => {
+  section.open = true;
+  const group = section.parentElement?.closest<HTMLDetailsElement>("details[data-rail-group]");
+  if (group) group.open = true;
+};
 const headingKey = (heading: NumberedHeading) => heading.id ?? `pos-${heading.pos}`;
 const headingLabel = (heading: NumberedHeading) => `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`;
+
+/** Re-resolve the destination at submit time. The editor's identity plugin assigns both new block IDs in this edit. */
+export function insertChapter(editor: Editor, title: string, level: 2 | 3, before: string): boolean {
+  const text = title.trim();
+  if (!text || editor.isDestroyed || !editor.isEditable || !editor.view.editable) return false;
+  const { doc } = editor.state;
+  const at = before === "end" ? doc.content.size : numberedHeadings(doc).find((h) => h.level !== 1 && h.id === before)?.pos;
+  if (at === undefined) return false;
+  return editor.chain().insertContentAt(at, [
+    { type: "heading", attrs: { level }, content: [{ type: "text", text }] },
+    { type: "paragraph" },
+  ]).setTextSelection(at + text.length + 3).run();
+}
+
+function NewChapter({ editor, headings, onClose, onAdded }: {
+  editor: Editor;
+  headings: NumberedHeading[];
+  onClose: () => void;
+  onAdded: () => void;
+}) {
+  const m = leftHr.addChapter;
+  const [title, setTitle] = useState("");
+  const [level, setLevel] = useState<2 | 3>(2);
+  const [before, setBefore] = useState("end");
+  const [error, setError] = useState("");
+  const add = () => {
+    if (!title.trim()) { setError(m.required); return; }
+    if (!insertChapter(editor, title, level, before)) { setError(m.unavailable); return; }
+    onAdded();
+  };
+  return <Dialog open title={m.title} onClose={onClose} actions={<>
+    <Button tone="quiet" onClick={onClose}>{m.cancel}</Button>
+    <Button onClick={add}>{m.add}</Button>
+  </>}>
+    <div className={leftStyles.stack}>
+      <TextField label={m.name} value={title} error={error || undefined} onChange={(e) => { setTitle(e.currentTarget.value); setError(""); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); add(); } }} />
+      <Select label={m.level} value={String(level)} onChange={(e) => setLevel(e.currentTarget.value === "3" ? 3 : 2)}
+        options={[{ value: "2", label: leftHr.chapter.label }, { value: "3", label: m.subheading }]} />
+      <Select label={m.position} value={before} onChange={(e) => { setBefore(e.currentTarget.value); setError(""); }}
+        options={[{ value: "end", label: m.end }, ...headings.flatMap((heading) => heading.level !== 1 && heading.id
+          ? [{ value: heading.id, label: m.before(headingLabel(heading)) }] : [])]} />
+    </div>
+  </Dialog>;
+}
 
 /** `footer` (ED-37) stands under the sections in every layout, as the prototype's rail footer. */
 export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history" | "chapter" | "footer" | "top" | "thesis", ReactNode>> & {
@@ -39,11 +93,16 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   // list's, which shows the matching headings. `thesis` is the dashed thesis button under it, over the work's title.
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
+  /** STUD-2: the faculty card over the panel (the institution, the course; with `href` a link to the student's works); nothing is drawn without a title. */
+  faculty?: { title: string; kind?: string; program?: string; href?: string } | null;
   /** A hook (called on every render, in the same order) giving the number of stashed pieces, for the tab "Odloženo N" of layout b. */
   stashCount?: () => number;
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
    *  heading of its own (the chapters are level 2 and the title is the assignment's, EDF-3); it goes to the top of the sheet. */
   workTitle?: string | null;
+  /** Screen-only manuscript metadata, independent of the optional institution card. */
+  workAuthor?: string | null;
+  workKind?: string;
   /** ED-37 (P2-6): what a chapter row shows after its title and words (the state dot, "za popraviti"); in every layout. */
   chapterMarks?: (headingId: string, words: number, show: { status: boolean; flags: boolean }) => ReactNode;
 };
@@ -87,9 +146,10 @@ export function activeChapterOf<H extends { level: number; pos: number }>(headin
   return current && headings.findLast(({ level, pos }) => level === 2 && pos <= current.pos);
 }
 
-/** ED-70 "Potpoglavlja": whether the mode alone folds a chapter; "Samo u aktivnom" leaves the active one open. */
-export function foldedBySubs<H>(subs: LeftParts["subs"], chapter: H, active: H | undefined): boolean {
-  return subs === "closed" || (subs === "active" && chapter !== active);
+/** ED-70 "Potpoglavlja": whether the mode alone folds a chapter; "Samo u aktivnom" leaves the active one open. STUD-2: no mode is "closed". */
+export function foldedBySubs<H>(subs: SubMode | undefined, chapter: H, active: H | undefined): boolean {
+  const mode = subs ?? "closed";
+  return mode === "closed" || (mode === "active" && chapter !== active);
 }
 
 type Outline = { headings: NumberedHeading[]; current: NumberedHeading | undefined; words?: readonly number[] };
@@ -209,6 +269,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const editor = useLocalEditor();
   const data = useEditorRead(editor, outlineOf, NO_OUTLINE);
   const targets = useChapterTargets(editor !== null);
+  // STUD-2: the find row and the (?) only where a host can open them (not in a read-only view).
+  const canFind = useDialogOffered("palette");
+  const canHelp = useDialogOffered("shortcuts");
   const longest = Math.max(1, ...data.headings.flatMap((heading, index) => (heading.level === 2 ? [data.words?.[index] ?? 0] : [])));
   const wordsByPosition = new Map(data.headings.map((heading, index) => [heading.pos, data.words?.[index]]));
   const label = (heading: NumberedHeading) => {
@@ -272,6 +335,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     ...(sections.chapter !== undefined && !drilled ? [{ id: "chapter" as const, label: chapterSheetLabel, content: sections.chapter }] : []),
     ...content.filter(({ id }) => id === "history"),
   ];
+  // STUD-2 (package `.leftRows`: "Struktura rada", "Moje bilješke", "Povijest rada"). Layout a puts every lower part under one
+  // of the package's three rows; none is dropped, each keeps its own section (and `data-rail-section`) inside the row.
+  // Decision (13. 12.): the student's own jottings, "Odloženo" and "Nit rada", are the notes; "Povijest dokumenta" is the
+  // history; all that describes or steers the work itself ("Što sada", the thesis, "Zahtjevi", "Prikazi i fusnote",
+  // "Napredak", "Rokovi", the chapter's sheet) is the structure, as is any part added later until it is placed otherwise.
+  const groupOf = (id: string): RailGroup => (id === "stash" || id === "thread" ? "notes" : id === "history" ? "history" : "structure");
+  const grouped = (group: RailGroup) => accordion.filter(({ id }) => groupOf(id) === group);
+  const part = ({ id, label, content: section }: (typeof accordion)[number]) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>;
   // ED-PROTOTIP-USKLADI: the prototype's "…" on a chapter row. The cursor goes to the chapter (the editor keeps its
   // focus where it is) and the chapter sheet below the list opens its "Više radnji" menu for it.
   const openActions = (heading: NumberedHeading, anchor: HTMLElement) => {
@@ -281,7 +352,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
     // The chapter sheet is a folded section under the list: open it, or its menu would open out of sight.
     const sheet = anchor.closest("[data-rail-scroll]")?.querySelector<HTMLDetailsElement>("details[data-rail-section=\"chapter\"]");
-    if (sheet) sheet.open = true;
+    if (sheet) openSection(sheet);
     requestChapterMenu(undefined, anchor);
   };
   // Prototype "+ Dodaj podnaslov": an empty level-3 heading after the chapter's last line, the cursor in it.
@@ -309,6 +380,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // (level 1, no number, `.rtitle`), then the chapters and subchapters; level 1 is not repeated among the rows.
   const titles = data.headings.filter(({ level }) => level === 1);
   const searching = query.trim() !== "";
+  const anyOpen = !searching && withKids.size > 0 && !allFolded;
   const rows = visibleHeadings(data.headings.filter(({ level }) => level !== 1), searching ? () => false : isFolded);
   const matching = !searching ? null : new Set(filterHeadings(data.headings.filter(({ level }) => level !== 1).map((heading, index, all) => {
     const parentHeading = heading.level === 3 ? all.slice(0, index).findLast(({ level }) => level === 2) : undefined;
@@ -317,17 +389,43 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const shownRows = matching === null ? rows : rows.filter((heading) => matching.has(headingKey(heading)));
   // ED-CIJELI §2.1 (layout B, prototype `.rbdet`): the chapter's details stand under its own row, not under the whole list.
   const detailsRow = layout === "b" && sections.chapter !== undefined ? shownRows.find((heading) => heading === activeChapter) : undefined;
-  // The prototype's `.rhead`: the word "Struktura", "Sklopi sve" as a word, then ≡ (only the headings) and ⧉ (copy the contents).
+  // STUD-2 (package `.subhead`): "Sadržaj rada", then quiet icons: the search (it opens "Traži naslov"), ≡ (only the headings),
+  // ⧉ (copy the contents) and fold all. Layout c (the phone's cards) keeps the search open, as it has no other way to it.
+  const [findOpen, setFindOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const showFind = findOpen || searching || layout === "c";
+  const foldName = allFolded ? t.expandAll : t.collapseAll;
+  const workTitle = sections.workTitle?.trim() ?? "";
+  // STUD-2 (package): the column has no line with the work's name. In layout a "Sadržaj rada" itself takes the reader to the
+  // work's start (the first level 1 heading, else the top), with the name in its title; layouts b and c keep the name's line.
+  const topName = (titles[0]?.title ?? "").trim() || workTitle;
+  const toTop = () => (titles[0] ? go(titles[0]) : goTop());
   const railHead = <>
-    <div className="outline__head"><h2>{t.structureHeading}</h2>
-      {withKids.size > 0 && layout !== "c" && <Button tone="quiet" onClick={() => foldAll(!allFolded)}>
-        {allFolded ? t.expandAll : t.collapseAll}
-      </Button>}
+    <div className="outline__head"><h2>{layout === "a" && editor
+      ? <Button tone="quiet" className="outline__top" title={leftHr.tools.toTop(topName)} onClick={toTop}>{t.structureHeading}</Button>
+      : t.structureHeading}</h2>
+      {sections.railTools && layout !== "c" && <Button tone="quiet" className="outline__mini" data-head-icon="find" aria-pressed={showFind}
+        aria-label={assistHr.jump.searchLabel} title={assistHr.jump.searchLabel} onClick={() => setFindOpen(!showFind)}>
+        <span aria-hidden="true" /></Button>}
       <Button tone="quiet" className="outline__mini" aria-pressed={outlineOn} title={t.outlineOnlyTitle} aria-label={t.outlineOnly}
         onClick={() => setOutlineOnly(!outlineOn)}><span aria-hidden="true">≡</span></Button>
       <CopyTocButton className="outline__mini" label={t.copyToc} title={t.copyToc} />
+      {withKids.size > 0 && layout !== "c" && <Button tone="quiet" className="outline__mini" data-head-icon={allFolded ? "unfold" : "fold"}
+        aria-label={foldName} title={foldName} onClick={() => foldAll(!allFolded)}><span aria-hidden="true" /></Button>}
+      {editor && !editor.isDestroyed && editor.isEditable && <Button tone="quiet" className="outline__add" aria-haspopup="dialog"
+        aria-label={leftHr.addChapter.title} title={leftHr.addChapter.title} onClick={() => setAdding(true)}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="M5 12h14M12 5v14" />
+        </svg>
+      </Button>}
     </div>
-    {sections.railTools?.({ query, onQuery: setQuery })}
+    {adding && editor && <NewChapter editor={editor} headings={data.headings} onClose={() => setAdding(false)} onAdded={() => {
+      setAdding(false);
+      setQuery("");
+      onJump();
+      requestAnimationFrame(() => { if (!editor.isDestroyed) editor.chain().focus().scrollIntoView().run(); });
+    }} />}
+    {showFind && sections.railTools?.({ query, onQuery: setQuery })}
   </>;
   const goTop = () => {
     if (!editor || editor.isDestroyed) return;
@@ -351,9 +449,20 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   useEffect(() => {
     if (!revealed) return;
     const section = scroll.current?.querySelector<HTMLDetailsElement>(`details[data-rail-section="${revealed.id}"]`);
-    if (section) section.open = true;
+    if (section) openSection(section);
   }, [revealed]);
-  const workTitle = sections.workTitle?.trim() ?? "";
+  // The search icon opens "Traži naslov" and puts the cursor in it.
+  useEffect(() => {
+    if (findOpen) scroll.current?.querySelector<HTMLInputElement>("[data-rail-tools] input")?.focus();
+  }, [findOpen]);
+  // STUD-2 (package "Literatura" under the chapters): the row takes the reader to the list of sources under the text, only where
+  // the sheet has that list (the host's `sheetBottom`); it is looked for again whenever the text changes.
+  const [hasLiterature, setHasLiterature] = useState(false);
+  useEffect(() => { setHasLiterature(document.querySelector("[data-sheet-bibliography]") !== null); }, [data, editor]);
+  const toLiterature = () => {
+    document.querySelector<HTMLElement>("[data-sheet-bibliography]")?.scrollIntoView({ block: "start" });
+    onJump();
+  };
   // Prototype rail.js `noHeads`: with no chapter the rail says so and offers the three-step start (unless the text is read-only).
   const noHeads = <>
     <p className="rail-empty">{w.structureEmpty}</p>
@@ -361,8 +470,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
       onClick={() => window.dispatchEvent(new Event(startWizardEvent))}>{w.startWizard}</Button>}
   </>;
   const list = <>
-    {titles.length === 0 && workTitle !== "" && <Button tone="quiet" className="outline__title" onClick={goTop}>{workTitle}</Button>}
-    {titles.map((heading) => <Button key={headingKey(heading)} tone="quiet" className="outline__title" onClick={() => go(heading)}>
+    {layout !== "a" && titles.length === 0 && workTitle !== "" && <Button tone="quiet" className="outline__title" onClick={goTop}>{workTitle}</Button>}
+    {layout !== "a" && titles.map((heading) => <Button key={headingKey(heading)} tone="quiet" className="outline__title" onClick={() => go(heading)}>
       {heading.title || messagesHr.outline.untitledHeading}
     </Button>)}
     {data.headings.length === 0 ? noHeads
@@ -373,17 +482,23 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           const target = heading.id ? targets.get(heading.id) : undefined;
           // ED-PIKSEL (prototype rail.js `railA`): `.car`, `.ram` with `.rnum` and `.rt` (title, "za popraviti"), `.rst` (the state dot), `.rmore`.
           return <Fragment key={headingKey(heading)}><li data-level={heading.level} className={`outline__item ra l${heading.level}`}>
-          {withKids.has(heading) && !searching ? <Button tone="quiet" className="car" aria-expanded={!isFolded(heading)}
+          {/* STUD-2 (package): a folded chapter has no caret; the chapter's own row opens it. Only an open one shows "▾" to fold it
+              again, and while none is open the rows carry no caret column at all. */}
+          {withKids.has(heading) && !searching && !isFolded(heading) ? <Button tone="quiet" className="car" aria-expanded={true}
             aria-label={t.foldChapter(heading.title || messagesHr.outline.untitledHeading)} onClick={() => fold(heading)}>
-            <span aria-hidden="true">{isFolded(heading) ? "▸" : "▾"}</span>
-          </Button> : <span className="car" aria-hidden="true" />}
-          <Button tone="quiet" className="outline__link ram" aria-current={heading === data.current ? "location" : undefined}
-            onClick={() => go(heading)}>
+            <span aria-hidden="true">▾</span>
+          </Button> : anyOpen && <span className="car" aria-hidden="true" />}
+          <Button tone="quiet" className="outline__link ram" title={headingLabel(heading)} aria-current={heading === data.current ? "location" : undefined}
+            aria-expanded={withKids.has(heading) && !searching ? !isFolded(heading) : undefined}
+            onClick={() => { if (withKids.has(heading) && !searching && isFolded(heading)) fold(heading); go(heading); }}>
             <span className="rnum">{heading.number}.</span>
             <span className="rt">{heading.title || messagesHr.outline.untitledHeading}
               {row.words && words !== undefined && <ChapterLength words={words} target={target} />}
               {heading.id && row.flags && sections.chapterMarks?.(heading.id, words ?? 0, { status: false, flags: true })}</span>
           </Button>
+          {/* STUD-2: the percent only against a goal the chapter has; without one, or before the first word counts, the row ends with nothing (never "0%"). */}
+          {row.bar && heading.level === 2 && (target?.min || target?.max) && barPercent(words ?? 0, target, longest) > 0
+            ? <span className="rchip" aria-hidden="true" data-row-chip="">{barPercent(words ?? 0, target, longest)}%</span> : null}
           {heading.id && row.status && <span className="rst">{sections.chapterMarks?.(heading.id, words ?? 0, { status: true, flags: false })}</span>}
           {more(heading)}
           {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
@@ -394,11 +509,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         })}
       </ol>}
     {data.headings.length > 0 && !data.headings.some(({ level }) => level === 2) && noHeads}
+    {layout === "a" && editor && hasLiterature && !searching && <Button tone="quiet" className="rtool" data-rail-row="literature" onClick={toLiterature}>
+      <span>{leftHr.tools.literature}</span>
+    </Button>}
   </>;
   // Layout c draws chapter cards in place of the list, under the same head (search, ≡, ⧉); a search shows the matching rows.
   const outline = <nav aria-label={messagesHr.outline.label}>
     {railHead}
-    {sections.thesis}
+    {layout !== "a" && sections.thesis}
     {layout === "c" && !searching ? <ChapterCards outline={data} go={go} label={label} more={more} meta={cardMeta} empty={noHeads}
       sheet={sections.chapter} onOpenChange={setDrilled} activeKey={activeChapter ? headingKey(activeChapter) : undefined}
       addSub={editor?.isEditable ? addSubchapter : undefined} actions={editor?.isEditable ? openActions : undefined} /> : list}
@@ -406,9 +524,26 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
 
   // The foot stays outside the scrolling part (`data-rail-scroll`): the shell's CSS makes it a sibling under the scroll, so it
   // never lies over the lowest controls (axe target-size: a button foot would obscure them at the top of the scroll).
+  const faculty = sections.faculty && sections.faculty.title.trim() !== "" ? sections.faculty : null;
+  const facultySub = faculty && leftHr.facultySub(faculty.kind, faculty.program);
+  const facultyBody = faculty && <>
+    <span data-rail-crest="" aria-hidden="true" />
+    <span><b>{faculty.title}</b>{facultySub && <small>{facultySub}</small>}</span>
+  </>;
+  // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
+  const closeView = (event: KeyboardEvent<HTMLDetailsElement>) => {
+    if (event.key !== "Escape" || !event.currentTarget.open) return;
+    // The settings dialog opened from the menu answers its own Escape (React bubbles it here through the portal).
+    if (event.target instanceof Element && event.target.closest("dialog, [role=\"dialog\"]")) return;
+    event.stopPropagation();
+    event.currentTarget.open = false;
+    event.currentTarget.querySelector("summary")?.focus();
+  };
   return <>
     <div data-rail-scroll="" ref={scroll}>
-      <div className={styles.panelHeading} data-rail-variant=""><span>{t.variants.left[layout]}</span>{settings}</div>
+      {faculty && (faculty.href
+        ? <a data-rail-faculty="" href={faculty.href} title={leftHr.faculty(faculty.title)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></a>
+        : <div data-rail-faculty="">{facultyBody}</div>)}
       {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
         const page = accordion.find(({ id }) => id === subPage)!;
         return <div data-rail-subpage={page.id}>
@@ -417,16 +552,36 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
           {page.content}
         </div>;
       })() : layout === "b" ? <PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
-        {sections.top}
+        {layout === "c" && sections.top}
         {outline}
         <div data-rail-sections="">
           {layout === "c"
             ? accordion.filter(({ id }) => id !== "chapter").map(({ id, label }) => <Button key={id} tone="quiet" className="racc" data-rail-section={id}
               onClick={() => setSubPage(id)}><span>{label}</span><span aria-hidden="true">›</span></Button>)
-            : accordion.map(({ id, label, content: section }) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>)}
+            : <>
+              {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Pronađi alat" opens the palette (only where a host offers it, not in a read-only view), "Što sada" and the thesis are rows too. */}
+              {editor && canFind && <Button tone="quiet" className="rtool" data-rail-row="find" aria-keyshortcuts="Control+K" onClick={() => requestDialog("palette")}>
+                <span>{leftHr.tools.find}</span><kbd aria-hidden="true">{leftHr.tools.findKeys}</kbd>
+              </Button>}
+              <Details summary={leftHr.groups.structure} data-rail-group="structure">
+                {sections.top && <Details summary={leftHr.requirements.card} data-rail-section="next">{sections.top}</Details>}
+                {sections.thesis && <div data-rail-row="thesis">{sections.thesis}</div>}
+                {grouped("structure").map(part)}
+              </Details>
+              {grouped("notes").length > 0 && <Details summary={leftHr.groups.notes} data-rail-group="notes">{grouped("notes").map(part)}</Details>}
+              {grouped("history").length > 0 && <Details summary={leftHr.groups.history} data-rail-group="history">{grouped("history").map(part)}</Details>}
+            </>}
         </div>
       </>}
     </div>
     {sections.footer}
+    {/* STUD-2 (package `.preferences`): "Prikaz" closes the column; the way of listing and "Prilagodi panel" live here. */}
+    <div className={styles.panelHeading} data-rail-variant="">
+      <details data-rail-view="" onKeyDown={closeView}>
+        <summary>{leftHr.tools.view}</summary>
+        <div data-rail-view-menu=""><span>{t.variants.left[layout]}</span>{settings}</div>
+      </details>
+      {editor && canHelp && <Button tone="quiet" className="outline__mini" data-rail-help="" aria-label={leftHr.tools.shortcuts} title={leftHr.tools.shortcuts}
+        aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>
   </>;
 }

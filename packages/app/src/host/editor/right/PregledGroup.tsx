@@ -32,6 +32,10 @@ import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, 
 import nacrt from "./Nacrt.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
+import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
+import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
+import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
+import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
 import {
   abbreviations, addTerm, chapterAt, chapterScope, rangeStanding, scopeAndWholeCounts, frequentWords, listenText, loadTerms, nextTermPlace, outlineRows, removeTerm, saveTerms, termCounts,
   WHOLE, MAX_DEFINITION_LENGTH, MAX_TERM_LENGTH, type PregledScope, type Term, type TermStorage,
@@ -43,7 +47,13 @@ type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
 const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
-const browserStorage = (): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
+const openGroup = (id: ProvjeraGroup): void => {
+  if (id === "work") requestPanel("comments"); // the Mentor tab is the "comments" group (StudentDock maps mentor to comments)
+  else if (id === "pageFormat") requestDialog("pageFormat");
+  else if (id === "rehearsal") requestRevisionAction("rehearsal");
+};
+
+const browserStorage =(): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
 export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute }: {
   /**
@@ -83,6 +93,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
     <section aria-label={t.title} data-pregled="">
       {/* The prototype has no row of tools; on its first screen the row is folded away, in a view it is the way to another one. */}
       {view !== "pocetak" && chooser}
+      {view === "pocetak" && <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} />}
       {!own && <>
         <div role="group" aria-label={t.scope}>
           <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>

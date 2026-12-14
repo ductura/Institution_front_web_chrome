@@ -35,6 +35,19 @@ describe("document v4 ↔ Tiptap JSON", () => {
     if (result.ok) expect(canonicalizeJcs(result.doc)).toBe(canonicalizeJcs(FIXTURE_V4));
   });
 
+  it("keeps underline in canonical order through a saved document and a new editor", () => {
+    const doc: CanonicalDocumentV4 = {
+      schemaVersion: 4,
+      sources: [],
+      nodes: [{ type: "paragraph", id: P, children: [
+        { type: "text", text: "Čitač", marks: ["italic", "underline", "sup"] },
+      ] }],
+    };
+    const json = through(canonicalToTiptapV4(doc));
+    expect(json.content[0]!.content![0]!.marks).toEqual([{ type: "italic" }, { type: "underline" }, { type: "sup" }]);
+    expect(tiptapToCanonicalV4(json)).toEqual({ ok: true, doc });
+  });
+
   it("gives every block and atom the node and attribute names of the contract (§9)", () => {
     const json = canonicalToTiptapV4(FIXTURE_V4);
     expect(json.attrs.cover).toEqual(FIXTURE_V4.cover);

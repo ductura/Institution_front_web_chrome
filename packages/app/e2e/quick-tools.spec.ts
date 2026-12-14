@@ -1,5 +1,5 @@
 // ED-31 (P2-1b): the context button follows the cursor, Prikaz sets the text size on the screen, and a phone
-// gets "Brzi alati" above the keyboard with only the tools this editor has. Invented assignment, invented server.
+// keeps the bottom dock while writing (the old "Brzi alati" bar is gone). Invented assignment, invented server.
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
 import { clickBarTool } from "./fixtures/bar-tool";
@@ -58,20 +58,29 @@ test.describe("ED-31 on a wide screen", () => {
     await openEditor(page);
     const sheet = page.locator(".manuscript").first();
     const size = () => sheet.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    expect(await size()).toBeCloseTo(16.5, 1);
+    // The prototype scales continuous text with the writing area's content width (2.77cqw).
+    const base = await sheet.evaluate((el) => {
+      const area = el.closest("main")!;
+      const style = getComputedStyle(area);
+      const width = area.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return Math.min(1.32 * rem, Math.max(1.09 * rem, width * 0.0277));
+    });
+    await expect.poll(size).toBeCloseTo(base, 1);
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Veći tekst (100 %)" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
     await expect(page.getByText("Tekst na zaslonu: 115 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
-    expect(await size()).toBeCloseTo(16.5 * 1.15, 1);
+    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
     await page.reload();
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
     await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
+    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Manji tekst" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-text-size", /.*/);
-    expect(await size()).toBeCloseTo(16.5, 1);
+    await expect.poll(size).toBeCloseTo(base, 1);
   });
 
   test("no Brzi alati on a wide screen", async ({ page }) => {
@@ -83,31 +92,22 @@ test.describe("ED-31 on a wide screen", () => {
 test.describe("ED-31 on a phone", () => {
   test.use({ viewport: { width: 390, height: 800 } });
 
-  test("Brzi alati shows while writing, with only the tools this editor has", async ({ page }) => {
+  test("the dock stays while writing, no Brzi alati, and Navod, Komentar and Za provjeru are in the bar's Više", async ({ page }) => {
     const editor = await openEditor(page);
-    const bar = page.getByRole("toolbar", { name: "Brzi alati" });
-    await expect(bar).toBeVisible();
-    const names = (await bar.getByRole("button").allInnerTexts()).map((n) => n.trim());
-    expect(names).toEqual(["Poništi", "Navod", "Komentar", "Za provjeru", "Više"]);
+    // STUD-1: the package keeps its bottom dock while typing and has no quick bar; the tools are in the bar and its Više.
+    await expect(page.getByRole("toolbar", { name: "Brzi alati" })).toHaveCount(0);
+    await expect(page.locator("[data-student-dock]")).toBeVisible();
+    const bar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
 
     await page.keyboard.type("Izmišljena rečenica.");
-    await bar.getByRole("button", { name: "Poništi" }).click();
+    await bar.locator('[data-toolbar-action="undo"]').click();
     await expect(editor).not.toContainText("Izmišljena rečenica.");
-
-    await bar.getByRole("button", { name: "Više" }).click();
-    const more = (await page.getByRole("menuitem").allInnerTexts()).map((n) => n.trim());
-    expect(more).toEqual(["Umetni", "Uredi", "Posebni znak", "Ponovi", "Podebljano", "Kurziv", "Naredbe"]);
-    await page.getByRole("menuitem", { name: "Ponovi" }).click();
+    await bar.locator('[data-toolbar-action="redo"]').click();
     await expect(editor).toContainText("Izmišljena rečenica.");
-    await editor.focus();
-    await bar.getByRole("button", { name: "Navod", exact: true }).click();
-    const citation = page.getByRole("dialog", { name: "Umetni navod" });
-    await expect(citation.getByRole("status")).toContainText("Nema izvora.");
-    await page.keyboard.press("Escape");
-    await expect(citation).toHaveCount(0);
-    await editor.focus();
-    await editor.press("End");
-    await bar.getByRole("button", { name: "Komentar", exact: true }).click();
-    await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
+    await expect(page.locator("[data-student-dock]")).toBeVisible();
+
+    await bar.getByRole("button", { name: "Više", exact: true }).click();
+    const more = (await page.getByRole("menuitem").allInnerTexts()).map((n) => n.trim());
+    for (const name of ["Navod", "Komentar", "Za provjeru"]) expect(more.some((n) => n.startsWith(name)), `${name} in Više`).toBe(true);
   });
 });

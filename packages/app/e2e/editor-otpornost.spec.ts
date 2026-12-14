@@ -261,7 +261,7 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   const second = await context.newPage();
   await serve(second, server);
   await second.goto(`/aplikacija${work.path}`);
-  await expect(second.getByText("Otvoreno u drugoj kartici, samo čitanje")).toBeVisible({ timeout: 20_000 });
+  await expect(second.locator("header[data-one-bar]").getByText("Otvoreno u drugoj kartici, samo čitanje")).toBeVisible({ timeout: 20_000 });
   await expect(second.getByText(/Ova kartica ništa ne sprema dok je druga otvorena/)).toBeVisible();
   await skipGuide(second);
   const other = second.locator('.ProseMirror').first();

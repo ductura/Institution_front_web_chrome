@@ -11,6 +11,7 @@ import type { TimeMachinePort, Version } from "../../student/time-machine/model"
 import { workHistoryHr as t } from "./messages.hr";
 import { historyRows } from "./work-history";
 import { WorkHistoryHost } from "./WorkHistoryHost";
+import { WorkHistoryDialog } from "./WorkHistoryDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no modal dialog; the shared Dialog only needs the calls to exist.
@@ -72,9 +73,11 @@ describe("WorkHistoryHost", () => {
     expect(el.querySelector("dialog")).toBeNull();
     await ask();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
-    expect(el.textContent).toContain(t.listTitle(3));
+    expect(el.textContent).toContain(t.listTitle);
     expect([...el.querySelectorAll("[data-work-history] li button")].map((b) => b.textContent))
       .toEqual([`Verzija 3${t.day("2026-11-20T09:15:00.000Z")}`, `Predaja 1${t.day("2026-11-19T10:00:00.000Z")}`, `Verzija 1${t.day("2026-11-18T08:30:00.000Z")}`]);
+    expect(el.textContent).not.toContain(t.compareTitle);
+    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
     expect(el.textContent).toContain(t.compareTitle);
     // Without two sent versions there is nothing to choose: the reason is shown instead of the menu.
     expect(el.textContent).toContain("Za usporedbu su potrebne dvije poslane verzije.");
@@ -91,6 +94,28 @@ describe("WorkHistoryHost", () => {
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === t.back)!;
     await act(async () => { back.click(); });
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
+  });
+
+  it("returns directly to the list after opening version text from a comparison", async () => {
+    const el = await mount(createElement(WorkHistoryDialog, {
+      open: true, onClose: () => {}, documentId: "dok-1", replayHref: "/r",
+      port: fakeTimeMachinePort(), client: noComparison,
+      readCurrent: () => ({ kind: "ready" as const, blocks: [] }),
+    }));
+    await settle();
+    const click = async (label: string) => {
+      const button = [...el.querySelectorAll("button")].find((item) => item.textContent === label)!;
+      await act(async () => { button.click(); });
+      await settle();
+    };
+    await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
+    await settle();
+    expect(el.querySelector("dialog h2")?.textContent).toBe(t.compareCurrentTitle("Verzija 3"));
+    await click(t.showText);
+    expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
+    await click(t.back);
+    expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);
+    expect(el.querySelectorAll("[data-work-history] li button")).toHaveLength(3);
   });
 
   it("says when there are no versions yet", async () => {
@@ -127,7 +152,6 @@ describe("WorkHistoryHost", () => {
   describe("Spremi točku", () => {
     const named = (revision: number, name: string): Version => ({ ...version("checkpoint", revision), name }) as Version;
     const typeName = async (el: HTMLElement, value: string) => {
-      await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.saveOpen)!.click(); });
       const input = el.querySelector<HTMLInputElement>("[data-save-point] input")!;
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -186,6 +210,7 @@ describe("WorkHistoryHost", () => {
     }) as unknown as ComparisonApi;
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort(), client }));
     await ask();
+    await act(async () => { [...el.querySelectorAll("button")].find((b) => b.textContent === t.compareVersions)!.click(); });
     await settle();
     const selects = [...el.querySelectorAll("[data-work-history] select")];
     expect(selects).toHaveLength(1);

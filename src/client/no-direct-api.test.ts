@@ -88,7 +88,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
     "packages/app/public/sw.js": {
       rules: Object.freeze(["fetch", "Cache API"]),
-      sha256: "08b48f538f9b00a69fd86800e2fd96ae2bef631557c9bdbabf0c43b28bddb3f3",
+      sha256: "3a149f6e261a4086bb7c361f86ee5e183bd304356bc06eca73470df20a9bef9d",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1
     "src/client/shell-cache.ts": {

@@ -34,4 +34,14 @@ describe("dialog-request", () => {
     expect(requestDialog("rules", target)).toBe(false);
     expect(heard).toEqual(["import", "rules"]);
   });
+
+  // STUD-2: the rail's "Pronađi alat" and (?) ask for the palette and the shortcut list by the same event.
+  it("carries the palette and the shortcut list too", () => {
+    const target = new EventTarget();
+    const heard: string[] = [];
+    target.addEventListener("ductura:editor-dialog", (event) => { heard.push((event as CustomEvent<string>).detail); event.preventDefault(); });
+    expect(requestDialog("palette", target)).toBe(true);
+    expect(requestDialog("shortcuts", target)).toBe(true);
+    expect(heard).toEqual(["palette", "shortcuts"]);
+  });
 });

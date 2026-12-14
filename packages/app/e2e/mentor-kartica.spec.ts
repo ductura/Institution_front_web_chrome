@@ -48,7 +48,7 @@ async function openMentor(page: Page, width: number) {
     await drawer.focus();
     await page.keyboard.press("Enter");
   }
-  const tab = page.getByRole("tab", { name: "Mentor" });
+  const tab = page.getByRole("tab", { name: /^Rad/ });
   await tab.focus();
   await expect(tab).toBeFocused();
   await page.keyboard.press("Enter");

@@ -112,6 +112,15 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
           {shown.length === 0 ? <p className={own.noMatch} role="status">{w.noMatch}</p> : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} />}
         </>
       ) : null}
+      {ready && !filtered ? (
+        <section aria-labelledby="sample-work-heading">
+          <h2 id="sample-work-heading">Ogledni diplomski rad</h2>
+          <a className={own.reset} href={appHref(base, "/ogledni-rad")} target="_blank" rel="noopener noreferrer">
+            Politička participacija mladih u digitalnom dobu
+          </a>
+          <p>Isprobaj pisanje, komentare mentora i predaju. Primjer se otvara u novoj kartici. Izmjene ostaju u njoj do zatvaranja i ne šalju se nastavniku.</p>
+        </section>
+      ) : null}
       {/* KONZ-STUDENT-WEB: who opened the works and sessions and who changed a grade (student.action-log.get). */}
       {ready && items.length > 0 ? <ActionLog here="/student/moji-radovi" /> : null}
     </Frame>

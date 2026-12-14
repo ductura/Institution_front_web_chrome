@@ -74,8 +74,14 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
   cursor: pointer;
   border: 0;
   color: inherit;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
 }
-
 /* The chapter popover's prototype .mini controls use compact dimensions with a fine pointer. */
 @media (min-width: 1051px) and (pointer: fine) {
   .mini.mini { inline-size: 26px; min-inline-size: 26px; block-size: 26px; min-block-size: 26px; padding: 0; border-color: var(--rule-2); color: var(--ink-2); font-size: 14px; }

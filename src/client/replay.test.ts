@@ -115,7 +115,7 @@ describe("optional replay events from the current server", () => {
   ];
   it.each(unsupported)("refuses unsupported events without showing part of a history: %j", async (fields) => {
     const later = { ...pageOf(one, 2, 2), ...fields };
-    expect(parseReplayPage(later, 2, one.head as EvidenceChainHeadV2)).toBeNull();
+    expect(parseReplayPage(later, 2, one.head as EvidenceChainHeadV2)).toMatchObject(fields);
     const { fetcher } = scripted([ok({ ...pageOf(one, 0, 2), ...noEvents }), ok(later)]);
     expect(await loadReplay(DOC, () => true, fetcher)).toEqual({ kind: "unavailable" });
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -179,6 +179,43 @@ describe("parseReplayPage (DAN-537)", () => {
   ];
   it.each(rejected)("rejects %s", (_name, value, from, pinned) => {
     expect(parseReplayPage(value, from, pinned)).toBeNull();
+  });
+});
+
+describe("new server replay annotations", () => {
+  const page = pageOf(one, 0, 3);
+  const restore = { kind: "restore", revision: 3, restoredFromRevision: 1 };
+  const suggestion = {
+    kind: "accepted_suggestion", suggestionId: "12345678-1234-1234-1234-123456789abc", authorRole: "teacher",
+    beforeRevision: 1, anchor: { nodeId: "a", prefix: "", suffix: "", quote: "x", startHint: 0, endHint: 1 },
+  };
+  it("reads empty or populated maps without changing the signed bytes", async () => {
+    const read = (fields: object) => fetchReplayRecord(DOC, () => true, scripted([ok({ ...page, ...fields })]).fetcher);
+    expect(await read({ restores: {}, suggestions: {} })).toStrictEqual(await read({}));
+    const marks = { restores: { [one.hashes[2]]: restore }, suggestions: { [one.hashes[1]]: suggestion } };
+    expect(await read(marks)).toMatchObject({ kind: "ok", record: { ...marks, segments: one.segments } });
+    expect(await read({ restores: { ["d".repeat(64)]: restore } })).toEqual({ kind: "unavailable" });
+    expect(await read({ suggestions: { ["d".repeat(64)]: suggestion } })).toEqual({ kind: "unavailable" });
+  });
+  it("refuses malformed annotations and unrelated properties", () => {
+    for (const fields of [
+      { restores: null }, { suggestions: [] }, { restores: { bad: restore } }, { unexpected: {} },
+      { restores: { [one.hashes[0]]: { ...restore, restoredFromRevision: 3 } } },
+      { suggestions: { [one.hashes[1]]: { ...suggestion, authorRole: "student" } } },
+      { suggestions: { [one.hashes[1]]: { ...suggestion, anchor: { ...suggestion.anchor, extra: true } } } },
+    ]) expect(parseReplayPage({ ...page, ...fields }, 0, null)).toBeNull();
+  });
+  it("preserves marks across pages and rejects a mark supplied on another segment's page", async () => {
+    const first = { ...pageOf(one, 0, 2), restores: { [one.hashes[0]]: restore } };
+    const later = { ...pageOf(one, 2, 2), suggestions: { [one.hashes[2]]: suggestion } };
+    const read = await fetchReplayRecord(DOC, () => true, scripted([ok(first), ok(later)]).fetcher);
+    expect(read).toMatchObject({ kind: "ok", record: {
+      restores: first.restores, suggestions: later.suggestions, segments: one.segments,
+    } });
+
+    const misplaced = { ...later, suggestions: { [one.hashes[0]]: suggestion } };
+    expect(await fetchReplayRecord(DOC, () => true, scripted([ok(first), ok(misplaced)]).fetcher))
+      .toEqual({ kind: "unavailable" });
   });
 });
 

@@ -25,6 +25,7 @@ import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/documen
 
 import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensics/crypto";
 
+import { replayMarks, type RestoreMark, type SuggestionMark } from "./replay-marks";
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
 import { buildReplayPlayer, type ReplayPlayer, type ReplayRecord } from "./replay-record/replay-player";
 import type { ReplayResolution } from "./replay-record/replay-timeline";
@@ -51,6 +52,8 @@ export type ReplayPage = {
   resumeDocuments: Record<string, string>;
   /** KR-V4-RESOLUTION: per segment hash; checked against the page's segments by `readPage`. */
   resolutions: Record<string, ReplayResolution>;
+  restores: Record<string, RestoreMark>;
+  suggestions: Record<string, SuggestionMark>;
   /** REPRO-SESIJE-SRV (API 1.256.0): the writing sessions of the whole record, on the first page only; empty when absent or not well formed. */
   sessions: ReplaySession[];
 };
@@ -60,10 +63,8 @@ export type ReplaySession = { number: number; firstIndex: number; lastIndex: num
 
 const HASH = /^[0-9a-f]{64}$/;
 const KEYS = ["replayFormat", "segmentCount", "head", "from", "next", "startDocument", "segments", "resumeDocuments"];
-/** These event kinds need player support before a nonempty map can be replayed faithfully. */
-const EMPTY_EVENT_MAPS = ["restores", "suggestions"];
-/** The current server also emits empty event maps for ordinary histories; older servers omit them. */
-const OPTIONAL_KEYS = ["resolutions", "sessions", ...EMPTY_EVENT_MAPS];
+/** Since API 1.193.0 every page also has `resolutions` and since 1.256.0 the first page `sessions`; the contract keeps both optional for older servers. */
+const OPTIONAL_KEYS = ["resolutions", "sessions", "restores", "suggestions"];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -138,9 +139,6 @@ function sessionsOf(value: unknown, from: number, count: number): ReplaySession[
  */
 export function parseReplayPage(value: unknown, from: number, pin: EvidenceChainHeadV2 | null): ReplayPage | null {
   if (!withOptional(value, KEYS, OPTIONAL_KEYS) || value.replayFormat !== REPLAY_PAGE_FORMAT) return null;
-  // Do not discard an event and show its change as ordinary input. Until the player represents
-  // restores and accepted suggestions, only an absent or strictly empty map is supported.
-  if (EMPTY_EVENT_MAPS.some((key) => Object.hasOwn(value, key) && !exactly(value[key], []))) return null;
   const { segmentCount: count, next, startDocument, segments } = value;
   if (!whole(count, 0) || value.from !== from) return null;
 
@@ -157,7 +155,8 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
   const resumeDocuments = texts(value.resumeDocuments);
   if (resumeDocuments === null) return null;
   const resolutions = Object.hasOwn(value, "resolutions") ? resolutionsOf(value.resolutions) : {};
-  if (resolutions === null) return null;
+  const annotations = replayMarks(value, segments.length);
+  if (resolutions === null || annotations === null) return null;
   // A segment resolves at most one conflict, so a page has no more marks than segments.
   if (Object.keys(resolutions).length > segments.length) return null;
 
@@ -181,13 +180,14 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
     segments: segments as string[],
     resumeDocuments,
     resolutions,
+    ...annotations,
     sessions: sessionsOf(value.sessions, from, count),
   };
 }
 
 /** True when every mark of `page` names a segment on it (the SHA-256 of its exact text). */
 async function marksOnPage(page: ReplayPage): Promise<boolean> {
-  const keys = Object.keys(page.resolutions);
+  const keys = [...Object.keys(page.resolutions), ...Object.keys(page.restores), ...Object.keys(page.suggestions)];
   if (keys.length === 0) return true;
   const hashes = new Set(await Promise.all(page.segments.map((segment) => sha256WebCrypto(segment))));
   return keys.every((key) => hashes.has(key));
@@ -256,6 +256,8 @@ export async function fetchReplayRecord(
     const segments: string[] = [];
     const resumeDocuments: Record<string, string> = {};
     const resolutions: Record<string, ReplayResolution> = {};
+    const restores: Record<string, RestoreMark> = {};
+    const suggestions: Record<string, SuggestionMark> = {};
     let from: number | null = 0;
     let changed = false;
     while (from !== null) {
@@ -282,11 +284,21 @@ export async function fetchReplayRecord(
         if (Object.hasOwn(resolutions, hash)) return { kind: "unavailable" };
         resolutions[hash] = mark;
       }
+      for (const [hash, mark] of Object.entries(page.restores)) {
+        if (Object.hasOwn(restores, hash)) return { kind: "unavailable" };
+        restores[hash] = mark;
+      }
+      for (const [hash, mark] of Object.entries(page.suggestions)) {
+        if (Object.hasOwn(suggestions, hash)) return { kind: "unavailable" };
+        suggestions[hash] = mark;
+      }
       segments.push(...page.segments);
       from = page.next;
     }
     if (!changed) {
       const record: ReplayRecord = { startDocument, segments, head: pin, resumeDocuments };
+      if (Object.keys(restores).length > 0) record.restores = restores;
+      if (Object.keys(suggestions).length > 0) record.suggestions = suggestions;
       // A record with no mark is the record of before (no field), so every reader sees it the same way.
       return { kind: "ok", record: Object.keys(resolutions).length === 0 ? record : { ...record, resolutions }, sessions };
     }
@@ -339,6 +351,11 @@ export async function loadReplay(
 ): Promise<ReplayOutcome> {
   const read = await fetchReplayRecord(documentId, current, fetcher);
   if (read.kind !== "ok") return read;
+  // The reader preserves these annotations, but the timeline and views do not represent them yet.
+  // Do not show their changes as ordinary input until the player supports their meaning.
+  if (Object.keys(read.record.restores ?? {}).length > 0 || Object.keys(read.record.suggestions ?? {}).length > 0) {
+    return { kind: "unavailable" };
+  }
   const steps = replayStepsFor(read.record);
   if (steps === null) return { kind: "unavailable" };
   const player = await buildReplayPlayer(read.record, steps);

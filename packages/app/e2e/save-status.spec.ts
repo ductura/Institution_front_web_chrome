@@ -119,8 +119,24 @@ for (const width of [390, 1280]) {
       await typeOffline(page, context);
       await setTheme(page, theme);
       await axe(page, info, `save-status-${width}-${theme}`);
-      const box = await bar(page).boundingBox();
-      expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+      const header = page.locator("header[data-one-bar]");
+      const cloud = header.locator("[data-cloud]");
+      const dock = page.locator('[data-student-dock=""]');
+      if (width === 390) {
+        // The mobile header mirrors the full save message in the cloud's accessible name.
+        await expect(bar(page)).toBeHidden();
+        await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+        await expect(dock.locator("button[data-dock]")).toHaveText(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
+      }
+      const visible = width === 390 ? [header, cloud, page.locator("[data-above-sheet]"), dock] : [bar(page)];
+      for (const element of visible) {
+        await expect(element).toBeVisible();
+        await expect(element).toBeInViewport({ ratio: 0.99 });
+        const box = (await element.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(await hiddenFocus(page)).toEqual([]);
     });
   }
