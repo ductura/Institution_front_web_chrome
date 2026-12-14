@@ -200,12 +200,12 @@ export function CourseListCard({ course }: { course: TeacherCourse }) {
     <CalmRow title={course.name} headingLevel={2}
       details={course.assignments.length > 0 ? (
         <details onToggle={event => setTasksOpen(event.currentTarget.open)}>
-          <summary className={styles.taskToggle}>Zadaci · {course.assignments.length}</summary>
+          <summary className={styles.taskToggle}>Zadaci ({course.assignments.length})</summary>
           {tasksOpen && course.assignments.map(a => (
             <div key={a.id} className={styles.taskLine}>
               <span>{a.title} <small>{dueText(a.dueAt)}</small></span>
               <TaskCardLink tone="secondary" href={appHref(base, taskPaths(a.id).submissions)}
-                aria-label={`Predaje · ${a.title}`}>Predaje</TaskCardLink>
+                aria-label={`Predaje za ${a.title}`}>Predaje</TaskCardLink>
             </div>
           ))}
         </details>
