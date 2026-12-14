@@ -226,7 +226,8 @@
   function practiceStatus(c,q,alt){
     const d=exchange(c,alt?'whatIf':'practice',q);
     return !d?phase(alt?q.altTurns:q.turns):d.decision==='ok'?'Potvrđeno':
-      d.decision==='again'?'Dopuna':d.waiting?'Čeka pregled':d.topic?'Čeka odgovor':'Privatno';
+      d.decision==='again'?'Dopuna':d.waiting?'Čeka pregled':d.topic?'Čeka odgovor':
+      d.submitted?'Bez odgovora':'Privatno';
   }
   function renderDefense(c){
     const m=model(c),u=ui(c);fromMap(c);
@@ -443,19 +444,29 @@
 
   // Describe private actions to assistive technology and show the explanation
   // as soon as the teacher starts interacting with the form.
-  function privateGuidance(c,id,description){
-    const form=element(c,id)?.closest('.d-stack');
+  function privateGuidance(c,id,description,decided=false){
+    const field=element(c,id),form=field?.closest('.d-stack');
     if(!form)return;
-    for(const control of form.querySelectorAll('input,textarea,select,button')){
-      control.setAttribute('aria-description',description);
-      control.title=description;
-    }
-    form.addEventListener('focusin',()=>{
-      const notice=form.querySelector('.d-note')||form.appendChild(document.createElement('p'));
+    // Keep references and navigation controls outside the decision's description.
+    const controls=id==='comment'?[field,...form.querySelectorAll('[data-do="cc-ready-ok"],[data-do="cc-ready-again"]')]:
+      form.querySelectorAll('input,textarea,select,button');
+    let notice;
+    const show=()=>{
+      if(notice)return;
+      notice=form.querySelector(':scope > .d-note')||form.appendChild(document.createElement('p'));
       notice.className='d-note';
       notice.setAttribute('role','status');
       notice.textContent=description;
-    },{once:true});
+    };
+    for(const control of controls){
+      control.setAttribute('aria-description',description);
+      control.title=description;
+      control.addEventListener('focus',show,{once:true});
+      // Re-rendering a new form under a stationary cursor also fires pointerenter.
+      control.addEventListener('pointermove',show,{once:true});
+      control.addEventListener('pointerdown',show,{once:true});
+    }
+    if(decided)show();
   }
 
   // A preparation item only turns green when a mentor explicitly marks it ready.
@@ -496,8 +507,7 @@
     const comment=r.shared?.topic?sharedPanel(c,r,'ready',r.shared):c.teacher?
       (r.shared&&!r.shared.submitted?sharedPanel(c,r,'ready',r.shared)+note('Odluka ispod ostaje privatna.'): '')+
       input('comment','Uputa ili obrazloženje','Što je uvjerljivo, a što treba još uvježbati?',r.comment)+
-      row(actionBtn('ready-ok','Potvrdi spremnost','Check')+b('ready-again','Za vježbu','RotateCcw')+
-        (r.shared?.submitted?note(r.shared.locked+' Odluka ostaje privatna.') : '')) :
+      row(actionBtn('ready-ok','Potvrdi spremnost','Check')+b('ready-again','Za vježbu','RotateCcw')) :
       (r.comment?conversation(c.mentor||'Mentor',r.comment,r.updated):'')+
       (r.status==='practice'?input('reason','Kako se pripremaš?','Ukratko opiši što je sada jasnije ili gdje trebaš pomoć.',r.reflection)+row(actionBtn('ready-ask','Zatraži pregled','Send')) :
        r.status==='asked'?row(note('Mentor još nije pregledao ovu točku.')+flip(c)):row(go('portfolio','Dodaj osvrt','BookmarkPlus',r.pid)));
@@ -554,6 +564,10 @@
   },c=>{
     const d=exchange(c,'readiness',whole(c));
     if(d?.submitted&&!d.topic)privateGuidance(c,'read-note','Odluka se sprema privatno. '+d.locked);
+    if(d?.submitted&&element(c,'comment')){
+      const item=pick(model(c).ready,ui(c).ready);
+      privateGuidance(c,'comment',d.locked+' Odluka ostaje privatna.',!!item?.updated);
+    }
     return listen(c,'readiness');
   });
 
@@ -672,6 +686,20 @@
       (p.clarify?'':input('clarify','Zatraži pojašnjenje','Što ti još nije jasno?')+row(actionBtn('clarify','Pitaj oba mentora','Send')));
     return split(lead+card(area),rail)
   }
+  // The teacher plays both parts locally. Keep unsubmitted text out of saved notes
+  // and separate by discussion and writer, even when both edit the same field.
+  function rememberPairInput(c){
+    const u=ui(c),p=pick(model(c).pairs,u.pair);
+    const field=element(c,'view')||element(c,'consensus')||element(c,'objection');
+    if(!p||!field||!c.teacher)return;
+    const drafts=u.pairDrafts??=new WeakMap(),writer=u.second?'second':'lead';
+    const byWriter=drafts.get(p)||{};
+    if(byWriter[writer]?.id===field.id)field.value=byWriter[writer].text;
+    field.addEventListener('input',()=>{
+      byWriter[writer]={id:field.id,text:field.value};
+      drafts.set(p,byWriter);
+    });
+  }
   registerScreen('coMentor',renderPair,(c,cmd,id)=>{
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair),who=u.second?'second':'lead';
     if(cmd==='pair-open'&&live(c))return window.D30.host.mentors(read(c,'anchor')||p?.pid||first(c));
@@ -705,20 +733,25 @@
       case 'view':
         if(!u.second||p.second)return;
         if(!read(c,'view'))return msg(c,'Napiši preporuku.','view');
+        u.pairDrafts?.delete(p);
         p.second=read(c,'view');return c.refresh('Obje su preporuke uz odlomak.');
       case 'propose':
         if(!p.second||p.proposal)return;
         if(!read(c,'consensus'))return msg(c,'Predloži zajedničku uputu.','consensus');
+        u.pairDrafts?.delete(p);
         p.proposal=read(c,'consensus');p.author=who;return c.refresh('Prijedlog čeka drugu stranu.');
       case 'agree':case 'disagree':
         if(!p.proposal||p.author===who)return;
+        if(cmd==='disagree'&&!read(c,'objection'))return msg(c,'Objasni što treba uskladiti.','objection');
+        u.pairDrafts?.delete(p);
         if(cmd==='agree'){p.final=p.proposal;p.date=time(c);return c.refresh(c.privateReview?'Uputa je potvrđena u privatnom pregledu.':'Student vidi zajedničku uputu.')}
-        if(!read(c,'objection'))return msg(c,'Objasni što treba uskladiti.','objection');
         p.notes.push({author:p.author,text:p.proposal,date:time(c)},{author:who,text:read(c,'objection'),date:time(c)});
         p.proposal='';p.author='';return c.refresh('Oba mentora mogu predložiti novu uputu.')
     }
   },c=>{
-    if(c.privateReview)privateGuidance(c,'partner','Vježba je privatna. Pišeš oba prijedloga.');
+    if(!c.privateReview)return;
+    privateGuidance(c,'partner','Vježba je privatna. Pišeš oba prijedloga.');
+    rememberPairInput(c);
   });
 
   // One portfolio belongs to this local project. Other works are referenced by title only.

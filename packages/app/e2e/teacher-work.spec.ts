@@ -450,6 +450,14 @@ test("a teacher previews a defence question and receives a student's cited respo
   await expect(page.locator("[data-thread-number]").filter({ hasText: question })).toBeVisible();
   await open();
   await expect(studio.getByText("Čeka se odgovor")).toBeVisible();
+  const waiting = studio.locator(".cm-grid").getByRole("button", { name: "Prikaži kao student" });
+  await waiting.click();
+  await expect(studio.getByText("Pregled za studenta", { exact: true })).toBeFocused();
+  await expect(studio.getByRole("heading", { name: question, exact: true })).toBeVisible();
+  await expect(studio.locator(".cm-marked mark")).toHaveText(text);
+  await studio.getByRole("button", { name: "Natrag na obranu" }).click();
+  await expect(waiting).toBeFocused();
+  expect(rows).toHaveLength(1);
   rows.push({ ...common, anchor: null, state: "answered", position: 2, commentId: "00000000-0000-4000-8000-000000000002",
     authorRole: "student", isOwn: false, body: "Dokaz iz rada, odlomak 1, znak " + (text.length + 2) + "\n„Izmišljeni odlomak”\n\nObrazloženje\n" + answer });
   await expect(studio.getByText(answer)).toBeVisible({ timeout: 15000 });
@@ -975,7 +983,35 @@ test("the teacher can preview an unsent defence as a student without changing ro
   await expect(studio.locator(".cm-root")).toContainText("Kako je odabran uzorak?");
   await expect(studio.locator(".cm-root")).toContainText("Ovo je pregled nacrta.");
   await studio.getByRole("button", { name: "Natrag na obranu" }).click();
+  await expect(studio.getByRole("button", { name: "Prikaži kao student" })).toBeFocused();
   await expect(studio.locator("#cm-question")).toHaveValue("Kako je odabran uzorak?");
+  expect(seen).not.toContain("/api/v1/comments/create");
+});
+
+test("a submitted defence keeps the warning and prepares an ordinary comment in one step", async ({ page }) => {
+  const { seen } = await fakeServer(page);
+  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  }));
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  await studio.getByRole("searchbox").fill("55");
+  await studio.getByRole("searchbox").press("Enter");
+  const question = "Na čemu se temelji tvrdnja?";
+  await studio.locator("#cm-question").fill(question);
+  await expect(studio.getByRole("button", { name: "Postavi pitanje" })).toHaveCount(0);
+  await studio.getByRole("button", { name: "Prikaži kao student" }).click();
+  await expect(studio.locator(".cm-root")).toContainText("Predani rad je zaključan.");
+  await studio.locator("button.d-logo").click();
+  await studio.getByRole("searchbox").fill("57");
+  await studio.getByRole("searchbox").press("Enter");
+  await expect(studio.locator("#cm-question")).toHaveValue(question);
+  await expect(studio.locator(".cm-root")).toContainText("Za odgovor studenta najprije vrati rad na doradu.");
+  await studio.getByRole("button", { name: "Prenesi pitanje u komentar" }).click();
+  const form = page.getByRole("form", { name: comments.newTitle });
+  await expect(form.locator("textarea").first()).toHaveValue(question);
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 

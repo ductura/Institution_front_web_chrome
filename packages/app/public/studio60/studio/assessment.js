@@ -100,7 +100,8 @@
     if(!realReview(c))return '';
     const threads=forCriterion(c,k),u=ui(c);
     const reason=blocked(c);
-    if(reason&&!threads.length&&!k.answers.mentor)return '';
+    // A locked submission with no conversation explains the next step alongside the rating.
+    if(reason&&!threads.length&&(!k.answers.mentor||discussion(c)?.submitted))return '';
     const invite=reason||(!threads.some(t=>!t.closed)?`<section class="d-card d-stack">
       <h3>Samoprocjena studenta</h3>${paragraphSelect(c,'rubric-block','Odlomak za komentar',u.rubricBlock||k.links[0]?.id||c.selected)}
       ${small('Poziv sadrži kriterij, broj kruga i inačicu rada. Za povezivanje odgovora zadrži prva četiri retka. Tvoja procjena i bilješke ostaju privatne.')}
@@ -216,23 +217,27 @@
         ${r.note?escLines(r.note):small('Bez dodatne bilješke.')}<div class="d-note">${h(r.at)} · ${h(r.version)}</div></section>`
     }).join('')+'</div>'
   }
-  function evaluation(c,k){
-    const answers=comparison(c,k,k.history.length+1),a=answers[who(c)],both=answers.student&&answers.mentor;
+  const nextRound=()=>button('as-round','Otvori novi krug','RefreshCcw','soft');
+  function evaluation(c,k,answers){
+    const a=answers[who(c)],both=answers.student&&answers.mentor;
     const past=k.history.length?`<details><summary>${c.privateReview?'Prethodne procjene':'Prethodne usporedbe'} · ${k.history.length}</summary>${k.history.map((v,i)=>`<h3>${i+1}. krug · ${h(v.title)}</h3>${small(v.desc)}${compare(k,comparison(c,v,i+1))}`).join('')}</details>`:'';
     const intro=`<div class="d-between"><span class="d-kicker">${k.history.length+1}. krug</span>${icon(both?'Columns2':'ClipboardPenLine',20)}</div>`;
     if(both)return `<aside class="d-card d-stack">${intro}<h2>Usporedba procjena</h2>${compare(k,answers)}
       ${small(realReview(c)?'Usporedba prikazuje posljednju samoprocjenu iz komentara i tvoju privatnu procjenu.':'Procjene su unijeli student i mentor. Svaka se odnosi na svoj trenutak pregleda.')}
-      ${c.teacher?button('as-round','Otvori novi krug','RefreshCcw','soft'):''}${past}</aside>`;
+      ${c.teacher?nextRound():''}${past}</aside>`;
+    const submitted=discussion(c)?.submitted&&!forCriterion(c,k).length;
+    const privacy=submitted?'Rad je predan. Procjena je privatna. Za odgovor studenta vrati rad na doradu.':
+      'Privatna procjena u Studiju. Za službenu procjenu otvori Alate aplikacije.';
     if(a)return `<aside class="d-card d-stack">${intro}<h2>${h(levels[a.level])}</h2>${escLines(a.note)}
-      ${small(c.privateReview?'Privatna procjena u Studiju. Za službenu procjenu otvori Alate aplikacije.':'Tvoja je procjena predana. Druga će biti vidljiva kad obje strane potvrde ovaj kriterij.')}
-      ${c.privateReview?button('as-round','Otvori novi krug','RefreshCcw','soft'):button('as-toggle',c.teacher?'Isprobaj kao student':'Isprobaj kao mentor','UserRound','soft')}${past}</aside>`;
+      ${small(c.privateReview?privacy:'Tvoja je procjena predana. Druga će biti vidljiva kad obje strane potvrde ovaj kriterij.')}
+      ${c.privateReview&&!realReview(c)?nextRound():button('as-toggle',c.teacher?'Isprobaj kao student':'Isprobaj kao mentor','UserRound','soft')}${past}</aside>`;
     const d=draft(c);
     return `<aside class="d-card d-stack">${intro}<h2>${c.teacher?'Tvoja procjena':'Samoprocjena'}</h2>
       <div class="as-choices">${Object.entries(levels).map(([v,label])=>`<label class="as-choice"><input type="radio" name="as-rating" value="${v}" ${d.level===v?'checked':''}><span>${label}</span></label>`).join('')}</div>
       ${field('as-explain','Obrazloženje',d.note||'','Na čemu temeljiš ovu procjenu?','area','maxlength="2000"')}
       ${button('as-submit',c.teacher?'Potvrdi procjenu':'Predaj samoprocjenu','Check','primary','aria-describedby="as-rating-info"')}
       <div class="d-note" id="as-rating-info">${icon('LockKeyhole',15)} ${c.privateReview&&!realReview(c)?'Ova procjena ostaje privatna.':'Usporedba se prikazuje tek nakon obje potvrde za ovaj kriterij.'}
-        ${realReview(c)?'<span class="as-rating-privacy">Ova procjena ostaje privatna.</span>':''}</div>${past}</aside>`;
+        ${realReview(c)?'<span class="as-rating-privacy">Procjena je privatna.</span>':''}</div>${past}</aside>`;
   }
   function rubric(c){
     const a=state(c),u=ui(c),role=who(c);
@@ -255,6 +260,11 @@
       <div class="d-row">${button('as-save-criterion','Spremi kriterij','Check','primary')}${button('as-cancel','Odustani','','quiet')}</div></section></div>`;
     const list=para(c),focus=list.find(x=>x.id===c.args?.block)||list.find(x=>x.id===c.selected)||list[0];
     const canLink=c.teacher&&!locked;
+    const answers=comparison(c,k,k.history.length+1);
+    // The sample switch stays in the evaluation card. Keep the real round action with the locked criterion.
+    const lockNotice=realReview(c)&&answers.mentor&&!answers.student
+      ?`<p class="d-note as-lock">Kriterij i poveznice zaključani su do sljedećeg kruga. <button type="button" data-do="as-round">Otvori novi krug</button></p>`
+      :small(realReview(c)?'Nakon slanja poziva ili potvrde procjene kriterij i poveznice ostaju zaključani do sljedećeg kruga.':'Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.');
     const attach=canLink&&u.link&&list.length?`<div class="d-card d-stack">${paragraphSelect(c,'paragraph','Odaberi odlomak',focus?.id)}
       <div id="as-clip" class="d-quote">${h(focus?.text||'')}</div><div class="d-row">${button('as-add-link','Poveži','Link2','primary')}${button('as-cancel','Odustani','','quiet')}</div></div>`:'';
     const passages=k.links.map((x,i)=>{
@@ -269,8 +279,8 @@
       <section class="d-card d-stack"><div class="d-between"><span class="d-kicker">Kriterij ${a.criteria.indexOf(k)+1}</span>${canLink?button('as-edit','Uredi','PenLine','quiet'):''}</div>
       <h2>${h(k.title)}</h2>${escLines(k.desc)}
       <div class="d-between"><span class="d-note">Povezani odlomci · ${k.links.length}</span>${canLink&&list.length&&!u.link?button('as-link','Poveži odlomak','Plus','soft'):''}</div>
-      ${c.teacher&&locked?small(realReview(c)?'Nakon slanja poziva ili potvrde procjene kriterij i poveznice ostaju zaključani do sljedećeg kruga.':'Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.'):''}</section>
-      ${attach}${passages?'<section class="d-paper as-read">'+passages+'</section>':empty('Nema povezanih odlomaka za ovaj kriterij.')}${rubricDiscussion(c,k)}</div>${evaluation(c,k)}</div>`;
+      ${c.teacher&&locked?lockNotice:''}</section>
+      ${attach}${passages?'<section class="d-paper as-read">'+passages+'</section>':empty('Nema povezanih odlomaka za ovaj kriterij.')}${rubricDiscussion(c,k)}</div>${evaluation(c,k,answers)}</div>`;
   }
   function rubricAction(c,cmd,el){
     const a=state(c),u=ui(c),k=active(c),id=el.dataset.id,canEdit=c.teacher&&!lockedCriterion(c,k);
@@ -347,7 +357,7 @@
     const chapters=[...new Set(list.map(b=>b.chapter))];
     const visible=notes.filter(x=>x.shared||c.teacher);
     const publish='Prikaži studentu';
-    const notice='Nacrt je privatan. Komentar u radu ima tvoje ime i šalje se tek nakon potvrde.';
+    const notice='Privatan nacrt. Potvrdom šalješ komentar koji ima tvoje ime.';
     const preview=c.comment?'aria-describedby="as-comment-info" title="'+h(notice)+'"':'';
     const current=chapters.indexOf(focus?.chapter);
     const body=focus?`<section class="d-stack">

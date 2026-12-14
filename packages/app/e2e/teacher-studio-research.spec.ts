@@ -237,6 +237,30 @@ async function feed(page: Page, kind: string, body: string, replies: { role: str
   }, { available: true, submitted, rounds: [], topics: [topic] });
 }
 
+test("a private rating opens the student example separately and keeps the real round available", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  const host = page.locator("body");
+  await go(23);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("test-discussion", {
+    detail: { available: true, submitted: true, topics: [], rounds: [] },
+  })));
+  await frame.locator('[name=as-rating][value=met]').check();
+  await expect(frame.locator(".as-rating-privacy")).toBeVisible();
+  await frame.locator("#as-explain").fill("Bilješka prvog kruga");
+  await click("as-submit");
+  await expect(frame.getByText(/Za odgovor studenta vrati rad na doradu/)).toHaveCount(1);
+  const preview = frame.getByRole("button", { name: "Isprobaj kao student" });
+  await expect(preview).toHaveAttribute("aria-haspopup", "dialog");
+  await preview.click();
+  await expect(host).toHaveAttribute("data-action", "studio-example");
+  await expect(frame.locator("[data-do=as-edit]")).toHaveCount(0);
+  await click("as-round");
+  await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
+  await expect(frame.locator("#as-explain")).toHaveValue("");
+  await frame.getByText("Prethodne procjene", { exact: false }).click();
+  await expect(frame.locator(".as-compare")).toContainText("Bilješka prvog kruga");
+});
+
 test("a comparison uses a student reply, shares only a chosen level and follows corrections", async ({ page }) => {
   const { frame, click, go } = await openReview(page);
   const host = page.locator("body");
@@ -348,6 +372,23 @@ test("opening sentence focus keeps the shelf selection for the next tool", async
   await expect(frame.locator("#wt-linked")).toHaveValue(explicit);
 });
 
+test("a blind draft stays private until a signed comment preview is requested for its original paragraph", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  const host = page.locator("body");
+  await go(13);
+  await frame.locator("#as-blind-note").fill("Provjeri prvi odlomak.");
+  await expect(frame.locator("#as-comment-info")).toBeVisible();
+  await expect(frame.locator("#as-comment-info")).toContainText("ima tvoje ime");
+  await click("as-blind-draft");
+  await frame.locator("[data-do=as-blind-pick]").nth(1).click();
+  await expect(host).not.toHaveAttribute("data-action", /.+/);
+  await expect(frame.locator("#as-comment-info")).toBeVisible();
+  await click("as-blind-publish");
+  await expect(host).toHaveAttribute("data-action", "studio-comment");
+  await expect(host).toHaveAttribute("data-target", "2");
+  await expect(host).toHaveAttribute("data-preview", "Provjeri prvi odlomak.");
+});
+
 test("blind review targets its own paragraph without changing the next tool's selection", async ({ page }) => {
   const { frame, go } = await openReview(page);
   await go(14);
@@ -404,4 +445,65 @@ test("assessments and examples stay in their edition even when the editor revisi
   await expect(frame.locator(".d-content")).not.toContainText("Stari primjer.");
   await feed(page, "standards", "Mjerila i primjeri\nInačica rada: V2\nNovi primjer.", [], true);
   await expect(frame.locator(".d-content")).toContainText("Novi primjer.");
+});
+
+test("a separate analytical copy keeps its own trace, chart selection and saved inputs", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  await go(3);
+  await frame.locator("[data-sys=teacher]").click();
+  await click("ev-new-table");
+  await frame.locator("#ev-name").fill("Prvi skup");
+  await frame.locator("#ev-raw").fill("Naziv;Broj\nA;12\nB;8");
+  await click("ev-confirm-table");
+  await click("ev-cell");
+  await click("ev-link");
+  await click("ev-calculate");
+  await expect(frame.locator("#sc-pid option:checked")).toContainText("Na uzorku 12 i 8 biljaka");
+  await click("sc-import");
+  await frame.locator("#sc-name").fill("Ispitanici");
+  await frame.locator("#sc-raw").fill("Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12");
+  await click("sc-save-local");
+  await expect(frame.locator("#sc-pid")).toHaveValue("");
+  await frame.locator("#sc-set").selectOption({ label: "Prvi skup" });
+  await expect(frame.locator("#sc-pid option:checked")).toContainText("Na uzorku 12 i 8 biljaka");
+  await frame.locator("#sc-set").selectOption({ label: "Ispitanici" });
+  await expect(frame.locator("#sc-pid")).toHaveValue("");
+  await expect(frame.locator(".sc-answer")).toContainText("17,5");
+  await click("sc-save");
+  await click("sc-trial");
+  await click("sc-begin");
+  await expect(frame.locator("[data-do=sc-jump]")).toHaveCount(0);
+  for (const [i, input] of ["22", "40", "12", "32"].entries()) {
+    await frame.locator("#sc-in" + i).fill(input);
+  }
+  await click("sc-verify-input");
+  await frame.locator("#sc-answer").fill("17.5");
+  await click("sc-verify");
+  await expect(frame.getByRole("heading", { name: "Rezultati se podudaraju" })).toBeVisible();
+
+  await go(48);
+  await click("sc-style");
+  await frame.locator(".sc-bar").nth(1).click();
+  await click("sc-cell");
+  await expect(frame.locator(".sc-hi")).toHaveText("12");
+  await click("sc-cancel");
+  await expect(frame.locator(".sc-bar[aria-pressed=true] .sc-dot")).toBeVisible();
+  await expect(frame.locator(".sc-bar[aria-pressed=true]")).toContainText("37,50 %");
+  await click("sc-cell");
+  await frame.getByRole("button", { name: "Uredi ćeliju C3 · 12" }).click();
+  await expect(frame.locator("#ev-value")).toHaveValue("12");
+  await frame.locator("#ev-value").fill("16");
+  await click("ev-set-value");
+  await click("ev-calculate");
+  await expect(frame.getByText("17,5 p. b. → 5,0 p. b.", { exact: true })).toBeVisible();
+  await expect(frame.locator("#sc-pid")).toHaveValue("");
+  await frame.locator("#sc-pid").selectOption({ index: 1 });
+  await expect(frame.locator(".d-quote")).toContainText("Na uzorku 12 i 8 biljaka");
+  await click("sc-cell");
+  await click("sc-remove");
+  await expect(frame.locator("#ev-set option:checked")).toHaveText("Ispitanici");
+  await expect(frame.locator("[data-do=ev-delete]")).toBeVisible();
+  await click("ev-cancel");
+  await expect(frame.locator("#ev-set option")).toHaveCount(2);
+  await expect(page.locator("body")).not.toHaveAttribute("data-action", /.+/);
 });

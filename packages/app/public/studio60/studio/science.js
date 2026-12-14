@@ -10,6 +10,9 @@ const note=s=>`<p class="d-note">${h(s)}</p>`;
 const Q=(c,k)=>c.root.querySelector('#sc-'+k);
 const val=(c,k)=>Q(c,k)?.value.trim()||'';
 const review=c=>c.privateReview&&c.teacher&&!c.imported;
+const privateOrigin='Privatna analitička kopija';
+// Previously saved analytical copies only carried their source description.
+const analytical=d=>d?.imported&&(d.analytical||d.origin===privateOrigin);
 const role=c=>c.teacher?'Nastavnik':'Student';
 const paras=c=>c.blocks.filter(b=>b.kind==='p'&&b.text.trim());
 const para=(c,id)=>paras(c).find(b=>b.id===id);
@@ -107,13 +110,18 @@ function state(c){
     }
   }
   const d=set(u.sid)||set(c.ui.ev?.sid)||sets[0];
+  if(u.table&&u.sid!==d?.id)Object.assign(u,{table:false,remove:false,cell:''});
   if(d&&u.form?.sid!==d.id){
     u.sid=d.id;u.form=setup(d);u.chart=null;
-    // The host falls back to the first paragraph even when no text was selected.
+    // A new analytical copy is unrelated to the last selection in another table.
     const selected=c.args?.block===c.selected||c.quote||c.selected!==c.blocks[0]?.id;
-    if(review(c)&&selected&&para(c,c.selected))u.form.pid=c.selected;
+    if(review(c)&&!analytical(d)&&selected&&para(c,c.selected))u.form.pid=c.selected;
   }
-  if(d&&newArg&&c.args?.block&&para(c,c.args.block))u.form.pid=c.args.block;
+  if(d&&newArg&&c.args?.block&&para(c,c.args.block)){
+    // The values tool may pass the current paragraph even for an unlinked cell.
+    const pid=c.args.block;
+    if(!review(c)||!analytical(d)||!c.args.sid||d.blocks?.includes(pid)||res.links.some(l=>l.sid===d.id&&l.pid===pid))u.form.pid=pid;
+  }
   if(review(c)&&newArg&&c.args?.sid){u.importing=false;u.table=false;}
   const saved=st.saved.find(x=>x.id===u.chosen)||st.saved[0];
   return {c,res,st,u,sets,d,set,saved,f:u.form};
@@ -122,11 +130,24 @@ function nav(x){
   const {c,sets,d}=x;
   return `<div class="sc-top">${d?select('sc-set','Izvorna tablica',options(sets),d.id):''}<div class="d-row">${d?B('table','Pregled tablice','Table2','soft',{id:d.id}):''}${B('import',c.teacher||c.frozen?'Analiziraj CSV':'Uvezi tablicu','FileUp')}</div></div>`;
 }
+function tablePreview({u,d}){
+  const cell=(v,r,col)=>{
+    const active=u.cell===address(r,col);
+    const value=active&&!d.local
+      ?`<button type="button" class="sc-edit-cell" data-do="sc-edit-cell" data-id="${h(d.id)}" data-r="${r}" data-c="${col}" aria-label="Uredi ćeliju ${address(r,col)} · ${h(v)}" title="Uredi ćeliju">${h(v)}</button>`
+      :h(v);
+    return `<td class="${active?'sc-hi':''}">${value}</td>`;
+  };
+  const rows=d.rows.map((row,r)=>`<tr><th>${r+2}</th>${row.map((v,col)=>cell(v,r,col)).join('')}</tr>`).join('');
+  const remove=u.remove?`<div class="d-row">${note('Spremljeni izračuni zadržat će izvorne vrijednosti.') }${B('remove-local','Potvrdi uklanjanje','','danger')}${B('cancel','Odustani')}</div>`:
+    B('remove',d.local?'Ukloni lokalnu tablicu':'Ukloni privatnu tablicu','Trash2','quiet');
+  return `<div class="d-card d-stack"><div class="d-between"><h2>${h(d.name)}</h2>${B('cancel','Natrag','ArrowLeft')}</div>${note(d.origin)}<div class="sc-table"><table><thead><tr><th></th>${d.headers.map(s=>`<th>${h(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${remove}</div>`;
+}
 function landing(x){
   const {u,d}=x;
   if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note(review(x.c)?'Uvezi tablicu bez osobnih podataka. Otvaranjem dodaješ sadržaj u privatne bilješke uz ovaj rad i možeš ga koristiti u alatu Podaci i dokazi.':'Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
   if(!d)return `<div class="d-card d-stack"><h2>Odaberi podatke za analizu</h2>${note('Uvezi tablicu s barem jednim stupcem brojčanih vrijednosti.') }${nav(x)}</div>`;
-  if(u.table&&d.local)return `<div class="d-card d-stack"><div class="d-between"><h2>${h(d.name)}</h2>${B('cancel','Natrag','ArrowLeft')}</div>${note(d.origin)}<div class="sc-table"><table><thead><tr><th></th>${d.headers.map(s=>`<th>${h(s)}</th>`).join('')}</tr></thead><tbody>${d.rows.map((row,r)=>`<tr><th>${r+2}</th>${row.map((v,col)=>`<td class="${u.cell===address(r,col)?'sc-hi':''}">${h(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${u.remove?`<div class="d-row">${note('Spremljeni izračuni zadržat će izvorne vrijednosti.') }${B('remove-local','Potvrdi uklanjanje','','danger')}${B('cancel','Odustani')}</div>`:B('remove','Ukloni lokalnu tablicu','Trash2','quiet')}</div>`;
+  if(u.table&&(d.local||(review(x.c)&&analytical(d))))return tablePreview(x);
   if(!d.rows.some(row=>row.some(valid)))return `<div class="d-stack">${nav(x)}${note('Nema odgovarajućih brojeva. Odaberi drugu tablicu.')}</div>`;
   return '';
 }
@@ -307,6 +328,7 @@ function action(c,cmd,el){
   const record=(title,desc,pid='')=>c.record?.(title,desc,pid);
   if(k==='jump')return c.jump(id);
   if(k==='evidence'&&review(c)){
+    u.table=false;
     if(d&&!d.local)c.ui.ev={...c.ui.ev,role:'teacher',sid:d.id,r:undefined,c:undefined,importing:false,remove:false};
     return c.go('evidence');
   }
@@ -323,13 +345,19 @@ function action(c,cmd,el){
     if(!parsed.rows.some(row=>row.some(valid)))return warn('Za analizu uključi barem jedan broj.');
     const sid=c.uid();
     if(review(c)){
-      x.res.sets.push({...parsed,id:sid,name,origin:'Privatna analitička kopija',blocks:[],imported:true});
+      x.res.sets.push({...parsed,id:sid,name,origin:privateOrigin,blocks:[],imported:true,analytical:true});
       c.ui.ev={...c.ui.ev,role:'teacher',sid,r:undefined,c:undefined,importing:false,remove:false};
     }else st.local.push({...parsed,id:sid,name,origin:'Lokalna analitička kopija',blocks:[],local:true});
     delete u.tableDraft;
     Object.assign(u,{importing:false,sid,table:false});return refresh('Tablica je dodana analizi.');
   }
-  if(k==='remove'){u.remove=true;return refresh();}
+  if(k==='remove'&&review(c)&&analytical(d)){
+    // The evidence tool owns the confirmation and removal of private tables and their links.
+    u.table=false;
+    c.ui.ev={...c.ui.ev,role:'teacher',sid:d.id,r:undefined,c:undefined,importing:false,remove:true};
+    return c.go('evidence');
+  }
+  if(k==='remove'&&d?.local){u.remove=true;return refresh();}
   if(k==='remove-local'&&d?.local&&u.remove){
     st.local=st.local.filter(a=>a.id!==d.id);Object.assign(u,{table:false,remove:false,sid:null});return refresh('Tablica je uklonjena.');
   }
@@ -337,15 +365,16 @@ function action(c,cmd,el){
     if(Q(c,'raw'))delete u.tableDraft;
     Object.assign(u,{entry:null,importing:false,remove:false,table:false});return refresh();
   }
-  if(k==='cell'||k==='table'){
+  if(k==='cell'||k==='table'||k==='edit-cell'){
     const target=set(id);if(!target)return warn('Tablica više nije dostupna.');
-    if(target.local){
+    if(target.local||(k==='cell'&&review(c)&&analytical(target))){
       Object.assign(u,{sid:id,table:true,cell:k==='cell'?address(+r,+col):'',remove:false});
       if(!Q(c,'set'))return c.go('calculations');
       return refresh();
     }
-    c.ui.ev={...c.ui.ev,role:c.teacher?'teacher':'student',sid:id,r:k==='cell'?+r:undefined,c:k==='cell'?+col:undefined,importing:false,remove:false};
-    return c.go(k==='cell'?'values':'evidence');
+    u.table=false;
+    c.ui.ev={...c.ui.ev,role:c.teacher?'teacher':'student',sid:id,r:k==='table'?undefined:+r,c:k==='table'?undefined:+col,importing:false,remove:false};
+    return c.go(k==='table'?'evidence':'values');
   }
   if(k==='calculate'||k==='chart'||k==='protocol'){
     Object.assign(u,{table:false,importing:false,entry:null});

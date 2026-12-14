@@ -1,0 +1,133 @@
+import { expect, test, type Page } from "./fixtures/test";
+
+// A real review iframe with an isolated manuscript and no write endpoints.
+async function review(page: Page) {
+  const shell = "/aplikacija/teacher-studio-mentoring-test";
+  await page.route("**" + shell, route => route.fulfill({
+    contentType: "text/html", body: "<body></body>",
+  }));
+  await page.goto(shell);
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
+    frame.sandbox.add("allow-scripts", "allow-downloads");
+    frame.src = "/aplikacija/studio60/review.html";
+    window.addEventListener("message", event => {
+      if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
+      const port = event.ports[0]!;
+      port.onmessage = ({ data }) => {
+        if (data.type === "studio-save") document.body.dataset.notes = data.state;
+        if (data.type === "studio-example") document.body.dataset.example = JSON.stringify(data);
+        if (data.type === "studio-comment") document.body.dataset.comment = data.body;
+      };
+      window.addEventListener("discussion", event => {
+        port.postMessage({ type: "studio-defence", feed: (event as CustomEvent).detail });
+      });
+      port.postMessage({
+        type: "studio-init", title: "Test", version: 1, status: "ready", notes: {},
+        defence: { available: true, submitted: false, topics: [], rounds: [] },
+        blocks: [{ id: "1", text: "Koji je prosjek?" }, { id: "2", text: "Mjerenja dvaju uzoraka." },
+          { id: "3", text: "Prosjek je osam." }],
+      });
+    });
+    document.body.appendChild(frame);
+  });
+  const frame = page.frameLocator("iframe");
+  const field = (name: string) => frame.locator("#mn-" + name);
+  const click = (name: string) => frame.locator('[data-do="mn-' + name + '"]').click();
+  async function go(index: number) {
+    const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
+    if (!await search.isVisible() && await frame.locator(".d-logo").isVisible()) await frame.locator(".d-logo").click();
+    await search.fill(String(index));
+    await search.press("Enter");
+  }
+  return { frame, field, click, go };
+}
+
+test("changing or cancelling a paragraph selection keeps the assessment tied to its original text", async ({ page }) => {
+  const { frame, field, click, go } = await review(page);
+  await go(37);
+  await field("mq").selectOption({ index: 1 });
+  for (const key of ["mm-first", "mm-to"]) await field(key).selectOption({ index: 2 });
+  for (const key of ["mr-first", "mr-to"]) await field(key).selectOption({ index: 3 });
+  await go(38);
+  await go(37);
+  await click("parts-save");
+  await field("level").selectOption("ready");
+  await field("review").fill("Opravdan uzorak.");
+  await click("parts");
+  await field("mq").selectOption({ index: 2 });
+  await click("parts-cancel");
+  await expect(field("level")).toHaveValue("ready");
+  await expect(field("review")).toHaveValue("Opravdan uzorak.");
+  await expect(frame.getByText("Prosjek je osam.")).toHaveCount(0);
+  await expect(frame.getByText(/procjena ostaje privatna/)).toBeVisible();
+  await click("method-save");
+  await expect(frame.getByText("Prosjek je osam.")).toBeVisible();
+  await field("after").fill("Privatni osvrt.");
+  await go(41);
+  await go(37);
+  await expect(field("after")).toHaveValue("Privatni osvrt.");
+  await click("after");
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
+  await click("method-share");
+  await expect(page.locator("body")).toHaveAttribute("data-comment", /Opravdan uzorak\.$/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment", /Privatni osvrt/);
+  await click("method-next");
+  await expect(field("review")).toHaveValue("");
+});
+
+test("an unanswered closed round preserves the teacher's private answer and allows a separate example", async ({ page }) => {
+  const { frame, field, click, go } = await review(page);
+  await go(38);
+  await field("meaning").fill("Moje čitanje.");
+  await expect(frame.getByText(/Potvrdom spremaš privatno/)).toBeVisible();
+  await click("meaning-confirm");
+  await click("role");
+  await expect(page.locator("body")).toHaveAttribute("data-example", /"tool":"understanding"/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-example", /Moje čitanje/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
+  await click("meaning-invite");
+  await expect(page.locator("body")).toHaveAttribute("data-comment", /Što želiš reći/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment", /Moje čitanje/);
+  await page.evaluate(() => {
+    const topic = { kind: "understanding", block: "1", body: document.body.dataset.comment,
+      quote: "Koji je prosjek?", start: 0, number: 1, replies: [], closed: true };
+    window.dispatchEvent(new CustomEvent("discussion", {
+      detail: { available: true, submitted: false, topics: [topic], rounds: [] },
+    }));
+  });
+  await click("meaning-next");
+  await expect(field("meaning")).toHaveValue("");
+  await frame.getByText("Raniji krugovi · 1").click();
+  await expect(frame.locator("details").getByText("Moje čitanje.")).toBeVisible();
+  await expect(field("meaning")).toHaveCount(1);
+});
+
+test("advice drafts are local to the paragraph and the student example receives no private proposal", async ({ page }) => {
+  const { field, click, go } = await review(page);
+  await go(41);
+  await field("topic").fill("Prvi nacrt");
+  await field("opt-a").fill("Opiši uzorak.");
+  await field("advice-new").selectOption({ index: 1 });
+  await expect(field("topic")).toHaveValue("");
+  await field("topic").fill("Drugi nacrt");
+  await field("advice-new").selectOption({ index: 0 });
+  await expect(field("topic")).toHaveValue("Prvi nacrt");
+  await expect(field("opt-a")).toHaveValue("Opiši uzorak.");
+  await field("opt-b").fill("Usporedi uzorke.");
+  await click("advice-create");
+  await click("role");
+  await expect(page.locator("body")).toHaveAttribute("data-example", /"tool":"advice"/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-example", /Prvi nacrt/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Prvi nacrt/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Drugi nacrt/);
+  await click("advice-new");
+  await expect(field("topic")).toHaveValue("");
+  await field("advice-new").selectOption({ index: 1 });
+  await expect(field("topic")).toHaveValue("Drugi nacrt");
+  await click("advice-cancel");
+  await click("advice-new");
+  await expect(field("topic")).toHaveValue("");
+});

@@ -151,7 +151,7 @@ const scenarios = {
   55:["cm-frag",{"cm-question":"Što podupire ovu tvrdnju?"}],56:[{"cm-source":1},"cm-frag"],57:["cm-whole",{"cm-question":"Kako biste obrazložili suprotan stav?"}],
   58:["cm-add","cm-frag",{"cm-caption":"Uvod","cm-notes":"Privatne bilješke za pripremu"},"cm-save-slide","cm-present","cm-leave"],59:["next","magnify"],60:["add",{"wt-entry":"Uvod je pregledan."},"publish","exportFile"],
 };
-async function act(page, frame, step, actions, inspectPreview) {
+async function act(page, frame, step, actions, { inspectPreview, previewTool } = {}) {
   const panel=frame.locator(".d-content");
   if(step==="shelf-paragraph"){
     const field=panel.locator("#df-active");
@@ -177,10 +177,12 @@ async function act(page, frame, step, actions, inspectPreview) {
     await expect(panel.locator("#as-comment-info")).toContainText("ima tvoje ime");
     return;
   }
-  if(step==="preview-role" || step==="preview-slides") {
+  if(["preview-role","preview-slides","preview-student","preview-blind"].includes(step)) {
     const peer=step==="preview-role";
-    const tool=peer?"peer":"slides";
-    const launch=panel.getByRole("button",{name:peer?"Isprobaj kao recenzent":"Uredi kao student",exact:true});
+    const tool=peer?"peer":step==="preview-slides"?"slides":previewTool;
+    const label=peer?"Isprobaj kao recenzent":step==="preview-slides"?"Uredi kao student":
+      step==="preview-blind"?"Pogledaj kao student":"Isprobaj kao student";
+    const launch=panel.getByRole("button",{name:label,exact:true});
     await launch.click();
     if(frame===page){
       await expect(frame.locator(".d-role")).toHaveText("Student");
@@ -282,6 +284,52 @@ async function act(page, frame, step, actions, inspectPreview) {
   await panel.locator(step.startsWith("?") ? step.slice(1) : '[data-do="'+step+'"]:enabled:visible').first().click({timeout:4000});
 }
 
+// These signed controls have no teacher equivalent in the sample. Confirm their
+// effects independently, without turning a successful action into a pixel match.
+async function verifyPrivateAction(panel,n,step,before){
+  if(![3,24,28,58].includes(n))return;
+  if(typeof step==="object"){
+    for(const [key,value] of Object.entries(step)){
+      const field=panel.locator("#"+key);
+      if(typeof value==="number")assert.equal(await field.evaluate(e=>e.selectedIndex),value);
+      else await expect(field).toHaveValue(value);
+    }
+    return;
+  }
+  switch(step){
+    case "ev-new-table":return expect(panel.locator("#ev-raw")).toBeEditable();
+    case "ev-confirm-table":
+      await expect(panel.locator("#ev-set option:checked")).toHaveText("Aktivnosti izvan mreže");
+      return expect(panel.locator('[data-do=ev-cell][data-r="0"][data-c="2"]')).toHaveText("38");
+    case "link38":
+      await expect(panel.locator("#ev-value")).toHaveValue("38");
+      return expect(panel.locator("[data-do=ev-unlink]")).toHaveCount(1);
+    case "ev-set-value":
+      await expect(panel.locator('[data-do=ev-cell][data-r="0"][data-c="2"]')).toHaveText("39");
+      return expect(panel).toContainText("38 → 39");
+    case "rg-review-add":return expect(panel.locator("[data-do=rg-review-mark]")).toBeEnabled();
+    case "rg-review-mark":return expect(panel.locator("#rg-private")).toBeEditable();
+    case "rg-review-save":
+      await expect(panel.locator("#rg-private")).toHaveValue("Nalaz o uzorku treba poduprijeti.");
+      return expect(panel.locator("#rg-question")).toHaveValue("");
+    case "ev-attach":
+      assert(before);
+      return expect(panel.locator("[data-do=ev-detach]")).toHaveAttribute("data-pid",before);
+    case "ev-audit":return expect(panel).toContainText("Za pregled · 1");
+    case "cm-add":return expect(panel.locator("#cm-caption")).toBeEditable();
+    case "cm-frag":return expect(panel.locator("#cm-copy mark")).toBeVisible();
+    case "cm-save-slide":return expect(panel.locator(".cm-slidebody h2")).toHaveText("Uvod");
+    case "cm-present":
+      await expect(panel.locator("#cm-stage")).toBeVisible();
+      await expect(panel.locator("#cm-stage")).toContainText("Uvod");
+      return expect(panel).not.toContainText("Privatne bilješke za pripremu");
+    case "cm-leave":
+      await expect(panel.locator("#cm-stage")).toHaveCount(0);
+      return expect(panel.locator("[data-do=cm-present]")).toBeEnabled();
+    default:assert.fail("Add a signed action check for "+step);
+  }
+}
+
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,
   args:["--disable-gpu","--disable-dev-shm-usage","--disable-background-networking","--disable-partial-raster","--disable-partial-swap","--disable-skia-runtime-opts","--font-render-hinting=none","--force-color-profile=srgb"]});
 try {
@@ -317,10 +365,16 @@ try {
   if (comparePreviews) {
     // The popup always holds a separate sample. Compare only to a fresh ZIP sample
     // in the same role, never to the signed submission or the teacher's private slides.
-    for(const n of [26,58]){
+    const privateText={23:"Bilješka o prvom kriteriju.",38:scenarios[38][0]["mn-meaning"],41:scenarios[41][0]["mn-opt-b"]};
+    for(const n of [13,23,26,38,41,58]){
       const action=actions[n-1];
       await go(live,n,action);
-      const step=n===26?"preview-role":"preview-slides";
+      if(n===23)await live.locator("#as-explain").fill(privateText[n]);
+      if(privateText[n]){
+        for(const item of scenarios[n])await act(app,live,item,actions);
+        await expect.poll(()=>state().state).toContain(privateText[n]);
+      }
+      const step=n===26?"preview-role":n===58?"preview-slides":n===13?"preview-blind":"preview-student";
       const other=await open(browser,true);
       await other.goto(origin+prefix+"index.html?studio=home");
       await other.locator("[data-sys=role]").click();
@@ -328,8 +382,10 @@ try {
       await other.locator(".d-toast").waitFor({state:"hidden",timeout:6000});
       await go(other,n,action);
       await other.mouse.move(0,0);
-      await act(app,live,step,actions,async demo=>{
+      await act(app,live,step,actions,{previewTool:action.id,inspectPreview:async demo=>{
         demo.on("pageerror",e=>errors.push(e.message));
+        const sample=await demo.locator("body").innerText();
+        for(const text of Object.values(privateText))assert(!sample.includes(text));
         const steps=[step,...(n===58?scenarios[58]:[])];
         for(const [j,item] of steps.entries()){
           if(j) await Promise.all([act(demo,demo,item,actions),act(other,other,item,actions)]);
@@ -339,7 +395,8 @@ try {
           results.push({...action,j,step:item,actual,reference,equal:actual===reference});
           console.log(n,j,actual===reference?"equal":"different");
         }
-      });
+      }});
+      if(privateText[n])assert(state().state.includes(privateText[n]));
       await other.close();
     }
     writeFileSync(resolve(out,"previews.json"),JSON.stringify({results,errors},null,2));
@@ -439,12 +496,11 @@ try {
       let missing;
       for(const step of scenarios[action.n]) {
         try {
+          const panel=live.locator(".d-content");
+          const before=step==="ev-attach"?await panel.locator("#ev-attach").inputValue():null;
           await act(app,live,step,actions);
+          await verifyPrivateAction(panel,action.n,step,before);
           changed ||= beforeHash!==await readState();
-          if (step === "cm-present") {
-            const content=await live.locator(".d-content").innerText();
-            assert(content.includes("Uvod") && !content.includes("Privatne bilješke za pripremu"));
-          }
           steps.push(step);
         } catch (e) {
           missing = [step,String(e).slice(0,145)];

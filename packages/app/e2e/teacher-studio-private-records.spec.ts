@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./fixtures/test";
 
 // Run the actual review iframe. Its parent records actionable messages separately from private saves.
-async function review(page: Page, tool: 25 | 60) {
+async function review(page: Page, tool: 14 | 16 | 20 | 21 | 25 | 28 | 60) {
   const shell = "/aplikacija/teacher-studio-records-test";
   await page.route("**" + shell, route => route.fulfill({ contentType: "text/html", body: "<body></body>" }));
   await page.goto(shell);
-  await page.evaluate(() => {
+  await page.evaluate(submitted => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
     frame.sandbox.add("allow-scripts", "allow-downloads");
@@ -24,11 +24,12 @@ async function review(page: Page, tool: 25 | 60) {
       };
       port.postMessage({
         type: "studio-init", title: "Test", version: 1, status: "ready", notes: {},
+        defence: submitted ? { available: true, submitted, rounds: [], topics: [] } : undefined,
         blocks: [{ id: "first", text: "Prvi odlomak." }, { id: "second", text: "Drugi odlomak." }],
       });
     });
     document.body.append(frame);
-  });
+  }, tool === 14 || tool === 20 || tool === 21);
   const frame = page.frameLocator("iframe");
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   await search.fill(String(tool));
@@ -37,6 +38,104 @@ async function review(page: Page, tool: 25 | 60) {
   const actions = async () => JSON.parse(await page.locator("body").getAttribute("data-actions") ?? "[]");
   return { frame, click, actions };
 }
+
+test("the desk pins private tables by choice and reopens the exact dataset after restoring a layout", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 28);
+  const search = frame.getByRole("searchbox");
+  async function desk() {
+    if (!await search.isVisible()) await frame.locator(".d-logo").click();
+    await search.fill("51");
+    await search.press("Enter");
+  }
+  await frame.locator("[data-sys=teacher]").click();
+  for (const name of ["Prvi uzorak", "Drugi uzorak"]) {
+    await click("ev-new-table");
+    await frame.locator("#ev-name").fill(name);
+    await frame.locator("#ev-raw").fill("Skupina;Broj\nA;12\nB;18");
+    await click("ev-confirm-table");
+  }
+  await desk();
+  const cards = frame.locator(".wt-tablecard");
+  await expect(cards).toHaveCount(0);
+  await frame.locator("#wt-kind").selectOption("table");
+  const item = frame.locator("#wt-item");
+  await expect(item.locator("option")).toHaveCount(2);
+  await item.selectOption({ label: "Drugi uzorak" });
+  await frame.locator(".wt-presets summary").click();
+  await frame.locator("#wt-preset").fill("Za usporedbu");
+  await frame.locator("[data-cols='1']").click();
+  await expect(frame.locator("#wt-preset")).toHaveValue("Za usporedbu");
+  await expect(item.locator("option:checked")).toHaveText("Drugi uzorak");
+  await click("add");
+  await click("save");
+  await cards.locator("[data-do=remove]").click();
+  await expect(cards).toHaveCount(0);
+  await frame.locator(".wt-presets summary").click();
+  await click("restore");
+  await expect(cards).toContainText("Drugi uzorak");
+  const evidence = cards.locator("[data-screen=evidence]");
+  await evidence.click();
+  const source = frame.locator("#ev-set");
+  await source.selectOption({ label: "Prvi uzorak" });
+  await desk();
+  await evidence.click();
+  await expect(source.locator("option:checked")).toHaveText("Drugi uzorak");
+  expect(await actions()).toEqual([]);
+});
+
+test("unsent audio follows its paragraph across tools and stays out of saves", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 16);
+  // A short, silent mono WAV.
+  const buffer = Buffer.alloc(844, 128);
+  buffer.write("RIFF", 0);
+  buffer.writeUInt32LE(buffer.length - 8, 4);
+  buffer.write("WAVEfmt ", 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(8000, 24);
+  buffer.writeUInt32LE(8000, 28);
+  buffer.writeUInt16LE(1, 32);
+  buffer.writeUInt16LE(8, 34);
+  buffer.write("data", 36);
+  buffer.writeUInt32LE(buffer.length - 44, 40);
+  const clip = { name: "Primjer.wav", mimeType: "audio/wav", buffer };
+  const upload = frame.locator("#dcFile");
+  const audio = frame.locator("#dcAudio");
+  const paragraph = frame.locator("#dcParagraph");
+  const text = frame.locator("#dcTranscript");
+  const draft = "Podsjetnik uz prvi odlomak.";
+  await text.fill(draft);
+  await upload.setInputFiles(clip);
+  await expect(audio).toBeVisible();
+  await paragraph.selectOption({ index: 1 });
+  await expect(audio).toBeHidden();
+  await expect(text).toHaveValue("");
+  await upload.setInputFiles(clip);
+  await expect(audio).toBeVisible();
+  await click("clearAudio");
+  await paragraph.selectOption({ index: 0 });
+  await expect(audio).toBeVisible();
+  await click("goInk");
+  const search = frame.getByRole("searchbox");
+  if (!await search.isVisible()) await frame.locator(".d-logo").click();
+  await search.fill("16");
+  await search.press("Enter");
+  await expect(audio).toBeVisible();
+  await expect(text).toHaveValue(draft);
+  await expect(frame.locator("#dcMsg")).toContainText("Poslušaj snimku");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Podsjetnik uz prvi|data:audio/);
+  await click("sendAudio");
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Podsjetnik uz prvi/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /data:audio/);
+  await expect(frame.locator(".dc-message audio")).toHaveCount(1);
+  await paragraph.selectOption({ index: 1 });
+  await expect(audio).toBeHidden();
+  await paragraph.selectOption({ index: 0 });
+  await expect(audio).toBeHidden();
+  await expect(text).toHaveValue("");
+  expect(await actions()).toEqual([]);
+});
 
 test("a private passport entry stays private until a comment draft is requested", async ({ page }) => {
   const { frame, click, actions } = await review(page, 60);
@@ -103,22 +202,83 @@ test("preparing a comment directly from the passport does not publish or add a m
   await expect(frame.locator(".wt-band")).toContainText("Privatni zapisi · 0");
 });
 
+test("a hint exercise on a submitted paper stays private with no pending student request", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 14);
+  await frame.locator("#cc-prompt").fill("Što se zaključuje?");
+  await frame.locator("#cc-hint-1").fill("Usporedi uvod i zaključak.");
+  await frame.locator("#cc-transfer").fill("Pronađi još jedan primjer.");
+  await click("cc-hint-create");
+  await expect(frame.getByText("Rad je predan. Vježba je privatna.")).toBeVisible();
+  await expect(frame.locator('[data-do="cc-hint-invite"]')).toHaveCount(0);
+  await expect(frame.locator(".cc-wrap")).not.toContainText("Čeka se studentski odgovor.");
+  expect(await actions()).toEqual([]);
+});
+
+test("a submitted preparation point makes the private decision clear before confirmation", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 20);
+  await frame.locator("#cc-focus").fill("Dopuni uvod.");
+  await click("cc-ready-save");
+  const notice = "Rad je predan. Odluka ostaje privatna.";
+  const confirm = frame.locator('[data-do="cc-ready-ok"]');
+  await expect(confirm).toHaveAccessibleDescription(notice);
+  await confirm.focus();
+  await expect(frame.getByText(notice)).toBeVisible();
+  await frame.locator("#cc-comment").fill("Dodatna napomena.");
+  await expect(frame.getByText(notice)).toBeVisible();
+  await confirm.click();
+  await expect(frame.getByText(notice)).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Dodatna napomena/);
+  expect(await actions()).toEqual([]);
+});
+
+test("both submitted rehearsal questions report no answer without implying a student invitation", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 21);
+  await frame.locator("#cc-question").fill("Koja je metoda?");
+  await frame.locator("#cc-premise").fill("Drugi uzorak.");
+  await frame.locator("#cc-what").fill("Što se mijenja?");
+  await click("cc-save-q");
+  for (const key of ["cc-main", "cc-alt"]) {
+    await click(key);
+    await expect(frame.locator(".cc-wrap .d-tag").filter({ hasText: "Bez odgovora" })).toBeVisible();
+    await expect(frame.getByText("Rad je predan. Vježba je privatna.")).toBeVisible();
+    await expect(frame.locator('[data-do="cc-def-invite"]')).toHaveCount(0);
+  }
+  expect(await actions()).toEqual([]);
+});
+
 test("agreeing as a second mentor only prepares the final instruction on explicit request", async ({ page }) => {
   const { frame, click, actions } = await review(page, 25);
   await frame.locator("#cc-anchor").selectOption({ index: 1 });
   await frame.locator("#cc-partner").fill("Komentor");
   await frame.locator("#cc-topic").fill("Tema");
   await frame.locator("#cc-lead").fill("Prva privatna bilješka.");
+  await expect(frame.getByText("Vježba je privatna. Pišeš oba prijedloga.")).toBeVisible();
   await click("cc-pair-create");
+  const switchTo = (role: string) => frame.locator(`[data-do="cc-side"][data-ccid="${role}"]`).click();
   await frame.locator("#cc-view").fill("Druga privatna bilješka.");
+  await switchTo("lead");
+  await expect(frame.locator("#cc-view")).toHaveCount(0);
+  await switchTo("second");
+  await expect(frame.locator("#cc-view")).toHaveValue("Druga privatna bilješka.");
   await click("cc-view");
   const body = "Pojasni zaključak u drugom odlomku.";
   await frame.locator("#cc-consensus").fill(body);
+  await switchTo("lead");
+  await expect(frame.locator("#cc-consensus")).toHaveValue("");
+  await frame.locator("#cc-consensus").fill("Nedovršeni prijedlog");
+  await switchTo("second");
+  await expect(frame.locator("#cc-consensus")).toHaveValue(body);
   await click("cc-propose");
   await click("cc-other");
+  await frame.locator("#cc-objection").fill("Vratiti na doradu?");
+  await switchTo("second");
+  await expect(frame.locator("#cc-objection")).toHaveCount(0);
+  await switchTo("lead");
+  await expect(frame.locator("#cc-objection")).toHaveValue("Vratiti na doradu?");
   await click("cc-agree");
   await expect(frame.locator(".cc-wrap")).toContainText("Uputa je privatna.");
   await expect(page.locator("body")).toHaveAttribute("data-notes", /"final":"Pojasni zaključak/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nedovršeni prijedlog|Vratiti na doradu/);
   expect(await actions()).toEqual([]);
   await click("cc-pair-comment");
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "second", quote: "Drugi odlomak.", body }]);

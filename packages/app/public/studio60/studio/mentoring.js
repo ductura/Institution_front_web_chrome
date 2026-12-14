@@ -48,6 +48,20 @@ function picker(c,key,b,title='Odlomak',label){
 function bind(c,key,fn){
   c.root.querySelector('#mn-'+key)?.addEventListener('change',e=>fn(e.target.value));
 }
+// Keep unconfirmed fields in the current review UI only. Never include these
+// drafts in the saved notebook, a comment or the separate student example.
+function keepDraft(c,key,names){
+  if(!c.privateReview||c.imported||!c.teacher)return;
+  const drafts=ui(c).draft;
+  for(const name of names){
+    const el=c.root.querySelector('#mn-'+name);
+    if(!el)continue;
+    if(drafts[key]?.[name]!==undefined)el.value=drafts[key][name];
+    el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{
+      (drafts[key]??={})[name]=el.value;
+    });
+  }
+}
 function pick(c,key,id){ui(c).focus[key]=id;c.pick(id);c.refresh()}
 function screen(name,render,onAction,mount){
   register(name,{render,action(c,cmd,el){
@@ -63,17 +77,17 @@ function screen(name,render,onAction,mount){
 const conversation=c=>c.privateReview&&c.teacher&&!c.imported&&c.comment?window.D30.host?.discussion?.():null;
 // Clarify the extra publication step as soon as the teacher starts a draft.
 // The notice stays with the form through review, including keyboard navigation.
-function publicationHint(c,cmd,fields,message){
+function publicationHint(c,cmd,fields,message,existing){
   if(!c.privateReview||c.imported||!c.teacher)return;
   const control=c.root.querySelector('[data-do="mn-'+cmd+'"]');
   if(!control)return;
-  const hint=document.createElement('div');
+  const hint=existing||document.createElement('div');
   hint.id='mn-publication-'+cmd;hint.className='d-note';
   hint.setAttribute('role','status');
   const elements=fields.map(key=>c.root.querySelector('#mn-'+key)).filter(Boolean);
   const reveal=()=>{
-    if(hint.isConnected)return;
-    control.parentElement.append(hint);
+    if(!hint.isConnected)control.parentElement.append(hint);
+    if(hint.textContent===message)return;
     hint.textContent=message;
   };
   for(const el of [...elements,control]){
@@ -169,12 +183,13 @@ function method(c){
   const title=`<div class="d-between">${tag('Krug '+(m.past.length+1),'History')}${r?tag('Rezultati su vidljivi','Eye'):action('parts','Odaberi odlomke','SlidersHorizontal','quiet')}</div>`;
   const left=`<div class="d-stack">${paper(r?.question??get(c,p.question)?.text,'01 · Istraživačko pitanje')}${paper(r?.method??partText(c,p.method),'02 · Metodologija')}
     ${r?paper(r.results,'03 · Rezultati'):`<div class="mn-seal">${icon('LockKeyhole',20)}<div><strong>Rezultati su skriveni</strong>${note('U ovom se prikazu otvaraju nakon mentorove procjene.')}</div></div>`}</div>`;
-  const right=r?`<div class="d-stack">${methodDone(r)}${methodExchange(c)}
+  const right=r?`<div class="d-stack">${methodDone(r)}
     ${r.after?`<aside class="d-card d-stack">${mini('Nakon čitanja rezultata')}${txt(r.after)}</aside>`:c.teacher?`<aside class="d-card d-stack">
     ${area('after','Što nalazi mijenjaju u tvojoj procjeni?','','Zabilježi ostaje li procjena ista i zašto.')}
     ${action('after','Spremi osvrt','Check','primary')}</aside>`:''}
     ${note('Ovdje je prikazana snimka rada u trenutku procjene.')}
-    ${c.teacher?action('method-next','Novi krug na aktualnom tekstu','RefreshCcw'):switchRole(c)}</div>`:
+    ${c.teacher?action('method-next','Novi krug na aktualnom tekstu','RefreshCcw'):switchRole(c)}
+    ${methodExchange(c)}</div>`:
     `<aside class="d-card d-stack">${mini('Prije rezultata')}<h2>Što metoda može pokazati?</h2>
       ${c.teacher?`${opt('level','Tvoja procjena',{'':'Odaberi procjenu',...methodOptions},'')}
       ${area('review','Obrazloženje','','Odgovara li postupak na pitanje? Što ostaje izvan njegova dosega?')}
@@ -185,20 +200,23 @@ function method(c){
 }
 screen('method',method,(c,cmd)=>{
   const m=state(c).method,u=ui(c);
-  if(cmd==='parts'||cmd==='parts-cancel'){u.parts=cmd==='parts';return c.refresh()}
+  if(cmd==='parts'||cmd==='parts-cancel'){u.parts=cmd==='parts';delete u.draft.parts;return c.refresh()}
   if(cmd==='parts-save'&&!m.round){
     const ids=rows(c).map(x=>x.id);
     const range=k=>{const a=ids.indexOf(read(c,k+'-first')),b=ids.indexOf(read(c,k+'-to'));return a>=0&&b>=a?ids.slice(a,b+1):[]};
     const q=read(c,'mq'),a=range('mm'),b=range('mr');
     if(!get(c,q)||!a.length||!b.length)return c.toast('Odaberi pitanje te početak i kraj obaju dijelova redom kojim se čitaju.');
     if(new Set([q,...a,...b]).size!==1+a.length+b.length)return c.toast('Pitanje, metodologija i rezultati trebaju biti u različitim odlomcima.');
-    m.parts={question:q,method:a,results:b};u.parts=false;return c.refresh('Odabir je spremljen.');
+    const parts={question:q,method:a,results:b};
+    if(JSON.stringify(parts)!==JSON.stringify(m.parts))delete u.draft.assessment;
+    m.parts=parts;u.parts=false;delete u.draft.parts;return c.refresh('Odabir je spremljen.');
   }
   if(!c.teacher)return;
   if(cmd==='method-save'&&!m.round){
     const p=m.parts||defaultParts(c),level=read(c,'level'),note=read(c,'review');
     if(!Object.hasOwn(methodOptions,level)||!note)return c.toast('Odaberi procjenu i obrazloži je prije otvaranja rezultata.');
     m.round={level,note,question:get(c,p.question).text,method:partText(c,p.method),results:partText(c,p.results),version:c.version,at:c.now()};
+    delete u.draft.assessment;
     record(c,'Procijenjena je metoda','Mentor je zabilježio procjenu prije otvaranja rezultata.',p.question);
     return c.refresh('Prva procjena je spremljena. Rezultati su sada vidljivi.');
   }
@@ -217,10 +235,15 @@ screen('method',method,(c,cmd)=>{
   }
   if(cmd==='after'&&m.round&&!m.round.after){
     const s=read(c,'after');if(!s)return c.toast('Upiši osvrt na rezultate.');
-    m.round.after=s;return c.refresh('Osvrt je spremljen uz početnu procjenu.');
+    m.round.after=s;delete u.draft.reflection;return c.refresh('Osvrt je spremljen uz početnu procjenu.');
   }
-  if(cmd==='method-next'&&m.round){m.past.push(m.round);delete m.round;return c.refresh('Rezultati su ponovno skriveni u ovom prikazu.')}
-},c=>observeDiscussion(c,'method',methodDiscussion(c).block));
+  if(cmd==='method-next'&&m.round){m.past.push(m.round);delete m.round;delete u.draft.reflection;return c.refresh('Rezultati su ponovno skriveni u ovom prikazu.')}
+},c=>{
+  keepDraft(c,'parts',['mq','mm-first','mm-to','mr-first','mr-to']);
+  keepDraft(c,'assessment',['level','review']);
+  keepDraft(c,'reflection',['after']);
+  return observeDiscussion(c,'method',methodDiscussion(c).block);
+});
 
 
 // 38. Both contributors react to the same immutable excerpt, even if the editor changes.
@@ -243,10 +266,15 @@ function meaningExchange(c,detail){
   const {feed,round:r,topic,shared,published}=detail;
   if(!feed)return '';
   const status=unavailable(feed,topic);
+  if(!both(r)){
+    const changedText=r.text!==get(c,r.block)?.text;
+    const message=status||(topic?'Čeka se odgovor studenta u razgovoru '+topic.number+'.':
+      changedText?'Odlomak se promijenio. Za poziv otvori novi krug.':'Poziv sadrži samo pitanje.');
+    const privacy=shared?'Tumačenje je poslano.':'Tvoje tumačenje ostaje privatno.';
+    const invite=!status&&!topic&&!changedText?action('meaning-invite','Pozovi studenta','MessageSquare'):'';
+    return `<div class="d-between">${note(message+' '+privacy)}<div class="d-row">${switchRole(c)}${invite}</div></div>`;
+  }
   if(status)return note(status);
-  if(!topic)return r.text!==get(c,r.block)?.text?note('Odlomak se promijenio. Za poziv otvori novi krug.'):
-    `<div class="d-between">${note('Poziv sadrži samo pitanje. Tvoje tumačenje ostaje privatno.')}${action('meaning-invite','Pozovi studenta','MessageSquare')}</div>`;
-  if(!both(r))return note('Čeka se odgovor studenta u razgovoru '+topic.number+'. Tvoje tumačenje ostaje privatno.');
   return `<div class="d-row">${shared?tag('Tumačenje poslano','Check'):action('meaning-share','Pregledaj tumačenje za studenta','MessageSquare')}
     ${r.next?(published?tag('Bilješka poslana','Check'):action('meaning-publish','Pregledaj bilješku za studenta','MessageSquare')):''}</div>`;
 }
@@ -279,7 +307,7 @@ function understanding(c){
     ${paper(current,'Krug '+(series.length||1)+' · '+(r?.heading||b.heading||'Rad'),r?'Zajednička snimka · '+r.version:'Obje strane čitaju isti odlomak.')}
     <div class="d-between">${old?tag('U radu postoji novija izmjena','History'):tag(complete?'Oba odgovora potvrđena':'Neovisno čitanje',complete?'CheckCheck':'EyeOff')}${jump(b.id)}</div>
     ${card}${meaningExchange(c,detail)}${below}
-    ${past.length?`<details class="d-card"><summary>Raniji krugovi · ${past.length}</summary>${past.filter(both).map((x,i)=>`<div class="mn-item">${paper(x.text,'Krug '+(i+1))}<div class="d-grid">${paired(c,x,'student')}${paired(c,x,'mentor')}</div>${x.next?txt(x.next):''}</div>`).join('')}</details>`:''}</div>`;
+    ${past.length?`<details class="d-card"><summary>Raniji krugovi · ${past.length}</summary>${past.map((x,i)=>x.answers[role(c)]?`<div class="mn-item">${paper(x.text,'Krug '+(i+1))}<div class="d-grid">${paired(c,x,'student')}${paired(c,x,'mentor')}</div>${x.next?txt(x.next):''}</div>`:'').join('')}</details>`:''}</div>`;
 }
 screen('understanding',understanding,(c,cmd)=>{
   const b=meaningBlock(c);if(!b)return;
@@ -302,14 +330,19 @@ screen('understanding',understanding,(c,cmd)=>{
   }
   if(cmd==='meaning-next-note'&&!r.next){
     const t=read(c,'next');if(!t)return c.toast('Upiši što treba pojasniti.');
-    r.next=t;return c.refresh(feed?'Bilješka je spremljena privatno.':'Zajednička je bilješka spremljena.');
+    r.next=t;delete u.draft['next:'+b.id];return c.refresh(feed?'Bilješka je spremljena privatno.':'Zajednička je bilješka spremljena.');
   }
-  if(cmd==='meaning-next'){a.clarity.push({...stamp(c,b),answers:{}});return c.refresh('Novi krug je otvoren. Prethodna usporedba ostaje dostupna.')}
+  if(cmd==='meaning-next'){
+    delete u.draft['next:'+b.id];
+    a.clarity.push({...stamp(c,b),answers:{}});
+    return c.refresh(both(round)?'Novi krug je otvoren. Prethodna usporedba ostaje dostupna.':'Novi krug je otvoren. Tvoj prethodni odgovor ostaje dostupan.');
+  }
 },c=>{
   bind(c,'meaning-block',id=>pick(c,'meaning',id));
-  publicationHint(c,'meaning-confirm',['meaning'],'Potvrdom spremaš privatno tumačenje. Nakon odgovora studenta možeš ga zasebno podijeliti.');
+  publicationHint(c,'meaning-confirm',['meaning'],'Potvrdom spremaš privatno tumačenje. Dijeliš ga zasebno.',c.root.querySelector('.mn-mentor .d-note'));
   c.root.querySelector('textarea#mn-meaning')?.addEventListener('input',e=>{ui(c).draft[meaningDraft(c)]=e.target.value});
   const b=meaningBlock(c);
+  if(b)keepDraft(c,'next:'+b.id,['next']);
   if(b&&clarity(c,b.id).at(-1)?.answers.mentor)return observeDiscussion(c,'understanding',b.id);
 });
 
@@ -467,7 +500,7 @@ function advice(c){
     <div class="d-between"><span class="mn-letter">${i?'B':'A'}</span>${chosen?.index===i?tag('Odabrano','Check'):mini('Prijedlog '+(i?'B':'A'))}</div>${txt(s)}</article>`).join('');
   const question=`<div class="d-stack"><div class="d-between"><h2>${h(r.title)}</h2>${sampleTag(r)}</div>${paper(r.text,r.heading+' · '+r.version)}
     ${!live?note('Izvorni je odlomak uklonjen.'):changed(live.text,r.text)?note('U radu postoji noviji odlomak. Savjeti se odnose na ovu snimku.'):''}</div>`;
-  const result=real?`<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}${live&&!changed(live.text,r.text)?action('advice-comment','Prenesi oba prijedloga u komentar','ArrowRight','primary'):''}</div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
+  const result=real?`<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${switchRole(c)}${live&&!changed(live.text,r.text)?button('mn-advice-comment','U komentar','ArrowRight','primary','aria-label="Prenesi oba prijedloga u komentar" title="Prenesi oba prijedloga u komentar"'):''}</div></div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
     <div class="d-between">${note('Izbor je povezan s prijedlogom dogovora.')}${action('advice-open','Otvori dogovor','ArrowRight','primary',chosen.link)}</div></section>`:c.teacher?`<div class="d-between">${note('Student bira smjer i obrazlaže izbor.')}${switchRole(c)}</div>`:
     `<section class="d-card d-stack"><h3>Koji smjer želiš predložiti mentoru?</h3>
       ${opt('choice','Moj izbor',{'':'Odaberi smjer',a:'Prijedlog A',b:'Prijedlog B'},'')}
@@ -478,12 +511,13 @@ function advice(c){
 screen('advice',advice,(c,cmd,id)=>{
   const a=seed(c),r=current(c,'advice'),u=ui(c);
   if(c.teacher&&cmd==='advice-new'){u.newAdvice=true;return c.refresh()}
-  if(cmd==='advice-cancel'){u.newAdvice=false;return c.refresh()}
+  if(cmd==='advice-cancel'){delete u.draft['advice:'+read(c,'advice-new')];u.newAdvice=false;return c.refresh()}
   if(c.teacher&&cmd==='advice-create'){
     const b=focus(c,'advice-new',c.demo?'b':''),title=read(c,'topic'),options=[read(c,'opt-a'),read(c,'opt-b')];
     if(!b||!title||options.some(x=>!x))return c.toast('Upiši temu i oba prijedloga.');
     if(!changed(...options))return c.toast('Prijedlozi trebaju prikazati dva različita pristupa.');
     u.advice=c.uid();a.advice.unshift({...stamp(c,b),id:u.advice,title,options});u.newAdvice=false;
+    delete u.draft['advice:'+b.id];
     return c.refresh(c.privateReview?'Prijedlozi su spremljeni privatno. Prije slanja potvrdi komentar.':'Student može usporediti oba prijedloga.');
   }
   if(!r)return;
@@ -507,6 +541,7 @@ screen('advice',advice,(c,cmd,id)=>{
 },c=>{
   bind(c,'advice',id=>{ui(c).advice=id;c.refresh()});
   bind(c,'advice-new',id=>pick(c,'advice-new',id));
+  keepDraft(c,'advice:'+read(c,'advice-new'),['topic','opt-a','opt-b']);
   publicationHint(c,'advice-create',['topic','opt-a','opt-b'],'Slijedi pregled prijedloga. Student će ih vidjeti tek kad ih preneseš u komentar i potvrdiš slanje.');
 });
 

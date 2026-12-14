@@ -179,6 +179,7 @@ function mountPicker(c,draft){
 }
 const pickerCommands=['frag','portion','whole'];
 const roleSwitch=c=>go('role',c.teacher?'Prikaži kao student':'Prikaži kao nastavnik','GitCompareArrows');
+const previewSwitch=(c,from)=>go('preview-role',ui(c).preview?'Prikaži kao nastavnik':'Prikaži kao student','GitCompareArrows',from);
 function common(c,cmd,id){
   if(pickerCommands.includes(cmd))ui(c).pickSpan?.(cmd,id);
   else if(cmd==='role')c.toggleRole();
@@ -225,7 +226,7 @@ function stage(label,body,sub,reverse=false){
 function pair(c){
   // The current draft can be previewed inline. Only the sample opens in another role.
   if(c.privateReview)return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Isti uređaj</span>`+
-     go('preview-role',ui(c).preview?'Prikaži kao nastavnik':'Prikaži kao student','GitCompareArrows'))}
+     previewSwitch(c,'toolbar'))}
      ${button('cm-example','Otvori karticu za studenta','ExternalLink','soft','data-sys="preview" title="Isprobaj obranu na oglednom radu" aria-haspopup="dialog"')}</div>`;
   const partner=c.teacher?'studenta':'nastavnika';
   return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Isti uređaj</span>`+roleSwitch(c))}
@@ -259,19 +260,20 @@ function rail(c,r){
       c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.')+
       row(go('open-slides','Slajdovi','LayoutTemplate')+go('rehearse','Samostalna proba','Speech')))
 }
+const lockedNotice='Predani rad je zaključan. Za odgovor studenta najprije vrati rad na doradu.';
 function waitRoom(c){
   const d=pending(c),r=latest(c);
   const intro=r?stage(finished(r),'Zapisnik je sačuvan.',r.claim.heading+' · '+r.version):
     stage('Povjerenstvo','Od tvrdnje do dokaza','01   Tvrdnja     /     02   Dokaz     /     03   Suprotni stav');
   if(!paragraphs(c).length&&!d.pid)return split(intro+card(small('Za obranu dodaj tekst u rad.')),rail(c));
-  const source=feed(c);
+  const source=feed(c),canInvite=source?.available&&!source.submitted;
   const setup=card(bar(kicker('Prvo pitanje'),tag(c.version))+
     title('Odaberi tvrdnju')+(c.args?.span&&!matches(c.args.span,get(c,c.args.span.pid))?small('Tekst iza slajda se promijenio. Odaberi novu tvrdnju iz rada.'):'')+picker(c,d)+
     edit('question','Pitanje povjerenstva','Što treba obrazložiti?',d.question??(c.demo?defaultPrompt:''))+
-    (c.privateReview?small(source?.submitted?'Predani rad je zaključan. Za odgovor studenta najprije vrati rad na doradu.':
+    (c.privateReview?small(source?.submitted?lockedNotice:
       !source?.available?'Razgovor trenutačno nije dostupan.':'Potvrdi slanje u komentarima. Zadrži naslov vježbe kako bi se odgovori vidjeli ovdje. Student uz obrazloženje može priložiti odabrani navod.'):'')+
-    row(c.privateReview?((source?.available&&!source.submitted?primary('invite','Postavi pitanje','Send'):'')+
-      act('start','Prenesi pitanje u komentar','MessageSquare')):primary('start','Postavi pitanje','Send')));
+    row(c.privateReview?((canInvite?primary('invite','Postavi pitanje','Send'):'')+
+      act('start','Prenesi pitanje u komentar','MessageSquare','',canInvite?'soft':'primary')):primary('start','Postavi pitanje','Send')));
   const waiting=card(heading('Povjerenstvo bira tvrdnju')+
     small('Pitanje će se pojaviti ovdje. U odgovoru označi dokaz u tekstu i objasni što pokazuje.')+
     row(primary('role','Postavi pitanje kao nastavnik','GraduationCap')));
@@ -292,7 +294,7 @@ function teacherArea(c,r,t,d){
   if(c.privateReview&&(!feed(c)?.available||feed(c).submitted))return (t.reply?card(report(c,t)):'')+
     card(small(feed(c)?.submitted?'Predani rad je zaključan.':'Razgovor trenutačno nije dostupan.'));
   if(!t.reply)return card(heading('Čeka se odgovor')+
-    small('Student u tekstu bira dokaz i uz njega prilaže obrazloženje.')+row(roleSwitch(c)));
+    small('Student u tekstu bira dokaz i uz njega prilaže obrazloženje.')+row(c.privateReview?previewSwitch(c,'waiting'):roleSwitch(c)));
   return card(report(c,t))+
     card(bar(heading('Sljedeći korak'),tag('Povjerenstvo'))+
       edit('review','Komentar na odgovor · po izboru','Što treba dodatno obrazložiti?',d.review||'')+
@@ -305,12 +307,14 @@ function teacherArea(c,r,t,d){
 function liveView(c){
   const r=running(c);
   if(c.privateReview&&!c.comment)return card(small('Za pitanje uz tvrdnju vrati se na izvorni rad.'));
+  if(c.privateReview&&ui(c).previewEntry!==c.args)ui(c).preview=false;
   if(c.privateReview&&ui(c).preview){
     const d=pending(c),claim=r?.claim||d.mark;
     const question=r?.turns.at(-1)?.question||d.question?.trim();
-    return pair(c)+card(kicker('Pregled za studenta')+
+    return pair(c)+card('<div class="d-kicker" id="cm-preview" tabindex="-1">Pregled za studenta</div>'+
       (claim?proof(c,claim):'')+(question?heading(question):small('Pitanje još nije upisano.'))+
-      small(r?'Odgovor s dokazom student šalje u komentarima rada.':'Ovo je pregled nacrta. Student će pitanje primiti nakon slanja komentara.')+
+      small(feed(c)?.submitted?(r?'':'Ovo je pregled nacrta. ')+lockedNotice:
+        r?'Odgovor s dokazom student šalje u komentarima rada.':'Ovo je pregled nacrta. Student će pitanje primiti nakon slanja komentara.')+
       row(go('preview-role','Natrag na obranu','ArrowLeft')));
   }
   if(!r)return pair(c)+waitRoom(c);
@@ -325,7 +329,13 @@ function liveAction(c,cmd,elClicked){
   const id=elClicked.dataset.cmid,op=cmd.slice(3);
   if(common(c,op,id))return;
   if(c.privateReview&&op==='preview-role'){
-    ui(c).preview=!ui(c).preview;return c.refresh();
+    const u=ui(c);
+    if(!u.preview){u.previewEntry=c.args;u.previewFrom=id}
+    u.preview=!u.preview;
+    c.refresh();
+    const target=u.preview?el(c,'preview'):u.previewFrom==='waiting'&&c.root.querySelector('[data-do="cm-preview-role"][data-cmid="waiting"]');
+    (target||c.root.querySelector('[data-do="cm-preview-role"]'))?.focus();
+    return;
   }
   if(op==='pair'&&!c.imported)return c.openPair?.('live');
   if(op==='rehearse')return c.go('defense');

@@ -251,11 +251,15 @@ function materials(c){
  }
 }
 const makeCard=(c,type,key='')=>({id:c.uid(),type,key,page:1});
+const privateDesk=c=>c.privateReview&&c.teacher&&!c.imported;
 function deskData(c,src){
  const d=local(c);if(d.desk)return d.desk;
  const cards=[],add=(kind,v)=>{if(v)cards.push(makeCard(c,kind,v.key))};
  add('p',src.p.find(x=>x.key===(c.args?.block||c.selected))||src.p[0]);
- add('pdf',src.pdf[0]);cards.push(makeCard(c,'note'));add('table',src.table[0]);add('ref',src.ref[0]);
+ // Start with the manuscript's own table. Private imports are available in
+ // the picker, but are not part of the student's submission.
+ const table=privateDesk(c)?src.table.find(t=>t.table.pid):src.table[0];
+ add('pdf',src.pdf[0]);cards.push(makeCard(c,'note'));add('table',table);add('ref',src.ref[0]);
  return d.desk={cols:2,cards,notes:{},layouts:[]}
 }
 function deskTable(t){
@@ -289,7 +293,7 @@ function desk(c){
  <div class="d-between"><div class="d-row"><span class="d-tag">${who(c)} · moj stol</span><span class="d-note">Raspored i bilješke spremaju se ovdje.</span></div>
  <div class="wt-controls">${[1,2,3].map(n=>small('cols',n===1?'Jedan stupac':n===2?'Dva stupca':'Tri stupca',['','Square','Columns2','Columns3'][n],attrs(n,'cols')+` aria-pressed="${d.cols===n}"`)).join('')}</div></div>
  <section class="d-card wt-picker">${select('wt-kind','Vrsta kartice',types,type)}
- ${list.length?select('wt-item','Materijal',options,list[0].key):type==='note'?note('Prazna bilješka za ovu ulogu.'):note('U radu još nema materijala te vrste.')}
+ ${list.length?select('wt-item','Materijal',options,list.find(x=>x.key===u.material?.[type])?.key??list[0].key):type==='note'?note('Prazna bilješka za ovu ulogu.'):note('U radu još nema materijala te vrste.')}
  ${add?button('add','Dodaj karticu','Plus','primary'):target[type]?openTool(...target[type]):button('backText','Natrag na rad','ArrowUpRight','soft')}</section>
  <div class="wt-desk" style="--wt-cols:${d.cols}">
  ${d.cards.map((item,i)=>`<article class="wt-card wt-${item.type}card d-card d-stack ${item.wide&&d.cols>1?'wt-wide':''}" data-wt-item="${i}">
@@ -309,6 +313,13 @@ function moveCard(c,d,i,j){
 register('desk',{render:desk,mount(c){
  const d=local(c).desk;
  q(c,'#wt-kind')?.addEventListener('change',e=>{state(c).type=e.target.value;c.refresh()});
+ if(privateDesk(c)){
+  const u=state(c),preset=q(c,'#wt-preset');
+  q(c,'#wt-item')?.addEventListener('change',e=>{(u.material??={})[get(c,'kind')]=e.target.value});
+  preset.value=u.layoutName||'';
+  preset.oninput=()=>{u.layoutName=preset.value};
+  if(preset.value)q(c,'.wt-presets').open=true;
+ }
  for(const area of c.root.querySelectorAll('[data-note]')){
   area.addEventListener('input',()=>{d.notes[area.dataset.note]=area.value;c.save()})
  }
@@ -331,6 +342,7 @@ register('desk',{render:desk,mount(c){
  if(cmd==='save'){
   const title=get(c,'preset');if(!title)return c.toast('Upiši naziv rasporeda.');
   if(d.layouts.length>=12)return c.toast('Ukloni jedan od 12 spremljenih rasporeda.');
+  delete u.layoutName;
   d.layouts.unshift({title,when:c.now(),cols:d.cols,cards:d.cards.map(k=>({...k}))});c.refresh('Raspored je spremljen.');q(c,'.wt-presets').open=true;return
  }
  const snap=d.layouts[+el.dataset.id];
@@ -343,6 +355,14 @@ register('desk',{render:desk,mount(c){
   d.layouts.splice(+el.dataset.id,1);
   for(const k of Object.keys(d.notes))if(!d.layouts.some(l=>l.cards.some(x=>x.id===k))&&!d.cards.some(v=>v.id===k))delete d.notes[k];
   c.refresh();q(c,'.wt-presets').open=true;return
+ }
+ if(cmd==='wt-go'&&el.dataset.screen==='evidence'&&item?.type==='table'&&privateDesk(c)){
+  const table=s.table.find(t=>t.key===item.key)?.table;
+  if(!table?.id)return c.toast('Ova tablica više nije dostupna.');
+  // A paragraph may be linked to several tables or none at all.
+  c.ui.ev={...c.ui.ev,role:'teacher',sid:table.id,r:undefined,c:undefined,importing:false,remove:false};
+  if(el.dataset.id)c.pick(el.dataset.id);
+  return c.go('evidence');
  }
  if(['pdfNext','pdfPrev','pdfOpen'].includes(cmd)&&item){
   const doc=s.pdf.find(f=>f.key===item.key)?.file;if(!doc)return;

@@ -107,6 +107,8 @@ function mountVoice(c){
    if(transcript.value)notes.set(b.id,transcript.value);else notes.delete(b.id);
   });
  }
+ // Unsent clips belong to the current review UI, never the serialized notebook.
+ const clips=notes?(prefs(c).audioDrafts??=new Map()):null;
  const paint=canvas.getContext?.('2d');
  let live=true,draft='',stream,rec,context,analyser,watch,timer,frame,cancelled=false,busy=false;
  function meter(){
@@ -138,12 +140,18 @@ function mountVoice(c){
   if(shared)shared.disabled=busy||!!draft;
   if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"]'))button.disabled=busy||!!draft;
   control('clearAudio').hidden=!draft;
-  paragraph.disabled=busy||!!draft;
+  paragraph.disabled=busy||(!clips&&!!draft);
   get('.dc-rec').classList.toggle('dc-on',recording)
  }
  function clear(){
+  clips?.delete(b.id);
   draft='';audio.pause();audio.replaceChildren();audio.hidden=true;audio.load();
   clock.textContent='00:00';msg('Spremno za novu snimku.');toggle()
+ }
+ function preview(clip){
+  draft=clip;
+  audio.innerHTML='<source src="'+h(draft)+'">';audio.load();audio.hidden=false;toggle();
+  msg('Poslušaj snimku pa dodaj komentar ili odbaci zvuk.')
  }
  function prepare(blob){
   if(!live)return;toggle(false,true);
@@ -151,7 +159,8 @@ function mountVoice(c){
   if(!blob.size||blob.size>audioMax||!/^audio\/(mpeg|mp4|aac|ogg|webm|wav|x-wav|x-m4a|m4a|mp3|flac)$/.test(type)){
    toggle();msg('Dodaj kraći zvuk do 310 kB u formatu MP3, M4A, OGG, WAV ili WebM.');return
   }
-  if(db(c).voice.reduce((s,n)=>s+(n.clip?.length||0),0)+Math.ceil(blob.size*4/3)+60>totalAudio){
+  const pending=clips?[...clips.values()].reduce((sum,item)=>sum+item.clip.length,0):0;
+  if(db(c).voice.reduce((s,n)=>s+(n.clip?.length||0),pending)+Math.ceil(blob.size*4/3)+60>totalAudio){
    toggle();msg('Nema mjesta za još jednu snimku. Dodaj tekst ili ukloni svoju raniju snimku.');return
   }
   const reader=new FileReader();
@@ -159,7 +168,8 @@ function mountVoice(c){
   reader.onload=()=>{
    if(!live)return;
    if(!safeAudio(reader.result)){toggle();msg('Format nije podržan.');return}
-   draft=reader.result;audio.innerHTML='<source src="'+h(draft)+'">';audio.load();audio.hidden=false;toggle();msg('Poslušaj snimku pa dodaj komentar ili odbaci zvuk.')
+   clips?.set(b.id,{text:b.text,clip:reader.result});
+   preview(reader.result);
   };
   reader.readAsDataURL(blob.slice(0,blob.size,type))
  }
@@ -210,10 +220,13 @@ function mountVoice(c){
  audioState.set(c.root,{pending:()=>busy||!!draft,record:start,stopRec:stop,uploadAudio(){input.click()},clearAudio:clear,sendAudio(){
   if(busy)return;const note=val(c,'#dcTranscript');
   if(!draft&&!note)return msg('Prvo snimi poruku, dodaj zvuk ili upiši bilješku.');
-  notes?.delete(b.id);
+  notes?.delete(b.id);clips?.delete(b.id);
   db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});c.refresh('Komentar je dodan uz odlomak.')
  }});
- meter();toggle();if(!D30.host.recordVoice&&(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia))msg('Ako preglednik ne može snimati, dodaj datoteku do 310 kB ili upiši bilješku.');
+ const saved=clips?.get(b.id);
+ if(saved&&saved.text===b.text)preview(saved.clip);
+ else if(saved)clips.delete(b.id);
+ meter();toggle();if(!draft&&!D30.host.recordVoice&&(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia))msg('Ako preglednik ne može snimati, dodaj datoteku do 310 kB ili upiši bilješku.');
  return close
 }
 register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
