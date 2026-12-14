@@ -25,10 +25,10 @@ function strokes(row: Row, first: number, last: number) {
 type Props = {
   spans: readonly SessionSpan[]; pieces: ReadonlyMap<number, readonly SessionPiece[]>;
   large: ReadonlySet<number>; n: number; total: number; session: number | null;
-  seek: (change: number) => void; children: ReactNode;
+  pause: () => void; seek: (change: number) => void; children: ReactNode;
 };
 
-export function V5Timeline({ spans, pieces, large, n, total, session, seek, children }: Props) {
+export function V5Timeline({ spans, pieces, large, n, total, session, pause, seek, children }: Props) {
   const [level, setLevel] = useState(0);
   const zoom = (z: number) => setLevel(Math.max(0, Math.min(3, z)));
   const active = Math.max(0, spans.findIndex(s => s.number === session));
@@ -50,12 +50,13 @@ export function V5Timeline({ spans, pieces, large, n, total, session, seek, chil
   return <>
     <div className={css.studio} data-rp-v5={classic ? undefined : ""}>
       <div className={css.controls}>
-        <select aria-label="Prijeđi na sesiju" value={span.number}
+        <select aria-label="Prijeđi na sesiju" value={span.number} disabled={spans.length === 1}
+          onPointerDown={pause}
           onChange={event => {
             const s = spans.find(item => item.number === Number(event.target.value));
             if (s) { seek(s.first); zoom(1); }
           }}>
-          {spans.map(s => <option key={s.number} value={s.number}>{m.markerLabel(s.number)}, {sessionDate(s.startedAt)}</option>)}
+          {spans.map(s => <option key={s.number} value={s.number}>{spans.length === 1 ? "Jedina sesija" : `${m.markerLabel(s.number)}, ${sessionDate(s.startedAt)}`}</option>)}
         </select>
         <select aria-label="Razina prikaza" value={level} onChange={e => setLevel(Number(e.target.value))}>
           {levels.map((text, i) => <option key={text} value={i}>{text}</option>)}

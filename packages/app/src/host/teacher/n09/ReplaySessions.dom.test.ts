@@ -469,3 +469,27 @@ it("changes playback pace without seeking or restarting", async () => {
     expect(shown(host)).toBe(m.sliderValue(3, 3));
   } finally { vi.useRealTimers(); }
 });
+
+it("pauses while the session picker is open and seeks from session one to two and back", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 1 });
+  const deck = pop(host);
+  const picker = deck.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
+  const play = deck.querySelector<HTMLButtonElement>("[data-play]")!;
+  expect(picker.value).toBe("1");
+  act(() => play.click());
+  expect(play.getAttribute("aria-pressed")).toBe("true");
+  act(() => { picker.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+  expect(play.getAttribute("aria-pressed")).toBe("false");
+  choose(picker, "2");
+  expect(picker.value).toBe("2");
+  expect(shown(host)).toBe(m.sliderValue(3, 3));
+  choose(picker, "1");
+  expect(shown(host)).toBe(m.sliderValue(1, 3));
+});
+
+it("labels the only session without offering a choice", async () => {
+  const host = await mount([{ ...SESSIONS[0]!, lastIndex: 2 }], { kind: "step", index: 1 });
+  const picker = pop(host).querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
+  expect(picker.disabled).toBe(true);
+  expect(picker.textContent).toBe("Jedina sesija");
+});

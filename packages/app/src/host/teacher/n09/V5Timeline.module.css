@@ -24,3 +24,4 @@
 @media(max-width:720px) { .studio { --height:32px; font-size:11px; } .controls select { padding:3px; } }
 @media(max-height:650px) { .studio { --height:24px; } .names small,.caption { display:none; } .lane svg { height:30%; } }
 @media(max-height:480px) { .grid { max-height:54px; overflow:auto; } }
+.controls select:disabled { appearance:none; cursor:default; background:transparent; color:var(--rp-dim); opacity:1; }

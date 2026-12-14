@@ -849,7 +849,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
         onRestart={restart} mode={mode} onMode={setMode} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
-        rail={<V5Timeline spans={scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
+        rail={<V5Timeline pause={() => setPlaying(false)} spans={scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
           total={player.total} session={hereSession?.number ?? null} seek={seek}>
           <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
           session={hereSession?.number ?? null} onSeek={seek} />
