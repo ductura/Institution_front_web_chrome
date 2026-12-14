@@ -26,6 +26,7 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "redo", group: "writing", label: "Ponovi", keys: "Ctrl+Y", macKeys: "Cmd+Shift+Z", writes: true },
   { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
   { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
+  { id: "underline", group: "writing", label: "Podcrtano", keys: "Mod+U", writes: true, v4: true },
   { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
   { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
   { id: "citePage", group: "writing", label: "Stranica u navodu, odmah iza navoda", keys: ":14 pa razmak", writes: true },
@@ -63,12 +64,13 @@ export function displayKeys(def: ShortcutDefinition, mac = false): string {
 }
 
 /** The groups for the list; a locked work omits the writing shortcuts, and a work before v4 the v4 ones. */
-export function shortcutListGroups(editable: boolean, mac = false, v4 = true): ShortcutListGroup[] {
+export function shortcutListGroups(editable: boolean, mac = false, v4 = true, underlineAvailable = false): ShortcutListGroup[] {
   return (Object.keys(SHORTCUT_GROUP_TITLES) as (keyof typeof SHORTCUT_GROUP_TITLES)[])
     .map((group) => ({
       id: group,
       title: SHORTCUT_GROUP_TITLES[group],
-      items: SHORTCUTS.filter((def) => def.group === group && (editable || !def.writes) && (v4 || !def.v4))
+      items: SHORTCUTS.filter((def) => def.group === group && (editable || !def.writes) && (v4 || !def.v4)
+        && (def.id !== "underline" || underlineAvailable))
         .map((def) => ({ id: def.id, label: def.label, keys: displayKeys(def, mac) })),
     }))
     .filter(({ items }) => items.length > 0);

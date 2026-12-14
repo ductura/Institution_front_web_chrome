@@ -83,6 +83,13 @@ test("v4 with ductura-underline persists the selected text's underline across a 
 
 test("v4 without the header keeps bold available and does not offer underline", async ({ page }) => {
   const { line, bold, underline } = await openWork(page, false);
+  await line.click();
+  await page.keyboard.press("Control+/");
+  const shortcuts = page.getByRole("dialog", { name: "Prečaci" });
+  await expect(shortcuts).toBeVisible();
+  await expect(shortcuts.getByText("Podcrtano", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(shortcuts).toBeHidden();
   await expect(underline).toHaveCount(0);
   await line.click({ clickCount: 3 });
   await bold.click();
