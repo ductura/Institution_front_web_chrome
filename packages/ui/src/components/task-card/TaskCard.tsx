@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useId, useState, type ReactNode } from "react";
 
 import styles from "./TaskCard.module.css";
 
@@ -29,17 +29,19 @@ export function timeLeftOf(dueAt: string, now: number, labels: TimeLeftLabels): 
   };
 }
 
-function Bar({ time }: { time: TimeLeft }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`.
-  useEffect(() => { ref.current?.style.setProperty("--left", String(time.share)); }, [time.share]);
+// A list render can pass fresh TimeLeft objects even when the displayed values are unchanged.
+const Bar = memo(function Bar({ share, near, text }: TimeLeft) {
+  // Write through CSSOM at commit, before the first paint of the bar.
+  const fill = useCallback((node: HTMLSpanElement | null) => {
+    node?.style.setProperty("--left", String(share));
+  }, [share]);
   return (
-    <span className={styles.time} data-near={time.near || undefined} aria-hidden="true">
-      <span className={styles.track}><span ref={ref} className={styles.fill} /></span>
-      <span className={styles.left}>{time.text}</span>
+    <span className={styles.time} data-near={near || undefined} aria-hidden="true">
+      <span className={styles.track}><span ref={fill} className={styles.fill} /></span>
+      <span className={styles.left}>{text}</span>
     </span>
   );
-}
+});
 
 export type TaskCardProps = {
   /** The course hue, 0 to 5; the same course keeps its hue on every page. */
@@ -120,7 +122,7 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
       </span> : null}
       {hasActions ? <span className={styles.actions}>
         {action}
-        {time ? <Bar time={time} /> : null}
+        {time ? <Bar share={time.share} near={time.near} text={time.text} /> : null}
       </span> : null}
       {open && details ? <div className={styles.details} id={detailsId} role="region" aria-label={detailsLabel}>{details}</div> : null}
       {foot ? <div className={styles.foot}>{foot}</div> : null}

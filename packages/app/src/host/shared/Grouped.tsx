@@ -1,7 +1,7 @@
 "use client";
 import { Button, SearchField, hrCount, searchMatcher } from "@ductura/ui";
 import { useReturnScroll, useReturnState } from "./return-state";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
 import css from "./Grouped.module.css";
 
@@ -70,21 +70,28 @@ export function Grouped<T>({
     foldHits(new Set());
   };
   const term = query.trim().toLocaleLowerCase("hr");
-  const match = searchMatcher(term);
-  const visible = search && term ? items.filter(item => {
-    const text = search(item);
-    return typeof text === "string" ? match(text) : text.some(match);
-  }) : items;
+  const visible = useMemo(() => {
+    if (!search || !term) return items;
+    const match = searchMatcher(term);
+    return items.filter(item => {
+      const text = search(item);
+      return typeof text === "string" ? match(text) : text.some(match);
+    });
+  }, [items, search, term]);
   const flat = mode === "flat";
-  const groups = new Map<string, Bucket<T>>();
-  for (const item of visible) {
-    const name = flat ? "" : mode === "secondary" && alternative ? alternative.by(item) : by(item);
-    const id = mode + ":" + (mode === "primary" && identity ? identity(item) : name);
-    const group = groups.get(id) ?? { label: name, items: [] };
-    group.items.push(item);
-    groups.set(id, group);
-  }
-  const entries = Array.from(groups);
+  const groupBy = mode === "secondary" && alternative ? alternative.by : by;
+  const entries = useMemo(() => {
+    if (mode === "flat") return [];
+    const groups = new Map<string, Bucket<T>>();
+    for (const item of visible) {
+      const name = groupBy(item);
+      const id = mode + ":" + (mode === "primary" && identity ? identity(item) : name);
+      const group = groups.get(id);
+      if (group) group.items.push(item);
+      else groups.set(id, { label: name, items: [item] });
+    }
+    return Array.from(groups);
+  }, [visible, mode, groupBy, identity]);
   const isOpen = (id: string) => term ? !foldedHits.has(id) : expanded.has(id);
   // Filters may temporarily hide groups. Keep their choices until they return.
   const setOpen = (ids: readonly string[], open: boolean) => {
@@ -100,7 +107,8 @@ export function Grouped<T>({
     });
   };
   const all = entries.every(([key]) => isOpen(key));
-  const sequence = entries.flatMap(([, group]) => group.items);
+  const sequence = useMemo(() => focus && !flat ? entries.flatMap(([, group]) => group.items) : visible,
+    [focus, flat, entries, visible]);
 
   if (!items.length)
     return (
@@ -146,7 +154,7 @@ export function Grouped<T>({
           <option value="flat">Bez grupiranja</option>
         </select>
         {!focus && !flat && entries.length > 0 && (
-          <button type="button" onClick={() => setOpen(Array.from(groups.keys()), !all)}>
+          <button type="button" onClick={() => setOpen(entries.map(([key]) => key), !all)}>
             {all ? "Sažmi sve" : "Proširi sve"}
           </button>
         )}

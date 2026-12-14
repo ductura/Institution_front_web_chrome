@@ -232,3 +232,21 @@ it("keeps the corrected Focus position when a filtered list grows and offers loc
     host.remove();
   }
 });
+
+it("reuses filtered groups on toggle but refreshes them for new data", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  let searches = 0, groupings = 0;
+  const search = (value: string) => { searches++; return value; };
+  const by = (value: string) => { groupings++; return value; };
+  const draw = (items: string[]) => act(async () => root.render(h(Grouped<string>, {
+    items, search, by, scope: "reuse", label: "Po kolegiju", initialQuery: "iva",
+    children: values => h("p", null, values.join("")),
+  })));
+  await draw(["Iva", "Ana"]);
+  const before = [searches, groupings];
+  await act(async () => host.querySelector<HTMLButtonElement>("button[aria-expanded=true]")!.click());
+  expect([searches, groupings]).toEqual(before);
+  await draw(["Ivana"]);
+  expect(host.querySelector("p")?.textContent).toBe("Ivana");
+  await act(async () => root.unmount());
+});
