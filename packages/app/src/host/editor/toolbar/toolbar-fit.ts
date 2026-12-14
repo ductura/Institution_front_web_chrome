@@ -65,3 +65,8 @@ export function wrapsToSecondRow(tops: readonly number[]): boolean {
   const first = tops[0];
   return first !== undefined && tops.some((y) => y > first + 2);
 }
+
+/** The student package's mobile.css drops Ponovi at 382 px. Fold it into Više so redo stays reachable. */
+export function phoneToolbarActions(viewportWidth: number): readonly string[] {
+  return viewportWidth <= 382 ? ["undo", "bold", "italic", "row:focus"] : ["undo", "redo", "bold", "italic", "row:focus"];
+}

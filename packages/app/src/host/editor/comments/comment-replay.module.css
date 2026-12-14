@@ -1,0 +1,20 @@
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  max-width: 100%;
+  color: inherit;
+  font-size: .875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-underline-offset: .2em;
+}
+.link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .link { min-height: 44px; }
+}
+@media print {
+  .link { display: none; }
+}

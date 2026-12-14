@@ -17,6 +17,7 @@ export const revisionMessages = {
   withdrawTitle: "Povući zahtjev za doradu?",
   withdrawExplain: "Povučeni zahtjev ne može se ponovno otvoriti. Za novu doradu pošaljite novi zahtjev.",
   withdrawConfirm: "Da, povuci zahtjev",
+  response: "Odgovor studenta",
   studentSees: "Student vidi:",
   compare: "Usporedi s predanom verzijom",
   accept: "Prihvati doradu",
@@ -24,6 +25,7 @@ export const revisionMessages = {
   loading: "Učitavam zahtjev za doradu…",
   unavailable: "Zahtjev za doradu trenutačno nije moguće učitati.",
   retry: "Pokušaj ponovno",
+  stale: "Osvježavanje dorade nije uspjelo. Prikazano je posljednje učitano stanje.",
   // The contract's create has no deadline field and needs a text anchor (PITANJE on Ductus#2052): until it does, sending says so.
   sendUnavailable: "Slanje zahtjeva za doradu trenutačno nije dostupno.",
   stateHead: (state: string, at: string) => `Zahtjev za doradu, ${state}, zatražen ${at}`,

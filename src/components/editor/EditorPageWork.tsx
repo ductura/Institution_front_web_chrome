@@ -184,6 +184,8 @@ function Note({ read, assignmentId, base, onRetry }: {
 
 export default function EditorPageWork({
   assignmentId,
+  noticeAcknowledged = false,
+  publishHeld = false,
   base = "",
   course,
   title,
@@ -210,6 +212,10 @@ export default function EditorPageWork({
   /** STUD-3: the faculty's short name for the package bar's "<profile> Lekta" label. */
   statusProfile?: string | null;
   assignmentId: string;
+  /** Only the current assignment's server-confirmed acknowledgment permits publishing. */
+  noticeAcknowledged?: boolean;
+  /** A host showing a teacher preview in this same editor must pause the publisher. */
+  publishHeld?: boolean;
   /** F4-V17-R01: the blocks a work with no stored text starts with (the faculty template's skeleton); null for none. */
   startContent?: (assignmentId: string) => Promise<readonly unknown[] | null>;
   /** The host's base path, for the links of a failed open (ED-01b); "" at the root. */
@@ -265,6 +271,7 @@ export default function EditorPageWork({
       <SessionObserver tag={read.session.tag} at={read.session.at} />
       {/* The confirmed schema version is part of the key: another version mounts a new sheet (PIL-K-SHEMA-V3). */}
       <LocalDocumentProvider key={`${read.session.tag}:${read.scope}:${read.documentId}:${read.schemaVersion ?? ""}`} scope={read.scope} documentId={read.documentId} assignmentId={assignmentId} session={read.session} schemaVersion={read.schemaVersion}
+        livePublish={noticeAcknowledged} publishHeld={publishHeld}
         startContent={startContent ? () => startContent(assignmentId) : undefined}>
         <WorkSurface course={course} title={title} topBar={topBar} headerNote={headerNote} length={length}
           assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} underlineAvailable={read.underlineAvailable === true} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}

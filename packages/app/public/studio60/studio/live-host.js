@@ -1,0 +1,236 @@
+// The parent owns authentication, the current verified text and all server actions.
+// Mount one sandbox per work and session. Only an opaque snapshot crosses into Studio.
+(() => {
+  'use strict';
+  if (window.parent === window.self) return;
+  const origin = new URL(document.baseURI).origin;
+  if (origin === 'null') return;
+
+  const channel = new MessageChannel();
+  const post = (type, extra = {}) => channel.port1.postMessage({ type, ...extra });
+  const readonly = () => false;
+  const text = value => typeof value === 'string' ? value : '';
+  const revision = n => Number.isSafeInteger(n) && n > 0 ? 'V' + n : '';
+  // Studio renders IDs in HTML attributes, so never use external IDs in its templates.
+  // Stable aliases preserve references across reopens, including reordered paragraphs.
+  function alias(id) {
+    return 'p' + Array.from(id, char => char.codePointAt(0).toString(16)).join('_');
+  }
+  const labels = {
+    ready: 'Privatno spremanje je uključeno.', saving: 'Spremam…', saved: 'Spremljeno.',
+    offline: 'Bilješke nisu učitane. Ponovno otvori Studio za novi pokušaj.',
+    conflict: 'Spremljene bilješke razlikuju se od nacrta. Kopiraj svoje bilješke prije ponovnog učitavanja.',
+    retry: 'Promjene nisu spremljene.', limit: 'Promjene nisu spremljene. Skrati bilješke.',
+    expired: 'Provjeri prijavu. Nove bilješke nisu spremljene.'
+  };
+  let saved = 'offline', hydrated = false;
+  function status() {
+    const label = document.querySelector('[data-sync]');
+    if (!label) return;
+    label.textContent = labels[saved] || labels.offline;
+    const warning = !['ready','saving','saved'].includes(saved);
+    label.parentElement.hidden = !warning;
+    const menuLabel = document.querySelector('[data-save-label]');
+    if (menuLabel) menuLabel.textContent = warning ? '' : label.textContent;
+    document.querySelector('[data-sys=retry]').hidden = saved !== 'retry';
+  }
+  function comment(id, body = '', span) {
+    const block = model.blocks.find(b => b.id === id);
+    if (!block) return D30.toast('Odlomak više nije dostupan.');
+    if (body.length > 2000) return D30.toast('Za komentar skrati tekst na 2000 znakova.');
+    if (span) {
+      const selected = block.text.slice(span.from, span.to);
+      const quote = selected.trim();
+      if (!quote || [...quote].length > 500) return D30.toast('Označi do 500 znakova teksta.');
+      const start = span.from + selected.length - selected.trimStart().length;
+      return post('studio-comment', { id: targets.get(id), quote, body, start });
+    }
+    const quote = (anchor.id === id && anchor.quote) || [...block.text.trimStart()].slice(0,100).join('').trimEnd();
+    post('studio-comment', { id: targets.get(id), quote, body });
+  }
+
+  let model, anchor, visible = false, exitPending = false;
+  const targets = new Map();
+  let defence = { rounds: [] };
+  let discussion = { available: false, submitted: false, topics: [] };
+  function acceptDefence(feed) {
+    if (!Array.isArray(feed?.rounds)) return;
+    const { topics = [], ...rest } = feed;
+    const next = { available: !!feed.available, submitted: !!feed.submitted,
+      topics: topics.map(topic => ({ ...topic, block: alias(topic.block) })) };
+    if (JSON.stringify(next) !== JSON.stringify(discussion)) {
+      discussion = next;
+      if (visible) window.dispatchEvent(new Event('studio-discussion'));
+    }
+    defence = { ...rest, rounds: feed.rounds.map(round => ({
+      ...round, claim: { ...round.claim, id: alias(round.claim.id) },
+    })) };
+  }
+  function snapshot(input) {
+    const title = text(input.title).trim() || 'Rad';
+    const version = revision(input.version);
+    const chapters = [], blocks = [], seen = new Set();
+    let chapter;
+    targets.clear();
+    for (const item of input.blocks) {
+      const original = text(item?.id), value = text(item?.text);
+      if (!original || !value.trim() || seen.has(original)) continue;
+      seen.add(original);
+      const id = alias(original);
+      const heading = [1, 2, 3].includes(item.level);
+      if (heading || !chapter) {
+        chapter = { id: 's' + id, depth: heading ? item.level - 1 : 0, title: heading ? value : title, blocks: [] };
+        chapters.push(chapter);
+        if (heading) continue;
+      }
+      const block = Object.freeze({ id, chapter: chapter.id, heading: chapter.title, text: value, caption: '', kind: 'p' });
+      chapter.blocks.push(block);
+      blocks.push(block);
+      targets.set(id, original);
+    }
+    for (const section of chapters) {
+      Object.freeze(section.blocks);
+      Object.freeze(section);
+    }
+    const sources = Array.isArray(input.sources) ? input.sources.flatMap(item => {
+      if (!text(item?.id) || !text(item.name)) return [];
+      const cited = Array.isArray(item.blocks) ? item.blocks.map(id => alias(text(id))).filter(id => targets.has(id)) : [];
+      return [Object.freeze({ id: 'ref' + alias(item.id), name: text(item.name), who: text(item.who),
+        year: text(item.year), blocks: Object.freeze(cited) })];
+    }) : [];
+    const selected = blocks.find(b => targets.get(b.id) === input.selected);
+    const offset = Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= (selected?.text.length ?? 0)
+      ? input.offset : 0;
+    const quote = text(input.quote);
+    anchor = { id: selected?.id || blocks[0]?.id || '', offset, quote: selected?.text.startsWith(quote, offset) ? quote : '' };
+    const history = Array.isArray(input.history) ? input.history.flatMap(item => {
+      const label = revision(item?.version);
+      return label ? [Object.freeze({ version: label, title, when: text(item.when) })] : [];
+    }) : [];
+    return Object.freeze({
+      host: 'mentor', key: 'review.' + (version || 'live'), teacher: true, canEdit: false, frozen: true, demo: false,
+      title, version, history: Object.freeze(history), chapters: Object.freeze(chapters), blocks: Object.freeze(blocks),
+      author: '', mentor: '', sources: Object.freeze(sources), rules: Object.freeze([]), workTitles: Object.freeze([title]),
+    });
+  }
+
+  function exit(type, extra) {
+    if (!visible) return false;
+    visible = false;
+    exitPending = false;
+    D30.close();
+    post(type, extra);
+    return true;
+  }
+  function jump(id) {
+    const original = targets.get(id);
+    return original !== undefined && exit('studio-jump', { id: original });
+  }
+  let micTicket = 0, onRecording = null;
+  D30.host = Object.freeze({
+    recordVoice: done => {
+      onRecording = done;
+      post('studio-microphone', { ticket: ++micTicket });
+      return () => { if (onRecording === done) onRecording = null; };
+    },
+    replay: id => post('studio-replay', { nodeId: targets.get(id) }),
+    peerReview: () => post('studio-peer'),
+    portfolio: () => post('studio-portfolio'),
+    mentors: id => post('studio-mentors', { nodeId: targets.get(id) }),
+    audio: (id, quote, note, audio) => {
+      if(id===undefined)return post('studio-audio');
+      const nodeId=targets.get(id);
+      if(nodeId)return post('studio-audio', { initial: { nodeId, quote, note, audio } });
+      D30.toast('Provjeri označeni odlomak prije dijeljenja.');
+    },
+    discussion: () => discussion,
+    reply: (topic, body) => post('studio-defence-preview', {
+      op: 'discussion', number: topic.number, count: topic.count, body,
+    }),
+    defence: () => defence,
+    previewDefence: (number, count, op, question, review) =>
+      post('studio-defence-preview', { number, count, op, question, review }),
+    status, comment, retry: () => post('studio-retry'),
+    save: state => {
+      // Preserve the local copy, including temporary media, across retries and conflicts.
+      hydrated = true;
+      post('studio-save', { state });
+    },
+    scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
+    teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
+    jump: block => jump(block.id), goToWord: jump,
+    focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
+    nativeTools: () => exit('studio-tools'), example: tool => post('studio-example', { tool }),
+    toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
+  });
+
+  D30.boot();
+  D30.installWriting?.();
+  const afterClose = D30.onExit;
+  D30.onExit = () => {
+    afterClose?.();
+    if (!visible) return;
+    // The Studio jump action closes the panel before calling host.jump in the same task.
+    exitPending = true;
+    queueMicrotask(() => { if (exitPending) exit('studio-close'); });
+  };
+  channel.port1.onmessage = event => {
+    const input = event.data;
+    if (input?.type === 'studio-microphone-result') {
+      if (input.ticket === micTicket && visible) {
+        const done = onRecording;
+        onRecording = null;
+        done?.(input.clip);
+      }
+      return;
+    }
+    if (input?.type === 'studio-defence') {
+      acceptDefence(input.feed);
+      if (visible) window.dispatchEvent(new Event('studio-defence'));
+      return;
+    }
+    if (input?.type === 'studio-defence-error') {
+      D30.toast(input.invalid ? 'Provjeri poruku. Dopušteno je najviše 2000 znakova.' : 'Provjeri posljednji odgovor i pokušaj ponovno.');
+      return;
+    }
+    if (input?.type === 'studio-status') { saved = input.status; status(); return; }
+    if (input?.type === 'studio-resume') {
+      const button = input.from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
+        input.from === 'preview' ? '[data-sys=preview]' :
+        input.from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
+        input.from === 'mentors' ? '[data-do=cc-pair-open]' :
+        input.from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
+        input.from === 'peer' ? '[data-do=as-peer-assignment]' :
+        document.querySelector('#d-teacher:not([hidden])') ? '[data-sys=example]' : '[data-do=cm-example]';
+      document.querySelector(button)?.focus();
+      return;
+    }
+    if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
+    if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
+    if (input?.type === 'studio-hide') {
+      visible = false;
+      D30.close();
+      return;
+    }
+    if (input?.type !== 'studio-init' ||
+        !Array.isArray(input.blocks) || visible) return;
+    model = snapshot(input);
+    acceptDefence(input.defence);
+    saved = input.status;
+    if (!hydrated && saved !== 'offline') {
+      Object.assign(D30.memory(model.key), input.notes);
+      hydrated = true;
+    }
+    document.documentElement.dataset.theme = input.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.paper = input.paper === 'dark' ? 'dark' : 'light';
+    visible = true;
+    const paragraph = text(input.replayParagraph);
+    const block = paragraph && alias(paragraph);
+    if (block && targets.has(block)) D30.open('writing', { block });
+    else {
+      D30.open();
+      if (paragraph) D30.toast('Ovaj odlomak više nije dostupan.');
+    }
+  };
+  window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);
+})();

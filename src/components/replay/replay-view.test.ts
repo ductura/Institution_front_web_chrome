@@ -7,7 +7,10 @@ import { messagesEn } from "@/lib/i18n/messages.en";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import {
+  annotationLabel,
   changeAt,
+  changeSourceLabel,
+  runEditOf,
   characters,
   describeChange,
   fill,
@@ -376,5 +379,31 @@ describe("word by word edit (reprodukcija)", () => {
     const nodes = [{ id: "p1", type: "paragraph", children: [{ type: "text", text: "Old wor", marks: [] }] }] as never;
     expect([...paragraphEdits([{ id: "p1", history }, { id: "gone", history }], 5, nodes)]).toEqual([
       ["p1", { start: 3, removed: "", inserted: " wor" }]]);
+  });
+});
+
+describe("annotations in both replay views", () => {
+  const accepted = { suggestion: { beforeRevision: 7, authorRole: "teacher" as const } };
+  const restored = { restore: { revision: 10, restoredFromRevision: 4 } };
+  const typed = { entry: "change", source: "editor", kind: "insert", removed: "", inserted: "A", index: 1, before: "", after: "A" } as const;
+  const approved = { ...typed, ...accepted, index: 2, before: "A", after: "AB", inserted: "B" };
+  const following = { ...typed, index: 3, before: "AB", after: "ABC", inserted: "C" };
+
+  it("uses the same explanation in the change detail, spoken description and paragraph history", () => {
+    expect(annotationLabel()).toBeNull();
+    expect(changeSourceLabel(typed)).toBe(t.sources.editor);
+    for (const [event, label] of [[accepted, "Prihvaćen prijedlog nastavnika"], [restored, "Vraćena verzija 4 kao verzija 10"]] as const) {
+      const row = { ...typed, ...event };
+      expect(changeSourceLabel(row)).toBe(label);
+      expect(describeChange(1, row.kind, [], row)).toContain(label);
+      expect(historyRows([row], 1)[0]).toMatchObject({ source: label });
+      expect(findForbiddenTerms(label, "hr")).toEqual([]);
+    }
+  });
+
+  it("does not highlight adjacent typing as a suggestion or a suggestion as typing", () => {
+    const history = [typed, approved, following];
+    expect(runEditOf(history, 2, "AB")).toMatchObject({ inserted: "B" });
+    expect(runEditOf(history, 3, "ABC")).toMatchObject({ inserted: "C" });
   });
 });

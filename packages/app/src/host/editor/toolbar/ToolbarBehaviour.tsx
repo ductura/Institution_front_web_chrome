@@ -11,7 +11,7 @@ import { contextButton, type ContextAction, type CursorPlace } from "./context-b
 import { toolbarBehaviourHr as t } from "./messages.hr";
 import { displayShortcut, rowToolInfo, showDelay, TIP_HIDE_MS, TIP_TOUCH_HIDE_MS, tipPlace, toolGroup, toolTip, type ToolTip } from "./tool-tip";
 import { arrangeToolbar, arrangedIds, customisableIds, moveTool, resetPrefs, setLook, toggleTool, type ToolbarLook, type ToolbarPrefs } from "./toolbar-prefs";
-import { nextToFold, OPEN_FROM_MORE, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
+import { nextToFold, OPEN_FROM_MORE, phoneToolbarActions, ROW_TOOLS, rowToolKey, spansRows } from "./toolbar-fit";
 import { toolbarGlyph } from "./ToolbarGlyph";
 import { cssZoomOf } from "@ductura/ui";
 import { ReadingSettingsDialog, readingStore } from "../reading-settings/ReadingSettingsDialog";
@@ -295,11 +295,10 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
       .filter((c): c is HTMLElement => c instanceof HTMLElement && c !== wrap.current && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep")
         && !["fixed", "absolute"].includes(getComputedStyle(c).position))
       .map((c) => c.getBoundingClientRect().top);
-    // STUD-1 (phone, up to 640 px, the student package's mobile.css): the bar keeps Poništi, Ponovi, the style, B, I and Fokus;
-    // everything else is in Više, whatever room is left. Only a phone-wide row does this; wider rows fold by room alone.
-    const phone = foldRow && window.matchMedia?.("(max-width: 640px)").matches;
+    // The separate student row follows the dock up to 760 px. Keep the compact inline bar's own breakpoint.
+    const phone = foldRow && window.matchMedia?.(row?.closest("[data-above-sheet]") ? "(max-width: 760px)" : "(max-width: 640px)").matches;
     if (phone) {
-      const phoneKeeps = ["undo", "redo", "bold", "italic", "row:focus"];
+      const phoneKeeps = phoneToolbarActions(window.innerWidth);
       const phoneIds = [...onBar, ...rowTools.filter((tool) => tool.hasAttribute("data-folded") || tool.offsetHeight > 0).map(rowToolKey)];
       // Move all phone-only overflow tools together. Only the remaining visible controls need a new measurement.
       const extras = phoneIds.filter((id) => !phoneKeeps.includes(id) && !folded.includes(id)
@@ -488,4 +487,3 @@ export function TextSizeControls({ zoom, onZoom }: { zoom: number; onZoom: (next
     </span>
   );
 }
-

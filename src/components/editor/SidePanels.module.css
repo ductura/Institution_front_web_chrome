@@ -222,16 +222,16 @@
 /* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
 @media (max-width: 760px) {
   /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */
-  .bottomDrawer > dialog { height: min(calc(70dvh / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  .bottomDrawer > dialog { --sheet-height: 70dvh; height: min(calc(var(--sheet-height) / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
   /* The package shortens the sheet (57 of 70) while a conversation is open, so more of the text shows. */
-  .bottomDrawer > dialog:has([data-panel-content]:not([hidden]) article[data-state][aria-label]) { height: min(calc(57dvh / var(--editor-scale, 1)), 100%); }
+  .bottomDrawer > dialog:has(:where([data-panel-content]:not([hidden]) article[data-state][aria-label])) { --sheet-height: 57dvh; }
   /* The package's sheet has the close mark at the right of the icon tabs. */
   :global(:root[data-editor-look]) .bottomDrawer.bottomDrawer > dialog[data-drawer-side="right"] > :first-child { left: auto; right: 0; }
   /* The package's `.rightTabs`: mark over label, no frame, spread over the row, the open one gold with an underline, a rule below. */
   /* The row stands still and takes the sheet's own ground; the panel's content scrolls under it. */
   .bottomDrawer .rightScroll { display: flex; flex-direction: column; overflow: hidden; }
   .bottomDrawer .rightScroll > [hidden] { display: none; }
-  .bottomDrawer .rightScroll > [data-panel-content] { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .bottomDrawer .rightScroll > [data-panel-content] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 12px; }
   .bottomDrawer .iconStrip.iconStrip { flex: none; margin: 0 44px 0 0; padding: 0 6px 0 14px; gap: 2px; height: 58px; overflow: visible; background: none; border-bottom: 1px solid var(--rule-2); }
   .bottomDrawer .iconStrip.iconStrip > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 0; min-width: 0; min-height: 44px; height: 100%; padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font-size: 11.5px; font-weight: 520; }
   .bottomDrawer .iconStrip.iconStrip > button[aria-selected="true"] { background: none; color: var(--accent); }
@@ -242,6 +242,24 @@
   .bottomDrawer .rightContent h2 { padding-right: 44px; }
   /* The package's left drawer (mobile.css `#left`) hangs under the head and ends on the dock (which it carries on its foot). */
   .leftSheet > dialog { top: 57px; height: calc(100dvh / var(--editor-scale, 1) - 57px); width: min(350px, 88vw); }
+}
+
+@media (max-width: 382px) {
+  .bottomDrawer .iconStrip.iconStrip { padding-inline: 8px 4px; }
+  .bottomDrawer .iconStrip.iconStrip > button { font-size: .685rem; }
+}
+
+/* In landscape the dock and tabs would use most of the short conversation sheet. Keep both in view. */
+@media screen and (max-width: 760px) and (max-height: 540px) {
+  .bottomDrawer > dialog:has([data-student-dock="sheet"]) {
+    --sheet-height: 100dvh;
+    max-height: min(calc(100dvh / var(--editor-scale, 1)), 100%);
+    border-radius: 0;
+  }
+  .bottomDrawer .iconStrip.iconStrip { height: 46px; }
+  .bottomDrawer .iconStrip.iconStrip > button { gap: 2px; }
+  .bottomDrawer .rightSettings.rightSettings { top: 54px; }
+  .leftSheet > dialog { top: 46px; height: calc(100dvh / var(--editor-scale, 1) - 46px); }
 }
 
 /* STUD-1: the phone's bottom dock (package mobile.css `#dock`): five buttons, mark over label, the open one in

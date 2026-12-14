@@ -200,3 +200,33 @@ describe("Iz banke u uputi za doradu", () => {
     expect(textarea().value).toBe(`Dopunite uvod.\n\n${FAKE_BANK[1]!.body}`);
   });
 });
+
+it("updates the active work after a student's response and closes the outdated withdrawal confirmation", async () => {
+  vi.useFakeTimers();
+  try {
+    let latest = request("open");
+    const onChanged = vi.fn();
+    const withdraw = vi.fn(async () => "ok" as const);
+    const { port, list } = portWith(() => [latest], withdraw);
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const slots = (s: RevisionSlots) => h(Fragment, null, s.action, s.banner, s.dialog);
+    await act(async () => { root!.render(h(RevisionSection, {
+      documentId: "d1", current: () => true, port, onChanged, children: slots,
+      liveFacts: { assignmentId: "a1", studentName: null, previousId: null, nextId: null, state: "predano", receipt: null },
+    })); });
+    await click(t.withdraw);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(button(t.withdrawConfirm)).not.toBeNull();
+    expect(onChanged).not.toHaveBeenCalled();
+    latest = { ...request("responded", answered), rowSeq: 5 };
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(button(t.withdrawConfirm)).toBeNull();
+    expect(button(t.withdraw)).toBeNull();
+    expect(withdraw).not.toHaveBeenCalled();
+    expect(button(t.accept)).not.toBeNull();
+    expect(host!.textContent).toContain(answered.explanation);
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
+});

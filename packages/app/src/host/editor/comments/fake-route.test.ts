@@ -12,7 +12,7 @@ type Row = { kind?: string | null; revision?: number | null; threadId: string; c
 
 /** The route of the server, in memory: the student may reply; `status` forces an answer. */
 export function fakeRoute(opts: {
-  status?: number; teacherOnly?: boolean;
+  status?: number; teacherOnly?: boolean; prompt?: string;
   /** Rows without a kind, as the route answers for records older than D43. */
   noKinds?: boolean;
   /** The first thread ("must") starts resolved, so it waits for the mentor's confirmation. */
@@ -27,7 +27,7 @@ export function fakeRoute(opts: {
   let n = 0;
   const id = () => `bbbbbbbb-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const rows: Row[] = [
-    { kind: "must", revision: 1, threadId: T1, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Tvrdnja traži izvor.", anchor: ANCHOR, state: "open", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null },
+    { kind: "must", revision: 1, threadId: T1, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: opts.prompt ?? "Tvrdnja traži izvor.", anchor: ANCHOR, state: "open", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null },
     { kind: null, revision: 1, threadId: T1, commentId: id(), position: 2, authorRole: "student", isOwn: true, body: "Dodat ću izvor.", anchor: null, state: "open", createdWindow: "2026-11-20T11:00:00.000Z", deletedWindow: null },
     { kind: null, revision: 3, threadId: T2, commentId: id(), position: 1, authorRole: "teacher", isOwn: false, body: "Jasan uvod.", anchor: null, state: "resolved", createdWindow: "2026-11-20T10:10:00.000Z", deletedWindow: null },
   ];

@@ -247,6 +247,7 @@ export async function fetchReplayRecord(
   documentId: string,
   current: () => boolean = () => true,
   fetcher: Transport = browserTransport,
+  expectedHeadHash?: string,
 ): Promise<ReplayRecordOutcome> {
   for (let reading = 0; reading <= REPLAY_RESTARTS; reading++) {
     // A fresh reading keeps nothing of the one before it.
@@ -270,6 +271,8 @@ export async function fetchReplayRecord(
       if (read.kind !== "page") return { kind: read.kind };
       const { page } = read;
       if (pin === null) {
+        // A frozen submission must also match after a 409 restart. Never follow a newer record.
+        if (expectedHeadHash !== undefined && page.head?.segmentHash !== expectedHeadHash) return { kind: "unavailable" };
         pin = page.head;
         startDocument = page.startDocument;
         sessions = page.sessions;
@@ -351,11 +354,6 @@ export async function loadReplay(
 ): Promise<ReplayOutcome> {
   const read = await fetchReplayRecord(documentId, current, fetcher);
   if (read.kind !== "ok") return read;
-  // The reader preserves these annotations, but the timeline and views do not represent them yet.
-  // Do not show their changes as ordinary input until the player supports their meaning.
-  if (Object.keys(read.record.restores ?? {}).length > 0 || Object.keys(read.record.suggestions ?? {}).length > 0) {
-    return { kind: "unavailable" };
-  }
   const steps = replayStepsFor(read.record);
   if (steps === null) return { kind: "unavailable" };
   const player = await buildReplayPlayer(read.record, steps);

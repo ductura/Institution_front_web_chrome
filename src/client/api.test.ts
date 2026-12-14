@@ -227,3 +227,43 @@ describe("src/client/api input", () => {
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe("https://ductura.example.invalid/api/v1/health");
   });
 });
+
+describe("moderated peer reviews through the contract extract", () => {
+  const assignmentId = "a5000000-0000-4000-8000-000000000001";
+  const taskId = "00000000-0000-4000-8000-00000000b101";
+  const reviewId = "00000000-0000-4000-8000-00000000b201";
+  const previousReviewId = "00000000-0000-4000-8000-00000000b204";
+  const round = {
+    opensAt: "2026-04-06T08:00:00.000Z",
+    dueAt: "2026-04-13T20:00:00.000Z",
+    reviewsPerStudent: 1 as const,
+    rubrics: [{ key: "argument", label: "Argument" }],
+  };
+  const draft = { byRubric: [{ key: "argument", text: "Dobar primjer." }] };
+
+  it.each([true, false])("sends a round with moderated=%s, preserving the extended read schema", async (moderated) => {
+    const body = { ...round, moderated };
+    const saved = { ...body, roundId: reviewId, allocatedAt: null };
+    const { api, fetchImpl } = answering(200, JSON.stringify({ round: saved }));
+    const result = await api("peer-review.round.put", { params: { assignmentId }, query: undefined, body });
+    expect(result).toMatchObject({ ok: true, body: { round: saved } });
+    expect(fetchImpl.mock.calls[0]?.[1]?.method).toBe("PUT");
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(body);
+
+    const read = answering(200, JSON.stringify({
+      round: saved, state: "not_allocated", submittedWorks: 6, minSubmissions: 5,
+    }));
+    expect(await read.api("peer-review.round.get", { params: { assignmentId }, query: undefined, body: undefined }))
+      .toMatchObject({ ok: true, body: { round: saved } });
+  });
+
+  it("sends the previous review id exactly on resubmission and refuses a malformed id", async () => {
+    const { api, fetchImpl } = answering(201, JSON.stringify({ reviewId }));
+    const input = { params: { taskId }, query: undefined, body: { ...draft, previousReviewId } };
+    expect(await api("student.peer-review.post", input)).toMatchObject({ ok: true, body: { reviewId } });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(input.body);
+    expect(await api("student.peer-review.post", { ...input, body: { ...draft, previousReviewId: "invalid" } }))
+      .toMatchObject({ ok: false, code: "client_rejected" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import {
+  BLOCK_A,
   buildRecord,
   jcsOf,
   RECORD_DOCUMENT_ID as DOC,
@@ -103,22 +104,60 @@ describe("optional replay events from the current server", () => {
     expect((await fetchReplayRecord(DOC, () => true, scripted([ok(body)]).fetcher)).kind).toBe("ok");
   });
 
-  // The player has no restore/suggestion events yet. A nonempty map must not be discarded and
-  // replayed as ordinary input, even when the server's event itself is well formed.
-  const unsupported = [
-    { restores: { [one.hashes[2]]: { kind: "restore", revision: 3, restoredFromRevision: 1 } }, suggestions: {} },
-    { restores: {}, suggestions: { [one.hashes[2]]: {
-      kind: "accepted_suggestion", suggestionId: "00000000-0000-4000-8000-000000000001", authorRole: "teacher",
-      anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "tekst", prefix: "", suffix: "", startHint: 0, endHint: 5 },
-      beforeRevision: 1,
-    } } },
-  ];
-  it.each(unsupported)("refuses unsupported events without showing part of a history: %j", async (fields) => {
-    const later = { ...pageOf(one, 2, 2), ...fields };
-    expect(parseReplayPage(later, 2, one.head as EvidenceChainHeadV2)).toMatchObject(fields);
-    const { fetcher } = scripted([ok({ ...pageOf(one, 0, 2), ...noEvents }), ok(later)]);
-    expect(await loadReplay(DOC, () => true, fetcher)).toEqual({ kind: "unavailable" });
+  const restore = { kind: "restore", revision: 3, restoredFromRevision: 1 };
+  const suggestion = {
+    kind: "accepted_suggestion", suggestionId: "00000000-0000-4000-8000-000000000001", authorRole: "teacher",
+    anchor: { nodeId: BLOCK_A, quote: "X", prefix: "", suffix: "", startHint: 16, endHint: 17 },
+    beforeRevision: 1,
+  };
+  const annotated = buildRecord(start, [
+    { at: "10:00", events: [typeAt(17, "X")] },
+    { at: "10:01", events: [{ source: "unattributed", edit: (tr) => void tr.replaceWith(17, 18, schema.text("Y")) }] },
+    { at: "10:02", events: [typeAt(18, "Z"), { source: "unattributed", edit: (tr) => void tr.replaceWith(17, 19, schema.text("X")) }] },
+  ]);
+  const first = { ...pageOf(annotated, 0, 2), suggestions: { [annotated.hashes[1]!]: suggestion } };
+  const later = { ...pageOf(annotated, 2, 1), restores: { [annotated.hashes[2]!]: restore } };
+
+  it("replays both server actions on their exact transaction without changing the document, gaps or indices", async () => {
+    const { fetcher } = scripted([ok(first), ok(later)]);
+    const loaded = await loadReplay(DOC, () => true, fetcher);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    const { player } = loaded;
     expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(player.total).toBe(4);
+    expect(player.documentAt(4)).toStrictEqual(player.documentAt(1));
+    expect(player.documentAt(4)).toStrictEqual(annotated.ends[2]!.toJSON());
+    expect(player.entries[0]).toStrictEqual({ entry: "gap", gap: "starts_later", beforeIndex: 1 });
+    const changes = player.entries.flatMap((e) => e.entry === "change" ? [e.change] : []);
+    const history = player.paragraphHistory(BLOCK_A).filter((e) => e.entry === "change");
+    for (const rows of [changes, history]) {
+      expect(rows.map((c) => c.restore ?? c.suggestion)).toStrictEqual([
+        undefined, { beforeRevision: 1, authorRole: "teacher" }, undefined, { revision: 3, restoredFromRevision: 1 },
+      ]);
+      expect(rows.map((c) => c.source)).toEqual(["editor", "unattributed", "editor", "unattributed"]);
+      expect(JSON.stringify(rows)).not.toContain(suggestion.suggestionId);
+    }
+  });
+
+  it("rejects forged, conflicting and misplaced events without showing part of a history", async () => {
+    const hash = annotated.hashes[2]!;
+    for (const page of [
+      { ...later, suggestions: { [hash]: suggestion } },
+      { ...later, restores: { [annotated.hashes[0]!]: restore } },
+      { ...later, restores: { [hash]: { ...restore, restoredFromRevision: 3 } } },
+      { ...later, segments: [later.segments[0]!.replace('"Z"', '"W"')] },
+    ]) {
+      expect(await loadReplay(DOC, () => true, scripted([ok(first), ok(page)]).fetcher)).toEqual({ kind: "unavailable" });
+    }
+    const typing = { ...pageOf(one, 2, 2), restores: { [one.hashes[2]!]: restore } };
+    expect(await loadReplay(DOC, () => true, scripted([ok(pageOf(one, 0, 2)), ok(typing)]).fetcher)).toEqual({ kind: "unavailable" });
+  });
+
+  it("drops annotations when the record changes and the reader restarts", async () => {
+    const { fetcher } = scripted([ok(first), changed, ok(pageOf(annotated, 0, 3))]);
+    const loaded = await loadReplay(DOC, () => true, fetcher);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    expect(loaded.player.entries.some((e) => e.entry === "change" && e.change.suggestion !== undefined)).toBe(false);
   });
 
   it.each([null, [], [1], false, 1, "", { unknown: true }])("rejects malformed or nonempty maps: %j", (map) => {
@@ -220,6 +259,18 @@ describe("new server replay annotations", () => {
 });
 
 describe("fetchReplayRecord (DAN-537)", () => {
+  it("pins a submitted version on the first page, including after a restart", async () => {
+    const expected = one.head!.segmentHash;
+    const newer = scripted([ok(pageOf(other, 0, 1))]);
+    expect(await fetchReplayRecord(DOC, () => true, newer.fetcher, expected)).toEqual({ kind: "unavailable" });
+    expect(newer.bodies).toEqual([{ documentId: DOC, from: 0 }]);
+    const restart = scripted([ok(pageOf(one, 0, 1)), changed, ok(pageOf(other, 0, 1))]);
+    expect(await fetchReplayRecord(DOC, () => true, restart.fetcher, expected)).toEqual({ kind: "unavailable" });
+    expect(restart.bodies).toHaveLength(3);
+    const same = scripted([ok(pageOf(one, 0, 3))]);
+    expect((await fetchReplayRecord(DOC, () => true, same.fetcher, expected)).kind).toBe("ok");
+  });
+
   it("joins the pages of one record, and every page after the first names the pinned head", async () => {
     const { fetcher, bodies } = scripted([ok(pageOf(one, 0, 1)), ok(pageOf(one, 1, 1)), ok(pageOf(one, 2, 1))]);
     const read = await fetchReplayRecord(DOC, () => true, fetcher);
@@ -563,6 +614,21 @@ describe("replay of a work of document v4 (the new editor)", () => {
   }
   const recordV4 = (r: V4Record, startDocument = V4_START_JCS) =>
     ({ startDocument, segments: r.segments, head: r.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 });
+
+  it("retains v4 session boundaries and paragraph provenance when a teacher suggestion was accepted", async () => {
+    const sessions = [{ number: 1, firstIndex: 0, lastIndex: 1, startedAt: "2026-10-20T10:00:00.000Z", endedAt: "2026-10-20T10:01:00.000Z" }];
+    const suggestions = { [v4.hashes[0]!]: {
+      kind: "accepted_suggestion", authorRole: "teacher", suggestionId: "00000000-0000-4000-8000-000000000001", beforeRevision: 0,
+      anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "Izmišljena", prefix: "", suffix: "", startHint: 0, endHint: 10 },
+    } };
+    const { fetcher } = scripted([ok({ ...pageV4(v4, 0, 1), suggestions, sessions }), ok(pageV4(v4, 1, 1))]);
+    const loaded = await loadReplay(DOC, () => true, fetcher);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    expect(loaded.sessions).toEqual(sessions);
+    expect(loaded.player.entries[0]).not.toHaveProperty("change.suggestion");
+    expect(loaded.player.entries[1]).toMatchObject({ change: { segment: 0, suggestion: { authorRole: "teacher", beforeRevision: 0 } } });
+    expect(loaded.player.documentAt(loaded.player.total)).toStrictEqual(v4.ends[1]!.toJSON());
+  });
 
   it("the record is written in ductus-edit-steps-v4 from the v4 revision 0", () => {
     const first = JSON.parse(v4.segments[0]!) as { captureContext: { transactionFormat: string } };

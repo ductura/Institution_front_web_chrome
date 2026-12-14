@@ -697,6 +697,29 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(drawer).toBeHidden();
   });
 
+  test.describe("Touch layout", () => {
+    test.use({ hasTouch: true, isMobile: true });
+    test("320: the mentor sheet keeps its selection and dock when the phone turns", async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await open(page);
+      await closeGuide(page);
+      const tools = page.locator("[data-above-sheet]");
+      await expect(tools.locator('[data-toolbar-action="redo"]:visible')).toHaveCount(0);
+      await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
+      const sheet = page.locator('dialog[data-drawer-side="right"]');
+      const dock = sheet.locator('[data-student-dock="sheet"]');
+      await expect(dock.locator('[data-dock="mentor"]')).toHaveAttribute("aria-current", "true");
+      await page.setViewportSize({ width: 568, height: 320 });
+      await expect(dock.locator('[data-dock="mentor"]')).toHaveAttribute("aria-current", "true");
+      await expect(dock).toBeInViewport({ ratio: 0.99 });
+      await expect.poll(async () => (await sheet.boundingBox())?.height ?? 0).toBeGreaterThan(290);
+      await page.screenshot({ path: "test-results/editor-roles/student-panel-568.jpg", quality: 90, animations: "disabled", caret: "hide" });
+      await dock.locator('[data-dock="write"]').tap();
+      await expect(sheet).toBeHidden();
+      await expect(tools.locator('[data-toolbar-action="redo"]').first()).toBeVisible();
+    });
+  });
+
   test("390: the panel's drawer has the close after the tabs and the foot at the bottom", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await open(page);

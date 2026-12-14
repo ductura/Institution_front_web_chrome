@@ -1,0 +1,452 @@
+/* The replay rail (REP-2), as the prototype's: session labels, a 46 px track, the head, marks by kind, packs, the preview, the legend.
+   Colours are custom properties; the dark frame is the default, a light frame sets --rl-* on an ancestor. */
+.root {
+  --rl-accent: var(--rp-accent, #d9b979);
+  --rl-blue: #94bbe6;
+  --rl-teal: #9bcbbf;
+  --rl-bg: var(--rp-ground, #222321);
+  --rl-bar: #252624;
+  --rl-surface: #2b2c29;
+  --rl-border: #ffffff20;
+  --rl-ink: #f8f7f1;
+  --rl-dim: #b3b2aa;
+  --rl-weak: #ffffff18;
+  --rl-paper: #fcfbf7;
+  --rl-text: #252623;
+  --rl-faint: #6b6a63;
+  --rl-high: #f3e2b9;
+  --rl-cut: #3a6ea5;
+  --rl-cutbg: #e1ecf8;
+  position: relative;
+  padding: 6px 22px 0;
+  color: var(--rl-ink);
+}
+
+.box {
+  position: relative;
+  margin: 8px 5px 0;
+}
+
+.parts {
+  position: relative;
+  height: 32px;
+}
+
+.part {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 0 7px 0 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--rl-dim);
+  font: inherit;
+  font-size: 0.81rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.part::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rl-border);
+}
+
+.part:last-child {
+  padding-right: 0;
+}
+
+.part[aria-current],
+.part:hover {
+  color: var(--rl-accent);
+}
+
+.rail {
+  position: relative;
+  height: 46px;
+  user-select: none;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.rail:has(.seek:focus-visible) {
+  outline: 3px solid var(--rl-accent);
+  outline-offset: 3px;
+}
+
+.score {
+  position: absolute;
+  inset: 5px 0 3px;
+  pointer-events: none;
+}
+
+.score svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--progress);
+  z-index: 3;
+  width: 2px;
+  transform: translateX(-1px);
+  background: var(--rl-accent);
+  box-shadow: 0 0 0 1px var(--rl-bg), 0 0 12px var(--rl-accent);
+  pointer-events: none;
+}
+
+.head::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -5px;
+  width: 12px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--rl-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.head::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rl-accent);
+}
+
+.seek {
+  position: absolute;
+  inset: 0 -8px;
+  z-index: 2;
+  width: calc(100% + 16px);
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.seek::-webkit-slider-thumb {
+  width: 16px;
+  height: 44px;
+  background: transparent;
+  appearance: none;
+}
+
+.seek::-moz-range-thumb {
+  width: 16px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+}
+
+.marks {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.marks li {
+  position: absolute;
+  top: 0;
+  height: 100%;
+}
+
+.tag {
+  position: absolute;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tag:focus-visible,
+.lgbtn:focus-visible,
+.part:focus-visible,
+.pickerItem:focus-visible {
+  outline: 3px solid var(--rl-accent);
+  outline-offset: 1px;
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--rl-dim);
+  vertical-align: middle;
+}
+
+.paste {
+  background: var(--rl-accent);
+}
+
+.delete {
+  border-radius: 2px;
+  background: var(--rl-blue);
+}
+
+.replace {
+  border-radius: 2px;
+  background: var(--rl-teal);
+  rotate: 45deg;
+  scale: 0.88;
+}
+
+.tag .dot {
+  width: 13px;
+  height: 13px;
+  box-shadow: 0 0 0 3px var(--rl-bar);
+  transition: scale 0.16s;
+}
+
+.tag:hover .dot,
+.on .dot {
+  scale: 1.19;
+  outline: 1.35px solid var(--rl-ink);
+  outline-offset: 3px;
+}
+
+.pack {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 25px;
+  height: 25px;
+  border: 1px solid var(--rl-dim);
+  border-radius: 8px;
+  background: var(--rl-surface);
+  box-shadow: 0 1px 3px #0006;
+  color: var(--rl-ink);
+  font: 500 0.78rem "JetBrains Mono", monospace;
+}
+
+.tag:hover .pack,
+.on .pack {
+  border-color: var(--rl-accent);
+  color: var(--rl-accent);
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 3px;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+}
+
+.lgbtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--rl-dim);
+  font: inherit;
+  font-size: 0.81rem;
+  cursor: pointer;
+}
+
+.lgbtn:hover,
+.lgbtn[aria-expanded="true"] {
+  color: var(--rl-ink);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  margin: 0;
+  color: var(--rl-dim);
+  font-size: 0.81rem;
+}
+
+.preview {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  z-index: 8;
+  width: min(330px, 90%);
+  padding: 14px 16px;
+  border-radius: 9px;
+  background: var(--rl-paper);
+  box-shadow: 0 6px 40px #0004, 0 0 0 1px var(--rl-border);
+  color: var(--rl-text);
+  font: 400 0.96rem/1.53 "Literata", serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.preview small {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--rl-faint);
+  font: 500 0.79rem "Instrument Sans", sans-serif;
+}
+
+.preview mark {
+  background: var(--rl-high);
+  color: var(--rl-text);
+}
+
+.preview del {
+  background: var(--rl-cutbg);
+  color: var(--rl-cut);
+}
+
+.tipline {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tipRow {
+  display: block;
+}
+
+.picker {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 5px);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(330px, 100%);
+  max-height: 220px;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--rl-border);
+  border-radius: 12px;
+  background: var(--rl-surface);
+  box-shadow: 0 12px 40px #0006;
+}
+
+.pickerItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--rl-ink);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pickerItem:hover,
+.pickerItem[aria-current] {
+  background: var(--rl-weak);
+  color: var(--rl-accent);
+}
+
+.pickerEmpty {
+  padding: 8px 10px;
+  color: var(--rl-dim);
+  font-size: 0.86rem;
+}
+
+@media (width <= 900px), (pointer: coarse) {
+  .tag {
+    width: 44px;
+  }
+}
+
+@media (width <= 620px) {
+  .rail {
+    height: 40px;
+  }
+
+  .score {
+    inset: 6px 0 4px;
+  }
+
+  .legend {
+    display: none;
+  }
+
+  .note {
+    font-size: 0.76rem;
+  }
+}
+
+/* A phone held sideways: the sheet needs the height, so the session names and the rail are shorter. */
+@media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
+  .box { margin-top: 2px; }
+  .parts { height: 22px; }
+  .rail { height: 36px; }
+  .strip { margin-top: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tag .dot {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .head,
+  .head::before,
+  .head::after {
+    background: Highlight;
+  }
+
+  .dot,
+  .pack {
+    forced-color-adjust: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .root { padding: 0 14px; }
+  .box { margin: 0 5px; }
+  .rail { height: 44px; }
+  .parts { height: 32px; }
+  .strip { margin-top: 0; min-height: 44px; padding-left: 38px; }
+  .note { line-height: 1.3; }
+}
+
+@media (max-height: 500px) and (max-width: 620px) and (orientation: landscape) {
+  .parts { height: 22px; }
+}

@@ -9,6 +9,9 @@ import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
 
+import { displayMessages as dm } from "./display.messages.hr";
+import type { ReplayTarget } from "./entry";
+import { replayStart } from "./start";
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
 
@@ -27,13 +30,13 @@ const SESSIONS: ReplaySession[] = [
   { number: 2, firstIndex: 2, lastIndex: 2, startedAt: "2026-10-15T08:02:00.000Z", endedAt: "2026-10-15T08:30:00.000Z" },
 ];
 
-async function mount(sessions: readonly ReplaySession[]): Promise<HTMLElement> {
+async function mount(sessions: readonly ReplaySession[], target: ReplayTarget | null = null): Promise<HTMLElement> {
   const r = await buildRecordV3([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
   const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
   if (!player.ok) throw new Error(player.reason);
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
-  act(() => root!.render(h(N09Player, { player, sessions })));
+  act(() => root!.render(h(N09Player, { player, sessions, target })));
   return host;
 }
 // jsdom has neither; the window's sheet asks both when it follows the place written at. Both are taken away after each test.
@@ -59,6 +62,65 @@ const tab = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>(`[role=group][aria-label="${m.sideSessionsTitle}"] button`)].find((b) => b.textContent === m.markerLabel(n))!;
 const show = (host: HTMLElement, n: number) => act(() => tab(host, n).click());
 const jumpSelect =(host: HTMLElement) => [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith(m.jump))!.querySelector("select")!;
+
+describe("N09Player entry points", () => {
+  it("opens paused at the requested session, with keyboard focus in the window", async () => {
+    const host = await mount(SESSIONS, { kind: "session", at: SESSIONS[0]!.startedAt });
+    expect(pop(host).hidden).toBe(false);
+    expect(pop(host).contains(document.activeElement)).toBe(true);
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    expect(pop(host).textContent).not.toContain(m.sessionApproximation);
+    act(() => [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
+    expect(pop(host).hidden).toBe(true);
+    expect(document.activeElement?.textContent).toBe(m.popOpen);
+  });
+
+  it("labels a place as a jump to the session, not a particular keystroke", async () => {
+    const host = await mount(SESSIONS, { kind: "place", at: "2026-10-14T09:05:00.000Z" });
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    expect(pop(host).textContent).toContain(m.sessionApproximation);
+  });
+
+  it("falls back to the full record when a target is missing", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 4 });
+    expect(pop(host).hidden).toBe(true);
+    expect(host.textContent).toContain(m.targetMissing);
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+  });
+
+  it("displays the selected step and gives focus back to the phone's change row after a jump", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 2 });
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    const phone = pop(host).querySelector<HTMLButtonElement>("[data-rp-mobile-row] button")!;
+    act(() => phone.click());
+    const drawer = pop(host).querySelector<HTMLElement>("[data-rp-drawer][data-open]")!;
+    expect(drawer.contains(document.activeElement)).toBe(true);
+    act(() => drawer.querySelector<HTMLButtonElement>("button[aria-current=step]")!.click());
+    expect(drawer.hasAttribute("data-open")).toBe(false);
+    expect(document.activeElement).toBe(phone);
+  });
+
+  it("jumps from a sentence to its recorded paragraph change", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 3 });
+    act(() => pop(host).querySelector<HTMLElement>("[data-open-paragraph]")!.click());
+    const dialog = pop(host).querySelector<HTMLElement>("#rp-paragraph")!;
+    const button = (name: string) => [...dialog.querySelectorAll("button")].find((b) => b.textContent === name)!;
+    act(() => button(dm.sentenceTitle).click());
+    const select = dialog.querySelector<HTMLSelectElement>("select")!;
+    const second = [...select.options].find((option) => option.textContent?.includes("Druga."))!;
+    choose(select, second.value);
+    act(() => button(dm.sentenceJump(2)).click());
+    expect(pop(host).querySelector("#rp-paragraph")).toBeNull();
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+  });
+
+  it("uses only changes naming the linked paragraph, including one since removed", () => {
+    const changes = [{ index: 1, blockIds: ["a"] }, { index: 2, blockIds: ["a", "removed"] }];
+    expect(replayStart({ kind: "paragraph", id: "removed" }, changes, [])).toEqual({ index: 2, paragraph: "removed" });
+    expect(replayStart({ kind: "paragraph", id: "unknown" }, changes, [])).toBeNull();
+    expect(replayStart({ kind: "step", index: 0 }, [], [])).toBeNull();
+  });
+});
 
 describe("N09Player sessions", () => {
   it("keeps the unavailable jump and its note for a record with no sessions", async () => {

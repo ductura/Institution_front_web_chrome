@@ -3,34 +3,53 @@
 import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { fetchProcessSummary } from "@/client/process-summary";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
 import type { SessionMark } from "@/client/session-marks";
-import { blockRuns } from "@/components/shell/manuscript-blocks";
-import SheetFrame from "@/components/shell/SheetFrame";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
+import { displayMessages as dm } from "./display.messages.hr";
+import { changeKindOf, useReplayDisplay } from "./display";
+import { LookDialog } from "./Look";
+import { MobileRow } from "./MobileRow";
+import { ParagraphDialog } from "./ParagraphDialog";
+import display from "./Display.module.css";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
+  annotationLabel, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { replayStart } from "./start";
+import type { ReplayTarget } from "./entry";
+import { useReplayEntry } from "./useReplayEntry";
 import { n09Messages as m } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
 
 import {
   DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
+  PARAGRAPH_SELECTOR,
 } from "./model";
+import { Help } from "./Help";
+import { Search } from "./SearchDialog";
+import { buildSearchIndex } from "./search";
 import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf, pasted, playFrom, sessionPieces, sessionShare } from "./video";
-import { originsAt, type Origin } from "./sheet";
-import { SheetBlock } from "./SheetBlock";
+import { originsAt } from "./sheet";
+import { Stage, Text } from "./Stage";
+import { Deck } from "./Deck";
+import { Rail } from "./Rail";
+import { Panel } from "./Panel";
+import { TopBar } from "./TopBar";
+import { useBookmarks } from "./bookmarks";
+import type { ChangeGroup } from "./panel-model";
+import { PAUSE_PATH, PLAY_PATH } from "./icons";
+import panelStyles from "./Panel.module.css";
 import { markFacts } from "./summary";
 import styles from "./Replay.module.css";
 import { workPageStyles as page } from "../n07/WorkPage";
@@ -44,51 +63,6 @@ const LANE_HUES = ["#6f9f86", "#8b7fd0", "#4a9db0", "#b07a9c"];
 /** The letters a mark is shown on in the key: a type specimen, not a word (hidden from assistive technology). */
 const LEGEND_SAMPLE = "Abc";
 type Player = Extract<ReplayPlayer, { ok: true }>;
-
-function Text({ nodes, touched, edits, origins, pasteNow, sources, notesAtFoot = false }: {
-  nodes: readonly DocumentNodeV3[]; touched: ReadonlySet<string>; edits: ReadonlyMap<string, ParagraphEdit>;
-  origins: ReadonlyMap<string, readonly Origin[] | null>; pasteNow: boolean; sources: readonly unknown[];
-  /** Footnotes as on the editor's sheet: a raised number in the text and the note's words at the foot of the sheet. */
-  notesAtFoot?: boolean;
-}) {
-  // Numbered once, in document order, so the number in the text and the one at the foot are the same.
-  const numbers = new Map<string, Map<number, number>>();
-  const notes: { number: number; text: string }[] = [];
-  if (notesAtFoot) {
-    for (const node of nodes) {
-      node.children.forEach((child, i) => {
-        if (child.type !== "footnote") return;
-        const number = notes.length + 1;
-        notes.push({ number, text: child.text });
-        numbers.set(node.id, (numbers.get(node.id) ?? new Map<number, number>()).set(i, number));
-      });
-    }
-  }
-  // As in the replay prototype, no paragraph steps back; the touched one is marked for assistive technology only.
-  const block = (node: DocumentNodeV3) => (
-    <SheetBlock key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
-      focus={touched.has(node.id) ? "on" : "off"} {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />
-  );
-  return (
-    // The theme switch stands above the replay, not on the sheet (Daniel 10. 12.).
-    <SheetFrame showThemeSwitch={false}>
-      <div className={`manuscript ${replayStyles.text} ${styles.sheet}${notesAtFoot ? ` ${styles.sheetNotes}` : ""}`} role="document" aria-label={t.sheetLabel}>
-        {/* blockRuns reads only the block types, which v3 shares with v1. */}
-        {((blocks: ReactNode) => (notesAtFoot ? <div className={styles.sheetBody}>{blocks}</div> : blocks))(
-          blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul key={run.items[0]!.id}>{run.items.map(block)}</ul>
-            : run.kind === "quote" ? <blockquote key={run.items[0]!.id}>{run.items.map(block)}</blockquote> : block(run.node)))}
-        {notes.length > 0 && (
-          <div className={styles.footNotes} role="group" aria-label={m.footNotesLabel} data-sheet-footnotes="">
-            {notes.map((note) => <p key={note.number}><sup>{note.number}</sup> {note.text}</p>)}
-          </div>
-        )}
-      </div>
-    </SheetFrame>
-  );
-}
-
-const PLAY_PATH = "M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z";
-const PAUSE_PATH ="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z";
 
 /** A card closed until its title is clicked (Daniel 10. 12.: the controls and notes under the sessions take no room until asked for). */
 function Fold({ id, title, open, children }: { id: string; title: string; open?: boolean; children: ReactNode }) {
@@ -111,11 +85,16 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
-  player: Player; sessions?: readonly ReplaySession[]; intro?: string; pasteAbove?: number | null;
-}) {
-  const [n, setN] = useState(player.total);
-  const [scoped, setScoped] = useState<string | null>(null);
+export function N09Player({ player, sessions = [], target = null, intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
+  player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
+  /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
+  onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
+  const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
+  const spans = useMemo(() => sessionSpans(sessions, allChanges), [sessions, allChanges]);
+  // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
+  const [start] = useState(() => replayStart(target, allChanges, spans));
+  const [n, setN] = useState(start?.index ?? player.total);
+  const [scoped, setScoped] = useState<string | null>(start?.paragraph ?? null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [pauseAtMarks, setPauseAtMarks] = useState(true);
@@ -124,11 +103,13 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const [only, setOnly] = useState<number | null>(null);
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
-  const [popOpen, setPopOpen] = useState(false);
+  const [popOpen, setPopOpen] = useState(start !== null);
   const openRef = useRef<HTMLButtonElement>(null);
   const fromRef = useRef<HTMLElement | null>(null);
   // What a move made on the page with the window closed is said as; the open window says its own moves.
   const [said, setSaid] = useState("");
+  // REP-4: the search and the help are dialogs of their own over the window; one at a time.
+  const [dialog, setDialog] = useState<"search" | "help" | null>(null);
   useEffect(() => {
     if (!popOpen) return;
     setSaid("");
@@ -137,15 +118,18 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     return () => { document.body.style.overflow = before; };
   }, [popOpen]);
 
+  // REP-3: the panel's own state: bookmarks, the "before" view of one change, and where a replayed change stops.
+  const bookmarks = useBookmarks();
+  const [peekAt, setPeekAt] = useState<number | null>(null);
+  const [repeatEnd, setRepeatEnd] = useState<number | null>(null);
   const finalNodes = useMemo(() => replayBlocks(player.documentAt(player.total)) ?? [], [player]);
   const nodes = useMemo(() => replayBlocks(player.documentAt(n)), [player, n]);
   const priorNodes = useMemo(() => (n > 0 ? replayBlocks(player.documentAt(n - 1)) : null), [player, n]);
   const change = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" && e.change.index === n ? [e.change] : []))[0] ?? null, [player, n]);
   const gaps = useMemo(() => player.entries.flatMap((e) => (e.entry === "gap" ? [e] : [])), [player]);
   const deleted = useMemo(() => deletedParagraphs(
-    player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), new Set(finalNodes.map((node) => node.id)),
-  ), [player, finalNodes]);
-  const spans = useMemo(() => sessionSpans(sessions, player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : []))), [sessions, player]);
+    allChanges, new Set(finalNodes.map((node) => node.id)),
+  ), [allChanges, finalNodes]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
   const wholeSteps = useMemo(() => playable(stepsOf(player.total, null)), [player]);
   const steps = useMemo(
@@ -164,6 +148,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
   const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
+  const markList = useMemo(() => marks.map((mark) => mark.index), [marks]);
   const markAt = useMemo(() => new Set(marks.map((mark) => mark.index)), [marks]);
   const laneWords = useMemo(() => new Map(spans.map((s) => [s.number, sessionPieces(histories, gaps, s.first, s.last)] as const)), [spans, histories, gaps]);
   // Daniel 10. 12.: a large paste is set apart in the sessions' words; only its size, no word on it. "Large" is the
@@ -265,10 +250,13 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     window.addEventListener("pointerup", stop);
     window.addEventListener("pointercancel", stop);
   };
-  const origins = useMemo(
-    () => new Map((nodes ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], n, nodeText(node))] as const)),
-    [nodes, histories, n],
-  );
+  // "Prije" and "Ponovi" show the revision before change n, so its provenance is read at n - 1 against that revision;
+  // read from the document after n, a paste at a paragraph's start would mark the older typed text as pasted.
+  const peeking = peekAt === n && priorNodes !== null;
+  const origins = useMemo(() => {
+    const [shown, at] = peeking ? [priorNodes, n - 1] : [nodes, n];
+    return new Map((shown ?? []).map((node) => [node.id, originsAt(histories.get(node.id) ?? [], at, nodeText(node))] as const));
+  }, [peeking, priorNodes, nodes, histories, n]);
 
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
@@ -286,10 +274,11 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     const timer = setTimeout(() => {
       const to = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
       setN(to);
+      if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
       if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, playNext, speed, playSteps, n, pauseAtMarks, markAt]);
+  }, [playing, playNext, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
@@ -298,8 +287,9 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const [legendOpen, setLegendOpen] = useState(false);
   // While the key is open the focus stays in it: "Nastavi" is behind it, and Enter there would play instead of closing.
   useEffect(() => {
-    if (stoppedAt !== null && stoppedAt === n && !legendOpen) goRef.current?.focus();
-    // legendOpen is read, not followed: closing the key gives the focus back to the key's own button.
+    // No open dialog ("Aa", a paragraph's changes, the key) has its focus taken.
+    if (stoppedAt !== null && stoppedAt === n && !legendOpen && !lookOpen && paragraphId === null) goRef.current?.focus();
+    // The dialogs are read, not followed: closing one gives the focus back to what opened it.
   }, [stoppedAt, n]);
   // The window's sheet follows the writing by itself (Daniel 11. 12.). The sheet's own region is the only thing
   // that scrolls; it moves only when the place written at leaves a calm band, so the page does not twitch at every key.
@@ -307,10 +297,40 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const closeRef = useRef<HTMLButtonElement>(null);
   const legendRef = useRef<HTMLButtonElement>(null);
   const [popEl, setPopEl] = useState<HTMLDivElement | null>(null);
+  // How the window is shown (REP-5): frame and text size are kept in this browser; the sheet's paper is the shared sheet theme.
+  const { frame, zoom, setFrame, setZoom, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
+  const [lookOpen, setLookOpen] = useState(false);
+  const [paragraphId, setParagraphId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerButton = useRef<HTMLButtonElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (drawerOpen) drawerClose.current?.focus(); }, [drawerOpen]);
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    drawerButton.current?.focus();
+  };
+  const lookFrom = useRef<HTMLElement | null>(null);
+  const paragraphFrom = useRef<HTMLElement | null>(null);
+  // The sheet follows the change shown until the reader scrolls it away by hand while it plays; "Prati promjenu" brings it back.
+  const [follow, setFollow] = useState(true);
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  useEffect(() => { if (!playing) setFollow(true); }, [playing]);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (stage === null) return;
+    const manualScroll = () => { if (playingRef.current) setFollow(false); };
+    stage.addEventListener("wheel", manualScroll, { passive: true });
+    stage.addEventListener("touchmove", manualScroll, { passive: true });
+    return () => { stage.removeEventListener("wheel", manualScroll); stage.removeEventListener("touchmove", manualScroll); };
+  }, [nodes === null]);
+  // "Samo tekst" has no panel to open a drawer from.
+  useEffect(() => { if (textOnly) setDrawerOpen(false); }, [textOnly]);
   useEffect(() => {
     if (!popOpen) return;
     const stage = stageRef.current;
     if (stage === null) return;
+    if (!follow) return;
     const target = stage.querySelector<HTMLElement>(`.${styles.caret}`) ?? stage.querySelector<HTMLElement>('[data-focus="on"]');
     if (target === null) { if (n === 0) stage.scrollTop = 0; return; }
     const box = stage.getBoundingClientRect();
@@ -321,15 +341,43 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     if (playing && at >= box.height * 0.65) { stage.scrollTop += at - box.height * 0.58; return; }
     const calm = playing || reducedMotion();
     stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: calm ? "auto" : "smooth" });
-  }, [popOpen, n, playing]);
+  }, [popOpen, n, playing, follow]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
   const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
 
+  // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
+  // Stable across steps (it depends on the player only), so the panel's cache of numbers is not cleared on every step.
+  const ordinalAt = useCallback(
+    (index: number, id: string) => ordinalIn(replayBlocks(player.documentAt(index)), id) ?? ordinalIn(replayBlocks(player.documentAt(index - 1)), id),
+    [player],
+  );
+
+  const searchIndex = useMemo(() => buildSearchIndex(histories, player.total), [histories, player.total]);
+  useEffect(() => {
+    if (start !== null) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
+  }, [start]);
+
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
 
   const ordinal = (id: string) => ordinalIn(nodes, id) ?? ordinalIn(priorNodes, id);
+  const peek = peekAt === n;
+  // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
+  const repeatChange = (g: ChangeGroup) => {
+    seek(g.first);
+    // A grouped deletion (several keys in one paragraph) spans a range and plays that whole range, as typing does.
+    if (g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
+      setPeekAt(g.first);
+      setTimeout(() => setPeekAt((at) => (at === g.first ? null : at)), 1450);
+      return;
+    }
+    setOnly(null);
+    setScoped(null);
+    setN(precedingStep(wholeSteps, g.first) ?? 0);
+    setRepeatEnd(g.last);
+    setPlaying(true);
+  };
   const parts: ChangePart[] = touchedHistories.flatMap(({ id, history }) => {
     const entry = history.find((e) => e.entry === "change" && e.index === n);
     return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
@@ -338,7 +386,8 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
   const shownOrdinal = shownId === null ? null : ordinal(shownId);
   const here = gaps.filter((g) => g.beforeIndex === n || (g.beforeIndex === n + 1 && (g.gap === "not_resumed" || n === 0)));
-  const tag = change === null || held ? null : sourceTag(change.source);
+  const annotation = change === null || held ? null : annotationLabel(change);
+  const tag = change === null || held ? null : annotation ?? sourceTag(change.source).text;
 
   const listed = (id: string | undefined) => (id !== undefined && (finalNodes.some((node) => node.id === id) || deleted.includes(id)) ? id : undefined);
   const choose = (id: string | null) => {
@@ -352,12 +401,25 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     if (to !== n) setSaid(m.sliderValue(to, player.total));
   };
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
+  // REP-4: the search reads the record up to its last step, the submission cut, and finds what was taken out as well.
+  // The control the search was opened from; the window opens from it when a result is chosen (the window's own opener is `fromRef`).
+  const searchFrom = useRef<HTMLElement | null>(null);
+  const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => { setPlaying(false); searchFrom.current = from; setDialog("search"); };
+  const openHelp = () => { setPlaying(false); setDialog("help"); };
+  const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
   const seek = (to: number | null) => {
     setPlaying(false);
+    setRepeatEnd(null);
     setStoppedAt(null);
     if (to === null) return;
     if (onlySpan !== null && (to < onlySpan.first || to > onlySpan.last)) setOnly(null);
     setN(to);
+  };
+  // The whole-work panel jumps anywhere in the record: a target outside the followed paragraph leaves that scope, so the
+  // slider and the steps keep showing the revision that is on the sheet.
+  const jumpFromPanel = (to: number | null) => {
+    if (to !== null && scoped !== null && !steps.includes(to)) setScoped(null);
+    seek(to);
   };
   // The jump to the start of a session leaves the work whole: it moves, it does not narrow.
   const jumpTo = (number: number) => {
@@ -385,6 +447,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
       if (playNext !== null && n >= span.first - 1) { setPlaying(true); return; }
     }
     setScoped(null);
+    setRepeatEnd(null);
     setOnly(number);
     // After a gap inside the record the work before the session's first change is not the work the session found (the
     // record goes on from another checked state), so there is no beat held on it: the session starts at its first change,
@@ -396,12 +459,22 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   const toggle = () => {
     setStoppedAt(null);
     if (playing) { setPlaying(false); return; }
+    // Normal playback replaces a group's "Ponovi": it no longer stops at the group's end.
+    setRepeatEnd(null);
     setOnly(null);
     // From the end the work plays again from the empty sheet, before the first change.
     if (next === null && steps[0] !== undefined) setN(scoped === null ? 0 : steps[0]);
     setPlaying(true);
   };
   const prev = precedingStep(steps, n);
+  // From the very start again: the whole of what is chosen plays once more from before its first change.
+  const restart = () => {
+    setStoppedAt(null);
+    setRepeatEnd(null);
+    setOnly(null);
+    setN(scoped === null ? 0 : steps[0] ?? 0);
+    setPlaying(steps.length > 0);
+  };
   // A control on the page that moves the replay opens the window, where the sheet and the status line are: a move is
   // never made behind a closed window, unseen and unsaid (WCAG 4.1.3).
   // The opened window takes the focus on its play button; with nothing to play that button is off, so its close button does.
@@ -419,31 +492,63 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     if (line !== null && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { glide.current.aims.delete(line); return; }
     const act = keyAction(e.key, e.target as Element, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, shift: e.shiftKey });
     if (act === null) return;
+    // The keys that open a dialog or ask the page for something do not move the replay, so they do not open its window.
+    if (act === "search") { e.preventDefault(); openSearch(e.target as HTMLElement); return; }
+    if (act === "help") { e.preventDefault(); openHelp(); return; }
+    // B marks the change on screen, F is "Samo tekst"; a caller may take either over.
+    if (act === "bookmark") {
+      if (onBookmark !== undefined) { e.preventDefault(); onBookmark(); }
+      else if (n > 0 && !held) { e.preventDefault(); bookmarks.toggle(n); }
+      return;
+    }
+    if (act === "textOnly") { e.preventDefault(); (onTextOnly ?? toggleTextOnly)(); return; }
+    if (act === "paragraph") {
+      const id = (e.target as Element).closest<HTMLElement>(PARAGRAPH_SELECTOR)?.dataset.nodeId;
+      if (id !== undefined) { e.preventDefault(); (onParagraph ?? openParagraph)(id); }
+      return;
+    }
     e.preventDefault();
     showPop(e.target as HTMLElement);
     if (act === "toggle") toggle();
+    else if (act === "restart") restart();
+    else if (act === "previousMark") seek(precedingStep(markList.filter((s) => steps.includes(s)), n));
+    else if (act === "nextMark") seek(followingStep(markList.filter((s) => steps.includes(s)), n));
     else if (act === "previous") seek(prev);
     else if (act === "next") seek(next);
     else if (act === "first") seek(steps[0] ?? null);
     else seek(steps[steps.length - 1] ?? null);
   };
-  const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts);
+  const spoken = change === null ? t.startLive : held ? "" : describeChange(n, change.kind, parts, change);
 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
   const theme = useSheetTheme();
-  const themeSwitch = (
-    <SegmentedControl slide label={sw.sheetTheme} value={theme}
-      options={[{ value: "dark", label: sw.sheetThemeDark }, { value: "light", label: sw.sheetThemeLight }]}
-      onChange={(v) => setSheetTheme(v === "light" ? "light" : "dark")} />
-  );
+  const dialogOpen = legendOpen || lookOpen || paragraphId !== null;
+  // A dialog gives the focus back to what opened it: "Aa" to its button, a paragraph to the paragraph.
+  const closeLook = () => { setLookOpen(false); lookFrom.current?.focus(); };
+  const closeParagraph = () => { setParagraphId(null); paragraphFrom.current?.focus(); };
+  // A click or Enter on a paragraph of the sheet: its changes (a plain function, so a key map can call it as well).
+  const openParagraph = (id: string) => {
+    setPlaying(false);
+    paragraphFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setParagraphId(id);
+  };
+  const paragraphNode = paragraphId === null ? null : (peeking ? priorNodes : nodes)?.find((node) => node.id === paragraphId);
+  const paragraphHistory = paragraphId === null ? [] : histories.get(paragraphId) ?? [];
+  const paragraphChanges = paragraphHistory.flatMap((e) =>
+    e.entry === "change" ? [{ index: e.index, removed: e.removed, inserted: e.inserted, pasted: pasted(e.source), annotation: annotationLabel(e) }] : []);
+  // The phone's change row: what the shown change did, to which paragraph, with a short piece of the text before it.
+  const rowKind = change === null || held || parts[0] === undefined ? null : changeKindOf(parts[0].removed, parts[0].inserted, pasted(change.source));
+  const rowBefore = parts[0] === undefined ? "" : parts[0].removed !== "" ? parts[0].removed : parts[0].inserted;
   // Tab stays in the open window (WCAG 2.4.3): from its last control it goes to the first, and back.
   const keepFocusIn = (e: KeyboardEvent<HTMLElement>) => {
     const within = [...e.currentTarget.querySelectorAll<HTMLElement>("button, input, select, [tabindex]:not([tabindex='-1'])")]
       .filter((el) => !el.hasAttribute("disabled") && el.closest("[hidden]") === null);
-    // While the key is open, only the key's own controls take focus.
-    const scope = legendOpen ? within.filter((el) => el.closest("#rp-legend") !== null) : within;
+    // While a dialog is open (the key, "Aa", "Prati promjene"), only its own controls take focus.
+    const dialog = e.currentTarget.querySelector("[data-rp-dialog]") ??
+      (drawerOpen && drawerClose.current?.getClientRects().length ? e.currentTarget.querySelector("[data-rp-drawer]") : null);
+    const scope = dialog !== null ? within.filter((el) => dialog.contains(el)) : within;
     const first = scope[0];
     const last = scope[scope.length - 1];
     if (first === undefined || last === undefined) return;
@@ -462,6 +567,12 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
     (from?.isConnected && !from.matches(":disabled") ? from : openRef.current)?.focus();
   };
 
+  // On a phone the drawer covers most of the sheet. Reveal the target after a jump.
+  const reveal = <T,>(move: (value: T) => void) => (value: T) => {
+    move(value);
+    if (drawerOpen) closeDrawer();
+  };
+  const scopeChip = scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   const keysBlock = (
           <p className={styles.keys}>
@@ -573,7 +684,10 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
   );
   return (
     <div className={`${replayStyles.player} ${styles.video}`} onKeyDown={onKeyDown}>
+      {dialog === "search" && <Search index={searchIndex} ordinalOf={(id) => ordinalIn(finalNodes, id)} onJump={jumpFromSearch} onClose={() => setDialog(null)} />}
+      {dialog === "help" && <Help onClose={() => setDialog(null)} />}
       <div className={styles.head}>
+        {target !== null && start === null && <p role="note" className={replayStyles.meta}>{m.targetMissing}</p>}
         {intro !== undefined && <p className={replayStyles.meta}>{intro}</p>}
       </div>
       {/* ED-REPRODUKCIJA-RED: the page opens the replay; the sheet and the bar are in the window below. */}
@@ -600,101 +714,67 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
           {m.popOpen}
         </button>
       </section>
-      <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle}
+      <div ref={setPopEl} className={styles.pop} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window=""
+        data-text-only={textOnly ? "on" : undefined} data-frame={frame}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
-          // While the key is open its keys are its own: Home, End and the arrows scroll it and never move the replay behind it.
-          if (legendOpen && e.key !== "Escape") { e.stopPropagation(); return; }
+          // While a dialog is open its keys are its own: Home, End and the arrows scroll it and never move the replay behind it.
+          if (dialogOpen && e.key !== "Escape") { e.stopPropagation(); return; }
+          const typing = (e.target as Element).closest("input, select, textarea") !== null;
+          // F, as the "Samo tekst" button: the sheet alone, and back. It is a plain function, so a key map can call it too.
+          if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.altKey && !e.metaKey && !typing) { e.preventDefault(); e.stopPropagation(); (onTextOnly ?? toggleTextOnly)(); return; }
           if (e.key !== "Escape") return;
-          // Escape closes the key first, and only then the window.
-          if (legendOpen) { setLegendOpen(false); legendRef.current?.focus(); } else closePop();
+          // Escape closes the dialog first, then the drawer, then "Samo tekst", and only then the window.
+          if (legendOpen) { setLegendOpen(false); legendRef.current?.focus(); }
+          else if (lookOpen) closeLook();
+          else if (paragraphId !== null) closeParagraph();
+          else if (drawerOpen) closeDrawer();
+          else if (textOnly) setTextOnly(false);
+          else closePop();
         }}>
-        <div className={styles.popHead}>
-          <span className={styles.sideTitle}>{m.popTitle}</span>
-          {themeSwitch}
-          <button ref={closeRef} type="button" className="btn secondary" onClick={closePop}>{m.popClose}</button>
-        </div>
-      <div className={styles.stage} ref={stageRef}>
-        <div className={styles.sheetCol}>
-          <Text nodes={nodes} touched={new Set(n > 0 && !held ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
+        <TopBar note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
+          closeRef={closeRef} onClose={closePop} textOnly={textOnly} onTextOnly={toggleTextOnly}
+          onSearch={() => openSearch()} onHelp={openHelp}
+          onLook={() => { lookFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setLookOpen(true); }} />
+      <div className={`${panelStyles.main} ${display.main}`}>
+      <div className={display.stageWrap}>
+      <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
+          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(player.documentAt(n))} origins={origins}
             notesAtFoot
-            pasteNow={n > 0 && !held && change !== null && pasted(change.source)}
-            edits={n > 0 && !held ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
-        </div>
+            onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
+            pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
+            edits={n > 0 && !held && !peek ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
+      </Stage>
+      {popOpen && playing && !follow && (
+        <button type="button" className={display.follow} onClick={() => setFollow(true)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+          </svg>
+          {dm.follow}
+        </button>
+      )}
       </div>
-      <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
-        {/* The mark's card is a row of the bar over the controls, so it never covers the sheet and the sheet never moves. */}
-        <aside className={styles.side} aria-label={m.sideLabel}>
-          {facts !== null && (
-            <section className={`${styles.event} ${facts.kind === "delete" ? styles.eventDelete : ""}`} aria-labelledby="rp-event">
-              <h2 id="rp-event" className={styles.eventKind}>{facts.kind === "delete" ? m.eventDelete : facts.kind === "drop" ? m.eventDrop : m.eventPaste}</h2>
-              <p className={styles.eventFact}>{m.eventChars(m.chars(facts.chars))}</p>
-              {facts.kind !== "delete" && <p className={styles.eventNote}>{`${m.eventCited(facts.cited, facts.paragraphs > 1)} ${m.eventLater(facts.later, facts.paragraphs > 1)}`}</p>}
-              {/* "Nastavi" only plays on; on the last step there is nothing to play, so it is not shown. */}
-              {next !== null && <button ref={goRef} type="button" className="btn" onClick={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}>{m.eventGo}</button>}
-            </section>
-          )}
-        </aside>
-        {/* A gap of the record is said in the window, where the replay is watched: a gap is shown as a gap (PRODUCT §5). */}
-        {here.length > 0 && (
-          <div className={styles.barGaps}>
-            {here.map((g) => {
-              const words = gapWords(g.gap, g.beforeIndex);
-              return <div key={`${g.gap}-${g.beforeIndex}`} className={replayStyles.gap} role="note"><strong>{t.gapTitle}</strong><span>{words.text}</span>{words.note !== null && <span>{words.note}</span>}</div>;
-            })}
-          </div>
-        )}
-        <div className={styles.barIn}>
-          <button ref={playRef} type="button" className={styles.play} data-play aria-pressed={playing} aria-label={playing ? m.stop : m.play} disabled={steps.length === 0} onClick={toggle}>
-            {/* Phosphor play and pause (fill, MIT), drawn in the button's colour. */}
-            <svg aria-hidden="true" viewBox="0 0 256 256" width="22" height="22" fill="currentColor">
-              <path d={playing ? PAUSE_PATH : PLAY_PATH} />
-            </svg>
-          </button>
-          {steps.length > 0 && (
-            <div className={styles.track} style={{ "--pct": `${percent}%` } as CSSProperties}>
-              <label htmlFor="rp-r" className="visually-hidden">{m.slider}</label>
-              <input type="range" id="rp-r" min={0} max={steps.length - 1} value={place} aria-valuetext={m.sliderValue(steps[place]!, player.total)}
-                list={spans.length > 0 ? "rp-marks" : undefined} onChange={(e) => seek(steps[e.currentTarget.valueAsNumber] ?? null)} />
-              <div className={styles.overlay}>
-                {spans.map((s) => {
-                  const at = markPercent(steps, steps.find((step) => step >= s.first && step <= s.last) ?? -1);
-                  return at === null || at === 0 ? null : <span key={`s${s.number}`} aria-hidden="true" className={styles.tick} style={{ left: `${at}%` }} />;
-                })}
-                {marks.length > 0 && (
-                  <ul className={styles.markList} aria-label={m.marksLabel}>
-                    {marks.map((mark) => {
-                      const at = markPercent(steps, mark.index);
-                      if (at === null) return null;
-                      const label = (mark.kind === "paste" ? m.markPaste : m.markDelete)(mark.index, m.chars(mark.chars));
-                      return (
-                        // In the window every mark is the same size (Daniel 11. 12.).
-                        <li key={mark.index} style={{ left: `${at}%` }}>
-                          <button type="button" className={mark.kind === "paste" ? styles.markPaste : styles.markDelete} aria-label={label} title={label}
-                            aria-current={mark.index === n && !held ? "step" : undefined} onClick={() => seek(mark.index)} />
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-              {spans.length > 0 && (
-                <datalist id="rp-marks" aria-label={m.markersLabel}>
-                  {spans.flatMap((s) => {
-                    const at = steps.findIndex((step) => step >= s.first && step <= s.last);
-                    return at < 0 ? [] : [<option key={s.number} value={at} label={m.markerLabel(s.number)} />];
-                  })}
-                </datalist>
-              )}
-            </div>
-          )}
-          <span className={styles.time}>{m.position(hereSession?.number ?? null, percent)}</span>
-          <select className={styles.speed} aria-label={m.speed} value={speed} onChange={(e) => setSpeed(parseSpeed(e.currentTarget.value))}>
-            {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
-          </select>
-        </div>
+      <MobileRow buttonRef={drawerButton} annotation={annotation} kind={rowKind} ordinal={shownOrdinal} before={rowBefore} onOpen={() => setDrawerOpen(true)} />
+      <div className={display.aside} data-rp-drawer="" data-open={drawerOpen ? "" : undefined}>
+        <Panel facts={facts} here={here} goRef={goRef} canContinue={next !== null}
+          onContinue={() => { setStoppedAt(null); if (playNext === null) setOnly(null); setPlaying(true); playRef.current?.focus(); }}
+          current={held || n < 1 ? null : n} changes={allChanges} histories={histories} gaps={gaps} spans={spans}
+          session={hereSession?.number ?? null} onlySession={only} playing={playing} ordinalAt={ordinalAt}
+          peek={peek} onPeek={(on) => setPeekAt(on ? n : null)} onJump={reveal(jumpFromPanel)} onRepeat={reveal(repeatChange)}
+          onJumpSession={reveal(jumpTo)} onPlaySession={reveal(playSession)} bookmarks={bookmarks} />
+        {drawerOpen && <button ref={drawerClose} type="button" className={display.drawerClose} onClick={closeDrawer}>{dm.drawerClose}</button>}
+      </div>
+      {drawerOpen && <div className={display.drawerVeil} onClick={closeDrawer} />}
+      </div>
+      <Deck scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
+        atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
+        onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
+        onRestart={restart} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
+        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} percent={percent}
+          session={hereSession?.number ?? null} onSeek={seek} />}
+        foot={(
         <div className={styles.legend}>
-          {/* The work's totals sit in the bar with the slider (Daniel 10. 12.). No count of characters by origin (D-127,
+          {/* The work's totals sit in the deck with the rail (Daniel 10. 12.). No count of characters by origin (D-127,
               Rječnik): only the count of sessions and of changes. */}
           {spans.length > 0 && (
             <p className={styles.barTotals}>
@@ -704,18 +784,14 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
               <span><b>{player.total}</b> {m.totalsChanges(player.total)}</span>
             </p>
           )}
-          <label className={styles.pause}>
-            <input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />
-            {m.pauseAtMarks}
-          </label>
           <button ref={legendRef} type="button" className={styles.legendOpen} aria-expanded={legendOpen} aria-controls="rp-legend"
             onClick={() => setLegendOpen((open) => !open)}>
             {m.popLegend}
           </button>
         </div>
-        {legendOpen && popEl !== null && createPortal(
+        )} />        {legendOpen && popEl !== null && createPortal(
           <div className={styles.legendVeil} onClick={(e) => { if (e.target === e.currentTarget) { setLegendOpen(false); legendRef.current?.focus(); } }}>
-          <section id="rp-legend" role="dialog" aria-modal="true" className={styles.legendCard} aria-labelledby="rp-legend-title">
+          <section id="rp-legend" data-rp-dialog="" role="dialog" aria-modal="true" className={styles.legendCard} aria-labelledby="rp-legend-title">
             <div className={styles.legendHead}>
               <h2 id="rp-legend-title" className={styles.sideTitle}>{m.popLegend}</h2>
               {/* The key takes the focus when it opens, so the keyboard is not left behind the veil. */}
@@ -734,10 +810,21 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
           </div>,
           popEl,
         )}
-      </div>
+        {lookOpen && popEl !== null && createPortal(
+          <LookDialog frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
+          popEl,
+        )}
+        {paragraphId !== null && popEl !== null && createPortal(
+          <ParagraphDialog ordinal={ordinal(paragraphId)} changes={paragraphChanges}
+            trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "" }}
+            isScoped={scoped === paragraphId} narrowed={scoped !== null}
+            onOnly={() => { choose(paragraphId); closeParagraph(); }} onWhole={() => { choose(null); closeParagraph(); }}
+            onJump={(index) => { setPeekAt(null); setScoped(paragraphId); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
+          popEl,
+        )}
       <p aria-live="polite" role="status" className={styles.status}>
         <b>{m.sliderValue(n, player.total)}</b>
-        {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag.text}</span></>}
+        {tag !== null && <>, {m.sourceLead} <span className={replayStyles.srcTag}>{tag}</span></>}
         {here.length > 0 && <>, <span className={replayStyles.srcTag}>{m.sourceGap}</span></>}
         <span className="visually-hidden"> {spoken}</span>
       </p>
@@ -837,6 +924,7 @@ export function N09Player({ player, sessions = [], intro, pasteAbove = null }: {
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
   const { outcome, retry, current } = useReplay(documentId, session);
+  const entry = useReplayEntry(workHref, "teacher");
   // The threshold of a large paste is the faculty's, read from the process summary (the same read N-10 makes; the server
   // logs it). The replay never waits for it: until it lands, and when it does not, no paste is set apart.
   const [above, setAbove] = useState<{ id: string; value: number } | null>(null);
@@ -864,12 +952,12 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       ? <PageState kind="empty" text={m.empty} />
       : (
         <>
-          <N09Player key={documentId} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
+          <N09Player key={JSON.stringify([documentId, entry.target])} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
             pasteAbove={above !== null && above.id === documentId ? above.value : null} />
           <p className="meta">{m.foot}</p>
         </>
       );
   } else if (outcome.kind === "unavailable") body = <PageState kind="error" text={m.error} retryLabel={m.retry} onRetry={retry} />;
   else body = <PageState kind="empty" text={outcome.kind === "notFound" ? t.notFound : t.signedOut} />;
-  return <PageFrame title={m.title} lede={crumb} back={{ href: workHref, label: m.backToWork }}>{body}</PageFrame>;
+  return <PageFrame title={m.title} lede={crumb} back={{ href: entry.backHref, label: entry.label ?? m.backToWork }}>{body}</PageFrame>;
 }

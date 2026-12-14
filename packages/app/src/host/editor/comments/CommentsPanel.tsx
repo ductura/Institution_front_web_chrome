@@ -5,12 +5,16 @@
 // saved comments. A write shows success only from the server's answer (B-6); a failed write keeps
 // what was typed. The collaborator only reads and comments (INVENTAR §7 t. 5).
 import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
+import { watchReviewUpdates } from "@/components/review-updates";
+import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
+import { commentReturn } from "../../teacher/n09/entry";
+import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
@@ -21,15 +25,16 @@ import { commentTop, type AnchorView } from "../marks/comment-anchors";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
 import { CommentsWalk, type WalkState } from "./walk";
+import { StudentResponse, hintRequest, initialResponse, studentBody, studentTopic, type ExamplePosition, type ResponseDraft } from "./StudentResponse";
 import {
   KINDS, abilities, applyFilters, bodyText, byRound, countsFor, groupWalkList, isMine, messageFor, openForPrint, printText, quickReply,
   repeated, safely, showFilters, statusOf, turnLabel, turnOf, usableSelection, walkList, withComment,
-  type Comment, type CommentsPort, type Kind, type Place, type Role, type Selection, type Template, type TurnFilter,
+  type Comment, type CommentsPort, type Kind, type Place, type Read, type Role, type Selection, type TurnFilter,
 } from "./model";
 
 export { requestCommentStep } from "./comment-step";
 
-type Load = { kind: "loading" } | { kind: "ready"; comments: readonly Comment[]; round: number; templates: readonly Template[] } | { kind: "unavailable" | "signedOut" };
+type Load = { kind: "loading" } | Read;
 type Dlg = "rounds" | "print" | "templates" | "new" | "changes" | null;
 
 /**
@@ -52,7 +57,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted = false, port, selection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
@@ -62,7 +67,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   currentText?: (place: Place) => string | null;
   /** Reproject a stored anchor onto the document currently shown in the editor. */
   projectPlace?: (place: Place) => Place;
+  replayHref?: string;
+  paragraphOf?: (place: Place) => string | null;
   /** The last selection in the text, kept by the editor (buttons here must not lose it). */
+  examplePosition?: (selected: Place, source: Place) => ExamplePosition | null;
   selection: () => Selection | null; docSize: () => number; activeId?: string | null; seen?: number;
   onJump: (place: Place) => void; onSessionEnd?: () => void; onSeen?: () => void; now?: () => number;
   /** ED-42: the student's own changes since the last review; absent, the menu has no such item. */
@@ -87,14 +95,31 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
   const [turn, setTurn] = useState<TurnFilter>(null);
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
-  const [replyFor, setReplyFor] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  // SessionComments remounts on a document or session change. Every thread keeps
+  // separate unsent replies for ordinary writing, clarification and disagreement.
+  const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
+  const replyFor = reply?.id ?? null;
+  const [responses, setResponses] = useState<Record<string, ResponseDraft>>({});
+  const responseKey = (id: string) => JSON.stringify([id, reply?.mode ?? "reply"]);
+  const responseFor = (id: string) => responses[responseKey(id)] ?? initialResponse(reply?.mode ? quickReply(reply.mode) : "");
+  const draft = reply ? responseFor(reply.id).text : "";
+  const setDraft = (text: string) => {
+    if (reply) setResponses((current) => ({ ...current, [responseKey(reply.id)]: initialResponse(text) }));
+  };
   const [backFor, setBackFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
   const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null }>({ text: "", kind: "must", save: false, place: null });
   const [message, setMessage] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setWriting] = useState(false);
+  const writing = useRef(false);
+  const generation = useRef(0);
+  const setBusy = (value: boolean) => {
+    // A list requested before the write cannot replace the server-confirmed reply.
+    if (value) generation.current++;
+    writing.current = value;
+    setWriting(value);
+  };
   // WEB-F4-EDI-R20: "Prethodni / Sljedeći" walks the comments now shown, in their order.
   const [cursor, setCursor] = useState<string | null>(null);
   // ED-CIJELI D38 ("Uz tekst"): each card is pushed down to the line of its mark in the text.
@@ -150,16 +175,30 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   useEffect(() => { if (dlg !== "new") stopDictation.current?.(); }, [dlg]);
   useEffect(() => () => { stopDictation.current?.(); }, []);
 
-  const read = useCallback(async () => {
+  const [stale, setStale] = useState(false);
+  const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
+  const read = () => updates.current?.refresh();
+  useEffect(() => {
     setLoad({ kind: "loading" });
     if (!port) { setLoad({ kind: "unavailable" }); return; }
-    let result;
-    try { result = await port.read(workId); } catch { result = { kind: "unavailable" as const }; }
-    if (!alive.current) return;
-    setLoad(result);
-    if (result.kind === "signedOut") onSessionEnd?.();
-  }, [port, workId, onSessionEnd]);
-  useEffect(() => { void read(); }, [read]);
+    let started = 0;
+    const subscription = watchReviewUpdates({
+      automatic: role === "student",
+      current: () => alive.current,
+      read: async () => {
+        started = generation.current;
+        return writing.current ? { kind: "writing" as const } : port.read(workId);
+      },
+      receive: (result) => {
+        if (result.kind === "signedOut") onSessionEnd?.();
+        else if (result.kind !== "forbidden" && (started !== generation.current || result.kind === "writing")) return;
+        setStale(result.kind === "unavailable");
+        setLoad((prior) => prior.kind === "ready" && result.kind === "unavailable" ? prior : result);
+      },
+    });
+    updates.current = subscription;
+    return () => { subscription.stop(); updates.current = null; };
+  }, [port, workId, role, onSessionEnd]);
   useEffect(() => {
     if (load.kind !== "ready" || !onLinked) return;
     onLinked(new Set(load.comments.flatMap((c) => (c.suggestion ? [c.suggestion.id] : []))));
@@ -187,6 +226,17 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   // past the filters and the chapter scope, and scrolls its card into view.
   const [focusAt, setFocusAt] = useState<number | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
+  const returned = useRef(false);
+  useEffect(() => {
+    if (returned.current || !replayHref || !paragraphOf || submitted || stale || load.kind !== "ready") return;
+    const note = commentReturn(window.location.search);
+    if (!note) return;
+    const hit = comments.find((c) => c.id === note.thread && !c.general && paragraphOf(c.place) === note.paragraph);
+    if (!hit) return;
+    returned.current = true;
+    setPinned(hit.id);
+    setCursor(hit.id);
+  }, [comments, load.kind, paragraphOf, replayHref, stale, submitted]);
   useEffect(() => {
     const early = takeCommentFocus();
     if (early !== null) setFocusAt(early);
@@ -233,7 +283,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
     return (
       <div className={styles.root}>
         <p role="alert" className={styles.error}>{load.kind === "signedOut" ? t.signedOut : t.unavailable}</p>
-        {load.kind === "unavailable" && <Button tone="quiet" onClick={() => void read()}>{t.refresh}</Button>}
+        {load.kind !== "signedOut" && <Button tone="quiet" onClick={() => void read()}>{t.refresh}</Button>}
       </div>
     );
   }
@@ -289,10 +339,34 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   };
 
   const sendReply = async (c: Comment) => {
-    const body = bodyText(draft);
-    if (body === null) return;
+    if (writing.current || !abilities(c, role, submitted).reply) return;
+    if (c.role === "teacher" && c.text.startsWith(firstQuestion) && evidenceOnly(draft)) {
+      setMessage("Objasni kako odabrani dio rada odgovara na pitanje.");
+      return;
+    }
+    const topic = studentTopic(c, role);
+    const value = responseFor(c.id);
+    if (topic === "hints" && value.example) {
+      const current = examplePosition?.(value.example.place, c.place);
+      const { paragraph, character } = value.example.position;
+      if (!current || current.paragraph !== paragraph || current.character !== character) {
+        setMessage("Odlomak se promijenio. Ponovno označi primjer ili ga ukloni iz odgovora.");
+        return;
+      }
+    }
+    const response = topic && studentBody(topic, value);
+    if (response?.error) { setMessage(response.error); return; }
+    const body = response ? response.body : bodyText(draft);
+    if (!body) return;
     const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
-    if (answer?.kind === "ok") { setReplyFor(null); setDraft(""); }
+    if (answer?.kind === "ok") {
+      setReply((active) => active === reply ? null : active);
+      setResponses((current) => {
+        const next = { ...current };
+        delete next[responseKey(c.id)];
+        return next;
+      });
+    }
   };
   const addHere = async (c: Comment) => {
     const place = usableSelection(selection(), now(), docSize());
@@ -369,6 +443,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           What the prototype has no place for (new and general comment, the explanation of the card) is in the closed "Više". */}
       <h3 className="visually-hidden">{t.title} ({live.length})</h3>
       <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
+      {stale && <p role="status" className={styles.muted}>{t.stale}</p>}
       {walk === null && toWalk.length > 0 && (
         <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
       )}
@@ -443,7 +518,10 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
       )}
       <ul ref={listRef} className={styles.list} hidden={walk !== null}>
         {walk === null && shown.map((c) => {
+          const replayParagraph = replayHref && !submitted && !stale && !c.general && !c.place.lost && !replyFor
+            ? paragraphOf?.(c.place) : null;
           const can = abilities(c, role, submitted);
+          const topic = replyFor === c.id && can.reply ? studentTopic(c, role) : null;
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
@@ -477,6 +555,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
               )}
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
               <div className={styles.actions} data-jump-row="">
+                {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
                 {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
               </div>
               {c.also.length > 0 && (
@@ -485,23 +564,54 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
                   {c.also.map((a, i) => a.lost ? <i key={i}>{t.alsoGone}</i> : <button key={i} type="button" className={`${styles.quote} ${styles.jump}`} onClick={() => onJump(a)}>„{a.quote}”</button>)}
                 </div>
               )}
-              {replyFor === c.id ? (
+              {replyFor === c.id && can.reply ? (
                 <div>
-                  <label className={styles.label}>{t.replyLabel}
-                    <textarea className={styles.field} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus
-                      onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReplyFor(null); }} />
-                  </label>
+                  {role === "student" && c.role === "teacher" && c.text.startsWith(firstQuestion) && (
+                    <div className={styles.actions}>
+                      <Button tone="secondary" size="dense" disabled={busy} onClick={() => {
+                        const selected = selection();
+                        const quote = usableSelection(selected, now(), docSize())?.quote.trim();
+                        if (!quote || quote === c.place.quote.trim()) return setMessage("Označi drugi dio rada kao dokaz za ovu tvrdnju.");
+                        const position = selected?.evidencePosition?.();
+                        if (!position) return setMessage("Odaberi dio teksta unutar jednog odlomka.");
+                        const next = withEvidence(quote, draft, position);
+                        if (next.length >= 2000) return setMessage("Skrati citat ili obrazloženje na ukupno 2000 znakova.");
+                        setDraft(next);
+                        setMessage("Dokaz je u odgovoru. Dodaj obrazloženje i pošalji odgovor.");
+                      }}>Dodaj označeni dokaz iz rada</Button>
+                    </div>
+                  )}
+                  {topic ? (
+                    <StudentResponse topic={topic} value={responseFor(c.id)} busy={busy}
+                      waitingForHint={c.replies.at(-1)?.role === "student" && c.replies.at(-1)?.text === hintRequest}
+                      onExample={topic === "hints" && examplePosition ? () => {
+                        const place = usableSelection(selection(), now(), docSize());
+                        if (!place?.quote.trim()) return setMessage(t.needSelection);
+                        const position = examplePosition(place, c.place);
+                        if (!position) return setMessage("Označi primjer u drugom odlomku rada.");
+                        const value = { ...responseFor(c.id), example: { place, position } };
+                        setResponses((current) => ({ ...current, [responseKey(c.id)]: value }));
+                        setMessage("Primjer je dodan u nacrt odgovora. Provjeri ga prije slanja.");
+                      } : undefined}
+                      onChange={(value) => setResponses((current) => ({ ...current, [responseKey(c.id)]: value }))}
+                      onSend={() => void sendReply(c)} onCancel={() => setReply(null)} />
+                  ) : (
+                    <label className={styles.label}>{t.replyLabel}
+                      <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
+                        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReply(null); }} />
+                    </label>
+                  )}
                   <div className={styles.actions}>
                     <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : t.send}</Button>
-                    <Button tone="secondary" size="dense" onClick={() => setReplyFor(null)}>{t.cancel}</Button>
+                    <Button tone="secondary" size="dense" onClick={() => setReply(null)}>{t.cancel}</Button>
                   </div>
                 </div>
               ) : (
                 <div className={styles.actions}>
-                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => { setReplyFor(c.id); setDraft(""); }}>{t.reply}</Button>}
+                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
                   {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" className={styles.rework} onClick={() => onJump(c.place)}>{t.rework}</Button>}
                   {can.quick && (["clarify", "disagree"] as const).map((q) => (
-                    <Chip key={q} data-act={q} onClick={() => { setReplyFor(c.id); setDraft(quickReply(q)); }}>{t.quick[q]}</Chip>
+                    <Chip key={q} data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
                   ))}
                   {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
                   {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}

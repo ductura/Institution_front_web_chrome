@@ -8,6 +8,8 @@ export const revisionText = {
   due: "Rok dorade",
   dueMissing: "nije naveden",
   declaration: "Prije predaje dorade pregledajte izjavu i, ako se nešto promijenilo, ispravite je i potvrdite ponovno.",
+  reviewSubmission: "Otvori predaju dorađenog rada",
+  confirmSubmission: "Za novu predaju odaberite „Predaj rad” i potvrdite predaju.",
   send: "Pošalji doradu",
   sending: "Šaljem doradu…",
   sent: "Dorada je poslana nastavniku.",

@@ -1,0 +1,73 @@
+/* The paragraph the change falls in is told from the others by a light tint of its background, never by a bar at its edge. */
+.stage :global(.sheet) [data-focus="on"] {
+  border-radius: 3px;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+
+/* The folio line over the sheet: the kind of work, a rule, the title. */
+.folio {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 14px;
+  color: var(--rp-dim, inherit);
+  font-family: var(--rp-ui);
+}
+
+.folio > span:first-child {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.146em;
+  text-transform: uppercase;
+}
+
+.rule {
+  flex: 1;
+  height: 1px;
+  background: var(--rp-border, currentColor);
+}
+
+.folioTitle {
+  font-family: var(--rp-serif);
+  font-size: 0.95rem;
+}
+
+/* Paper with two sheets lying under it (the prototype's :before and :after). */
+.pagewrap {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+
+.pagewrap::before,
+.pagewrap::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.pagewrap::before {
+  inset: 0 4px -3px;
+  background: color-mix(in srgb, var(--rp-paper, #fcfbf7) 82%, #000);
+}
+
+.pagewrap::after {
+  inset: 0 9px -5px;
+  background: color-mix(in srgb, var(--rp-paper, #fcfbf7) 68%, #000);
+  z-index: -2;
+}
+
+@media (max-width: 620px) {
+  .pagewrap {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pagewrap::before,
+  .pagewrap::after {
+    border-radius: var(--rp-r);
+  }
+}

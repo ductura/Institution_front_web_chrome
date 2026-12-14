@@ -1,0 +1,266 @@
+# Nastavnički pregled i Ductura Studio 60
+
+## Što je dostupno
+
+U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Otvoreni alat određuje koja je dodatna radnja dostupna u tom izborniku. Glasovna bilješka nudi **Podijeljene snimke**, Dva mentora **Dogovor s drugim nastavnikom**, Vršnjački pregled **Upravljaj recenzijama zadatka**, Portfelj napretka **Otvori podijeljene osvrte**, a Živi izračuni i Podrijetlo grafikona **Podaci i dokazi**. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.
+
+| Gdje | Što se može raditi | Pohrana |
+| --- | --- | --- |
+| Pregled predaje, izbornik **Alati aplikacije** | Dosadašnjih 17 odredišta za predani rad, od toga 15 i prije predaje. I dalje su dostupni komentari, zahtjev za doradu, usporedba, reprodukcija, konzultacije i ocjene. | Postojeći poslužiteljski postupci i ovlasti |
+| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Privatno za nastavnika po radu i verziji, uz [poslužitelj 1.354.0](https://github.com/ductura/Institution_server/pull/1666). Nakon prekida veze **Ponovi spremanje** najprije provjerava postojeće bilješke. Pri sukobu nacrt ostaje u kartici. Zatvaranje kartice tada može izgubiti nespremljeni tekst. |
+| **Ogledni rad s obje uloge** → **Otvori mentorski pregled** | Izmišljeni diplomski rad, tri verzije, komentari i promjena uloge. Obrana može koristiti dvije kartice istog preglednika. | Lokalno u pregledniku. Učitani PDF može ostati u pregledniku do uklanjanja. |
+| **Otvori nacrt za pisanje** | Odvojena kopija za uređivanje, preslagivanje poglavlja, izmjene teksta, police, tablice i povrat izmjena. U oglednom Studiju može se otvoriti i iz studentskog prikaza. | Lokalne kopije po verziji, odvojene od zaključanih predaja |
+
+Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/index.html`, `/aplikacija/studio60/index.html?studio=home` ili `/aplikacija/studio60/draft.html`. U ogledni dio nemoj unositi podatke stvarnih studenata. Simulacija dviju uloga nema učinka na prijavu ni na studentski editor aplikacije. Radnje „predaj” ili „podijeli” unutar izdvojene radionice ne objavljuju podatke drugoj osobi. Za stvarno slanje i dalje služe alati aplikacije.
+
+## Suradnja na stvarnom radu
+
+- Kad student potvrdi obavijest za zadatak, prijavljeni uređivač može slati prikaz teksta nastavniku koji ima pristup tom radu. Predaja i odjava zaustavljaju slanje. Otvaranje iz lokalne kopije bez potvrde poslužitelja ne uključuje slanje.
+- **Komentar studentu** priprema komentar uz provjereni odlomak. U alatu **41 Smjerovi dorade** oba prijedloga mogu se prenijeti u obrazac. Nastavnik pregledava poruku i sam bira **Dodaj komentar**. Postojeći nacrt ima prednost.
+- U otvorenom radu paneli komentara i dorada traže novosti svakih pet sekundi dok je kartica vidljiva. U slučaju nedostupnosti poslužitelja razmak raste do minute. Studentovo pisanje obrazloženja privremeno zaustavlja osvježavanje dorada. Zvono obavijesti zadržava vlastiti interval.
+- Studio sprema do 256 KiB privatnog stanja po nastavniku i radu, s odvojenim unosima za nacrt i predaje. Zastarjela izmjena iz druge kartice ne prepisuje spremljene podatke. Izvorni PDF i nepodijeljena snimka ostaju u otvorenoj kartici. Podijeljena snimka sprema se odvojeno od privatnih bilješki. Kopije uvezene radi čitanja ne uključuju se u spremanje.
+- Ugovor za profile, privatne bilješke, vrstu komentara, vršnjačke recenzije i razmjenu uz rad generira se naredbom `node scripts/studio-contracts.mjs ../Institution_server` nakon generiranja API-ja u poslužiteljskom projektu. Ukloniti privremeni izvadak kad objavljeni paket uključi ove rute i polja.
+
+## Unutarnji prikazi i radnje
+
+| Ulaz na prijavljenom radu | Što se otvara | Učinak potvrde |
+| --- | --- | --- |
+| Broj verzije iznad lista | Popis predaja, tekst ranije predaje ili izbor starije i novije verzije | Usporedba čita razlike s poslužitelja. Pregled ranije predaje prikazuje tekst iz tih razlika. Trenutačna predaja i komentari ostaju nepromijenjeni. |
+| **+ Komentar** ili **Novi komentar** na mobitelu | Obrazac za cijeli rad, odabir odlomka, banka komentara i izbor **Uvrsti u plan dorade** | **Sačuvaj skicu** zadržava neposlani tekst u ovom pregledu. Tek **Dodaj komentar** šalje poruku. Odabir za plan prati ID potvrđene rasprave u otvorenom pregledu. |
+| **Plan dorade** | Poruka, uređivanje i preslagivanje uputa, rok, pregled za studenta | **Pripremi zahtjev** prenosi nacrt u postojeći obrazac za doradu. Za slanje treba potvrditi zahtjev. Plan ostaje u pregledu do izlaska ili promjene predaje. |
+| **Ctrl+K** i **Prikaz rada** | Pretraživanje uz istaknute pogotke i nazive poglavlja, odvojene boje lista i okvira, veličina teksta i čitanje | Odabir rezultata vraća se na odlomak. Postavke ne mijenjaju tekst rada. |
+| **Studio** | Povratak iz izbora oglednog rada u otvoreni alat, privatni krugovi procjene i zbirke mjerila | Osvrt, dogovor mentora, smjerovi dorade i pitanje za obranu mogu pripremiti komentar koji nastavnik pregleda i šalje pod svojim imenom. |
+| **Pisanje i fokus** | Označavanje izabrane rečenice, prethodna i sljedeća rečenica, izlaz tipkom Escape | U oglednom radu ispravljena je pogreška ZIP-a koja je nakon otvaranja fokusa bez kursora vraćala odabir na prvu rečenicu. |
+
+### Razlike pri radu s prijavljenim računom
+
+- Studio uzima odlomke i izvore iz istog provjerenog dokumenta. Bilješke uz otvoreni nacrt ne pripadaju prethodnoj potvrdi. Za predaju se koristi broj prikazane verzije. Kartice starijih predaja broje riječi u odlomcima iz dostupne usporedbe, bez naslova. Kad tekst nije dostupan, ostaju datum i vrijeme.
+- Vrsta komentara sprema se uz izravnu objavu, prijedlog izmjene i unos u banku. Plan prikazuje vrstu kad je poslužitelj vrati. Knjižna oznaka na kartici komentara mijenja izbor za plan. Završenu vježbu obrane treba ručno uključiti ako je potrebna u planu.
+- Potvrda plana u oglednom radu mijenja samo lokalni prikaz. Na prijavljenom radu nastavnik pregledava upute i rok u postojećem obrascu prije slanja. Gumbi **Isprobaj kao student** i **Isprobaj kao recenzent** nude otvaranje istog alata u novoj kartici s oglednim radom. To ne prenosi tekst predaje, privatne bilješke ili ovlasti.
+
+U samostalnom primjeru **Izvor uz tekst** sprema priloženi PDF u lokalnu pohranu preglednika kada je dostupna. Izvornik se otvara u novoj kartici u čitaču aplikacije na označenoj stranici. Moguće ga je preuzeti ili ukloniti. PDF prijavljenog rada ostaje u memoriji kartice. Koristi samo izmišljene podatke u primjeru.
+
+### Što vidi druga osoba
+
+Poruke poslane kroz obrazac komentara pripadaju raspravi uz rad. Snimke, osvrti iz portfelja i dogovori mentora imaju zasebne popise i ovlasti. Mogu ih pročitati sudionici s pristupom komentarima. Prikaz u Studiju povezuje samo prepoznate poruke nastavnika i odgovore studenta. Uređivanje naslova ili broja kruga u obrascu može prekinuti automatsko povezivanje. Komentari nisu zapečaćeni odgovori. Prije razmjene na zaključanom radu potrebno je omogućiti doradu.
+
+| Broj | Postupak |
+| --- | --- |
+| 1, 3, 28, 33, 34, 43 | Privatna analiza teksta, podataka i literature. Citat vodi samo do potvrđenog odlomka. Izvorni tekst i datoteke studenta ostaju nepromijenjeni. |
+| 14, 15 | Nastavnik priprema pitanje i zadatak za drugi odlomak. Tragovi ostaju privatni dok pojedini trag ne potvrdi za slanje. Student može zatražiti trag ili uz objašnjenje priložiti označeni navod iz drugog odlomka. Prije potvrde primjene ponovno se provjeravaju izvorni odlomak i mjesto navoda. |
+| 16 | Nastavnik može prenijeti prijepis u nacrt komentara ili posebno potvrditi dijeljenje snimke sa studentom. Prijepis se uključuje samo ako je označen. Najviše pet snimki po radu, do 310 000 bajtova svaka. Studentov prikaz provjerava pristup prije reprodukcije, pri povratku i svakih pet sekundi dok je otvoren. Opoziv zaustavlja reprodukciju pri sljedećoj provjeri. Ne može poništiti već preslušano. |
+| 19, 23 | Nastavnik bira primjer ili poziva na samoprocjenu. Student u komentarima bira razinu i upisuje obrazloženje. Studio prikazuje usporedbu nakon nastavnikove procjene. Dijeljenje nastavnikove razine traži potvrdu i izostavlja privatno obrazloženje. |
+| 20 | Nastavnik odabire što treba pripremiti za pregled. Student može odgovoriti osvrtom. Nastavnik u razgovoru potvrđuje spremnost ili traži dodatnu vježbu. |
+| 21, 22 | Pitanje za probu obrane i promijenjena pretpostavka imaju zasebne pozive i odgovore. Student može pokrenuti, zaustaviti i vratiti brojač od 90 sekundi. Istek vremena ne šalje odgovor. |
+| 24, 58 | Privatne bilješke o hipotezi i nastavnikovi slajdovi. Pitanje o slajdu vodi na izvorni tekst. Privatne bilješke ostaju izvan prikaza prezentacije. |
+| 25 | U privatnoj vježbi jedan nastavnik može isprobati obje uloge. Za stvarni dogovor bira drugog nastavnika s pristupom radu. Nakon dvije preporuke druga strana vraća prijedlog ili potvrđuje dogovor. Nastavnik zasebno šalje samo završnu uputu putem komentara. Povijest dorada prikazuje promjene pročitane u otvorenom razgovoru. Zatvaranjem se gubi lokalna povijest. |
+| 26 | U izborniku **Nastavnik** odaberi **Upravljaj recenzijama zadatka**. Za novi krug nastavnik može uključiti prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
+| 30 | Student odabire rad ili upisuje drugi naslov, razdoblje, vještinu i osvrt. Privatni tekst ostaje samo u otvorenom uređivaču. Naslov drugog rada ulazi u tekst i ne daje pristup tom radu. Dijeljenje s nastavnicima ovog zadatka traži potvrdu. Opoziv briše zajedničku kopiju i odgovor, a studentu vraća tekst u otvoreni uređivač. |
+| 37, 38, 40 | Komentar uz metodologiju, poziv na tumačenje istog odlomka ili bilješka uz perspektivu čitanja prolaze kroz pregled prije slanja. Poziv za tumačenje ne uključuje nastavnikovu privatnu poruku. |
+| 55, 56, 57 | Student može uz obrazloženje izdvojiti dokaz iz rada. Kod ponovljenog navoda provjeravaju se odlomak i položaj. Običan odgovor ostaje čitljiv bez potvrđenog dokaza. Nastavnik može tražiti suprotno stajalište i zaključiti vježbu. |
+
+Privatni sadržaj i nacrti ne šalju se automatski drugom računu. Pokrivenost ulaza u 60 funkcija ne potvrđuje svaki korak između uloga.
+
+### Provjera prijavljenog pregleda s izmišljenim podacima
+
+`teacher-signed-actions.mjs` učitava sedam poglavlja i 18 odlomaka iz ZIP-a u nastavnički pregled uz simulirani API. Provjerava 60 brojeva, privatno spremanje i izvoz te pripremu komentara. Za portfelj otvara dijalog tipkovnicom, potvrđuje prazan popis i provjerava povratak fokusa. Dodatno provjerava stavke izbornika za šest alata. Za vršnjačku recenziju otvara isti alat na oglednom radu i provjerava da se stvarna uloga nije promijenila. Ova provjera mjeri ponašanje. Za usporedbu piksela na istom oglednom radu služe zasebne skripte niže.
+
+```sh
+node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+VIEW_WIDTH=400 REPORT_DIR=viz-out/teacher-signed-mobile node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+```
+
+Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `COMPARE_SIGNED=1` ispred svake naredbe. Skripta tada otvara 49 alata na predanoj V3 i uspoređuje neizrezane snimke. Obje strane imaju isti naslov, naslove poglavlja i tekst odlomaka. Studentski podaci, izvori, stanje alata i ovlasti mogu se razlikovati. Razlike ostaju u rezultatima. Nakon usklađivanja iscrtavanja slojeva, karte i oznaka odlomaka 10 od 49 prikaza na računalu i 10 od 49 prikaza na mobitelu potpuno se podudara sa ZIP-om. Preostalih 78 prikaza ima barem jedan različit piksel. Te razlike obuhvaćaju i podatke koji u stvarnom radu nisu unaprijed popunjeni. Broj jednakih prikaza ne mjeri dovršenost radnji.
+
+Za dodatnu dijagnostiku koristi `COMPARE_SIGNED=same-input`. U toj provjeri izvorni prikaz iz ZIP-a u memoriji čita model iste testne predaje bez unaprijed unesenih oglednih sadržaja. Ovlasti, naredbe, stilovi i prikaz ostaju odvojeni. Snimke i rezultati imaju zasebna imena. U toj usporedbi potpuno se podudaralo 33 od 49 prikaza na računalu i 36 od 49 na mobitelu. Rezultat se ne ubraja u izravnu usporedbu s izvornim ZIP-om.
+
+### Snimke nastavničkog pregleda s testnim podacima
+
+| Nakon klika | Računalo | Mobitel |
+| --- | --- | --- |
+| Komentar na cijeli rad | [1440](design/teacher-studio/inner/comment-1440.png) | [400](design/teacher-studio/inner/comment-400.png) |
+| Odabir verzije | [1440](design/teacher-studio/inner/versions-1440.png) | [400](design/teacher-studio/inner/versions-400.png) |
+| Pretraga odlomaka | [1440](design/teacher-studio/inner/search-1440.png) | [400](design/teacher-studio/inner/search-400.png) |
+| Prikaz rada | [1440](design/teacher-studio/inner/appearance-1440.png) | [400](design/teacher-studio/inner/appearance-400.png) |
+| Plan dorade | [1440](design/teacher-studio/inner/plan-1440.png) | [400](design/teacher-studio/inner/plan-400.png) |
+| Pregled plana za studenta | [1440](design/teacher-studio/inner/preview-1440.png) | [400](design/teacher-studio/inner/preview-400.png) |
+
+Snimke prikazuju aplikaciju s izmišljenom predajom i testnim odgovorima poslužitelja. Ova skupina služi ručnom pregledu stvarnih obrazaca. Zasebna usporedba s izvornikom koristi isti ogledni sadržaj i iste uloge iz ZIP-a.
+
+### Rezultati usporedbe na oglednom radu
+
+| Provjera u Chromiumu | 1440 × 900 | 400 × 900 | Ukupno |
+| --- | ---: | ---: | ---: |
+| Početni prikazi | 51 | 51 | 102 |
+| Pregled rada nakon radnji u 34 scenarija | 220 | 226 | 446 |
+| Unutarnji prikazi 49 alata Studija | 112 | 112 | 224 |
+
+[Kontrolni zbrojevi 670 parova nakon radnji](design/teacher-studio/interaction-hashes.json) bilježe zajednički SHA-256 za izvorni PNG i PNG iz aplikacije kad su datoteke jednake. Prvi dio ključa označava širinu, ostali dijelovi navode scenarij ili alat, korak i radnju. Primjerice, `400-plans-10-_reviewText` označava deseti korak provjere plana na mobitelu. U pregledu radnji sat se pomiče istim koracima u oba konteksta kako privremena obavijest ne bi nestala usred snimanja. U Studiju se snima cijeli vidljivi prozor jer promjena veličine zatvara kružni izbornik.
+
+### Kako ponoviti usporedbu nakon klika
+
+Potrebni su raspakirani ZIP, instalirani Chromium za Playwright i lokalno pokrenuta produkcijska izgradnja web-aplikacije. Pokreni iz korijena repozitorija, uz prilagodbu putanje i porta.
+
+```sh
+node scripts/teacher-review-interactions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+node scripts/teacher-studio-interactions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+```
+
+Skripte otvaraju dva odvojena konteksta preglednika. Jedan prikazuje izvorne datoteke iz ZIP-a, drugi posluženi ogledni rad. Oba imaju isti sat, fontove, lokalni jezik, širinu i gustoću piksela. Uspoređuju se snimke PNG bez dopuštenog odstupanja, vidljiv tekst i vrijednosti kontrola. Pregled provjerava i lokalnu pohranu. Izvješća u `viz-out` sadrže oznake koraka i kontrolne zbrojeve. Kod razlike skripte spremaju obje snimke i stanja te završavaju s pogreškom.
+
+Usporedbe vrijede za izvedene korake na izmišljenom radu. [Pregled prijavljenog nastavnika](../packages/app/e2e/teacher-work.spec.ts), [prilozi i slajdovi](../packages/app/e2e/teacher-studio-media.spec.ts) te [fokus i povrat izmjena](../packages/app/e2e/teacher-studio-writing.spec.ts) imaju i zasebne provjere ponašanja.
+
+## Vizualna provjera oglednog rada
+
+| Prikaz iz lokalnog produkcijskog izdanja | Računalo | Mobitel |
+| --- | --- | --- |
+| Mentorski pregled | [1440](design/teacher-studio/sample-1440-review.png) | [400](design/teacher-studio/sample-400-review.png) |
+| Studio | [1440](design/teacher-studio/sample-1440-home.png) | [400](design/teacher-studio/sample-400-home.png) |
+
+[Rezultati po prikazu i kontrolni zbrojevi snimki](design/teacher-studio/comparison.json) obuhvaćaju 102 para snimki. Uspoređeni su početni pregled, naslovnica Studija i početni prikaz svakog od 49 alata na 1440 × 900 i 400 × 900 px. U Chromiumu su za svaku usporedbu korišteni jednaki ogledni podaci iz ZIP-a, fiksno vrijeme i početne vrijednosti generatora, učitani fontovi i zaustavljene animacije. Izvorna stranica i verzija koju poslužuje Next.js dale su jednake PNG datoteke za svih 102 para. Svaki je zbroj zajednički za par. Rezultat se odnosi na ta početna stanja i dimenzije. Zasebne snimke pregleda s podacima iz testnog API-ja nalaze se na kraju dokumenta.
+
+## Analiza prije izmjena
+
+Usporedba izvora od 13. prosinca 2026. obuhvaća stanje aplikacije na [05253b5](https://github.com/ductura/Institution_front_web_chrome/commit/05253b5) prije izmjena nastavničkog pregleda. Popis u prilogu i datoteka `60-funkcija.md` iz ZIP-a jednaki su bajt po bajt. Opisuju 60 radnji u 49 prikaza za obje uloge.
+
+## Podudarnost paketa
+
+Na [glavnoj grani organizacijskog repozitorija](https://github.com/ductura/.github/tree/3fef9be0175d3da8fe34e6f4a755dde991e60fba/prototipovi/nastavnik) nalaze se dva starija HTML prototipa. [PR #191](https://github.com/ductura/.github/pull/191) sadrži [popis kontrolnih zbrojeva V2.1](https://github.com/ductura/.github/blob/33e9a8d9fb998367a49a8fcbe84136fa88ad11ea/prototipovi/editor-nastavnik-v21/SHA256SUMS.txt), ali u toj grani nema same mape `editor-nastavnik-v21/dist`.
+
+| Usporedba s kontrolnim zbrojevima V2.1 | Nalaz za `Nastavnik/dist` u ZIP-u |
+| --- | --- |
+| Isti sadržaj | 13 datoteka, uključujući osnovne stilove, fontove, ogledni tekst, `ui.js`, `review.js` i radionicu |
+| Različit sadržaj | `index.html` i `main.js` |
+| Dodatno u ZIP-u | 40 datoteka u podmapi `studio` |
+
+SHA-256 za `Ductura_Studio_60_Claude_Code.zip` iznosi `c7cf17b4067853ee8a86651f0495eca0f4c4c03b88e66ef816c9c8dc3b6fec31`.
+
+## Kako čitati usporedbu
+
+Za 43 radnje pronađen je dio postupka, za 16 traženi postupak nije potvrđen, a u jednoj se podudara opisani korak studentske vježbe (br. 22). To nije procjena postotka dovršenosti nastavničkog pregleda.
+
+**Ista radnja** znači da kod pokriva opisani korak u navedenoj ulozi. **Djelomično** označava srodan postupak s navedenom razlikom. **Nepotvrđeno** znači da u pregledanom kodu nema dovoljno dokaza za opisani korak. Poveznice otvaraju datoteke na početnoj reviziji. Nalazi se temelje na čitanju koda i ne potvrđuju vizualnu jednakost ni ponašanje dvaju prijavljenih korisnika na poslužitelju.
+
+U ZIP-u zamjena uloge služi isprobavanju na istom uređaju. U aplikaciji [nastavnički pregled](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/work/pages.tsx) provjerava pristup i čita odabrani rad. Zajednička pohrana iz oglednog primjera ne smije zamijeniti te provjere.
+
+### Rad i izvori
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 1 | Karta argumenata | Djelomično | Pitanje rada i hipoteze. Nije potvrđena karta veza tvrdnji s dokazima. [ThreadAndWizard](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/assist/ThreadAndWizard.tsx) |
+| 2 | Izvor uz tekst | Djelomično | Čitanje PDF-a i spremanje citata sa stranicom. Nije potvrđen povratak mentora na označeno područje. [PdfReaderHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/pdf-reader/PdfReaderHost.tsx) |
+| 3 | Povezane vrijednosti | Nepotvrđeno | Veza ćelije s navodom u radu i potvrda promjene. |
+| 4 | Raspored poglavlja | Djelomično | Premještanje poglavlja u nacrtu. Nije potvrđen zaseban mentorski prijedlog rasporeda. [TableOfContentsHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/toc/TableOfContentsHost.tsx) |
+| 5 | Pojmovnik | Djelomično | Pojmovi i kratice s objašnjenjem. Nisu potvrđeni prijevod i zaseban nastavnički popis. [DraftPanelHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/draft-panel/DraftPanelHost.tsx) |
+| 6 | Pojmovnik | Djelomično | Provjera različitih zapisa. Nije potvrđena pretraga prema vlastitim oblicima pojma. [pregled-tools](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/right/pregled-tools.ts) |
+| 7 | Nastavi na uređaju | Nepotvrđeno | Prijenos odlomka u JSON-u i otvaranje zasebne kopije na drugom uređaju. |
+| 8 | Usporedno čitanje | Djelomično | Usporedba kraja i početka susjednih poglavlja. Nije potvrđeno povezano pomicanje proizvoljnog para. [pregled-tools](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/right/pregled-tools.ts) |
+| 9 | Popisi i numeriranje | Djelomično | Numerirani popisi slika, tablica i ispisa. Nije potvrđen isti izvoz s formulama. [SheetToc](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/toc/SheetToc.tsx) |
+| 10 | Uloga odlomka | Djelomično | Uloge poglavlja. Nije potvrđeno označavanje pojedinih odlomaka prema ulozi. [advice](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/assist/advice.ts) |
+
+### Procjena i dorada
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 11 | Kriteriji i procjene | Djelomično | Izrada kriterija. Nije potvrđena veza pojedinog kriterija s više odlomaka. [RubricField](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/rubric/RubricField.tsx) |
+| 12 | Kriteriji i procjene | Nepotvrđeno | Čitanje samo odlomaka povezanih s odabranim kriterijem. |
+| 13 | Slijepi pregled | Nepotvrđeno | Nastavničko čitanje sa skrivenim identitetom uz objavu osvrta. Vršnjačka recenzija ima druge sudionike. |
+| 14 | Smjernice za doradu | Djelomično | Uputa i rok dorade. Nije potvrđeno postupno otkrivanje koraka. [RevisionSection](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/revision/RevisionSection.tsx) |
+| 15 | Smjernice za doradu | Nepotvrđeno | Primjena iste smjernice na drugom odlomku uz obrazloženje. |
+| 16 | Glasovna bilješka | Djelomično | Diktiranje u tekst komentara. Nije potvrđeno dijeljenje zvučnog zapisa. [CommentsPanel](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/comments/CommentsPanel.tsx) |
+| 17 | Bilješka rukom | Nepotvrđeno | Rukopisna oznaka sa sačuvanim prikazom odlomka. |
+| 18 | Mjerila i primjeri | Djelomično | Preuzimanje kriterija iz drugog zadatka i prikaz studentu. Dodjela zasebnom radu nije potvrđena. [RubricTake](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/rubric/RubricTake.tsx) · [RubricCard](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/student/rubric/RubricCard.tsx) |
+| 19 | Mjerila i primjeri | Nepotvrđeno | Obrazloženi primjer pridružen pojedinom kriteriju. |
+| 20 | Priprema za pregled | Djelomično | Pregled i zahtjev za doradu. Nije potvrđen isti kontrolni popis spremnosti. [MentorCard](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/mentor/MentorCard.tsx) · [RevisionSection](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/revision/RevisionSection.tsx) |
+
+### Obrana, suradnja i podaci
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 21 | Proba obrane | Djelomično | Studentska vježba s mjeračem vremena i odgovorom na uređaju. Slanje mentoru nije potvrđeno. [DefensePanel](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/mentor/DefensePanel.tsx) |
+| 22 | Proba obrane | Ista radnja | Ista radnja u studentskoj vježbi. Prvotni odgovor i odgovor na novu pretpostavku prikazani su odvojeno. [DefensePanel](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/mentor/DefensePanel.tsx) |
+| 23 | Kriteriji i procjene | Djelomično | Procjena nastavnika po kriteriju. Nije potvrđeno otkrivanje nakon dviju neovisnih potvrda. [RubricMarks](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/work/rubric/RubricMarks.tsx) |
+| 24 | Hipoteze | Djelomično | Pregled pojavljivanja hipoteza u poglavljima. Nije potvrđena prijava s revizijama. [ThreadAndWizard](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/assist/ThreadAndWizard.tsx) |
+| 25 | Dva mentora | Nepotvrđeno | Usuglašavanje dvaju mentorskih savjeta uz isti odlomak. |
+| 26 | Vršnjački pregled | Djelomično | Dodjela i anonimna recenzija. Nije potvrđeno vraćanje osvrta na doradu prije odgovora autora. [OverviewPanel](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/peer-review/OverviewPanel.tsx) · [ReviewPage](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/student/peer-review/ReviewPage.tsx) |
+| 27 | Dosljednost rada | Djelomično | Provjera dosljednosti, brojeva bez izvora i nastavnički nalazi. Nije potvrđena ista usporedba uvoda i zaključka. [pregled-tools](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/right/pregled-tools.ts) · [model](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/work/text-checks/model.ts) |
+| 28 | Podaci i dokazi | Djelomično | Uvoz CSV-a za analizu. Nije potvrđena veza ćelije s brojem u odlomku. [parse-csv](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/analysis/dataset/parse-csv.ts) |
+| 29 | Ploča za konzultacije | Nepotvrđeno | Zajednička ploča s karticama, crtanjem i izvozom u SVG. |
+| 30 | Portfelj napretka | Djelomično | Izvoz predanih radova za portfelj. Nije potvrđeno mentorovo komentiranje odabranih osvrta. [PortfolioExport](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/student/portfolio/PortfolioExport.tsx) |
+
+### Pisanje i provjera tvrdnji
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 31 | Dvije verzije | Djelomično | Usporedba poslanih verzija. Nisu potvrđene inačice A i B pojedinog poglavlja uz potvrdu autora. [Compare](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/n11/Compare.tsx) |
+| 32 | Pitanja iz uvoda | Djelomično | Provjera povratka na pitanje rada. Nije potvrđena veza triju odabranih mjesta i filtar otvorenih pitanja. [advice](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/assist/advice.ts) |
+| 33 | Bez ovog izvora | Nepotvrđeno | Privremeno isključivanje izvora s prikazom posredne i izravne potpore. |
+| 34 | Živi izračuni | Djelomično | Formule i nastavnički pregled tablice. Nije potvrđena usporedba rezultata s navodom u tekstu. [FormulaBar](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/sheet/FormulaBar.tsx) · [SheetReview](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/work/sheet/SheetReview.tsx) |
+| 35 | Sažetak na dva jezika | Djelomično | Provjere obaju sažetaka. Nije potvrđena usporedba brojeva, imena i izraza između jezika. [rehearsal-model](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/src/components/editor/submission-rehearsal/rehearsal-model.ts) |
+| 36 | Polica odlomaka | Djelomično | Odlaganje i vraćanje teksta na položaj kursora. Nije potvrđena zaštita komentiranog odlomka pri premještanju. [SelectionBubbleHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/selection-bubble/SelectionBubbleHost.tsx) · [left-insert](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/left/left-insert.ts) |
+
+### Mentorstvo
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 37 | Prvo metodologija | Nepotvrđeno | Procjena metode prije otkrivanja rezultata za određenu verziju. |
+| 38 | Što smo razumjeli? | Nepotvrđeno | Dvije neovisno potvrđene interpretacije istog odlomka i zajednička bilješka. |
+| 39 | Uputa za grupu | Djelomično | Pregled i stvarna objava grupi. Povlačenje i studentsko označavanje dovršenih koraka nisu potvrđeni. [CourseAnnouncements](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/n04/announcements/CourseAnnouncements.tsx) |
+| 40 | Perspektive čitanja | Djelomično | Privatne mentorske bilješke. Nije potvrđen odabir aspekta čitanja i dijeljenje uz odlomak. [MentorNotes](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/mentorships/MentorNotes.tsx) |
+| 41 | Smjerovi dorade | Nepotvrđeno | Odabir između više smjerova dorade uz studentovo obrazloženje. |
+| 42 | Praćenje dogovora | Djelomično | Dogovoreni zadaci i promjene od pregleda. Nije potvrđena veza pojedinog dogovora s obje inačice ulomka. [AgreedTasks](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/mentorships/AgreedTasks.tsx) · [ChangesSinceReview](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/changes-since-review/ChangesSinceReview.tsx) |
+
+### Literatura i istraživanje
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 43 | Matrica literature | Djelomično | Bilješke o izvorima. Nije potvrđena usporedna matrica s izvozom u CSV. [SourceNotebookHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/source-notebook/SourceNotebookHost.tsx) |
+| 44 | Odnosi među izvorima | Nepotvrđeno | Obrazloženi odnos dvaju izvora. |
+| 45 | Kontekst citata | Djelomično | Provjera navoda i stranica PDF-a. Nije potvrđen zajednički prikaz okolnih rečenica uz odlomak. [QuoteReviewCard](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/stem/QuoteReviewCard.tsx) · [PdfReaderHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/pdf-reader/PdfReaderHost.tsx) |
+| 46 | Dnevnik odluka | Nepotvrđeno | Dijeljenje obrazloženih istraživačkih odluka. |
+| 47 | Ponovi istraživanje | Djelomično | Ponovni izračun analize na odabranom skupu. Nije potvrđeno praćenje razlika po koracima postupka. [AnalysisPage](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/analysis/AnalysisPage.tsx) |
+| 48 | Podrijetlo grafikona | Djelomično | Izrada niza vrijednosti grafikona iz tablice. Nije potvrđen povratak s filtrirane vrijednosti na izvorne ćelije. [table-chart](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/table/table-chart.ts) |
+
+### Čitanje i rad na uređajima
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 49 | Pisanje i fokus | Djelomično | Skrivanje bočnih ploča. Nije potvrđeno kretanje po istaknutim rečenicama. [focus-mode](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/src/components/editor/layout-prefs/focus-mode.ts) |
+| 50 | Prostorni pregled | Djelomično | Preslagivanje poglavlja tipkama. Nije potvrđen prostorni prikaz minijatura. [TableOfContentsHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/toc/TableOfContentsHost.tsx) |
+| 51 | Radni stol | Djelomično | Postavke ploča. Nije potvrđen raspored kartica teksta, podataka, izvora i bilježaka po ulozi. [PanelSettings](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/src/components/editor/layout-prefs/PanelSettings.tsx) |
+| 52 | Pisanje i fokus | Djelomično | Radnje uz odabir i kontekstni izbornik. Nije potvrđen kružni izbornik na dugi pritisak. [SelectionBubbleHost](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/selection-bubble/SelectionBubbleHost.tsx) |
+| 53 | Pisanje i fokus | Djelomično | Mobilna traka iznad tipkovnice. Nije potvrđena promjena skupa radnji prema naslovu, tablici i odlomku. [quick-tools](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/toolbar/quick-tools.ts) |
+| 54 | Pisanje i fokus | Djelomično | Studentski podsjetnik i nastavak u poglavlju. Nije potvrđen zaseban podsjetnik mentora. [AssistCards](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/editor/assist/AssistCards.tsx) |
+
+### Obrana i završetak rada
+
+| Br. | Radnja | Podudarnost | Nalaz i izvor |
+| --- | --- | --- | --- |
+| 55 | Obrana uživo | Djelomično | Slanje poziva s pitanjima. Nije potvrđena obrana uživo između kartica. [InterviewPage](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/interview/InterviewPage.tsx) |
+| 56 | Obrana uživo | Djelomično | Studentovo objašnjenje uz pitanje. Nije potvrđena predaja točnog raspona rečenice kao dokaza. [StudentInterview](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/student/interview/StudentInterview.tsx) |
+| 57 | Obrana uživo | Nepotvrđeno | Mentorov zahtjev za suprotan stav tijekom obrane i zaključivanje obrane. |
+| 58 | Prezentacija rada | Djelomično | Izrada i pregled slajdova. Nije potvrđena veza pitanja na slajdu s izvornim odlomkom. [SlideEditor](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/slides/editor/SlideEditor.tsx) · [SlidesReview](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/slides/SlidesReview.tsx) |
+| 59 | Proba predaje | Djelomično | Proba bez predaje s pregledom dijelova i provjera. Nije potvrđena ista procjena prijeloma. [SubmissionRehearsal](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/src/components/editor/submission-rehearsal/SubmissionRehearsal.tsx) |
+| 60 | Putovnica rada | Djelomično | Etape, verzije i prenosivi zapis. Nije potvrđen zajednički sažetak odluka kao u Studiju. [WorkMilestones](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/teacher/work-milestones/WorkMilestones.tsx) · [PortableRecord](https://github.com/ductura/Institution_front_web_chrome/blob/05253b538990192b901e9f95811831400bd9ee5f/packages/app/src/host/student/portable-record/PortableRecord.tsx) |
+
+## Pregled s podacima iz testnog API-ja
+
+Na ruti `/aplikacija/nastavnik/rad/[id]` korišten je izmišljeni rad iz paketa u testnom odgovoru aplikaciji. Broj i datum predaje dolaze iz testne potvrde aplikacije. Primjer ima pet komentara i nema zabilježenih sesija. U stvarnom pregledu prikazuje se sadržaj otvorenog rada. Snimke su iz Chromiuma, na hrvatskom, uz visinu prozora od 900 px.
+
+| Prikaz | Računalo | Mobitel |
+| --- | --- | --- |
+| Referenca iz ZIP-a | [1440](design/teacher-studio/ref1440.png) | [400](design/teacher-studio/ref400.png) |
+| Grafitni okvir i bijeli list | [1440](design/teacher-studio/teacher1440.png) | [400](design/teacher-studio/teacher400.png) |
+| Svijetli okvir i tamni list | [1440](design/teacher-studio/light1440.png) | [400](design/teacher-studio/light400.png) |
+| Studio uz provjereni tekst | [1440](design/teacher-studio/studio1440.png) | [400](design/teacher-studio/studio400.png) |
+
+U prikazu s podacima aplikacije ostaju stvarni datumi i verzije, nazivi dostupnih alata i metapodaci koje poslužitelj vraća za svaki komentar. Oznaka na kartici uključuje ili isključuje otvoreni komentar iz lokalnog plana. Prikaz studenta samo skriva nastavničke ploče. Zamjena uloga dostupna je na oglednom radu. Puna usporedba i reprodukcija stvarnih predaja dostupne su i na dosadašnjim zaslonima.
+
+## Provjera funkcija
+
+- [Studijski testovi](../packages/app/e2e/teacher-studio.spec.ts) prate svih 60 brojeva do 49 prikaza, obranu s dokazom i suprotnim stavom u drugoj kartici, učitani PDF i odvojenost nacrta od ogledne predaje.
+- [Testovi pregleda](../packages/app/e2e/teacher-work.spec.ts) pokrivaju prijelaz u Studio s ovlašteno pročitanim tekstom, povratak na alate aplikacije, fokus tipkovnice i očuvanje neposlanog komentara. U lokalnoj provjeri s PostgreSQL-om i dva testna računa nastavnik je spremio skicu komentara za cijeli rad, ponovno je otvorio i poslao. Iz komentara je pripremio plan s rokom i zasebno potvrdio zahtjev za doradu. Student je primio obavijest i predao V2. Nastavnik je u istoj kartici otvorio V1 i usporedio je s V2.
+- U lokalnim provjerama ZIP-a prošlo je 12 skupina. U lokalnom testnom okruženju prilagođeni su putanje do primjera i ikona, podaci o domaćinu i adresi stranice, odabir polja početnog odlomka te čitanje izvora zvučnog elementa. Odvojeno su u Chromiumu provjereni učitavanje zvuka, spremanje i povratak na označeno mjesto druge stranice PDF-a, preslagivanje te vraćanje sadržaja nacrta.
+- [Razgovor na otvorenom radu](../packages/app/e2e/teacher-student-sync.spec.ts) provjerava komentar uz odlomak i odgovor u dva odvojena preglednička konteksta s testnim odgovorima ustanove. Odvojeno je isti slijed provjeren na lokalnom poslužitelju s PostgreSQL-om 17, simulatorom AAI i dva izmišljena računa. Student je primio obavijest, odgovor stigao nastavniku, a druga izmjena teksta pojavila se bez ponovnog učitavanja. Nakon ponovnog otvaranja rada vraćen je i nastavnikov privatni pojam iz Studija.
+- **Povrat cijelog rada** otvara redovitu ponovnu predaju s izjavom, pregledom i potvrdom. **Odgovor na pojedinačni zahtjev za doradu** ostaje odvojen postupak. Novi tekst nakon povratka zamjenjuje posljednju provjerenu predaju tek kad ga uređivač objavi.
+- Ove provjere ne potvrđuju da se svih 60 radnji može razmijeniti između stvarnih korisnika. Ocjenjivanje, obrana i vršnjački pregled iz ogledne radionice ne objavljuju automatski podatke drugoj osobi.

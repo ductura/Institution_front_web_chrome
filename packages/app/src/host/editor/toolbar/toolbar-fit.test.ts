@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CounterId } from "./counters";
-import { FIT_WEIGHT, nextToFold, rowToolKey, spansRows, wrapsToSecondRow } from "./toolbar-fit";
+import { FIT_WEIGHT, nextToFold, phoneToolbarActions, rowToolKey, spansRows, wrapsToSecondRow } from "./toolbar-fit";
 
 describe("nextToFold", () => {
   const bar = ["undo", "redo", "bold", "italic", "bulletList", "quote"];
@@ -108,5 +108,15 @@ describe("wrapsToSecondRow", () => {
 
   it("is wrapped once a box sits lower than the first", () => {
     expect(wrapsToSecondRow([6, 6, 40])).toBe(true);
+  });
+});
+
+describe("phoneToolbarActions", () => {
+  it.each([320, 382])("moves redo to Više at %i px", (width) => {
+    expect(phoneToolbarActions(width)).toEqual(["undo", "bold", "italic", "row:focus"]);
+  });
+
+  it.each([383, 390, 760])("leaves redo on the bar at %i px when it fits", (width) => {
+    expect(phoneToolbarActions(width)).toEqual(["undo", "redo", "bold", "italic", "row:focus"]);
   });
 });

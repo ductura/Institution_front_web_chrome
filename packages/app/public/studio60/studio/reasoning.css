@@ -1,0 +1,185 @@
+/* Uloge, karta i zaključane prijave */
+.d30 .rg-wrap {
+  container:reason / inline-size;
+  --rg-accent:color-mix(in srgb,var(--gold) 46%,var(--line));
+  --rg-wash:color-mix(in srgb,var(--gold) 7%,var(--panel));
+  --rg-fade:color-mix(in srgb,var(--gold) 15%,transparent);
+}
+.d30 .rg-wrap :is(article,section,div,aside,span,select,button,label){min-width:0}
+.d30 .rg-wrap :is(article,section,p,h2,h3,b,.rg-tag,.rg-node-text,.rg-excerpt){overflow-wrap:anywhere}
+.d30 .rg-map,.d30 .rg-plans{
+  display:grid;grid-template-columns:minmax(0,1.9fr) minmax(285px,1fr);
+  gap:18px;align-items:start
+}
+.d30 .rg-stage {
+  border-radius:17px;border:1px solid var(--line2);overflow:hidden;
+  background:radial-gradient(ellipse at 50% 46%,var(--rg-wash),transparent 80%),var(--card)
+}
+.d30 .rg-toolbar{padding:10px 15px 10px 19px;border-bottom:1px solid var(--line)}
+.d30 .rg-toolbar .d-kicker{display:flex;align-items:center;gap:8px;letter-spacing:.08em}
+.d30 .rg-toolbar .d-btn{font-size:12px}
+.d30 .rg-chart{
+  position:relative;display:grid;grid-template-columns:minmax(0,1fr);
+  gap:38px;padding:27px 22px 24px;isolation:isolate;
+  background:radial-gradient(circle,var(--rg-fade) 1px,transparent 1.15px) center / 17px 17px
+}
+.d30 .rg-paths{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;
+  fill:none;stroke:var(--gold);stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round
+}
+.d30 .rg-paths circle{fill:var(--gold)}
+.d30 .rg-paths g{opacity:.55}
+.d30 .rg-paths .rg-lit{opacity:1;stroke-width:2}
+.d30 .rg-tier{position:relative;display:flex;justify-content:center;flex-wrap:wrap;gap:31px 14px}
+.d30 button.rg-node{
+  position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  gap:8px;text-align:center;padding:11px 9px;width:calc((100% - 28px)/3);min-height:84px;
+  max-width:342px;border-radius:12px;border:1px solid var(--line2);color:var(--text);background:var(--panel);
+  box-shadow:0 2px 6px #0000000a,0 6px 20px #00000006;
+  white-space:normal;cursor:pointer;transition:box-shadow .16s ease,background .16s ease,border .16s ease
+}
+.d30 .rg-count-2 .rg-node{width:39%}
+.d30 .rg-count-1 .rg-node{width:55%}
+.d30 .rg-node.rg-near{border-color:var(--rg-accent)}
+.d30 .rg-node:is(:hover,:focus-visible,.rg-selected){
+  border-color:var(--gold);background:var(--rg-wash);
+  box-shadow:0 0 0 3px var(--rg-fade),0 8px 26px #00000012
+}
+.d30 .rg-node.rg-selected::after{
+  position:absolute;content:"";inset:-7px;border:1px solid var(--rg-accent);border-radius:18px;pointer-events:none
+}
+.d30 .rg-node .rg-node-text{font:500 17px/1.1 var(--serif);text-wrap:balance;letter-spacing:-.02em}
+.d30 .rg-label,.d30 .rg-badge{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;
+  color:var(--gold);font:600 11px/1.25 var(--ui);letter-spacing:.01em
+}
+.d30 .rg-node .rg-label svg,.d30 .rg-badge svg,.d30 .rg-edge svg{flex-shrink:0}
+.d30 .rg-legend{
+  display:flex;align-items:center;justify-content:center;gap:22px;border-top:1px solid var(--line);
+  padding:13px;font-size:12px;color:var(--sub)
+}
+.d30 .rg-legend span{display:inline-flex;align-items:center;gap:7px}
+.d30 .rg-legend span::before{content:"";display:inline-block;width:25px;border-top:1.5px solid var(--gold)}
+.d30 .rg-legend span:last-child::before{border-top-style:dashed}
+.d30 .rg-inspect,.d30 .rg-form,.d30 .rg-entry,.d30 .rg-stage{scroll-margin-block:20px}
+.d30 .rg-mobile-only{display:none}
+.d30 .rg-inspect .rg-leaf{padding:17px 20px}
+.d30 .rg-leaf .d-btn.quiet,.d30 .rg-leaf .rg-badge,.d30 .rg-leaf .rg-date{color:var(--paperaccent)}
+.d30 .rg-leaf .d-btn.quiet:hover{color:var(--ink);background:#8c690d14}
+.d30 .rg-leaf h2{color:var(--ink);font:550 26px/1.14 var(--serif);letter-spacing:-.02em;margin:15px 0 11px}
+.d30 .rg-leaf .rg-excerpt,.d30 .rg-leaf p{font:400 18px/1.45 var(--serif);color:var(--ink2);white-space:pre-line}
+.d30 .rg-leaf .rg-open{margin:8px 0 0 -7px}
+.d30 .rg-open .d-btn{white-space:normal;max-width:100%;text-align:left;overflow-wrap:anywhere}
+.d30 .rg-inspect .d-card{padding:14px 16px}
+.d30 .rg-inspect .d-card .d-note{margin-top:11px}
+.d30 .rg-edge{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  border-top:1px solid var(--line);margin-top:10px;padding-top:7px
+}
+.d30 .rg-edge button{
+  display:flex;gap:9px;align-items:center;padding:6px 4px;white-space:normal;
+  text-align:left;color:var(--text);border:0;background:transparent;border-radius:8px;cursor:pointer
+}
+.d30 .rg-edge button svg,.d30 .rg-edge small{color:var(--gold)}
+.d30 .rg-edge button:hover{background:var(--hover)}
+.d30 .rg-edge span{display:grid;gap:3px;grid-template-columns:minmax(0,1fr)}
+.d30 .rg-edge small{font:500 11px/1.3 var(--ui)}
+.d30 .rg-edge b{font:500 13px/1.36 var(--ui)}
+.d30 .rg-edge em{font:400 12px/1.4 var(--ui);color:var(--sub);overflow-wrap:anywhere}
+.d30 .rg-edge .rg-pen{width:36px;height:36px;justify-content:center}
+.d30 .rg-check{display:flex;align-items:center;gap:10px;cursor:pointer;color:var(--sub);font:500 13px/1.45 var(--ui)}
+.d30 .rg-check input[type=checkbox]{appearance:auto;accent-color:var(--gold);width:18px;height:18px;margin:0;flex-shrink:0}
+.d30 .rg-error:not([hidden]){color:var(--danger);font:500 13px/1.5 var(--ui)}
+.d30 .rg-error[hidden]{display:none}
+.d30 .rg-picked{max-height:160px;overflow:auto;overflow-wrap:anywhere}
+.d30 .rg-wrap .d-field select{max-width:100%;min-width:0;text-overflow:ellipsis}
+.d30 .rg-wrap .d-field{min-width:0}
+.d30 .rg-filters{
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:end
+}
+.d30 .rg-register{padding:0 4px}
+.d30 .rg-register h2{margin:23px 0 13px;font:550 23px/1.1 var(--serif)}
+.d30 .rg-entry{
+  display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:14px;
+  border-top:1px solid var(--line2);padding:19px 0;align-items:start
+}
+.d30 .rg-entry-selected{border-color:var(--gold)}
+.d30 .rg-entry small{color:var(--gold);font:600 11px/1.5 var(--ui);margin-top:3px}
+.d30 .rg-entry p{font:400 19px/1.45 var(--serif);color:var(--text);max-width:84ch;white-space:pre-line}
+.d30 .rg-end{display:flex;gap:3px;flex-direction:column;align-items:stretch}
+/* Keep the teacher's private annotation button under the paragraph number
+   while the two standard review actions retain their column. */
+@container reason (width > 550px){
+  .d30 .rg-entry{position:relative}
+  .d30 .rg-entry .rg-mark{
+    position:absolute;inset-inline-start:-6px;margin-block-start:28px;
+    width:40px;height:40px;padding:0
+  }
+  .d30 .rg-mark span{display:none}
+}
+.d30 .rg-taglist{display:flex;flex-wrap:wrap;gap:8px}
+.d30 .rg-tag{
+  display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;
+  color:var(--sub);background:var(--rg-wash);border-radius:10px;
+  padding:6px 10px;font-size:12px;margin-top:8px;line-height:1.5
+}
+.d30 .rg-tag .d-btn{font-size:12px;min-height:29px;padding:4px 6px}
+.d30 .rg-tag .d-btn svg{width:14px;height:14px}
+.d30 .rg-plans{grid-template-columns:minmax(270px,.94fr) minmax(0,1.78fr);gap:26px}
+.d30 .rg-timeline{position:relative;display:grid;gap:5px}
+.d30 .rg-timeline::before{content:"";position:absolute;inset:28px auto 28px 27px;background:var(--rg-accent);width:1px}
+.d30 .rg-timeline .rg-moment{
+  position:relative;display:grid;gap:12px;grid-template-columns:31px minmax(0,1fr);
+  padding:11px;border:1px solid transparent;border-radius:12px;
+  cursor:pointer;background:transparent;color:var(--text);text-align:left;white-space:normal
+}
+.d30 .rg-moment[aria-pressed=true]{background:var(--rg-wash);border-color:var(--rg-accent)}
+.d30 .rg-moment:hover{background:var(--hover)}
+.d30 .rg-moment .rg-dot{
+  display:grid;place-items:center;background:var(--panel);border:1px solid var(--rg-accent);
+  color:var(--gold);width:31px;height:31px;border-radius:50%
+}
+.d30 .rg-moment small,.d30 .rg-moment time,.d30 .rg-leaf .rg-date{font:500 12px/1.4 var(--ui)}
+.d30 .rg-moment small{color:var(--gold)}
+.d30 .rg-moment time{color:var(--sub)}
+.d30 .rg-moment b{display:block;font:550 19px/1.15 var(--serif);margin:5px 0}
+.d30 .rg-record .rg-leaf{padding:clamp(20px,3cqi,40px)}
+.d30 .rg-record h2{font-size:clamp(26px,3cqi,35px);margin:25px 0}
+.d30 .rg-leaf section{border-top:1px solid #81602b30;padding:20px 0 17px}
+.d30 .rg-leaf h3{color:var(--paperaccent);font:650 12px/1.4 var(--ui);margin-bottom:9px}
+.d30 .rg-leaf section.rg-reason{background:#a3771310;padding:16px;border:1px solid #81602b30;border-radius:10px;margin-bottom:16px}
+.d30 .rg-leaf details{color:var(--ink2);margin-top:8px}
+.d30 .rg-leaf summary{color:var(--paperaccent);font:500 13px/1.4 var(--ui);cursor:pointer}
+.d30 .rg-leaf details p{margin:9px 0 0;border-left:1px solid var(--line-2);padding-left:14px;font-size:17px}
+@container reason (max-width:865px){
+  .d30 .rg-map{grid-template-columns:minmax(0,1fr)}
+  .d30 .rg-mobile-only{display:block}
+  .d30 .rg-inspect .rg-leaf{padding:19px}
+  .d30 .rg-plans{grid-template-columns:minmax(0,1fr)}
+  .d30 .rg-timeline{display:flex;overflow-x:auto;padding-bottom:4px}
+  .d30 .rg-timeline::before{display:none}
+  .d30 .rg-timeline .rg-moment{min-width:min(92%,274px)}
+  .d30 .rg-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .d30 .rg-filters .d-btn{grid-column:1/-1;justify-self:start}
+}
+@container reason (max-width:550px){
+  .d30 .rg-toolbar{padding:8px 10px}
+  .d30 .rg-toolbar .d-kicker{font-size:10px;letter-spacing:.03em}
+  .d30 .rg-toolbar .d-btn{padding:5px;font-size:11px}
+  .d30 .rg-chart{padding:24px 15px;gap:29px}
+  .d30 .rg-tier{column-gap:11px;row-gap:26px}
+  .d30 button.rg-node{width:calc(50% - 6px);min-height:76px;padding:9px 5px}
+  .d30 .rg-node .rg-node-text{font-size:16px}
+  .d30 .rg-count-1 .rg-node{width:84%}
+  .d30 .rg-entry{grid-template-columns:19px minmax(0,1fr);gap:9px}
+  .d30 .rg-end{grid-column:2;flex-direction:row;flex-wrap:wrap}
+  .d30 .rg-tag .d-btn{min-height:36px}
+  .d30 .rg-filters{grid-template-columns:minmax(0,1fr)}
+  .d30 .rg-wrap .rg-inspect.d-card{padding:14px}
+  .d30 .rg-label{font-size:10px;gap:4px}
+}
+@container reason (max-width:300px){
+  .d30 .rg-label svg{width:12px}
+  .d30 .rg-chart .rg-node-text{font-size:15px}
+  .d30 .rg-inspect .d-btn,.d30 .rg-tag .d-btn{padding-inline:7px}
+}

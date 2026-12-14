@@ -7,9 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ID = "11111111-1111-4111-8111-111111111111";
-const kinds: { documentKind?: unknown } = {};
+const kinds: { documentKind?: unknown; noticeFirst?: unknown } = {};
 const calls: string[] = [];
-const mounted: { startContent?: (id: string) => Promise<readonly unknown[] | null> } = {};
+const mounted: { noticeAcknowledged?: boolean; startContent?: (id: string) => Promise<readonly unknown[] | null> } = {};
 const template: { answer: { ok: boolean; status: number; body?: unknown } } = { answer: { ok: false, status: 404 } };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
@@ -28,7 +28,7 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
     return { ok: false, status: 404, code: "not_found" };
   },
 }));
-vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, startContent }: { topBar?: unknown; startContent?: typeof mounted.startContent }) => { mounted.startContent = startContent; return createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")); } }));
+vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")); } }));
 // WEB-V13-DNEVNIK-SINKRONIZACIJA: the slides page now opens a journal session (Web Locks, IndexedDB, the open
 // route), which jsdom has none of; the session is stood in for here (it has its own tests in slides/sync) so
 // that this test keeps checking what it always checked: which editor the kind of work mounts.
@@ -107,9 +107,15 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     expect(el.querySelector("[aria-label='Uređivač slajdova']")).toBeNull();
     expect([...el.querySelectorAll("button")].some((b) => b.textContent === "Pokušaj ponovno")).toBe(true);
   });
+  it("does not grant live publishing when the assignment lacks an explicit notice answer", async () => {
+    kinds.noticeFirst = undefined;
+    expect((await open()).textContent).toContain("TEKSTNI-UREDNIK");
+    expect(mounted.noticeAcknowledged).toBe(false);
+  });
   it("text, and an answer without the field, keep the text editor", async () => {
     kinds.documentKind = "text";
     expect((await open()).textContent).toContain("TEKSTNI-UREDNIK");
+    expect(mounted.noticeAcknowledged).toBe(true);
     act(() => root?.unmount());
     host?.remove();
     delete kinds.documentKind;
