@@ -179,12 +179,17 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
     await menu.click();
     await frame.locator("#d-teacher [data-do=as-assessment-info]").click();
     await expect(panel.locator("#as-info")).toContainText("ostaju privatni");
+    await expect(panel.locator("#as-info")).toBeFocused();
     await panel.locator("[data-do=as-close-info]").click();
+    await expect(panel.locator("#as-info")).toHaveCount(0);
+    await expect(panel.locator("#as-desc")).toHaveValue(scenarios[11][1]["as-desc"]);
     await expect(menu).toBeFocused();
     await expect(panel.locator("#as-title")).toHaveValue("Jasnoća");
     return;
   }
   if(step==="blind-notice"){
+    await expect(panel.locator("#as-blind-note")).toHaveValue(scenarios[13][1]["as-blind-note"]);
+    await expect(panel.locator("#as-blind-note")).toHaveAttribute("aria-describedby","as-comment-info");
     await expect(panel.locator("#as-comment-info")).toBeVisible();
     await expect(panel.locator("#as-comment-info")).toContainText("ima tvoje ime");
     return;
@@ -285,7 +290,10 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
     const portfolio=page.getByRole("region",{name:"Portfelj napretka",exact:true});
     await expect(portfolio).toContainText("Nema podijeljenih osvrta.");
     await portfolio.getByRole("button",{name:/Sve vještine/}).click();
+    await expect(portfolio).not.toContainText(scenarios[13][1]["as-blind-note"]);
+    await expect(portfolio).not.toContainText(scenarios[24][2]["rg-private"]);
     await portfolio.getByRole("button",{name:"Natrag u Studio"}).click();
+    await expect(portfolio).toBeHidden();
     await expect(shared).toBeFocused();
     await shared.press("Escape");
     await expect(menu).toBeFocused();
@@ -418,7 +426,33 @@ try {
     // These are diagnostics. Never count an unavailable prototype action as a match.
     const aliases={"d-send-start":"d-send-from","mn-mm-first":"mn-mm-from","mn-mr-first":"mn-mr-from"};
     const appOnly=new Set(["assessment-info","blind-notice","cc-portfolio-open"]);
+    // Check private review effects separately from the sample's student plan.
+    const review=live.locator(".d-content");
+    let hypothesis,finding;
+    const checkSavedHypothesis=async ()=>{
+      assert(hypothesis && finding && hypothesis!==finding);
+      await expect(review.locator("[data-hypothesis]")).toHaveAttribute("data-hypothesis",hypothesis);
+      await expect(review.locator("#rg-block")).toHaveValue(finding);
+      await expect(review.locator("#rg-private")).toHaveValue(scenarios[24][2]["rg-private"]);
+      await expect(review.locator("#rg-question")).toHaveValue("");
+    };
     const menuOnly=new Set(["ev-new-table","rg-review-add"]);
+    // Compare observable results across roles separately from screenshots.
+    // The sample teacher is read-only. Never treat student actions as teacher UI.
+    const teacherEffects=[];
+    let comparedEffects=0;
+    const tableEffect=async (frame,n,step,before)=>{
+      const panel=frame.locator(".d-content");
+      await verifyPrivateAction(panel,n,step,before);
+      return panel.evaluate(el=>({
+        name:el.querySelector("#ev-name")?.value??el.querySelector("#ev-set option:checked")?.textContent,
+        raw:el.querySelector("#ev-raw")?.value,
+        value:el.querySelector("#ev-value")?.value,
+        rows:[...el.querySelectorAll(".ev-table tr")].map(row=>[...row.cells].map(cell=>cell.textContent)),
+        marks:[...el.querySelectorAll(".ev-mark")].map(mark=>mark.textContent),
+        attached:el.querySelector("[data-do=ev-detach]")?.dataset.pid,
+      }));
+    };
     // Optional source for the audit comparison. Only the original student
     // can import a table in the ZIP. Leave the private editing steps unpaired.
     const prepareAudit=async ()=>{
@@ -433,9 +467,23 @@ try {
         },work);
         await go(student,3,actions[2]);
         const aliases={"ev-new-table":"ev-import","ev-confirm-table":"ev-confirm-import"};
-        for(const step of scenarios[3])await act(student,student,aliases[step]||step,actions);
-        await go(student,28,actions[27]);
-        await act(student,student,"ev-attach",actions);
+        await expect(student.locator(".d-role")).toHaveText("Student");
+        await expect(live.locator(".d-role")).toHaveText("Nastavnik");
+        assert.equal(teacherEffects.length,scenarios[3].length+1);
+        const checked=[];
+        for(const {n,j,step,effect} of teacherEffects){
+          if(n===28)await go(student,28,actions[27]);
+          const before=step==="ev-attach"?await student.locator("#ev-attach").inputValue():null;
+          await act(student,student,aliases[step]||step,actions);
+          const actual=await tableEffect(student,n,step,before);
+          assert.deepEqual(actual,effect,"Student ZIP vs signed teacher: "+n+"-"+j);
+          checked.push({n,j,step,effect});
+        }
+        writeFileSync(resolve(out,"table-cross-role.json"),JSON.stringify({
+          reference:"student ZIP",actual:"signed teacher",checked,
+        },null,2));
+        comparedEffects=checked.length;
+        console.log("Table effects across roles (not screenshot pairs)",checked.length);
         const data=await student.evaluate(()=>{
           const {sets,links}=D30.memory(D30.host.read().key).research;
           return {sets,links};
@@ -463,20 +511,46 @@ try {
       caption:root.querySelector("#cm-caption").value,
       notes:root.querySelector("#cm-notes").value,
     }));
+    // A pixel difference alone cannot identify a missing action. Keep the
+    // ordered controls from both panels, including repeats and disabled states.
+    const controls=frame=>frame.locator(".d-content").evaluate(panel=>
+      [...panel.querySelectorAll("button,input,textarea,select,a[href]")].filter(el=>
+        el.getClientRects().length && getComputedStyle(el).visibility==="visible"
+      ).map(el=>({
+        tag:el.localName,key:el.dataset.do||el.dataset.sys||el.id,
+        label:el.getAttribute("aria-label")||el.labels?.[0]?.querySelector("span")?.innerText||
+          (el.matches("button,a")?el.innerText.trim():el.placeholder),
+        value:el.matches("input,textarea,select")?el.value:undefined,
+        disabled:el.matches(":disabled"),checked:el.checked,
+        pressed:el.getAttribute("aria-pressed"),
+      }))
+    );
+    const slideEffects=[];
+    const slideEffect=async (frame,step)=>{
+      if(step==="cm-save-slide")return frame.locator(".cm-slide").first().evaluate(slide=>({
+        text:slide.innerText,theme:[...slide.classList].find(name=>name.startsWith("cm-theme-")),
+      }));
+      const snapshot=await slideDraft(frame);
+      if(step==="cm-add")delete snapshot.selection; // The initial selection depends on the active role.
+      return snapshot;
+    };
     const prepareSlides=async draft=>{
       assert(draft.source && draft.selection);
       assert.equal(draft.notes,scenarios[58][2]["cm-notes"]);
       const role=zip.locator("[data-sys=role]");
       await role.click();
       await expect(role).toHaveText("Student");
-      for(const item of scenarios[58].slice(0,4)){
+      for(const [index,item] of scenarios[58].slice(0,4).entries()){
         await act(zip,zip,item,actions);
         if(item==="cm-add"){
           await zip.locator("#cm-source").selectOption(draft.source);
         } else if(typeof item==="object"){
           assert.deepEqual(await slideDraft(zip),draft);
         }
+        assert.deepEqual(await slideEffect(zip,item),slideEffects[index],"Slide step "+(index+1));
       }
+      assert.equal(slideEffects.length,4);
+      writeFileSync(resolve(out,"slide-cross-role.json"),JSON.stringify(slideEffects,null,2));
       await role.click();
       await expect(role).toHaveText("Nastavnik");
       await expect(live.locator(".d-role")).toHaveText("Nastavnik");
@@ -526,12 +600,32 @@ try {
             return "different-flow";
           }
         };
+        const attachment=step==="ev-attach"?await live.locator("#ev-attach").inputValue():null;
         const [,skip]=await Promise.all([act(app,live,step,actions),runPrototype()]);
         // The reference returns via the role button, the app via a separate dialog.
         // Compare both after the pointer has left those different controls.
         if(step==="preview-role")await Promise.all([app.mouse.move(0,0),zip.mouse.move(0,0)]);
         if(action.n===58&&typeof step==="object")draft58=await slideDraft(live);
         if(skip){
+          if(action.n===58){
+            await verifyPrivateAction(review,58,step);
+            slideEffects.push(await slideEffect(live,step));
+          }
+          if(action.n===24){
+            await verifyPrivateAction(review,24,step);
+            if(step==="rg-review-add"){
+              hypothesis=await review.locator("#rg-block").inputValue();
+              assert(hypothesis);
+              await expect(review.locator(".rg-picked")).not.toBeEmpty();
+            }else if(step==="rg-review-mark"){
+              await expect(review.locator("[data-hypothesis]")).toHaveAttribute("data-hypothesis",hypothesis);
+              await expect(review.locator("[data-do=rg-review-open][aria-pressed=true]")).toHaveAttribute("data-id",hypothesis);
+            }else if(typeof step==="object"){
+              finding=await review.locator("#rg-block").inputValue();
+              await expect(review.locator(".rg-picked")).not.toBeEmpty();
+              await expect(review.locator("#rg-question")).toHaveValue("");
+            }else if(step==="rg-review-save")await checkSavedHypothesis();
+          }
           record.status=skip;
           record.app=await capture(app,live,action.n+"-"+j+"-app");
           if(skip==="different-flow")blocked=true;
@@ -562,6 +656,13 @@ try {
             [record.endApp,record.endZip]=await pair("-end");
             record.status=record.endApp===record.endZip?"equal":"different";
           }
+          if(record.status==="different"){
+            const [actual,reference]=await Promise.all([controls(live),controls(zip)]);
+            record.controls={actual,reference};
+          }
+        }
+        if(action.n===3||step==="ev-attach"){
+          teacherEffects.push({n:action.n,j,step,effect:await tableEffect(live,action.n,step,attachment)});
         }
         if(action.n===58&&step==="cm-leave"){
           // Check recovery separately, after the two presentation screenshots.
@@ -577,7 +678,24 @@ try {
       }
     }
     assert.equal(results.length,Object.values(scenarios).flat().length);
+    // Reload only after capturing every tool, without reinitializing the fixture.
+    await expect.poll(()=>state().state).toContain(scenarios[24][2]["rg-private"]);
+    await app.reload();
+    await app.getByRole("button",{name:"Studio",exact:true}).click();
+    await live.getByRole("searchbox",{name:"Pretraži sve alate"}).waitFor();
+    await go(live,24,actions[23]);
+    await checkSavedHypothesis();
+    await go(live,13,actions[12]);
+    const blindEntry=review.locator(".as-entry").filter({hasText:scenarios[13][1]["as-blind-note"]});
+    await expect(blindEntry).toHaveCount(1);
+    await expect(blindEntry).toContainText("Nacrt");
+    await expect(review.locator("#as-blind-note")).toHaveValue("");
+    await go(live,58,actions[57]);
+    await live.locator("[data-do=cm-edit]").click();
+    assert.deepEqual(await slideDraft(live),slideEffects[2]);
+    console.log("Verified private hypothesis, blind draft and slide after reload");
     assert.deepEqual(errors,[]);
+    if(process.env.STUDENT_DIST)assert.equal(comparedEffects,scenarios[3].length+1);
     const pairs=results.filter(item=>item.immediate);
     console.log("Total",results.length,"paired",pairs.length,"equal immediately",
       pairs.filter(item=>item.immediate==="equal").length,"after notices",

@@ -34,7 +34,7 @@ register('home',{
  <div class="d-between d-findbar"><div class="d-row x60-switch" role="group" aria-label="Izbor alata"><button type="button" data-era="2">Novo <small>31–60</small></button><button type="button" data-era="1">Prvih 30</button><button type="button" data-era="0">Sve</button></div><label class="d-search">${icon('Search',18)}<input type="search" autocomplete="off" aria-label="Pretraži sve alate" placeholder="Naziv ili broj od 1 do 60"></label></div>
  <div class="d-directory">${groups.map(([group,i,sub])=>`<section><h3>${icon(i,19)} ${group}</h3>${sub.map(([id,title,ic,desc,n])=>`<button data-dgo="${id}" title="${h(desc)}">${icon(ic,17)}<span>${h(title)}</span>${icon('ChevronRight',14)}</button>`).join('')}</section>`).join('')}</div>
  <p role="status" class="d-empty" hidden>Nema rezultata. Pokušaj dio naziva ili broj alata od 1 do 60.</p>
- <div class="d-note d-local d-between"><span>${icon('HardDrive',16)} ${D30.host?.nativeTools?'Otvorena je kopija za čitanje.':'Ogledni rad ostaje u ovom pregledniku.'}</span><button data-sys="close">${icon(c.teacher?'BookOpen':'PenLine',16)} ${c.teacher?'Pregledaj rad':'Natrag na rad'}</button></div>`
+ <div class="d-note d-local d-between"><span>${icon('HardDrive',16)} ${c.imported?'Otvorena je kopija za čitanje.':c.privateReview?'Pregled rada · bilješke su privatne.':'Ogledni rad ostaje u ovom pregledniku.'}</span><button data-sys="close">${icon(c.teacher?'BookOpen':'PenLine',16)} ${c.teacher?'Pregledaj rad':'Natrag na rad'}</button></div>`
  },
  mount(c){
   const q=c.root.querySelector('input'),list=c.root.querySelector('.d-directory'),modes=[...c.root.querySelectorAll('[data-era]')];

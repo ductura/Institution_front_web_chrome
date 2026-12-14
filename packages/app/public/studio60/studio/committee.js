@@ -174,7 +174,9 @@ function mountPicker(c,draft){
     const b=get(c,draft.pid);if(!b)return;
     const r=cmd==='whole'?[0,b.text.length]:cmd==='frag'?sentences(b.text)[Number(id)]:lastRange;
     if(!r)return fail(c,'Označi dio teksta ili odaberi rečenicu.','copy');
-    draft.mark=copy(b,...r);paint()
+    const focusIndex=[...paperBox.querySelectorAll('button')].findIndex(btn=>btn.matches(':focus-visible'));
+    draft.mark=copy(b,...r);paint();
+    if(focusIndex>=0)paperBox.querySelectorAll('button')[focusIndex]?.focus({preventScroll:true})
   }
   doc.addEventListener('selectionchange',sample);paperBox.onpointerup=sample;paperBox.onkeyup=sample;
   ui(c).pickSpan=chooseSpan;
@@ -568,13 +570,19 @@ function slideAction(c,cmd,elClicked){
     return c.go('live',{block:item.span.pid,span:item.span,slide:item.id})
   }
   if(!composerVisible(c)||u.present)return;
+  const keyboard=elClicked.matches?.(':focus-visible');
   switch(op){
     case 'add':case 'edit':
       beginSlide(c,op==='edit'?item:null);
       c.refresh();
-      if(mentorDeck(c)&&!list.length)el(c,'search')?.focus();
+      if(keyboard||(mentorDeck(c)&&!list.length))el(c,'search')?.focus();
       return;
-    case 'cancel':u.editSlide=null;return c.refresh();
+    case 'cancel':{
+      const target=u.editSlide?.id?'cm-edit':'cm-add';
+      u.editSlide=null;c.refresh();
+      if(keyboard)c.root.querySelector('[data-do="'+target+'"]')?.focus();
+      return
+    }
     case 'save-slide':{
       const d=u.editSlide,source=d&&get(c,d.pid);
       if(!d||!matches(d.mark,source))return fail(c,'Označi tekst za prikaz.','copy');
@@ -588,7 +596,9 @@ function slideAction(c,cmd,elClicked){
       if(pos>=0)list[pos]=slide;else list.push(slide);
       if(notes)s.notes[slide.id]=notes;else delete s.notes[slide.id];
       u.editSlide=null;u.slide=slide.id;s.example=false;
-      return c.refresh('Slajd je spremljen.')
+      c.refresh('Slajd je spremljen.');
+      if(keyboard)c.root.querySelector('[data-do="cm-present"]')?.focus();
+      return
     }
     case 'up':case 'down':{
       const to=index+(op==='up'?-1:1);

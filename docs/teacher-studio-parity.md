@@ -107,18 +107,60 @@ U Chromiumu na izmišljenoj predaji V3 izmjereno je 318 koraka. Zasebna snimka a
 | Rezultat nakon radnje | 1440 × 900 | 400 × 900 |
 | --- | ---: | ---: |
 | Usporedivi parovi | 141 | 141 |
-| Jednaki odmah | 94 | 104 |
-| Jednaki nakon nestanka poruka | 102 | 112 |
-| Razlika ostaje | 39 | 29 |
+| Jednaki odmah | 96 | 106 |
+| Jednaki nakon nestanka poruka | 104 | 114 |
+| Razlika ostaje | 37 | 27 |
 | Bez para | 18 | 18 |
 
-Polje `preparation` označava različitu pripremu na dvije strane. U alatu 28 provjera se u ZIP-u pokreće bez privatnog priloga (`audit-without-attachment`). U alatu 58 student u ZIP-u priprema isti slajd iz istog odlomka, a potom se za izlaganje i izlazak vraća uloga nastavnika (`student-created-slide`). Od šest dodatnih parova podudaraju se četiri prikaza pri ulasku u izlaganje i izlasku iz njega. Na istih 276 parova iz prethodne usporedbe broj jednakih prikaza nakon nestanka poruka porastao je s 208 na 210. U alatu 28 aplikacija i dalje pokazuje neslaganje vrijednosti 38 i 39 u privatno povezanim podacima. U ZIP-u bez priloga nema tog upozorenja.
+Polje `preparation` označava različitu pripremu na dvije strane. U alatu 28 provjera se u ZIP-u pokreće bez privatnog priloga (`audit-without-attachment`). U alatu 58 student u ZIP-u priprema isti slajd iz istog odlomka, a potom se za izlaganje i izlazak vraća uloga nastavnika (`student-created-slide`). Od šest dodatnih parova podudaraju se četiri prikaza pri ulasku u izlaganje i izlasku iz njega. U alatu 28 aplikacija i dalje pokazuje neslaganje vrijednosti 38 i 39 u privatno povezanim podacima. U ZIP-u bez priloga nema tog upozorenja.
 
 Dodatni testovi provjeravaju povratak na izvorni odabir nakon pregleda prenesene kopije (7), upozorenje o potpisu u slijepom pregledu (13), prijenos samo prijepisa u komentar (16), zasebne nacrte odgovora (37, 41), povratak iz izvora izračuna i filtriranje grafikona (47, 48) te odvojena pitanja za slajd i obranu (55–58).
 
 Koraci bez usporedivog para snimki navode se posebno. `app` označava provjeru posebne radnje prijavljenog korisnika. `different-flow` znači da ista naredba u ZIP-u nije bila dostupna ili nije izvršena u zadanom roku. `previous` označava sljedeće korake iste funkcije nakon tog prekida. Aplikacija nastavlja svoj slijed i pri izostanku para. Pokretanjem bez `COMPARE_SIGNED` provjeravaju se spremanje, dijalozi i povratak fokusa. Za korake bez para provjeravaju se i konkretni ishodi u aplikaciji, uključujući promjenu vrijednosti s 38 na 39, bilješku uz hipotezu, povezani odlomak i skrivanje privatnih bilješki pri izlaganju.
 
 Za usporedbu oglednih kartica pokreni iste naredbe uz `COMPARE_SIGNED=previews` i zaseban izlazni direktorij. Uloga studenta u novoj kartici uspoređuje se s izvornim primjerom u istoj ulozi. Provjeravaju se slijepi pregled, procjena, vršnjački pregled, tumačenje odlomka, smjerovi dorade, izlaganje i šest radnji od sastavljanja slajda do završetka prezentacije. Na svakoj širini podudara se 11 od 12 parova. U slijepom pregledu dvije kartice neovisno stvaraju oznaku rada. Ovi se parovi ne uračunavaju u prikaze prijavljene uloge. Za povratak iz pregleda recenzenta u slijedu `steps` obje strane sada otvaraju pregled i vraćaju se u nastavnički prikaz.
+
+### Pregled 64 različite snimke
+
+Prvi broj označava alat, drugi radnju iz [scenarija](../scripts/teacher-signed-actions.mjs). Svaki navedeni korak broji se jednom po označenoj širini. Uspoređuje se cijeli prozor, bez maskiranja obavijesti i bez dopuštenog odstupanja. Polje `controls` u `steps.json` za različite parove čuva redoslijed, natpise, vrijednosti i stanja kontrola u sadržaju alata. To pomaže razlikovati promjenu teksta od promjene dostupne radnje. Sam popis kontrola ne potvrđuje cijeli postupak.
+
+| Koraci | Širina u px | Broj | Što se razlikuje |
+| --- | --- | ---: | --- |
+| 7-4 | 1440 | 1 | Nakon zatvaranja kopije podnožje opisuje privatni pregled izvornog rada. Ispravljen je pogrešan prikaz da je kopija još otvorena. |
+| 13-1 | 1440 | 1 | Oznaka rada i obavijest o privatnom nacrtu u slijepom pregledu. |
+| 13-2, 13-4 | obje | 4 | Upozorenje da se pri dijeljenju komentara otkriva ime nastavnika. |
+| 14-2, 21-2, 22-1 | obje | 6 | Na zaključanoj predaji pomoć i priprema obrane ostaju privatne. Studentski odgovor nije zatražen. |
+| 16-1 | 1440 | 1 | Objašnjenje gdje ostaju snimka i prijepis. |
+| 16-2 | obje | 2 | Privatni prijepis uz mogućnost pripreme komentara bez slanja snimke. |
+| 23-1, 23-2 | obje | 4 | Privatnost procjene, zaključani kriterij i upute za novi krug. |
+| 25-1 | obje | 2 | Nastavnik na privatnoj kopiji priprema oba prijedloga. |
+| 28-2 | obje | 2 | Povezani prilog u aplikaciji otkriva neslaganje 38 → 39. Kad se i u ZIP-u poveže ista tablica, upozorenje i snimka se podudaraju. |
+| 34-1, 34-2 | obje | 4 | Uvoz CSV-a opisuje privatnu kopiju i dostupnost podataka. |
+| 34-3 | 1440 | 1 | Naslov privatne analitičke kopije. |
+| 34-4, 34-5, 47-1, 48-1, 48-2 | obje | 10 | Privatna i lokalna analitička kopija imaju različit naziv. U 48-2 aplikacija dodatno omogućuje uređivanje ćelije C2 i drukčije označava uklanjanje privatne tablice. |
+| 37-2 | 1440 | 1 | Tko vidi procjenu metode. |
+| 37-3, 38-1, 38-2 | obje | 6 | Privatna procjena i zasebne radnje spremanja i dijeljenja tumačenja. |
+| 41-1 | 400 | 1 | U početnom mjerenju razlikovala su se dva piksela na rubu fokusa. |
+| 41-1 | 1440 | 1 | Uputa za privatnu pripremu prijedloga. |
+| 41-2 | obje | 2 | Dodatna mogućnost pripreme komentara. |
+| 55-1, 55-2, 56-1, 56-2, 57-1, 57-2 | 1440 | 6 | Druga kartica prikazuje ogledni rad. Predana verzija ostaje odvojena od primjera za dvije uloge. |
+| 55-2 | 400 | 1 | Pitanje uz zaključanu predaju može se pripremiti kao komentar. |
+| 60-1, 60-2, 60-3, 60-4 | obje | 8 | Putovnica razlikuje privatni zapis, pripremu komentara i izvoz. Razlikuju se brojač i veličine dodirnih područja. |
+
+### Provjere 36 koraka bez nastavničkog para
+
+Svaki red uključuje obje širine. Istovjetan ishod u drugoj ulozi ne dokazuje da nastavnik ima isti zaslon.
+
+| Koraci | Broj | Što se provjerava |
+| --- | ---: | --- |
+| 3-1 do 3-6, 28-1 | 14 | Otvaranje uvoza, naziv i sadržaj CSV-a, retci, veza s vrijednošću 38, unos i primjena broja 39 te vezanje uz odlomak. Student u ZIP-u i nastavnik na privatnoj kopiji prolaze zasebne postupke. |
+| 11-3 | 2 | Otvaranje i zatvaranje upute o privatnosti, povratak fokusa te očuvanje naziva i opisa kriterija. |
+| 13-3 | 2 | Upozorenje o potpisu povezano je s poljem. Nacrt ostaje nakon ponovnog učitavanja. |
+| 24-1 do 24-4 | 8 | Odabir hipoteze i drugog odlomka s nalazom, privatna bilješka i spremanje. Nakon učitavanja vraćaju se obje veze i bilješka, a pitanje za studenta ostaje prazno. |
+| 30-1 | 2 | Otvaranje portfelja i filtra vještina, izostanak privatnih bilježaka i povratak fokusa u Studio. |
+| 58-1 do 58-4 | 8 | Isti odlomak, tema i početna polja, označena rečenica, naslov i bilješke te tekst i tema spremljenog slajda. Početni odabir teksta ovisi o ulozi. Izlaganje skriva bilješke, a uređivanje ih vraća i nakon učitavanja. |
+
+Za dodatnu provjeru tablica postavi `STUDENT_DIST=../Ductura_Studio_60/Student/dist` uz svaku naredbu za `steps` i odaberi zaseban izlazni direktorij. Datoteka `table-cross-role.json` bilježi sedam provjera. Taj niz mijenja i kasniji sadržaj radnog stola pa se rezultati ne pribrajaju osnovnoj usporedbi. Datoteka `slide-cross-role.json` bilježi četiri provjere izrade slajda. Za ostalih 14 koraka provjerava se ponašanje same aplikacije. Sve se provjere izvode s lokalnim testnim odgovorima API-ja.
 
 ### Preostale razlike pri istoj predaji
 

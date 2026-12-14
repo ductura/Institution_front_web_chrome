@@ -175,7 +175,11 @@ test("reading a transferred copy does not replace the original paragraph or its 
     await expect(frame.locator(".d-content")).toContainText("Tekst iz druge datoteke.");
     await expect(frame.locator(".d-content")).not.toContainText(draft);
   }
+  await frame.locator(".d-logo").click();
+  await expect(frame.locator(".d-local")).toContainText("Otvorena je kopija za čitanje.");
   await frame.locator("[data-sys=release]").click();
+  await expect(frame.locator(".d-local")).toContainText("Pregled rada · bilješke su privatne.");
+  await expect(frame.locator("[data-sys=release]")).toHaveCount(0);
   await go(16);
   await expect(frame.locator("#dcTranscript")).toHaveValue(draft);
   await expect(frame.locator(".dc-text")).toHaveText("Drugi odlomak.");
