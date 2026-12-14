@@ -3,8 +3,43 @@
 (() => {
   'use strict';
   if (window.parent === window.self) return;
-  const origin = new URL(document.baseURI).origin;
+  const { origin, searchParams } = new URL(document.baseURI);
   if (origin === 'null') return;
+
+  // The rehearsal is a fresh, opaque iframe. It never opens the review
+  // channel, receives private notes or installs server callbacks.
+  if (searchParams.has('rehearsal')) {
+    const copy = new MessageChannel();
+    const port = copy.port1;
+    port.onmessage = ({ data: { work, anchor, tool, theme, paper } }) => {
+      port.onmessage = null;
+      let teacher = true;
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.paper = paper;
+      document.title = 'Vježba na kopiji predaje';
+      D30.host = Object.freeze({
+        rehearsal: true, teacher: () => teacher, toggleRole: () => { teacher = !teacher; },
+        scope: () => work.key, prepare: () => ({ ...anchor }),
+        read: () => ({ ...work, teacher, frozen: true, canEdit: false, demo: false }),
+        editor: () => document.getElementById('paper'), contextBlock: () => null,
+        jump: () => {}, goToWord: () => false, replace: () => false, reorder: () => false,
+        canWrite: () => false, typing: () => false, resume: () => false,
+      });
+      D30.boot();
+      D30.installWriting?.();
+      D30.onExit = () => parent.postMessage({ type: 'rehearsal-close' }, origin);
+      D30.open(tool);
+    };
+    parent.postMessage({ type: 'rehearsal-ready' }, origin, [copy.port2]);
+    return;
+  }
+
+  function rehearse(tool, selected) {
+    if (!visible || !model.blocks.length) return;
+    const { theme, paper } = document.documentElement.dataset;
+    const start = selected && selected !== anchor.id ? { id: selected, offset: 0, quote: '' } : anchor;
+    post('studio-rehearse', { work: model, anchor: start, tool, theme, paper });
+  }
 
   const channel = new MessageChannel();
   const post = (type, extra = {}) => channel.port1.postMessage({ type, ...extra });
@@ -36,6 +71,11 @@
     'Prva procjena je spremljena. Rezultati su sada vidljivi.', 'Privatna bilješka je spremljena.',
     'Nacrt je spremljen u nastavničkom prikazu.', 'Odnos je spremljen.', 'Izvadak je spremljen za provjeru.',
     'Zapis je dodan u dnevnik.', 'Kartica je na vrhu stola.', 'Raspored je spremljen.',
+    'Prijedlog redoslijeda spremljen je privatno.', 'Zbirka je spremljena u privatne bilješke.',
+    'Pitanje je dostupno za vježbu.', 'Prijedlog za drugog mentora spremljen je privatno.',
+    'Odgovor je spremljen i skriven drugoj strani.', 'Uputa je spremljena u privatnom primjeru.',
+    'Prijedlozi su spremljeni privatno. Prije slanja potvrdi komentar.', 'Prijedlog dogovora je spremljen privatno.',
+    'Slajd je spremljen.', 'Komentar je dodan uz odlomak.', 'Komentar je uklonjen.',
     'Mjesto i podsjetnik su spremljeni.', 'Zapis je dodan u privatnu putovnicu.',
   ]);
   function status() {
@@ -160,7 +200,8 @@
     peerReview: () => post('studio-peer'),
     portfolioSummary: () => summary,
     requestPortfolioSummary,
-    portfolio: () => { source = document.activeElement; post('studio-portfolio'); },
+    // Pointer activation need not focus the button. Return to the actual opener.
+    portfolio: trigger => { source = trigger; post('studio-portfolio'); },
     mentors: id => post('studio-mentors', { nodeId: targets.get(id) }),
     audio: (id, quote, note, audio) => {
       if(id===undefined)return post('studio-audio');
@@ -175,7 +216,7 @@
     defence: () => defence,
     previewDefence: (number, count, op, question, review) =>
       post('studio-defence-preview', { number, count, op, question, review }),
-    status, comment, retry: () => post('studio-retry'),
+    rehearse, status, comment, retry: () => post('studio-retry'),
     save: (state, message, current) => {
       // Preserve the local copy, including temporary media, across retries and conflicts.
       hydrated = true;
@@ -187,7 +228,7 @@
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
     nativeTools: () => exit('studio-tools'),
-    example: tool => { source = document.activeElement; post('studio-example', { tool }); },
+    example: (tool, trigger) => { source = trigger; post('studio-example', { tool }); },
     toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
   });
 
@@ -220,6 +261,12 @@
       D30.toast(input.invalid ? 'Provjeri poruku. Dopušteno je najviše 2000 znakova.' : 'Provjeri posljednji odgovor i pokušaj ponovno.');
       return;
     }
+    if (input?.type === 'studio-first-text') {
+      if (!visible || model.version || model.blocks.length || input.version !== undefined || !Array.isArray(input.blocks)) return;
+      model = snapshot(input);
+      if (model.blocks.length) D30.firstText();
+      return;
+    }
     if (input?.type === 'studio-status') {
       saved = input.status;
       status();
@@ -241,6 +288,10 @@
       return;
     }
     if (input?.type === 'studio-resume') {
+      if (input.from === 'rehearsal') {
+        document.querySelector('[data-sys=teacher]')?.focus();
+        return;
+      }
       if (input.from === 'portfolio') requestPortfolioSummary();
       if (['portfolio','preview','example'].includes(input.from)) {
         const previous = source;
@@ -287,6 +338,14 @@
     const block = paragraph && alias(paragraph);
     const focus = block && targets.has(block) && D30.entries.some(entry => entry.id === 'writing');
     D30.open(focus ? 'writing' : 'home', focus ? { block } : {});
+    if (input.wheel) {
+      const { id, word, start, x, y } = input.wheel;
+      const item = model.blocks.find(b => targets.get(b.id) === id);
+      if (!item || !text(word).trim() || !Number.isSafeInteger(start) || start < 0 ||
+          !item.text.startsWith(word, start) || !Number.isFinite(x) || !Number.isFinite(y) ||
+          !D30.reviewWheel(item.id, word, x, y, () => post('studio-wheel-end'))) D30.close();
+      return;
+    }
     if (paragraph && !focus) D30.toast('Ovaj odlomak više nije dostupan.');
   };
   window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);

@@ -271,6 +271,35 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       await expect(teacherPage.getByText(n09Messages.empty, { exact: true }), 'Predani rad ima promjene za prikaz').toHaveCount(0);
     });
 
+    await test.step('Studio na predaji prikazuje odlomak iz V1 i privatne radnje nastavnika', async () => {
+      await teacherPage.goto(workPath);
+      await teacherPage.getByRole('button', { name: 'Studio', exact: true }).click();
+      const studio = teacherPage.frameLocator('iframe[title="Ductura Studio"]');
+      const search = studio.getByRole('searchbox', { name: 'Pretraži sve alate' });
+      await search.fill('60');
+      await search.press('Enter');
+      await studio.getByRole('button', { name: 'Zabilježi etapu', exact: true }).click();
+      // The label is truncated at 56 characters. Include the start of this run's unique ID.
+      const linked = studio.locator('#wt-linked');
+      await expect(linked).toContainText(quote.slice(0, 50));
+      await expect(linked).not.toContainText(UNCONFIRMED_V2);
+      await expect(studio.locator('.wt-stage')).toContainText('Privatni zapis');
+      const draftMenu = studio.locator('.wt-stage .wt-actions > summary');
+      const prepare = studio.locator('.wt-stage [data-do=prepare-entry]');
+      await expect(prepare).toBeHidden();
+      await draftMenu.click();
+      await expect(prepare).toBeVisible();
+      await draftMenu.press('Escape');
+      await expect(prepare).toBeHidden();
+      await expect(draftMenu).toBeFocused();
+      await studio.locator('.wt-stage [data-do=cancel]').click();
+      await studio.locator('button.d-logo').click();
+      await search.fill('13');
+      await search.press('Enter');
+      await studio.locator('#as-blind-note').focus();
+      await expect(studio.locator('#as-comment-info')).toBeVisible();
+    });
+
     await test.step('Drugi nastavnik iz iste ustanove ne vidi predaju ni kroz popis ni izravnim otvaranjem', async () => {
       const otherPage = await other.newPage();
       await signInTeacher(otherPage, false);

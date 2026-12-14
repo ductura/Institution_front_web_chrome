@@ -100,13 +100,15 @@
     if(!realReview(c))return '';
     const threads=forCriterion(c,k),u=ui(c);
     const reason=blocked(c);
-    if(reason&&!threads.length&&!k.answers.mentor)return '';
+    // A locked submission with no conversation explains the next step alongside the rating.
+    if(reason&&!threads.length&&(!k.answers.mentor||discussion(c)?.submitted))return '';
     const invite=reason||(!threads.some(t=>!t.closed)?`<section class="d-card d-stack">
       <h3>Samoprocjena studenta</h3>${paragraphSelect(c,'rubric-block','Odlomak za komentar',u.rubricBlock||k.links[0]?.id||c.selected)}
       ${small('Poziv sadrži kriterij, broj kruga i inačicu rada. Za povezivanje odgovora zadrži prva četiri retka. Tvoja procjena i bilješke ostaju privatne.')}
       ${button('as-discussion-invite','Pozovi na samoprocjenu','Send','soft')}</section>`:'');
     return invite+threads.map(t=>conversation(c,t,k)).join('');
   }
+  const inviteHint=c=>blocked(c)||small('Odaberi kriterij i odlomak za poziv na samoprocjenu. Usporedba se prikazuje nakon tvoje potvrde i odgovora studenta.');
   function assessmentInfo(c){
     if(!realReview(c))return;
     // Keep an unfinished criterion or response intact while the teacher reads the guidance.
@@ -114,7 +116,7 @@
     c.root.insertAdjacentHTML('afterbegin',`<section id="as-info" tabindex="-1" aria-labelledby="as-info-title" class="d-card d-stack">
       <div class="d-between"><h2 id="as-info-title">Privatnost i samoprocjena</h2>${button('as-close-info','Zatvori','X','quiet')}</div>
       ${small('Tvoja procjena i obrazloženje ostaju privatni. Nakon samoprocjene studenta možeš zasebno podijeliti svoju razinu u komentaru.')}
-      ${blocked(c)||small('Odaberi kriterij i odlomak za poziv na samoprocjenu. Usporedba se prikazuje nakon tvoje potvrde i odgovora studenta.')}</section>`);
+      ${inviteHint(c)}</section>`);
     c.root.querySelector('#as-info').focus();
   }
   function exampleComposer(c,s,x){
@@ -167,6 +169,13 @@
       return window.D30.host.reply(topic,body);
     }
   }
+  // The host can deliver a first paragraph while these tools are still open.
+  // Leave active controls, forms and the privacy panel untouched.
+  const passive=c=>realReview(c)&&!c.root.matches(':focus-within')&&!c.root.querySelector('#as-info');
+  function bindRubricBlock(c){
+    const picker=c.root.querySelector('#as-rubric-block');
+    if(picker)picker.onchange=()=>{ui(c).rubricBlock=picker.value};
+  }
   function listen(c,kind){
     if(!realReview(c))return;
     const u=ui(c);
@@ -174,8 +183,8 @@
     c.root.querySelectorAll('[data-as-topic]').forEach(input=>input.oninput=()=>{
       (u.replies??={})[input.dataset.asTopic]=input.value;
     });
-    const picker=c.root.querySelector('#as-rubric-block'),message=c.root.querySelector('#as-example-message');
-    if(picker)picker.onchange=()=>{u.rubricBlock=picker.value};
+    bindRubricBlock(c);
+    const message=c.root.querySelector('#as-example-message');
     if(message){
       const select=c.root.querySelector('#as-example-block');
       select.onchange=()=>{u.example.block=select.value};
@@ -185,19 +194,34 @@
     const oldCounts=new Map(topics(c,kind).map(t=>[t.number,t.count]));
     const before=snapshot(),update=()=>{
       if(before===snapshot())return;
+      // Preserve the live textarea even when an edit has not fired input yet.
+      const current=c.root.querySelector('textarea:focus,select:focus,input[name="as-rating"]:focus');
+      if(current?.dataset.asTopic)(u.replies??={})[current.dataset.asTopic]=current.value;
+      if(current?.id==='as-example-message'&&u.example)u.example.body=current.value;
+      if(current?.id==='as-explain')draft(c).note=current.value;
       for(const t of topics(c,kind)){
-        if(kind==='standards'&&u.example&&t.body===exampleHeader(c)+u.example.body.trim())u.example=null;
+        if(kind==='standards'&&!oldCounts.has(t.number)&&u.example&&t.body===exampleHeader(c)+u.example.body.trim())u.example=null;
         if(t.count===oldCounts.get(t.number))continue;
         const last=t.replies.at(-1);
         if(last?.role==='teacher'&&last.body===u.replies?.[t.number]?.trim())delete u.replies[t.number];
       }
+      const info=c.root.querySelector('#as-info');
       c.refresh();
+      if(info)assessmentInfo(c);
+      if(!current)return;
+      const next=current.id?c.root.querySelector('#'+current.id):
+        [...c.root.querySelectorAll('input[name="as-rating"]')].find(x=>x.value===current.value);
+      if(!next||next.value!==current.value)return;
+      next.focus({preventScroll:true});
+      if(!next.matches('textarea'))return;
+      next.setSelectionRange(current.selectionStart,current.selectionEnd,current.selectionDirection);
+      next.scrollTop=current.scrollTop;
     };
     window.addEventListener('studio-discussion',update);
     return ()=>window.removeEventListener('studio-discussion',update);
   }
   function pickCriterion(c,key){
-    const u=ui(c);u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
+    const u=ui(c);u.criterionDraft=null;u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
   }
   function status(k,role,c){
     if(realReview(c)){
@@ -216,23 +240,46 @@
         ${r.note?escLines(r.note):small('Bez dodatne bilješke.')}<div class="d-note">${h(r.at)} · ${h(r.version)}</div></section>`
     }).join('')+'</div>'
   }
-  function evaluation(c,k){
-    const answers=comparison(c,k,k.history.length+1),a=answers[who(c)],both=answers.student&&answers.mentor;
+  const nextRound=()=>button('as-round','Otvori novi krug','RefreshCcw','soft');
+  function evaluation(c,k,answers){
+    const a=answers[who(c)],both=answers.student&&answers.mentor;
     const past=k.history.length?`<details><summary>${c.privateReview?'Prethodne procjene':'Prethodne usporedbe'} · ${k.history.length}</summary>${k.history.map((v,i)=>`<h3>${i+1}. krug · ${h(v.title)}</h3>${small(v.desc)}${compare(k,comparison(c,v,i+1))}`).join('')}</details>`:'';
     const intro=`<div class="d-between"><span class="d-kicker">${k.history.length+1}. krug</span>${icon(both?'Columns2':'ClipboardPenLine',20)}</div>`;
     if(both)return `<aside class="d-card d-stack">${intro}<h2>Usporedba procjena</h2>${compare(k,answers)}
       ${small(realReview(c)?'Usporedba prikazuje posljednju samoprocjenu iz komentara i tvoju privatnu procjenu.':'Procjene su unijeli student i mentor. Svaka se odnosi na svoj trenutak pregleda.')}
-      ${c.teacher?button('as-round','Otvori novi krug','RefreshCcw','soft'):''}${past}</aside>`;
+      ${c.teacher?nextRound():''}${past}</aside>`;
+    const submitted=discussion(c)?.submitted&&!forCriterion(c,k).length;
+    const privacy=submitted?'Privatna procjena. Za odgovor studenta vrati rad na doradu.':
+      'Privatno u Studiju. Službena procjena je u Alatima aplikacije.';
     if(a)return `<aside class="d-card d-stack">${intro}<h2>${h(levels[a.level])}</h2>${escLines(a.note)}
-      ${small(c.privateReview?'Privatna procjena u Studiju. Za službenu procjenu otvori Alate aplikacije.':'Tvoja je procjena predana. Druga će biti vidljiva kad obje strane potvrde ovaj kriterij.')}
-      ${c.privateReview?button('as-round','Otvori novi krug','RefreshCcw','soft'):button('as-toggle',c.teacher?'Isprobaj kao student':'Isprobaj kao mentor','UserRound','soft')}${past}</aside>`;
+      ${small(c.privateReview?privacy:'Tvoja je procjena predana. Druga će biti vidljiva kad obje strane potvrde ovaj kriterij.')}
+      ${c.privateReview&&!realReview(c)?nextRound():button('as-toggle',c.teacher?'Isprobaj kao student':'Isprobaj kao mentor','UserRound','soft')}${past}</aside>`;
+    const info=c.privateReview&&!realReview(c)?'Ova procjena ostaje privatna.':'Usporedba se prikazuje tek nakon obje potvrde za ovaj kriterij.';
     const d=draft(c);
     return `<aside class="d-card d-stack">${intro}<h2>${c.teacher?'Tvoja procjena':'Samoprocjena'}</h2>
       <div class="as-choices">${Object.entries(levels).map(([v,label])=>`<label class="as-choice"><input type="radio" name="as-rating" value="${v}" ${d.level===v?'checked':''}><span>${label}</span></label>`).join('')}</div>
       ${field('as-explain','Obrazloženje',d.note||'','Na čemu temeljiš ovu procjenu?','area','maxlength="2000"')}
       ${button('as-submit',c.teacher?'Potvrdi procjenu':'Predaj samoprocjenu','Check','primary','aria-describedby="as-rating-info"')}
-      <div class="d-note" id="as-rating-info">${icon('LockKeyhole',15)} ${c.privateReview&&!realReview(c)?'Ova procjena ostaje privatna.':'Usporedba se prikazuje tek nakon obje potvrde za ovaj kriterij.'}
-        ${realReview(c)?'<span class="as-rating-privacy">Ova procjena ostaje privatna.</span>':''}</div>${past}</aside>`;
+      <div class="d-note" id="as-rating-info"><span class="as-rating-intro">${icon('LockKeyhole',15)} ${info}</span>${realReview(c)?
+        `<span class="as-rating-privacy">${icon('LockKeyhole',15)} Privatna procjena. Usporedba nakon obje potvrde.</span>`:''}</div>${past}</aside>`;
+  }
+  const linkButton=()=>button('as-link','Poveži odlomak','Plus','soft');
+  function firstRubricText(c,next){
+    if(!realReview(c)||ui(c).form||ui(c).link||next&&next.key!==c.key)return false;
+    if(passive(c))return true;
+    // A teacher can already be typing a rating when the first paragraph arrives.
+    // Add just the missing controls without replacing the live input or its selection.
+    const row=c.root.querySelector('[data-as-links]'),k=active(c);
+    if(!row||c.blocks.length||!next||!para(next).length||lockedCriterion(c,k))return false;
+    c.blocks=next.blocks;
+    row.insertAdjacentHTML('beforeend',linkButton());
+    if(canSend(c)){
+      const hint=c.root.querySelector('#as-info > p:last-child');
+      if(hint)hint.outerHTML=inviteHint(c);
+      row.closest('section').parentElement.insertAdjacentHTML('beforeend',rubricDiscussion(c,k));
+      bindRubricBlock(c);
+    }
+    return false;
   }
   function rubric(c){
     const a=state(c),u=ui(c),role=who(c);
@@ -243,18 +290,23 @@
     }
     const k=active(c),locked=lockedCriterion(c,k);
     const total=a.criteria.length,done=a.criteria.filter(x=>x.answers[role]).length;
-    const spec=u.form==='edit'?k:null;
+    const editing=u.form==='edit',spec=u.criterionDraft||(editing?k:null);
     const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} ${realReview(c)&&done?'procijenjeno':'predano'}</span></div>
       <div class="as-steps" aria-hidden="true">${a.criteria.map(x=>`<i class="${x.answers[role]?'complete':''}"></i>`).join('')}</div>
       <div class="as-rail-list">${a.criteria.map((x,i)=>`<button type="button" class="as-nav" data-do="as-pick" ${idAttr(x.id)} aria-pressed="${x.id===k.id&&!u.form}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x.title)}<small>${h(status(x,role,c))} · Odlomci ${x.links.length}</small></span>${icon(x.answers[role]?'CircleCheck':'ChevronRight',16)}</button>`).join('')}</div>
       <div class="as-mobile-select">${select('as-choose','Prikaži kriterij',Object.fromEntries(a.criteria.map((x,i)=>[x.id,(i+1)+'. '+x.title+' · '+status(x,role,c)])),k.id)}</div>
       <div class="d-row">${c.teacher?button('as-new','Novi kriterij','Plus','soft'):''}${button('as-go-standards','Standardi','BookMarked','quiet')}</div></aside>`;
-    if(c.teacher&&u.form&&(u.form==='new'||!locked))return `<div class="as-rubric">${left}<section class="d-card d-stack as-wide"><h2>${spec?'Uredi kriterij':'Novi kriterij'}</h2>
+    if(c.teacher&&u.form&&(u.form==='new'||!locked))return `<div class="as-rubric">${left}<section class="d-card d-stack as-wide"><h2>${editing?'Uredi kriterij':'Novi kriterij'}</h2>
       ${field('as-title','Naziv kriterija',spec?.title||'','Npr. Valjanost mjerenja','text','maxlength="90"')}
       ${field('as-desc','Što treba provjeriti?',spec?.desc||'','Kako student pokazuje da je kriterij ispunjen?','area','maxlength="750"')}
       <div class="d-row">${button('as-save-criterion','Spremi kriterij','Check','primary')}${button('as-cancel','Odustani','','quiet')}</div></section></div>`;
     const list=para(c),focus=list.find(x=>x.id===c.args?.block)||list.find(x=>x.id===c.selected)||list[0];
     const canLink=c.teacher&&!locked;
+    const answers=comparison(c,k,k.history.length+1);
+    // The extra action moves to the teacher menu at mount, with an inline fallback.
+    const lockNotice=realReview(c)&&answers.mentor&&!answers.student
+      ?`<p class="d-note as-lock">Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.<button type="button" data-do="as-round" data-close-menu title="U novom krugu možeš ponovno uređivati kriterij i poveznice.">${icon('RefreshCcw',17)} Otvori novi krug</button></p>`
+      :small(realReview(c)?'Nakon slanja poziva ili potvrde procjene kriterij i poveznice ostaju zaključani do sljedećeg kruga.':'Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.');
     const attach=canLink&&u.link&&list.length?`<div class="d-card d-stack">${paragraphSelect(c,'paragraph','Odaberi odlomak',focus?.id)}
       <div id="as-clip" class="d-quote">${h(focus?.text||'')}</div><div class="d-row">${button('as-add-link','Poveži','Link2','primary')}${button('as-cancel','Odustani','','quiet')}</div></div>`:'';
     const passages=k.links.map((x,i)=>{
@@ -268,9 +320,9 @@
     return `<div class="as-rubric">${left}<div class="d-stack">
       <section class="d-card d-stack"><div class="d-between"><span class="d-kicker">Kriterij ${a.criteria.indexOf(k)+1}</span>${canLink?button('as-edit','Uredi','PenLine','quiet'):''}</div>
       <h2>${h(k.title)}</h2>${escLines(k.desc)}
-      <div class="d-between"><span class="d-note">Povezani odlomci · ${k.links.length}</span>${canLink&&list.length&&!u.link?button('as-link','Poveži odlomak','Plus','soft'):''}</div>
-      ${c.teacher&&locked?small(realReview(c)?'Nakon slanja poziva ili potvrde procjene kriterij i poveznice ostaju zaključani do sljedećeg kruga.':'Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.'):''}</section>
-      ${attach}${passages?'<section class="d-paper as-read">'+passages+'</section>':empty('Nema povezanih odlomaka za ovaj kriterij.')}${rubricDiscussion(c,k)}</div>${evaluation(c,k)}</div>`;
+      <div class="d-between" data-as-links><span class="d-note">Povezani odlomci · ${k.links.length}</span>${canLink&&list.length&&!u.link?linkButton():''}</div>
+      ${c.teacher&&locked?lockNotice:''}</section>
+      ${attach}${passages?'<section class="d-paper as-read">'+passages+'</section>':empty('Nema povezanih odlomaka za ovaj kriterij.')}${rubricDiscussion(c,k)}</div>${evaluation(c,k,answers)}</div>`;
   }
   function rubricAction(c,cmd,el){
     const a=state(c),u=ui(c),k=active(c),id=el.dataset.id,canEdit=c.teacher&&!lockedCriterion(c,k);
@@ -280,11 +332,16 @@
       case 'as-close-info':
         c.root.querySelector('#as-info')?.remove();
         return c.root.closest('.d30')?.querySelector('[data-sys=teacher]')?.focus();
-      case 'as-pick':pickCriterion(c,id);return c.refresh();
+      case 'as-pick':{
+        const keyboard=realReview(c)&&el.matches?.(':focus-visible');
+        pickCriterion(c,id);c.refresh();
+        if(keyboard)c.root.querySelector('.as-nav[aria-pressed=true]')?.focus({preventScroll:true});
+        return
+      }
       case 'as-cancel':pickCriterion(c,k.id);return c.refresh();
       case 'as-go-standards':return c.go('standards');
       case 'as-toggle':return c.toggleRole();
-      case 'as-new':if(c.teacher){u.form='new';u.link=false;c.refresh()}return;
+      case 'as-new':if(c.teacher){if(u.form!=='new')u.criterionDraft=null;u.form='new';u.link=false;c.refresh()}return;
       case 'as-edit':if(canEdit){u.form='edit';c.refresh()}return;
       case 'as-save-criterion':{
         if(!c.teacher)return;
@@ -308,18 +365,41 @@
       case 'as-submit':{
         if(k.answers[who(c)])return;
         const level=scope(c).querySelector('input[name="as-rating"]:checked')?.value;
-        if(!Object.hasOwn(levels,level))return err(c,'Odaberi jednu od tri mogućnosti.');
+        if(!Object.hasOwn(levels,level)){
+          if(realReview(c))c.root.querySelector('input[name="as-rating"]')?.focus();
+          return err(c,'Odaberi jednu od tri mogućnosti.');
+        }
         k.answers[who(c)]={level,note:read(c,'explain'),at:c.now(),version:c.version};
-        delete u.drafts[which(c)];u.link=false;c.refresh(c.privateReview?'Privatna procjena je spremljena.':'Procjena je spremljena u primjeru.');return
+        const keyboard=realReview(c)&&el.matches?.(':focus-visible');
+        delete u.drafts[which(c)];u.link=false;c.refresh(c.privateReview?'Privatna procjena je spremljena.':'Procjena je spremljena u primjeru.');
+        if(keyboard){
+          const result=c.root.querySelector('.as-rubric > aside:last-child > h2');
+          if(result){result.tabIndex=-1;result.focus()}
+        }
+        return
       }
       case 'as-round':if(c.teacher&&(c.privateReview||k.answers.student)&&k.answers.mentor){
-        k.history.push({title:k.title,desc:k.desc,answers:k.answers});k.answers={};c.refresh('Prethodna usporedba ostaje dostupna.')
+        const focusRating=realReview(c)&&el.matches?.('[data-close-menu],:focus-visible');
+        k.history.push({title:k.title,desc:k.desc,answers:k.answers});k.answers={};c.refresh('Prethodna usporedba ostaje dostupna.');
+        if(focusRating)c.root.querySelector('input[name="as-rating"]')?.focus()
       }return;
     }
   }
-  register('rubric',{render:rubric,action:rubricAction,mount(c){
+  register('rubric',{render:rubric,action:rubricAction,firstText:firstRubricText,mount(c){
     const root=scope(c);
-    root.querySelector('#as-choose')?.addEventListener('change',e=>{pickCriterion(c,e.target.value);c.refresh()});
+    const round=root.querySelector('.as-lock [data-do=as-round]');
+    if(round)root.closest('.d30')?.querySelector('#d-teacher [data-do=as-assessment-info]')?.after(round);
+    if(realReview(c)&&root.querySelector('#as-title')){
+      const title=root.querySelector('#as-title'),desc=root.querySelector('#as-desc');
+      const remember=()=>{ui(c).criterionDraft={title:title.value,desc:desc.value}};
+      title.oninput=remember;
+      desc.oninput=remember;
+    }
+    root.querySelector('#as-choose')?.addEventListener('change',e=>{
+      const focused=realReview(c)&&e.target===root.ownerDocument.activeElement;
+      pickCriterion(c,e.target.value);c.refresh();
+      if(focused)root.querySelector('#as-choose')?.focus({preventScroll:true});
+    });
     root.querySelector('#as-paragraph')?.addEventListener('change',e=>{root.querySelector('#as-clip').textContent=para(c).find(x=>x.id===e.target.value)?.text||''});
     root.querySelector('#as-explain')?.addEventListener('input',e=>{draft(c).note=e.target.value});
     root.querySelectorAll('input[name="as-rating"]').forEach(x=>x.addEventListener('change',()=>{draft(c).level=x.value}));
@@ -347,29 +427,31 @@
     const chapters=[...new Set(list.map(b=>b.chapter))];
     const visible=notes.filter(x=>x.shared||c.teacher);
     const publish='Prikaži studentu';
-    const notice='Nacrt je privatan. Komentar u radu ima tvoje ime i šalje se tek nakon potvrde.';
+    const notice='Nacrt je privatan. Slanje pod svojim imenom potvrđuješ zasebno.';
     const preview=c.comment?'aria-describedby="as-comment-info" title="'+h(notice)+'"':'';
+    const signature=c.comment?`<span class="d-tag as-badge" id="as-comment-info" title="${h(notice)}">${icon('UserRound',14)}Komentar ima tvoje ime</span>`:'';
     const current=chapters.indexOf(focus?.chapter);
     const body=focus?`<section class="d-stack">
       ${select('as-ch','Dio rada',Object.fromEntries(chapters.map((n,i)=>[i,'Dio '+(i+1)+' · '+mask(c,list.find(x=>x.chapter===n).heading||'Tekst')])),current)}
       <article class="d-paper as-read"><div class="as-index">${icon('EyeOff',16)} ${h(code)} &nbsp; / &nbsp; ${h(mask(c,focus.heading||'Tekst'))}</div>
       ${list.filter(x=>x.chapter===focus.chapter).map(x=>`<button type="button" class="as-blind-line" data-do="as-blind-pick" ${idAttr(list.indexOf(x))} aria-pressed="${x===focus}"><span class="as-number">${String(list.indexOf(x)+1).padStart(2,'0')}</span><span>${h(mask(c,x.text))}</span></button>`).join('')}</article>
       <div class="d-between">${current?button('as-before','Prethodni dio','ArrowLeft','soft'):'<span></span>'}${current+1<chapters.length?button('as-after','Sljedeći dio','ArrowRight','soft'):''}</div></section>`:empty('U radu još nema odlomaka za čitanje.');
-    const form=c.teacher&&focus?`<aside class="d-card d-stack"><div class="d-between"><h3>Odlomak ${list.indexOf(focus)+1}</h3>${badge('Bez potpisa','EyeOff')}</div>
+    const form=c.teacher&&focus?`<aside class="d-card d-stack${c.comment&&!visible.length?' as-blind-start':''}"><div class="d-between"><h3>Odlomak ${list.indexOf(focus)+1}</h3>
+      ${c.comment&&!visible.length?`<span class="as-signature">${badge('Bez potpisa','EyeOff')}${signature}</span>`:signature||badge('Bez potpisa','EyeOff')}</div>
       <div class="d-quote">${h(short(mask(c,focus.text),134))}</div>
       ${field('as-blind-note','Povratna informacija',mask(c,u.drafts[blindKey(c)]),'Što bi čitatelju pomoglo da bolje razumije ovaj dio?','area','maxlength="2000" '+preview)}
       <div class="d-row">${c.privateReview&&!c.comment?'':button('as-blind-share',publish,'Check','primary',preview)}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>
-      ${c.comment?'<p id="as-comment-info" class="d-note '+(visible.length?'':'as-blind-privacy')+'">'+h(notice)+'</p>':''}</aside>`:'';
+      </aside>`:'';
     const feed=visible.slice().reverse().map(n=>{
       const idx=list.findIndex(x=>x.id===n.block);
       return `<section class="as-entry"><div class="d-between"><strong>${idx===-1?'Uklonjen odlomak':'Odlomak '+(idx+1)}</strong>${badge(!c.privateReview&&n.shared?'Podijeljeno':'Nacrt')}</div>
         ${escLines(mask(c,n.text))}<div class="d-row">
         ${idx===-1?'':button('as-blind-pick','Pronađi','ScanText','quiet',idAttr(idx))}
-        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',c.comment?'Prenesi osvrt u komentar':publish,'Eye','soft',idAttr(n.id)+' '+preview):''}</div></section>`;
+        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview):''}</div></section>`;
     }).join('');
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${badge('Rad '+code,'EyeOff')}${small('Prikaz skriva poznata imena i adrese e-pošte. Sadržaj može odati identitet.')}</div></div>
       <div class="d-split">${body}<div class="d-stack">${form}<section class="d-card d-stack"><h2>Osvrti · ${visible.length}</h2>
-      ${feed||small(c.teacher?'Odaberi odlomak u tekstu i napiši osvrt bez potpisa.':'Nema podijeljenih osvrta. Isprobaj pregled rada u ulozi mentora.')}
+      ${feed||small(c.comment?'Odaberi odlomak i napiši privatni nacrt.':c.teacher?'Odaberi odlomak u tekstu i napiši osvrt bez potpisa.':'Nema podijeljenih osvrta. Isprobaj pregled rada u ulozi mentora.')}
       ${button('as-toggle',c.teacher?'Pogledaj kao student':'Isprobaj kao mentor','UserRound','soft')}</section></div></div></div>`;
   }
   function choosePart(c,offset,absolute){
@@ -378,11 +460,21 @@
     const dest=list.find(b=>b.chapter===ch[target]);
     if(dest){ui(c).blindId=dest.id;c.refresh()}
   }
-  register('blind',{render:blind,action(c,cmd,el){
+  register('blind',{render:blind,firstText:passive,action(c,cmd,el){
     const {notes}=state(c).blind,u=ui(c),id=el.dataset.id;
     if(cmd==='as-toggle')return c.toggleRole();
-    if(cmd==='as-before'||cmd==='as-after')return choosePart(c,cmd==='as-before'?-1:1);
-    if(cmd==='as-blind-pick'){u.blindId=para(c)[+id]?.id;return c.refresh()}
+    if(cmd==='as-before'||cmd==='as-after'){
+      const keyboard=realReview(c)&&el.matches?.(':focus-visible');
+      choosePart(c,cmd==='as-before'?-1:1);
+      if(keyboard)c.root.querySelector('.as-blind-line[aria-pressed=true]')?.focus();
+      return;
+    }
+    if(cmd==='as-blind-pick'){
+      const locate=realReview(c)&&(el.closest('.as-entry')||el.matches(':focus-visible'));
+      u.blindId=para(c)[+id]?.id;c.refresh();
+      if(locate)c.root.querySelector('.as-blind-line[aria-pressed=true]')?.focus();
+      return;
+    }
     if(!c.teacher)return;
     if(cmd==='as-blind-publish'){
       const note=notes.find(x=>x.id===id);
@@ -391,13 +483,22 @@
     }
     if(cmd==='as-blind-draft'||cmd==='as-blind-share'){
       const text=mask(c,read(c,'blind-note'));
-      if(!text)return err(c,'Upiši osvrt na označeni odlomak.');
+      if(!text){
+        if(realReview(c))c.root.querySelector('#as-blind-note')?.focus();
+        return err(c,'Upiši osvrt na označeni odlomak.');
+      }
       if(c.privateReview&&cmd==='as-blind-share')return c.comment?.(blindTarget(c).id,text);
+      const keyboard=realReview(c)&&el.matches?.(':focus-visible');
       notes.push({id:c.uid(),block:blindTarget(c).id,text,shared:cmd==='as-blind-share'});
       delete u.drafts[blindKey(c)];c.refresh(cmd==='as-blind-share'?'Osvrt je vidljiv studentu.':'Nacrt je spremljen.');
+      if(keyboard)c.root.querySelector('.as-entry [data-do=as-blind-pick]')?.focus();
     }
   },mount(c){
-    c.root.querySelector('#as-ch')?.addEventListener('change',e=>choosePart(c,0,+e.target.value));
+    c.root.querySelector('#as-ch')?.addEventListener('change',e=>{
+      const focused=e.target===c.root.ownerDocument.activeElement;
+      choosePart(c,0,+e.target.value);
+      if(focused)c.root.querySelector('#as-ch')?.focus({preventScroll:true});
+    });
     c.root.querySelector('#as-blind-note')?.addEventListener('input',e=>{ui(c).drafts[blindKey(c)]=e.target.value});
   }});
 
@@ -428,7 +529,7 @@
   function saveSets(c){
     const u=ui(c);
     u.stdForm='';u.sampleFilter='';u.example=null;
-    if(c.privateReview)return c.refresh();
+    if(c.privateReview)return c.refresh(realReview(c)?'Zbirka je spremljena u privatne bilješke.':undefined);
     try{window.localStorage.setItem(SETS,JSON.stringify(sets(c)));c.refresh('Zbirka je spremljena u ovom pregledniku.')}
     catch{c.refresh('Zbirka je dostupna samo dok je otvorena ova stranica.')}
   }
@@ -474,7 +575,7 @@
       ${cards||empty('Nema primjera u ovom odabiru.')}</div></div>
       ${realReview(c)?blocked(c)+topics(c,'standards').map(t=>conversation(c,t)).join(''):''}</div>`;
   }
-  register('standards',{render:standards,action(c,cmd,el){
+  register('standards',{render:standards,firstText:c=>passive(c)&&!ui(c).stdForm&&!ui(c).example,action(c,cmd,el){
     const a=state(c),u=ui(c),s=selectedSet(c),id=el.dataset.id;
     if(cmd.startsWith('as-discussion-'))return exchange(c,cmd,id,'standards');
     if(cmd==='as-jump'&&realReview(c))return c.jump(id);
@@ -538,7 +639,7 @@
     const paper=`<div class="d-stack"><article class="d-paper as-read"><div class="as-index">${icon('UserRound',16)} Autor · ${ex.code}</div>
       ${ex.parts.map((x,i)=>`<div class="as-peer-p" data-part="${i+1}" data-current="${current===String(i+1)}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x)}</span></div>`).join('')}</article>
       <section class="d-card d-stack"><div class="d-between"><span class="d-kicker">Zadatak za čitanje</span>${badge(phaseNames[p.phase])}</div>
-      ${c.teacher&&p.phase==='open'?`${field('as-task','Uputa recenzentu',p.task,'','area','maxlength="600"')}<div>${button('as-task-save','Spremi uputu','Save','soft')}</div>`:escLines(p.task)}
+      ${c.teacher&&p.phase==='open'?`${field('as-task','Uputa recenzentu',draft.task??p.task,'','area','maxlength="600"')}<div>${button('as-task-save','Spremi uputu','Save','soft')}</div>`:escLines(p.task)}
       ${small('Ovo je lokalna vježba s izmišljenim odlomcima i pseudonimima. Tvoj rad ostaje u editoru.')}
       </section></div>`;
     const review=p.review?`<div class="as-entry"><span class="d-kicker">Odlomak ${h(p.review.passage)} · ${ex.reviewer}</span>
@@ -574,7 +675,7 @@
     if(c.teacher&&cmd==='as-task-save'&&p.phase==='open'){
       const task=mask(c,read(c,'task'));
       if(!task)return err(c,'Upiši zadatak za čitanje.');
-      p.task=task;return c.refresh('Uputa je spremljena.');
+      p.task=task;delete peerDraft(c).task;return c.refresh('Uputa je spremljena.');
     }
     if(!c.teacher&&cmd==='as-peer-send'&&['open','revise'].includes(p.phase)){
       const answer=Object.fromEntries(Object.keys(reviewFields).map(key=>[key,mask(c,read(c,'peer-'+key))]));
@@ -594,6 +695,8 @@
       p.reply=reply;p.phase='closed';c.refresh('Odgovor je spremljen.');
     }
   },mount(c){
+    // Switching pairs refreshes and saves the tool. Keep unconfirmed instructions in UI state only.
+    if(c.privateReview)c.root.querySelector('#as-task')?.addEventListener('input',e=>{peerDraft(c).task=e.target.value});
     for(const key of Object.keys(reviewFields)){
       c.root.querySelector('#as-peer-'+key)?.addEventListener('input',e=>{peerDraft(c)[key]=e.target.value});
     }

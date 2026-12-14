@@ -10,6 +10,9 @@ const note=s=>`<p class="d-note">${h(s)}</p>`;
 const Q=(c,k)=>c.root.querySelector('#sc-'+k);
 const val=(c,k)=>Q(c,k)?.value.trim()||'';
 const review=c=>c.privateReview&&c.teacher&&!c.imported;
+const privateOrigin='Privatna analitička kopija';
+// Previously saved analytical copies only carried their source description.
+const analytical=d=>d?.imported&&(d.analytical||d.origin===privateOrigin);
 const role=c=>c.teacher?'Nastavnik':'Student';
 const paras=c=>c.blocks.filter(b=>b.kind==='p'&&b.text.trim());
 const para=(c,id)=>paras(c).find(b=>b.id===id);
@@ -80,6 +83,22 @@ function status(s,d){
   const live=observe(d,s);
   return live.inputs.every((v,i)=>v===s.inputs[i])?'Isti ulazi':'Ulazi su promijenjeni';
 }
+// A render gets a new context. Keep the table and verification inputs in
+// memory for this view so Save uses precisely the values that produced the
+// visible result. Reopening or refreshing reads any later source edits.
+function workingCopy(c,kind,source){
+  const copies=c.analysisCopies??={};
+  if(!copies[kind]||copies[kind].id!==source.id)copies[kind]=structuredClone(source);
+  return copies[kind];
+}
+function sourceNote(c,source,prefix='',table=source){
+  // Evidence imports, legacy tables and detached calculations keep their
+  // original provenance, even when the displayed values are snapshotted.
+  if(!table?.analytical||source.origin!==privateOrigin||
+    (c.analysisCopies?.table!==source&&c.analysisCopies?.trial!==source))return note(prefix+source.origin);
+  const scope='Računaš na kopiji u pregledniku. Tablica i spremljeni izračuni čuvaju se u privatnim bilješkama na poslužitelju.';
+  return `<details class="sc-storage"><summary class="d-note" title="${h(scope)}" aria-description="${h(scope)}">${h(prefix)}Lokalna analitička kopija</summary>${note(scope)}</details>`;
+}
 function state(c){
   const res=c.data.research||D.research(c);
   const st=c.data.science??={saved:[],notes:[],checks:[],local:[]};
@@ -107,26 +126,65 @@ function state(c){
     }
   }
   const d=set(u.sid)||set(c.ui.ev?.sid)||sets[0];
-  if(d&&u.form?.sid!==d.id){
-    u.sid=d.id;u.form=setup(d);u.chart=null;
-    // The host falls back to the first paragraph even when no text was selected.
-    const selected=c.args?.block===c.selected||c.quote||c.selected!==c.blocks[0]?.id;
-    if(review(c)&&selected&&para(c,c.selected))u.form.pid=c.selected;
+  if(u.table&&u.sid!==d?.id)Object.assign(u,{table:false,remove:false,cell:''});
+  // Unconfirmed settings belong to a source, never to the saved notes.
+  if(review(c)&&u.byTable){
+    for(const sid of u.byTable.keys())if(!set(sid))u.byTable.delete(sid);
   }
-  if(d&&newArg&&c.args?.block&&para(c,c.args.block))u.form.pid=c.args.block;
+  if(d&&u.form?.sid!==d.id){
+    if(review(c)&&u.form&&set(u.form.sid)){
+      (u.byTable??=new Map()).set(u.form.sid,{form:u.form,chart:u.chart});
+    }
+    const previous=review(c)&&u.byTable?.get(d.id);
+    u.sid=d.id;u.form=previous?.form??setup(d);u.chart=previous?.chart??null;
+    // A new analytical copy is unrelated to the last selection in another table.
+    const selected=c.args?.block===c.selected||c.quote||c.selected!==c.blocks[0]?.id;
+    if(!previous&&review(c)&&!analytical(d)&&selected&&para(c,c.selected))u.form.pid=c.selected;
+  }
+  if(d&&newArg&&c.args?.block&&para(c,c.args.block)){
+    // The values tool may pass the current paragraph even for an unlinked cell.
+    const pid=c.args.block;
+    if(!review(c)||!analytical(d)||!c.args.sid||d.blocks?.includes(pid)||res.links.some(l=>l.sid===d.id&&l.pid===pid))u.form.pid=pid;
+  }
   if(review(c)&&newArg&&c.args?.sid){u.importing=false;u.table=false;}
   const saved=st.saved.find(x=>x.id===u.chosen)||st.saved[0];
-  return {c,res,st,u,sets,d,set,saved,f:u.form};
+  // Inspect the saved calculation's source without replacing another working table.
+  const preview=review(c)&&c.args?.trialSource&&set(c.args.trialSource);
+  const table=review(c)&&d&&!preview&&!u.table&&!u.importing?workingCopy(c,'table',d):d;
+  const trial=review(c)&&saved?workingCopy(c,'trial',saved):saved;
+  return {c,res,st,u,sets,d:preview||table,set,saved:trial,f:u.form,preview};
 }
 function nav(x){
   const {c,sets,d}=x;
   return `<div class="sc-top">${d?select('sc-set','Izvorna tablica',options(sets),d.id):''}<div class="d-row">${d?B('table','Pregled tablice','Table2','soft',{id:d.id}):''}${B('import',c.teacher||c.frozen?'Analiziraj CSV':'Uvezi tablicu','FileUp')}</div></div>`;
 }
+function storageInfo(label,description){
+  return `<details class="sc-storage"><summary class="d-note"><span>${h(label)}</span> <u>Više</u></summary>${note(description)}</details>`;
+}
+function tablePreview({c,u,d}){
+  const origin=review(c)&&analytical(d)&&d.origin===privateOrigin
+    ?storageInfo(d.origin,'Tablica je privatna i čuva se na poslužitelju. Nakon potvrde uklanjaju se tablica i sve njezine veze. Tekst rada ostaje isti.')
+    :note(d.origin);
+  const cell=(v,r,col)=>{
+    const active=u.cell===address(r,col);
+    const value=active&&!d.local
+      ?`<button type="button" class="sc-edit-cell" data-do="sc-edit-cell" data-id="${h(d.id)}" data-r="${r}" data-c="${col}" aria-label="Uredi ćeliju ${address(r,col)} · ${h(v)}" title="Uredi ćeliju">${h(v)}</button>`
+      :h(v);
+    return `<td class="${active?'sc-hi':''}">${value}</td>`;
+  };
+  const rows=d.rows.map((row,r)=>`<tr><th>${r+2}</th>${row.map((v,col)=>cell(v,r,col)).join('')}</tr>`).join('');
+  const remove=u.remove?`<div class="d-row">${note('Spremljeni izračuni zadržat će izvorne vrijednosti.') }${B('remove-local','Potvrdi uklanjanje','','danger')}${B('cancel','Odustani')}</div>`:
+    B('remove',d.local?'Ukloni lokalnu tablicu':'Ukloni privatnu tablicu','Trash2','quiet');
+  return `<div class="d-card d-stack"><div class="d-between"><h2>${h(d.name)}</h2>${B('cancel','Natrag','ArrowLeft')}</div>${origin}<div class="sc-table"><table><thead><tr><th></th>${d.headers.map(s=>`<th>${h(s)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${remove}</div>`;
+}
 function landing(x){
   const {u,d}=x;
-  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note(review(x.c)?'Uvezi tablicu bez osobnih podataka. Otvaranjem dodaješ sadržaj u privatne bilješke uz ovaj rad i možeš ga koristiti u alatu Podaci i dokazi.':'Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
+  if(x.preview)return tablePreview({c:x.c,u:{},d});
+  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${review(x.c)
+    ?storageInfo('Uvezi tablicu bez osobnih podataka. Privatno na poslužitelju.','Računaš na lokalnoj kopiji. Tablica se sprema u privatne bilješke uz ovaj rad na poslužitelju (Podaci i dokazi).')
+    :note('Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.')}${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
   if(!d)return `<div class="d-card d-stack"><h2>Odaberi podatke za analizu</h2>${note('Uvezi tablicu s barem jednim stupcem brojčanih vrijednosti.') }${nav(x)}</div>`;
-  if(u.table&&d.local)return `<div class="d-card d-stack"><div class="d-between"><h2>${h(d.name)}</h2>${B('cancel','Natrag','ArrowLeft')}</div>${note(d.origin)}<div class="sc-table"><table><thead><tr><th></th>${d.headers.map(s=>`<th>${h(s)}</th>`).join('')}</tr></thead><tbody>${d.rows.map((row,r)=>`<tr><th>${r+2}</th>${row.map((v,col)=>`<td class="${u.cell===address(r,col)?'sc-hi':''}">${h(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${u.remove?`<div class="d-row">${note('Spremljeni izračuni zadržat će izvorne vrijednosti.') }${B('remove-local','Potvrdi uklanjanje','','danger')}${B('cancel','Odustani')}</div>`:B('remove','Ukloni lokalnu tablicu','Trash2','quiet')}</div>`;
+  if(u.table&&(d.local||(review(x.c)&&analytical(d))))return tablePreview(x);
   if(!d.rows.some(row=>row.some(valid)))return `<div class="d-stack">${nav(x)}${note('Nema odgovarajućih brojeva. Odaberi drugu tablicu.')}</div>`;
   return '';
 }
@@ -171,7 +229,7 @@ function calculations(c){
   if(empty)return `<div class="d-stack">${empty}${savedList(x)}</div>`;
   const opsOptions=Object.fromEntries(Object.entries(ops).map(([k,a])=>[k,a[0]]));
   return `<div class="d-stack sc-body">${nav(x)}<div class="d-grid"><div class="d-card d-stack"><div class="sc-pair">${select('sc-op','Postupak',opsOptions,f.op)}${select('sc-places','Decimalna mjesta',{0:0,1:1,2:2,3:3,4:4,5:5,6:6},f.places)}</div>${inputs(x)}${note('Brojevi redaka uključuju zaglavlje. Promjena ćelije u izvornoj tablici mijenja račun.')}</div>
-    <div class="d-stack">${result(d,f)}<div class="d-card d-stack">${K('Trag izračuna')}<strong>${h(d.name)}</strong>${note(d.origin)}${field('sc-label','Naziv izračuna',f.label,ops[f.op][0])}${select('sc-pid','Odlomak',blockOpt(c),f.pid)}${traceText(c,d,f)}<div class="d-row">${!observe(d,f).error?B('save','Spremi za provjeru','BookmarkPlus','primary'):''}${B('chart','Grafikon','ChartNoAxesColumn')}</div>${note('Spremanjem bilježiš ulazne vrijednosti, postupak i rezultat. U tekst se ništa ne upisuje.')}</div></div></div>${savedList(x)}</div>`;
+    <div class="d-stack">${result(d,f)}<div class="d-card d-stack">${K('Trag izračuna')}<strong>${h(d.name)}</strong>${sourceNote(c,d)}${field('sc-label','Naziv izračuna',f.label,ops[f.op][0])}${select('sc-pid','Odlomak',blockOpt(c),f.pid)}${traceText(c,d,f)}<div class="d-row">${!observe(d,f).error?B('save','Spremi za provjeru','BookmarkPlus','primary'):''}${B('chart','Grafikon','ChartNoAxesColumn')}</div>${note('Spremanjem bilježiš ulazne vrijednosti, postupak i rezultat. U tekst se ništa ne upisuje.')}</div></div></div>${savedList(x)}</div>`;
 }
 
 
@@ -198,11 +256,18 @@ function reproduce(c){
   const x=state(c),{saved:s,st,u,set}=x;
   if(!s)return `<div class="d-card d-stack"><h2>Za početak spremi izračun</h2>${note('Sačuvaj ćelije, postupak i decimalna mjesta za neovisnu provjeru.')}<div>${B('calculate','Otvori izračune','Sigma','primary')}</div></div>`;
   const d=set(s.sid),live=d&&observe(d,s),diff=status(s,d)!=='Isti ulazi';
-  if(u.trial?.id!==s.id)u.trial={id:s.id,step:0};
+  if(u.trial?.id!==s.id){
+    if(review(c)){
+      const pending=u.pendingTrials??=new Map();
+      if(u.trial?.step===1||u.trial?.step===2)pending.set(u.trial.id,u.trial);
+      u.trial=pending.get(s.id)??{id:s.id,step:0};
+      pending.delete(s.id);
+    }else u.trial={id:s.id,step:0};
+  }
   const t=u.trial,stage=['Izvor','Ulazi','Račun','Usporedba'],saved=st.checks.filter(r=>r.id===s.id);
   const legs=s.cells.slice(0,s.inputs.length);
   const stepper=`<div class="sc-steps">${stage.map((name,i)=>`<div class="${i<=t.step?'sc-active':''}" ${i===t.step?'aria-current="step"':''}><span>${i<t.step?'✓':i+1}</span> ${name}</div>`).join('')}</div>`;
-  const sourceCard=`<div class="d-card d-stack">${K('Ulazi u trenutku spremanja')}<h2>${h(s.source)}</h2>${note(s.origin)}${legs.map((p,i)=>`<div class="sc-item"><div class="d-between"><strong>${A[i]} · ${address(p.r,p.c)}</strong><strong>${h(hr(s.inputs[i]))}</strong></div>${note(p.row+' · '+p.col)}${d&&s.inputs[i]!==live.inputs[i]?tag('Sada · '+hr(live.inputs[i])):''}</div>`).join('')}${d?`<div>${B('table','Pregledaj izvor','Table2','soft',{id:d.id})}</div>`:''}${jump(c,s.pid)}</div>`;
+  const sourceCard=`<div class="d-card d-stack">${K('Ulazi u trenutku spremanja')}<h2>${h(s.source)}</h2>${sourceNote(c,s,'',d)}${legs.map((p,i)=>`<div class="sc-item"><div class="d-between"><strong>${A[i]} · ${address(p.r,p.c)}</strong><strong>${h(hr(s.inputs[i]))}</strong></div>${note(p.row+' · '+p.col)}${d&&s.inputs[i]!==live.inputs[i]?tag('Sada · '+hr(live.inputs[i])):''}</div>`).join('')}${d?`<div>${B('table','Pregledaj izvor','Table2','soft',{id:d.id})}</div>`:''}${jump(c,s.pid)}</div>`;
   let content='';
   if(t.step===0)content=`<h2>Pregledaj podrijetlo podataka</h2>${note(s.actor+' · '+s.when)}<div class="d-row">${tag(status(s,d))}</div><p>${diff?'Provjera koristi spremljene vrijednosti. Promjene u izvoru prikazat će se zasebno.':'Usporedi stupce i retke sa spremljenim ulazima. Izračun ćeš ponoviti prije nego što vidiš spremljeni rezultat.'}</p><div>${B('begin','Provjeri ulaze','ArrowRight','primary')}</div>`;
   if(t.step===1)content=`<h2>Ponovno unesi vrijednosti</h2>${note('Prepiši iznose iz spremljenih ćelija. Prihvaćaju se decimalni zarez i točka.') }<div class="sc-pair">${legs.map((p,i)=>field('sc-in'+i,A[i]+' · '+address(p.r,p.c),'','','text','inputmode="decimal"')).join('')}</div><div class="d-row">${B('verify-input','Usporedi ulaze','Check','primary') }${B('back','Natrag')}</div>`;
@@ -224,16 +289,31 @@ function prepChart(d){
   const f=setup(d);
   return {col:f.cells[0].c,den:f.op==='pp'||f.op==='share'?String(f.cells[1].c):'',by:'0',sort:'start',style:'bar',q:'',min:'',selected:f.cells[0].r};
 }
+// Screen coordinates may use floats. Sorting and thresholds must distinguish
+// adjacent large integers and compare exact percentages before rounding.
+function chartFraction(row,p){
+  const [a,b]=fraction(row[p.col]);
+  if(p.den==='')return [a,b];
+  const [c,d]=fraction(row[p.den]);
+  return c<0n?[-100n*a*d,-b*c]:[100n*a*d,b*c];
+}
+function compareFractions([a,b],[c,d]){
+  const diff=a*d-c*b;
+  return diff<0n?-1:diff>0n?1:0;
+}
 function chartData(d,p){
   const rows=[];let absent=0;
+  const minimum=p.min===''?null:fraction(p.min);
   d.rows.forEach((row,r)=>{
     const a=number(row[p.col]),den=p.den===''?1:number(row[p.den]);
     if(!Number.isFinite(a)||!Number.isFinite(den)||den===0){absent++;return;}
     const v=p.den===''?a:a/den*100,label=row[p.by]||'Redak '+(r+2);
-    if(!label.toLocaleLowerCase('hr').includes(p.q.toLocaleLowerCase('hr'))||(p.min!==''&&v<number(p.min)))return;
-    rows.push({r,label,v,pretty:p.den===''?hr(row[p.col]):compute('share',[row[p.col],row[p.den]],2)+' %'});
+    if(!label.toLocaleLowerCase('hr').includes(p.q.toLocaleLowerCase('hr')))return;
+    const exact=chartFraction(row,p);
+    if(minimum&&compareFractions(exact,minimum)<0)return;
+    rows.push({r,label,v,exact,pretty:p.den===''?hr(row[p.col]):compute('share',[row[p.col],row[p.den]],2)+' %'});
   });
-  if(p.sort!=='start')rows.sort((a,b)=>(a.v-b.v)*(p.sort==='up'?1:-1));
+  if(p.sort!=='start')rows.sort((a,b)=>compareFractions(a.exact,b.exact)*(p.sort==='up'?1:-1));
   return {rows,absent};
 }
 function charts(c){
@@ -255,7 +335,7 @@ function charts(c){
     <div class="sc-pair">${field('sc-filter','Naziv sadrži',p.q)}${field('sc-min','Najmanja vrijednost',p.min,'Bez granice')}</div><div class="d-row">${B('filter','Primijeni filtre','Filter','primary')}</div></div>`;
   const trace=pt?`<div class="d-card d-stack">${K('Odabrani redak · '+(pt.r+2))}<h2>${h(pt.label)}</h2><div class="sc-eq">${h(chosen.map(t=>hr(d.rows[t.r][t.c])).join(' ÷ ')+(p.den!==''?' × 100 = '+pt.pretty:''))}</div>${chosen.map(t=>`<div class="sc-item">${origin(d,t)}${note('Redak '+(t.r+2)+' · stupac '+(t.c+1)+' · '+hr(d.rows[t.r][t.c]))}</div>`).join('')}${p.den!==''?note('Prikaz je zaokružen na dva decimalna mjesta. Filtriraju se nezaokruženi udjeli.'):''}<div class="d-row">${B('use-row','Otvori u izračunima','Sigma','soft',{r:pt.r})}${links.map(id=>jump(c,id)).join('')}</div></div>`:'';
   return `<div class="d-stack sc-body">${nav(x)}<div class="d-split"><div class="d-card d-stack"><div class="d-between">${K('Prikazano '+rows.length+' od '+d.rows.length)}${B('style',p.style==='bar'?'Točke':'Stupci',p.style==='bar'?'Dot':'ChartNoAxesColumn','quiet')}</div>
-    <h2>${h(d.headers[p.col]+(p.den===''?'':' / '+d.headers[p.den]+' (%)'))}</h2>${note(d.name+' · '+d.origin)}
+    <h2>${h(d.headers[p.col]+(p.den===''?'':' / '+d.headers[p.den]+' (%)'))}</h2>${sourceNote(c,d,d.name+' · ')}
     <div class="sc-plot">${bars||note('Nema redaka za odabrane uvjete.')}</div>
     ${note('Odaberi redak za trag do izvornih ćelija. Ljestvica uključuje nulu.'+(absent?' Izostavljeno zbog praznog ili nebrojčanog podatka ili dijeljenja nulom · '+absent+'.':'')) }
     ${p.q||p.min!==''?tag([p.q?'Naziv sadrži „'+p.q+'”':'',p.min!==''?'Najmanje '+p.min:''].filter(Boolean).join(' · ')):''}
@@ -265,7 +345,11 @@ function charts(c){
 
 function mount(c){
   const x=state(c),{u,f,d}=x;
-  const change=(id,fn)=>{const e=Q(c,id);if(e)e.onchange=()=>{fn(e.value);c.refresh();};};
+  const change=(id,fn)=>{const e=Q(c,id);if(e)e.onchange=()=>{
+    const focused=e.matches(':focus-visible')&&review(c);
+    fn(e.value);c.refresh();
+    if(focused)Q(c,id)?.focus();
+  };};
   const bind=(id,fn)=>{const e=Q(c,id);if(e)e.oninput=()=>fn(e.value);};
   bind('label',v=>f.label=v);
   change('set',v=>{u.sid=v;u.table=false;u.importing=false;});
@@ -279,7 +363,7 @@ function mount(c){
     });
     change('row'+i,v=>f.cells[i].r=+v);
   }
-  change('saved',v=>{u.chosen=v;u.trial=null;});
+  change('saved',v=>{u.chosen=v;if(!review(c))u.trial=null;});
   for(const [id,k] of [['metric','col'],['den','den'],['sort','sort'],['by','by']])change(id,v=>u.chart[k]=k==='col'?+v:v);
   if(!u.entry){
     change('filterkind',v=>u.kind=v);
@@ -288,55 +372,100 @@ function mount(c){
     for(const id of ['filterkind','actor'])if(Q(c,id))Q(c,id).disabled=true;
   }
   const file=Q(c,'file');
+  // Trial entries and unapplied filters belong to this review, never the saved source.
+  if(review(c)){
+    if(u.trial&&Q(c,'in0'))D.tableDraft(u.trial.inputDraft??={},[0,1,2,3].map(i=>Q(c,'in'+i)));
+    if(u.trial&&Q(c,'answer'))D.tableDraft(u.trial.answerDraft??={},[Q(c,'answer')]);
+    if(u.chart&&Q(c,'filter'))D.tableDraft(u.chart,[Q(c,'filter'),Q(c,'min')]);
+  }
+  const remember=file&&review(c)?D.tableDraft(u,[Q(c,'name'),Q(c,'raw')]):null;
   if(file)file.onchange=async()=>{
     const chosen=file.files[0];if(!chosen)return;
     if(chosen.size>100000)return c.toast('Datoteka smije imati do 100 kB.');
     try{
       const data=await chosen.text();if(!file.isConnected||file.files[0]!==chosen)return;
       Q(c,'raw').value=data;if(!val(c,'name'))Q(c,'name').value=chosen.name.replace(/\.[^.]+$/,'');
+      remember?.();
     }catch{c.toast('Nije moguće pročitati datoteku. Zalijepi tablicu u polje.');}
   };
   if(u.table) c.root.querySelector('.sc-hi')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
 }
-function action(c,cmd,el){
+function action(c,cmd,el,event){
   if(!cmd.startsWith('sc-'))return;
   const x=state(c),{u,d,st,sets,set,saved:s,f}=x,{id,r,c:col}=el.dataset,k=cmd.slice(3);
   const t=u.trial,p=u.chart,refresh=msg=>c.refresh(msg),warn=msg=>c.toast(msg);
+  // Refresh replaces the panel. Keep the keyboard in the current workflow.
+  const keyboard=review(c)&&event?.detail===0;
+  const refreshAt=(selector,message)=>{
+    refresh(message);
+    if(keyboard)c.root.querySelector(selector)?.focus();
+  };
+  const importError=(field,message)=>{
+    if(review(c))Q(c,field)?.focus();
+    return warn(message);
+  };
   const record=(title,desc,pid='')=>c.record?.(title,desc,pid);
   if(k==='jump')return c.jump(id);
-  if(k==='evidence'&&review(c))return c.go('evidence');
+  if(k==='evidence'&&review(c)){
+    u.table=false;
+    if(d&&!d.local)c.ui.ev={...c.ui.ev,role:'teacher',sid:d.id,r:undefined,c:undefined,importing:false,remove:false};
+    return c.go('evidence');
+  }
   if(k==='import'){
     if(!c.frozen&&!c.teacher){
       u.sid=null;c.ui.ev={...c.ui.ev,role:'student',importing:true,remove:false};return c.go('evidence');
     }
-    u.importing=true;return refresh();
+    u.importing=true;return refreshAt('#sc-name');
   }
   if(k==='save-local'){
-    const name=val(c,'name');if(!name||sets.some(d=>d.name===name))return warn('Odaberi jedinstven naziv tablice.');
+    const name=val(c,'name');if(!name||sets.some(d=>d.name.toLocaleLowerCase('hr')===name.toLocaleLowerCase('hr')))return importError('name','Odaberi jedinstven naziv tablice.');
     let parsed;
-    try{parsed=D.parseTable(val(c,'raw'));}catch(e){return warn(e.message);}
-    if(!parsed.rows.some(row=>row.some(valid)))return warn('Za analizu uključi barem jedan broj.');
+    try{parsed=D.parseTable(Q(c,'raw').value);}catch(e){return importError('raw',e.message);}
+    if(!parsed.rows.some(row=>row.some(valid)))return importError('raw','Za analizu uključi barem jedan broj.');
     const sid=c.uid();
     if(review(c)){
-      x.res.sets.push({...parsed,id:sid,name,origin:'Privatna analitička kopija',blocks:[],imported:true});
+      x.res.sets.push({...parsed,id:sid,name,origin:privateOrigin,blocks:[],imported:true,analytical:true});
       c.ui.ev={...c.ui.ev,role:'teacher',sid,r:undefined,c:undefined,importing:false,remove:false};
     }else st.local.push({...parsed,id:sid,name,origin:'Lokalna analitička kopija',blocks:[],local:true});
-    Object.assign(u,{importing:false,sid,table:false});return refresh('Tablica je dodana analizi.');
+    delete u.tableDraft;
+    Object.assign(u,{importing:false,sid,table:false});return refreshAt('#sc-set','Tablica je dodana analizi.');
   }
-  if(k==='remove'){u.remove=true;return refresh();}
+  if(k==='remove'&&review(c)&&analytical(d)){
+    // The evidence tool owns the confirmation and removal of private tables and their links.
+    u.table=false;
+    c.ui.ev={...c.ui.ev,role:'teacher',sid:d.id,r:undefined,c:undefined,importing:false,remove:true};
+    return c.go('evidence');
+  }
+  if(k==='remove'&&d?.local){u.remove=true;return refresh();}
   if(k==='remove-local'&&d?.local&&u.remove){
     st.local=st.local.filter(a=>a.id!==d.id);Object.assign(u,{table:false,remove:false,sid:null});return refresh('Tablica je uklonjena.');
   }
-  if(k==='cancel'){Object.assign(u,{entry:null,importing:false,remove:false,table:false});return refresh();}
-  if(k==='cell'||k==='table'){
+  if(k==='cancel'){
+    if(x.preview)return c.go('reproduce');
+    const importing=u.importing,cell=u.table&&u.cell;
+    if(Q(c,'raw'))delete u.tableDraft;
+    Object.assign(u,{entry:null,importing:false,remove:false,table:false});
+    if(importing)return refreshAt('[data-do=sc-import]');
+    refresh();
+    if(keyboard&&cell){
+      const links=[...c.root.querySelectorAll('[data-do=sc-cell]')];
+      links.find(link=>address(+link.dataset.r,+link.dataset.c)===cell)?.focus();
+    }
+    return;
+  }
+  if(k==='cell'||k==='table'||k==='edit-cell'){
     const target=set(id);if(!target)return warn('Tablica više nije dostupna.');
-    if(target.local){
+    if(k==='table'&&review(c)&&analytical(target)&&Q(c,'saved')){
+      return c.go('calculations',{trialSource:id});
+    }
+    if(target.local||(k==='cell'&&review(c)&&analytical(target))){
       Object.assign(u,{sid:id,table:true,cell:k==='cell'?address(+r,+col):'',remove:false});
       if(!Q(c,'set'))return c.go('calculations');
-      return refresh();
+      return refreshAt('.sc-edit-cell');
     }
-    c.ui.ev={...c.ui.ev,role:c.teacher?'teacher':'student',sid:id,r:k==='cell'?+r:undefined,c:k==='cell'?+col:undefined,importing:false,remove:false};
-    return c.go(k==='cell'?'values':'evidence');
+    u.table=false;
+    c.ui.ev={...c.ui.ev,role:c.teacher?'teacher':'student',sid:id,r:k==='table'?undefined:+r,c:k==='table'?undefined:+col,importing:false,remove:false};
+    return c.go(k==='table'?'evidence':'values');
   }
   if(k==='calculate'||k==='chart'||k==='protocol'){
     Object.assign(u,{table:false,importing:false,entry:null});
@@ -356,7 +485,7 @@ function action(c,cmd,el){
     Object.assign(u,{sid,form:{sid,op,cells:cells.map(({r,c})=>({r,c})),places,label,pid},chart:null,table:false,importing:false});
     return c.go('calculations');
   }
-  if(k==='trial'){u.chosen=id;u.trial=null;return c.go('reproduce');}
+  if(k==='trial'){u.chosen=id;if(!review(c)||u.trial?.step===3)u.trial=null;return c.go('reproduce');}
   if(k==='begin'&&t?.step===0){t.step=1;return refresh();}
   if(k==='back'&&t?.step>0){t.step--;return refresh();}
   if(k==='reset'){u.trial=null;return refresh();}
@@ -390,10 +519,11 @@ function action(c,cmd,el){
   }
   if(k==='filter'){
     const min=val(c,'min');if(min&&!valid(min))return warn('Upiši broj ili ostavi granicu praznu.');
+    delete p.tableDraft;
     Object.assign(p,{q:val(c,'filter'),min});return refresh();
   }
-  if(k==='style'){p.style=p.style==='bar'?'dot':'bar';return refresh();}
-  if(k==='select-row'){p.selected=+r;return refresh();}
+  if(k==='style'){p.style=p.style==='bar'?'dot':'bar';return refreshAt('[data-do=sc-style]');}
+  if(k==='select-row'){p.selected=+r;return refreshAt('.sc-bar[aria-pressed=true]');}
   if(k==='reset-chart'){u.chart=prepChart(d);return refresh();}
   if(k==='use-row'){
     const next=setup(d);
@@ -407,5 +537,16 @@ function action(c,cmd,el){
     u.form=next;return c.go('calculations');
   }
 }
-for(const [key,render] of Object.entries({calculations,journal,reproduce,charts}))register(key,{render,mount,action});
+// Populate the first real paragraph without replacing a focused input or
+// silently assigning the calculation or decision to that paragraph.
+function firstText(c,next){
+  const picker=Q(c,'pid')||Q(c,'block');
+  if(!review(c)||!picker)return false;
+  c.blocks=next.blocks;
+  for(const [id,title] of Object.entries(blockOpt(c))){
+    if(id)picker.add(new Option(title,id));
+  }
+  return false;
+}
+for(const [key,render] of Object.entries({calculations,journal,reproduce,charts}))register(key,{render,mount,action,firstText});
 })();

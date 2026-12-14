@@ -10,6 +10,7 @@ import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { readingSettingsHr } from "../../../../packages/app/src/host/editor/reading-settings/messages.hr";
+import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { dialogsBHr } from "../../../../packages/app/src/host/editor/dialogs-b/messages.hr";
 import { requestToolbar } from "./toolbar-request";
 import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
@@ -70,6 +71,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const commands = [
     action("shortcuts", text.shortcuts, showShortcuts, "Ctrl+/"),
     action("find", text.findAndReplace, openFind, "Ctrl+F"),
+    ...(dialogOffered("chapter") ? [action("chapter", leftHr.addChapter.title, later(edit(() => { requestDialog("chapter"); })))] : []),
     // ED-16 (NF2-P14): the one history dialog, offered only where a host knows the document.
     ...(dialogOffered("reading") ? [action("reading", readingSettingsHr.menu, later(() => { requestDialog("reading"); }))] : []),
     ...(workHistoryOffered() ? [action("history", text.history, () => { requestWorkHistory(); })] : []),

@@ -8,6 +8,7 @@ import { elementsById } from "../comments/along-text";
 import type { N11Version } from "../n11/model";
 import type { OutlineEntry } from "./outline-model";
 import type { StudioSource } from "./studio-sources";
+import { useReviewWheel, type ReviewWheel } from "./use-review-wheel";
 import { studioSync } from "./studio-sync";
 import StudioReplay from "./StudioReplay";
 import { StudioRecorder } from "./StudioRecorder";
@@ -30,6 +31,8 @@ type Props = {
   documentId: string;
   onComment: (id: string, quote: string, body: string, start?: number) => boolean;
   visible: boolean;
+  wheelEnabled?: boolean;
+  onWheel?: () => void;
   manuscript: RefObject<HTMLDivElement | null>;
   title?: string;
   version?: number;
@@ -68,6 +71,7 @@ export default function StudioWorkspace(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [mounted, setMounted] = useState(false);
+  const [waitingForText, setWaitingForText] = useState(false);
   const [failed, setFailed] = useState(false);
   const channel = useRef<MessagePort | null>(null);
   const saveTicket = useRef<number | undefined>(undefined);
@@ -75,6 +79,8 @@ export default function StudioWorkspace(props: Props) {
     // "saved" is emitted only after the synchronizer drains all pending writes.
     channel.current?.postMessage({ type: "studio-status", status, ticket: saveTicket.current });
   }));
+  const copy = useRef<HTMLIFrameElement>(null);
+  const [rehearsal, setRehearsal] = useState<{ input: unknown; running: boolean } | null>(null);
   const [example, setExample] = useState<string | false>(false);
   const [recording, setRecording] = useState<{ port: MessagePort; ticket: number } | null>(null);
   const [exchange, setExchange] = useState<Exchange | null>(null);
@@ -86,6 +92,29 @@ export default function StudioWorkspace(props: Props) {
   const generation = useRef(0);
   const { visible, onClose, onTools, manuscript } = props;
 
+  // A new work may publish its first paragraph while the teacher has a tool open.
+  // Never replace a populated snapshot mid-review or remount private drafts.
+  useEffect(() => {
+    if (!waitingForText || !visible || !sent.current || props.version !== undefined ||
+        !current() || !channel.current || !manuscript.current) return;
+    const input = snapshot(props);
+    if (!input.blocks.some(block => !block.level && block.text.trim())) return;
+    channel.current.postMessage({ ...input, type: "studio-first-text", sources: props.sources ?? [] });
+    setWaitingForText(false);
+  }, [waitingForText, visible, props, current, manuscript]);
+
+  const wheel = useRef<ReviewWheel | null>(null);
+  useReviewWheel(manuscript, !!props.wheelEnabled && !!props.onWheel, async (target, active) => {
+    if (!current()) return;
+    const saved = await sync.open();
+    const settings = saved.notes as { continuity?: { teacher?: { circle?: boolean } } };
+    if (!active() || !current() || saved.status === "expired" || settings.continuity?.teacher?.circle === false) return;
+    const block = manuscriptBlocks(props).find(b => b.id === target.id && !b.level);
+    if (!block?.text.startsWith(target.word, target.start)) return;
+    wheel.current = target;
+    props.onWheel?.();
+  });
+
   function verify(nodeId: string, quote: string) {
     if (!current() || !props.manuscript.current || !quote.trim()) return false;
     const block = manuscriptBlocks(props).find(b => b.id === nodeId && !b.level);
@@ -95,10 +124,11 @@ export default function StudioWorkspace(props: Props) {
   function resume() {
     setExchange(null);
     setExample(false);
+    setRehearsal(null);
     setPeer(false);
     requestAnimationFrame(() => {
       frame.current?.focus();
-      channel.current?.postMessage({ type: "studio-resume", from: exchange?.lane ?? (peer ? "peer" : example && example !== "home" ? "preview" : "example") });
+      channel.current?.postMessage({ type: "studio-resume", from: rehearsal ? "rehearsal" : exchange?.lane ?? (peer ? "peer" : example && example !== "home" ? "preview" : "example") });
     });
   }
 
@@ -119,10 +149,14 @@ export default function StudioWorkspace(props: Props) {
     if (!visible) {
       if (sent.current) channel.current?.postMessage({ type: "studio-hide" });
       sent.current = false;
+      setWaitingForText(false);
       setExample(false);
+      setRehearsal(null);
       setPeer(false);
       setRecording(null);
       setExchange(null);
+      wheel.current = null;
+      modal.removeAttribute("data-wheel");
       modal.close();
       return;
     }
@@ -137,14 +171,20 @@ export default function StudioWorkspace(props: Props) {
       const request = ++generation.current;
       void sync.open().then(saved => {
         if (request !== generation.current || target !== channel.current || !sent.current || !modal.open) return;
-        target.postMessage({ ...input, ...saved, sources: props.sources ?? [], defence: defence.latest.current });
+        if (wheel.current) modal.setAttribute("data-wheel", "");
+        target.postMessage({ ...input, ...saved, wheel: wheel.current, sources: props.sources ?? [], defence: defence.latest.current });
+        setWaitingForText(props.version === undefined && !input.blocks.some(block => !block.level && block.text.trim()));
         frame.current?.focus();
       });
     };
     const handle = (event: MessageEvent) => {
       const message = event.data;
+      if (message?.type === "studio-wheel-end") modal.removeAttribute("data-wheel");
       if (exchange) return;
       if (!peer && !example && !recording && !defence.dialog) {
+        if (message?.type === "studio-rehearse" && !rehearsal && current()) {
+          return setRehearsal({ input: message, running: false });
+        }
         if (message?.type === "studio-replay" && current()) {
           const nodeId = typeof message.nodeId === "string" && message.nodeId.length <= 160 ? message.nodeId : "";
           return setExchange({ lane: "replay", nodeId });
@@ -226,6 +266,20 @@ export default function StudioWorkspace(props: Props) {
     };
     // Transfer no text to a WindowProxy. Only the original document holds the paired port.
     const receive = (event: MessageEvent) => {
+      // Only the private review can request a rehearsal. Its sibling has
+      // no access to the Studio command handler, even after changing roles.
+      if (rehearsal?.running && copy.current && event.source === copy.current.contentWindow &&
+          event.origin === "null" && event.data?.type === "rehearsal-ready" && event.ports[0]) {
+        if (current()) {
+          event.ports[0].postMessage(rehearsal.input);
+          copy.current.focus();
+        }
+        event.ports[0].close();
+        return;
+      }
+      if (copy.current && event.source === copy.current.contentWindow && event.data?.type === "rehearsal-close") {
+        return resume();
+      }
       if (!frame.current || event.source !== frame.current.contentWindow || event.origin !== "null" ||
           event.data?.type !== "studio-ready" || !event.ports[0]) return;
       channel.current?.close();
@@ -241,13 +295,13 @@ export default function StudioWorkspace(props: Props) {
     init();
     const timer = setTimeout(() => { if (!channel.current) setFailed(true); }, 10000);
     return () => { if (channel.current) channel.current.onmessage = null; window.removeEventListener("message", receive); clearTimeout(timer); };
-  }, [props, exchange, current, recording, defence, peer, example, visible, mounted, manuscript, onClose, onTools, sync]);
+  }, [props, rehearsal, exchange, current, recording, defence, peer, example, visible, mounted, manuscript, onClose, onTools, sync]);
 
   return <>
     {sentence && !visible && <SentenceFocus sentence={sentence} clear={setSentence} />}
     <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={(event) => {
       if (event.target !== event.currentTarget) return;
-      if (!example && !peer && !exchange) return onClose();
+      if (!rehearsal && !example && !peer && !exchange) return onClose();
       event.preventDefault();
       resume();
     }}>
@@ -270,11 +324,26 @@ export default function StudioWorkspace(props: Props) {
       current={current} verify={verify} onClose={resume}
       onComment={(id, quote, text) => !props.selection && props.onComment(id, quote, text)} />}
     {peer && <PeerReview key={props.assignmentId} assignmentId={props.assignmentId} studio={{ title: props.title, back: resume }} />}
-    {example && <section className={styles.sample}>
-      <h2>Ogledni rad</h2>
-      <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorene predaje i bilješke neće se prenijeti.</p>
+    {visible && rehearsal && (rehearsal.running
+      ? <iframe ref={copy} title="Vježba na kopiji predaje" referrerPolicy="no-referrer"
+          sandbox="allow-scripts" src={BASE_PATH + "/studio60/review.html?rehearsal"} />
+      : <section className={styles.sample} data-practice aria-label="Vježba na kopiji predaje">
+          <h2>Vježba na kopiji predaje</h2>
+          <p>Vježba koristi tekst ove predaje bez privatnih bilježaka. Javni zapisi i odgovori studenta samo su dio vježbe.</p>
+          <p>Ništa se ne šalje ni trajno sprema. Zatvaranjem vježbe gubiš izmjene i vraćaš se u pregled predaje.</p>
+          <div><button autoFocus onClick={() => setRehearsal({ ...rehearsal, running: true })}>Pokreni vježbu</button>
+            <button onClick={resume}>Odustani</button></div>
+        </section>)}
+    {example && <section className={styles.sample} data-practice aria-label="Vježba na oglednom radu">
+      <h2>Vježba na oglednom radu</h2>
+      <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorenog rada i privatne bilješke ostaju ovdje.</p>
+      <p>Koristi samo izmišljene podatke. Promjene u vježbi mogu ostati u ovom pregledniku.</p>
+      {example === "slides" && <p>Za prvi privatni slajd vrati se u Studio i u izborniku „Nastavnik” odaberi „Sastavi slajd”.</p>}
       {example !== "home" && <a href={BASE_PATH + "/studio60/index.html?studio=" + example + "&preview=student"}
         target="_blank" rel="noopener noreferrer">{example === "peer" ? "Isprobaj kao recenzent" : "Isprobaj kao student"} ↗</a>}
+      {example !== "home" && <a href={BASE_PATH + "/studio60/index.html?studio=" + example}
+        target="_blank" rel="noopener noreferrer">Isprobaj isti alat kao nastavnik ↗</a>}
+      <a href={BASE_PATH + "/studio60/index.html?studio=home"} target="_blank" rel="noopener noreferrer">Otvori svih 60 radnji ↗</a>
       <a href={BASE_PATH + "/studio60/index.html"} target="_blank" rel="noopener noreferrer">Otvori mentorski pregled ↗</a>
       <a href={BASE_PATH + "/studio60/draft.html"} target="_blank" rel="noopener noreferrer">Otvori nacrt za pisanje ↗</a>
       <div><button onClick={resume} autoFocus>Natrag u Studio</button>
@@ -282,7 +351,7 @@ export default function StudioWorkspace(props: Props) {
     </section>}
     {failed && <div role="alert">Studio se nije učitao. <button onClick={onTools}>Alati aplikacije</button>
       <button onClick={onClose}>Na rad</button></div>}
-    {mounted && <iframe hidden={!!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
+    {mounted && <iframe hidden={!!rehearsal || !!exchange || peer || !!example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
       src={BASE_PATH + "/studio60/review.html"} />}
     </dialog>

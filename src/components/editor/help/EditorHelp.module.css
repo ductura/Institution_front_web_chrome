@@ -55,7 +55,8 @@
 
 /* No item grows, and none is wider than the row: at 320 px the icon bar is held to the row's width,
    so its fit (toolbar-fit) moves tools into "Više" instead of the page scrolling sideways (WCAG 1.4.10). */
-.toolbar > * {
+/* Floating menus use their own viewport limit and edge inset. */
+.toolbar > :where(:not([role="menu"])) {
   flex: none;
   min-width: 0;
   max-width: 100%;

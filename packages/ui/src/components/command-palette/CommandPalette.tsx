@@ -70,11 +70,21 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
     const viewport = window.visualViewport;
     if (!viewport) return;
     // Mobile keyboards often resize the visual viewport without changing dvh.
-    const element = list.current;
-    const resize = () => element.style.setProperty("--palette-height", `${viewport.height}px`);
+    const element = list.current.closest("dialog");
+    if (!element || document.documentElement.hasAttribute("data-editor-look")) return;
+    const resize = () => {
+      // The keyboard may also pan the viewport. Leave pinch zoom to the browser.
+      if (viewport.scale > 1 || !viewport.height) return;
+      element.style.setProperty("--palette-height", `${viewport.height}px`);
+      element.style.setProperty("--palette-top", `${viewport.offsetTop || 0}px`);
+    };
     resize();
     viewport.addEventListener("resize", resize);
-    return () => viewport.removeEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
   }, [open]);
 
   const changeQuery = (value: string) => {

@@ -203,7 +203,7 @@
       <div class="d-between"><h3>${edit?'Uredi vezu':'Poveži izvor s radom'}</h3>${g.direct.length?mini('link-stop','X','Zatvori uređivanje'):''}</div>
       ${paras(c).length?`<div class="d-grid">${lbl('anchor','Izravna veza s odlomkom',choices(c),edit?.block||chosen?.id||c.selected)}${lbl('role','Uloga izvora',depKinds,edit?.type||'claim')}</div>
       ${lbl('target','Koji se odlomak oslanja na njega?',choices(c,'Bez dodatne veze'),edit?.target||'')}
-      <div class="d-row">${btn('link-save','Spremi vezu','Check','primary')}${edit?btn('link-delete','Ukloni vezu','Unlink2','quiet',edit.id):''}</div>`:'<p class="d-note">Najprije dodaj odlomak u rad.</p>'}
+      <div class="d-row">${btn('link-save','Spremi vezu','Check','primary')}${edit?btn('link-delete','Ukloni vezu','Unlink2','quiet',edit.id):''}</div>`:`<p class="d-note">${c.privateReview&&c.teacher&&!c.imported?'Izvor možeš povezati s odlomkom kad student započne rad.':'Najprije dodaj odlomak u rad.'}</p>`}
     </section>`:chosen?`<section class="d-card d-stack">
       <div class="d-between"><span class="d-kicker">${h(chosen.heading)} · ${direct?'Izravna veza':'Posredna veza'}</span>${btn('jump','Na odlomak','ArrowUpRight','quiet',chosen.id)}</div>
       <div class="d-quote">${h(chosen.text)}</div>

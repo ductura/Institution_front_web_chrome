@@ -43,11 +43,12 @@ export default function StatusBoard() {
     if (!stagingHost() || !document.hidden) void mounted();
     const stopPoll = backgroundPoll(() => void mounted(), POLL_MS);
     const tick = setInterval(() => setNow(moment()), TICK_MS);
+    // On staging backgroundPoll already requests fresh data on visibility.
     const stopWake = onWake(window, document, () => {
       if (stagingHost() && document.hidden) return;
       setNow(moment());
       void mounted();
-    }, !stagingHost());
+    }, stagingHost() ? () => setNow(moment()) : undefined);
     return () => {
       controller.abort();
       stopWake();
