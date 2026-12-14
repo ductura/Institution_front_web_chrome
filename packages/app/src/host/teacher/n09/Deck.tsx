@@ -75,8 +75,7 @@ export function Deck(p: DeckProps) {
           </label>
         </div>
       </div>
-      {p.rail}
-      {p.foot}
+      <div className={deck.timeline}>{p.rail}{p.foot}</div>
     </div>
   );
 }

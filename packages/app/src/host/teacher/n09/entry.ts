@@ -1,3 +1,5 @@
+import { isTab, reviewPath, TAB_PARAM, type TabId } from "../work/review/tabs";
+
 // A replay may open from several surfaces. Rebuild the return path from the
 // current authorised work and fixed routes, never from a supplied URL.
 export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "teacherView" | "history" | "mentor" | "submission" | "receipt" | "submitted";
@@ -27,14 +29,15 @@ function readTarget(params: URLSearchParams): ReplayTarget | null {
   return { kind: key === "sesija" ? "session" : "place", at: value };
 }
 
-export function replayLink(replayHref: string, from: ReplayOrigin, target?: ReplayTarget): string {
+export function replayLink(replayHref: string, from: ReplayOrigin, target?: ReplayTarget, reviewTab?: TabId): string {
   const params = new URLSearchParams();
   if (from !== "work") params.set("iz", from);
+  if (from === "review" && reviewTab) params.set(TAB_PARAM, reviewTab);
   if (target?.kind === "session") params.set("sesija", target.at);
   if (target?.kind === "place") params.set("mjesto", target.at);
   if (target?.kind === "step") params.set("promjena", String(target.index));
   if (target?.kind === "paragraph") params.set("odlomak", target.id);
-  if (target && !readTarget(params)) return replayLink(replayHref, from);
+  if (target && !readTarget(params)) return replayLink(replayHref, from, undefined, reviewTab);
   const query = params.toString();
   return query ? `${replayHref}?${query}` : replayHref;
 }
@@ -64,6 +67,8 @@ export function replayEntry(search: string, workHref: string, role: "student" | 
   if (role === "teacher") {
     if (from === "submitted") return { from, target, backHref: workHref + session };
     if (from === "review") {
+      const tab = single(params, TAB_PARAM);
+      if (target?.kind !== "place" && isTab(tab)) return { from, target, backHref: reviewPath(workHref, tab) };
       const place = target?.kind === "place" ? `&mjesto=${encodeURIComponent(target.at)}` : "";
       return { from, target, backHref: `${workHref}/pregled?kartica=reprodukcija${place}` };
     }

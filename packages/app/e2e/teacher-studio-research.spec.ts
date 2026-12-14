@@ -28,6 +28,9 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
           if (data.type === "studio-replay") document.body.dataset.target = data.nodeId;
         }
       };
+      window.addEventListener("test-replay-return", () => {
+        port.postMessage({ type: "studio-resume", from: "replay" });
+      });
       window.addEventListener("test-discussion", event => {
         port.postMessage({ type: "studio-defence", feed: (event as CustomEvent).detail });
       });
@@ -61,6 +64,24 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
   }
   return { frame, click, go };
 }
+
+test("mentor replay opens from the mobile header and returns focus without losing the search", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 750 });
+  const { frame } = await openReview(page, "empty");
+  const replay = frame.getByRole("button", { name: "Reprodukcija rada", exact: true });
+  const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
+  await expect(replay).toBeDisabled();
+  await search.fill("24");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(replay).toBeEnabled();
+  await expect(replay).toBeInViewport();
+  await replay.click();
+  await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
+  await expect(page.locator("body")).toHaveAttribute("data-target", "2");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-replay-return")));
+  await expect(replay).toBeFocused();
+  await expect(search).toHaveValue("24");
+});
 
 test("the first paragraph waits for the teacher menu to close by Escape or outside click", async ({ page }) => {
   for (const dismiss of ["escape", "outside"]) {

@@ -28,21 +28,17 @@
 .heading h2, .overview h3, .stats dd { font-family: var(--ff-reading, Georgia, serif); font-weight: 550; line-height: 1.12; letter-spacing: -.025em; }
 .heading h2 { font-size: clamp(1.75rem, 6cqi, 2.8rem); max-width: 84%; margin: 10px 0; text-wrap: balance; }
 .overview h3 { font-size: 1.55rem; margin: 18px 0; }
-.row, .tools { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
-.row { justify-content: space-between; }
+.tools { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .overview a, .tools button, .picker button, .choice {
   display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
   color: var(--gold); gap: 8px; min-height: 44px; font: 550 .9375rem/1.3 var(--ff-ui, system-ui);
   cursor: pointer; text-underline-offset: .22em;
 }
-.overview .play, .tools > *, .choice, .picker button {
+.tools > *, .choice, .picker button {
   padding: 8px 13px; border-radius: 9px; border: 1px solid var(--rule); background: var(--surface); text-decoration: none;
 }
-.overview .play { color: var(--surface); background: var(--fg); }
 .overview a:hover, .tools button:hover { text-decoration: underline; }
 .tools { margin-top: 16px; gap: 8px; }
-.version { display: inline-flex; align-items: center; gap: 8px; }
-.version svg { color: var(--gold); border: 1px solid; border-radius: 50%; padding: 2px; box-sizing: content-box; }
 .session {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px;
   padding: 12px; margin-top: 16px; border-radius: 12px;
@@ -84,7 +80,6 @@
   .tools > * { flex: 1 1 40%; text-align: center; }
   .session { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .session a { border-top: 1px solid var(--rule); padding-top: 5px; }
-  .row .play { width: 100%; }
   .heading h2 { max-width: 100%; }
 }
 

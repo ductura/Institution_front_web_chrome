@@ -1656,3 +1656,65 @@
 @media (max-height: 680px) {
   .pop .play { width: 44px; height: 44px; }
 }
+
+/* Keep the transport in the same palette as the writing history. */
+.pop .bar:has([data-rp-v5]) {
+  min-width: 0;
+  padding-top: 0;
+  box-shadow: 0 -4px 24px #12110f0a;
+}
+
+.pop .bar:has([data-rp-v5]) .play {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(var(--rp-play1), var(--rp-play2));
+  color: var(--rp-playInk);
+  border-radius: 50%;
+  box-shadow: none;
+  padding: 0;
+}
+
+.pop .bar:has([data-rp-v5]) .play:hover:not(:disabled) {
+  background: var(--rp-play1);
+  scale: 1;
+}
+
+.pop .bar:has([data-rp-v5]) .speed {
+  background: var(--rp-surface);
+  border-radius: 8px;
+  color: var(--rp-ink);
+}
+
+.pop .bar:has([data-rp-v5]) .speed:hover { background: var(--rp-hover); }
+.pop .bar:has([data-rp-v5]) :focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 1px; }
+.pop .bar:has([data-rp-v5]) .legend { right: 8px; }
+
+/* Use the player's existing embedded typefaces and its user-selected text scale. */
+.pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+  font-size: calc(clamp(1.125rem, 1.42vw, 1.4375rem) * var(--tz, 1));
+  line-height: 1.78;
+}
+.pop:has([data-rp-v5]) .sheet p { text-align: start; margin-bottom: .85em; }
+.pop:has([data-rp-v5]) .sheet h2 { font-size: 1.28em; line-height: 1.2; }
+.pop:has([data-rp-v5]) .sheet h3,
+.pop:has([data-rp-v5]) .sheet h4 { font-size: 1.08em; }
+
+@media (max-width: 720px) {
+  .pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+    font-size: calc(1rem * var(--tz, 1));
+    line-height: 1.72;
+  }
+  .pop .bar:has([data-rp-v5]) .legend { right: auto; }
+}
+
+/* In a short landscape window, preserve a scrollable reading area above the tracks. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pop:has([data-rp-v5]) {
+    overflow-y: auto;
+    grid-template-rows: auto minmax(9rem, 1fr) auto;
+  }
+}
+
+/* Keep the key outside the active clips, including when the device rotates. */
+.pop .bar:has([data-rp-v5]) .legend { top: 0; bottom: auto; right: 0; left: auto; }
+.pop .bar:has([data-rp-v5]) .legendOpen { height: 36px; min-height: 36px; }

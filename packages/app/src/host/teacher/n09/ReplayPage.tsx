@@ -44,6 +44,7 @@ import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf,
 import { originsAt, originsBefore } from "./sheet";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
+import { V5Timeline } from "./V5Timeline";
 import { Rail } from "./Rail";
 import { Panel } from "./Panel";
 import { TopBar } from "./TopBar";
@@ -278,14 +279,15 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     if (!playing) return;
     // A session that ran out lets go of its bound, so "Nastavi" and the large button play on through the whole work.
     if (playNext === null) { setPlaying(false); setOnly(null); return; }
-    // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. A tick moves on from the step at or
+    // Batch changes faster than a frame, stopping at the first required mark or repeat boundary. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
     const delay = stepDelay(speed);
     // Before the first step of what plays (the empty sheet, or the work as the session found it) the replay holds a beat.
     const hold = playFrom(playSteps, n) < 0;
     const tick = hold ? 900 : Math.max(16, delay);
     const timer = setTimeout(() => {
-      const to = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      const candidate = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      const to = repeatEnd !== null && repeatEnd >= n ? Math.min(candidate, repeatEnd) : candidate;
       setN(to);
       if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
       if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
@@ -844,8 +846,11 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
         onRestart={restart} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
-        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
-          session={hereSession?.number ?? null} onSeek={seek} />}
+        rail={<V5Timeline spans={scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
+          total={player.total} session={hereSession?.number ?? null} seek={seek}>
+          <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
+          session={hereSession?.number ?? null} onSeek={seek} />
+        </V5Timeline>}
         foot={(
         <div className={styles.legend}>
           {/* The work's totals sit in the deck with the rail (Daniel 10. 12.). No count of characters by origin (D-127,
@@ -1011,8 +1016,9 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
 
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
-  const { outcome, retry, current } = useReplay(documentId, session);
   const entry = useReplayEntry(workHref, "teacher");
+  const { outcome, retry, current } = useReplay(documentId, session, entry.submittedRevision === undefined
+    ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);

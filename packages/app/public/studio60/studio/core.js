@@ -254,6 +254,8 @@ function firstText(){
  // Keep an active selection, the directory, and any open teacher menu intact.
  const model=D30.host.read();
  if(model.key!==ctx.key||!model.blocks.length)return;
+ const replay=head.querySelector('[data-sys=work-replay]');
+ if(replay)replay.disabled=false;
  const refresh=screens.get(key)?.firstText?.(ctx,model);
  // Keep search results and the caret intact while enabling the toolbar.
  if(key==='home')ctx.blocks=model.blocks;
@@ -338,6 +340,7 @@ function render(y=0,fresh=false){
  const item=find(key),masked=key==='blind'||key==='peer',home=key==='home';
  head.innerHTML=`<button type="button" class="d-return" data-sys="close" aria-label="Natrag na rad">${icon('ArrowLeft',19)}<span>Na rad</span></button><button type="button" data-dgo="home" class="d-logo"><img src="swallow.svg" alt="" width="31">Studio</button>
  <div class="d-file">${masked?'Anonimni prikaz':h(ctx.title)}<span>${h(ctx.version)}</span></div>
+ ${inReview()&&!ctx.imported&&!masked?`<button type="button" class="d-work-replay" data-sys="work-replay" aria-haspopup="dialog" aria-label="Reprodukcija rada" ${ctx.blocks.length?'':'disabled'}>${icon('Play',15)}<span>Reprodukcija</span></button>`:''}
  ${inReview()?`<button type="button" class="d-role" data-sys="teacher" aria-expanded="false" aria-controls="d-teacher" title="Alati nastavnika">${icon('GraduationCap',17)}<span>Nastavnik</span>${icon('GitCompareArrows',15)}</button>
  <div id="d-teacher" class="d-teacher d-card" hidden>
    <div class="d-note">Bilješke su privatne. Slanje komentara potvrđuješ zasebno.</div>
@@ -425,6 +428,7 @@ function boot(){
   }
   if(sys==='example')return D30.host.example(find(key)?.id,el);
   if(sys==='retry')return D30.host.retry();
+  if(sys==='work-replay'&&inReview()&&!ctx.imported)return D30.host.replay(ctx.selected,el);
   if(sys==='replay'&&inReview()&&!ctx.imported)return D30.host.replay(ctx.selected);
   if(sys==='comment')return D30.host.comment(ctx.selected);
   if(sys==='native')return D30.host.nativeTools();

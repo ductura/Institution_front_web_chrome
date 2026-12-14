@@ -5,7 +5,7 @@ import { sourceLabel } from "@/components/replay/replay-view";
 import { n09Messages as m } from "./messages.hr";
 
 // ED-REPRODUKCIJA-VIDEO: the record keeps every key as a change, so playback moves like a video, key by key.
-export const SPEEDS = [1, 2, 4, 8] as const;
+export const SPEEDS = [0.5, 1, 2, 4, 8, 32, 128] as const;
 export type Speed = (typeof SPEEDS)[number];
 export const DEFAULT_SPEED: Speed = 2;
 

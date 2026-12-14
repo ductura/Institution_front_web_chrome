@@ -1,7 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Button } from "@ductura/ui";
+import { Icon } from "../n06/StudioIcons";
+import replay from "../../submitted/replay.module.css";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import type { ReplayOutcome } from "@/client/replay";
@@ -52,14 +53,14 @@ export default function SubmittedReplay({ target }: { target: SubmittedReplayTar
   if (outcome?.kind === "signedOut") return <p role="alert">{text.signedOut}</p>;
   if (outcome?.kind === "ok") {
     if (outcome.player.total === 0) return <p role="status">{text.replayEmpty}</p>;
-    return <Suspense fallback={<p role="status">{text.replayLoading}</p>}>
+    return <div className={replay.player}><Suspense fallback={<p role="status">{text.replayLoading}</p>}>
       <Player player={outcome.player} sessions={outcome.sessions} target={{ kind: "step", index: 0 }} intro={text.replay} pasteAbove={pasteAbove} />
-    </Suspense>;
+    </Suspense></div>;
   }
   return <>
     {outcome !== null && <p role="alert">{text.replayUnavailable}</p>}
-    <Button tone="secondary" onClick={() => void open().catch(() => setOutcome({ kind: "unavailable" }))}>
-      {outcome === null ? text.replay : text.retry}
-    </Button>
+    <button type="button" className={replay.play} onClick={() => void open().catch(() => setOutcome({ kind: "unavailable" }))}>
+      <Icon name="play" />{outcome === null ? text.replay : text.retry}
+    </button>
   </>;
 }

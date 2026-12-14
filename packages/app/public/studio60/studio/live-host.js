@@ -196,7 +196,7 @@
       post('studio-microphone', { ticket: ++micTicket });
       return () => { if (onRecording === done) onRecording = null; };
     },
-    replay: id => post('studio-replay', { nodeId: targets.get(id) }),
+    replay: (id, trigger) => { source = trigger; post('studio-replay', { nodeId: targets.get(id) }); },
     peerReview: () => post('studio-peer'),
     portfolioSummary: () => summary,
     requestPortfolioSummary,
@@ -293,7 +293,7 @@
         return;
       }
       if (input.from === 'portfolio') requestPortfolioSummary();
-      if (['portfolio','preview','example'].includes(input.from)) {
+      if (['portfolio','preview','example','replay'].includes(input.from)) {
         const previous = source;
         source = null;
         if (previous?.isConnected && previous.getClientRects().length) {
