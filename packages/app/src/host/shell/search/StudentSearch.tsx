@@ -154,7 +154,7 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
         <span className={styles.label} aria-hidden="true">{searchText.button}</span>
       </button>
       <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
-        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} status={message} onQueryChange={setQuery} onClose={() => show(false)}
+        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {
           const route = index.routes.get(id);
           if (role === "teacher" || role === "admin") targetRoleItem(id);

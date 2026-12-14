@@ -44,3 +44,12 @@
   }
   .empty { margin: 0; }
 }
+
+.recovery { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.recovery .empty { margin: 0; }
+.reset {
+  min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--radius-sm);
+  color: var(--ink); background: transparent; font: inherit; text-decoration: underline; cursor: pointer;
+}
+.reset:hover { background: var(--hover); }
+.reset:focus-visible { outline: var(--focus-width) solid var(--focus-ring); }

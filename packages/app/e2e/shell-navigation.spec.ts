@@ -139,3 +139,21 @@ test("an unbroken course query fits on a narrow phone and Escape returns focus",
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("abc".repeat(60));
 });
+
+test("keyboard users can leave the phone menu and clear an empty search", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
+  const menu = page.getByRole("button", { name: "Izbornik", exact: true });
+  await menu.press("Enter");
+  await expect(page.locator("aside a[href]:focus")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Pretraga" });
+  const input = dialog.locator("input");
+  await input.fill("nepostojeci-upit-1234567");
+  await dialog.getByRole("button", { name: "Očisti upit" }).click();
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(dialog.getByRole("option").first()).toBeVisible();
+});
