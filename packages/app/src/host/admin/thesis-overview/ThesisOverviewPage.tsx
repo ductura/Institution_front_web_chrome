@@ -1,5 +1,6 @@
 "use client";
 
+import { Grouped } from "../../shared/Grouped";
 import { Button, Card, DataTable, PageFrame, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -137,11 +138,14 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
         {status === "unavailable" && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />}
         {status === "ready" && (
           <>
-            <DataTable
-              caption={t.caption} columns={columns} rows={rows}
+            <Grouped scope="admin-theses" label="Po statusu" items={rows} by={row=>t.stages[row.stage]}
+              alternative={{label:"Po vrsti rada",by:row=>t.workTypes[row.workType]}}>
+              {items=><DataTable
+              caption={t.caption} columns={columns} rows={items}
               rowKey={(r) => r.documentId ?? `${r.workType}:${r.studentName?.familyName ?? ""}:${r.defenseAt ?? ""}:${rows.indexOf(r)}`}
               empty={filter === "" ? t.emptyAll : t.empty}
-            />
+            />}
+            </Grouped>
             {/* No link: "Učitaj još" below asks again. */}
             {more === "failed" && <LoadAlert body={t.moreUnavailable} />}
             {next !== null && <Button tone="secondary" busy={more === "busy"} onClick={() => void loadMore()}>{more === "busy" ? t.loadingMore : t.loadMore}</Button>}

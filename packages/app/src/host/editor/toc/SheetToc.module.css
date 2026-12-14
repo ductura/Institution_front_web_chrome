@@ -92,3 +92,25 @@
   box-sizing: border-box;
   margin: 0;
 }
+
+/* On a continuous phone sheet with no headings yet, leave the first paragraph in reach.
+   The literature jump stays available. A list of figures/tables always keeps the full layout. */
+@media screen and (max-width: 760px) {
+  :global(article.sheet:not([data-paged])) .box:has(> .empty + .line:last-child) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .box:has(> .empty + .line:last-child) > .title { margin: 0; font-size: 1.15em; }
+  .box:has(> .empty + .line:last-child) > .empty { grid-column: 1; font-size: .92em; }
+  .box:has(> .empty + .line:last-child) > .line {
+    grid-area: 1 / 2 / 3;
+    align-items: center;
+    min-height: 44px;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: .18em;
+  }
+}

@@ -2,6 +2,7 @@
 
 import { fold } from "@ductura/ui";
 import { useEffect, useId, useRef, useState } from "react";
+import { replayLink } from "../n09/entry";
 import { reviewPath } from "../work/review/model";
 import { BrandMark } from "./StudioIcons";
 import styles from "./studio-dialog.module.css";
@@ -77,7 +78,7 @@ function directory(work: string, submitted: boolean): Group[] {
       ["Komentari i prijedlozi", "talk", "comments", "odgovori"],
       ["Kriteriji i procjene", "check", "tools", "ocjena rubrika banka komentara međurokovi"],
       ["Sažetak procesa", "list", { href: work + "/sazetak" }],
-      ["Reprodukcija", "play", { href: work + "/reprodukcija" }],
+      ["Reprodukcija", "play", { href: replayLink(work + "/reprodukcija", "studio") }],
     ]],
     ["Radni prostor", "desk", [
       ["Prikaz", "theme", "appearance", "tema izgled papir veličina"],

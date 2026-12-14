@@ -5,6 +5,7 @@ import type { JcsJsonValue } from "@/domain/forensics/jcs";
 
 import {
   buildReplayTimeline,
+  type ReplayAnnotation,
   type ReplayChangeKind,
   type ReplayResolution,
   type ReplayStepReplayer,
@@ -41,7 +42,7 @@ export type ReplayGap =
   | "not_resumed";
 
 /** One change, as the player shows it: no time of any kind. */
-export type ReplayPlayerChange = {
+export type ReplayPlayerChange = ReplayAnnotation & {
   /** 1 to N, in chain order. */
   index: number;
   kind: ReplayChangeKind;
@@ -65,7 +66,7 @@ export type ReplayPlayerEntry =
   | { entry: "gap"; gap: ReplayGap; beforeIndex: number };
 
 export type ParagraphHistoryEntry =
-  | {
+  | (ReplayAnnotation & {
       entry: "change";
       index: number;
       kind: ReplayChangeKind;
@@ -74,7 +75,7 @@ export type ParagraphHistoryEntry =
       after: string | null;
       removed: string;
       inserted: string;
-    }
+    })
   | { entry: "gap"; gap: ReplayGap; beforeIndex: number };
 
 export type ReplayPlayer =
@@ -156,7 +157,7 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment, restore, suggestion }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -165,6 +166,8 @@ export async function buildReplayPlayer<TDocument>(
       evidenceKind: "observed" as const,
       blockIds: [...blockIds],
       segment,
+      ...(restore && { restore }),
+      ...(suggestion && { suggestion }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
     };
   });
@@ -186,7 +189,11 @@ export async function buildReplayPlayer<TDocument>(
           const change = kindAt.get(index) as ReplayPlayerChange;
           return {
             index,
-            item: { entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted },
+            item: {
+              entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted,
+              ...(change.restore && { restore: change.restore }),
+              ...(change.suggestion && { suggestion: change.suggestion }),
+            },
           };
         }),
         gaps,

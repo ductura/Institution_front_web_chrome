@@ -135,8 +135,11 @@
   /* STUD-1: the package's order on a phone: ⋯ first, then Fokus at the end. */
   :global([data-student-tools]) > .wrap [data-toolbar-group="more"] { order: 2; }
   :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { order: 3; }
-  /* The select and Više sit side by side: no spacer and no group inset between them in the bar. */
-  :global([data-in-bar]) :global([data-student-tools]) > :global([data-toolbar-spacer]) { display: none; }
+  /* Keep the inline bar compact. Above the page the spare room separates writing tools from Više and Fokus. */
+  :global([data-in-bar]:not([data-above-sheet])) :global([data-student-tools]) > :global([data-toolbar-spacer]) { display: none; }
+  :global([data-above-sheet]) :global([data-student-tools]) > :global([data-toolbar-spacer]) {
+    display: block; flex: 1 1 0; min-width: 0; order: 1;
+  }
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] [role="group"] { padding-inline: 0; margin-inline: 0; }
 }
 @media (max-width: 380px) {
@@ -239,5 +242,25 @@
 @media (max-width: 640px) {
   :global([data-student-tools]) > .wrap [role="toolbar"] :is([data-toolbar-action="bold"], [data-toolbar-action="italic"], [data-toolbar-action="underline"]) > svg {
     width: 18px; height: 18px; flex: none;
+  }
+}
+
+/* The phone toolbelt sits directly on the canvas. Its two short rules do not consume
+   any of the row or move a control to Više. Keep every 44 px hit box intact. */
+@media (max-width: 640px) {
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"] { position: relative; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::before,
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::after {
+    content: ""; position: absolute; top: 50%; translate: 0 -50%; width: 1px; height: 17px;
+    pointer-events: none; background: var(--rule-2);
+  }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::before { inset-inline-start: -5px; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [data-toolbar-group="block"]::after { inset-inline-end: 0; }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select {
+    margin-inline: 0; padding-inline-start: 2px; background-position: right 8px center;
+  }
+  :global([data-above-sheet]) :global([data-student-tools]) > .wrap [role="toolbar"]
+    :is([data-toolbar-action="redo"], [data-toolbar-action="bold"], [data-toolbar-action="italic"]) > svg {
+    translate: -4px 0;
   }
 }

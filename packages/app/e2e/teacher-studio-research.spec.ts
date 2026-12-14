@@ -368,6 +368,7 @@ test("assessments and examples stay in their edition even when the editor revisi
   await click("as-assessment-info");
   await expect(frame.locator("#as-info")).toContainText("Rad je predan");
   await click("as-close-info");
+  await expect(frame.locator("#as-info")).toHaveCount(0);
   await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
   await frame.locator('[name=as-rating][value=met]').check();
   await click("as-submit");

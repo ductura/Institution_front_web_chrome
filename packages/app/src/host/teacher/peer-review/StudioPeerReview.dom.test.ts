@@ -40,7 +40,7 @@ describe("the assignment's peer review from the teacher Studio", () => {
 
   async function open() {
     await act(async () => {
-      root.render(h(StudioWorkspace, { documentId, assignmentId, visible: true, manuscript: { current: null },
+      root.render(h(StudioWorkspace, { documentId, assignmentId, workHref: `/nastavnik/rad/${documentId}`, replayParagraph: "", visible: true, manuscript: { current: null },
         versions: [], outline: [], paper: "light", onClose: close, onTools: vi.fn(), onComment: () => false }));
     });
     const frame = document.querySelector("iframe")!;

@@ -4,7 +4,7 @@
 // and the light theme; the chooser by keyboard. The institution server is faked per test; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { settle, BLOCKING, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const K1 = "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
@@ -68,6 +68,7 @@ async function openMore(page: Page) {
 }
 
 async function axe(page: Page) {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
@@ -75,6 +76,7 @@ async function axe(page: Page) {
 test("NZ-1: every assignment of the card leads to its own screens", async ({ page }) => {
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+  await page.getByRole("button", { name: "Proširi sve" }).click();
   // Daniel 9. 12.: home has one compact card per course; "Otvori kolegij" leads to the course page with the tasks.
   await page.getByRole("link", { name: "Otvori kolegij: Izmišljeni kolegij ulaza" }).click();
   await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
@@ -125,6 +127,7 @@ test("NZ-1: the redirect of /nastavnik/kolegiji keeps the interrupted-publish ba
 test("NZ-10: the overview of one course joins version, state, deadline and the link to the work", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
+  await page.getByRole("button", { name: "Proširi sve" }).click();
   await expect(page.getByText("Kolegij: Izmišljeni kolegij ulaza.")).toBeVisible();
   const card = page.getByRole("region", { name: /Izmišljeni seminar/ }).first();
   const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
@@ -148,6 +151,7 @@ test("F4-PM2-R08: the overview shows the accommodation mark the server holds, on
     return route.fulfill(json({ marked: route.request().url().includes(S1) }));
   });
   await page.goto(`/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
+  await page.getByRole("button", { name: "Proširi sve" }).click();
   const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
   const student = (name: RegExp) => list.getByRole("listitem").filter({ hasText: name });
   await expect(student(/Ana Izmišljenić/)).toBeVisible();
@@ -232,6 +236,7 @@ for (const width of [390, 1280]) {
       await expect(page.getByRole("dialog", { name: "Produljenje roka" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       await page.goto(`/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
+      await page.getByRole("button", { name: "Proširi sve" }).click();
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       await expect(page.getByText("verzija 3")).toBeVisible();
       expect(await axe(page)).toEqual([]);

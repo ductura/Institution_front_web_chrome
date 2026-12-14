@@ -9,6 +9,7 @@ import type { N11Version } from "../n11/model";
 import type { OutlineEntry } from "./outline-model";
 import type { StudioSource } from "./studio-sources";
 import { studioSync } from "./studio-sync";
+import StudioReplay from "./StudioReplay";
 import { StudioRecorder } from "./StudioRecorder";
 import { TeacherAudio } from "../../studio-audio/TeacherAudio";
 import { TeacherPortfolio } from "../../student/portfolio/PortfolioReflections";
@@ -19,11 +20,13 @@ import PeerReview from "../peer-review/OverviewPage";
 import styles from "./studio-dialog.module.css";
 
 type Clip = { nodeId: string; quote: string; note: string; audio: string };
-type Exchange = { lane: "mentors"; nodeId: string } | { lane: "portfolio" } | { lane: "audio"; initial?: Clip };
+type Exchange = { lane: "replay"; nodeId: string } | { lane: "mentors"; nodeId: string } | { lane: "portfolio" } | { lane: "audio"; initial?: Clip };
 const inactive = () => false;
 
 type Props = {
   assignmentId: string;
+  workHref: string;
+  replayParagraph: string;
   documentId: string;
   onComment: (id: string, quote: string, body: string, start?: number) => boolean;
   visible: boolean;
@@ -51,6 +54,7 @@ function snapshot(props: Props) {
   const blocks = manuscriptBlocks(props);
   return {
     type: "studio-init", title, version, paper, theme: document.documentElement.dataset.theme,
+    replayParagraph: props.replayParagraph,
     selected: selection?.nodeId, quote: selection?.quote, offset: selection?.startHint,
     history: versions.filter((item) => item.kind === "submission").map((item) => ({
       version: item.revision, when: item.savedMinute,
@@ -141,6 +145,10 @@ export default function StudioWorkspace(props: Props) {
       const message = event.data;
       if (exchange) return;
       if (!peer && !example && !recording && !defence.dialog) {
+        if (message?.type === "studio-replay" && current()) {
+          const nodeId = typeof message.nodeId === "string" && message.nodeId.length <= 160 ? message.nodeId : "";
+          return setExchange({ lane: "replay", nodeId });
+        }
         if (message?.type === "studio-portfolio-summary" && Number.isSafeInteger(message.ticket)) {
           const port = channel.current;
           const generationAtStart = generation.current;
@@ -251,6 +259,8 @@ export default function StudioWorkspace(props: Props) {
       setRecording(null);
     }} />}
     {visible && defence.dialog}
+    {visible && exchange?.lane === "replay" && <StudioReplay workHref={props.workHref}
+      initial={exchange.nodeId} blocks={manuscriptBlocks(props)} back={resume} />}
     {visible && exchange?.lane === "audio" && <TeacherAudio documentId={props.documentId}
       initial={exchange.initial} verify={verify} current={current} onClose={resume} />}
     {visible && exchange?.lane === "portfolio" && <TeacherPortfolio documentId={props.documentId}

@@ -1,5 +1,6 @@
 "use client";
 
+import { commentReturn } from "../n09/entry";
 import { defenceRound } from "../../defence";
 import VersionsDialog from "./VersionsDialog";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
@@ -21,6 +22,7 @@ import StudioDialog from "./StudioDialog";
 import { PlanContext } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
+import { studioReturn } from "./StudioReplay";
 import type { N11Version } from "../n11/model";
 import MarginMap from "./MarginMap";
 import s from "./studio.module.css";
@@ -78,7 +80,17 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     const thread = byNumber.get(number);
     if (thread) setChoices(list => new Map(list).set(thread.id, !included(number)));
   };
-  const close = () => setDialog(null);
+  const cameBack = useRef(false);
+  const [replayParagraph, setReplayParagraph] = useState("");
+  useEffect(() => {
+    if (cameBack.current || !readable || studioEdition === null) return;
+    cameBack.current = true;
+    const id = studioReturn(window.location.search, workHref);
+    if (id === null) return;
+    setReplayParagraph(id);
+    setDialog("studio");
+  }, [readable, studioEdition, workHref]);
+  const close = () => { setReplayParagraph(""); setDialog(null); };
   const hide = () => setDrawer(null);
 
   useEffect(() => {
@@ -127,6 +139,18 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     panel.current?.querySelector("form[aria-labelledby]")?.scrollIntoView?.({ block: "nearest" });
   }, [selection, narrow, preview, focus]);
 
+  const restoredThread = useRef(false);
+  useEffect(() => {
+    if (restoredThread.current || submitted || !readable || studioEdition !== "live") return;
+    const note = commentReturn(window.location.search);
+    if (!note) return;
+    const hit = placed.find(({ thread, range, pending }) =>
+      thread.id === note.thread && !pending && range?.nodeId === note.paragraph && thread.anchor?.nodeId === note.paragraph);
+    if (!hit) return;
+    restoredThread.current = true;
+    reveal("comments", hit.thread.number);
+  });
+
   const focusComment = useRef(false);
   useEffect(() => {
     if (!focusComment.current || dialog !== null || !selection) return;
@@ -161,7 +185,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
   const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
   return (
-    <div ref={root} className={s.frame} data-focus={reading} data-host={host} data-collapsed={collapsed} data-drawer={drawer}>
+    <div ref={root} className={s.frame} data-focus={reading} data-preview={preview} data-host={host} data-collapsed={collapsed} data-drawer={drawer}>
       <header className={s.header}>
         <div className={s.identity}>
           <button className={s.mobile} aria-label="Sadržaj i alati" onClick={() => { setFocus(false); setPreview(false); setDrawer("left"); }}><Icon name="menu" /></button>
@@ -256,9 +280,9 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       <PlanDialog key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
-      {readable && studioEdition !== null && <StudioWorkspace documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}
+      {readable && studioEdition !== null && <StudioWorkspace workHref={workHref} replayParagraph={replayParagraph} documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}
         manuscript={manuscript} title={context?.title} version={studioEdition === "live" ? undefined : studioEdition} sources={sources} versions={versions}
-        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => setDialog("native")} />}
+        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }} />}
       {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
         version={receipt?.version} onClose={close} onTool={reveal} />}
     </div>

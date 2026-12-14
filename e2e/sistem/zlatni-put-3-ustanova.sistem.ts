@@ -145,6 +145,9 @@ test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja p
         const teacher = await browser.newPage({ baseURL: webOrigin });
         try {
           await signIn(teacher, 'demo-teacher-2', teacherCourses, 'teacher');
+          const group = teacher.getByRole('main').getByRole('button').filter({ hasText: courseName });
+          await expect(group).toHaveAttribute('aria-expanded', 'false');
+          await group.click();
           await expect(teacher.getByRole('heading', { name: courseName, exact: true })).toBeVisible();
           const response = await teacher.request.get('/api/v1/teacher/courses');
           await expect(response).toBeOK();
@@ -178,6 +181,10 @@ test('ZLATNI PUT ustanova: izvješća ustanove i CSV izvješća o radovima, bez 
     // Only the ready state counts: the heading is drawn while loading, and a failed read shows the alert.
     await expect(page.getByText(thesisOverviewMessages.loading, { exact: true })).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByText(thesisOverviewMessages.unavailable, { exact: true })).toHaveCount(0);
+    const expand = page.getByRole('button', { name: 'Proširi sve', exact: true });
+    const empty = page.getByText(thesisOverviewMessages.emptyAll, { exact: true });
+    await expect(expand.or(empty)).toBeVisible();
+    if (await expand.isVisible()) await expand.click();
     await expect(page.getByRole('table', { name: thesisOverviewMessages.caption })
       .or(page.getByText(thesisOverviewMessages.emptyAll, { exact: true })).first()).toBeVisible();
   });

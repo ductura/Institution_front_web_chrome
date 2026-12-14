@@ -20,6 +20,7 @@ import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";
 import studio from "./studio.module.css";
 
+import { CommentReplay } from "../../editor/comments/CommentReplay";
 import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { countHr } from "@/lib/i18n/hr";
 import { PlanContext } from "../n06/PlanContext";
@@ -54,7 +55,8 @@ function Icon({ name }: { name: keyof typeof icons }) {
     strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
 }
 
-function ThreadCard({ placed, chapter, visible, active, onActivate, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+  replayHref?: string;
   chapter?: string; visible: boolean; active: boolean; onActivate: () => void;
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
@@ -186,6 +188,8 @@ function ThreadCard({ placed, chapter, visible, active, onActivate, current, rea
         {c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0])}</>}
       </div>}
       <div className={studio.actions} hidden={writing}>
+        {active && replayHref && !readOnly && !pending && range && thread.anchor?.nodeId === range.nodeId &&
+          <CommentReplay href={replayHref} paragraph={range.nodeId} thread={thread.id} />}
         {!readOnly && thread.state !== "resolved" && (
           <button type="button" ref={replyTrigger} aria-expanded={writing} onClick={() => setReplying(true)}>
             <Icon name="reply" />{t.reply}
@@ -469,10 +473,11 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, consultationHref, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
+  documentId, consultationHref, replayHref, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
 }: {
   documentId: string;
   consultationHref?: string;
+  replayHref?: string;
   outcome: (ListOutcome & { stale?: boolean }) | null;
   placed: PlacedThread[];
   nodeOrder: readonly (LiveBlock | { id: string })[];
@@ -575,6 +580,9 @@ export default function TeacherCommentsPanel({
   };
 
   const misplaced = draft !== null && locate?.(draft) === null;
+  const paragraphs = new Set(replayHref && !outcome?.stale ? nodeOrder.flatMap(
+    (node) => "type" in node && node.type === "paragraph" ? [node.id] : [],
+  ) : []);
   let list;
   if (outcome === null) list = <p className={styles.muted}>{c.loading}</p>;
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
@@ -585,6 +593,7 @@ export default function TeacherCommentsPanel({
     {listed.length > 0 && !visible.length && <p className={styles.muted}>{t.noMatch}</p>}
     {[...visible, ...placed.filter((p) => !visibleIds.has(p.thread.id))].map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
+        replayHref={p.range && paragraphs.has(p.range.nodeId) ? replayHref : undefined}
         chapter={p.range ? sections.get(p.range.nodeId) : undefined}
         visible={visibleIds.has(p.thread.id)} active={visible[index]?.thread.id === p.thread.id}
         onActivate={() => setSelectedId(p.thread.id)}

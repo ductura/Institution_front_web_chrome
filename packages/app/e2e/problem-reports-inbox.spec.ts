@@ -31,6 +31,10 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   const posts: { path: string; body: unknown }[] = [];
   await fakeServer(page, posts);
   await page.goto("/aplikacija/ustanova/prijave-problema");
+  const grouping = page.getByLabel("Grupiranje", { exact: true });
+  await expect(grouping).toHaveValue("primary");
+  await expect(page.getByRole("button", { name: "Proširi sve" })).toBeVisible();
+  await grouping.selectOption("flat");
   const table = page.getByRole("table", { name: t.table });
   await expect(table.getByRole("row")).toHaveCount(4);
   await page.getByLabel(t.filterCategory).selectOption("technical");

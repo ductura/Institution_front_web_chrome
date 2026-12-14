@@ -35,7 +35,8 @@ const S = "cccccccc-0000-4000-8000-000000000001";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
-const render = async ({ missing = false, draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+const render = async ({ replayHref, missing = false, draft = ANCHOR, placed = [] as PlacedThread[], onDraftDone = () => undefined, omitCreated }: {
+  replayHref?: string;
   omitCreated?: (threadId: string) => void;
   missing?: boolean; draft?: typeof ANCHOR | null; placed?: PlacedThread[]; onDraftDone?: () => void;
 } = {}) => {
@@ -43,7 +44,7 @@ const render = async ({ missing = false, draft = ANCHOR, placed = [] as PlacedTh
   root ??= createRoot(host);
   await act(async () => {
     const panel = createElement(TeacherCommentsPanel, {
-      documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
+      documentId: "d1", replayHref, outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
         { id: S as never, type: "paragraph", children: [{ type: "text", text: "  " + QUOTE + " ", marks: [] }] },
       ], draft, revision: 3,
       locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
@@ -210,6 +211,19 @@ describe("a thread whose text is gone", () => {
     comments: [{ id: "c2", role: "teacher", isOwn: true, body: "Izmišljena primjedba.", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
   } as unknown as CommentThread;
   const earlier = () => host!.querySelector("article [data-earlier-place]");
+
+  it("links only the matching placed paragraph on a live work", async () => {
+    const replayHref = "/nastavnik/rad/d1/reprodukcija";
+    const note = { ...thread, anchor: { ...ANCHOR, nodeId: S as never } };
+    const placed = [{ thread: note, range: { nodeId: S as never, start: 2, end: 2 + QUOTE.length }, pending: false }];
+    const link = () => host!.querySelector("a[data-comment-replay]");
+    await render({ draft: null, placed, replayHref });
+    expect(link()?.getAttribute("href")).toBe(replayHref + "?odlomak=" + S + "&nit=t2");
+    await render({ draft: null, placed, replayHref: undefined });
+    expect(link()).toBeNull();
+    await render({ draft: null, placed: [{ thread: note, range: null, pending: false }], replayHref });
+    expect(link()).toBeNull();
+  });
 
   it("offers the earlier submitted version only when unplaced, not when placed or still pending", async () => {
     await render({ draft: null, placed: [{ thread, range: null, pending: false }] });

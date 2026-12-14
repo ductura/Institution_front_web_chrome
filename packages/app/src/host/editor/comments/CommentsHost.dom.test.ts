@@ -169,12 +169,14 @@ describe("CommentsHost (student)", () => {
     };
 
     try {
-      await act(async () => { root?.render(h(CommentsHost, { editor, documentId: "doc-demo-1", session: null, submitted: false })); });
+      await act(async () => { root?.render(h(CommentsHost, { editor, replayHref: "/student/radni-prostor/x/reprodukcija", documentId: "doc-demo-1", session: null, submitted: false })); });
       await show([intro, anchored, methods, duplicate], intro.id);
       await press(t.scopeChapter);
       expect(thread()?.getAttribute("data-cid")).toBe(id);
       expect(thread()?.textContent).not.toContain(t.textGone);
 
+      expect(thread()?.querySelector("a[data-comment-replay]")?.getAttribute("href"))
+        .toBe("/student/radni-prostor/x/reprodukcija?odlomak=" + nodeId + "&nit=" + id);
       await show([intro, duplicate, methods, anchored], intro.id);
       expect(thread()).toBeUndefined();
       await act(async () => { editor.commands.setTextSelection(editor.state.doc.content.size - 2); });
@@ -189,6 +191,7 @@ describe("CommentsHost (student)", () => {
       await show([intro, duplicate, methods, paragraph(nodeId, passage + " " + passage)], methods.id);
       expect(thread()?.textContent).toContain(t.textGone);
       expect(button(host, t.show)).toBeUndefined();
+      expect(thread()?.querySelector("a[data-comment-replay]")).toBeNull();
       await show([intro, duplicate, methods], methods.id);
       expect(thread()?.getAttribute("data-cid")).toBe(id);
       expect(thread()?.textContent).toContain(t.textGone);

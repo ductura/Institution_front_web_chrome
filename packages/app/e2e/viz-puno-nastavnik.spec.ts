@@ -2,7 +2,7 @@
 // through the course cards, the aggregate, the work and its review, and the mentorship, on the
 // scenario's own server with no answer faked in the test (test-fakes/viz-nastavnik.ts,
 // viz-mentorstvo.ts). Every person, course, text and identifier is invented.
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { DOKUMENT_T1 } from "../test-fakes/viz-predaja";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -34,6 +34,7 @@ for (const width of [390, 1280]) {
       await teacher(page);
       // Daniel 9. 12.: "Moji kolegiji" lists compact cards; the course's own page holds its role, code and tasks.
       await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+      await page.getByRole("button", { name: "Proširi sve" }).click();
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
       await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji\/[^/]+$/);
@@ -94,12 +95,14 @@ test("NZ-18: the aggregate links each submitted work, and the extension lists th
   await page.setViewportSize({ width: 1280, height: 900 });
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/zbirni-pregled");
+  await page.getByRole("button", { name: "Proširi sve" }).click();
   await expect(main(page).getByRole("link", { name: "Demo Kompost" }).first()).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
   await expect(main(page).getByRole("link", { name: "Produljenje" }).first()).toBeVisible();
   await axe(page, info, "zbirni");
   await page.goto(`/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
   const extended = main(page).getByRole("list", { name: "Produljeni rokovi" }).getByRole("listitem").filter({ hasText: "Demo Kompost" }).filter({ hasText: "28. 12. 2026." });
   await expect(extended).toBeVisible();
+  await settle(page);
   await axe(page, info, "produljenje");
 });
 

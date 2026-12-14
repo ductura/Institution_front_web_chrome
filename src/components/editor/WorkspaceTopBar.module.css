@@ -295,6 +295,7 @@
 .one .tab { border-radius: 0; }
 .bar.one:has(> .center:empty) .acts > .submit::before { display: none; }
 .one .acts .pri { border: 0; border-radius: 8px; line-height: 1.28; }
+.one .acts .pri, .one .tab, .one .roleBtn { letter-spacing: normal; }
 .one .tab svg, .one .roleBtn svg, .one .savedChip svg, .one .pri svg { width: 18px; height: 18px; stroke-width: 1.75; }
 @media (min-width: 1201px) {
   .one .mark.brand { justify-self: start; }
@@ -311,4 +312,10 @@
 @media (max-width: 640px) {
   /* Keep the tap area at 44px around the package's 38px gold button. */
   .one .acts .pri { min-height: 44px; padding-block: 6px; border-block: 3px solid transparent; background-clip: padding-box; box-shadow: none; }
+}
+
+@media screen and (max-width: 920px) and (max-height: 540px) {
+  .bar.one:has(> .center:empty) { grid-template-rows: minmax(44px, auto); }
+  .bar.one:has(> .center:empty) > .tabs { gap: 15px; }
+  .one .brand .wordmark, .one .tab svg { display: none; }
 }

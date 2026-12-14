@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+import { SCREENS } from "./a11y/screens";
+import { openAccountMenu } from "./rail-izbornik";
+import { otvori } from "./viz/otvori";
+
+for (const [path, grouping] of [
+  ["/student/moji-zadaci", null],
+  ["/nastavnik/moji-kolegiji", "Po kolegiju"],
+  ["/ustanova/korisnici", "Po statusu"],
+] as const) {
+  test(`appearance and initial grouping on ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
+    const main = page.getByRole("main");
+    if (grouping) {
+      await expect(main.getByLabel("Grupiranje", { exact: true }).locator("option:checked")).toHaveText(grouping);
+      const groups = main.locator("section[data-appearance-card] > button[aria-expanded]");
+      await expect(groups.first()).toBeVisible();
+      await expect(main.locator('section[data-appearance-card] > button[aria-expanded="true"]')).toHaveCount(0);
+      await groups.first().click();
+      await expect(groups.first()).toHaveAttribute("aria-expanded", "true");
+      await groups.first().click();
+      await expect(groups.first()).toHaveAttribute("aria-expanded", "false");
+    }
+    await page.getByRole("button", { name: "Izbornik", exact: true }).click();
+    await openAccountMenu(page);
+    await page.getByRole("button", { name: "Postavke izgleda", exact: true }).click();
+    const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
+    await panel.getByRole("combobox", { name: "Font", exact: true }).selectOption("Manrope");
+    for (const look of ["Minimal", "Compact", "Focus", "Original", "Glass"]) {
+      await panel.getByRole("button", { name: look, exact: true }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-look", look);
+    }
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-face", "Manrope");
+    await expect(page.locator("html")).toHaveAttribute("data-look", "Glass");
+    await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  });
+}

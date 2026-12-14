@@ -28,7 +28,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import {
   atomLabel, changeAt, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nearestStep, nodeText, paragraphOption,
-  paragraphEdits, replayBlocks, replaySources, sourceLabel, splitByEdit, stepsOf, timelineOf,
+  changeSourceLabel, paragraphEdits, replayBlocks, replaySources, splitByEdit, stepsOf, timelineOf,
   type ChangePart, type ParagraphEdit,
 } from "./replay-view";
 import styles from "./ReplayView.module.css";
@@ -176,7 +176,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
   });
   const edits = n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>();
-  const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts);
+  const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts, change);
 
   const shownNode = nodes.find((node) => node.id === shownId);
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
@@ -198,7 +198,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     "div",
     { className: styles.player },
     change === null ? null : h("p", { className: styles.srcLine },
-      h("span", null, t.sourceLine), h("span", { className: styles.srcTag }, sourceLabel(change.source))),
+      h("span", null, t.sourceLine), h("span", { className: styles.srcTag }, changeSourceLabel(change))),
     ...here.map((g) => {
       const words = gapWords(g.gap, g.beforeIndex);
       return h(GapMark, { key: `${g.gap}-${g.beforeIndex}`, text: words.text, note: words.note });

@@ -44,7 +44,7 @@ export function useStudentSummary(documentId: string | null): SummaryOutcome | n
 
 /** PRIKAZ-RADA-GRAF: "Kako je rad nastao" across the student's sheet, under the heading, as wide as the text. */
 export function StudentTimeline({ documentId, summary, replayHref }: { documentId: string; summary: SummaryOutcome | null; replayHref: string }) {
-  return <div className={styles.timeline}><ProcessTimeline documentId={documentId} summary={summary} replayHref={replayHref} /></div>;
+  return <div className={styles.timeline}><ProcessTimeline replayOrigin="teacherView" documentId={documentId} summary={summary} replayHref={replayHref} /></div>;
 }
 
 export default function StudentFacts({ assignmentId, documentId, summary, replayHref }: {

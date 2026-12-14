@@ -61,7 +61,7 @@
 
 /* The bar: the views on our sliding switch (Daniel 13. 12.) on the left, the order on the right. */
 /* On a phone the order wraps under the views instead of pushing past the page's edge (WCAG 1.4.10). */
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-block-end: 22px; min-inline-size: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-inline-size: 0; }
 /* Four views do not fit a phone: the switch scrolls sideways inside itself instead of widening the page. */
 .filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 
@@ -75,9 +75,21 @@
   transition: --n 0.4s var(--ease);
 }
 .num::after { content: counter(n); }
-/* The chosen view stands out in the gold of the page (Daniel 13. 12.): a gold-washed pad and gold text, the count too. */
-.filters > span[aria-hidden="true"] { background: var(--gold-wash); box-shadow: inset 0 0 0 1px var(--gold-rim); }
-.filters > button[aria-pressed="true"], .filters > button[aria-pressed="true"] .num { color: var(--gold); }
+/* Restrict the frosted moving surface to the student task filters. */
+.desk .filters > span[aria-hidden="true"] {
+  background: linear-gradient(165deg, rgb(255 255 255 / .15), transparent 68%),
+    color-mix(in srgb, #a5bde8 15%, transparent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), inset 0 0 0 1px rgb(172 193 233 / .23);
+  backdrop-filter: blur(12px) saturate(135%);
+}
+.desk .filters > button[aria-pressed="true"], .desk .filters > button[aria-pressed="true"] .num { color: var(--ink); }
+:global(:root[data-theme="light"]) .desk .filters > span[aria-hidden="true"] {
+  background: linear-gradient(155deg, #ffffffec, #e0e8f4aa);
+  box-shadow: inset 0 0 0 1px #64769244, 0 1px 3px #34415715;
+}
+@media (forced-colors: active) {
+  .filters > button[aria-pressed="true"] { text-decoration: underline; }
+}
 /* "Po roku ⌄": a quiet text button that opens a small menu of the orders. */
 .order { position: relative; flex: none; }
 .orderBtn { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 0 4px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 500 14px/1 var(--ff-ui); cursor: pointer; }
@@ -119,7 +131,8 @@
 @keyframes pulse { from { opacity: 0.45; } to { opacity: 0.9; } }
 
 /* A group: a head that folds it (chevron, name, count, a hairline running on), then its rows. */
-.group { display: grid; margin-block-start: 28px; }
+.group:not([open]) + .group { margin-block-start: 10px; }
+.group { min-width: 0; display: grid; margin-block-start: 22px; }
 .gtop { display: flex; align-items: center; gap: 10px; min-block-size: 32px; margin-block-end: 4px; cursor: pointer; list-style: none; border-radius: 8px; }
 .gtop::-webkit-details-marker { display: none; }
 .gtop:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 4px; }
@@ -159,16 +172,20 @@
 /* The deadline's leaf: the day over the short month, unboxed (Daniel 13. 12.), gold when near, red once passed. */
 .disc { display: grid; place-items: center; }
 .cal { display: grid; place-content: center; justify-items: center; gap: 4px; inline-size: 51px; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
-.cal b { font: 500 28px/1 var(--ff-display); }
+.cal b { font: 540 clamp(1.375rem, 1rem + 0.8vw, 1.625rem)/1 var(--ff-ui); }
 .cal small { font: 600 10px/1 var(--ff-ui); letter-spacing: 1.1px; text-transform: uppercase; color: var(--ink-3); }
 .cal[data-tone="near"], .cal[data-tone="near"] small { color: var(--gold); }
 .cal[data-tone="late"], .cal[data-tone="late"] small { color: var(--error); }
 .item[data-kind="predano"] .cal { opacity: 0.7; }
 
 .body { display: grid; gap: 4px; min-width: 0; }
-.title { display: block; font: 500 23px/29px var(--ff-display); letter-spacing: -0.35px; color: var(--ink); overflow-wrap: anywhere; }
+.title { display: block; font: 580 clamp(1.0625rem, 1rem + 0.22vw, 1.25rem)/1.32 var(--ff-ui); letter-spacing: -0.016em; color: var(--ink); overflow-wrap: anywhere; }
+label.title { cursor: pointer; }
+@media (hover: hover) {
+  label.title:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+}
 .item[data-kind="predano"] .title { color: var(--ink-2); }
-.when { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; color: var(--ink-3); font-size: 13px; }
+.when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--ink-3); font-size: .875rem; line-height: 1.42; }
 /* No dot before the course (Daniel 13. 12.: točke nigdje). */
 .eyebrow { display: inline-flex; align-items: center; }
 .due { font-variant-numeric: tabular-nums; }
@@ -326,7 +343,8 @@
   /* A row: the leaf, the text and the time, then the actions under the text; the link 44 px tall for touch. */
   .item { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; padding: 14px 2px; }
   .cal { inline-size: 44px; block-size: 50px; }
-  .title { font-size: 20px; line-height: 26px; }
+  .search input { font-size: max(16px, 1rem); }
+  .gtop { min-block-size: 44px; }
   .actions { grid-column: 2 / -1; justify-content: start; }
   .open { min-block-size: 44px; margin-inline-start: auto; }
   /* The focus card: the text, then the clock in a row, then the actions across. */
@@ -342,3 +360,75 @@
 }
 .stepDay { flex: none; min-block-size: 32px; padding: 0 8px; border: 1px solid var(--ink-3); border-radius: 8px; background: transparent; color: var(--ink-2); font: 450 13px/1.2 var(--ff-ui); }
 .stepDay:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+
+
+ :global(html[data-face]) .title{font-family:var(--appearance-name);font-size:calc(clamp(17px,2cqw,19px)*var(--appearance-zoom,1));font-weight:var(--weight,580);line-height:1.32}
+ :global(html[data-face]) .when, :global(html[data-face]) .ctime, :global(html[data-face]) .more, :global(html[data-face]) .open,  :global(html[data-face]) .ghead{font-size:calc(14px*var(--appearance-zoom,1))}
+ :global(html[data-face]) .item{animation:none}
+ :global(html[data-face]) .desk .search{position:absolute;inset:5px 0 auto auto;width:270px;max-width:100%;margin:0;box-sizing:border-box}
+ :global(html[data-face]) .desk{min-width:0}
+ :global(html[data-face][data-look=Minimal]) .item{grid-template-columns:1fr 66px auto;border:0;padding:13px 0}
+ :global(html[data-face][data-look=Minimal]) .open{border:0;background:transparent;box-shadow:none;padding-inline:5px}
+ :global(html[data-face][data-look=Minimal]) .ghead{color:var(--ink-3);font-size:calc(13px*var(--appearance-zoom,1));letter-spacing:.08em;text-transform:uppercase}
+ :global(html[data-face][data-look=Compact]) .item{padding:5px 0;gap:4px 10px}
+ :global(html[data-face][data-look=Compact]) .title{font-size:calc(15px*var(--appearance-zoom,1))}
+ :global(html[data-face][data-look=Compact]) .body{gap:1px}
+ :global(html[data-face][data-look=Compact]) .when{font-size:calc(12.5px*var(--appearance-zoom,1))}
+ :global(html[data-face][data-look=Compact]) .cal b{font-size:18px}
+ :global(html[data-face][data-look=Compact]) .group{margin-top:10px}
+ :global(html[data-face][data-look=Compact]) .cal{gap:2px}
+ :global(html[data-face][data-look=Focus]) .item{padding:26px 0;grid-template-columns:auto 1fr auto;gap:18px;border:0;border-top:1px solid var(--line-2)}
+ :global(html[data-face][data-look=Focus]) .title{font-size:calc(clamp(21px,4cqw,34px)*var(--appearance-zoom,1));letter-spacing:-.025em}
+ :global(html[data-face][data-look=Focus]) .actions{grid-column:2/-1;justify-content:start}
+ :global(html[data-face][data-look=Focus]) .details{padding-left:0}
+ :global(html[data-face][data-look=Glass]) .group{background:linear-gradient(112deg,#ffffff10,transparent 65%),var(--mist);backdrop-filter:blur(20px);border:1px solid var(--edge);border-radius:20px;padding:12px clamp(10px,2cqw,22px);box-shadow:inset 0 1px #ffffff12,0 12px 40px #0000000c}
+ :global(html[data-face][data-look=Glass]) .grule{display:none}
+ :global(html[data-face][data-look=Glass]) .item:last-child{border:0}
+ :global(html[data-face][data-look=Glass]) .open{background:#a7caf21c;border-color:var(--edge)}
+@container(max-width:760px){
+  :global(html[data-face]) .desk .search{position:relative;inset:auto;width:100%;margin:0 0 14px}
+  :global(html[data-face]) .item, :global(html[data-face][data-look=Focus]) .item{grid-template-columns:40px minmax(0,1fr) auto;gap:7px 10px}
+  :global(html[data-face]) .actions{grid-column:2/-1;justify-content:start}
+  :global(html[data-face]) .open{margin-left:auto}
+  :global(html[data-face][data-look=Minimal]) .item{grid-template-columns:minmax(0,1fr) auto}
+  :global(html[data-face][data-look=Minimal]) .actions{grid-column:1/-1}
+  :global(html[data-face][data-look=Compact]) .item{grid-template-columns:35px minmax(0,1fr) auto}
+  :global(html[data-face][data-look=Compact]) .actions{gap:2px}
+  :global(html[data-face]) .cal{width:100%}
+  :global(html[data-face]) .details{padding-left:0}
+}
+@container(max-width:505px){
+  :global(html[data-face]) .actions{grid-column:1/-1!important;gap:2px}
+  :global(html[data-face]) .more, :global(html[data-face]) .open{padding:0 6px;min-height:42px}
+  :global(html[data-face]) .item{column-gap:7px}
+  :global(html[data-face]) .when{font-size:calc(13px*var(--appearance-zoom,1))}
+}
+:global(html[data-look][data-face]) .actions{
+ display:grid;grid-template-columns:calc(110px * var(--appearance-zoom,1)) 40px calc(150px * var(--appearance-zoom,1));align-items:center;gap:6px;min-width:0;justify-content:end
+}
+:global(html[data-look][data-face]) .actions>*{margin:0;justify-self:stretch;min-width:0;width:100%;box-sizing:border-box}
+:global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{
+ justify-content:center;padding-inline:4px;gap:4px;white-space:normal;text-align:center;line-height:1.2;overflow-wrap:normal;min-height:42px;height:100%
+}
+:global(html[data-look][data-face]) .actions>.open{grid-column:3}
+:global(html[data-look][data-face]) .actions>.more{grid-column:1}
+:global(html[data-look][data-face]) .actions>:not(.open,.more){grid-column:2;min-height:40px}
+:global(html[data-look][data-face]) .actions .arrow,:global(html[data-look][data-face]) .actions .chev{flex:none}
+:global(html[data-look][data-face]) .clock{min-width:calc(60px * var(--appearance-zoom,1))}
+:global(html[data-look=Focus][data-face]) .actions{grid-column:1/-1}
+@container(max-width:760px){
+ :global(html[data-look][data-face]) .actions{grid-column:1/-1;grid-template-columns:minmax(0,1fr) 44px minmax(0,1.22fr);gap:4px;align-self:start}
+ :global(html[data-look][data-face]) .actions>*{min-height:44px!important}
+ :global(html[data-look][data-face]) .actions>.more{justify-content:flex-start;padding-inline:2px}
+ :global(html[data-look][data-face]) .item{align-items:start}
+ :global(html[data-look][data-face]) .clock{min-width:calc(53px * var(--appearance-zoom,1))}
+ :global(html[data-look][data-face]) .cal{height:auto;min-height:41px}
+}
+@container(max-width:420px){
+ :global(html[data-look][data-face]) .actions .arrow,:global(html[data-look][data-face]) .actions .chev{display:none}
+ :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{min-height:52px!important;padding-block:2px}
+}
+.focusBar{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px 0 0}.focusBar button{background:transparent;color:inherit;border:1px solid var(--line-2);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
+
+:global(html[data-look=Minimal]) .disc,:global(html[data-look=Minimal]) .grule,:global(html[data-look=Minimal]) .gcount{display:none}
+:global(html[data-face]) .ghead{font-size:calc(15px * var(--appearance-zoom,1))}

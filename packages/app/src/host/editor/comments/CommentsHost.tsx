@@ -135,11 +135,12 @@ export function anchorAt(doc: PmNode, place: Place): TextAnchor | null {
 
 const liveOf = (ref: { readonly current: Editor | null }): Editor | null => (ref.current && !ref.current.isDestroyed ? ref.current : null);
 
-export function CommentsHost(props: { editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
+export function CommentsHost(props: { replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
   return <SessionComments key={JSON.stringify([props.documentId, props.session?.tag, props.session?.at])} {...props} />;
 }
 
-function SessionComments({ editor, documentId, session, submitted, signedOut = false }: {
+function SessionComments({ replayHref, editor, documentId, session, submitted, signedOut = false }: {
+  replayHref?: string;
   editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
 }) {
   const [ended, setEnded] = useState(false);
@@ -192,6 +193,13 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     return evidencePosition(doc, selected.from, selected.to);
   }, [port, submitted]);
   const docSize = useCallback(() => liveOf(editorRef)?.state.doc.content.size ?? 0, []);
+  const paragraphOf = useCallback((place: Place): string | null => {
+    if (!doc || submitted || place.lost || place.from < 0 || place.from >= place.to || place.to > doc.content.size) return null;
+    const anchor = port.anchorOf(place);
+    const start = doc.resolve(place.from);
+    return anchor && start.sameParent(doc.resolve(place.to)) && start.parent.type.name === "paragraph"
+      && start.parent.attrs[NODE_ID_ATTRIBUTE] === anchor.nodeId ? anchor.nodeId : null;
+  }, [doc, port, submitted]);
   const onJump = useCallback((place: Place) => {
     const e = liveOf(editorRef);
     if (!e) return;
@@ -239,7 +247,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
+      <CommentsPanel replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />

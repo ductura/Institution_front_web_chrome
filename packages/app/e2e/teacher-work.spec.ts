@@ -953,3 +953,46 @@ test("the teacher can preview an unsent defence as a student without changing ro
   await expect(studio.locator("#cm-question")).toHaveValue("Kako je odabran uzorak?");
   expect(seen).not.toContain("/api/v1/comments/create");
 });
+
+test.describe("Touch navigation", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("mentor on a phone switches views without changing roles and opens replay for the selected paragraph", async ({ page }) => {
+    const { seen } = await fakeServer(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(work);
+    const manuscript = page.getByRole("textbox", { name: "Tekst rada" });
+    await expect(manuscript).toContainText(text);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    for (const [width, height] of [[390,844],[844,390],[320,568],[568,320],[1440,900]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(button("Studio")).toBeInViewport({ ratio: 0.99 });
+      await expect(button("Prikaz studenta")).toBeInViewport({ ratio: 0.99 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      await page.screenshot({path: `test-results/editor-roles/mentor-${width}.jpg`, quality: 90, animations: "disabled", caret: "hide"});
+      await button("Prikaz studenta").tap();
+      await expect(button("Nastavnički prikaz")).toBeInViewport({ ratio: 0.99 });
+      await expect(button("Studio")).toHaveCount(0);
+      await expect(page.locator("[data-teacher-work-links]")).toBeHidden();
+      await expect(manuscript).toContainText(text);
+      expect(await manuscript.evaluate(el => el instanceof HTMLElement && el.isContentEditable)).toBe(false);
+      if (width === 390) await page.screenshot({path: "test-results/editor-roles/preview-390.jpg", quality: 90, animations: "disabled", caret: "hide"});
+      await button("Nastavnički prikaz").tap();
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await button("Studio").tap();
+    const iframe = page.frameLocator('iframe[title="Ductura Studio"]');
+    await iframe.getByRole("button", { name: "Nastavnik", exact: true }).tap();
+    await iframe.locator("[data-sys=replay]").tap();
+    const picker = page.getByRole("combobox", { name: "Odlomak" });
+    await expect(picker).toBeVisible();
+    await picker.selectOption({ index: 1 });
+    const selected = await picker.inputValue();
+    const jump = page.getByRole("link", { name: "Reproduciraj odlomak" });
+    await expect(jump).toBeInViewport();
+    await page.screenshot({path: "test-results/editor-roles/studio-390.jpg", quality: 90, animations: "disabled", caret: "hide"});
+    await jump.tap();
+    await expect(page).toHaveURL(work + "/reprodukcija?iz=studio&odlomak=" + encodeURIComponent(selected));
+    await expect(page.getByText(replay.empty)).toBeVisible();
+    expect(seen).not.toContain("/api/v1/comments/create");
+  });
+});

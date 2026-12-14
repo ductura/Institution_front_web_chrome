@@ -13,6 +13,8 @@ import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-co
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
+import { commentReturn } from "../../teacher/n09/entry";
+import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
@@ -55,7 +57,7 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ workId, role, submitted = false, port, selection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted = false, port, selection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
@@ -65,6 +67,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   currentText?: (place: Place) => string | null;
   /** Reproject a stored anchor onto the document currently shown in the editor. */
   projectPlace?: (place: Place) => Place;
+  replayHref?: string;
+  paragraphOf?: (place: Place) => string | null;
   /** The last selection in the text, kept by the editor (buttons here must not lose it). */
   examplePosition?: (selected: Place, source: Place) => ExamplePosition | null;
   selection: () => Selection | null; docSize: () => number; activeId?: string | null; seen?: number;
@@ -222,6 +226,17 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   // past the filters and the chapter scope, and scrolls its card into view.
   const [focusAt, setFocusAt] = useState<number | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
+  const returned = useRef(false);
+  useEffect(() => {
+    if (returned.current || !replayHref || !paragraphOf || submitted || stale || load.kind !== "ready") return;
+    const note = commentReturn(window.location.search);
+    if (!note) return;
+    const hit = comments.find((c) => c.id === note.thread && !c.general && paragraphOf(c.place) === note.paragraph);
+    if (!hit) return;
+    returned.current = true;
+    setPinned(hit.id);
+    setCursor(hit.id);
+  }, [comments, load.kind, paragraphOf, replayHref, stale, submitted]);
   useEffect(() => {
     const early = takeCommentFocus();
     if (early !== null) setFocusAt(early);
@@ -415,8 +430,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
   const copyPrint = async () => {
     try { await navigator.clipboard.writeText(printText(comments)); setMessage(t.copied); } catch { setMessage(t.copyFailed); }
   };
-  const chip = (label: string, on: boolean, click: () => void) => (
-    <Chip pressed={on} onClick={click}>{label}</Chip>
+  const chip = (label: string, on: boolean, click: () => void, key?: Kind) => (
+    <Chip key={key} pressed={on} onClick={click}>{label}</Chip>
   );
   const open = openForPrint(comments);
   const groups = repeated(comments);
@@ -471,7 +486,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
           {chip(t.filters.mine(counts.mine), turn === "mine", () => setTurn(turn === "mine" ? null : "mine"))}
           {chip(t.filters.waitingFor(mentorWord, counts.other), turn === "other", () => setTurn(turn === "other" ? null : "other"))}
           {counts.fresh > 0 && chip(t.filters.fresh(counts.fresh), turn === "new", () => setTurn(turn === "new" ? null : "new"))}
-          {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k)))}
+          {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k), k))}
         </div>
       )}
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}
@@ -503,6 +518,8 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
       )}
       <ul ref={listRef} className={styles.list} hidden={walk !== null}>
         {walk === null && shown.map((c) => {
+          const replayParagraph = replayHref && !submitted && !stale && !c.general && !c.place.lost && !replyFor
+            ? paragraphOf?.(c.place) : null;
           const can = abilities(c, role, submitted);
           const topic = replyFor === c.id && can.reply ? studentTopic(c, role) : null;
           const tn = turnOf(c);
@@ -538,6 +555,7 @@ export function CommentsPanel({ workId, role, submitted = false, port, selection
               )}
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
               <div className={styles.actions} data-jump-row="">
+                {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
                 {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
               </div>
               {c.also.length > 0 && (

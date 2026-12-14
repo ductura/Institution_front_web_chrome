@@ -183,3 +183,13 @@
 .d30 .d-teacher:not([hidden]){display:grid;gap:7px}
 .d30 .d-teacher button{justify-content:flex-start;gap:10px;min-height:40px;text-align:start}
 .d30 .d-teacher [data-save-label]:empty,.d30 [data-save-warning][hidden],.d30 .d-teacher[hidden]{display:none}
+
+@media (max-width: 640px), (max-height: 495px) {
+  .d30 .d-teacher {
+    box-sizing: border-box;
+    max-height: calc(100dvh - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+  }
+  .d30 .d-teacher button, .d30 button[data-do=wr-replay] { min-height: 44px; }
+}

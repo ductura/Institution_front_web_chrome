@@ -1156,6 +1156,7 @@ const en = {
     outcome: {
       confirmed: "The teacher role is confirmed. The person is now among the confirmed teachers.",
       revoked: "The teacher role is revoked.",
+      pendingTransfer: "Still awaiting transfer: mentorships {mentorships}, committee memberships {committees}, courses {courses}.",
       notCandidate: "Confirmation is not possible. This person is no longer waiting for confirmation at your institution. The list has been refreshed.",
       notConfirmed: "Revocation is not needed. This person no longer has a confirmed role at your institution. The list has been refreshed.",
       unknownConfirm: "The outcome is not known. The connection to the server broke before the reply, so it is not certain whether the role was confirmed. Check the status before you try again.",

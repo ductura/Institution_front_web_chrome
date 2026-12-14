@@ -357,12 +357,23 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
   useHelpViewRequest(setView);
   const [guideTarget, setGuideTarget] = useState<HTMLDivElement | null>(null);
+  // With immediatelyRender: false, TipTap attaches after the first commit.
+  // Keep the opening sheet for that commit instead of mounting the panels,
+  // toolbar and dialogs twice, first with a missing editor.
+  if (!editor && phase === "loading") {
+    return (
+      <EditorPage course={course} title={title} topBar={topBar} banner={headerNote} status={<StatusBar save={null} length={length} />}>
+        <SheetNote>{t.workspace.openLoading}</SheetNote>
+      </EditorPage>
+    );
+  }
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
     <EditorHelpMenu onSelect={setView} guideTarget={guideTarget} />
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} course={course} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
+    <ReadingSlot.Provider value={editor && !signedOut ? { active: reading, change: setReading } : null}>
     <EditorPanelLayout title={title} aboveTitle={hostSections?.sheetTop?.(ctx)} headerNote={headerNote} focusInTools={Boolean(toolbar)} toolsInHeader={Boolean(toolbar && topBar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
       header={<>
         <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
@@ -370,9 +381,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
           event.preventDefault();
           editor.commands.focus();
         }}>Preskoči na tekst rada</a>
-        <ReadingSlot.Provider value={editor && !signedOut ? { active: reading, change: setReading } : null}>
-          {topBar ?? <p>{course} / {title}</p>}
-        </ReadingSlot.Provider>
+        {topBar ?? <p>{course} / {title}</p>}
       </>}
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
         {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
@@ -413,6 +422,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         fresh={phase === "ready" && editor?.isEmpty}
         notice={{ course, title, length: length?.range ?? undefined, instructions: hostSections?.instructions?.(ctx) ?? null }} />
     </EditorPanelLayout>
+    </ReadingSlot.Provider>
   );
 }
 

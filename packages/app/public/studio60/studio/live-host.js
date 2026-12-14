@@ -156,6 +156,7 @@
       post('studio-microphone', { ticket: ++micTicket });
       return () => { if (onRecording === done) onRecording = null; };
     },
+    replay: id => post('studio-replay', { nodeId: targets.get(id) }),
     peerReview: () => post('studio-peer'),
     portfolioSummary: () => summary,
     requestPortfolioSummary,
@@ -250,7 +251,8 @@
           return;
         }
       }
-      const button = input.from === 'preview' ? '[data-sys=preview]' :
+      const button = input.from === 'replay' ? '#d-teacher:not([hidden]) [data-sys=replay], [data-do=wr-replay]' :
+        input.from === 'preview' ? '[data-sys=preview]' :
         input.from === 'portfolio' ? '[data-do=cc-portfolio-open]' :
         input.from === 'mentors' ? '[data-do=cc-pair-open]' :
         input.from === 'audio' ? '[data-do=sharedVoice],[data-do=shareVoice]' :
@@ -282,7 +284,11 @@
     document.documentElement.dataset.paper = input.paper === 'dark' ? 'dark' : 'light';
     summary = source = null;
     visible = true;
-    D30.open();
+    const paragraph = text(input.replayParagraph);
+    const block = paragraph && alias(paragraph);
+    const focus = block && targets.has(block) && D30.entries.some(entry => entry.id === 'writing');
+    D30.open(focus ? 'writing' : 'home', focus ? { block } : {});
+    if (paragraph && !focus) D30.toast('Ovaj odlomak više nije dostupan.');
   };
   window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);
 })();

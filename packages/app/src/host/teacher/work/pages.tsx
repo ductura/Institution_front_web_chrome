@@ -47,6 +47,7 @@ import WorkFold from "../n06/WorkFold";
 import ProcessTimeline from "../n06/ProcessTimeline";
 import ParagraphOrigin from "../paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
+import { replayLink } from "../n09/entry";
 import ReplayPage from "../n09/ReplayPage";
 import { useTeacherRead } from "../../pages";
 import N11Compare from "../n11/Compare";
@@ -147,7 +148,7 @@ function OpenWork({ documentId, path, view, session }: {
   }
   if (view === "comparison") {
     return <N11Compare key={documentId} port={n11Port} documentId={documentId} signInHref={workHref} workHref={workHref}
-      replayHref={`${workHref}${VIEWS.replay.suffix}`} />;
+      replayHref={replayLink(`${workHref}${VIEWS.replay.suffix}`, "comparison")} />;
   }
   if (view === "summary") {
     // N-10 (WEB-2157): the summary as its own page. Daniel 9. 12.: the curve, the sessions, the origin map and what the
@@ -274,7 +275,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
-        comments={stopped ? null : <TeacherComments consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
+        comments={stopped ? null : <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
+              ? workHref + VIEWS.replay.suffix : undefined} consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
               nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
               draft={draft} revision={revision} insert={insertion}
               textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
@@ -297,7 +299,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                 renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
-          {!stopped && <ul className={linkStyles.links}>
+          {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
             <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}

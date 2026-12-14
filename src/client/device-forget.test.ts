@@ -62,6 +62,8 @@ const PERSONAL = [
 const DISPLAY = [
   "ductura.theme",
   "ductura.display.v1",
+  "ductura.appearance.v1",
+  "ductura.group.teacher-works",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.toolbar.prefs.v1",
@@ -70,6 +72,7 @@ const DISPLAY = [
   "ductura.editor.sides.v1",
   "ductura-traka",
   "ductura.home.v1",
+  "ductura.replay.display",
   "ductura.evidence-log.kept.v1",
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",
@@ -288,7 +291,7 @@ const REMOVED_AT_SIGN_OUT = [
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
 const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1"];
 
-const NOT_STORAGE = ["ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
+const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
