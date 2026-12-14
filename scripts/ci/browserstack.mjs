@@ -20,8 +20,9 @@ let passed = false;
 
 // Only report the step and HTTP status. Provider errors can contain the URL.
 async function command(path, body, method = 'POST') {
+  const timeout = !session ? 150000 : path === '/url' ? 120000 : 60000;
   const response = await fetch(endpoint + session + path, {
-    method, redirect: 'error', signal: AbortSignal.timeout(session ? 60000 : 150000),
+    method, redirect: 'error', signal: AbortSignal.timeout(timeout),
     headers: { Authorization: 'Basic ' + auth, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -32,8 +33,8 @@ async function command(path, body, method = 'POST') {
   return value;
 }
 const execute = (script, ...args) => command('/execute/sync', { script, args });
-async function until(probe) {
-  const deadline = Date.now() + 35000;
+async function until(probe, limit = 35000) {
+  const deadline = Date.now() + limit;
   do {
     const result = await probe();
     if (result) return result;
@@ -47,12 +48,33 @@ async function element(selector) {
   if (!el[elementKey]) throw new Error('Element missing');
   return '/element/' + encodeURIComponent(el[elementKey]);
 }
+// Log only timings, counts and flags, never page content or provider responses.
+async function reportLoad() {
+  try {
+    const metrics = await execute(`
+      const n = performance.getEntriesByType('navigation')[0];
+      const editor = document.querySelector('#writing');
+      const scripts = performance.getEntriesByType('resource').filter(
+        r => r.name.includes('/ogledni-rad/') && r.name.endsWith('.js'));
+      return {
+        responseMs: Math.round(n?.responseStart ?? 0),
+        domMs: Math.round(n?.domContentLoadedEventEnd ?? 0),
+        elapsedMs: Math.round(performance.now()),
+        scripts: scripts.length,
+        scriptMs: scripts.length ? Math.round(Math.max(...scripts.map(r => r.responseEnd))
+          - Math.min(...scripts.map(r => r.startTime))) : 0,
+        hasEditor: !!editor, editable: !!editor?.isContentEditable,
+        hasAlert: !!document.querySelector('[role="alert"]')
+      };`);
+    console.log(phone, 'load', JSON.stringify(metrics));
+  } catch { console.log(phone, 'load metrics unavailable'); }
+}
 const actions = {
-  async wait(selector, text = '') {
+  async wait(selector, text = '', limit) {
     stage = 'wait ' + selector;
     return until(() => execute(
       'const e = document.querySelector(arguments[0]); return e?.getClientRects().length && e.innerText.includes(arguments[1]) && e.innerText;',
-      selector, text));
+      selector, text), limit);
   },
   async tap(selector) {
     stage = 'tap ' + selector;
@@ -71,6 +93,7 @@ const actions = {
     stage = 'layout ' + label;
     await until(() => execute('return document.documentElement.scrollWidth <= innerWidth + 1'));
     console.log(phone, label, 'OK');
+    if (label === 'student') await reportLoad();
   },
 };
 try {
@@ -89,7 +112,12 @@ try {
   await exercise(actions);
   passed = true;
 } catch (error) {
-  console.error('BrowserStack failed:', stage, /^HTTP \d{3}$/.test(error.message) ? error.message : '');
+  let reason = 'driver error';
+  if (/^HTTP \d{3}$/.test(error.message)) reason = error.message;
+  else if (error.name === 'TimeoutError') reason = 'command timeout';
+  else if (error.message === 'Timeout') reason = 'condition timeout';
+  console.error('BrowserStack failed:', stage, reason);
+  if (session) await reportLoad();
   process.exitCode = 1;
 } finally {
   if (session) {
