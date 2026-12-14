@@ -667,6 +667,12 @@ export class AtomicDexieJournal {
     return contents as JournalContents;
   }
 
+  /** A cheap bound check without cloning the entire offline queue. */
+  async pendingCount(documentId: string): Promise<number> {
+    if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
+    return this.whileUsable(() => this.db.pending.where("documentId").equals(documentId).count());
+  }
+
   /** `read` for a document with evidence; rows of another kind are `mixed_queue`. */
   async readEvidence(documentId: string): Promise<JournalContents<EvidenceSegmentTransaction>>;
   async readEvidence(documentId: string, work: VerifiedWorkOpening): Promise<JournalContents<EvidenceSegmentTransaction, VersionedDocument>>;
