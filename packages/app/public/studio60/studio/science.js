@@ -304,7 +304,11 @@ function charts(c){
 
 function mount(c){
   const x=state(c),{u,f,d}=x;
-  const change=(id,fn)=>{const e=Q(c,id);if(e)e.onchange=()=>{fn(e.value);c.refresh();};};
+  const change=(id,fn)=>{const e=Q(c,id);if(e)e.onchange=()=>{
+    const focused=e.matches(':focus-visible')&&review(c);
+    fn(e.value);c.refresh();
+    if(focused)Q(c,id)?.focus();
+  };};
   const bind=(id,fn)=>{const e=Q(c,id);if(e)e.oninput=()=>fn(e.value);};
   bind('label',v=>f.label=v);
   change('set',v=>{u.sid=v;u.table=false;u.importing=false;});
@@ -345,10 +349,16 @@ function mount(c){
   };
   if(u.table) c.root.querySelector('.sc-hi')?.scrollIntoView?.({block:'nearest',inline:'nearest'});
 }
-function action(c,cmd,el){
+function action(c,cmd,el,event){
   if(!cmd.startsWith('sc-'))return;
   const x=state(c),{u,d,st,sets,set,saved:s,f}=x,{id,r,c:col}=el.dataset,k=cmd.slice(3);
   const t=u.trial,p=u.chart,refresh=msg=>c.refresh(msg),warn=msg=>c.toast(msg);
+  // A refresh replaces the entire panel. Keep keyboard navigation on the
+  // selected chart row or its source rather than restarting at the header.
+  const refreshChart=selector=>{
+    refresh();
+    if(review(c)&&event?.detail===0)c.root.querySelector(selector)?.focus();
+  };
   const record=(title,desc,pid='')=>c.record?.(title,desc,pid);
   if(k==='jump')return c.jump(id);
   if(k==='evidence'&&review(c)){
@@ -398,7 +408,7 @@ function action(c,cmd,el){
     if(target.local||(k==='cell'&&review(c)&&analytical(target))){
       Object.assign(u,{sid:id,table:true,cell:k==='cell'?address(+r,+col):'',remove:false});
       if(!Q(c,'set'))return c.go('calculations');
-      return refresh();
+      return refreshChart('.sc-edit-cell');
     }
     u.table=false;
     c.ui.ev={...c.ui.ev,role:c.teacher?'teacher':'student',sid:id,r:k==='table'?undefined:+r,c:k==='table'?undefined:+col,importing:false,remove:false};
@@ -459,8 +469,8 @@ function action(c,cmd,el){
     delete p.tableDraft;
     Object.assign(p,{q:val(c,'filter'),min});return refresh();
   }
-  if(k==='style'){p.style=p.style==='bar'?'dot':'bar';return refresh();}
-  if(k==='select-row'){p.selected=+r;return refresh();}
+  if(k==='style'){p.style=p.style==='bar'?'dot':'bar';return refreshChart('[data-do=sc-style]');}
+  if(k==='select-row'){p.selected=+r;return refreshChart('.sc-bar[aria-pressed=true]');}
   if(k==='reset-chart'){u.chart=prepChart(d);return refresh();}
   if(k==='use-row'){
     const next=setup(d);

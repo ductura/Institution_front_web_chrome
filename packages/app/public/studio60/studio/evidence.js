@@ -124,8 +124,9 @@
   }
   function initial(ctx,s,u){
     if(allow(ctx)&&u.importing)return `<div class="d-grid"><div class="d-card d-stack"><h2>Nova tablica</h2>${review(ctx)?extract(ctx,u):''}${field('ev-name','Naziv skupa','','Npr. Odaziv po godinama') }${field('ev-origin','Podrijetlo podataka','','Naziv datoteke ili bilješka')}<input type="file" id="ev-upload" aria-label="Odaberi CSV" accept=".csv,.tsv,.txt,text/csv">${field('ev-raw','Ili zalijepi tablicu','','Skupina;Broj\nA;10\nB;15','area')}${note(review(ctx)?'Prvi red čine nazivi stupaca. Uvezi CSV ili TSV bez osobnih podataka. Spremanjem dodaješ sadržaj tablice u privatne bilješke uz ovaj rad.':'Prvi red čine nazivi stupaca. Koristi tabulator, zarez ili točku sa zarezom. Samo ogledni podaci bez osobnih podataka.')}<div class="d-row">${btn('confirm-table','Spremi tablicu','Check','primary')}${btn('cancel','Odustani','','quiet')}</div></div><div class="d-stack"><div class="d-card d-stack"><div class="d-between"><h2>Pregled</h2>${review(ctx)?'':btn('example','Isprobaj primjer')}</div><div id="ev-preview">${note('Prikazat će se prvih pet redaka.')}</div></div></div></div>`;
-    const tip=ctx.blocks.length?'U izborniku Nastavnik uvezi tablicu ili izdvoji brojeve iz rada.':'U izborniku Nastavnik odaberi „Uvezi tablicu”. Brojeve možeš izdvojiti kad student unese tekst.';
-    if(!s.sets.length)return `<div class="d-card d-stack"><h2>Još nema podataka</h2>${note(review(ctx)?tip:'Student može povezati retke iz tablice s pojedinim brojevima u radu.')}<div>${allow(ctx)&&!review(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):goAudit()}</div></div>`;
+    const tip='<button type="button" class="ev-import" data-do="ev-import">Uvezi tablicu</button> '+
+      (ctx.blocks.length?'ili izdvoji brojeve iz rada. Podaci ostaju privatni.':'i poveži brojeve kad student unese tekst.');
+    if(!s.sets.length)return `<div class="d-card d-stack"><h2>Još nema podataka</h2>${review(ctx)?`<p class="d-note">${tip}</p>`:note('Student može povezati retke iz tablice s pojedinim brojevima u radu.')}<div>${allow(ctx)&&!review(ctx)?btn('new-table','Uvezi tablicu','Plus','primary'):goAudit()}</div></div>`;
     return '';
   }
 
@@ -255,10 +256,12 @@
     if(k==='audit')return ctx.go('audit');
     if(k==='cancel'){
       if(lookup(ctx,'raw'))delete u.tableDraft;
-      const returnToMenu=review(ctx)&&u.importing&&!s.sets.length;
+      const returnTo=review(ctx)&&u.importing?u.importOrigin:null;
+      delete u.importOrigin;
       Object.assign(u,{importing:false,remove:false,edit:null,confirm:false});
       refresh();
-      if(returnToMenu)document.querySelector('[data-sys=teacher]')?.focus();
+      if(returnTo==='menu')document.querySelector('[data-sys=teacher]')?.focus();
+      if(returnTo==='panel')ctx.root.querySelector('[data-do=ev-import],[data-do=ev-new-table]')?.focus();
       return;
     }
     if(['values','cell','evidence'].includes(k)){
@@ -287,7 +290,8 @@
       u.edit=null;u.term=n.id;return refresh('Pojam je spremljen.');
     }
     if(!allow(ctx))return warn('Podatke uređuje student u otvorenoj inačici.');
-    if(k==='new-table'){
+    if(k==='new-table'||k==='import'){
+      if(review(ctx))u.importOrigin=el.closest('#d-teacher')?'menu':'panel';
       u.importing=true;
       refresh();
       if(review(ctx))ctx.root.querySelector('#ev-paragraph,#ev-name')?.focus();
@@ -325,7 +329,7 @@
       try{parsed=parseCSV(lookup(ctx,'raw').value);}catch(e){return warn(e.message);}
       const sid=ctx.uid();
       s.sets.push({...parsed,id:sid,name,origin:read(ctx,'origin')||'Ručni unos',blocks:[],imported:true});
-      delete u.tableDraft;
+      delete u.tableDraft;delete u.importOrigin;
       pick(u,sid);return refresh('Tablica je spremljena.');
     }
     if(k==='remove'){u.remove=true;return refresh();}

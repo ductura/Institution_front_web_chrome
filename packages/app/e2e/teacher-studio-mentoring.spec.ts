@@ -166,6 +166,32 @@ test("the private interpretation notice keeps the confirmation button still on m
   expect(await top()).toBe(before);
 });
 
+test("narrow phones keep the student example and comment actions together", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  const { frame, field, click, go } = await review(page);
+  await go(41);
+  await field("topic").fill("Nacrt");
+  await field("opt-a").fill("Opiši uzorak.");
+  await field("opt-b").fill("Usporedi uzorke.");
+  await expect(field("publication-advice-create")).toContainText("potvrdiš slanje");
+  await click("advice-create");
+  const actions = frame.locator('[data-do="mn-role"], [data-do="mn-advice-comment"]');
+  await expect(actions).toHaveCount(2);
+  for (const width of [320, 340, 359, 360, 390]) {
+    await page.setViewportSize({ width, height: 680 });
+    await expect.poll(() => actions.evaluateAll(async buttons => {
+      await document.fonts.ready;
+      const top = buttons[0]?.getBoundingClientRect().top;
+      return buttons.length === 2 && buttons.every(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.top === top && rect.height >= 44 && button.scrollWidth <= button.clientWidth;
+      });
+    }), { message: `Advice actions at ${width}px` }).toBe(true);
+  }
+  await click("advice-comment");
+  await expect(page.locator("body")).toHaveAttribute("data-comment", /Usporedi uzorke/);
+});
+
 test("advice drafts are local to the paragraph and the student example receives no private proposal", async ({ page }) => {
   const { field, click, go } = await review(page);
   await go(41);

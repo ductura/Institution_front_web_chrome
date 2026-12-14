@@ -2,13 +2,13 @@ import { expect, test, type Page } from "./fixtures/test";
 
 // Exercise the real sandbox and its message channel with a synthetic verified snapshot.
 // The authenticated host and the revision-checked save endpoint are covered in teacher-work.
-async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta utječu na prinos.") {
+async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta utječu na prinos.", extraChapter = false) {
   const shell = "/aplikacija/teacher-studio-research-test";
   await page.route("**" + shell, route => route.fulfill({
     contentType: "text/html; charset=utf-8", body: '<html lang="hr"><body></body></html>',
   }));
   await page.goto(shell);
-  await page.evaluate(({ version, lastParagraph }) => {
+  await page.evaluate(({ version, lastParagraph, extraChapter }) => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts", "allow-downloads");
@@ -40,12 +40,13 @@ async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta
           { id: "1", text: "Uvod", level: 1 },
           { id: "2", text: "Na uzorku 12 i 8 biljaka prosjek je 10." },
           { id: "3", text: lastParagraph },
+          ...(extraChapter ? [{ id: "4", text: "Rezultati", level: 1 }, { id: "5", text: "Prinos se povećao." }] : []),
         ],
         sources: [{ id: "s01", name: "Izmišljeni izvor", who: "I. Izmišljeni", year: "2020", blocks: ["2"] }],
       });
     });
     document.body.appendChild(frame);
-  }, { version, lastParagraph });
+  }, { version, lastParagraph, extraChapter });
   const frame = page.frameLocator("iframe");
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   const click = (key: string) => frame.locator('[data-do="' + key + '"]').first().click();
@@ -56,6 +57,24 @@ async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta
   }
   return { frame, click, go };
 }
+
+test("keyboard users can keep navigating transfer and blind chapter selectors after a change", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 });
+  const { frame, go } = await openReview(page, 1, undefined, true);
+  for (const [tool, selector] of [[7, "#d-send-start"], [13, "#as-ch"]] as const) {
+    await go(tool);
+    const field = frame.locator(selector);
+    await field.focus();
+    await page.keyboard.press("Home");
+    const start = await field.inputValue();
+    await page.keyboard.press("ArrowDown");
+    await expect(field).not.toHaveValue(start);
+    await expect(field).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(field).toHaveValue(start);
+    await expect(field).toBeFocused();
+  }
+});
 
 test("a private argument map reveals indirect dependencies on a cited source", async ({ page }) => {
   const { frame, click, go } = await openReview(page);
@@ -132,6 +151,25 @@ test("private paragraph and hypothesis marks work from a narrow teacher view", a
   await expect(frame.locator("#cc-question")).toHaveValue("");
   await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nacrt usporedbe|Nacrt pitanja/);
   await expect(page.locator("body")).not.toHaveAttribute("data-action", /.+/);
+});
+
+test("private imports and hypotheses return focus to the control that opened them", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const { frame, go } = await openReview(page);
+  for (const n of [3, 28, 24]) {
+    await go(n);
+    const start = frame.locator(n === 24 ? ".d-content [data-do=rg-review-add]" : ".d-content [data-do=ev-import]");
+    const cancel = frame.locator(n === 24 ? "[data-do=rg-review-cancel]" : "[data-do=ev-cancel]");
+    await start.press("Enter");
+    await expect(frame.locator(n === 24 ? "#rg-block" : "#ev-paragraph")).toBeFocused();
+    await cancel.press("Space");
+    await expect(start).toBeFocused();
+    const menu = frame.locator("[data-sys=teacher]");
+    await menu.press("Enter");
+    await frame.locator(n === 24 ? "#d-teacher [data-do=rg-review-add]" : "#d-teacher [data-do=ev-new-table]").press("Enter");
+    await cancel.press("Enter");
+    await expect(menu).toBeFocused();
+  }
 });
 
 test("checking a numeric claim on mobile changes only the private table and its live calculation", async ({ page }) => {
@@ -543,6 +581,23 @@ test("a separate analytical copy keeps its own trace, chart selection and saved 
   await expect(frame.getByRole("heading", { name: "Rezultati se podudaraju" })).toBeVisible();
 
   await go(48);
+  const sort = frame.locator("#sc-sort");
+  await sort.focus();
+  await sort.selectOption("up");
+  await expect(sort).toBeFocused();
+  await sort.selectOption("start");
+  await frame.locator("[data-do=sc-style]").press("Enter");
+  await expect(frame.locator("[data-do=sc-style]")).toBeFocused();
+  await frame.locator(".sc-bar").nth(1).press("Enter");
+  await expect(frame.locator(".sc-bar").nth(1)).toBeFocused();
+  await frame.locator("[data-do=sc-cell]").first().press("Enter");
+  await expect(frame.locator(".sc-hi")).toHaveText("12");
+  await expect(frame.locator(".sc-edit-cell")).toBeFocused();
+  if (await page.evaluate(() => matchMedia("(pointer:coarse)").matches)) {
+    expect((await frame.locator(".sc-edit-cell").boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await click("sc-cancel");
+  await frame.locator("[data-do=sc-style]").press("Enter");
   await click("sc-style");
   await frame.locator(".sc-bar").nth(1).click();
   await click("sc-cell");

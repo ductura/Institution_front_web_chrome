@@ -262,7 +262,7 @@ function rail(c,r){
         proof(c,x.claim)+previous(c,x,true)+
         (x.closed==='ended'&&c.events?.some(e=>e.title===decision&&e.block===x.pid)?row(go('passport','Otvori putovnicu rada','BookMarked',x.pid)):''),!r&&i===0)).join('')):'')+
     card(heading('Dvije uloge na uređaju')+small(c.privateReview?
-      'U istom pregledniku otvori još jednu karticu s oglednim radom. O predaji razgovaraj u komentarima.':
+      'U drugoj kartici isprobaj obranu na oglednom radu. Pitanje o predaji pošalji u komentaru.':
       c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.')+
       row(go('open-slides','Slajdovi','LayoutTemplate')+go('rehearse','Samostalna proba','Speech')))
 }

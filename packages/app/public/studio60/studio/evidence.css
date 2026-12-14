@@ -35,3 +35,8 @@
   .d30 .ev-well{padding:12px}
   .d30 .d-btn.ev-cell{min-width:44px;min-height:40px}
 }
+
+.d30 button.ev-import{
+  display:inline;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px;
+  min-height:0;padding:5px 0;margin:-5px 0
+}

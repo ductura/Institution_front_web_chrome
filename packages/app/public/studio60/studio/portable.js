@@ -123,7 +123,11 @@ register('transfer',{
   if(cmd==='resume'&&!D30.host.resume(p))c.toast('Ne mogu sigurno otvoriti kopiju. Provjeri spremanje i aktivnu ulogu.')
  },
  mount(c){
-  c.root.querySelector('#d-send-start')?.addEventListener('change',e=>{c.pick(e.target.value);c.refresh()});
+  c.root.querySelector('#d-send-start')?.addEventListener('change',e=>{
+   const focused=e.target===document.activeElement;
+   c.pick(e.target.value);c.refresh();
+   if(focused)c.root.querySelector('#d-send-start')?.focus({preventScroll:true});
+  });
   const input=c.root.querySelector('#d-packet');input.addEventListener('change',async()=>{
    const f=input.files[0];if(!f)return;
    try{if(f.size>4194304)throw Error();const p=parse(await f.text());if(!input.isConnected)return;c.ui.packet=p;c.refresh('Datoteka je spremna za pregled.')}

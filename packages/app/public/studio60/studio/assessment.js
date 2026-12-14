@@ -409,7 +409,11 @@
       delete u.drafts[blindKey(c)];c.refresh(cmd==='as-blind-share'?'Osvrt je vidljiv studentu.':'Nacrt je spremljen.');
     }
   },mount(c){
-    c.root.querySelector('#as-ch')?.addEventListener('change',e=>choosePart(c,0,+e.target.value));
+    c.root.querySelector('#as-ch')?.addEventListener('change',e=>{
+      const focused=e.target===document.activeElement;
+      choosePart(c,0,+e.target.value);
+      if(focused)c.root.querySelector('#as-ch')?.focus({preventScroll:true});
+    });
     c.root.querySelector('#as-blind-note')?.addEventListener('input',e=>{ui(c).drafts[blindKey(c)]=e.target.value});
   }});
 

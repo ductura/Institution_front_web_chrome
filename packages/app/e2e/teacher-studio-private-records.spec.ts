@@ -195,6 +195,14 @@ test("a text-only voice note opens the original paragraph in a comment draft", a
   await expect(saved.locator("audio, [data-do=shareVoice]")).toHaveCount(0);
   const transfer = saved.getByRole("button", { name: "U komentar", exact: true });
   await expect(transfer).toHaveAccessibleDescription("Prije slanja pregledaj komentar za studenta.");
+  await page.setViewportSize({ width: 360, height: 720 });
+  const buttons = saved.locator(".d-between button");
+  await expect(buttons).toHaveCount(3);
+  await expect.poll(() => buttons.evaluateAll(async elements => {
+    await document.fonts.ready;
+    const rects = elements.map(element => element.getBoundingClientRect());
+    return rects.every(rect => rect.top === rects[0]?.top && rect.width >= 44 && rect.height >= 44);
+  })).toBe(true);
   expect(await actions()).toEqual([]);
   await transfer.click();
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body }]);
@@ -303,7 +311,11 @@ test("both submitted rehearsal questions report no answer without implying a stu
   await frame.locator("#cc-what").fill("Što se mijenja?");
   await click("cc-save-q");
   for (const key of ["cc-main", "cc-alt"]) {
-    await click(key);
+    const toggle = frame.locator(`[data-do="${key}"]`);
+    await toggle.click();
+    await toggle.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(frame.locator(".cc-wrap .d-tag").filter({ hasText: "Bez odgovora" })).toBeVisible();
     await expect(frame.getByText("Rad je predan. Vježba je privatna.")).toBeVisible();
     await expect(frame.locator('[data-do="cc-def-invite"]')).toHaveCount(0);
@@ -319,7 +331,12 @@ test("agreeing as a second mentor only prepares the final instruction on explici
   await frame.locator("#cc-lead").fill("Prva privatna bilješka.");
   await expect(frame.getByText("Vježba je privatna. Pišeš oba prijedloga.")).toBeVisible();
   await click("cc-pair-create");
-  const switchTo = (role: string) => frame.locator(`[data-do="cc-side"][data-ccid="${role}"]`).click();
+  const switchTo = async (role: string) => {
+    const toggle = frame.locator(`[data-do="cc-side"][data-ccid="${role}"]`);
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  };
   await frame.locator("#cc-view").fill("Druga privatna bilješka.");
   await switchTo("lead");
   await expect(frame.locator("#cc-view")).toHaveCount(0);

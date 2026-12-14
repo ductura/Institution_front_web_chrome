@@ -255,7 +255,13 @@
       (!c.teacher?timer():'')+blockRef(c,q.pid,q.text)+area,queue+
       (c.teacher?card(eyebrow('Rad s mentorom')+note('Pitanje možeš povezati s odlomkom i dodati promjenu uvjeta za drugi krug vježbe.')+row(go('new-ready','Uvrsti u pripremu','ListPlus',q.pid)+flip(c))):''))
   }
-  function defenseAction(c,cmd,id){
+  // Refresh replaces both switches. Keep keyboard navigation on the selected option.
+  function refreshSwitch(c,el){
+    const focused=el.matches(':focus-visible');
+    c.refresh();
+    if(focused)c.root.querySelector('.cc-pills button[aria-pressed=true]')?.focus();
+  }
+  function defenseAction(c,cmd,id,el){
     const m=model(c),u=ui(c),q=pick(m.questions,u.question);
     const data=q?(u.alt&&q.what?q.altTurns:q.turns):[];
     if(live(c)&&q&&['def-invite','def-accept','def-return'].includes(cmd))return sendShared(c,q,'def',cmd,id);
@@ -276,7 +282,7 @@
       case 'question':{
         const stamp=u.fromMap;choose(c,id);u.fromMap=stamp;u.mapMissing=false;c.refresh();break
       }
-      case 'alt':case 'main':u.alt=cmd==='alt';c.refresh();break;
+      case 'alt':case 'main':u.alt=cmd==='alt';refreshSwitch(c,el);break;
       case 'new-ready':{
         if(!c.teacher||!q)return;
         const focus=u.alt&&q.what?q.what:q.body;
@@ -700,7 +706,7 @@
       drafts.set(p,byWriter);
     });
   }
-  registerScreen('coMentor',renderPair,(c,cmd,id)=>{
+  registerScreen('coMentor',renderPair,(c,cmd,id,el)=>{
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair),who=u.second?'second':'lead';
     if(cmd==='pair-open'&&live(c))return window.D30.host.mentors(read(c,'anchor')||p?.pid||first(c));
     if(cmd==='pair'){u.pair=id;u.addPair=false;focusBlock(c,pick(m.pairs,id)?.pid);return c.refresh()}
@@ -729,7 +735,7 @@
     }
     if(!p||p.final)return;
     switch(cmd){
-      case 'other':case 'side':u.second=cmd==='side'?id==='second':!u.second;return c.refresh();
+      case 'other':case 'side':u.second=cmd==='side'?id==='second':!u.second;return refreshSwitch(c,el);
       case 'view':
         if(!u.second||p.second)return;
         if(!read(c,'view'))return msg(c,'Napiši preporuku.','view');

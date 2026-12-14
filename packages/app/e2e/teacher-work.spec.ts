@@ -1144,6 +1144,18 @@ test("a submitted defence keeps the warning and prepares an ordinary comment in 
   const transfer = studio.getByRole("button", { name: "Prenesi pitanje u komentar" });
   await expect(transfer).toHaveAccessibleDescription(/Predani rad je zaključan/);
   await expect(studio.locator(".cm-locked")).toBeVisible();
+  for (const width of [320, 360, 400]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => transfer.evaluate(async button => {
+      await document.fonts.ready;
+      const notice = button.parentElement?.querySelector(".cm-locked");
+      if (!notice) return false;
+      const action = button.getBoundingClientRect();
+      const hint = notice.getBoundingClientRect();
+      return action.right <= hint.left && action.top < hint.bottom && hint.top < action.bottom &&
+        button.scrollWidth <= button.clientWidth && notice.scrollWidth <= notice.clientWidth;
+    })).toBe(true);
+  }
   await transfer.click();
   const form = page.getByRole("form", { name: comments.newTitle });
   await expect(form.locator("textarea").first()).toHaveValue(question);

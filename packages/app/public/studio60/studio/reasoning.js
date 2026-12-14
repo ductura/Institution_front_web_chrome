@@ -428,10 +428,16 @@
       </aside>${record}
     </div></div>`;
   }
-  function reviewAction(c,d,u,task,id){
+  function reviewAction(c,d,u,task,id,el){
     if(!teacherReview(c))return;
-    if(task==='review-add'){u.addHypothesis=true;u.seek='form';u.focus='rg-block';return c.refresh()}
-    if(task==='review-cancel'){u.addHypothesis=false;return c.refresh()}
+    if(task==='review-add'){u.fromMenu=!!el.closest('#d-teacher');u.addHypothesis=true;u.seek='form';u.focus='rg-block';return c.refresh()}
+    if(task==='review-cancel'){
+      u.addHypothesis=false;
+      c.refresh();
+      const trigger=!u.fromMenu&&c.root.querySelector('[data-do=rg-review-add]');
+      (trigger||document.querySelector('[data-sys=teacher]'))?.focus();
+      return;
+    }
     const marked=d.markedHypotheses??=[];
     if(task==='review-mark'||task==='review-open'){
       const block=task==='review-mark'?get(c,'block'):id;
@@ -501,7 +507,7 @@
   function action(c,cmd,el){
     if(!cmd.startsWith('rg-'))return;
     const [d,u]=store(c),id=el.dataset.id,task=cmd.slice(3);
-    if(task.startsWith('review-'))return reviewAction(c,d,u,task,id);
+    if(task.startsWith('review-'))return reviewAction(c,d,u,task,id,el);
     const close=()=>{delete u.edit;delete u.edge;delete u.confirm;delete u.suggest;delete u.form;delete u.compare;};
     const show=(seek,msg)=>{u.seek=seek;c.refresh(msg)};
     const openNode=n=>{if(n){u.active=n.id;if(byId(c,n.block))c.pick(n.block)}};

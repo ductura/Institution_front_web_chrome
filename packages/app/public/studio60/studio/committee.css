@@ -26,7 +26,16 @@
 .d30 .cm-feedback{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;color:var(--muted);font-weight:460}
 .d30 .cm-feedback svg{margin-top:2px}
 .d30 .cm-feedback.cm-marked-ok{color:var(--green)}
-.d30 .cm-locked{flex:1 1 180px}
+.d30 .d-row:has(>.cm-locked){flex-wrap:nowrap}
+.d30 [data-do=cm-start]:has(+.cm-locked){flex:0 1 9.56rem}
+.d30 .cm-locked{flex:1 0 min(10.25rem,62%);line-height:1.4}
+@media(max-width:410px){
+  .d30 [data-do=cm-start]:has(+.cm-locked){padding-inline:6px;gap:4px}
+  .d30 .cm-locked{font-size:.82rem}
+}
+@media(max-width:350px){
+  .d30 [data-do=cm-start]:has(+.cm-locked){flex-direction:column;padding:2px;gap:0}
+}
 .d30 .cm-locked svg{display:inline;vertical-align:text-bottom;margin-right:5px}
 .d30 .cm-fold,.d30 .cm-pocket{border-top:1px solid var(--line);font-size:.91rem}
 .d30 .cm-fold summary,.d30 .cm-pocket summary{cursor:pointer;color:var(--sub);padding:12px 0 7px;font:550 .9rem/1.46 var(--ui)}
