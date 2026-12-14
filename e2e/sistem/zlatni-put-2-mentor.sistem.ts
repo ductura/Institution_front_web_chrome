@@ -108,6 +108,9 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       // N-01 of packages/app lists the teacher's courses without a per-assignment link to "Brz put"
       // (AssignmentFacts links /nastavnik/brz-put without ?zadatak=; open finding in INT-10), so
       // the course is checked on the home page and "Brz put" is opened by its address.
+      const group = teacherPage.getByRole('main').getByRole('button').filter({ hasText: course });
+      await expect(group).toHaveAttribute('aria-expanded', 'false');
+      await group.click();
       await expect(teacherPage.getByRole('heading', { name: course, exact: true })).toBeVisible();
       await teacherPage.goto(fastPath);
       await expect(teacherPage).toHaveURL(fastPath);
