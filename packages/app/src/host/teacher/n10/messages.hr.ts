@@ -16,6 +16,8 @@ export const n10Messages = {
   periodLast: "Posljednji zabilježeni događaj",
   sessionsTitle: "Sesije",
   sessionsLabel: "Sesije iz primljenih odsječaka",
+  replay: "Reprodukcija",
+  replayLabel: (line: string) => `Reprodukcija · ${line}`,
   sessionsList: "Popis sesija",
   activeTitle: "Aktivno vrijeme uređivanja",
   activeNote: "Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.",

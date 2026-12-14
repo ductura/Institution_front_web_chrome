@@ -228,7 +228,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     for (const label of [m.first, m.stepBack, m.stepForward, m.last, m.restart]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-    expect([...speed.options].map((o) => o.value)).toEqual(["1", "2", "4", "8"]);
+    expect([...speed.options].map((o) => o.value)).toEqual(["0.5", "1", "2", "4", "8", "32", "128"]);
     expect(host.querySelector("input[role=switch]")).not.toBeNull();
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });

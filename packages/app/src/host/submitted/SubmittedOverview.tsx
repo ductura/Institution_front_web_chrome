@@ -9,6 +9,7 @@ import { sessionRows, totals } from "../teacher/n06/timeline-model";
 import { duration } from "../teacher/n10/model";
 import { replayLink } from "../teacher/n09/entry";
 import s from "./overview.module.css";
+import replay from "./replay.module.css";
 
 type Props = {
   revision: number;
@@ -62,12 +63,12 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
   return (
     <section className={s.overview} aria-label="Pregled predanog rada" data-role-view={role}>
       {heading}
-      <div className={s.row}>
-        <div><strong className={s.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
-          <time className={s.time} dateTime={submittedAt}>{formatDateTimeHr(submittedAt)}</time>
+      <div className={replay.strip}>
+        <div><strong className={replay.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
+          <time dateTime={submittedAt}>{formatDateTimeHr(submittedAt)}</time>
         </div>
-        <a className={s.play} href={replayLink(replayHref, origin)}>
-          <Icon name="play" />{t.linkReplay}
+        <a className={replay.play} href={replayLink(replayHref, origin, { kind: "step", index: 0 }) + "&predano=" + revision}>
+          <Icon name="play" />Reprodukcija predane verzije
         </a>
       </div>
       {sum && current && <>
@@ -121,12 +122,15 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
               {current.day} · {current.time} · {duration(current.minutes)}
             </span>
           </div>
-          <a href={replayLink(replayHref, origin, { kind: "session", at: current.from })}>
+          <a href={replayLink(replayHref, origin, { kind: "session", at: current.from }) + "&predano=" + revision}>
             <Icon name="play" />Pokreni sesiju
           </a>
         </div>
       </>}
-      <nav className={s.tools} aria-label="Alati predanog rada">{children}</nav>
+      <nav className={s.tools} aria-label="Alati predanog rada">
+        <a href={replayLink(replayHref, origin)}>{t.linkReplay} rada</a>
+        {children}
+      </nav>
     </section>
   );
 }

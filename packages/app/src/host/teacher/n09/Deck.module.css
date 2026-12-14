@@ -387,3 +387,37 @@
   .chip { min-height: 26px; max-width: 100%; }
   .count { font-size: .73rem; }
 }
+
+/* V5's transport shares the original scope, speed, settings and keyboard controls. */
+:global([data-rp-window]):has([data-rp-v5]) .controls {
+  min-height: clamp(56px, 8dvh, 76px);
+  width: 100%;
+  padding: 4px 24px;
+  gap: 12px;
+  border-bottom: 1px solid #070708;
+}
+:global([data-rp-window]):has([data-rp-v5]) .count {
+  padding: 9px 12px;
+  border: 1px solid #353837;
+  border-radius: 7px;
+  background: #141616;
+  font-size: .875rem;
+  letter-spacing: .02em;
+}
+:global([data-rp-window]):has([data-rp-v5]) .count b { color: #fff; }
+:global([data-rp-window]):has([data-rp-v5]) .step { width: 44px; height: 44px; }
+:global([data-rp-window]):has([data-rp-v5]) .switch { font-size: .8125rem; }
+
+@media (max-width: 900px) {
+  :global([data-rp-window]):has([data-rp-v5]) .controls { padding: 3px 12px; gap: 0; }
+  :global([data-rp-window]):has([data-rp-v5]) .count { font-size: .75rem; padding: 5px 7px; }
+}
+@media (max-width: 620px) {
+  :global([data-rp-window]):has([data-rp-v5]) .controls { padding: 0 clamp(4px, (100vw - 310px) / 2, 14px) 5px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  :global([data-rp-window]):has([data-rp-v5]) .controls { min-height: 48px; padding-block: 1px; }
+}
+
+.timeline { display: contents; }
+.timeline:has([data-rp-v5]) { display: block; position: relative; width: 100%; }

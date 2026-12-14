@@ -148,7 +148,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
             status={<StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />}
             timeline={
             <div id="sazetak-procesa">
-              <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
+              <ProcessTimeline replayOrigin="work" documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
                 summaryHref={appHref(base, `${workPath}/sazetak`)} />
             </div>
             }>

@@ -197,6 +197,10 @@
   padding-inline: 8px; border: 1px solid var(--stroke); border-radius: 8px; text-decoration: none;
   background: color-mix(in srgb,var(--active) 7%,var(--surface)); font-weight: 600;
 }
+.sample[data-studio-replay] a:first-of-type {
+  background: #242625; color: #fff; border-color: #242625; border-radius: 9px;
+}
+.sample[data-studio-replay] a:first-of-type:hover { background: #344a41; color: #fff; }
 .sample[data-studio-replay] a:hover { background: var(--cta); color: var(--on-cta); }
 .sample[data-studio-replay] svg { flex-shrink: 0; }
 @media (max-height: 495px) {

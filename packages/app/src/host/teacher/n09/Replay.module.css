@@ -1656,3 +1656,77 @@
 @media (max-height: 680px) {
   .pop .play { width: 44px; height: 44px; }
 }
+
+/* V5 keeps the desk dark regardless of the reader's frame and paper settings.
+   The original rail, dialogs and surrounding application keep their palettes. */
+.pop .bar:has([data-rp-v5]) {
+  color-scheme: dark;
+  --rp-bar: #202223;
+  --rp-surface: #333637;
+  --rp-raised: #393c3d;
+  --rp-hover: #424646;
+  --rp-border: #414344;
+  --rp-ink: #f8f8f5;
+  --rp-mid: #e3e3df;
+  --rp-dim: #b9bbbc;
+  --rp-accent: #a7e6cc;
+  --rp-line: #656969;
+  --rp-paper: #fff;
+  --rp-playInk: #161719;
+  min-width: 0;
+  padding-top: 0;
+  box-shadow: 0 -4px 24px #12110f0a;
+}
+
+.pop .bar:has([data-rp-v5]) .play {
+  width: 44px;
+  height: 44px;
+  background: #fff;
+  box-shadow: none;
+  padding: 0;
+}
+
+.pop .bar:has([data-rp-v5]) .play:hover:not(:disabled) {
+  background: #e6e5df;
+  scale: 1;
+}
+
+.pop .bar:has([data-rp-v5]) .speed {
+  background: var(--rp-surface);
+  border-radius: 8px;
+  color: var(--rp-ink);
+}
+
+.pop .bar:has([data-rp-v5]) .speed:hover { background: var(--rp-hover); }
+.pop .bar:has([data-rp-v5]) :focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 1px; }
+.pop .bar:has([data-rp-v5]) .legend { right: 8px; }
+
+/* Use the player's existing embedded typefaces and its user-selected text scale. */
+.pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+  font-size: calc(clamp(1.125rem, 1.42vw, 1.4375rem) * var(--tz, 1));
+  line-height: 1.78;
+}
+.pop:has([data-rp-v5]) .sheet p { text-align: start; margin-bottom: .85em; }
+.pop:has([data-rp-v5]) .sheet h2 { font-size: 1.28em; line-height: 1.2; }
+.pop:has([data-rp-v5]) .sheet h3,
+.pop:has([data-rp-v5]) .sheet h4 { font-size: 1.08em; }
+
+@media (max-width: 720px) {
+  .pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+    font-size: calc(1rem * var(--tz, 1));
+    line-height: 1.72;
+  }
+  .pop .bar:has([data-rp-v5]) .legend { right: auto; }
+}
+
+/* In a short landscape window, preserve a scrollable reading area above the tracks. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pop:has([data-rp-v5]) {
+    overflow-y: auto;
+    grid-template-rows: auto minmax(9rem, 1fr) auto;
+  }
+}
+
+/* Keep the key outside the active clips, including when the device rotates. */
+.pop .bar:has([data-rp-v5]) .legend { top: 0; bottom: auto; right: 0; left: auto; }
+.pop .bar:has([data-rp-v5]) .legendOpen { height: 36px; min-height: 36px; }

@@ -20,6 +20,7 @@ import { pauseText, rhythmOf, sessionRows, sessionShare, shareSegments, totals }
 import { readTimelineRhythm } from "./timeline-read";
 import { SAMPLE_ON, sampleBursts, sampleComposition, samplePastes, sampleSessions, sampleWords } from "./timeline-sample";
 import styles from "./timeline.module.css";
+import MiniSessions, { type SessionOrigin } from "./MiniSessions";
 import WorkCurve from "./WorkCurve";
 
 /** A whole number that counts up once when it first shows; the final figure is in the markup from the start. */
@@ -43,8 +44,8 @@ function Count({ n }: { n: number }) {
 
 export default function ProcessTimeline({ documentId, summary, replayHref, replayOrigin = "summary", summaryHref = null }: {
   documentId: string; summary: SummaryOutcome | null; replayHref: string | null;
-  replayOrigin?: "summary" | "teacherView";
-  /** Daniel 9. 12.: on the live work page only the figures and the share, with a link to the whole summary there. */
+  replayOrigin?: SessionOrigin;
+  /** The live work page keeps the session strip but links out for the full curve and details. */
   summaryHref?: string | null;
 }) {
   const compact = summaryHref !== null;
@@ -104,6 +105,8 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
           <div><dt>{text.statDays(sum.days)}</dt><dd><Count n={sum.days} /></dd></div>
           {sum.perMinute !== null && <div><dt>{text.statSpeed}</dt><dd><Count n={sum.perMinute} /></dd></div>}
         </dl>
+        {!SAMPLE_ON && replayHref && <MiniSessions key={documentId} rows={rows} replayHref={replayHref}
+          replayOrigin={replayOrigin} selected={chosen ?? 0} />}
         {!compact && curve !== null && <div className={styles.plot}><WorkCurve curve={curve} rows={rows} chosen={current} onChoose={setChosen} replayHref={replayHref === null ? null : replayLink(replayHref, replayOrigin)} /></div>}
         <div className={styles.pair}>
           {!compact && open !== null && (

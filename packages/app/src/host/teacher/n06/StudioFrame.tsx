@@ -203,7 +203,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <nav className={s.tabs} aria-label={t.linksLabel}>
           <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />Pregled</button>
           {submitted && <a aria-label={t.linkCompare} href={workHref + "/usporedba"}><Icon name="compare" />Usporedba</a>}
-          <a href={workHref + "/reprodukcija"}><Icon name="play" />{t.linkReplay}</a>
+          <a className={s.playAction} href={workHref + "/reprodukcija"}><Icon name="play" />{t.linkReplay}</a>
         </nav>
         <div className={s.actions}>
           <button className={s.studio} onClick={() => reveal("studio")}><Icon name="studio" />Studio</button>
