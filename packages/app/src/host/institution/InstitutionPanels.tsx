@@ -186,21 +186,41 @@ export function UsersPanel() {
     if (kind !== "unknown") retry();
   }, [step, retry]);
 
-  if (state.kind === "loading") return <Waiting title={h.loading} />;
-  if (state.kind !== "ok") return <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />;
-
-  const { pending, confirmed } = state.value;
-  const target = hit && [...pending, ...confirmed].find(person => person.personId === hit.id);
   const working = step.kind === "working";
   const unknown = step.kind === "done" && step.outcome === "unknown";
   const open = step.kind === "asking" || working || unknown;
-  const copy = step.kind !== "idle" && "revoke" === step.action ? t.revokeDialog : t.confirmDialog;
+  const revoking = step.kind !== "idle" && "revoke" === step.action;
+  const copy = revoking ? t.revokeDialog : t.confirmDialog;
   const line = step.kind === "done" && !unknown ? outcomeLine(step.action, step.outcome) : null;
   const transfer = step.kind === "done" ? step.pendingTransfer : undefined;
   const transferLine = transfer && transfer.mentorships.length + transfer.committees.length + transfer.courses.length > 0
     ? t.outcome.pendingTransfer.replace("{mentorships}", String(transfer.mentorships.length))
       .replace("{committees}", String(transfer.committees.length)).replace("{courses}", String(transfer.courses.length))
     : null;
+  // The write and the subsequent list refresh have independent outcomes.
+  const success = step.kind === "done" && (step.outcome === "confirmed" || step.outcome === "revoked");
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (step.kind === "done" && step.outcome !== "unknown") result.current?.focus();
+  }, [step]);
+  const feedback = line !== null && step.kind === "done" ? (
+    <div ref={result} tabIndex={-1} className={styles.roleResult}>
+      {success ? <Notice><strong>{step.name}</strong> <span>{line}</span></Notice> : (
+        <p role="alert">{state.kind === "ok" ? line : "Radnja nije provedena."}</p>
+      )}
+      {transferLine !== null && <p role="note">{transferLine}</p>}
+    </div>
+  ) : null;
+  if (state.kind === "loading") return <div>{feedback}<Waiting title={h.loading} /></div>;
+  if (state.kind !== "ok") return (
+    <div>
+      {state.kind === "unavailable" && feedback}
+      <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />
+    </div>
+  );
+
+  const { pending, confirmed } = state.value;
+  const target = hit && [...pending, ...confirmed].find(person => person.personId === hit.id);
   const ask = (action: RoleAction, personId: string, name: string) => setStep({ kind: "asking", action, personId, name });
   const leave = () => setStep({ kind: "idle" });
   const check = () => {
@@ -210,10 +230,7 @@ export function UsersPanel() {
 
   return (
     <div>
-      <div role="status">{line !== null && step.kind === "done" && (step.outcome === "confirmed" || step.outcome === "revoked") ? <p>{line}</p> : null}</div>
-      <div role="alert">{line !== null && step.kind === "done" && step.outcome !== "confirmed" && step.outcome !== "revoked" ? <p>{line}</p> : null}</div>
-      {transferLine !== null && <p role="note">{transferLine}</p>}
-
+      {feedback}
       <Grouped scope="admin-roles" label="Po statusu"
         initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
         filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}
@@ -283,13 +300,16 @@ export function UsersPanel() {
         ) : (
           <>
             <Button busy={working} onClick={() => void send()}>
-              {step.kind !== "idle" && "revoke" === step.action ? t.revokeAction : t.confirmAction}
+              {revoking ? t.revokeAction : t.confirmAction}
             </Button>
             <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
           </>
         )}
       >
         {step.kind !== "idle" ? <p>{t.person}: <strong>{step.name}</strong></p> : null}
+        <div role="status">{step.kind === "working" ? (
+          <p>{revoking ? "Opoziv uloge je u tijeku…" : "Potvrda uloge je u tijeku…"}</p>
+        ) : null}</div>
         {unknown ? null : <ul>{copy.points.map((point) => <li key={point}>{point}</li>)}</ul>}
       </Dialog>
     </div>

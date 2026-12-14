@@ -28,6 +28,7 @@ export const planKey = (taskId: string) => `${PLAN_KEY_PREFIX}${taskId}`;
 
 /** The steps of this visit when the store refuses them. */
 const visit = new Map<string, string>();
+export const isTemporaryPlan = (taskId: string): boolean => visit.has(planKey(taskId));
 
 /** Reads a saved value defensively: anything that is not a list of {id, text, done} is dropped. */
 export function parseSteps(raw: string | undefined): Step[] {

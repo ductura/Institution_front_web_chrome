@@ -12,6 +12,7 @@ import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
 import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-view.ts";
 
+import { LoadAlert } from "../../states/States";
 import { useHost } from "../../context";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
@@ -68,6 +69,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const current = fold ? shown.filter((item) => !pastDue(item)) : shown;
   const late = fold ? shown.filter(pastDue) : [];
   const filtered = filter.q !== "" || filter.year !== "" || stateFilter !== "sve";
+  const noResults = items.length > 0 && shown.length === 0;
+  const missingStates = noResults && stateFilter !== "sve" && narrowed.some(item => item.state === null);
   const years = yearsOf(items);
   if (filter.year !== "" && !years.includes(filter.year)) years.push(filter.year);
   const card = (item: (typeof items)[number], foot?: ReactNode) => {
@@ -109,9 +112,15 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
             <Select label={t.filterState} name="stanje" defaultValue={stateFilter} autoComplete="off"
               options={STATE_FILTERS.map((f) => ({ value: f, label: t.filterStates[f] }))} />
             <Button type="submit" tone="secondary">{w.apply}</Button>
-            {filtered ? <a className={own.reset} href={here}>{w.reset}</a> : null}
+            {filtered && (!noResults || missingStates) ? <a className={own.reset} href={here}>{w.reset}</a> : null}
           </form>
-          {shown.length === 0 ? <p className={own.noMatch} role="status">{w.noMatch}</p> : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} />}
+          {missingStates ? (
+            <LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} />
+          ) : noResults ? (
+            <PageState kind="empty" text={<span role="status">{w.noMatch}</span>} action={
+              <a className={own.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
+            } />
+          ) : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} />}
         </>
       ) : null}
       {ready && !filtered ? (
