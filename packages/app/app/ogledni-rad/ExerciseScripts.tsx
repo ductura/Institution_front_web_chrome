@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useState } from "react";
+import { preload } from "react-dom";
 import { readZip, writeZip } from "./exercise-archive.js";
 import { downloadBlob } from "../../../../src/components/editor/EarlierDraft";
 
@@ -19,10 +20,12 @@ export function ExerciseScripts({ assets }: { assets: string }) {
   const [step, setStep] = useState(-1);
   const [error, setError] = useState(false);
   useEffect(() => {
+    // Fetch in parallel. Only onReady below may advance execution in the shared scope.
+    for (const file of modules) preload(`${assets}/${file}`, { as: "script" });
     window.ducturaExerciseFiles = files;
     setStep(0);
     return () => { delete window.ducturaExerciseFiles; };
-  }, []);
+  }, [assets]);
   if (error) return <p role="alert">Ogledni rad nije se učitao. Osvježi stranicu.</p>;
   return <>
     {modules.slice(0, step + 1).map((file, i) => <Script key={file} src={`${assets}/${file}`}

@@ -95,7 +95,7 @@
   --pn-line: rgb(255 255 255 / 14%);
   --pn-gold: var(--rp-paste-line);
   --pn-blue: var(--rp-del-line);
-  --pn-teal: #9bcbbf;
+  --pn-teal: var(--rp-teal, #9bcbbf);
   --pn-soft: color-mix(in srgb, var(--pn-gold) 14%, transparent);
 }
 
@@ -578,6 +578,7 @@
 /* Use the frame surface behind the list, as in the replay reference. */
 .panel {
   --pn-gold: var(--rp-accent);
+  --pn-blue: var(--rp-blue);
   --pn-dim: var(--rp-dim);
   --pn-line: var(--rp-border);
   color: var(--rp-ink);

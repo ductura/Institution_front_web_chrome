@@ -8,12 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ReplaySession } from "@/client/replay";
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
-import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
+import { createBrowserReplayStepsV1, createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
 import { buildRecordV3, citeAndFootnote, pasteAt, typeAt, V3_START_JCS, type V3Edit } from "@/client/replay-record/replay-record-v3.fixture";
+import { buildRecord, jcsOf, recordSchema, sha, startNode, type RecordSegmentPlan } from "@/client/replay-record/replay-record.fixture";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
+import { panelMessages as pm } from "./panel.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -57,6 +59,51 @@ const lane = (host: HTMLElement, n: number) =>
   [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.getAttribute("aria-label") === m.lanePlay(n) || b.getAttribute("aria-label") === m.laneStop(n))!;
 
 describe("N09Player: the edges of the replay's window", () => {
+  it("does not attribute a checkpoint's matching words to a paste before the gap", async () => {
+    const first: RecordSegmentPlan = { at: "10:00", events: [{ source: "paste", edit: (tr) => { tr.insert(1, recordSchema.text("X")); } }] };
+    const pasted = buildRecord(startNode, [first]).ends[0]!;
+    const changedStart = pasted.type.create(pasted.attrs, pasted.content.replaceChild(1,
+      recordSchema.nodes.heading!.create(pasted.child(1).attrs, recordSchema.text("Drugi naslov"))));
+    const record = buildRecord(startNode, [first,
+      { at: "10:05", from: changedStart, events: [{ edit: (tr) => { tr.insert(1, recordSchema.text("Y")); } }] },
+    ]);
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head,
+      resumeDocuments: { [sha(jcsOf(changedStart))]: jcsOf(changedStart) } }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    const host = show(player);
+    const window = win(host);
+    act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.first}"]`)!.click());
+    expect(window.querySelector('[role=document] [data-origin="pasted"]')!.textContent).toBe("X");
+    act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
+    expect(window.querySelector('[role=document] [data-origin="pasted"]')).toBeNull();
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.beforeLabel}"]`)!.click());
+    expect(window.querySelector("[role=document]")!.textContent).toContain("XOdlomak A lorem.");
+    expect(window.querySelector('[role=document] [data-origin="pasted"]')).toBeNull();
+  });
+
+  it("shows the verified resume checkpoint for Before, without hiding the gap", async () => {
+    const changedStart = startNode.type.create(startNode.attrs, startNode.content.replaceChild(0,
+      recordSchema.nodes.paragraph!.create({ nodeId: startNode.firstChild!.attrs.nodeId }, recordSchema.text("Drugi tekst."))));
+    const record = buildRecord(startNode, [
+      { at: "10:00", events: [{ edit: (tr) => { tr.insert(1, recordSchema.text("X")); } }] },
+      { at: "10:05", from: changedStart, events: [{ edit: (tr) => { tr.insert(1, recordSchema.text("Y")); } }] },
+    ]);
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: record.segments, head: record.head,
+      resumeDocuments: { [sha(jcsOf(changedStart))]: jcsOf(changedStart) } }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    const host = show(player);
+    const window = win(host);
+    act(() => window.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!.click());
+    expect(window.querySelector("[role=document]")!.textContent).toContain("YDrugi tekst.");
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.beforeLabel}"]`)!.click());
+    expect(window.querySelector("[role=document]")!.textContent).toContain("Drugi tekst.");
+    expect(window.querySelector("[role=document]")!.textContent).not.toContain("XOdlomak A");
+    expect(window.querySelector("[role=document]")!.textContent).not.toContain("YDrugi");
+    expect(window.querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapResumed);
+    act(() => window.querySelector<HTMLButtonElement>(`[data-rp-mobile-row] button[aria-label="${pm.afterLabel}"]`)!.click());
+    expect(window.querySelector("[role=document]")!.textContent).toContain("YDrugi tekst.");
+  });
+
   it("opens the window on a work with nothing to play, so the sheet can be read", async () => {
     const built = await build([[append(" Prva.")]]);
     // A record with no change in it: the work is there, and there is no step to play.

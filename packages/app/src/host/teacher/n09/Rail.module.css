@@ -2,8 +2,8 @@
    Colours are custom properties; the dark frame is the default, a light frame sets --rl-* on an ancestor. */
 .root {
   --rl-accent: var(--rp-accent, #d9b979);
-  --rl-blue: #94bbe6;
-  --rl-teal: #9bcbbf;
+  --rl-blue: var(--rp-blue, #94bbe6);
+  --rl-teal: var(--rp-teal, #9bcbbf);
   --rl-bg: var(--rp-ground, #222321);
   --rl-bar: var(--rp-bar, #252624);
   --rl-surface: var(--rp-surface, #2b2c29);
@@ -11,10 +11,10 @@
   --rl-ink: var(--rp-ink, #f8f7f1);
   --rl-dim: var(--rp-dim, #b3b2aa);
   --rl-weak: var(--rp-weak, #ffffff18);
-  --rl-paper: #fcfbf7;
-  --rl-text: #252623;
+  --rl-paper: var(--rp-paper, #fcfbf7);
+  --rl-text: var(--rp-paper-ink, #252623);
   --rl-faint: #6b6a63;
-  --rl-high: #f3e2b9;
+  --rl-high: var(--rp-high, #f3e2b9);
   --rl-cut: #3a6ea5;
   --rl-cutbg: #e1ecf8;
   position: relative;
@@ -220,6 +220,17 @@
   scale: 0.88;
 }
 
+.restore {
+  border: 2px solid var(--rl-accent);
+  background: transparent;
+}
+
+.suggestion {
+  border-radius: 2px;
+  border: 2px solid var(--rl-teal);
+  background: transparent;
+}
+
 .tag .dot {
   width: 13px;
   height: 13px;
@@ -414,7 +425,7 @@
 /* A phone held sideways: the sheet needs the height, so the session names and the rail are shorter. */
 @media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
   .box { margin-top: 2px; }
-  .parts { height: 22px; }
+  .parts { height: 24px; }
   .rail { height: 36px; }
   .strip { margin-top: 0; }
 }
@@ -448,7 +459,7 @@
 }
 
 @media (max-height: 500px) and (max-width: 620px) and (orientation: landscape) {
-  .parts { height: 22px; }
+  .parts { height: 24px; }
 }
 
 .root {
@@ -467,7 +478,7 @@
   .strip { padding-left: 38px; }
 }
 @media (max-height: 500px) and (max-width: 900px) and (orientation: landscape) {
-  .parts { height: 22px; }
+  .parts { height: 24px; }
   .parts:empty { display: none; }
   .rail { height: 44px; }
   .score { inset: 10px 0; }

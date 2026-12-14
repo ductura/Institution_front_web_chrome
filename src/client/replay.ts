@@ -25,7 +25,7 @@ import type { EvidenceChainHeadV2 } from "../../packages/editor-core/src/documen
 
 import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensics/crypto";
 
-import { replayMarks, type RestoreMark, type SuggestionMark } from "./replay-marks";
+import { replayMarks, replayResolutions, type RestoreMark, type SuggestionMark } from "./replay-marks";
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
 import { buildReplayPlayer, type ReplayPlayer, type ReplayRecord } from "./replay-record/replay-player";
 import type { ReplayResolution } from "./replay-record/replay-timeline";
@@ -100,18 +100,6 @@ function texts(value: unknown): Record<string, string> | null {
   return out;
 }
 
-/** Exactly `{kind: "keep_local", conflictBaseRevision: M}` per segment hash, M a whole number; otherwise null. */
-function resolutionsOf(value: unknown): Record<string, ReplayResolution> | null {
-  if (!isObject(value)) return null;
-  const out: Record<string, ReplayResolution> = {};
-  for (const [key, mark] of Object.entries(value)) {
-    if (!HASH.test(key) || !exactly(mark, ["kind", "conflictBaseRevision"])) return null;
-    if (mark.kind !== "keep_local" || !whole(mark.conflictBaseRevision, 0)) return null;
-    out[key] = { kind: "keep_local", conflictBaseRevision: mark.conflictBaseRevision };
-  }
-  return out;
-}
-
 const MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/;
 const minuteOf = (value: unknown): value is string => typeof value === "string" && MINUTE.test(value) && !Number.isNaN(Date.parse(value));
 
@@ -154,12 +142,9 @@ export function parseReplayPage(value: unknown, from: number, pin: EvidenceChain
   if (segments.length > REPLAY_PAGE_MAX_SEGMENTS) return null;
   const resumeDocuments = texts(value.resumeDocuments);
   if (resumeDocuments === null) return null;
-  const resolutions = Object.hasOwn(value, "resolutions") ? resolutionsOf(value.resolutions) : {};
+  const resolutions = replayResolutions(Object.hasOwn(value, "resolutions") ? value.resolutions : {}, segments.length);
   const annotations = replayMarks(value, segments.length);
   if (resolutions === null || annotations === null) return null;
-  // A segment resolves at most one conflict, so a page has no more marks than segments.
-  if (Object.keys(resolutions).length > segments.length) return null;
-
   if (count === 0) {
     // The empty record is one first page with nothing on it.
     if (from !== 0 || segments.length !== 0 || next !== null || startDocument !== null || Object.keys(resumeDocuments).length !== 0) {
@@ -259,6 +244,7 @@ export async function fetchReplayRecord(
     const resolutions: Record<string, ReplayResolution> = {};
     const restores: Record<string, RestoreMark> = {};
     const suggestions: Record<string, SuggestionMark> = {};
+    const suggestionIds = new Set<string>();
     let from: number | null = 0;
     let changed = false;
     while (from !== null) {
@@ -292,7 +278,8 @@ export async function fetchReplayRecord(
         restores[hash] = mark;
       }
       for (const [hash, mark] of Object.entries(page.suggestions)) {
-        if (Object.hasOwn(suggestions, hash)) return { kind: "unavailable" };
+        if (Object.hasOwn(suggestions, hash) || suggestionIds.has(mark.suggestionId)) return { kind: "unavailable" };
+        suggestionIds.add(mark.suggestionId);
         suggestions[hash] = mark;
       }
       segments.push(...page.segments);

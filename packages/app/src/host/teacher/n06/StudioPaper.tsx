@@ -9,7 +9,7 @@ const waves = Array.from({ length: 34 }, (_, index) => {
   return <path key={index} d={`M-10 ${142 + t * 10}C85 ${112 + t * 77} 135 ${25 + t * 99} 224 ${61 + t * 39}S350 ${14 + t * 144} 434 ${-32 + t * 120}`} />;
 });
 
-function Engraving() {
+export function Engraving() {
   const tint = useId();
   return (
     <svg className={styles.engraving} aria-hidden="true" viewBox="0 0 405 165" preserveAspectRatio="xMaxYMin slice">

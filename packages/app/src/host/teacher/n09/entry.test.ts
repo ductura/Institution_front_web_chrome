@@ -44,6 +44,10 @@ describe("context passed to replay", () => {
     const back = "?sesija=2026-10-28T08%3A30%3A00.000Z#odabrana-sesija";
     expect(replayEntry(query(replayLink("/r", "summary", selected)), work, "teacher").backHref).toBe(work + "/sazetak" + back);
     expect(replayEntry(query(replayLink("/r", "teacherView", selected)), student, "student").backHref).toBe(student + "/kako-vidi-nastavnik" + back);
+    expect(replayEntry(query(replayLink("/r", "receipt", selected)), student, "student").backHref).toBe(student + "/predaja/potvrda" + back);
+    expect(replayEntry(query(replayLink("/r", "submitted", selected)), work, "teacher").backHref).toBe(work + back);
+    expect(replayEntry("?iz=receipt", work, "teacher").backHref).toBe(work);
+    expect(replayEntry("?iz=submitted", student, "student").backHref).toBe(student);
     expect(replayEntry("?iz=history", student, "student").backHref).toBe(student + "?povijest=1");
     expect(replayEntry("?iz=mentor", student, "student").backHref).toBe(student + "?usporedi=1");
     expect(replayEntry("?iz=submission", student, "student").backHref).toBe(student + "/predaja/pregled");

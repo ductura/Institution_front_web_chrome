@@ -89,6 +89,8 @@ export type ReplayPlayer =
       end: "complete" | "stopped";
       /** The editor's JSON of the document after change `index`; 0 is the start. */
       documentAt(index: number): JcsJsonValue;
+      /** The verified document before change 1..N, including its resume checkpoint after a gap. */
+      documentBefore(index: number): JcsJsonValue;
       /** The changes that touched one paragraph, in order, with every gap of the record at its place. */
       paragraphHistory(blockId: string): readonly ParagraphHistoryEntry[];
     }
@@ -183,6 +185,7 @@ export async function buildReplayPlayer<TDocument>(
     entries,
     end: timeline.end,
     documentAt: (index) => timeline.documentAt(index),
+    documentBefore: (index) => timeline.documentBefore(index),
     paragraphHistory: (blockId) =>
       interleave<ParagraphHistoryEntry>(
         timeline.blockHistory(blockId).map(({ index, before, after, removed, inserted }) => {

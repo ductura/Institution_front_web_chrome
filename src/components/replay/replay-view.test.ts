@@ -401,9 +401,31 @@ describe("annotations in both replay views", () => {
     }
   });
 
+  it("starts a fresh run after a gap even for consecutive indices from the same source", () => {
+    const history: ParagraphHistoryEntry[] = [
+      change(1, "A"),
+      { entry: "gap", gap: "resumed", beforeIndex: 2 },
+      change(2, "XY", "editor", "X"),
+      change(3, "XYZ", "editor", "XY"),
+    ];
+    expect(runEditOf(history, 2, "XY")).toEqual({ start: 1, removed: "", inserted: "Y" });
+    expect(runEditOf(history, 3, "XYZ")).toEqual({ start: 1, removed: "", inserted: "YZ" });
+  });
+
   it("does not highlight adjacent typing as a suggestion or a suggestion as typing", () => {
     const history = [typed, approved, following];
     expect(runEditOf(history, 2, "AB")).toMatchObject({ inserted: "B" });
     expect(runEditOf(history, 3, "ABC")).toMatchObject({ inserted: "C" });
+  });
+
+  it("retains both explanations when a restore and an accepted suggestion overlap", () => {
+    const overlap = { ...typed, ...restored, ...accepted };
+    const labels = ["Vraćena verzija 4 kao verzija 10", "Prihvaćen prijedlog nastavnika"];
+    const label = labels.join("; ");
+    expect(annotationLabel(overlap)).toBe(label);
+    expect(changeSourceLabel(overlap)).toBe(label);
+    expect(describeChange(1, overlap.kind, [], overlap)).toContain(label);
+    expect(historyRows([overlap], 1)[0]).toMatchObject({ source: label });
+    expect(findForbiddenTerms(label, "hr")).toEqual([]);
   });
 });

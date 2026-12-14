@@ -302,7 +302,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             </>
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
-              {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
+              {fallback && elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
               <LiveText view={view} pendingReturnNote={view.awaitingPublication ? workText.awaitingPublication : undefined} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
                 renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
