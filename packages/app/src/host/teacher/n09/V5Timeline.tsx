@@ -55,7 +55,7 @@ export function V5Timeline({ spans, pieces, large, n, total, session, seek, chil
             const s = spans.find(item => item.number === Number(event.target.value));
             if (s) { seek(s.first); zoom(1); }
           }}>
-          {spans.map(s => <option key={s.number} value={s.number}>{m.markerLabel(s.number)} · {sessionDate(s.startedAt)}</option>)}
+          {spans.map(s => <option key={s.number} value={s.number}>{m.markerLabel(s.number)}, {sessionDate(s.startedAt)}</option>)}
         </select>
         <select aria-label="Razina prikaza" value={level} onChange={e => setLevel(Number(e.target.value))}>
           {levels.map((text, i) => <option key={text} value={i}>{text}</option>)}
@@ -114,7 +114,7 @@ export function V5Timeline({ spans, pieces, large, n, total, session, seek, chil
               return <div key={s.number} className={css.lane}>
                 {(level < 2 ? fullBars[i]! : clipBars(row, a, b, 8)).map(bar => {
                   const label = m.sessionChanges(bar.start, bar.end);
-                  return <button type="button" key={bar.start} title={label} aria-label={m.markerLabel(s.number) + ", " + label}
+                  return <button type="button" key={bar.start} title={label} aria-label={[bar.label, m.markerLabel(s.number), label].filter(Boolean).join(", ")}
                     aria-current={span === s && n >= bar.start && n <= bar.end ? "step" : undefined}
                     style={{ left: percent(bar.start - first, length), width: percent(bar.end - bar.start + 1, length), background: sessionColors[(s.number - 1) % 4] }}
                     onClick={e => { if (!dragged.current || e.detail === 0) { seek(bar.start); zoom(level + 1); } }}>

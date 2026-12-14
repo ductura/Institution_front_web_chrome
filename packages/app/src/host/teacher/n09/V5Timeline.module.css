@@ -5,12 +5,12 @@
 .controls select:nth-child(2) { color:var(--rp-accent); }
 .controls button { font-size:18px; width:36px; }
 .controls button:disabled { opacity:.45; }
-.studio input { display:block; margin:0 10px; height:21px; width:calc(100% - 20px); accent-color:var(--rp-accent); cursor:pointer; }
+.studio input { display:block; margin:0 10px; height:24px; width:calc(100% - 20px); accent-color:var(--rp-accent); cursor:pointer; }
 .grid { display:grid; grid-template-columns:clamp(98px,15%,200px) minmax(0,1fr); }
 .names button,.lane { box-sizing:border-box; height:var(--height); border:none; border-top:1px solid var(--rp-border); }
 .names button { display:flex; flex-direction:column; justify-content:center; width:100%; align-items:start; border-radius:0; background:var(--rp-surface); padding:0 9px; color:var(--rp-ink); font:inherit; cursor:pointer; box-shadow:inset 3px 0 var(--tint); }
 .names button[aria-current] { color:var(--rp-accent); background:var(--rp-hover); font-weight:600; }
-.names small { color:var(--rp-dim); font-size:10px; }
+.names small { color:var(--rp-mid); font-size:10px; }
 .track { position:relative; touch-action:none; user-select:none; background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--rp-weak) calc(10% - 1px) 10%),var(--rp-bg); }
 .lane { position:relative; }
 .lane button { position:absolute; display:block; top:7%; height:86%; min-width:0; min-height:0; border-radius:5px; border:none; border-right:1px solid var(--rp-bg); padding:0; overflow:hidden; color:#24221c; cursor:pointer; }
@@ -23,4 +23,4 @@
 .caption { color:var(--rp-dim); font-size:11px; text-align:center; padding:4px 56px; }
 @media(max-width:720px) { .studio { --height:32px; font-size:11px; } .controls select { padding:3px; } }
 @media(max-height:650px) { .studio { --height:24px; } .names small,.caption { display:none; } .lane svg { height:30%; } }
-@media(max-height:480px) { .grid { max-height:54px; overflow:auto; } .studio input { height:16px; } }
+@media(max-height:480px) { .grid { max-height:54px; overflow:auto; } }

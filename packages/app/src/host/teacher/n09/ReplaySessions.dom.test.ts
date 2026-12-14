@@ -94,12 +94,14 @@ describe("N09Player mobile and desktop controls", () => {
     const levels = deck.querySelector<HTMLSelectElement>('[aria-label="Razina prikaza"]')!;
     const bars = () => deck.querySelectorAll<HTMLButtonElement>("[data-rp-v5] button[title]");
     expect(bars()).toHaveLength(2);
+    for (const bar of bars()) expect(bar.getAttribute("aria-label")).toContain(bar.textContent);
     act(() => bars()[1]!.click());
     expect(shown(host)).toBe(m.sliderValue(3, 3));
     expect(levels.value).toBe("1");
     choose(deck.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!, "1");
     choose(levels, "3");
     expect(bars()).toHaveLength(2);
+    for (const bar of bars()) expect(bar.getAttribute("aria-label")).toContain(bar.textContent);
     act(() => bars()[1]!.click());
     expect(shown(host)).toBe(m.sliderValue(2, 3));
     choose(levels, "4");
