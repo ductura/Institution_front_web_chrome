@@ -31,8 +31,8 @@
 :global([data-rp-window]) :global(.sheet[data-sheet-theme="dark"]) :global([role="document"]) {
   --rp-paste: #5d4f30;
   --rp-paste-ink: #eacd90;
-  --rp-del: #2b3b52;
-  --rp-del-ink: #a9c8ee;
+  --rp-del: #532d2d;
+  --rp-del-ink: #ffcbc3;
 }
 
 /* "Samo tekst": the sheet alone, in one centred column of 900 px, and the page keeps a little room under it. The doubled

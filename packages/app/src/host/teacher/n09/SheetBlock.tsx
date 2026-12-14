@@ -14,10 +14,10 @@ type Focus = "on" | "dim" | "off";
 type Shown = Exclude<SheetPiece, { kind: "caret" }>;
 
 // Pasted text inside a run of typing is outlined only when the shown change is itself the paste; otherwise it keeps its wash.
-// The colours are the replay prototype's: a warm wash for pasted text, a blue strike for what was taken out, typed text plain.
-const pieceClass = (p: Shown, pasteNow: boolean): string | undefined => {
+// The colours are the replay prototype's: a warm wash for pasted text, a red strike for what was taken out, typed text plain.
+const pieceClass = (p: Shown, pasteNow: boolean, replacement: boolean): string | undefined => {
   if (p.kind === "removed") return styles.gone;
-  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${styles.pasted} ${styles.pasteNow}` : styles.typed;
+  if (p.kind === "inserted" && (!p.pasted || pasteNow)) return p.pasted ? `${styles.pasted} ${styles.pasteNow}` : replacement ? styles.replaced : styles.typed;
   return p.pasted ? styles.pasted : undefined;
 };
 const pieceTag = (p: Shown, pasteNow: boolean) =>
@@ -35,6 +35,7 @@ export function SheetBlock({ node, focus, edit, origins, pasteNow, sources, note
   noteNumbers?: ReadonlyMap<number, number>;
 }) {
   const all = blockPieces(node.children.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
+  const replacement = all.some((parts) => parts?.some((part) => part.kind === "removed"));
   const children = node.children.map((child, i) => {
     const number = child.type === "footnote" ? noteNumbers?.get(i) : undefined;
     if (number !== undefined) return <sup key={i} data-atom="footnote" className={styles.noteRef}>{number}</sup>;
@@ -50,7 +51,7 @@ export function SheetBlock({ node, focus, edit, origins, pasteNow, sources, note
       <span key={i}>{(all[i] ?? []).map((p, k) => {
         if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        return <Tag key={k} className={pieceClass(p, pasteNow)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.text)}</Tag>;
+        return <Tag key={k} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.text)}</Tag>;
       })}</span>
     );
   });

@@ -424,3 +424,48 @@ describe("N09Player sessions", () => {
     expect(history().open).toBe(true);
   });
 });
+
+it("pauses and resumes on the same touch button despite compatibility clicks", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 1 });
+  const button = pop(host).querySelector<HTMLButtonElement>("[data-play]")!;
+  const tap = () => {
+    for (const type of ["pointerdown", "pointerup"]) {
+      act(() => { button.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), {
+        pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 0, clientY: 0,
+      })); });
+    }
+    act(() => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+  };
+  vi.useFakeTimers();
+  try {
+    tap();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    act(() => { vi.advanceTimersByTime(65); });
+    tap();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    const at = shown(host);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(shown(host)).toBe(at);
+    tap();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    act(() => { vi.advanceTimersByTime(65); });
+    expect(shown(host)).not.toBe(at);
+  } finally { vi.useRealTimers(); }
+});
+
+it("changes playback pace without seeking or restarting", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 1 });
+  const mode = pop(host).querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!;
+  expect(mode.value).toBe("smart");
+  vi.useFakeTimers();
+  try {
+    choose(mode, "steady");
+    act(() => pop(host).querySelector<HTMLButtonElement>("[data-play]")!.click());
+    act(() => { vi.advanceTimersByTime(20); });
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    choose(mode, "brief");
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    act(() => { vi.advanceTimersByTime(20); });
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+  } finally { vi.useRealTimers(); }
+});

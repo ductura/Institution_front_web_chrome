@@ -10,6 +10,7 @@ export const displayMessages = {
   sentenceJump: (n: number) => `Prikaži promjenu ${n} u radu`,
   sentencePartial: "Raniji oblik ove rečenice nije moguće pouzdano povezati s prikazanim tekstom.",
   sentenceEmpty: "Do ovog koraka nema izdvojenih promjena za ovu rečenicu.",
+  tint: "Istakni tipkanje zelenom bojom",
   lookTitle: "Izgled prikaza",
   lookPalette: "Tema",
   palette: { graphite: "Grafit i zlato", studio: "Studio I", "studio-ii": "Studio II" },
