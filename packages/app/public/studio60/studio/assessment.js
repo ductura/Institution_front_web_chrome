@@ -342,6 +342,8 @@
   const blindKey=c=>'blind-'+blindTarget(c)?.id;
   function blind(c){
     const {code,notes}=state(c).blind,list=para(c),focus=blindTarget(c),u=ui(c);
+    // The teacher menu comments on this passage. Keep the workspace selection for other tools.
+    if(c.privateReview&&focus)c.selected=focus.id;
     const chapters=[...new Set(list.map(b=>b.chapter))];
     const visible=notes.filter(x=>x.shared||c.teacher);
     const publish='Prikaži studentu';
@@ -374,13 +376,13 @@
     const list=para(c),ch=[...new Set(list.map(b=>b.chapter))];
     const target=absolute??(ch.indexOf(blindTarget(c)?.chapter)+offset);
     const dest=list.find(b=>b.chapter===ch[target]);
-    if(dest){ui(c).blindId=dest.id;if(c.privateReview)c.pick(dest.id);c.refresh()}
+    if(dest){ui(c).blindId=dest.id;c.refresh()}
   }
   register('blind',{render:blind,action(c,cmd,el){
     const {notes}=state(c).blind,u=ui(c),id=el.dataset.id;
     if(cmd==='as-toggle')return c.toggleRole();
     if(cmd==='as-before'||cmd==='as-after')return choosePart(c,cmd==='as-before'?-1:1);
-    if(cmd==='as-blind-pick'){u.blindId=para(c)[+id]?.id;if(c.privateReview)c.pick(u.blindId);return c.refresh()}
+    if(cmd==='as-blind-pick'){u.blindId=para(c)[+id]?.id;return c.refresh()}
     if(!c.teacher)return;
     if(cmd==='as-blind-publish'){
       const note=notes.find(x=>x.id===id);
