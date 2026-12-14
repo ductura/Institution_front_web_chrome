@@ -323,6 +323,22 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const drawerButton = useRef<HTMLButtonElement>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (drawerOpen) drawerClose.current?.focus(); }, [drawerOpen]);
+  // The drawer becomes a persistent side panel above the mobile breakpoint.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const narrow = window.matchMedia?.("(max-width: 900px)");
+    const syncDrawer = () => {
+      if (narrow?.matches === false) {
+        setDrawerOpen(false);
+        if (document.activeElement === drawerClose.current || document.activeElement === document.body) {
+          (playRef.current?.disabled ? closeRef : playRef).current?.focus();
+        }
+      }
+    };
+    syncDrawer();
+    narrow?.addEventListener?.("change", syncDrawer);
+    return () => narrow?.removeEventListener?.("change", syncDrawer);
+  }, [drawerOpen]);
   const closeDrawer = () => {
     setDrawerOpen(false);
     drawerButton.current?.focus();
@@ -584,7 +600,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   };
   // Closing gives focus back to the button that opened the window; a session's button may be gone by then.
   const closePop = () => {
-    setPlaying(false); setLegendOpen(false); setPopOpen(false);
+    setPlaying(false); setLegendOpen(false); setDrawerOpen(false); setPopOpen(false);
     const from = fromRef.current;
     fromRef.current = null;
     // A button that opened the window may be gone or disabled by now (the last "Sljedeća promjena").

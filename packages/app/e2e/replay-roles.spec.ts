@@ -48,10 +48,13 @@ for (const role of ["student", "teacher"] as const) {
     await page.goto(`/aplikacija/${path}/reprodukcija?promjena=2`);
     const dialog = page.getByRole("dialog", { name: "Reprodukcija cijelog rada" });
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    for (const [width, height] of [[390,844],[844,390],[320,568],[568,320],[1440,900]] as const) {
+    for (const [width, height, size] of [[390,844,46],[844,390,44],[320,568,44],[568,320,44],[1440,900,56]] as const) {
       await page.setViewportSize({ width, height });
       await expect(dialog).toBeInViewport({ ratio: 0.98 });
-      await expect(dialog.getByRole("button", { name: "Pokreni", exact: true }).first()).toBeInViewport();
+      const play = dialog.getByRole("button", { name: "Pokreni", exact: true }).first();
+      await expect(play).toBeInViewport();
+      await expect(play).toHaveCSS("width", `${size}px`);
+      await expect(play).toHaveCSS("height", `${size}px`);
       await expect(dialog.getByText("Promjena 2 od 3", { exact: true }).first()).toBeAttached();
       // The SVG is redrawn by ResizeObserver after rotation. Wait for the new tick spacing.
       await expect.poll(() => dialog.locator("#rl-words").evaluate(node => {
@@ -91,6 +94,12 @@ for (const role of ["student", "teacher"] as const) {
     const close = dialog.getByRole("button", { name: "Zatvori tijek pisanja" });
     await expect(close).toBeInViewport();
     await page.screenshot({ path: `test-results/editor-roles/tijek-${role}-320.jpg`, quality: 90, animations: "disabled", caret: "hide" });
+    await page.setViewportSize({ width: 932, height: 430 });
+    await expect(dialog.locator("[data-rp-drawer]")).not.toHaveAttribute("data-open", "");
+    await page.setViewportSize({ width: 320, height: 568 });
+    await expect(close).toBeHidden();
+    await expect(dialog.getByText("Promjena 2 od 3", { exact: true }).first()).toBeAttached();
+    await row.getByRole("button", { name: "Otvori tijek pisanja", exact: true }).tap();
     await close.tap();
     await expect(close).toBeHidden();
     await dialog.getByRole("button", { name: "Pokreni", exact: true }).first().tap();
