@@ -2,11 +2,11 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "./fixtures/test";
 
 // Run the actual review iframe. Its parent records actionable messages separately from private saves.
-async function review(page: Page, tool: 14 | 16 | 20 | 21 | 25 | 28 | 60) {
+async function review(page: Page, tool: 14 | 16 | 20 | 21 | 25 | 28 | 60, title = "Test") {
   const shell = "/aplikacija/teacher-studio-records-test";
   await page.route("**" + shell, route => route.fulfill({ contentType: "text/html", body: "<body></body>" }));
   await page.goto(shell);
-  await page.evaluate(submitted => {
+  await page.evaluate(({ submitted, title }) => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
     frame.sandbox.add("allow-scripts", "allow-downloads");
@@ -23,13 +23,13 @@ async function review(page: Page, tool: 14 | 16 | 20 | 21 | 25 | 28 | 60) {
         }
       };
       port.postMessage({
-        type: "studio-init", title: "Test", version: 1, status: "ready", notes: {},
+        type: "studio-init", title, version: 1, status: "ready", notes: {},
         defence: submitted ? { available: true, submitted, rounds: [], topics: [] } : undefined,
         blocks: [{ id: "first", text: "Prvi odlomak." }, { id: "second", text: "Drugi odlomak." }],
       });
     });
     document.body.append(frame);
-  }, tool === 14 || tool === 20 || tool === 21);
+  }, { submitted: tool === 14 || tool === 20 || tool === 21, title });
   const frame = page.frameLocator("iframe");
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   await search.fill(String(tool));
@@ -189,6 +189,27 @@ test("reading a transferred copy does not replace the original paragraph or its 
   expect(await actions()).toEqual([]);
 });
 
+test("a long work title keeps the voice note actions together and the full title accessible", async ({ page }) => {
+  const title = "Prikaz istraživačkoga postupka u školi";
+  const { frame, click } = await review(page, 16, title);
+  await frame.locator("#dcTranscript").fill("Provjeri navod.");
+  await click("sendAudio");
+  const saved = frame.locator(".dc-message");
+  await expect(saved.getByRole("button", { name: title, exact: true })).toHaveAttribute("title", title);
+  for (const width of [320, 400, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect.poll(() => saved.locator(".d-between button").evaluateAll(async elements => {
+      await document.fonts.ready;
+      const card = elements[0]?.closest(".dc-message")?.getBoundingClientRect();
+      if (!card || card.left < 0 || card.right > innerWidth) return false;
+      const rects = elements.map(element => element.getBoundingClientRect());
+      return rects.length === 3 && rects.every((rect, i) => rect.top === rects[0]!.top && rect.width >= 44 &&
+        rect.left >= card.left && rect.right <= card.right &&
+        (!i || rect.left >= rects[i - 1]!.right));
+    })).toBe(true);
+  }
+});
+
 test("a text-only voice note opens the original paragraph in a comment draft", async ({ page }) => {
   const { frame, click, actions } = await review(page, 16);
   const body = "Provjeri navod.";
@@ -281,6 +302,17 @@ test("a saved passport entry separates its paragraph link from the comment on ph
     }), { message: `Saved passport actions at ${width}px` }).toBe(true);
   }
   expect(await actions()).toEqual([]);
+});
+
+test("the focused passport filter stays visible when the mobile timeline changes height", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const { frame } = await review(page, 60);
+  const filter = frame.locator("#wt-phase");
+  for (const phase of ["version", "all"]) {
+    await filter.selectOption(phase);
+    await expect(filter).toBeFocused();
+    await expect(filter).toBeInViewport({ ratio: 0.99 });
+  }
 });
 
 test("the passport keeps unsaved text and the selected paragraph through filtering without exporting them", async ({ page }) => {

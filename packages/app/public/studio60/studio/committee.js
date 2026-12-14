@@ -356,9 +356,22 @@ function liveAction(c,cmd,elClicked){
   if(common(c,op,id))return;
   if(c.privateReview&&op==='preview-role'){
     const u=ui(c);
-    if(!u.preview){u.previewEntry=c.args;u.previewFrom=id}
+    if(!u.preview){
+      u.previewEntry=c.args;u.previewFrom=id;
+      const field=el(c,'question');
+      if(field){
+        const draft=pending(c);
+        draft.question=field.value;
+        draft.questionSelection=[field.selectionStart,field.selectionEnd,field.selectionDirection];
+      }
+    }
     u.preview=!u.preview;
     c.refresh();
+    if(!u.preview&&el(c,'question')){
+      const draft=pending(c);
+      if(draft.questionSelection)el(c,'question').setSelectionRange(...draft.questionSelection);
+      delete draft.questionSelection;
+    }
     const target=u.preview?el(c,'preview'):u.previewFrom==='waiting'&&c.root.querySelector('[data-do="cm-preview-role"][data-cmid="waiting"]');
     (target||c.root.querySelector('[data-do="cm-preview-role"]'))?.focus();
     return;

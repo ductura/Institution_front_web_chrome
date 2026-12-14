@@ -617,7 +617,7 @@ register('passport',{render:passport,firstText(c,next){
    switchEntry(u,next);c.refresh();q(c,'#wt-stage')?.focus({preventScroll:true})
   });
  }
- q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.refresh();if(c.privateReview)q(c,'#wt-phase')?.focus({preventScroll:true})})
+ q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.refresh();if(c.privateReview)q(c,'#wt-phase')?.focus()})
 },action(c,cmd,el){
  const u=state(c);
  if(cmd==='add'){

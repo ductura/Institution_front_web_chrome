@@ -69,6 +69,24 @@ it("keeps a defence selection when other discussion topics change but reacts to 
   release();
 });
 
+it("previews the current defence question and restores its selection on return", () => {
+  const { c, action, release } = open("live", true);
+  c.blocks = next.blocks;
+  c.refresh();
+  const question = () => c.root.querySelector<HTMLTextAreaElement>("#cm-question")!;
+  question().value = "Koji vrt?";
+  question().setSelectionRange(2, 5, "backward");
+  action("cm-preview-role", "toolbar");
+  expect(c.root.querySelector(".cm-root h3")?.textContent).toBe("Koji vrt?");
+  expect(document.activeElement?.id).toBe("cm-preview");
+  action("cm-preview-role");
+  expect(question().value).toBe("Koji vrt?");
+  expect([question().selectionStart, question().selectionEnd, question().selectionDirection]).toEqual([2, 5, "backward"]);
+  expect(document.activeElement?.getAttribute("data-cmid")).toBe("toolbar");
+  expect(c.comment).not.toHaveBeenCalled();
+  release();
+});
+
 it("distinguishes sample practice from a question about a locked submission", () => {
   const { c, action, release } = open("live", true);
   c.blocks = next.blocks;

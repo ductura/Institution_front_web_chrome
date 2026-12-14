@@ -80,6 +80,9 @@
   .d30 .dc-meter output {font-size: 17px}
 }
 .d30 .dc-message:has([data-do=prepareTranscript]) {container: voice-card / inline-size}
+.d30 .dc-message .d-between:has([data-do=prepareTranscript]):not(:has([data-ask])) {flex-wrap: nowrap}
+.d30 .dc-message .d-between:has([data-do=prepareTranscript]) .d-btn:not([data-do=jump]) {flex: none}
+.d30 .dc-message [data-do=jump] span {overflow: hidden;white-space: nowrap;text-overflow: ellipsis}
 @container voice-card (max-width: 352px) {
   .d30 .dc-message .d-between:has([data-do=prepareTranscript]) {gap: 5px}
   .d30 .dc-message .d-between:has([data-do=prepareTranscript]) .d-btn {padding-inline: 3px;gap: 4px;min-height: 44px}
