@@ -15,6 +15,7 @@
 // the work is left in plain paragraphs and bold, as a student would.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
+import type { CanonicalDocumentV4 } from '../../packages/editor-core/src/document/document/schema';
 import { axe } from '../support/axe.js';
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, signInDemoStudent } from './student';
@@ -111,6 +112,28 @@ async function writeParagraph(page: Page, text: string) {
   await expect(blocks.last()).toHaveText(text);
 }
 
+// An earlier save of the same words without formatting can finish during the click.
+// Listen before toggling and require a receipt for the exact paragraph and mark state.
+async function commitUnderline(page: Page, text: string, underlined: boolean, toggle: () => Promise<void>) {
+  const [commit] = await Promise.all([
+    page.waitForResponse((response) => {
+      if (response.url() !== `${webOrigin}/api/v1/evidence/commit` || response.request().method() !== 'POST'
+        || [202, 426].includes(response.status())) return false;
+      const encoded = response.request().postDataJSON()?.document;
+      if (typeof encoded !== 'string') return false;
+      const snapshot = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as CanonicalDocumentV4;
+      return snapshot.schemaVersion === 4 && snapshot.nodes.some((node) => node.type === 'paragraph'
+        && node.children.every((part) => part.type === 'text' && part.marks.includes('underline') === underlined)
+        && node.children.map((part) => part.type === 'text' ? part.text : '').join('') === text);
+    }, { timeout: 30_000 }),
+    toggle(),
+  ]);
+  expect(commit.status()).toBe(200);
+  const saved = await commit.json();
+  expect(saved.status).toMatch(/^(committed|duplicate)$/);
+  expect(saved.receipt?.status).toBe('signed');
+}
+
 /** Selects the paragraph holding `text` (the caret is in it). */
 async function selectParagraph(page: Page, text: string) {
   await editorOf(page).getByText(text, { exact: true }).click();
@@ -184,7 +207,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     const text = line('Podcrtani čaj');
     await writeParagraph(page, text);
     await selectParagraph(page, text);
-    await tool(page, 'Podcrtano').click();
+    await commitUnderline(page, text, true, () => tool(page, 'Podcrtano').click());
     await expect(editorOf(page).locator('u', { hasText: text })).toHaveCount(1);
     await expect(saveChipOf(page)).toHaveText(SYNCED, { timeout: 20_000 });
     await page.close();
@@ -197,7 +220,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       const marked = editorOf(reopened).locator('u', { hasText: text });
       await expect(marked).toHaveCount(1);
       await selectParagraph(reopened, text);
-      await reopened.keyboard.press('ControlOrMeta+u');
+      await commitUnderline(reopened, text, false, () => reopened.keyboard.press('ControlOrMeta+u'));
       await expect(marked).toHaveCount(0);
       await expect(editorOf(reopened)).toContainText(text);
       await expect(saveChipOf(reopened)).toHaveText(SYNCED, { timeout: 20_000 });

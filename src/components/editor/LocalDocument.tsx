@@ -533,7 +533,10 @@ export function LocalDocumentProvider({
     const typing = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
     editor.emit = function deferredEmit(this: typeof editor, ...args: Parameters<typeof emit>) {
       const event = typeof window === "undefined" ? undefined : window.event;
-      if (!deferred.has(args[0] as string) || !event || !typing.has(event.type)) return emit.apply(this, args);
+      // Formatting and undo change the save indicator in the same event as the document.
+      // Keep IME and AltGr input on the ordinary typing path.
+      const command = event?.type === "keydown" && event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing;
+      if (!deferred.has(args[0] as string) || !event || command || !typing.has(event.type)) return emit.apply(this, args);
       let out!: ReturnType<typeof emit>;
       startTransition(() => { out = emit.apply(this, args); });
       return out;
@@ -677,9 +680,12 @@ export function LocalDocumentProvider({
       // old saver reports then must not come back as the next lock's notice.
       const unsubscribe = saver.subscribe((next) => {
         if (disposed) return;
-        // A transition (Daniel 7. 12.: at most 20 ms a letter): the first letter after a pause changes the saving
-        // state inside the browser's input event, where React would draw the whole page before the letter.
-        startTransition(() => setSnapshot((old) => (sameSnapshot(old, next) ? old : next)));
+        // A command must retire the previous receipt as soon as its change appears.
+        // Ordinary typing already runs in deferredEmit's transition. Background
+        // notifications can still yield to input (20 ms per letter).
+        const publish = () => setSnapshot((old) => (sameSnapshot(old, next) ? old : next));
+        if (next.state === "EDITING" || next.state === "SAVING_LOCAL") publish();
+        else startTransition(publish);
         // A submission closed the package, or the server's work differs: the
         // sheet takes no more text, as nothing more would be kept or sent.
         if (writingClosed(next) && readyRef.current) {
