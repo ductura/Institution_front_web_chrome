@@ -81,3 +81,18 @@ test("Back restores the administrator's status filter", async ({ page }) => {
   await page.goBack();
   await expect(confirmed).toHaveAttribute("aria-pressed", "true");
 });
+
+test("administrator can search by surname first and clear the list on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(screen => screen.path === "/ustanova/korisnici")!, "puno");
+  const list = page.locator('[data-group-scope="admin-roles"]');
+  const field = list.getByRole("searchbox", { name: "Pretraži popis" });
+  await field.fill("Horvat   ana");
+  await expect(list.getByText("Ana Horvat", { exact: true }).first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await field.fill("Horvat nepostojeće");
+  await expect(list.getByText("Nema rezultata za ovaj odabir.")).toBeVisible();
+  await list.getByRole("button", { name: "Očisti pretragu" }).click();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+});

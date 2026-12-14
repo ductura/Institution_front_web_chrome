@@ -8,7 +8,7 @@ import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
-import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
+import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { heroDay, leafDate, protoDateTime, relativeDateTime, rowClock, shortDate, shortDateTime } from "./format";
@@ -285,7 +285,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
   const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
   const stats = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course, stat])), [rows]);
-  const searched = useMemo(() => rows.filter((row) => matchesQuery(row, query)), [rows, query]);
+  const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
   const anyLate = useMemo(() => rows.some((row) => isLate(row, now)), [rows, now]);

@@ -5,7 +5,7 @@ import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
 import { useEffect, useState } from "react";
 
-import { DataTable, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
+import { DataTable, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, searchMatcher } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -93,11 +93,15 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
           )}
           <Grouped items={cards} label="Po kolegiju" scope="teacher-works" by={card=>card.courseName}
             identity={card=>card.courseId??card.courseName}
-            search={card=>[card.title,card.courseName,...(card.rows??[]).map(row=>row.name)].join(" ")}
+            search={card => {
+              const title = [card.title, card.courseName].join(" ");
+              return card.rows?.length ? card.rows.map(row => title + " " + row.name) : title;
+            }}
             alternative={{label:"Po statusu",by:card=>card.rows===null?"Nedostupno":card.rows.length===0?"Bez studenata":card.rows.every(row=>row.submitted)?"Svi predali":"Čeka predaje"}}>
           {(grouped, expanded = true, term = "") => grouped.map((card) => {
+            const match = searchMatcher(term);
             const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, activeGroup(cards))
-              .filter(row => !term || [card.title, card.courseName, row.name].join(" ").toLocaleLowerCase("hr").includes(term));
+              .filter(row => !term || match([card.title, card.courseName, row.name].join(" ")));
             return (
             <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>

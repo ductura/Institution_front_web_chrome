@@ -51,12 +51,12 @@ it("reopens a folded match when the same search target is chosen again", async (
   const visits = new Map();
   const previous = history.state;
   const list = () => h(ReturnContext.Provider, { value: visits }, h(Grouped<string>, {
-    items: ["A", "B"],
+    items: ["Iva Đurić", "Iva Jurić"],
     label: "Po kolegiju",
     scope: "search",
     by: (item) => item,
     search: (item) => item,
-    initialQuery: "A",
+    initialQuery: "duric iva",
     queryTrigger: {},
     children: (items) => h("p", null, items.join("")),
   }));
@@ -106,4 +106,21 @@ it("restores the Focus position on return and resets it for a new grouping", asy
     localStorage.clear();
     history.replaceState(previous, "");
   }
+});
+
+it("keeps all words within one student's result on a multi-student card", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  await act(async () => root.render(h(Grouped<string>, {
+    items: ["A", "B"],
+    label: "Po kolegiju",
+    scope: "search-rows",
+    by: item => item,
+    search: item => item === "A" ? ["Iva Horvat", "Tin Đurić"] : ["Iva Đurić"],
+    initialQuery: "duric iva",
+    children: items => h("p", null, items.join("")),
+  })));
+  expect(host.querySelector("p")?.textContent).toBe("B");
+  expect(host.textContent).toContain("1 rezultat");
+  await act(async () => root.unmount());
 });

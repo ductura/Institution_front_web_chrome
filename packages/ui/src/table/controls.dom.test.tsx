@@ -40,6 +40,8 @@ it("filters in Croatian, counts results and leaves the query out of storage", ()
   type(" ŽI ");
   expect(host.querySelector("tbody")?.textContent).not.toContain("List");
   expect(host.textContent).toContain("Rezultati: 1");
+  type("zir");
+  expect(host.querySelector("tbody")?.textContent).toContain("Žir");
   type("Kamen");
   expect(host.textContent).toContain("Nema rezultata");
   click("input[type=search] + button");

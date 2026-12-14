@@ -1,4 +1,5 @@
 "use client";
+import { searchMatcher } from "../search";
 
 import { Fragment, useId, useMemo, useState, type ReactNode } from "react";
 
@@ -83,7 +84,7 @@ export function DataTable<R>({
     onSearchChange?.(next);
   }
   const searchable = searchText && !range;
-  const term = searchable ? query.trim().toLocaleLowerCase(locale) : "";
+  const term = searchable ? query.trim() : "";
   const sortable = columns.filter(c => c.sortValue);
   const [localSort, setLocalSort] = useState<SortState | null>(initialSort ?? null);
   const requestedSort = sortState === undefined ? localSort : sortState;
@@ -96,7 +97,8 @@ export function DataTable<R>({
 
   const sorted = useMemo(() => {
     const key = sort ? columns.find((column) => column.id === sort.column)?.sortValue : undefined;
-    const matches = term && searchText ? rows.filter(row => searchText(row).toLocaleLowerCase(locale).includes(term)) : rows;
+    const match = searchMatcher(term, locale);
+    const matches = term && searchText ? rows.filter(row => match(searchText(row))) : rows;
     return key && sort ? sortRows(matches, key, sort.direction) : matches;
   }, [rows, columns, sort, searchText, term, locale]);
 
