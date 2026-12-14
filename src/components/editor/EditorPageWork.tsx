@@ -350,6 +350,16 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
   useHelpViewRequest(setView);
   const [guideTarget, setGuideTarget] = useState<HTMLDivElement | null>(null);
+  // With immediatelyRender: false, TipTap attaches after the first commit.
+  // Keep the opening sheet for that commit instead of mounting the panels,
+  // toolbar and dialogs twice, first with a missing editor.
+  if (!editor && phase === "loading") {
+    return (
+      <EditorPage course={course} title={title} topBar={topBar} banner={headerNote} status={<StatusBar save={null} length={length} />}>
+        <SheetNote>{t.workspace.openLoading}</SheetNote>
+      </EditorPage>
+    );
+  }
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
     <EditorHelpMenu onSelect={setView} guideTarget={guideTarget} />

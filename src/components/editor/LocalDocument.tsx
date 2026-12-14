@@ -40,7 +40,7 @@
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
-  createContext, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
+  createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
@@ -465,6 +465,9 @@ export function LocalDocumentProvider({
     if (live) publisherRef.current?.offer(live);
   });
 
+  // The schema and observers belong to the sheet. Saving and recounting words
+  // should not rebuild every extension on each render of the provider.
+  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -474,7 +477,7 @@ export function LocalDocumentProvider({
     // DashEllipsis: " - " becomes " – " and "..." becomes "…" (ED-48).
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
-    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension],
+    extensions,
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
