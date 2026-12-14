@@ -122,6 +122,9 @@
   .root, .root:focus-within { inline-size: 100%; }
   .root[data-size="compact"] { inline-size: var(--sf-h); }
   .root[data-size="compact"][data-open], .root[data-size="compact"][data-open]:focus-within { inline-size: min(var(--sf-wf), calc(100vw - 96px)); }
+  .panel { box-sizing: border-box; inline-size: 100%; max-block-size: min(var(--sf-space, 60dvh), 60dvh, 22rem); }
+  .panel[data-above] { inset-block: auto calc(100% + 6px); }
+  .detail { max-inline-size: 45%; white-space: normal; overflow-wrap: anywhere; }
   .option { min-block-size: 44px; }
   .root[data-fill] .emptyAction { min-block-size: 44px; }
 }

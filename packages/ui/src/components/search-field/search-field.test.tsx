@@ -237,3 +237,27 @@ describe("SearchField", () => {
     expect(await check()).toEqual([]);
   });
 });
+
+it("repositions floating suggestions as the phone keyboard opens and closes", () => {
+  const viewport = Object.assign(new EventTarget(), { height: 720, offsetTop: 0 });
+  vi.stubGlobal("visualViewport", viewport);
+  vi.stubGlobal("innerWidth", 390);
+  try {
+    mount(<Page withPanel />);
+    const field = input().parentElement!;
+    Object.defineProperty(field, "offsetHeight", { value: 44 });
+    field.getBoundingClientRect = () => new DOMRect(0, 210, 320, 44);
+    act(() => input().focus());
+    const list = host!.querySelector<HTMLElement>('[role="listbox"]')!;
+    expect(list.hasAttribute("data-above")).toBe(false);
+    viewport.height = 310;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(list.hasAttribute("data-above")).toBe(true);
+    expect(list.style.getPropertyValue("--sf-space")).toBe("196px");
+    viewport.height = 720;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(list.hasAttribute("data-above")).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
