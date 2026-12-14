@@ -157,8 +157,8 @@ export function decodeBase64(text: unknown): Uint8Array | null {
   try {
     const binary = atob(text);
     const bytes = new Uint8Array(binary.length);
-    // atob returns one code unit per byte. Copy directly: Uint8Array.from's string
-    // iterator and callback otherwise allocate work for every byte of a long document.
+    // atob returns one code unit per byte. Copy directly to avoid a string iterator
+    // and callback allocating work for every byte of a long document.
     for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
     return encodeBase64(bytes) === text ? bytes : null;
   } catch {
