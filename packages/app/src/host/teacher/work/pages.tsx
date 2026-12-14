@@ -280,6 +280,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           if (body.trim()) setChecked({ n: 1, text: body });
           return true;
         }}
+        planRevision={comments.outcome?.stale ? null : revision}
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}

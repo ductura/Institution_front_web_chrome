@@ -1,7 +1,7 @@
 "use client";
 
 import { saveTheme, themeOf, type ShellTheme } from "@ductura/ui";
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
@@ -10,6 +10,7 @@ import { REVISION_TEXT_MAX } from "@/domain/collaboration/revision-input";
 import { commentBankMessages } from "../comment-bank/messages.hr";
 import { threadKind } from "../comments/model";
 import type { RevisionDraft } from "../revision/RevisionSection";
+import { SharedPlan } from "../../shared/revision-plan/SharedPlan";
 import { Icon } from "./StudioIcons";
 import s from "./review-dialogs.module.css";
 
@@ -66,13 +67,16 @@ export function AppearanceDialog({ close, zoom, reading, toggle }: {
   </ReviewDialog>;
 }
 
-// Keep edited instructions private to this teacher view. A plan is never a submitted request.
+export const PlanWork = createContext<{ documentId: string; revision?: number | null } | null>(null);
+
+// Publication is explicit and independent of returning the work.
 export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, facts, submitted, prepare, manuscript }: {
   manuscript?: RefObject<HTMLDivElement | null>;
   visible: boolean; close: () => void; chosen: PlacedThread[]; remaining: PlacedThread[];
   toggle: (number: number) => void; follow: (number: number) => void;
   facts: () => void; submitted: boolean; prepare?: (draft: RevisionDraft) => void;
 }) {
+  const { documentId, revision } = useContext(PlanWork) ?? {};
   const [preview, setPreview] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [tasks, setTasks] = useState<Record<string, string>>({});
@@ -118,7 +122,8 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
   return <ReviewDialog wide title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} close={close}>
     {!preview && <p>Izdvoji komentare knjižnom oznakom i složi redoslijed dorade. Uređivanje plana ne mijenja komentare.</p>}
-    {preview && <p>{rows.filter((row) => row.state === "resolved").length} od {rows.length} riješeno
+    {documentId && !preview && <SharedPlan key={documentId} documentId={documentId} role="teacher" />}
+    {preview && <p>Broj stavki u nacrtu ({rows.length})
       {due && <>, rok <time dateTime={due}>{due.split("-").reverse().join(". ")}.</time></>}</p>}
     {preview ? note && <div className={s.note}>{note}</div> :
       <label>Poruka uz plan<textarea rows={2} maxLength={1600} value={note} onChange={(e) => setNote(e.target.value)} /></label>}
@@ -149,8 +154,10 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
     {!preview && <label>Rok za doradu<input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>}
     <p className={s.hint}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-      <circle cx="12" cy="12" r="10" /><path d="M12 11v6M12 7v.25" /></svg>{prepare ? "Plan ostaje u ovom pregledu. U zahtjevu provjeri upute i rok prije slanja." :
-      "Plan ostaje u ovom pregledu. Zahtjev za doradu dostupan je nakon predaje rada."}</p>
+      <circle cx="12" cy="12" r="10" /><path d="M12 11v6M12 7v.25" /></svg>{prepare ? "Nacrt je privatan do objave. U zahtjevu provjeri upute i rok prije slanja." :
+      "Nacrt je privatan do objave. Zahtjev za doradu dostupan je nakon predaje rada."}</p>
+    {preview && documentId && revision && !incomplete && <SharedPlan key={documentId + ":" + revision} documentId={documentId} role="teacher"
+      draft={{ revision, items: rows.map(row => ({ text: row.text.trim().normalize("NFC"), nodeId: row.anchor?.nodeId ?? null })) }} />}
     {tooLong && <p role="status">Za zahtjev skrati upute na najviše {REVISION_TEXT_MAX} znakova.</p>}
     <footer>
       {!preview && <button onClick={facts}>{submitted ? "Predaja i dorada" : "Podaci o radu"}</button>}
