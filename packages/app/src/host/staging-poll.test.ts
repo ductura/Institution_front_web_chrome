@@ -75,3 +75,15 @@ it("still pauses after five idle minutes when the wall clock moves backwards", (
   expect(read).toHaveBeenCalledTimes(4);
   expect(pause).toHaveBeenCalledTimes(1);
 });
+
+it("invalidates old reads before resuming when input beats an overdue idle timer", () => {
+  dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+  const { read, pause } = start();
+  const clock = vi.spyOn(performance, "now").mockReturnValue(301_000);
+  document.dispatchEvent(new Event("keydown"));
+  document.dispatchEvent(new Event("input"));
+  clock.mockRestore();
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(pause).toHaveBeenCalledBefore(read);
+});

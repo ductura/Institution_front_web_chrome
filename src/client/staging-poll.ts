@@ -32,9 +32,15 @@ export function backgroundPoll(read: () => void, period: number, pause?: () => v
   }
   function resume() {
     if (document.hidden) return;
-    const stale = timer === undefined || performance.now() - last >= IDLE_MS;
-    last = performance.now();
-    if (stale) tick();
+    const now = performance.now();
+    // Input can be dispatched before an overdue idle timer. Drop stale
+    // data and any old in-flight read before requesting a fresh snapshot.
+    if (timer !== undefined && now - last >= IDLE_MS) {
+      stop();
+      pause?.();
+    }
+    last = now;
+    if (timer === undefined) tick();
   }
   function visibility() {
     if (document.hidden) {
