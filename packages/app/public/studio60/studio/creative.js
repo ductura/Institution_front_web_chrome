@@ -91,7 +91,6 @@ function renderVoice(c){
   <p class="d-note">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici dok ga izričito ne podijeliš. Tekst bilješke ostaje privatan dok ne potvrdiš slanje.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
  </section>`:none}</div>
  <div class="d-stack dc-rail"><div class="d-between"><h3>Uz ovaj rad</h3><span class="d-tag">${db(c).voice.length}</span></div>
- ${c.privateReview&&c.teacher&&!c.imported&&D30.host.audio?button('sharedVoice','Podijeljene snimke','Headphones','quiet'):''}
  ${soundCards(c)}</div></div>`
 }
 function mountVoice(c){
@@ -135,7 +134,9 @@ function mountVoice(c){
   control('uploadAudio').disabled=busy||!!draft;
   control('sendAudio').disabled=busy;
   control('goInk').disabled=busy;
-  if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"],[data-do="sharedVoice"]'))button.disabled=busy||!!draft;
+  const shared=document.querySelector('#d-teacher [data-do=sharedVoice]');
+  if(shared)shared.disabled=busy||!!draft;
+  if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"]'))button.disabled=busy||!!draft;
   control('clearAudio').hidden=!draft;
   paragraph.disabled=busy||!!draft;
   get('.dc-rec').classList.toggle('dc-on',recording)

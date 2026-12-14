@@ -118,7 +118,7 @@ function state(c){
 }
 function nav(x){
   const {c,sets,d}=x;
-  return `<div class="sc-top">${d?select('sc-set','Izvorna tablica',options(sets),d.id):''}<div class="d-row">${d?B('table','Pregled tablice','Table2','soft',{id:d.id}):review(c)?B('evidence','Podaci i dokazi','Table2'):''}${B('import',c.teacher||c.frozen?'Analiziraj CSV':'Uvezi tablicu','FileUp')}</div></div>`;
+  return `<div class="sc-top">${d?select('sc-set','Izvorna tablica',options(sets),d.id):''}<div class="d-row">${d?B('table','Pregled tablice','Table2','soft',{id:d.id}):''}${B('import',c.teacher||c.frozen?'Analiziraj CSV':'Uvezi tablicu','FileUp')}</div></div>`;
 }
 function landing(x){
   const {u,d}=x;

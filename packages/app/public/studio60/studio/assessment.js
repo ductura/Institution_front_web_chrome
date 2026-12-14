@@ -541,12 +541,8 @@
       ${field('as-response','Tvoj odgovor u ulozi autora','','Što želiš promijeniti nakon čitanja osvrta?','area','maxlength="900"')}
       ${button('as-peer-reply','Spremi odgovor','Check','primary')}`}`;
     }
-    const assignment=c.privateReview&&!c.imported&&c.teacher?`<section class="d-card d-stack">
-      <div class="d-between"><h2>Recenzija među studentima</h2>${button('as-peer-assignment','Upravljaj recenzijama zadatka','Users','primary')}</div>
-      ${small('Postavi kriterije i rok, dodijeli recenzije i prati predaje za cijeli zadatak. Vježba s izmišljenim odlomcima iznad ostaje odvojena.')}
-      </section>`:'';
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${exercises.map((x,i)=>button('as-pair',x.code+' / '+x.reviewer,'Users',i===u.peer?'soft':'quiet',idAttr(i)+' aria-pressed="'+(i===u.peer)+'"')).join('')}</div>
-      ${badge('Vježba pod pseudonimom','EyeOff')}</div><div class="d-split">${paper}<aside class="d-card d-stack as-peer"><div class="d-kicker">${c.teacher?'Mentor':sent?'Autor · '+ex.code:'Recenzent · '+ex.reviewer}</div>${side}</aside></div>${assignment}</div>`;
+      ${badge('Vježba pod pseudonimom','EyeOff')}</div><div class="d-split">${paper}<aside class="d-card d-stack as-peer"><div class="d-kicker">${c.teacher?'Mentor':sent?'Autor · '+ex.code:'Recenzent · '+ex.reviewer}</div>${side}</aside></div></div>`;
   }
   register('peer',{render:peer,action(c,cmd,el){
     if(cmd==='as-peer-assignment'&&c.privateReview&&!c.imported&&c.teacher)return window.D30.host.peerReview();

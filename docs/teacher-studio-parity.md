@@ -2,7 +2,7 @@
 
 ## Što je dostupno
 
-U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.
+U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Otvoreni alat određuje koja je dodatna radnja dostupna u tom izborniku. Glasovna bilješka nudi **Podijeljene snimke**, Dva mentora **Dogovor s drugim nastavnikom**, Vršnjački pregled **Upravljaj recenzijama zadatka**, Portfelj napretka **Otvori podijeljene osvrte**, a Živi izračuni i Podrijetlo grafikona **Podaci i dokazi**. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.
 
 | Gdje | Što se može raditi | Pohrana |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Poruke poslane kroz obrazac komentara pripadaju raspravi uz rad. Snimke, osvrti 
 | 21, 22 | Pitanje za probu obrane i promijenjena pretpostavka imaju zasebne pozive i odgovore. Student može pokrenuti, zaustaviti i vratiti brojač od 90 sekundi. Istek vremena ne šalje odgovor. |
 | 24, 58 | Privatne bilješke o hipotezi i nastavnikovi slajdovi. Pitanje o slajdu vodi na izvorni tekst. Privatne bilješke ostaju izvan prikaza prezentacije. |
 | 25 | U privatnoj vježbi jedan nastavnik može isprobati obje uloge. Za stvarni dogovor bira drugog nastavnika s pristupom radu. Nakon dvije preporuke druga strana vraća prijedlog ili potvrđuje dogovor. Nastavnik zasebno šalje samo završnu uputu putem komentara. Povijest dorada prikazuje promjene pročitane u otvorenom razgovoru. Zatvaranjem se gubi lokalna povijest. |
-| 26 | U **Upravljaj recenzijama zadatka** ispod vježbe za novi krug nastavnik može odabrati prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
+| 26 | U izborniku **Nastavnik** odaberi **Upravljaj recenzijama zadatka**. Za novi krug nastavnik može uključiti prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
 | 30 | Student odabire rad ili upisuje drugi naslov, razdoblje, vještinu i osvrt. Privatni tekst ostaje samo u otvorenom uređivaču. Naslov drugog rada ulazi u tekst i ne daje pristup tom radu. Dijeljenje s nastavnicima ovog zadatka traži potvrdu. Opoziv briše zajedničku kopiju i odgovor, a studentu vraća tekst u otvoreni uređivač. |
 | 37, 38, 40 | Komentar uz metodologiju, poziv na tumačenje istog odlomka ili bilješka uz perspektivu čitanja prolaze kroz pregled prije slanja. Poziv za tumačenje ne uključuje nastavnikovu privatnu poruku. |
 | 55, 56, 57 | Student može uz obrazloženje izdvojiti dokaz iz rada. Kod ponovljenog navoda provjeravaju se odlomak i položaj. Običan odgovor ostaje čitljiv bez potvrđenog dokaza. Nastavnik može tražiti suprotno stajalište i zaključiti vježbu. |
@@ -63,16 +63,16 @@ Privatni sadržaj i nacrti ne šalju se automatski drugom računu. Pokrivenost u
 
 ### Provjera prijavljenog pregleda s izmišljenim podacima
 
-`teacher-signed-actions.mjs` učitava sedam poglavlja i 18 odlomaka iz ZIP-a u nastavnički pregled uz simulirani API. Provjerava 60 brojeva, privatno spremanje i izvoz te pripremu komentara. Za portfelj otvara dijalog, potvrđuje prazan popis i provjerava povratak. Za vršnjačku recenziju otvara isti alat na oglednom radu i provjerava da se stvarna uloga nije promijenila. Ova provjera mjeri ponašanje. Za usporedbu piksela na istom oglednom radu služe zasebne skripte niže.
+`teacher-signed-actions.mjs` učitava sedam poglavlja i 18 odlomaka iz ZIP-a u nastavnički pregled uz simulirani API. Provjerava 60 brojeva, privatno spremanje i izvoz te pripremu komentara. Za portfelj otvara dijalog tipkovnicom, potvrđuje prazan popis i provjerava povratak fokusa. Dodatno provjerava stavke izbornika za šest alata. Za vršnjačku recenziju otvara isti alat na oglednom radu i provjerava da se stvarna uloga nije promijenila. Ova provjera mjeri ponašanje. Za usporedbu piksela na istom oglednom radu služe zasebne skripte niže.
 
 ```sh
 node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
 VIEW_WIDTH=400 REPORT_DIR=viz-out/teacher-signed-mobile node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
 ```
 
-Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `COMPARE_SIGNED=1` ispred svake naredbe. Skripta tada otvara 49 alata na predanoj V3 i uspoređuje neizrezane snimke. Obje strane imaju isti naslov, naslove poglavlja i tekst odlomaka. Studentski podaci, izvori, stanje alata i ovlasti mogu se razlikovati. Razlike ostaju u rezultatima. Nakon usklađivanja iscrtavanja slojeva, karte i oznaka odlomaka 9 od 49 prikaza na računalu i 10 od 49 prikaza na mobitelu potpuno se podudara sa ZIP-om. Preostalih 79 prikaza ima barem jedan različit piksel. Te razlike obuhvaćaju i podatke koji u stvarnom radu nisu unaprijed popunjeni. Broj jednakih prikaza ne mjeri dovršenost radnji.
+Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `COMPARE_SIGNED=1` ispred svake naredbe. Skripta tada otvara 49 alata na predanoj V3 i uspoređuje neizrezane snimke. Obje strane imaju isti naslov, naslove poglavlja i tekst odlomaka. Studentski podaci, izvori, stanje alata i ovlasti mogu se razlikovati. Razlike ostaju u rezultatima. Nakon usklađivanja iscrtavanja slojeva, karte i oznaka odlomaka 10 od 49 prikaza na računalu i 10 od 49 prikaza na mobitelu potpuno se podudara sa ZIP-om. Preostalih 78 prikaza ima barem jedan različit piksel. Te razlike obuhvaćaju i podatke koji u stvarnom radu nisu unaprijed popunjeni. Broj jednakih prikaza ne mjeri dovršenost radnji.
 
-Za dodatnu dijagnostiku koristi `COMPARE_SIGNED=same-input`. U toj provjeri izvorni prikaz iz ZIP-a u memoriji čita model iste testne predaje bez unaprijed unesenih oglednih sadržaja. Ovlasti, naredbe, stilovi i prikaz ostaju odvojeni. Snimke i rezultati imaju zasebna imena. U toj usporedbi potpuno se podudaralo 30 od 49 prikaza na računalu i 34 od 49 na mobitelu. Rezultat se ne ubraja u izravnu usporedbu s izvornim ZIP-om.
+Za dodatnu dijagnostiku koristi `COMPARE_SIGNED=same-input`. U toj provjeri izvorni prikaz iz ZIP-a u memoriji čita model iste testne predaje bez unaprijed unesenih oglednih sadržaja. Ovlasti, naredbe, stilovi i prikaz ostaju odvojeni. Snimke i rezultati imaju zasebna imena. U toj usporedbi potpuno se podudaralo 33 od 49 prikaza na računalu i 36 od 49 na mobitelu. Rezultat se ne ubraja u izravnu usporedbu s izvornim ZIP-om.
 
 ### Snimke nastavničkog pregleda s testnim podacima
 

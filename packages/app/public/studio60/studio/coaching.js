@@ -622,9 +622,7 @@
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair);
     const rail=card(between(smallTitle('Dogovori uz rad'),pill(String(m.pairs.length)))+
       (m.pairs.map((y,i)=>menuItem('pair',y.id,i+1,y.topic,nameOf(c,y.pid)+' · '+(y.final?'Dogovoreno':y.proposal?'Čeka potvrdu':'Otvoreno'),y===p&&!u.addPair,!!y.final)).join('')||blank('Još nema dogovora.'))+
-      row((c.teacher?b('pair-add','Nova rasprava','Plus'):'')+flip(c))+
-      (live(c)&&window.D30.host?.mentors?row(actionBtn('pair-open','Dogovor s drugim nastavnikom','Users'))+
-        note('Za zajedničku uputu odaberi nastavnika koji ima pristup ovom radu.'):''));
+      row((c.teacher?b('pair-add','Nova rasprava','Plus'):'')+flip(c)));
 
     if(c.teacher&&(!p||u.addPair))return split(newPair(c),rail);
     if(!p)return split(card(title('Zajednička uputa')+note('Kad mentori usklade preporuke, ovdje ćeš vidjeti dogovor.')),rail);
@@ -721,9 +719,9 @@
     // Revocable reflections stay in the host, never in the teacher's private
     // workbook or a simulated student profile.
     if(c.privateReview&&!c.imported&&c.teacher&&window.D30.host?.portfolio){
-      return split(between(smallTitle('Podijeljeni osvrti'),actionBtn('portfolio-open','Otvori podijeljene osvrte','ArrowUpRight'))+
-        blank('Otvori osvrte za ovaj rad.'),
-        card(eyebrow('Osvrti po vještini')+note('Student odlučuje koje osvrte dijeli. Dijeljenje može opozvati.')));
+      return split(smallTitle('Podijeljeni osvrti')+
+        blank('Za pregled odaberi Nastavnik pa Otvori podijeljene osvrte.'),
+        card(eyebrow('Osvrti po vještini')+note('Student odlučuje koje osvrte dijeli. Dijeljenje može opozvati.')+row(flip(c))));
     }
     const u=ui(c),m=model(c);
     if(c.args?.block&&u.lastArgs!==c.args&&!c.teacher){u.origin=c.args.block;u.addCard=true;u.lastArgs=c.args}

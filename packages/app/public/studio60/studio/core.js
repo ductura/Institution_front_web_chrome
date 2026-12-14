@@ -220,6 +220,22 @@ function context(){
  },go,pick,jump,toggleRole,uid,now,toast,anchor,close,replace:(...params)=>!!model.canEdit&&D30.host.replace(...params)}
 }
 const navLink=(t,active=false)=>`<button type="button" data-dgo="${t.id}" ${active?'aria-current="page"':''}>${icon(t.icon,17)}<span>${t.title}</span></button>`;
+// Signed-only actions belong to the teacher menu of the current tool.
+// Keep each command in its screen action handler, including its access checks.
+function teacherTool(tool,c){
+ if(c.imported||!c.teacher)return '';
+ const entry={
+  peer:['as-peer-assignment','Users','Upravljaj recenzijama zadatka'],
+  portfolio:['cc-portfolio-open','ArrowUpRight','Otvori podijeljene osvrte'],
+  coMentor:['cc-pair-open','Users','Dogovor s drugim nastavnikom'],
+  voice:['sharedVoice','Headphones','Podijeljene snimke'],
+  charts:['sc-evidence','Table2','Podaci i dokazi'],
+  calculations:['sc-evidence','Table2','Podaci i dokazi']
+ }[tool];
+ if(!entry)return '';
+ const [cmd,symbol,label]=entry;
+ return `<button type="button" data-do="${cmd}">${icon(symbol,17)} ${label}</button>`;
+}
 function render(y=0,fresh=false){
  ctx=context();
  const item=find(key),masked=key==='blind'||key==='peer',home=key==='home';
@@ -229,6 +245,7 @@ function render(y=0,fresh=false){
  <div id="d-teacher" class="d-teacher d-card" hidden>
    <div class="d-note">Bilješke su privatne. Slanje komentara potvrđuješ zasebno.</div>
    <div class="d-note" data-save-label></div>
+   ${teacherTool(key,ctx)}
    <button type="button" data-sys="comment">${icon('MessageCircle',17)} Komentar studentu</button>
    <button type="button" data-sys="example">${icon('GitCompareArrows',17)} Ogledni rad s obje uloge</button>
    <button type="button" data-sys="native">${icon('GraduationCap',17)} Alati aplikacije</button>

@@ -65,6 +65,7 @@ async function mountTeacher(page, model) {
     ["/works/"+documentId+"/milestones",{milestones:[]}],["/works/"+documentId+"/versions",{versions,nextBeforeRevision:null}],
     ["/notifications",{notifications:[]}],
     ["/works/"+documentId+"/studio-exchange/portfolio",{items:[],candidates:[]}],
+    ["/works/"+documentId+"/studio-exchange/audio",{items:[],candidates:[]}],
   ]);
   await page.route("**/api/v1/**",route => {
     const url = new URL(route.request().url());
@@ -213,12 +214,22 @@ async function act(page, frame, step, actions) {
     return;
   }
   if(step==="cc-portfolio-open"){
-    await panel.locator('[data-do="cc-portfolio-open"]').click();
+    const menu=frame.locator("[data-sys=teacher]");
+    await menu.focus();
+    await menu.press("Enter");
+    await expect(menu).toHaveAttribute("aria-expanded","true");
+    const shared=frame.getByRole("button",{name:"Otvori podijeljene osvrte"});
+    await menu.press("Tab");
+    await expect(shared).toBeFocused();
+    await shared.press("Enter");
     const portfolio=page.getByRole("region",{name:"Portfelj napretka",exact:true});
     await expect(portfolio).toContainText("Nema podijeljenih osvrta.");
     await portfolio.getByRole("button",{name:/Sve vještine/}).click();
     await portfolio.getByRole("button",{name:"Natrag u Studio"}).click();
-    await expect(panel.locator('[data-do="cc-portfolio-open"]')).toBeVisible();
+    await expect(shared).toBeFocused();
+    await shared.press("Escape");
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute("aria-expanded","false");
     return;
   }
   if(step.startsWith("@")) return go(frame,+step.slice(1),actions[+step.slice(1)-1]);
@@ -307,6 +318,32 @@ try {
       console.log(action.n,action.id,steps.length,missing?JSON.stringify(missing):changed?"changed":"unchanged");
       writeFileSync(resolve(out,"interactions.json"),JSON.stringify({results,errors},null,2));
     }
+    // Context commands keep their own labels and only appear in the relevant signed tools.
+    const teacherMenu=live.locator("[data-sys=teacher]");
+    for (const [n,cmd] of [[16,"sharedVoice"],[25,"cc-pair-open"],[26,"as-peer-assignment"],
+                           [30,"cc-portfolio-open"],[34,"sc-evidence"],[48,"sc-evidence"]]) {
+      await go(live,n,actions[n-1]);
+      await teacherMenu.click();
+      const command=live.locator("#d-teacher [data-do]");
+      await expect(command).toHaveCount(1);
+      await expect(command).toHaveAttribute("data-do",cmd);
+      await expect(command).toBeVisible();
+      if (n===16) {
+        await command.click();
+        const recordings=app.getByRole("dialog",{name:"Glasovne bilješke",exact:true});
+        await expect(recordings).toContainText("Nema podijeljenih snimki.");
+        await recordings.getByRole("button",{name:"Natrag u Studio"}).click();
+        await expect(command).toBeFocused();
+      }
+      if (cmd==="sc-evidence") {
+        await command.click();
+        await expect(live.locator("#d30-title")).toHaveText(actions[27].title);
+      } else {
+        await command.press("Escape");
+        await expect(teacherMenu).toBeFocused();
+      }
+    }
+    console.log("Verified six teacher menu entries and return focus");
     // Check that a private exercise can prepare a comment without posting it.
     await go(live,55,actions[54]);
     const question="Što podupire ovu tvrdnju?";
