@@ -56,7 +56,7 @@ export default function VersionsDialog({ receipt, documentId, versions, close, f
   const title = pair ? (pair.compare ? "V" + pair.from + " i V" + pair.to : "Verzija " + pair.from)
     : choose ? "Usporedi predane verzije" : "Predane verzije";
   const options = (rows: readonly N11Version[]) => rows.map(v =>
-    <option key={v.revision} value={v.revision}>Verzija {v.revision} · {formatDateTimeHr(v.savedMinute)}</option>);
+    <option key={v.revision} value={v.revision}>Verzija {v.revision}, {formatDateTimeHr(v.savedMinute)}</option>);
   return <ReviewDialog key={title} title={title} wide={!!pair} close={close}>
     {pair ? <>
       <button className={s.jump} onClick={() => setPair(null)}>‹ {pair.compare ? "Odaberi verzije" : "Predane verzije"}</button>

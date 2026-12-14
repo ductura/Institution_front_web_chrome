@@ -295,7 +295,7 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
       aria-labelledby={pick ? undefined : titleId} aria-label={pick ? t.newTitle : undefined}>
       {pick ? <>
         <button type="button" className={studio.close} aria-label={t.close} onClick={close} disabled={busy}><Icon name="close" /></button>
-        <p>{revision !== null && t.version(revision)}{!anchor && revision !== null && " · "}{!anchor && t.wholeWork}</p>
+        <p>{revision !== null && t.version(revision)}{!anchor && revision !== null && ", "}{!anchor && t.wholeWork}</p>
         {(paragraphs.length > 0 || picked) && <Select label={t.chooseParagraph}
           value={misplaced ? "missing" : picked?.nodeId ?? ""} disabled={busy}
           options={[{ value: "", label: t.wholeWork }, ...(misplaced ? [{ value: "missing", label: c.notPlaced }] : []),
