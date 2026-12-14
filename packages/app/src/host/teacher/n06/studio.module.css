@@ -31,7 +31,7 @@
   border-bottom: 1px solid var(--stripe); padding-right: var(--pad);
 }
 .identity, .tabs, .actions, .toolbar, .zoom { display: flex; align-items: center; }
-.header :is(button,a), .toolbar button, .toolbar .prior, .zoom button, .dock button, .tasks button, .panel .close {
+.header :is(button,a), .toolbar button, .toolbar .prior, .zoom button, .dock button, .panel .close {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px; flex-shrink: 0;
   padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; min-height: 32px;
   font: 500 .935rem/1.3 "Ductura UI",sans-serif; text-decoration: none; border-radius: 8px;
@@ -53,7 +53,7 @@
 .header .studio:hover { background: var(--cta); color: var(--on-cta); }
 :global(html[data-theme="light"]) .brand svg { filter: brightness(.68); }
 .header .preview { font-size: .9rem; color: var(--subtle); padding: 0 9px; }
-.header .plan, .dock button:last-child { background: var(--cta); color: var(--on-cta); font-weight: 600; }
+.header .plan, .dock :is(.mobileComment,.mobileTools) { background: var(--cta); color: var(--on-cta); font-weight: 600; }
 .header .plan { padding: 0 15px; height: 41px; border-radius: 9px; }
 .plan span { margin-left: -5px; }
 .plan b, .dock b { border-radius: 6px; font-size: .79rem; min-width: 20px; line-height: 20px; background: #30230920; }
@@ -102,8 +102,6 @@
 .frame[data-collapsed="true"] .workspace { grid-template-columns: minmax(0,1fr) var(--right); }
 .frame[data-collapsed="true"] .rail, .frame[data-focus="true"] :is(.panel,.rail), .desktop + .mobile, .header .mobile, .toolbar .mobile, .dock { display: none; }
 .frame[data-focus="true"] .workspace { grid-template-columns: minmax(0,1fr); }
-.tasks { display: grid; gap: 12px; }
-.tasks button { justify-content: flex-start; text-align: left; padding: 10px; background: var(--hover); overflow-wrap: anywhere; }
 @media (min-width:1051px) and (max-width:1260px) {
   .header .preview span, .toolbar .prior span { display: none; }
   .tabs { gap: 16px; }
@@ -146,9 +144,9 @@
     padding: 7px max(16px,calc((100vw - 824px)/2)) calc(7px + env(safe-area-inset-bottom));
   }
   .dock button:first-child { padding: 0 5px; min-height: 42px; margin-right: auto; font-size: .94rem; }
-  .dock button:not(:first-child,:last-child):has(svg) { width: 42px; height: 42px; color: var(--subtle); }
+  .dock button:not(:first-child,.mobileTools,.mobileComment):has(svg) { width: 42px; height: 42px; color: var(--subtle); }
   .dock button:disabled { opacity: .42; cursor: default; }
-  .dock button:last-child { width: 38px; height: 38px; border-radius: 50%; margin-left: 10px; }
+  .dock :is(.mobileComment,.mobileTools) { width: 38px; height: 38px; border-radius: 50%; margin-left: 10px; }
   .dock b { min-width: 23px; padding: 3px 6px; font: 600 .83rem/1.3 "Ductura UI", sans-serif;
     color: var(--active); background: color-mix(in srgb,var(--active) 12%,var(--surface)); }
 }
@@ -184,7 +182,7 @@
 @media (max-width:389px) {
   .dock { padding-inline: 9px; }
   .dock button:first-child { gap: 5px; font-size: .89rem; }
-  .dock button:last-child { margin-left: 3px; }
+  .dock :is(.mobileComment,.mobileTools) { margin-left: 3px; }
   .toolbar .prior { width: 29px; }
   .toolbar button:not(.version) { min-width: 33px; width: 33px; }
   .header { padding: 0 6px; }
@@ -211,3 +209,6 @@
 @media(max-width:639px) {
   .frame .header .tabs a { display: inline-flex; }
 }
+
+.frame:has([data-studio-comments] [data-new-comment]) .dock .mobileTools,
+.frame:not(:has([data-studio-comments] [data-new-comment])) .dock .mobileComment { display: none; }

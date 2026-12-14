@@ -214,3 +214,31 @@ it("shows verified chapter, category, linked quotes and only bookmarks open comm
   expect(host.querySelector("article header")?.textContent).not.toContain("Metoda");
   expect(host.querySelector("article [aria-pressed]")).toBeNull();
 });
+
+it("reveals collapsed answers and the quoted passage from the thread body, and retains an unfinished reply", async () => {
+  const onShow = vi.fn();
+  const entry = { id: "c1", body: "Zašto?", role: "teacher", isOwn: true, createdWindow: "2026-11-20T10:00:00Z", deletedWindow: null } as const;
+  const second = PLACED[1]!;
+  await render({ readOnly: false, onShow, placed: [PLACED[0]!, { ...second, thread: {
+    ...second.thread, comments: [entry, { ...entry, id: "c2", role: "student", body: "Zato.", isOwn: false }],
+  } }] });
+  const card = host!.querySelectorAll("article")[1]!;
+  const click = (name: string) => act(async () => [...card.querySelectorAll("button")].find((item) => item.textContent === name)!.click());
+  expect(card.textContent).toContain("1 odgovor");
+  expect(card.textContent).not.toContain("Zato.");
+  await act(async () => card.querySelector("p")!.click());
+  expect(onShow).toHaveBeenCalledExactlyOnceWith(second.range);
+  expect(card.textContent).toContain("Zato.");
+  await click(t.reply);
+  const input = card.querySelector("textarea")!;
+  expect(document.activeElement).toBe(input);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Moja skica");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(t.cancel);
+  expect(input.form?.hidden).toBe(true);
+  await click(t.reply);
+  expect(input.value).toBe("Moja skica");
+  expect(onShow).toHaveBeenCalledTimes(1);
+});

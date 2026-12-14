@@ -24,6 +24,8 @@ vi.mock("@/client/comments", async (original) => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
 const QUOTE = "izmišljeni navod";
 const ANCHOR = { nodeId: "n1" as never, quote: QUOTE, prefix: "", suffix: "", startHint: 0, endHint: QUOTE.length };
 const S = "cccccccc-0000-4000-8000-000000000001";
@@ -38,7 +40,9 @@ const render = async ({ missing = false, draft = ANCHOR, placed = [] as PlacedTh
   root ??= createRoot(host);
   await act(async () => {
     root!.render(createElement(TeacherCommentsPanel, {
-      documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [], draft, revision: 3,
+      documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed, nodeOrder: [
+        { id: S as never, type: "paragraph", children: [{ type: "text", text: "  " + QUOTE + " ", marks: [] }] },
+      ], draft, revision: 3,
       locate: missing ? () => null : undefined, current: () => true, onReload: () => undefined, onDraftDone, onShow: () => undefined,
     }));
   });
@@ -188,5 +192,57 @@ describe("a thread whose text is gone", () => {
     expect(earlier()).toBeNull();
     await render({ draft: null, placed: [{ thread, range: null, pending: true }] });
     expect(earlier()).toBeNull();
+  });
+});
+
+describe("the comment button without a marked passage", () => {
+  const open = () => act(async () => host!.querySelector<HTMLButtonElement>("[data-new-comment]")!.click());
+  const chooseParagraph = () => act(async () => {
+    const select = form().querySelector("select")!;
+    select.value = S;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  it("keeps an unpublished draft until the teacher returns and confirms a whole-work comment", async () => {
+    calls.revision.mockResolvedValue("ok");
+    await render({ draft: null });
+    await open();
+    expect(document.activeElement).toBe(field(t.wholeLabel));
+    await type(t.wholeLabel, "Pojasnite uvod.");
+    await act(async () => form().querySelector<HTMLButtonElement>(`[aria-label="${t.close}"]`)!.click());
+    expect(host!.querySelector("dialog")).toBeNull();
+    expect(calls.revision).not.toHaveBeenCalled();
+    await act(async () => { host!.querySelector("section")!.dispatchEvent(new CustomEvent("studio-new-comment")); });
+    expect(field(t.wholeLabel).value).toBe("Pojasnite uvod.");
+    await send();
+    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite uvod.", null, 3, expect.any(Function));
+    expect(host!.querySelector("dialog")).toBeNull();
+    await open();
+    expect(field(t.wholeLabel).value).toBe("");
+  });
+
+  it("can pick a paragraph and binds a verified fragment while trimming surrounding spaces", async () => {
+    calls.revision.mockResolvedValue("ok");
+    await render({ draft: null });
+    await open();
+    await type(t.wholeLabel, "Pojasnite odlomak.");
+    await chooseParagraph();
+    expect(form().querySelector("blockquote")?.textContent).toBe(QUOTE);
+    await send();
+    expect(calls.revision).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite odlomak.", {
+      nodeId: S, startHint: 2, endHint: QUOTE.length + 2, prefix: "  ", quote: QUOTE, suffix: " ",
+    }, 3, expect.any(Function));
+  });
+
+  it("keeps the original quote and blocks submission if a new draft loses the selected paragraph", async () => {
+    await render({ draft: null });
+    await open();
+    await chooseParagraph();
+    await type(t.wholeLabel, "Pojasnite.");
+    await render({ draft: null, missing: true });
+    expect(submit().disabled).toBe(true);
+    expect(form().textContent).toContain(t.missingSelection);
+    await send();
+    expect(calls.revision).not.toHaveBeenCalled();
   });
 });

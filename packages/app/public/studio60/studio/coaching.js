@@ -422,7 +422,7 @@
        input('partner','Ime komentora','Ime i prezime',model(c).partner,'text')+
        input('topic','O čemu želite dogovor?','Jedna odluka vezana uz ovaj odlomak.','','text')+
        input('lead','Mentorski prijedlog','Kako predlažete da se pitanje riješi?')+
-       row(actionBtn('pair-create','Otvori raspravu','Users'))+note('U ovom primjeru uloge se izmjenjuju na uređaju.'):
+       row(actionBtn('pair-create','Otvori raspravu','Users'))+note(c.privateReview?'Vježba je privatna. Oba prijedloga upisuješ samostalno.':'U ovom primjeru uloge se izmjenjuju na uređaju.'):
        blank('Prvo dodaj odlomak u rad.')))
   }
   function renderPair(c){
@@ -441,7 +441,7 @@
       (p.notes.length?fold('Razmjena mišljenja · '+p.notes.length,p.notes.map(x=>conversation(name(x.author),x.text,x.date)).join(''),!p.final):''));
     let area='';
     if(p.final)area=eyebrow('Zajednička uputa')+quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date)+
-      (p.read?pill('Student je pročitao dogovor',true):c.teacher?row(flip(c)):row(actionBtn('pair-read','Jasno mi je','Check')+go('jump','Otvori odlomak','ArrowUpRight',p.pid)));
+      (c.comment?row(actionBtn('pair-comment','Prenesi uputu u komentar','Send')):p.read?pill('Student je pročitao dogovor',true):c.teacher?row(flip(c)):row(actionBtn('pair-read','Jasno mi je','Check')+go('jump','Otvori odlomak','ArrowUpRight',p.pid)));
     else if(c.teacher){
       area=between(smallTitle('Piše '+name(who)),`<div class="cc-pills">${change('lead')+change('second')}</div>`);
       if(!p.second)area+=who==='second'?input('view','Preporuka komentora','Opiši svoje viđenje.')+row(actionBtn('view','Dodaj preporuku','Plus')):row(b('other','Prijeđi u ulogu komentora','Users'));
@@ -473,6 +473,10 @@
       const item={id:c.uid(),pid,topic,lead,partner,text:paragraph(c,pid)?.text||'',second:'',notes:[],final:'',proposal:'',author:'',clarify:''};
       m.partner=partner;m.pairs.unshift(item);u.pair=item.id;u.addPair=false;u.second=true;
       return c.refresh('U primjeru sada piše komentor.')
+    }
+    if(cmd==='pair-comment'&&c.comment&&p?.final){
+      if(paragraph(c,p.pid)?.text!==p.text)return c.toast('Odlomak se promijenio. Provjeri rad.');
+      return c.comment(p.pid,p.final);
     }
     if(!p||p.final)return;
     switch(cmd){

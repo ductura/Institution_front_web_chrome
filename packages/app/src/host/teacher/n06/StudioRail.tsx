@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useMemo, useState, type RefObject } from "react";
+import { ReviewDialog } from "./ReviewDialogs";
+import d from "./review-dialogs.module.css";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
@@ -55,44 +56,42 @@ function useBlocks(manuscript: RailProps["manuscript"]) {
   return blocks;
 }
 
-function SearchDialog({ blocks, outline, jump, close }: {
+function SearchDialog({ blocks, outline, jump, close, version }: {
+  version?: number;
   blocks: ReadonlyMap<string, Element>; outline: readonly OutlineEntry[]; jump: (id: string) => void; close: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const title = useId();
   const [query, setQuery] = useState("");
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    dialog.querySelector("input")?.focus();
-    return () => dialog.close();
-  }, []);
   const term = query.trim().toLocaleLowerCase("hr");
+  const headings = new Map(outline.map((e) => [e.id, e.text]));
+  let chapter = "";
   const matches = term ? Array.from(blocks).flatMap(([id, node]) => {
+    chapter = headings.get(id) ?? chapter;
     const text = node.textContent ?? "";
     const at = text.toLocaleLowerCase("hr").indexOf(term);
     if (at < 0) return [];
     const end = at + term.length;
-    return [{ id, label: <span>{at > 36 && "…"}{text.slice(Math.max(0, at - 36), at)}
-      <mark>{text.slice(at, end)}</mark>{text.slice(end, end + 68)}{text.length > end + 68 && "…"}</span> }];
-  }) : outline.map((e) => ({ id: e.id, label: e.text }));
-  return createPortal(
-    <dialog ref={ref} aria-labelledby={title} className={s.dialog} onCancel={close}>
-      <header><h2 id={title}>Pronađi u radu</h2>
-        <button type="button" aria-label="Zatvori" onClick={close}><Icon name="close" /></button>
-      </header>
-      <div>
-        <input type="search" autoComplete="off" aria-label="Traži u tekstu" placeholder="Riječ ili izraz…"
-          value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === "Escape") { e.preventDefault(); close(); }
-            if (e.key === "Enter" && matches[0]) jump(matches[0].id);
-          }} />
-        <p role="status">{!term ? "Pretraži odlomke rada." : matches.length ? `Rezultati (${matches.length})` : "Nema rezultata za ovaj izraz."}</p>
-        {matches.map(({ id, label }) => <button key={id} type="button" onClick={() => jump(id)}>{label}</button>)}
-      </div>
-    </dialog>, document.body);
+    return [{ id, label: <>{chapter && <small>{chapter}</small>}
+      <span>{at > 36 && "…"}{text.slice(Math.max(0, at - 36), at)}
+      <mark>{text.slice(at, end)}</mark>{text.slice(end, end + 68)}{text.length > end + 68 && "…"}</span></> }];
+  }) : outline.map((e) => ({ id: e.id, label: <><Icon name="sources" />{e.text}</> }));
+  const count = matches.length;
+  const noun = new Intl.PluralRules("hr").select(count);
+  const unit = noun === "one" ? "odlomku" : noun === "few" ? "odlomka" : "odlomaka";
+  return <ReviewDialog search title="Pronađi u radu" close={close}>
+    <input type="search" autoComplete="off" aria-label="Traži u tekstu"
+      placeholder={version ? "Riječ ili izraz u verziji " + version + "…" : "Riječ ili izraz…"}
+      value={query} onChange={(e) => setQuery(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") { e.preventDefault(); close(); }
+        if (e.key === "Enter" && matches[0]) jump(matches[0].id);
+      }} />
+    <div className={d.results}>
+      <p role="status">{!term ? (outline.length ? "Pretraži odlomke rada ili se pomakni na poglavlje." : "Pretraži odlomke rada.")
+        : count ? "Pronađeno u " + count + " " + unit + "." : "Nema rezultata za ovaj izraz."}</p>
+      {matches.map(({ id, label }) => <button key={id} type="button" className={term ? d.result : d.jump} onClick={() => jump(id)}>{label}</button>)}
+    </div>
+  </ReviewDialog>;
 }
 
 const shortDay = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", month: "numeric", day: "numeric" });
@@ -237,6 +236,6 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
         <button type="button" onClick={() => onTool("sources")}><Icon name="sources" />Izvori</button>
       </div>
     </div>
-    {search && <SearchDialog blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
+    {search && <SearchDialog version={receipt?.version} blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
   </div>;
 }

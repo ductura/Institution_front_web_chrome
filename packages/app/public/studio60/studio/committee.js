@@ -185,6 +185,7 @@ function stage(label,body,sub,reverse=false){
    <h2>${h(body)}</h2><div class="cm-rim">${h(sub)}</div></section>`
 }
 function pair(c){
+  if(c.privateReview)return '';
   const partner=c.teacher?'studenta':'nastavnika';
   return `<div class="cm-toolbar">${row(`<span class="cm-local">${icon('Laptop',16)}Isti uređaj</span>`+roleSwitch(c))}
    ${!c.imported&&typeof c.openPair==='function'?act('pair','Otvori karticu za '+partner,'ExternalLink'):''}</div>`
@@ -209,7 +210,7 @@ function rail(c,r){
       history.map((x,i)=>details(finished(x)+' · '+cut(excerpt(x.claim),52),
         proof(c,x.claim)+previous(c,x,true)+
         (x.closed==='ended'&&c.events?.some(e=>e.title===decision&&e.block===x.pid)?row(go('passport','Otvori putovnicu rada','BookMarked',x.pid)):''),!r&&i===0)).join('')):'')+
-    card(heading('Dvije uloge na uređaju')+small(c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.')+
+    card((c.privateReview?heading('Vježba obrane')+small('Za vježbu u dvije uloge otvori ogledni rad.'):heading('Dvije uloge na uređaju')+small(c.imported?'Za vježbu promijeni ulogu u ovoj kartici.':'U istom pregledniku otvori još jednu karticu s ovim radom ili mijenjaj ulogu u ovoj kartici.'))+
       row(go('open-slides','Slajdovi','LayoutTemplate')+go('rehearse','Samostalna proba','Speech')))
 }
 function waitRoom(c){
@@ -220,7 +221,8 @@ function waitRoom(c){
   const setup=card(bar(kicker('Prvo pitanje'),tag(c.version))+
     title('Odaberi tvrdnju')+(c.args?.span&&!matches(c.args.span,get(c,c.args.span.pid))?small('Tekst iza slajda se promijenio. Odaberi novu tvrdnju iz rada.'):'')+picker(c,d)+
     edit('question','Pitanje povjerenstva','Što treba obrazložiti?',d.question??(c.demo?defaultPrompt:''))+
-    row(primary('start','Postavi pitanje','Send')));
+    (c.privateReview?small('Pitanje možeš pregledati i poslati u komentarima uz odabranu tvrdnju.'):'')+
+    row(primary('start',c.privateReview?'Prenesi pitanje u komentar':'Postavi pitanje','Send')));
   const waiting=card(heading('Povjerenstvo bira tvrdnju')+
     small('Pitanje će se pojaviti ovdje. U odgovoru označi dokaz u tekstu i objasni što pokazuje.')+
     row(primary('role','Postavi pitanje kao nastavnik','GraduationCap')));
@@ -237,6 +239,7 @@ function responseArea(c,r,t,d){
 }
 function teacherArea(c,r,t,d){
   const canClose=r.turns.some(x=>x.reverse&&x.reply);
+  if(c.comment&&!t.reply)return card(heading('Privatno pitanje')+small('Pošalji pitanje kroz komentare uz rad ili prekini vježbu.')+row(primary('comment','Prenesi pitanje u komentar','Send',t.id)));
   if(!t.reply)return card(heading('Čeka se odgovor')+
     small('Student u tekstu bira dokaz i uz njega prilaže obrazloženje.')+row(roleSwitch(c)));
   return card(report(c,t))+
@@ -249,6 +252,7 @@ function teacherArea(c,r,t,d){
 }
 function liveView(c){
   const r=running(c);
+  if(c.privateReview&&!c.comment)return card(small('Za pitanje uz tvrdnju vrati se na izvorni rad.'));
   if(!r)return pair(c)+waitRoom(c);
   const t=r.turns.at(-1),d=pending(c);
   const cue=stage(two(r.turns.length)+' · '+turnLabel(t),t.question,t.reply?'Odgovor je predan':'Na redu je student',t.reverse);
@@ -267,6 +271,7 @@ function liveAction(c,cmd,elClicked){
     const question=value(c,'question'),claim=d.mark;
     if(!matches(claim,get(c,d.pid)))return fail(c,'Označi tvrdnju u tekstu.','copy');
     if(!question)return fail(c,'Postavi pitanje studentu.','question');
+    if(c.privateReview)return c.comment?.(claim.pid,question,claim);
     const round={id:c.uid(),pid:claim.pid,claim,version:c.version,turns:[newTurn(c,question)],closed:false};
     m.rounds.push(round);ui(c).creation=null;c.pick(claim.pid);
     return update(c,'Pitanje je u studentskom prikazu.')
@@ -280,6 +285,10 @@ function liveAction(c,cmd,elClicked){
     if(!argument)return fail(c,'Objasni kako se dokaz odnosi na pitanje.','argument');
     t.reply={argument,evidence};delete ui(c).temporary['answer-'+t.id];
     return update(c,'Povjerenstvo sada vidi odgovor i označeni dokaz.')
+  }
+  if(op==='comment'&&c.comment){
+    if(!matches(r.claim,get(c,r.pid)))return c.toast('Odlomak se promijenio. Provjeri rad.');
+    return c.comment(r.pid,t.question,r.claim);
   }
   if(op==='end'){r.closed='stopped';return update(c,'Vježba je prekinuta.')}
   if(!t.reply)return;

@@ -1,9 +1,10 @@
 "use client";
 
-import { Dialog, ThemeSwitch } from "@ductura/ui";
+import VersionsDialog from "./VersionsDialog";
+import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SummaryOutcome } from "@/client/process-summary";
-import { SheetThemeSwitch } from "@/components/shell/SheetFrame";
+import type { RevisionDraft } from "../revision/RevisionSection";
 import { useSheetTheme } from "@/components/shell/useSheetTheme";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -26,10 +27,11 @@ export type StudioSlots = {
   comments?: ReactNode; connection?: ReactNode; changes?: ReactNode;
   readable?: boolean; versions?: readonly N11Version[];
   placed?: readonly PlacedThread[]; selection?: TextAnchor | null;
-  onStudioComment?: (id: string, quote: string, body: string) => boolean;
+  onStudioComment?: (id: string, quote: string, body: string, start?: number) => boolean;
 };
 
 type Props = StudioSlots & {
+  prepareRevision?: (draft: RevisionDraft) => void;
   documentId: string; facts: Facts; context: Context | null; outline: readonly OutlineEntry[]; summary: SummaryOutcome | null;
   workHref: string; backHref: string; details: ReactNode; banners: ReactNode; aside: ReactNode;
   below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
@@ -39,13 +41,13 @@ type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools"
 const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
-export default function StudioFrame({ documentId, facts, context, outline, summary, workHref, backHref, details, banners,
+export default function StudioFrame({ documentId, prepareRevision, facts, context, outline, summary, workHref, backHref, details, banners,
   aside, below, status, timeline, children, comments, changes, connection, readable, versions = [], placed = [], selection, onStudioComment }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const manuscript = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const [dialog, setDialog] = useState<"search" | "appearance" | "studio" | "native" | "plan" | null>(null);
+  const [dialog, setDialog] = useState<"search" | "appearance" | "studio" | "native" | "plan" | "versions" | null>(null);
   const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [host, setHost] = useState(false);
@@ -120,8 +122,8 @@ export default function StudioFrame({ documentId, facts, context, outline, summa
     target.focus();
   }, [dialog, selection]);
 
-  function openComment(id: string, quote: string, body: string) {
-    if (!onStudioComment?.(id, quote, body)) return false;
+  function openComment(id: string, quote: string, body: string, start?: number) {
+    if (!onStudioComment?.(id, quote, body, start)) return false;
     close();
     setFocus(false);
     setPreview(false);
@@ -142,6 +144,7 @@ export default function StudioFrame({ documentId, facts, context, outline, summa
     <button aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
   </div>;
   const reading = focus || preview;
+  const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
   const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
   return (
     <div ref={root} className={s.frame} data-focus={reading} data-host={host} data-collapsed={collapsed} data-drawer={drawer}>
@@ -177,7 +180,7 @@ export default function StudioFrame({ documentId, facts, context, outline, summa
           <div className={s.toolbar}>
             <button className={s.desktop} disabled={reading} aria-label={collapsed ? "Pokaži sadržaj" : "Sakrij sadržaj"}
               onClick={() => setCollapsed(!collapsed)}><Icon name="panel" /></button>
-            <button className={s.version} onClick={() => reveal("facts")}>
+            <button className={s.version} aria-haspopup={receipt ? "dialog" : undefined} onClick={() => receipt ? setDialog("versions") : reveal("facts")}>
               <i />{receipt ? "Verzija " + receipt.version : submitted ? t.submittedAt : facts.state === "ceka" ? "Na čekanju" : t.stampLive}
               {receipt && <small>Predano {shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
             </button>
@@ -188,7 +191,7 @@ export default function StudioFrame({ documentId, facts, context, outline, summa
             <button className={s.mobile} aria-label="Pronađi u radu" onClick={() => reveal("search")}><Icon name="find" /></button>
             {!narrow && zoom}
             <button aria-label="Izgled lista i sučelja" onClick={() => reveal("appearance")}><Icon name="theme" /></button>
-            <button aria-label={focusLabel} title={focusLabel} onClick={() => { setFocus(!reading); setPreview(false); hide(); }}>
+            <button aria-label={focusLabel} title={focusLabel} onClick={toggleReading}>
               <Icon name={reading ? "shrink" : "focus"} />
             </button>
           </div>
@@ -225,21 +228,19 @@ export default function StudioFrame({ documentId, facts, context, outline, summa
         <button onClick={() => reveal("comments")}><Icon name="chats" />Komentari <b>{open.length}</b></button>
         <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" /></button>
         <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" /></button>
-        <button aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="plus" /></button>
+        <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="plus" /></button>
+        <button className={s.mobileComment} aria-label="Novi komentar" onClick={() => {
+          reveal("comments");
+          panel.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-new-comment"));
+        }}><Icon name="plus" /></button>
       </div>}
-      {dialog === "appearance" && <Dialog open title="Prikaz" onClose={close}>
-        <ThemeSwitch showLabel /><SheetThemeSwitch />{narrow && zoom}
-      </Dialog>}
-      {dialog === "plan" && <Dialog open title="Plan dorade" onClose={close}>
-        <p>Odabrani komentari uz rad</p>
-        <div className={s.tasks}>
-          {plan.length === 0 && <p>Dodaj komentar u plan pomoću oznake na kartici komentara.</p>}
-          {plan.map(({ thread }) => <button key={thread.id} onClick={() => reveal("comments", thread.number)}>
-            <b>{thread.number}</b>{thread.comments[0]?.body}</button>)}
-          <button onClick={() => reveal("facts")}>{submitted ? "Predaja i dorada" : "Podaci o radu"} <Icon name="right" /></button>
-        </div>
-      </Dialog>}
-      {readable && <StudioWorkspace documentId={documentId} key={workHref + ":" + receipt?.version} visible={dialog === "studio"}
+      {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
+        receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
+      {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
+      <PlanDialog key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close}
+        chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
+        follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
+      {readable && <StudioWorkspace documentId={documentId} key={"studio:" + workHref + ":" + receipt?.version} visible={dialog === "studio"}
         manuscript={manuscript} title={context?.title} version={receipt?.version} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => setDialog("native")} />}
       {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}

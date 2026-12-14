@@ -7,11 +7,12 @@ import { elementsById } from "../comments/along-text";
 import type { N11Version } from "../n11/model";
 import type { OutlineEntry } from "./outline-model";
 import { studioSync } from "./studio-sync";
+import SentenceFocus, { type Sentence } from "./SentenceFocus";
 import styles from "./studio-dialog.module.css";
 
 type Props = {
   documentId: string;
-  onComment: (id: string, quote: string, body: string) => boolean;
+  onComment: (id: string, quote: string, body: string, start?: number) => boolean;
   visible: boolean;
   manuscript: RefObject<HTMLDivElement | null>;
   title?: string;
@@ -50,8 +51,17 @@ export default function StudioWorkspace(props: Props) {
     channel.current?.postMessage({ type: "studio-status", status });
   }));
   const [example, setExample] = useState(false);
+  const [sentence, setSentence] = useState<Sentence | null>(null);
   const sent = useRef(false);
   const { visible, onClose, onTools, manuscript } = props;
+
+  function resume() {
+    setExample(false);
+    requestAnimationFrame(() => {
+      frame.current?.focus();
+      channel.current?.postMessage({ type: "studio-resume" });
+    });
+  }
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -75,6 +85,7 @@ export default function StudioWorkspace(props: Props) {
       return;
     }
     if (!mounted) setMounted(true);
+    setSentence(null);
     if (!modal.open) modal.showModal();
     const init = () => {
       const target = channel.current;
@@ -94,9 +105,12 @@ export default function StudioWorkspace(props: Props) {
       } else if (message?.type === "studio-retry") {
         void sync.retry();
       } else if (message?.type === "studio-comment") {
-        if (typeof message.id !== "string" || typeof message.quote !== "string" ||
+        if (props.selection && message.body) {
+          channel.current?.postMessage({ type: "studio-busy" });
+        } else if (typeof message.id !== "string" || typeof message.quote !== "string" ||
+            (message.start !== undefined && !Number.isSafeInteger(message.start)) ||
             typeof message.body !== "string" || message.body.length > 2000 ||
-            !props.onComment(message.id, message.quote, message.body)) {
+            !props.onComment(message.id, message.quote, message.body, message.start)) {
           channel.current?.postMessage({ type: "studio-moved" });
         } else {
           modal.close();
@@ -107,6 +121,9 @@ export default function StudioWorkspace(props: Props) {
       else if (message?.type === "studio-jump" && typeof message.id === "string" && manuscript.current) {
         const block = elementsById(manuscript.current).get(message.id);
         onClose();
+        if (block instanceof HTMLElement && Number.isSafeInteger(message.start) && Number.isSafeInteger(message.end)) {
+          setSentence({ block, text: block.textContent ?? "", start: message.start, end: message.end });
+        }
         if (block instanceof HTMLElement) requestAnimationFrame(() => {
           if (!block.isConnected) return;
           if (!block.hasAttribute("tabindex")) block.tabIndex = -1;
@@ -133,18 +150,26 @@ export default function StudioWorkspace(props: Props) {
     return () => { if (channel.current) channel.current.onmessage = null; window.removeEventListener("message", receive); clearTimeout(timer); };
   }, [props, visible, mounted, manuscript, onClose, onTools, sync]);
 
-  return <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={onClose}>
+  return <>
+    {sentence && !visible && <SentenceFocus sentence={sentence} clear={setSentence} />}
+    <dialog ref={dialog} className={styles.workspace} aria-label="Studio" onCancel={(event) => {
+      if (!example) return onClose();
+      event.preventDefault();
+      resume();
+    }}>
     {example && <section className={styles.sample}>
       <h2>Ogledni rad</h2>
       <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorene predaje i bilješke neće se prenijeti.</p>
       <a href={BASE_PATH + "/studio60/index.html"} target="_blank" rel="noopener noreferrer">Otvori mentorski pregled ↗</a>
       <a href={BASE_PATH + "/studio60/draft.html"} target="_blank" rel="noopener noreferrer">Otvori nacrt za pisanje ↗</a>
-      <button onClick={onClose} autoFocus>Na rad</button>
+      <div><button onClick={resume} autoFocus>Natrag u Studio</button>
+        <button onClick={onClose}>Na rad</button></div>
     </section>}
     {failed && <div role="alert">Studio se nije učitao. <button onClick={onTools}>Alati aplikacije</button>
       <button onClick={onClose}>Na rad</button></div>}
     {mounted && <iframe hidden={example || failed} ref={frame} title="Ductura Studio" referrerPolicy="no-referrer"
       sandbox="allow-scripts allow-downloads"
       src={BASE_PATH + "/studio60/review.html"} />}
-  </dialog>;
+    </dialog>
+  </>;
 }

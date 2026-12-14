@@ -111,7 +111,10 @@ register('writing',{
    case 'wr-continue':case 'wr-focus':{
     const id=cmd==='wr-focus'?target.id:prev.id,at=cmd==='wr-focus'?offset:p.offset||0;
     if(c.imported)return c.jump(id);
-    set({id,offset:at,note:u.note.trim(),next:u.next.trim()});c.save();c.close();host().goToWord(id,at);
+    set({id,offset:at,note:u.note.trim(),next:u.next.trim()});c.save();c.close();
+    // The signed-in reader owns the paper outside the Studio frame.
+    if(cmd==='wr-focus'&&host().focusSentence)return host().focusSentence(id,at,at+rows[u.index].length);
+    host().goToWord(id,at);
     if(cmd==='wr-focus')requestAnimationFrame(()=>activate(id,at));
     return
    }
@@ -167,6 +170,9 @@ function activate(id,at){
 function updateFocus(){
  if(!focusMode)return;
  const b=current();if(!b?.node||!b.node.textContent)return;
+ // On returning to the read-only paper there is no caret. The paragraph
+ // fallback is not a request to reset the chosen sentence to offset zero.
+ if(!host().canWrite()&&!b.node.contains(getSelection()?.focusNode))return;
  const i=position(b.node);
  if(focusID===b.id&&snapshot===b.node.textContent&&currentLine===focusIndex(lines(snapshot),i))return;
  focusID=b.id;highlight(b.node,i)

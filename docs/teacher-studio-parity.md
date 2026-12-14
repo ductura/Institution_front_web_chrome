@@ -8,7 +8,7 @@ U nastavničkom pregledu odaberi **Studio**. Početna stranica nudi **Novo 31–
 | --- | --- | --- |
 | Pregled predaje, izbornik **Alati aplikacije** | Dosadašnjih 17 odredišta za predani rad, od toga 15 i prije predaje. I dalje su dostupni komentari, zahtjev za doradu, usporedba, reprodukcija, konzultacije i ocjene. | Postojeći poslužiteljski postupci i ovlasti |
 | Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Privatno za nastavnika po radu i verziji, uz [poslužitelj 1.351.0](https://github.com/ductura/Institution_server/pull/1666). Kad spremanje nije dostupno, Studio to prikazuje i unosi ostaju u memoriji otvorenog pregleda. |
-| **Ogledni rad s obje uloge** → **Otvori mentorski pregled** | Izmišljeni diplomski rad, tri verzije, komentari i promjena uloge. Obrana može koristiti dvije kartice istog preglednika. | Lokalno u pregledniku. Učitani PDF dostupan je samo do zatvaranja stranice. |
+| **Ogledni rad s obje uloge** → **Otvori mentorski pregled** | Izmišljeni diplomski rad, tri verzije, komentari i promjena uloge. Obrana može koristiti dvije kartice istog preglednika. | Lokalno u pregledniku. Učitani PDF može ostati u pregledniku do uklanjanja. |
 | **Otvori nacrt za pisanje** | Odvojena kopija za uređivanje, preslagivanje poglavlja, izmjene teksta, police, tablice i povrat izmjena. U oglednom Studiju može se otvoriti i iz studentskog prikaza. | Lokalne kopije po verziji, odvojene od zaključanih predaja |
 
 Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/index.html`, `/aplikacija/studio60/index.html?studio=home` ili `/aplikacija/studio60/draft.html`. U ogledni dio nemoj unositi podatke stvarnih studenata. Simulacija dviju uloga nema učinka na prijavu ni na studentski editor aplikacije. Radnje „predaj” ili „podijeli” unutar izdvojene radionice ne objavljuju podatke drugoj osobi. Za stvarno slanje i dalje služe alati aplikacije.
@@ -20,6 +20,55 @@ Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/
 - U otvorenom radu paneli komentara i dorada traže novosti svakih pet sekundi dok je kartica vidljiva. U slučaju nedostupnosti poslužitelja razmak raste do minute. Studentovo pisanje obrazloženja privremeno zaustavlja osvježavanje dorada. Zvono obavijesti zadržava vlastiti interval.
 - Studio sprema do 256 KiB privatnog stanja po nastavniku i radu, s odvojenim unosima za nacrt i predaje. Zastarjela izmjena iz druge kartice ne prepisuje spremljene podatke. Zvuk i izvorni PDF ostaju u otvorenoj kartici. Kopije uvezene radi čitanja ne uključuju se u spremanje.
 - Ugovor za profile i privatne bilješke generira se naredbom `node scripts/studio-contracts.mjs ../Institution_server` nakon generiranja API-ja u poslužiteljskom projektu. Ukloniti privremeni izvadak kad objavljeni paket uključi ove rute i polja.
+
+## Unutarnji prikazi i radnje
+
+| Ulaz na prijavljenom radu | Što se otvara | Učinak potvrde |
+| --- | --- | --- |
+| Broj verzije iznad lista | Popis predaja, tekst ranije predaje ili izbor starije i novije verzije | Usporedba čita razlike s poslužitelja. Pregled ranije predaje prikazuje tekst iz tih razlika. Trenutačna predaja i komentari ostaju nepromijenjeni. |
+| **+ Komentar** ili **Novi komentar** na mobitelu | Obrazac za cijeli rad uz mogućnost odabira odlomka | **Sačuvaj skicu** zadržava neposlani tekst u ovom pregledu. Tek **Dodaj komentar** šalje poruku. |
+| **Plan dorade** | Poruka, uređivanje i preslagivanje uputa, rok, pregled za studenta | **Pripremi zahtjev** prenosi nacrt u postojeći obrazac za doradu. Za slanje treba potvrditi zahtjev. Plan ostaje u pregledu do izlaska ili promjene predaje. |
+| **Ctrl+K** i **Prikaz rada** | Pretraživanje uz istaknute pogotke i nazive poglavlja, odvojene boje lista i okvira, veličina teksta i čitanje | Odabir rezultata vraća se na odlomak. Postavke ne mijenjaju tekst rada. |
+| **Studio** | Povratak iz izbora oglednog rada u otvoreni alat, privatni krugovi procjene i zbirke mjerila | Osvrt, dogovor mentora, smjerovi dorade i pitanje za obranu mogu pripremiti komentar koji nastavnik pregleda i šalje pod svojim imenom. |
+| **Pisanje i fokus** | Označavanje izabrane rečenice, prethodna i sljedeća rečenica, izlaz tipkom Escape | U oglednom radu ispravljena je pogreška ZIP-a koja je nakon otvaranja fokusa bez kursora vraćala odabir na prvu rečenicu. |
+
+U samostalnom primjeru **Izvor uz tekst** sprema priloženi PDF u lokalnu pohranu preglednika kada je dostupna. Izvornik se otvara u novoj kartici u čitaču aplikacije na označenoj stranici. Moguće ga je preuzeti ili ukloniti. PDF prijavljenog rada ostaje u memoriji kartice. Koristi samo izmišljene podatke u primjeru.
+
+### Snimke nastavničkog pregleda s testnim podacima
+
+| Nakon klika | Računalo | Mobitel |
+| --- | --- | --- |
+| Komentar na cijeli rad | [1440](design/teacher-studio/inner/comment-1440.png) | [400](design/teacher-studio/inner/comment-400.png) |
+| Odabir verzije | [1440](design/teacher-studio/inner/versions-1440.png) | [400](design/teacher-studio/inner/versions-400.png) |
+| Pretraga odlomaka | [1440](design/teacher-studio/inner/search-1440.png) | [400](design/teacher-studio/inner/search-400.png) |
+| Prikaz rada | [1440](design/teacher-studio/inner/appearance-1440.png) | [400](design/teacher-studio/inner/appearance-400.png) |
+| Plan dorade | [1440](design/teacher-studio/inner/plan-1440.png) | [400](design/teacher-studio/inner/plan-400.png) |
+| Pregled plana za studenta | [1440](design/teacher-studio/inner/preview-1440.png) | [400](design/teacher-studio/inner/preview-400.png) |
+
+Snimke prikazuju aplikaciju s izmišljenom predajom i testnim odgovorima poslužitelja. Ova skupina služi ručnom pregledu stvarnih obrazaca. Zasebna usporedba s izvornikom koristi isti ogledni sadržaj i iste uloge iz ZIP-a.
+
+### Rezultati usporedbe na oglednom radu
+
+| Provjera u Chromiumu | 1440 × 900 | 400 × 900 | Ukupno |
+| --- | ---: | ---: | ---: |
+| Početni prikazi | 51 | 51 | 102 |
+| Pregled rada nakon radnji u 34 scenarija | 220 | 226 | 446 |
+| Unutarnji prikazi 49 alata Studija | 112 | 112 | 224 |
+
+[Kontrolni zbrojevi 670 parova nakon radnji](design/teacher-studio/interaction-hashes.json) bilježe zajednički SHA-256 za izvorni PNG i PNG iz aplikacije kad su datoteke jednake. Prvi dio ključa označava širinu, ostali dijelovi navode scenarij ili alat, korak i radnju. Primjerice, `400-plans-10-_reviewText` označava deseti korak provjere plana na mobitelu. U pregledu radnji sat se pomiče istim koracima u oba konteksta kako privremena obavijest ne bi nestala usred snimanja. U Studiju se snima cijeli vidljivi prozor jer promjena veličine zatvara kružni izbornik.
+
+### Kako ponoviti usporedbu nakon klika
+
+Potrebni su raspakirani ZIP, instalirani Chromium za Playwright i lokalno pokrenuta produkcijska izgradnja web-aplikacije. Pokreni iz korijena repozitorija, uz prilagodbu putanje i porta.
+
+```sh
+node scripts/teacher-review-interactions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+node scripts/teacher-studio-interactions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+```
+
+Skripte otvaraju dva odvojena konteksta preglednika. Jedan prikazuje izvorne datoteke iz ZIP-a, drugi posluženi ogledni rad. Oba imaju isti sat, fontove, lokalni jezik, širinu i gustoću piksela. Uspoređuju se snimke PNG bez dopuštenog odstupanja, vidljiv tekst i vrijednosti kontrola. Pregled provjerava i lokalnu pohranu. Izvješća u `viz-out` sadrže oznake koraka i kontrolne zbrojeve. Kod razlike skripte spremaju obje snimke i stanja te završavaju s pogreškom.
+
+Usporedbe vrijede za izvedene korake na izmišljenom radu. [Pregled prijavljenog nastavnika](../packages/app/e2e/teacher-work.spec.ts), [prilozi i slajdovi](../packages/app/e2e/teacher-studio-media.spec.ts) te [fokus i povrat izmjena](../packages/app/e2e/teacher-studio-writing.spec.ts) imaju i zasebne provjere ponašanja.
 
 ## Vizualna provjera oglednog rada
 
@@ -165,13 +214,13 @@ Na ruti `/aplikacija/nastavnik/rad/[id]` korišten je izmišljeni rad iz paketa 
 | Svijetli okvir i tamni list | [1440](design/teacher-studio/light1440.png) | [400](design/teacher-studio/light400.png) |
 | Studio uz provjereni tekst | [1440](design/teacher-studio/studio1440.png) | [400](design/teacher-studio/studio400.png) |
 
-U prikazu s podacima aplikacije ostaju stvarni datumi i verzije, nazivi dostupnih alata i metapodaci koje poslužitelj vraća za svaki komentar. Oznaka na kartici uključuje ili isključuje otvoreni komentar iz lokalnog plana. Prikaz studenta samo skriva nastavničke ploče. Zamjena uloga dostupna je na oglednom radu. Usporedba i reprodukcija stvarnih predaja vode na dosadašnje zaslone.
+U prikazu s podacima aplikacije ostaju stvarni datumi i verzije, nazivi dostupnih alata i metapodaci koje poslužitelj vraća za svaki komentar. Oznaka na kartici uključuje ili isključuje otvoreni komentar iz lokalnog plana. Prikaz studenta samo skriva nastavničke ploče. Zamjena uloga dostupna je na oglednom radu. Puna usporedba i reprodukcija stvarnih predaja dostupne su i na dosadašnjim zaslonima.
 
 ## Provjera funkcija
 
 - [Studijski testovi](../packages/app/e2e/teacher-studio.spec.ts) prate svih 60 brojeva do 49 prikaza, obranu s dokazom i suprotnim stavom u drugoj kartici, učitani PDF i odvojenost nacrta od ogledne predaje.
-- [Testovi pregleda](../packages/app/e2e/teacher-work.spec.ts) pokrivaju prijelaz u Studio s ovlašteno pročitanim tekstom, povratak na alate aplikacije, fokus tipkovnice i očuvanje neposlanog komentara.
-- U lokalnim provjerama ZIP-a prošlo je 12 skupina. Dvije prilagodbe odnosile su se na odabir polja početnog odlomka i čitanje izvora zvučnog elementa u testnom DOM-u. Odvojeno su u Chromiumu provjereni učitavanje zvuka, spremanje i povratak na označeno mjesto druge stranice PDF-a, preslagivanje te vraćanje sadržaja nacrta.
+- [Testovi pregleda](../packages/app/e2e/teacher-work.spec.ts) pokrivaju prijelaz u Studio s ovlašteno pročitanim tekstom, povratak na alate aplikacije, fokus tipkovnice i očuvanje neposlanog komentara. U lokalnoj provjeri s PostgreSQL-om i dva testna računa nastavnik je spremio skicu komentara za cijeli rad, ponovno je otvorio i poslao. Iz komentara je pripremio plan s rokom i zasebno potvrdio zahtjev za doradu. Student je primio obavijest i predao V2. Nastavnik je u istoj kartici otvorio V1 i usporedio je s V2.
+- U lokalnim provjerama ZIP-a prošlo je 12 skupina. U lokalnom testnom okruženju prilagođeni su putanje do primjera i ikona, podaci o domaćinu i adresi stranice, odabir polja početnog odlomka te čitanje izvora zvučnog elementa. Odvojeno su u Chromiumu provjereni učitavanje zvuka, spremanje i povratak na označeno mjesto druge stranice PDF-a, preslagivanje te vraćanje sadržaja nacrta.
 - [Razgovor na otvorenom radu](../packages/app/e2e/teacher-student-sync.spec.ts) provjerava komentar uz odlomak i odgovor u dva odvojena preglednička konteksta s testnim odgovorima ustanove. Odvojeno je isti slijed provjeren na lokalnom poslužitelju s PostgreSQL-om 17, simulatorom AAI i dva izmišljena računa. Student je primio obavijest, odgovor stigao nastavniku, a druga izmjena teksta pojavila se bez ponovnog učitavanja. Nakon ponovnog otvaranja rada vraćen je i nastavnikov privatni pojam iz Studija.
 - **Povrat cijelog rada** otvara redovitu ponovnu predaju s izjavom, pregledom i potvrdom. **Odgovor na pojedinačni zahtjev za doradu** ostaje odvojen postupak. Novi tekst nakon povratka zamjenjuje posljednju provjerenu predaju tek kad ga uređivač objavi.
 - Ove provjere ne potvrđuju da se svih 60 radnji može razmijeniti između stvarnih korisnika. Ocjenjivanje, obrana i vršnjački pregled iz ogledne radionice ne objavljuju automatski podatke drugoj osobi.

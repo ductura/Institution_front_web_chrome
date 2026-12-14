@@ -97,7 +97,7 @@ function method(c){
     `<aside class="d-card d-stack">${mini('Prije rezultata')}<h2>Što metoda može pokazati?</h2>
       ${c.teacher?`${opt('level','Tvoja procjena',{'':'Odaberi procjenu',...methodOptions},'')}
       ${area('review','Obrazloženje','','Odgovara li postupak na pitanje? Što ostaje izvan njegova dosega?')}
-      ${note('Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
+      ${note(c.privateReview?'Ova procjena ostaje privatna uz snimku rada.':'Nakon potvrde procjena je vidljiva studentu i ostaje uz ovu snimku.')}
       ${action('method-save','Potvrdi i otkrij rezultate','Eye','primary')}`:`${note('Provjeri jesu li odlomci ispravno odabrani. Mentor prvo procjenjuje pristup, a zatim čita rezultate.') }${switchRole(c)}`}</aside>`;
   return `<div class="d-stack">${title}<div class="d-split">${left}${right}</div>
     ${m.past.length?`<details class="d-card"><summary>Prethodne procjene · ${m.past.length}</summary>${m.past.map((x,i)=>`<div class="mn-item"><h3>Krug ${i+1}</h3>${methodDone(x)}${x.after?txt(x.after):''}</div>`).join('')}</details>`:''}</div>`;

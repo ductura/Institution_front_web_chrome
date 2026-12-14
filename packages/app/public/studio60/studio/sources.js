@@ -34,7 +34,20 @@
     return ctx.data.srcPdf;
   };
   const docs = ctx => [...(ctx.demo?[DEMODOC]:[]),...sourceData(ctx).files];
-  const getDoc = (ctx,id) => docs(ctx).find(f=>f.id===id);
+  const getDoc = (ctx,id) => ctx.ui.srcPdf?.original || docs(ctx).find(f=>f.id===id);
+  // Only the standalone mentor example has a local attachment shelf. Imported
+  // copies, student drafts and the sandbox for signed-in work stay in memory.
+  const example = ctx => ctx.demo && ctx.host==='mentor' && !ctx.imported && !window.D30.host?.nativeTools;
+  function openOriginal(ctx,u){
+    if(!example(ctx))return;
+    const target=new URLSearchParams(location.hash.slice(1));
+    const version=target.get('edition'),id=target.get('source');
+    if(!/^V[1-3]$/.test(version)||!id)return;
+    const doc=window.D30.memory('m.v'+version.slice(1)).srcPdf?.files.find(f=>f.id===id&&!f.temporary);
+    if(!doc)return;
+    chooseMark(u,null);
+    u.original=doc;u.file=id;u.page=bound(Number.parseInt(target.get('page'),10)||1,1,doc.pages);
+  }
   const chooseMark = (u,m) => {
     Object.assign(u,{mark:m?.id || '',file:m?.file || u.file,page:m?.page || 1,rect:m?.rect?.slice()||null,block:m?.block || u.block,quote:m?.quote||'',quoteAt:m?.quoteAt,source:m?.source||'',drawing:false});
   };
@@ -55,6 +68,7 @@
       chooseMark(u,mark);
       if(!mark && ctx.quote && block?.text.includes(ctx.quote))u.quote=ctx.quote;
       if(ctx.args?.source && u.file!==DEMO)u.source=ctx.args.source;
+      if(!u.initialized)openOriginal(ctx,u);
       u.initialized=true;
     }
     u.lastArg=arg;u.anchor=ctx.anchor;
@@ -62,7 +76,25 @@
     return u;
   }
 
-  // Keep the PDF bytes in this review frame only. Neither storage nor a remote PDF URL is needed.
+  const sampleDatabase='ductura.studio60.mentor.sample';
+  function sampleFile(id,mode,file){
+    return new Promise((resolve,reject)=>{
+      const request=indexedDB.open(sampleDatabase,1);
+      request.onupgradeneeded=()=>request.result.createObjectStore('documents');
+      request.onerror=()=>reject(request.error);
+      request.onsuccess=()=>{
+        const db=request.result;
+        try{
+          const tx=db.transaction('documents',mode==='read'?'readonly':'readwrite');
+          const files=tx.objectStore('documents');
+          const op=mode==='read'?files.get(id):mode==='write'?files.put(file,id):files.delete(id);
+          tx.oncomplete=()=>resolve(op.result);
+          tx.onabort=()=>reject(tx.error);
+        }catch(error){reject(error)}
+        finally{db.close()}
+      };
+    });
+  }
   const tempFiles = new Map();
   async function openPDF(file){
     const [lib,worker]=await Promise.all([import('../pdf.mjs'),import('../pdf.worker.mjs')]);
@@ -89,12 +121,20 @@
       if(!alive())return;
       const id='pdf-'+ctx.uid();
       const f={id,name:file.name.replace(/\.pdf$/i,''),pages:pdf.pages,temporary:true};
-      tempFiles.set(id,file);
+      if(example(ctx)){
+        try{await sampleFile(id,'write',file);delete f.temporary}
+        catch{ /* Storage unavailable. The open tab can still display the PDF. */ }
+      }
+      if(!alive()){
+        if(!f.temporary)await sampleFile(id,'remove');
+        return;
+      }
+      if(f.temporary)tempFiles.set(id,file);
       sourceData(ctx).files.push(f);
       const u=ctx.ui.srcPdf;
       chooseMark(u,null);
       u.file=id;u.removing=false;
-      ctx.refresh('PDF je dostupan do zatvaranja stranice.');
+      ctx.refresh(f.temporary?'PDF je dostupan do zatvaranja stranice.':'PDF je spremljen u ovom pregledniku.');
     }catch(error){
       if(alive()){
         ctx.toast(error.name==='PasswordException'?'Zaštićeni PDF otvori bez lozinke pa pokušaj ponovno.':'PDF nije moguće otvoriti. Odaberi drugu datoteku.');
@@ -115,25 +155,32 @@
     const links=sourceData(ctx).marks;
     const flag=block && u.quote && !block.text.includes(u.quote);
     const uploader='<label class="src-upload">'+icon('FileUp',16)+'<span>Dodaj PDF</span><input id="src-upload" type="file" accept=".pdf,application/pdf" aria-label="Dodaj PDF s uređaja"></label>';
-    const pageLink=sample?local('ogledni-prilog.pdf')+'#page='+u.page:'';
+    const pageLink=sample?local('ogledni-prilog.pdf')+'#page='+u.page:
+      example(ctx)&&file&&!file.temporary&&!u.original?'?studio=pdf#'+new URLSearchParams({edition:ctx.version,source:file.id,page:u.page}):'';
     const paper=sample?'<img class="src-sheet" draggable="false" alt="'+(u.page===1?'Ogledni uzorak uključuje 120 studenata u dobi od 18 do 25 godina.':'Od 60 sudionika u svakoj skupini, 38 odnosno 24 navode aktivnost izvan mreže.')+'" src="'+h(local('ogledni-'+u.page+'.webp'))+'">':'<canvas class="src-sheet" role="img" aria-label="Stranica '+u.page+' učitanog PDF-a"></canvas>';
-    return `<div class="src-wrap src-evidence">
-      <section class="d-card d-stack src-reader">
-        <div class="src-filebar">${files.length?select('src-file','Izvorni dokument',asOptions(files.map(f=>[f.id,f.name])),u.file):'<strong>Dokument s uređaja</strong>'}${uploader}</div>
-        ${file?`<div class="src-pagebar">
-          <div class="src-controls">
+    const pages=file?`<div class="src-controls">
             ${navig('src-prev','ChevronLeft','Prethodna stranica',u.page<=1?' disabled':'')}
             <input id="src-page" type="number" aria-label="Broj stranice" min="1" max="${file.pages}" value="${u.page}">
             <span>od ${file.pages}</span>
             ${navig('src-next','ChevronRight','Sljedeća stranica',u.page>=file.pages?' disabled':'')}
-          </div>
+          </div>`:'';
+    if(u.original)return `<section class="src-wrap d-card d-stack">
+      <h2>${h(file.name)}</h2>
+      <div class="src-pagebar">${pages}${button('src-original','Preuzmi izvornik','Download','soft')}</div>
+      <div class="src-pdfstage"><div class="src-page" hidden>${paper}</div>
+      <p class="src-progress d-note" aria-live="polite">Otvaram stranicu…</p></div></section>`;
+    return `<div class="src-wrap src-evidence">
+      <section class="d-card d-stack src-reader">
+        <div class="src-filebar">${files.length?select('src-file','Izvorni dokument',asOptions(files.map(f=>[f.id,f.name])),u.file):'<strong>Dokument s uređaja</strong>'}${uploader}</div>
+        ${file?`<div class="src-pagebar">
+          ${pages}
           <div class="src-controls">
             ${button('src-draw',u.drawing?'Odustani':'Označi','Highlighter',u.drawing?'primary':'soft','aria-pressed="'+!!u.drawing+'"')}
-            ${sample?`<a class="src-original" href="${h(pageLink)}" target="_blank" rel="noopener" title="Otvori izvornik" aria-label="Otvori izvornik">${icon('ExternalLink',17)}</a>`:navig('src-original','Download','Preuzmi izvornik')}
+            ${pageLink?`<a class="src-original" href="${h(pageLink)}" target="_blank" rel="noopener" title="Otvori izvornik" aria-label="Otvori izvornik">${icon('ExternalLink',17)}</a>`:navig('src-original','Download','Preuzmi izvornik')}
             ${sample?'':navig('src-confirm','Trash2','Ukloni lokalni PDF')}
           </div>
         </div>
-        ${u.removing?`<div class="d-stack"><span>Ukloniti ovaj PDF i sve poveznice na njega iz Studija?</span><div class="d-row">${button('src-remove','Ukloni PDF','Trash2','danger')}${button('src-cancel','Odustani','','soft')}</div></div>`:''}
+        ${u.removing?`<div class="d-stack"><span>Ukloniti ovaj PDF i sve poveznice na njega iz ${example(ctx)?'prototipa':'Studija'}?</span><div class="d-row">${button('src-remove','Ukloni PDF','Trash2','danger')}${button('src-cancel','Odustani','','soft')}</div></div>`:''}
         <div class="src-pdfstage">
           <div class="src-page ${u.drawing?'src-drawing':''}" ${sample?'':'hidden'}>
             ${paper}<div class="src-highlight" aria-hidden="true" ${u.rect?'style="'+rectangleStyle(u.rect)+'"':'hidden'}></div>
@@ -185,7 +232,7 @@
     u.drawing=false;
     ctx.refresh();
   }
-  function pdfAction(ctx,cmd,el){
+  async function pdfAction(ctx,cmd,el){
     const u=ctx.ui.srcPdf, data=sourceData(ctx);
     const b=paragraphs(ctx).find(v=>v.id===u.block);
     switch(cmd){
@@ -205,19 +252,24 @@
         return;
       }
       case 'src-original':{
-        const file=tempFiles.get(u.file);
+        const file=tempFiles.get(u.file)||(example(ctx)&&await sampleFile(u.file,'read').catch(()=>null));
         if(!file)return ctx.toast('Ponovno odaberi PDF s uređaja.');
         return D30.download(file,file.name);
       }
       case 'src-confirm':u.removing=true;break;
       case 'src-cancel':u.removing=false;break;
       case 'src-remove':{
-        if(u.file===DEMO || !u.removing)return;
-        tempFiles.delete(u.file);
-        data.files=data.files.filter(f=>f.id!==u.file);
-        data.marks=data.marks.filter(m=>m.file!==u.file);
-        u.removing=false;chooseMark(u,data.marks[0]);
-        return ctx.refresh('PDF je uklonjen iz Studija.');
+        const id=u.file;
+        if(id===DEMO || !u.removing)return;
+        if(example(ctx)&&!getDoc(ctx,id)?.temporary){
+          try{await sampleFile(id,'remove')}
+          catch{return ctx.toast('PDF nije uklonjen. Pokušaj ponovno.')}
+        }
+        tempFiles.delete(id);
+        data.files=data.files.filter(f=>f.id!==id);
+        data.marks=data.marks.filter(m=>m.file!==id);
+        if(u.file===id){u.removing=false;chooseMark(u,data.marks[0]);}
+        return ctx.refresh(example(ctx)?'PDF je uklonjen iz prototipa.':'PDF je uklonjen iz Studija.');
       }
       case 'src-selection':
         if(!u.selection || !b?.text.includes(u.selection))return ctx.toast('Označi dio odlomka.');
@@ -259,7 +311,13 @@
     on(ctx,'src-ref',id=>{u.source=id;});
     on(ctx,'src-page',page=>gotoPage(ctx,page));
     q(ctx,'#src-page')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
-    q(ctx,'#src-upload')?.addEventListener('change',e=>addFile(ctx,e.target.files[0],()=>alive));
+    const upload=q(ctx,'#src-upload');
+    if(upload&&example(ctx)){
+      const notice='Odaberi samo ogledni PDF bez osobnih podataka. Datoteka će ostati u ovom pregledniku dok je ne ukloniš.';
+      upload.title=notice;upload.setAttribute('aria-description',notice);
+      upload.addEventListener('click',()=>ctx.toast(notice));
+    }
+    upload?.addEventListener('change',e=>addFile(ctx,e.target.files[0],()=>alive));
     const excerpt=q(ctx,'.src-excerpt'), use=q(ctx,'[data-do="src-selection"]');
     function captureSelection(){
       const s=window.getSelection();
@@ -271,7 +329,7 @@
     }
     document.addEventListener('selectionchange',captureSelection);
     const page=q(ctx,'.src-page'), mark=q(ctx,'.src-highlight');
-    if(page){
+    if(page&&!u.original){
       let start=null;
       function point(e){
         const r=page.getBoundingClientRect();
@@ -300,7 +358,7 @@
       const progress=q(ctx,'.src-progress');
       (async()=>{
         try{
-          const source=tempFiles.get(file.id);
+          const source=tempFiles.get(file.id)||(example(ctx)&&!file.temporary&&await sampleFile(file.id,'read'));
           if(!alive)return;
           if(!source){progress.textContent='Lokalni PDF nije dostupan u ovom pregledniku. Dodaj datoteku s uređaja.';return;}
           pdf=await openPDF(source);

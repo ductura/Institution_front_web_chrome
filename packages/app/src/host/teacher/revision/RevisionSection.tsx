@@ -37,7 +37,8 @@ type Read = { kind: "loading" } | { kind: "unavailable" } | {
  * mandatory deadline and the doradaBanner with its four states. Success toasts appear only after the server
  * confirmed (B-6); a failure stays as an inline `role="alert"`.
  */
-export type RevisionSlots = { action: ReactNode; banner: ReactNode; dialog: ReactNode };
+export type RevisionDraft = { instruction: string; due: string };
+export type RevisionSlots = { prepare?: (draft: RevisionDraft) => void; action: ReactNode; banner: ReactNode; dialog: ReactNode };
 
 export default function RevisionSection({ documentId, current, port = revisionPort, bank, compareHref, onChanged, liveFacts, children }: {
   documentId: string; current: () => boolean; port?: RevisionPort;
@@ -54,7 +55,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
 }) {
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<RevisionDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<ActionOutcome, "ok"> | null>(null);
   // "Povuci zahtjev" asks first: a withdrawn request is final (#594 review, point 4).
@@ -79,7 +80,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
         if (result.kind !== "ok") {
           setRead((prior) => prior.kind === "ready" && result.kind === "unavailable"
             ? { ...prior, stale: true } : { kind: "unavailable" });
-          if (result.kind !== "unavailable") { setOpen(false); setConfirming(false); }
+          if (result.kind !== "unavailable") { setDraft(null); setConfirming(false); }
           return;
         }
         // The server increments rowSeq on each transition. Refresh the frame only after a remote change.
@@ -158,22 +159,24 @@ export default function RevisionSection({ documentId, current, port = revisionPo
     </Dialog>
   ) : null;
   return <>{children({
-    action: submitted ? <Button onClick={() => setOpen(true)}>{t.ask}</Button> : null,
+    prepare: submitted && !read.stale && !draft && !busy ? setDraft : undefined,
+    action: submitted ? <Button onClick={() => setDraft({ instruction: "", due: "" })}>{t.ask}</Button> : null,
     banner: banners,
     dialog: <>
-      {open && <AskDialog current={current} documentId={documentId} port={port} bank={bank} onClose={() => setOpen(false)}
-        onSent={() => { setOpen(false); toasts.show(t.sent); changed(); }} />}
+      {draft && <AskDialog draft={draft} current={current} documentId={documentId} port={port} bank={bank} onClose={() => setDraft(null)}
+        onSent={() => { setDraft(null); toasts.show(t.sent); changed(); }} />}
       {withdrawDialog}
     </>,
   })}</>;
 }
 
-function AskDialog({ current, documentId, port, bank, onClose, onSent }: {
+function AskDialog({ draft, current, documentId, port, bank, onClose, onSent }: {
+  draft: RevisionDraft;
   current: () => boolean;
   documentId: string; port: RevisionPort; bank?: CommentBankPort; onClose: () => void; onSent: () => void;
 }) {
-  const [instruction, setInstruction] = useState("");
-  const [due, setDue] = useState("");
+  const [instruction, setInstruction] = useState(draft.instruction);
+  const [due, setDue] = useState(draft.due);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FormError | Exclude<ActionOutcome, "ok"> | "sendUnavailable" | null>(null);
   const today = todayZagreb();

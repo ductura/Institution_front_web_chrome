@@ -209,6 +209,7 @@ function context(){
  const data=dataFor(k);data.events??=[];
  const canWrite=()=>!!model.canEdit&&!model.imported;
  const actions={record:(title,detail,block)=>noteDecision(data,model.teacher,title,detail,block),events:data.events,openPair,
+ privateReview:inReview(), comment:inReview()&&!p?D30.host.comment:null,
  applyDraft:(...params)=>canWrite()&&D30.host.applyDraft(...params),
  insertAfter:(...params)=>canWrite()&&D30.host.insertAfter(...params),park:(...params)=>canWrite()&&D30.host.park(...params)};
 

@@ -247,13 +247,13 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
     <MobileReview>
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         placed={placed} selection={draft}
-        onStudioComment={(id, quote, body) => {
+        onStudioComment={(id, quote, body, startHint) => {
           if (stopped || !current() || !view.document || comments.outcome?.kind !== "ok") return false;
           // Recheck the passage against the verified work. Never retarget an open draft
           // or attach a comment to a similar passage elsewhere in the paragraph.
           const block = textBlocksOfDocument(view.document)?.find((item) => item.id === id);
           if (!block) return false;
-          const start = draft?.startHint ?? (block.text.length - block.text.trimStart().length);
+          const start = startHint ?? draft?.startHint ?? (block.text.length - block.text.trimStart().length);
           const anchor = anchorForSelection(view.document, id, start, start + quote.length);
           if (!anchor || anchor.quote !== quote || placeAnchor(view.document, anchor)?.start !== start) return false;
           if (draft) return draft.nodeId === id && draft.quote === quote &&

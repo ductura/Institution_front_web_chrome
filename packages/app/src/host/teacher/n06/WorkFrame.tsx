@@ -141,7 +141,7 @@ export default function WorkFrame({ documentId, current = ALWAYS, liveSubmitted 
           </WorkPage>
         );
         return <>
-          <StudioFrame documentId={documentId} {...slots} facts={facts} context={context} outline={outline} summary={summary}
+          <StudioFrame documentId={documentId} prepareRevision={rev.prepare} {...slots} facts={facts} context={context} outline={outline} summary={summary}
             workHref={appHref(base, workPath)} backHref={backHref} details={details} banners={banners}
             aside={<div className={styles.aside}>{aside}</div>} below={below}
             status={<StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />}

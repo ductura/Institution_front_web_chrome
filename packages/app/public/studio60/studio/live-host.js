@@ -30,9 +30,17 @@
     label.textContent = labels[saved] || labels.offline;
     document.querySelector('[data-sys=retry]').hidden = saved !== 'retry';
   }
-  function comment(id, body = '') {
+  function comment(id, body = '', span) {
     const block = model.blocks.find(b => b.id === id);
-    if (!block) return;
+    if (!block) return D30.toast('Odlomak više nije dostupan.');
+    if (body.length > 2000) return D30.toast('Za komentar skrati tekst na 2000 znakova.');
+    if (span) {
+      const selected = block.text.slice(span.from, span.to);
+      const quote = selected.trim();
+      if (!quote || [...quote].length > 500) return D30.toast('Označi do 500 znakova teksta.');
+      const start = span.from + selected.length - selected.trimStart().length;
+      return post('studio-comment', { id: targets.get(id), quote, body, start });
+    }
     const quote = (anchor.id === id && anchor.quote) || [...block.text.trimStart()].slice(0,100).join('').trimEnd();
     post('studio-comment', { id: targets.get(id), quote, body });
   }
@@ -99,7 +107,8 @@
     scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
     teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
     jump: block => jump(block.id), goToWord: jump,
-    nativeTools: () => exit('studio-tools'), example: () => exit('studio-example'),
+    focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
+    nativeTools: () => exit('studio-tools'), example: () => post('studio-example'),
     toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
   });
 
@@ -116,6 +125,8 @@
   channel.port1.onmessage = event => {
     const input = event.data;
     if (input?.type === 'studio-status') { saved = input.status; status(); return; }
+    if (input?.type === 'studio-resume') { document.querySelector('[data-sys=example]')?.focus(); return; }
+    if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
       visible = false;
