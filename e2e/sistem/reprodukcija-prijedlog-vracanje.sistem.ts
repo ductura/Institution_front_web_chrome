@@ -220,7 +220,9 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
         if (await disclosure.getAttribute('open') === null) await disclosure.locator(':scope > summary').click();
       }
       const restore = student.getByRole('region', { name: 'Vrati raniju verziju', exact: true });
-      await restore.getByLabel('Verzija koju vraćate', { exact: true }).selectOption(String(original.revision));
+      const versions = restore.getByRole('combobox', { name: 'Verzija koju vraćate', exact: true });
+      await expect(versions).toBeVisible();
+      await versions.selectOption(String(original.revision), { timeout: 15_000 });
       await restore.getByRole('button', { name: 'Vrati ovu verziju', exact: true }).click();
       const confirmation = restore.getByRole('alertdialog', { name: 'Vratiti ovu verziju?', exact: true });
       await expect(confirmation).toBeVisible();
