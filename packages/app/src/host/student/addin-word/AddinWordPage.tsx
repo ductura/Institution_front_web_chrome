@@ -82,10 +82,10 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, assignmentId]);
 
-  // An outstanding read can outlive the pairing window. Bound the empty
-  // loading screen without queuing more requests behind a stalled one.
+  // Bound stalled reads both during loading and after pairing. A pending
+  // code has its own expiry timer, after which this limit also applies.
   useEffect(() => {
-    if (!stagingHost() || view !== null || shown !== null || finalDue || document.hidden) return;
+    if (!stagingHost() || shown !== null || finalDue || currentRead.current === "idle") return;
     const reading = generation.current;
     const timer = window.setTimeout(() => {
       if (reading !== generation.current || currentRead.current === "idle") return;

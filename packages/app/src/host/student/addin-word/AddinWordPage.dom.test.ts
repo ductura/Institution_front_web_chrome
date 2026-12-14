@@ -311,6 +311,27 @@ describe("Poveži dokument iz Worda", () => {
       expect(code()).toBeNull();
     });
 
+    it("recovers a stalled background refresh after pairing without stacking more reads", async () => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      expect(stateText()).toContain("programa Word");
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      await advance(PAIRED_WATCH_MS);
+      const count = calls.length;
+      await advance(30_000);
+      expect(host.textContent).toContain(t.unavailable);
+      await advance(60_000);
+      expect(calls).toHaveLength(count);
+      update(PAIRED);
+      await click(t.retry);
+      await act(async () => { finish(ok(EMPTY)); });
+      expect(stateText()).toContain("programa Word");
+      await advance(PAIRED_WATCH_MS);
+      expect(calls).toHaveLength(count + 2);
+    });
+
     it("retires the code at expiry even if the last read still reports pending", async () => {
       const { calls } = await issue();
       await advance(Date.parse(PENDING.codeExpiresAt) - Date.now());
