@@ -23,6 +23,7 @@ import { createBrowserReplayStepsV1, createBrowserReplayStepsV3, createBrowserRe
 import { buildRecordV4, splitAtV4, typeAtV4, V4_START_JCS, v4Start } from "./replay-record/replay-record-v4.fixture";
 import { buildReplayTimeline } from "./replay-record/replay-timeline";
 import { REVISION_ZERO_JCS, REVISION_ZERO_NODE_ID } from "@/domain/document/revision-zero";
+import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 
 import {
   fetchReplayRecord,
@@ -77,6 +78,64 @@ function scripted(replies: Reply[]) {
 }
 const ok = (body: unknown): Reply => ({ status: 200, body });
 const changed: Reply = { status: 409, body: { error: "record_changed" } };
+
+describe("optional replay events from the current server", () => {
+  const noEvents = { restores: {}, suggestions: {} };
+
+  it.each([{}, { restores: {} }, { suggestions: {} }, noEvents])(
+    "reads ordinary histories with absent or empty event maps: %j", async (fields) => {
+      const { fetcher } = scripted([
+        ok({ ...pageOf(one, 0, 2), ...fields }),
+        ok({ ...pageOf(one, 2, 2), ...fields }),
+      ]);
+      const loaded = await loadReplay(DOC, () => true, fetcher);
+      if (loaded.kind !== "ok") throw new Error(loaded.kind);
+      expect(loaded.player.total).toBe(3);
+      expect(loaded.player.documentAt(3)).toStrictEqual(one.ends[2].toJSON());
+    },
+  );
+
+  it.each(["first-page", "empty-record"])("reads the server's canonical %s vector with empty event maps", async (name) => {
+    const vector = vectors.find((item) => item.route === "evidence.replay.post" && item.name === name)!;
+    const body = vector.response.body;
+    expect(body).toMatchObject(noEvents);
+    expect(parseReplayPage(body, 0, null)).not.toBeNull();
+    expect((await fetchReplayRecord(DOC, () => true, scripted([ok(body)]).fetcher)).kind).toBe("ok");
+  });
+
+  // The player has no restore/suggestion events yet. A nonempty map must not be discarded and
+  // replayed as ordinary input, even when the server's event itself is well formed.
+  const unsupported = [
+    { restores: { [one.hashes[2]]: { kind: "restore", revision: 3, restoredFromRevision: 1 } }, suggestions: {} },
+    { restores: {}, suggestions: { [one.hashes[2]]: {
+      kind: "accepted_suggestion", suggestionId: "00000000-0000-4000-8000-000000000001", authorRole: "teacher",
+      anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "tekst", prefix: "", suffix: "", startHint: 0, endHint: 5 },
+      beforeRevision: 1,
+    } } },
+  ];
+  it.each(unsupported)("refuses unsupported events without showing part of a history: %j", async (fields) => {
+    const later = { ...pageOf(one, 2, 2), ...fields };
+    expect(parseReplayPage(later, 2, one.head as EvidenceChainHeadV2)).toMatchObject(fields);
+    const { fetcher } = scripted([ok({ ...pageOf(one, 0, 2), ...noEvents }), ok(later)]);
+    expect(await loadReplay(DOC, () => true, fetcher)).toEqual({ kind: "unavailable" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([null, [], [1], false, 1, "", { unknown: true }])("rejects malformed or nonempty maps: %j", (map) => {
+    for (const key of ["restores", "suggestions"]) {
+      expect(parseReplayPage({ ...pageOf(one, 0, 2), ...noEvents, [key]: map }, 0, null)).toBeNull();
+    }
+  });
+
+  it("keeps integrity checks when the documented maps are empty", async () => {
+    const tampered = { ...pageOf(one, 0, 3), ...noEvents,
+      segments: [one.segments[0], one.segments[1].replace("\"Y\"", "\"W\""), one.segments[2]] };
+    expect(await loadReplay(DOC, () => true, scripted([ok(tampered)]).fetcher)).toEqual({ kind: "unavailable" });
+    expect(parseReplayPage({ ...pageOf(one, 0, 2), ...noEvents, unexpected: {} }, 0, null)).toBeNull();
+    const wrongHead = scripted([ok({ ...pageOf(one, 0, 2), ...noEvents }), ok({ ...pageOf(other, 2, 2), ...noEvents })]);
+    expect(await loadReplay(DOC, () => true, wrongHead.fetcher)).toEqual({ kind: "unavailable" });
+  });
+});
 
 describe("parseReplayPage (DAN-537)", () => {
   const first = pageOf(one, 0, 2);
@@ -145,6 +204,18 @@ describe("new server replay annotations", () => {
       { suggestions: { [one.hashes[1]]: { ...suggestion, authorRole: "student" } } },
       { suggestions: { [one.hashes[1]]: { ...suggestion, anchor: { ...suggestion.anchor, extra: true } } } },
     ]) expect(parseReplayPage({ ...page, ...fields }, 0, null)).toBeNull();
+  });
+  it("preserves marks across pages and rejects a mark supplied on another segment's page", async () => {
+    const first = { ...pageOf(one, 0, 2), restores: { [one.hashes[0]]: restore } };
+    const later = { ...pageOf(one, 2, 2), suggestions: { [one.hashes[2]]: suggestion } };
+    const read = await fetchReplayRecord(DOC, () => true, scripted([ok(first), ok(later)]).fetcher);
+    expect(read).toMatchObject({ kind: "ok", record: {
+      restores: first.restores, suggestions: later.suggestions, segments: one.segments,
+    } });
+
+    const misplaced = { ...later, suggestions: { [one.hashes[0]]: suggestion } };
+    expect(await fetchReplayRecord(DOC, () => true, scripted([ok(first), ok(misplaced)]).fetcher))
+      .toEqual({ kind: "unavailable" });
   });
 });
 

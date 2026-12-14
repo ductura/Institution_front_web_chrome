@@ -351,6 +351,11 @@ export async function loadReplay(
 ): Promise<ReplayOutcome> {
   const read = await fetchReplayRecord(documentId, current, fetcher);
   if (read.kind !== "ok") return read;
+  // The reader preserves these annotations, but the timeline and views do not represent them yet.
+  // Do not show their changes as ordinary input until the player supports their meaning.
+  if (Object.keys(read.record.restores ?? {}).length > 0 || Object.keys(read.record.suggestions ?? {}).length > 0) {
+    return { kind: "unavailable" };
+  }
   const steps = replayStepsFor(read.record);
   if (steps === null) return { kind: "unavailable" };
   const player = await buildReplayPlayer(read.record, steps);

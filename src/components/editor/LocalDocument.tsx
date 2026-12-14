@@ -679,7 +679,9 @@ export function LocalDocumentProvider({
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
       // old saver reports then must not come back as the next lock's notice.
       const unsubscribe = saver.subscribe((next) => {
-        if (disposed) return;
+        // load() publishes its final snapshot below together with the document.
+        // Avoid a second render for intermediate notifications before it is attached.
+        if (disposed || saverRef.current !== saver) return;
         // A command must retire the previous receipt as soon as its change appears.
         // Ordinary typing already runs in deferredEmit's transition. Background
         // notifications can still yield to input (20 ms per letter).

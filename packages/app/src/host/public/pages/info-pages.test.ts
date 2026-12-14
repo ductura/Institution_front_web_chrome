@@ -79,7 +79,8 @@ describe("public information pages (D-318, DAN-1574)", () => {
     const out = html(downloadsPage);
     expect(out).toContain('<div id="windows"');
     expect(out).toContain('<div id="macos"');
-    expect(out).toContain('href="/ulaz"');
+    expect(out).toContain('href="/aplikacija/prijava" target="_top"');
+    expect(out).not.toContain('href="/ulaz"');
   });
 
   it("invents no address, date or version, and shows no note about what is still waiting", () => {
