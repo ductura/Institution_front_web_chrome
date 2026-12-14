@@ -3,12 +3,12 @@
 (() => {
   'use strict';
   if (window.parent === window.self) return;
-  const origin = new URL(document.baseURI).origin;
+  const { origin, searchParams } = new URL(document.baseURI);
   if (origin === 'null') return;
 
   // The rehearsal is a fresh, opaque iframe. It never opens the review
   // channel, receives private notes or installs server callbacks.
-  if (new URL(location.href).searchParams.has('rehearsal')) {
+  if (searchParams.has('rehearsal')) {
     const copy = new MessageChannel();
     const port = copy.port1;
     port.onmessage = ({ data: { work, anchor, tool, theme, paper } }) => {
