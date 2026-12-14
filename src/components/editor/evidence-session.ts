@@ -384,8 +384,10 @@ export class EvidenceSession {
     });
     const unOffline = this.deps.network.onOffline?.(() => this.leftOffline()) ?? (() => {});
     this.unlisten = () => { unOnline(); unOffline(); };
-    // A reconnect during the initial journal read preceded the listener.
-    if (startedOffline && opened.status === "unavailable") this.retryOpen();
+    // A complete outage and reconnect can both precede the listener even
+    // when load started online. Give a restored queue one catch-up attempt.
+    // retryOpen checks current connectivity and never polls on failure.
+    if (opened.status === "unavailable" && (startedOffline || this.owed > 0)) this.retryOpen();
     this.emit();
     this.kick();
     return { kind: "ready", document: document.doc };
