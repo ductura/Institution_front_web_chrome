@@ -1,0 +1,12 @@
+.feedback {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  padding: 14px clamp(12px, 3vw, 22px);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.heading time { font-size: .875rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.feedback p { margin: 10px 0 0; font: 400 1.0625rem/1.6 var(--ff-reading, Georgia, serif); white-space: pre-wrap; }
+.feedback a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; text-underline-offset: .2em; }

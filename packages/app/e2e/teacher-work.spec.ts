@@ -623,6 +623,14 @@ test("version picker reads an earlier submission and compares it without changin
   await expect(dialog.getByLabel("Novija verzija")).toHaveValue("7");
   await dialog.getByRole("button", { name: "Usporedi", exact: true }).click();
   await expect(dialog.getByRole("article")).toContainText("Noviji");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await dialog.getByRole("button", { name: "Pregledaj izmjene" }).click();
+  await expect(dialog.getByText("Ranija predaja V1")).toBeVisible();
+  await expect(dialog.getByText("Novija predaja V7")).toBeVisible();
+  await expect(dialog.getByRole("article")).not.toContainText("Gradski vrtovi");
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await dialog.getByRole("button", { name: "Prikaži cijeli rad" }).click();
+  await expect(dialog.getByRole("article")).toContainText("Gradski vrtovi");
   expect(requests).toBe(1);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
