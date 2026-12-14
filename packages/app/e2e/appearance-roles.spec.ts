@@ -44,3 +44,42 @@ for (const [path, grouping] of [
     }
   });
 }
+
+test("appearance and profile keep disabled animations after changing contrast on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await otvori(page, SCREENS.find(screen => screen.path === "/profil" && screen.role === "student")!, "puno");
+  const main = page.getByRole("main");
+  const open = main.getByRole("button", { name: "Postavke izgleda" });
+  await open.click();
+  const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
+  await panel.getByRole("combobox", { name: "Animacije" }).selectOption("off");
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await main.getByRole("button", { name: "Jači", exact: true }).click();
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-display-contrast", "more");
+  await expect(html).toHaveAttribute("data-animation", "off");
+  await expect(main.getByRole("button", { name: "Smanjeno", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.reload();
+  await expect(html).toHaveAttribute("data-animation", "off");
+  await expect(html).toHaveAttribute("data-display-contrast", "more");
+  await main.getByRole("button", { name: "Kao sustav", exact: true }).click();
+  await expect(html).toHaveAttribute("data-animation", "normal");
+});
+
+test("appearance and navigation keep the same pinned task in two tabs", async ({ page, context }) => {
+  const other = await context.newPage();
+  const screen = SCREENS.find(s => s.path === "/student/moji-zadaci")!;
+  await otvori(page, screen, "puno");
+  await otvori(other, screen, "puno");
+  const first = page.getByRole("main").getByRole("button", { name: /^Prikvači:/ }).first();
+  const label = await first.getAttribute("aria-label");
+  const pin = other.getByRole("main").getByRole("button", { name: label!, exact: true }).first();
+  await expect(pin).toBeVisible();
+  await first.click();
+  const unpin = other.getByRole("main").getByRole("button", { name: label!.replace(/^Prikvači:/, "Otkvači:"), exact: true }).first();
+  await expect(unpin).toBeVisible();
+  await unpin.click();
+  await expect(page.getByRole("main").getByRole("button", { name: label!, exact: true }).first()).toBeVisible();
+});

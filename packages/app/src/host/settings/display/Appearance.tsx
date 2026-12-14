@@ -174,7 +174,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         set((old) => ({
           ...old,
           size: display.textSize === "100" ? old.size : 1,
-          motion: display.motion === "reduce" ? "less" : old.motion === "less" ? "normal" : old.motion,
+          // Both "less" and "off" map to the profile's reduced motion.
+          // An unrelated contrast or spacing edit must preserve the stronger choice.
+          motion: display.motion === "system" ? "normal" : old.motion === "off" ? "off" : "less",
         })),
       ),
     [],
@@ -193,14 +195,24 @@ function Panel({ prefs, set, close }: { prefs: Preferences; set: (p: Preferences
     const root = document.documentElement;
     root.dataset.appearanceOpen = "true";
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog[open]")) close();
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+      // The shell also handles Escape on window. Leave its drawer open.
+      event.preventDefault();
+      close();
     };
     document.addEventListener("keydown", escape);
     panel.current?.querySelector("button")?.focus({ preventScroll: true });
     return () => {
       delete root.dataset.appearanceOpen;
       document.removeEventListener("keydown", escape);
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+      if (!(previous instanceof HTMLElement) || !previous.isConnected) return;
+      // A pointer press inside the panel closes the account menu behind it.
+      const menu = previous.closest("[inert]");
+      const target = menu
+        ? Array.from(document.querySelectorAll<HTMLButtonElement>("button[aria-controls]"))
+            .find(button => button.getAttribute("aria-controls") === menu.id)
+        : previous;
+      target?.focus({ preventScroll: true });
     };
   }, []);
   function change(patch: Partial<Preferences>) {

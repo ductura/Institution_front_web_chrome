@@ -97,7 +97,10 @@ export function SharedPlan({ documentId, role, draft, readOnly = false }: Props)
   function refresh() {
     void run(async () => {
       const result = await createApi()("work.revision-plans.get", { params, query: undefined, body: undefined });
-      if (!result.ok) { setPlans([]); return unavailable; }
+      if (!result.ok) {
+        if (result.status > 0 && result.status < 500) setPlans([]);
+        return unavailable;
+      }
       setPlans(result.body.plans);
       return "";
     }, true);
