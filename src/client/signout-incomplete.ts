@@ -1,6 +1,6 @@
 /**
  * QA-ODJAVA: a mark the sign-out fallback leaves for the public home. The fallback runs only when the browser
- * refused the redirect to the sign-in provider's logout, so the session here has ended but the provider's may
+ * refused or could not finish leaving for the sign-in provider's logout, so the session here has ended but the provider's may
  * not have. The public home reads the mark once, shows why, and removes it. Tab-scoped (sessionStorage), no
  * personal data. Without storage (no browser, or storage refused) nothing is marked and nothing is shown.
  */
