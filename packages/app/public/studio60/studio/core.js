@@ -255,7 +255,9 @@ function render(y=0,fresh=false){
    <div class="d-note">Bilješke su privatne. Slanje komentara potvrđuješ zasebno.</div>
    <div class="d-note" data-save-label></div>
    ${teacherTool(key,ctx)}
-   ${ctx.imported?'':'<button type="button" data-sys="replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija</button>'}
+   ${ctx.imported?'':key==='writing'&&ctx.blocks.length
+    ?'<button type="button" data-do="wr-replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija odlomka</button>'
+    :'<button type="button" data-sys="replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija</button>'}
    <button type="button" data-sys="comment">${icon('MessageCircle',17)} Komentar studentu</button>
    <button type="button" data-sys="example">${icon('GitCompareArrows',17)} Ogledni rad s obje uloge</button>
    <button type="button" data-sys="native">${icon('GraduationCap',17)} Alati aplikacije</button>

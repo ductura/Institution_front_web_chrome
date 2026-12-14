@@ -823,6 +823,31 @@ test("the teacher can read the original and reconnect only the matching local PD
   await expect(highlight).toBeVisible();
 });
 
+test("the teacher menu replays the focused paragraph and returns to the unsaved reminder", async ({ page }) => {
+  await fakeServer(page);
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  await studio.getByRole("searchbox").fill("49");
+  await studio.getByRole("searchbox").press("Enter");
+  const reminder = studio.locator("#wrNote");
+  await reminder.fill("Vrati se na drugi dio.");
+  const opener = studio.getByRole("button", { name: "Nastavnik", exact: true });
+  await opener.click();
+  const replayParagraph = studio.getByRole("button", { name: "Reprodukcija odlomka", exact: true });
+  await replayParagraph.click();
+  const panel = page.getByRole("region", { name: "Reprodukcija", exact: true });
+  await expect(panel.getByRole("combobox").locator("option:checked")).toContainText(text);
+  await expect(panel.getByRole("link", { name: "Reproduciraj odlomak" })).toHaveAttribute("href", /iz=studio&odlomak=.+/);
+  await expect(panel.getByRole("link", { name: "Reproduciraj cijeli rad" })).toBeVisible();
+  await panel.getByRole("button", { name: "Natrag u Studio" }).click();
+  await expect(replayParagraph).toBeFocused();
+  await replayParagraph.press("Escape");
+  await expect(opener).toBeFocused();
+  await expect(reminder).toHaveValue("Vrati se na drugi dio.");
+});
+
 test("the literature matrix imports only sources from the reviewed submission", async ({ page }) => {
   const { seen } = await fakeServer(page);
   const title = "Izmišljeni vodič kroz gradske vrtove";

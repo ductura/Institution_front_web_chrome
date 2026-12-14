@@ -30,7 +30,7 @@ Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/
 | **Plan dorade** | Poruka, uređivanje i preslagivanje uputa, rok, pregled za studenta | **Pripremi zahtjev** prenosi nacrt u postojeći obrazac za doradu. Za slanje treba potvrditi zahtjev. Plan ostaje u pregledu do izlaska ili promjene predaje. |
 | **Ctrl+K** i **Prikaz rada** | Pretraživanje uz istaknute pogotke i nazive poglavlja, odvojene boje lista i okvira, veličina teksta i čitanje | Odabir rezultata vraća se na odlomak. Postavke ne mijenjaju tekst rada. |
 | **Studio** | Povratak iz izbora oglednog rada u otvoreni alat, privatni krugovi procjene i zbirke mjerila | Osvrt, dogovor mentora, smjerovi dorade i pitanje za obranu mogu pripremiti komentar koji nastavnik pregleda i šalje pod svojim imenom. |
-| **Pisanje i fokus** | Označavanje izabrane rečenice, prethodna i sljedeća rečenica, izlaz tipkom Escape | U oglednom radu ispravljena je pogreška ZIP-a koja je nakon otvaranja fokusa bez kursora vraćala odabir na prvu rečenicu. |
+| **Pisanje i fokus** | Označavanje izabrane rečenice, prethodna i sljedeća rečenica, izlaz tipkom Escape. U izborniku **Nastavnik → Reprodukcija odlomka** možeš pogledati nastanak odabranog odlomka ili cijelog rada. Povratak čuva neposlani podsjetnik. | U oglednom radu ispravljena je pogreška ZIP-a koja je nakon otvaranja fokusa bez kursora vraćala odabir na prvu rečenicu. |
 
 ### Razlike pri radu s prijavljenim računom
 
@@ -89,7 +89,7 @@ COMPARE_SIGNED=steps VIEW_WIDTH=400 REPORT_DIR=viz-out/steps-mobile node scripts
 
 U datoteci `steps.json` svaki od 159 koraka ima broj funkcije i redni broj unutar nje. `immediate` uspoređuje neizrezane snimke nakon iscrtavanja. Ako je vidljiva privremena poruka, `status` bilježi novu usporedbu nakon što poruka sama nestane. Inače se zadržava prva usporedba. Rezultati se ne pribrajaju početnim zaslonima. Slijed zadržava posljedice ranijih radnji, uključujući odabrani odlomak, podatke i fokus.
 
-U Chromiumu na izmišljenoj predaji V3 izmjereno je 318 koraka. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
+U Chromiumu na izmišljenoj predaji V3 na reviziji `e92d1184` izmjereno je 318 koraka. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
 
 | Rezultat nakon radnje | 1440 × 900 | 400 × 900 |
 | --- | ---: | ---: |

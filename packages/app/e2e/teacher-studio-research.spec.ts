@@ -323,6 +323,31 @@ test("only the current confirmed save announces the criterion", async ({ page })
   await expect(toast).toBeVisible();
 });
 
+test("opening sentence focus keeps the shelf selection for the next tool", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  await go(36);
+  const shelf = frame.locator("#df-active");
+  await shelf.selectOption({ index: 1 });
+  const selected = await shelf.inputValue();
+  await go(49);
+  const focused = frame.locator("#wrParagraph");
+  await expect(focused).not.toHaveValue(selected);
+  await frame.locator("[data-sys=teacher]").click();
+  await frame.locator("[data-sys=comment]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-target", "2");
+  await go(60);
+  await click("add");
+  await expect(frame.locator("#wt-linked")).toHaveValue(selected);
+  await click("cancel");
+  await go(49);
+  await focused.selectOption({ index: 1 });
+  await focused.selectOption({ index: 0 });
+  const explicit = await focused.inputValue();
+  await go(60);
+  await click("add");
+  await expect(frame.locator("#wt-linked")).toHaveValue(explicit);
+});
+
 test("blind review targets its own paragraph without changing the next tool's selection", async ({ page }) => {
   const { frame, go } = await openReview(page);
   await go(14);

@@ -54,8 +54,10 @@ function writeState(c){
  if(u.index<0){
   const start=marked?c.anchor.offset+c.quote.length-c.quote.trimStart().length:saved?.id===target.id?(p.offset||0):0;
   u.index=focusIndex(rows,start);
-  if(c.privateReview&&!c.imported)c.pick(target.id);
  }
+ // An automatic reminder belongs to this view. Only an explicit paragraph
+ // change should move the selection that the next tool inherits.
+ if(c.privateReview&&!c.imported)c.selected=target.id;
  u.index=Math.min(rows.length-1,u.index);
  return {u,p,prev,target,rows}
 }
@@ -76,7 +78,6 @@ register('writing',{
      ${i>=0&&all[i+1]?`<p>${h(excerpt(all[i+1].text,120))}</p>`:''}</div>
     <div class="d-between"><div class="d-row">${button('wr-back','','ChevronLeft','soft','aria-label="Prethodna rečenica" '+(!u.index?'disabled':''))}${button('wr-forward','','ChevronRight','soft','aria-label="Sljedeća rečenica" '+(u.index===rows.length-1?'disabled':''))}</div>
     ${button('wr-focus',c.imported?'Otvori u kopiji':'Otvori u fokusu','Focus','primary')}</div>
-    ${c.privateReview&&!c.imported?button('wr-replay','Reprodukcija odlomka','Play','soft','aria-haspopup="dialog"'):''}
     <div class="d-note">Odaberi rečenicu za nastavak. U radu fokus prati kursor ili dodir. Za izlaz pritisni Esc ili zatvori traku.</div>
    </section>
    <section class="d-card d-stack"><h2>Alati za mobitel</h2>
