@@ -391,6 +391,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
 test("publish waits for a verified session before sending POST", async ({ page }) => {
   const writes = writesOf(page);
   await page.route("**" + coursesPath, (route) => route.fulfill({ json: { courses: [course, otherCourse] } }));
+  await page.route(`**/api/v1/teacher/assignments/${savedId}/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   await page.route("**" + postPath, (route) => route.fulfill({ status: 201, json: { id: savedId } }));
   await fillForm(page);
   await page.getByRole("button", { name: "Pregled i objava" }).click();
@@ -415,7 +416,7 @@ test("publish waits for a verified session before sending POST", async ({ page }
   profile = "verified";
   await button.click();
   await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
-  expect(writes).toEqual([post]);
+  expect(writes).toEqual([post, `PUT /api/v1/teacher/assignments/${savedId}/declaration-required`]);
   console.log("NAS session fail-safe: 503 and unverified session sent zero POSTs; verified retry sent one");
 });
 

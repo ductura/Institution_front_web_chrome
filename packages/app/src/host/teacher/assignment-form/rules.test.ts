@@ -50,12 +50,14 @@ describe("submission rules switches (NZ-4)", () => {
     expect(await setDeclarationRequired(callOf(() => { throw new Error("x"); }), "a1", false)).toBe("failed");
   });
 
-  it("sets after the create answer only the switches that differ from the defaults", async () => {
+  it("writes the declaration choice after creation even when the form default is unchanged", async () => {
     const call = callOf((id, i) => ok(id.includes("withdrawal") ? { allowed: (i.body as { allowed: boolean }).allowed, changedAt: null } : { required: (i.body as { required: boolean }).required, changedAt: null }));
     expect(await applyRules(call, "a1", defaultChoices)).toEqual([]);
-    expect(call).not.toHaveBeenCalled();
+    expect(call).toHaveBeenCalledExactlyOnceWith("teacher.declaration-required.put", expect.objectContaining({ body: { required: true } }));
     expect(await applyRules(call, "a1", { ...defaultChoices, withdrawal: false })).toEqual([]);
-    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledTimes(3);
+    expect(await applyRules(call, "a1", { ...defaultChoices, declarationRequired: false })).toEqual([]);
+    expect(call).toHaveBeenLastCalledWith("teacher.declaration-required.put", expect.objectContaining({ body: { required: false } }));
     const failing = callOf(() => ({ ok: false, status: 503, code: "unavailable" }));
     expect(await applyRules(failing, "a1", { ...defaultChoices, withdrawal: false, declarationRequired: false })).toEqual(["withdrawal", "declaration"]);
   });
@@ -68,12 +70,12 @@ describe("submission rules switches (NZ-4)", () => {
     expect(await setLateSubmission(callOf(() => ({ ok: false, status: 401, code: "unauthorized" })), "a1", false)).toBe("signedOut");
     expect(await setLateSubmission(callOf(() => ({ ok: false, status: 404, code: "not_found" })), "a1", false)).toBe("failed");
     expect(await setLateSubmission(callOf(() => { throw new Error("x"); }), "a1", false)).toBe("failed");
-    const call = callOf((_id, i) => ok({ lateSubmissionAllowed: (i.body as { lateSubmissionAllowed: boolean }).lateSubmissionAllowed }));
+    const call = callOf((id, i) => ok(id.includes("declaration") ? { required: true, changedAt: null } : { lateSubmissionAllowed: (i.body as { lateSubmissionAllowed: boolean }).lateSubmissionAllowed }));
     expect(await applyRules(call, "a1", defaultChoices)).toEqual([]);
-    expect(call).not.toHaveBeenCalled();
-    expect(await applyRules(call, "a1", { ...defaultChoices, lateAllowed: false })).toEqual([]);
     expect(call).toHaveBeenCalledTimes(1);
-    const failing = callOf(() => ({ ok: false, status: 503, code: "unavailable" }));
+    expect(await applyRules(call, "a1", { ...defaultChoices, lateAllowed: false })).toEqual([]);
+    expect(call).toHaveBeenCalledTimes(3);
+    const failing = callOf((id) => id.includes("declaration") ? ok({ required: true, changedAt: null }) : { ok: false, status: 503, code: "unavailable" });
     expect(await applyRules(failing, "a1", { ...defaultChoices, lateAllowed: false })).toEqual(["late"]);
   });
 
