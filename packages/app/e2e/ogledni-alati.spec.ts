@@ -31,3 +31,25 @@ for (const width of [1440, 390]) {
     await expect(headings).toHaveCount(8);
   });
 }
+
+test("ogledni rad · preuzimanje bez čekanja na prvu skriptu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const first = "**/ogledni-rad/vendor/icons.js";
+  const last = "**/ogledni-rad/app.js";
+  let release!: () => void;
+  const blocked = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(first, async (route) => {
+    await blocked;
+    await route.continue();
+  });
+  const requests = Promise.all([page.waitForRequest(first), page.waitForRequest(last)]);
+  try {
+    await Promise.all([requests, page.goto("/aplikacija/ogledni-rad", { waitUntil: "commit" })]);
+    await expect(page.locator("#writing")).toHaveAttribute("contenteditable", "false");
+  } finally {
+    release();
+  }
+  await expect(page.locator("#writing h2")).toHaveCount(7, { timeout: 20_000 });
+  await expect(page.locator("#writing")).toHaveAttribute("contenteditable", "true");
+  await expect(page.locator('script[src$="/ogledni-rad/app.js"]')).toHaveCount(1);
+});
