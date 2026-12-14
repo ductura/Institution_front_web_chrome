@@ -8,6 +8,7 @@ import { elementsById } from "../comments/along-text";
 import type { N11Version } from "../n11/model";
 import type { OutlineEntry } from "./outline-model";
 import type { StudioSource } from "./studio-sources";
+import { useReviewWheel, type ReviewWheel } from "./use-review-wheel";
 import { studioSync } from "./studio-sync";
 import StudioReplay from "./StudioReplay";
 import { StudioRecorder } from "./StudioRecorder";
@@ -30,6 +31,8 @@ type Props = {
   documentId: string;
   onComment: (id: string, quote: string, body: string, start?: number) => boolean;
   visible: boolean;
+  wheelEnabled?: boolean;
+  onWheel?: () => void;
   manuscript: RefObject<HTMLDivElement | null>;
   title?: string;
   version?: number;
@@ -68,6 +71,7 @@ export default function StudioWorkspace(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [mounted, setMounted] = useState(false);
+  const [waitingForText, setWaitingForText] = useState(false);
   const [failed, setFailed] = useState(false);
   const channel = useRef<MessagePort | null>(null);
   const saveTicket = useRef<number | undefined>(undefined);
@@ -85,6 +89,29 @@ export default function StudioWorkspace(props: Props) {
   const sent = useRef(false);
   const generation = useRef(0);
   const { visible, onClose, onTools, manuscript } = props;
+
+  // A new work may publish its first paragraph while the teacher has a tool open.
+  // Never replace a populated snapshot mid-review or remount private drafts.
+  useEffect(() => {
+    if (!waitingForText || !visible || !sent.current || props.version !== undefined ||
+        !current() || !channel.current || !manuscript.current) return;
+    const input = snapshot(props);
+    if (!input.blocks.some(block => !block.level && block.text.trim())) return;
+    channel.current.postMessage({ ...input, type: "studio-first-text", sources: props.sources ?? [] });
+    setWaitingForText(false);
+  }, [waitingForText, visible, props, current, manuscript]);
+
+  const wheel = useRef<ReviewWheel | null>(null);
+  useReviewWheel(manuscript, !!props.wheelEnabled && !!props.onWheel, async (target, active) => {
+    if (!current()) return;
+    const saved = await sync.open();
+    const settings = saved.notes as { continuity?: { teacher?: { circle?: boolean } } };
+    if (!active() || !current() || saved.status === "expired" || settings.continuity?.teacher?.circle === false) return;
+    const block = manuscriptBlocks(props).find(b => b.id === target.id && !b.level);
+    if (!block?.text.startsWith(target.word, target.start)) return;
+    wheel.current = target;
+    props.onWheel?.();
+  });
 
   function verify(nodeId: string, quote: string) {
     if (!current() || !props.manuscript.current || !quote.trim()) return false;
@@ -119,10 +146,13 @@ export default function StudioWorkspace(props: Props) {
     if (!visible) {
       if (sent.current) channel.current?.postMessage({ type: "studio-hide" });
       sent.current = false;
+      setWaitingForText(false);
       setExample(false);
       setPeer(false);
       setRecording(null);
       setExchange(null);
+      wheel.current = null;
+      modal.removeAttribute("data-wheel");
       modal.close();
       return;
     }
@@ -137,12 +167,15 @@ export default function StudioWorkspace(props: Props) {
       const request = ++generation.current;
       void sync.open().then(saved => {
         if (request !== generation.current || target !== channel.current || !sent.current || !modal.open) return;
-        target.postMessage({ ...input, ...saved, sources: props.sources ?? [], defence: defence.latest.current });
+        if (wheel.current) modal.setAttribute("data-wheel", "");
+        target.postMessage({ ...input, ...saved, wheel: wheel.current, sources: props.sources ?? [], defence: defence.latest.current });
+        setWaitingForText(props.version === undefined && !input.blocks.some(block => !block.level && block.text.trim()));
         frame.current?.focus();
       });
     };
     const handle = (event: MessageEvent) => {
       const message = event.data;
+      if (message?.type === "studio-wheel-end") modal.removeAttribute("data-wheel");
       if (exchange) return;
       if (!peer && !example && !recording && !defence.dialog) {
         if (message?.type === "studio-replay" && current()) {

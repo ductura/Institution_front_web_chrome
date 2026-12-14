@@ -285,7 +285,7 @@ function waitRoom(c){
   const d=pending(c),r=latest(c);
   const intro=r?stage(finished(r),'Zapisnik je sačuvan.',r.claim.heading+' · '+r.version):
     stage('Povjerenstvo','Od tvrdnje do dokaza','01   Tvrdnja     /     02   Dokaz     /     03   Suprotni stav');
-  if(!paragraphs(c).length&&!d.pid)return split(intro+card(small('Za obranu dodaj tekst u rad.')),rail(c));
+  if(!paragraphs(c).length&&!d.pid)return split(intro+card(small(mentorDeck(c)?'Za pitanje na obrani potreban je odlomak s tvrdnjom studenta.':'Za obranu dodaj tekst u rad.')),rail(c));
   const setup=card(bar(kicker('Prvo pitanje'),tag(c.version))+
     title('Odaberi tvrdnju')+(c.args?.span&&!matches(c.args.span,get(c,c.args.span.pid))?small('Tekst iza slajda se promijenio. Odaberi novu tvrdnju iz rada.'):'')+picker(c,d)+
     edit('question','Pitanje povjerenstva','Što treba obrazložiti?',d.question??(c.demo?defaultPrompt:''))+
@@ -494,7 +494,7 @@ function listing(c,list,item){
     (deck(c).example?small('Ogledni slajdovi koriste odlomke iz ovog rada.'):''))
 }
 function slideForm(c,d){
-  if(!paragraphs(c).length&&!d.pid)return card(heading('Tekst za izlaganje')+small('Najprije dodaj tekst u rad.')+row(go('cancel','Odustani')));
+  if(!paragraphs(c).length&&!d.pid)return card(heading('Tekst za izlaganje')+small(mentorDeck(c)?'Za slajd je potreban barem jedan odlomak u radu.':'Najprije dodaj tekst u rad.')+row(go('cancel','Odustani')));
   return card(bar(title(d.id?'Uredi slajd':'Novi slajd'),go('cancel','Odustani','X'))+
     (d.orig&&!matches(d.orig,get(c,d.orig.pid))?small('Izvorni je tekst izmijenjen. Odaberi novi ulomak prije spremanja.'):'')+
     picker(c,d,true)+
@@ -514,7 +514,7 @@ function slideView(c){
   const rail=listing(c,list,item)+card(
     small(c.teacher?'Iz odabranog slajda možeš otvoriti pitanje za obranu.':'Svaki slajd prikazuje izvorni tekst. Uredi naslov i odaberi odlomak ili jednu rečenicu.')+row(roleSwitch(c)));
   if(canCompose(c)&&u.editSlide)return split(slideForm(c,u.editSlide),rail);
-  if(!item)return split(stage('Izlaganje','Odaberi prvi ulomak','Izvorni tekst · vlastite bilješke')+card(
+  if(!item)return split(stage('Izlaganje',mentorDeck(c)&&!paragraphs(c).length?'Rad još nema odlomaka':'Odaberi prvi ulomak','Izvorni tekst · vlastite bilješke')+card(
     c.teacher?row(primary('role','Uredi kao student','PenLine')):row(primary('add','Sastavi slajd','Plus'))),rail);
   const own=deck(c).notes[item.id];
   const questionBtns=c.teacher?(running(c)?row(act('open-live','Nastavi obranu','GraduationCap')):row(act('question','Pitanje o ovom slajdu','GraduationCap'))):'';

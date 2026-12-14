@@ -2,6 +2,7 @@
 
 import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import { useEditorState } from "@tiptap/react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
@@ -20,7 +21,7 @@ import { progressRatio } from "../../../../packages/app/src/host/editor/left/lef
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
-import { requestDialog, useDialogOffered } from "../commands/dialog-request";
+import { requestDialog, useDialogOffered, useDialogRequest } from "../commands/dialog-request";
 import { useLocalEditor } from "../LocalDocument";
 import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
@@ -84,6 +85,32 @@ function NewChapter({ editor, headings, onClose, onAdded }: {
           ? [{ value: heading.id, label: m.before(headingLabel(heading)) }] : [])]} />
     </div>
   </Dialog>;
+}
+
+/** The sheet stays mounted when the outline closes on a phone. Its dialog is
+ * also the target of Insert and the command palette. Resolve headings on open. */
+export function SheetChapterAction() {
+  const editor = useLocalEditor();
+  const editable = useEditorState({ editor, selector: ({ editor: current }) => !!current?.isEditable });
+  const [adding, setAdding] = useState(false);
+  const enabled = !!editor && !editor.isDestroyed && !!editable;
+  const open = () => {
+    if (editor && !editor.isDestroyed && editor.isEditable && editor.view.editable) setAdding(true);
+  };
+  useDialogRequest("chapter", open, enabled);
+  if (!editor || !enabled) return null;
+  return <div className={leftStyles.chapterTail} data-chapter-tail="">
+    <Button tone="quiet" aria-haspopup="dialog" onClick={open}>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M5 12h14M12 5v14" />
+      </svg>
+      {leftHr.addChapter.title}
+    </Button>
+    {adding && <NewChapter editor={editor} headings={numberedHeadings(editor.state.doc)} onClose={() => setAdding(false)} onAdded={() => {
+      setAdding(false);
+      requestAnimationFrame(() => { if (!editor.isDestroyed && editor.isEditable) editor.chain().focus().scrollIntoView().run(); });
+    }} />}
+  </div>;
 }
 
 /** `footer` (ED-37) stands under the sections in every layout, as the prototype's rail footer. */

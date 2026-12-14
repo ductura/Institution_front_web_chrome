@@ -222,7 +222,7 @@
       <aside class="d-stack src-links">
         <section class="d-card d-stack">
           <div class="d-between"><span class="d-kicker">U radu</span>${block?button('src-jump','Na odlomak','ArrowUpRight','quiet',attr(block.id)):''}</div>
-          ${block||paragraphs(ctx).length?select('src-block','Odlomak',paragraphChoices(ctx),u.block):'<p class="d-note">Dodaj tekst u rad kako bi se mogao povezati s PDF-om.</p>'}
+          ${block||paragraphs(ctx).length?select('src-block','Odlomak',paragraphChoices(ctx),u.block):`<p class="d-note">${ctx.privateReview&&ctx.teacher&&!ctx.imported?'PDF možeš otvoriti odmah i povezati ga s odlomkom kad student započne rad.':'Dodaj tekst u rad kako bi se mogao povezati s PDF-om.'}</p>`}
           ${block?`<div class="d-quote src-excerpt" tabindex="0">${renderMarked(block.text,u.quote,u.quoteAt)}</div>
           ${flag?'<p class="d-note">Odlomak se promijenio. Ponovno odaberi tekst ili poveži cijeli odlomak.</p>':''}
           <div class="src-quote-tools">${button('src-selection','Poveži odabrani tekst','TextSelect','quiet','hidden')}${u.quote && u.quote!==block.text?button('src-full','Cijeli odlomak','Pilcrow','quiet'):''}</div>
@@ -489,7 +489,7 @@
   }
   register('split',{
     render(ctx){
-      if(!ctx.chapters.length)return '<p class="d-empty">Dodaj poglavlje u rad za usporedno čitanje.</p>';
+      if(!ctx.chapters.length)return `<p class="d-empty">${ctx.privateReview&&ctx.teacher&&!ctx.imported?'Usporedno čitanje bit će dostupno kad student započne prvo poglavlje.':'Dodaj poglavlje u rad za usporedno čitanje.'}</p>`;
       const u=readState(ctx);
       return `<div class="src-wrap d-stack">
         <div class="d-between src-toolbar">

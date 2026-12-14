@@ -255,7 +255,8 @@
     const shown=!u.local||!n?null:new Set([n.id,...neighbors(d,n.id).map(e=>related(e,n.id))]);
     const edgeCount=shown?d.edges.filter(e=>shown.has(e.from)&&shown.has(e.to)).length:d.edges.length;
     const side=can&&u.edit?nodeForm(c,d,u,false):can&&u.edge&&n?edgeForm(c,d,u,n):n?inspect(c,d,u,n):'';
-    const empty=teacherReview(c)?'Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-node">dodaj ga na kartu</button>.':
+    const empty=teacherReview(c)&&!c.blocks.length?'Odlomak možeš dodati na kartu kad student započne rad.':
+      teacherReview(c)?'Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-node">dodaj ga na kartu</button>.':
       can?'Dodaj prvi odlomak ili prijavi hipotezu.':'Oznake će se pojaviti kad student poveže odlomke.';
     return `<div class="rg-wrap d-stack">
       <div class="d-between">
@@ -370,7 +371,7 @@
         <p class="d-note">Ovdje će se prikazati hipoteze koje označiš u radu.</p>
         <p class="d-note">Oznake i bilješke vidljive su samo tebi. Rad ostaje neizmijenjen. Pitanje za studenta možeš zasebno pripremiti kao komentar.</p>
       </aside>
-      <div class="d-card d-stack"><h2>Plan prije analize</h2><p>Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-review-add">označi hipotezu</button>.</p></div>
+      <div class="d-card d-stack"><h2>Plan prije analize</h2><p>${c.blocks.length?'Odaberi odlomak i <button type="button" class="rg-inline" data-do="rg-review-add">označi hipotezu</button>.':'Hipotezu možeš označiti kad student napiše prvi odlomak.'}</p></div>
     </div></div>`;
     const current=marked.find(x=>x.block===u.reviewBlock)||marked.at(-1);
     const blocks=candidates(c);

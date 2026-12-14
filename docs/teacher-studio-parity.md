@@ -1,5 +1,14 @@
 # Nastavnički pregled i Ductura Studio 60
 
+## Kad student započne rad
+
+1. **Student** otvara zadatak i odabire **Započni rad**. U uređivaču dodaje poglavlje kroz **Umetni**, gumb ispod teksta ili pretraživanje alata tipkama Ctrl+K. Na mobitelu se pri pisanju pojavljuju kontrole za uređivanje. **Spusti tipkovnicu** vraća navigaciju.
+2. **Nastavnik** otvara rad i odabire **Studio**. Nakon što aplikacija potvrdi da je nacrt prazan, svih 60 brojeva vodi na 49 alata. Pojmovnik i privatna priprema dostupni su odmah. Za komentar ili fokus na rečenicu potreban je odlomak.
+3. Prvi odlomak koji stigne u otvoreni Studio aktivira prazan prikaz fokusa. Otvoreni obrazac s unosom ostaje sačuvan. U već popunjenom pregledu kopija se i dalje osvježava pri ponovnom otvaranju Studija.
+4. Dugi pritisak na riječ ili broj u nastavničkom pregledu otvara kružni izbornik kad je uključen. Odabir teksta i pomicanje stranice imaju prednost. Na tipkovnici je dostupan Alt+Enter uz kursor u riječi.
+
+Ogledni rad ima odvojeno lokalno spremanje. Nacrt u kolegiju koristi vlastiti dokument, izvore, pravila i zapise pisanja. Student može pregledati podrijetlo teksta prije predaje. Ako učitavanje popisa verzija ne uspije, u povijesti rada ostaje poveznica za reprodukciju.
+
 ## Što je dostupno
 
 U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Otvoreni alat određuje koja je dodatna radnja dostupna u tom izborniku. Glasovna bilješka nudi **Podijeljene snimke**, Dva mentora **Dogovor s drugim nastavnikom**, Vršnjački pregled **Upravljaj recenzijama zadatka**, Portfelj napretka **Otvori podijeljene osvrte**, a Živi izračuni i Podrijetlo grafikona **Podaci i dokazi**. Izbornik također nudi dodavanje odlomka na kartu, označavanje odlomka ili hipoteze, uvoz prve tablice te objašnjenje privatnosti samoprocjene, ovisno o otvorenom alatu. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.

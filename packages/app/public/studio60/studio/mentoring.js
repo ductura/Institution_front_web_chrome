@@ -20,7 +20,7 @@ const mini=s=>`<div class="d-kicker">${h(s)}</div>`;
 const note=s=>`<div class="d-note">${h(s)}</div>`;
 const txt=s=>`<div class="mn-text">${h(s)}</div>`;
 const empty=s=>`<div class="d-empty">${h(s)}</div>`;
-const noText=()=>empty('U radu još nema odlomaka. Nakon što upišeš tekst, ovdje možeš odabrati mjesto za čitanje.');
+const noText=c=>empty(c.privateReview&&c.teacher&&!c.imported?'Kad student započne rad, ovdje možeš odabrati odlomak za pregled.':'U radu još nema odlomaka. Nakon što upišeš tekst, ovdje možeš odabrati mjesto za čitanje.');
 const switchRole=c=>action('role',c.teacher?'Isprobaj kao student':'Isprobaj kao mentor','UserRound');
 const jump=(id,l='Mjesto u radu')=>action('jump',l,'ArrowUpRight','quiet',id);
 const paper=(s,title,caption='')=>`<article class="d-paper mn-paper">${mini(title)}${txt(s)}${caption?note(caption):''}</article>`;
@@ -178,7 +178,7 @@ function methodExchange(c){
 }
 function method(c){
   const list=rows(c),m=state(c).method,p=m.parts||defaultParts(c),u=ui(c);
-  if(list.length<3&&!m.round)return empty('Za ovaj pregled trebaju tri odvojena odlomka. Odvoji pitanje, postupak i rezultate u radu.');
+  if(list.length<3&&!m.round)return empty(!list.length&&c.privateReview&&c.teacher&&!c.imported?'Za ovaj pregled potrebna su tri odvojena odlomka s pitanjem, postupkom i rezultatima.':'Za ovaj pregled trebaju tri odvojena odlomka. Odvoji pitanje, postupak i rezultate u radu.');
   const valid=p.question&&p.method.length&&p.results.length&&[p.question,...p.method,...p.results].every(id=>get(c,id))&&new Set([p.question,...p.method,...p.results]).size===1+p.method.length+p.results.length;
   const r=m.round;
   if(!r&&(u.parts||!valid||(!c.demo&&!m.parts)))return methodPicker(c,p);
@@ -306,7 +306,7 @@ function paired(c,r,side,d){
 const meaningBlock=c=>focus(c,'meaning',c.demo?'b':'');
 const meaningDraft=c=>'meaning:'+role(c)+':'+meaningBlock(c)?.id;
 function understanding(c){
-  const b=meaningBlock(c);if(!b)return noText();
+  const b=meaningBlock(c);if(!b)return noText(c);
   const series=clarity(c,b.id),detail=meaningDiscussion(c,series.at(-1),series.length),r=detail.round,mine=r?.answers[role(c)];
   const past=series.slice(0,-1).map((x,i)=>meaningDiscussion(c,x,i+1).round);
   const current=r?.text??b.text,complete=both(r),u=ui(c);
@@ -424,7 +424,7 @@ const isVisible=(c,n)=>n.visibility==='shared'||n.by===role(c);
 function lensView(c){
   const u=ui(c),lens=lenses[u.lens],b=lensBlock(c),list=rows(c),idx=list.indexOf(b);
   const tabs=`<div class="mn-tabs">${lenses.map((l,i)=>`<button type="button" class="mn-tab" data-do="mn-lens" data-id="${i}" aria-pressed="${i===u.lens}">${icon(l.icon,19)} ${h(l.name)}</button>`).join('')}</div>`;
-  if(!b)return tabs+noText();
+  if(!b)return tabs+noText(c);
   const notes=state(c).notes.filter(x=>x.lens===u.lens&&isVisible(c,x));
   const saved=notes.map(n=>`<div class="mn-item"><div class="d-between">${tag(c.privateReview||n.visibility==='private'?'Samo za mene':labelRole(n.by)+' · podijeljeno',c.privateReview||n.visibility==='private'?'LockKeyhole':'Users')}
     ${note(n.at)}</div>${txt(n.text)}<div class="d-quote">${h(short(n.snippet,140))}</div>
@@ -504,7 +504,7 @@ const sampleTag=x=>x.example?tag('Ogledni primjer','BookOpen'):'';
 function advice(c){
   const real=!!D30.host.nativeTools&&!c.imported;
   const a=seed(c),u=ui(c),r=current(c,'advice'),b=focus(c,'advice-new',c.demo?'b':'');
-  if(!b&&!r)return noText();
+  if(!b&&!r)return noText(c);
   if(c.teacher&&(u.newAdvice||!r)&&b)return `<div class="d-split"><section class="d-stack">${picker(c,'advice-new',b,'Mjesto za doradu')}${paper(b.text,position(c,b))}</section>
     ${real?'<div class="d-stack mn-advice-draft">':''}<aside class="d-card d-stack"><h2>Dva moguća smjera</h2>${line('topic','Odluka pred studentom','','Što treba razriješiti?')}
       ${area('opt-a','Prijedlog A','','Opiši pristup i što student njime dobiva.')}${area('opt-b','Prijedlog B','','Ponudi drugi pristup i njegovo ograničenje.')}
@@ -608,7 +608,7 @@ function agreementActionCard(c,r,live){
 }
 function agreements(c){
   const a=seed(c),u=ui(c),r=current(c,'agreements'),b=focus(c,'new-agreement');
-  if(!r&&!b)return noText();
+  if(!r&&!b)return noText(c);
   if((u.newAgreement||!r)&&b)return `<div class="d-split"><section class="d-stack">${picker(c,'new-agreement',b,'Mjesto u radu')}${paper(b.text,position(c,b),c.version)}</section>
     <aside class="d-card d-stack"><h2>Prijedlog dogovora</h2>${area('promised','Što točno treba promijeniti?','','Opiši promjenu koju ćete zajedno provjeriti.')}
     ${note('Uz prijedlog se čuva snimka odabranog odlomka. Druga strana potvrđuje dogovor.')}

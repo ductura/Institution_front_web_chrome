@@ -66,7 +66,7 @@ const option=(cmd,label,text,yes,ic)=>`<button type="button" class="wr-option" d
 register('writing',{
  render(c){
   const {u,p,prev,target,rows}=writeState(c);
-  if(!target)return '<p class="d-empty">Dodaj odlomak za početak rada u fokusu.</p>';
+  if(!target)return `<p class="d-empty">${c.privateReview&&c.teacher&&!c.imported?'Fokus na rečenicu bit će dostupan kad student napiše prvi odlomak.':'Dodaj odlomak za početak rada u fokusu.'}</p>`;
   const all=c.blocks.filter(b=>b.text),i=all.findIndex(b=>b.id===target.id);
   const title=c.teacher?'Nastavak pregleda':'Nastavak pisanja';
   return `<div class="d-split wr-grid"><div class="d-stack">
@@ -241,7 +241,11 @@ function hideWheel(restore=true){
  if(t?.shell){
   t.shell.inert=false;
   wheel.removeAttribute('aria-modal');
-  if(restore)t.shell.querySelector('[data-do=wr-wheel]')?.focus({preventScroll:true})
+  if(t.review){
+    document.documentElement.classList.remove('wr-paper-wheel');
+    t.review();
+    if(restore)D30.close();
+  }else if(restore)t.shell.querySelector('[data-do=wr-wheel]')?.focus({preventScroll:true})
  }
 }
 function showWheel(target,x,y){
@@ -336,5 +340,11 @@ function bootWriting(){
  new MutationObserver(()=>{if(!activeShell())showShelf()}).observe(el('head'),{childList:true});
  showShelf()
 }
+D30.reviewWheel=(id,word,x,y,done)=>{
+ if(prefs().circle===false)return false;
+ document.documentElement.classList.add('wr-paper-wheel');
+ showWheel({id,text:word,fromTool:true,review:done},x,y);
+ return true
+};
 D30.installWriting=bootWriting;
 })();

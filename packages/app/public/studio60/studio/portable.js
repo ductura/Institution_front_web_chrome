@@ -93,7 +93,7 @@ register('transfer',{
  render(c){
   const b=c.blocks.find(x=>x.id===c.selected)||c.blocks[0],f=c.ui.packet;
   return `<div class="d-grid"><section class="d-card d-stack"><div class="d-row"><span class="d-tag">${icon('FileDown',17)} 01</span><h2>Na ovom uređaju</h2></div>
-   <p>Dodirni mjesto u tekstu prije otvaranja Studija ili odaberi odlomak ispod.</p>
+   <p>${!b&&c.privateReview&&c.teacher&&!c.imported?'Za preuzimanje je potreban barem jedan odlomak. Spremljenu kopiju možeš otvoriti odmah.':'Dodirni mjesto u tekstu prije otvaranja Studija ili odaberi odlomak ispod.'}</p>
    ${b?select('d-send-start','Nastavi od',Object.fromEntries(c.blocks.map((r,j)=>[r.id,(j+1)+'. '+(r.text||r.caption||r.heading).slice(0,68)])),b.id):''}
    ${b?`<div class="d-paper"><div class="d-kicker">${h(b.heading)}</div><p>${excerpt(b.text,b.id===c.anchor.id?c.anchor.offset:0)}</p></div>`:''}
    <div class="d-row">${button('packet','Preuzmi za prijenos','Download','primary',b?'':'disabled')}</div>

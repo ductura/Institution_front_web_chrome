@@ -520,6 +520,92 @@ test("Studio hands the verified passage to a native comment draft and waits for 
   expect(sent).toMatchObject([{ documentId, body, anchor: { nodeId: manuscript.nodes[0].id, quote: text }, revision: 1 }]);
 });
 
+async function newTeacherWork(page: Page) {
+  const { seen } = await fakeServer(page);
+  let published = false;
+  await page.route("**/api/v1/teacher/works/" + documentId, route =>
+    route.fulfill({ json: { ...workBody, state: "nije_predano" } }));
+  await page.route("**/api/v1/works/" + documentId + "/versions*", route =>
+    route.fulfill({ json: { versions: [], nextBeforeRevision: null } }));
+  await page.route("**/api/v1/live/" + documentId, route => published ? route.fallback() : route.fulfill({ status: 204 }));
+  await page.goto(work);
+  await expect(page.getByText(t.liveView.empty, { exact: true })).toBeVisible();
+  return { seen, publish: () => { published = true; } };
+}
+
+for (const width of [400, 1440]) {
+  test(`new live work at ${width} opens all Studio tools before the first paragraph and retains private notes`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    const { seen, publish } = await newTeacherWork(page);
+    const open = page.getByRole("button", { name: "Studio", exact: true });
+    const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
+    await open.click();
+    await expect(search).toBeVisible();
+    const tools = await search.evaluate(input => {
+      const field = input as HTMLInputElement;
+      return Array.from({ length: 60 }, (_, i) => {
+        field.value = String(i + 1);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        const matches = document.querySelectorAll<HTMLElement>(".d-directory button:not([hidden])");
+        return matches.length === 1 ? matches[0]!.dataset.dgo : null;
+      });
+    });
+    expect(tools.every(Boolean)).toBe(true);
+    expect(new Set(tools).size).toBe(49);
+    await search.fill("5");
+    await search.press("Enter");
+    await studio.getByRole("button", { name: "Dodaj pojam" }).click();
+    await studio.locator("#ev-term").fill("Vrt");
+    const definition = "Priprema za pregled rada prije prvog odlomka.";
+    await studio.locator("#ev-def").fill(definition);
+    await studio.getByRole("button", { name: "Spremi pojam" }).click();
+    await expect(studio.locator("[data-sync]")).toHaveText("Spremljeno.");
+    await studio.locator("button.d-logo").click();
+    await search.fill("49");
+    await search.press("Enter");
+    await expect(studio.locator(".d-empty")).toContainText("kad student napiše prvi odlomak");
+    await expect(studio.locator("#wrParagraph")).toHaveCount(0);
+    publish();
+    await expect(studio.locator("#wrParagraph")).toBeVisible({ timeout: 10_000 });
+    await expect(studio.locator("[data-do=wr-sentence]").first()).toHaveText(text);
+    await page.reload();
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    await open.click();
+    await search.fill("5");
+    await search.press("Enter");
+    await expect(studio.getByText(definition)).toBeVisible();
+    expect(seen).not.toContain("/api/v1/comments/create");
+    expect(errors).toEqual([]);
+  });
+}
+
+test("an incoming first paragraph keeps an unfinished private glossary form intact", async ({ page }) => {
+  const { seen, publish } = await newTeacherWork(page);
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
+  await search.fill("5");
+  await search.press("Enter");
+  await studio.getByRole("button", { name: "Dodaj pojam" }).click();
+  const field = studio.locator("#ev-def");
+  await studio.locator("#ev-term").fill("Gredica");
+  await field.fill("Radna definicija");
+  publish();
+  await expect(studio.getByText("Stigao je prvi odlomak rada.")).toBeVisible({ timeout: 10_000 });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Radna definicija");
+  await studio.getByRole("button", { name: "Spremi pojam" }).click();
+  await expect(studio.locator("[data-sync]")).toHaveText("Spremljeno.");
+  await studio.locator("button.d-logo").click();
+  await search.fill("49");
+  await search.press("Enter");
+  await expect(studio.locator("[data-do=wr-sentence]").first()).toHaveText(text);
+  expect(seen).not.toContain("/api/v1/comments/create");
+});
+
 test("private glossary survives reopening the work without becoming a student comment", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.goto(work);

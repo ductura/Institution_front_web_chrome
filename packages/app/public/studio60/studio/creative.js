@@ -41,7 +41,7 @@ function options(c,blank=false){
 function where(c,b){
  return `<div class="d-between dc-where"><div>${select('dcParagraph','Odlomak rada',options(c),b.id)}</div>${button('jump','U radu','ArrowUpRight','soft',`data-id="${h(b.id)}"`)}</div>`
 }
-const none='<div class="d-empty">Prvo napiši odlomak u radu.</div>';
+const none=c=>`<div class="d-empty">${c.privateReview&&c.teacher&&!c.imported?'Kad student napiše prvi odlomak, uz njega možeš dodati bilješku.':'Prvo napiši odlomak u radu.'}</div>`;
 function picker(c){
  q(c,'#dcParagraph')?.addEventListener('change',e=>{c.pick(e.target.value);prefs(c).inkId=null;c.refresh()})
 }
@@ -91,7 +91,7 @@ function renderVoice(c){
   ${field('dcTranscript','Ručni prijepis ili bilješka','','Upiši poruku uz odlomak…','area','maxlength="1800"')}
   <div class="d-between">${button('sendAudio','Dodaj komentar','MessageSquareText','primary')+button('goInk','Označi rukom','PenLine','quiet')}</div>
   <p class="d-note">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici dok ga izričito ne podijeliš. Tekst bilješke ostaje privatan dok ne potvrdiš slanje.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
- </section>`:none}</div>
+ </section>`:none(c)}</div>
  <div class="d-stack dc-rail"><div class="d-between"><h3>Uz ovaj rad</h3><span class="d-tag">${db(c).voice.length}</span></div>
  ${soundCards(c)}</div></div>`
 }
@@ -458,7 +458,7 @@ function inkList(c,sheet){
  ${button('revisit',cut(one(s.text),68),'PenLine','quiet',`data-id="${h(s.id)}"`)}</div>`).join('')}</div>`:''}</div>`
 }
 function renderInk(c){
- const b=focus(c),sheet=inkSheet(c);if(!sheet)return none;
+ const b=focus(c),sheet=inkSheet(c);if(!sheet)return none(c);
  const lines=wrap(cut(one(sheet.text),1200),23.8),H=Math.max(210,lines.length*41+61);
  return `<div class="d-split dc-wrap dc-draw"><div class="d-stack">${where(c,b)}
  ${sheet.text!==b.text?`<div class="d-between"><span class="d-note">Oznake uz prethodni tekst.</span>${button('current','Otvori trenutačni tekst','RefreshCcw','soft')}</div>`:''}

@@ -105,7 +105,8 @@ import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
-import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request";
+import { leftHr } from "../left/messages.hr";
+import { dialogOffered, requestDialog, useDialogOffered, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestImportText } from "../import-text/import-text-request";
 import { importHostHr } from "../import/messages.hr";
 import { marksHr } from "../marks/messages.hr";
@@ -277,7 +278,7 @@ const importTextLabel = "Uvoz postojećeg teksta";
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["phrase", "variant"] as const;
 /** The prototype's "Umetni" (toolbar2.js menu-ins), in order; every other item of the host follows after a separator. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "phrase", "variant", "characters"];
+const INSERT_ORDER = ["chapter", "cite", "newSource", "table", "image", "footnote", "xref", "hole", "phrase", "variant", "characters"];
 /** The prototype's words beside the items. A reason an item is off (`hint` already set) wins over these. */
 const INSERT_HINTS: Record<string, string> = {
   cite: "@", newSource: "dodaj i odmah citiraj", table: "s brojem i izvorom", image: "s brojem, naslovom i izvorom",
@@ -569,7 +570,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     return listenLinkKey(editor, () => startLink(editor));
   }, [writeOk, editor, startLink]);
 
+  const chapterOffered = useDialogOffered("chapter");
   const insert: MenuRow[] = withPendingInserts([
+    ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk },
@@ -691,6 +694,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <Menu label={t.toolbar.insert} tool="insert"
         items={[{ kind: "heading", label: t.toolbar.insert }, ...insert]} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
+        else if (id === "chapter" && writeOk) requestDialog("chapter");
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
         else if (id === "workParts" && writeOk) openWorkParts(null);

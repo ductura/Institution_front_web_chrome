@@ -3,7 +3,7 @@
 // HOST-S5 (graditelj, 21. 11. 2026.): the student's other pages in the host:
 // the access log (/student/radni-prostor/<id>/dnevnik-pristupa) and the replay (.../reprodukcija), read only through src/client.
 //
-// Submitted work stays bound to its receipt. A draft can be replayed via
+// Submitted work stays bound to its receipt. Replay and text origin find a draft via
 // the authenticated own-works list. Never open a document to discover its id,
 // and never use an id from a query parameter for a read.
 import { publishedDocumentIdOf } from "../work/teacher-view/model";
@@ -34,7 +34,7 @@ const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
 
 
-/** What the assignment and its work allow the two pages to read. */
+/** What the assignment and its work allow each page to read. */
 export type WorkDocument =
   | { readonly kind: "invalid" }
   | { readonly kind: "notFound" }
@@ -73,7 +73,7 @@ export function useWorkDocument(raw: string, page: WorkDocumentPage): WorkDocume
       if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind !== "ready") return setShown({ kind: read.kind });
       if (read.workState === "not_started") return setShown({ kind: "notStarted" });
-      if (page === "reprodukcija" && read.workState === "in_progress") {
+      if ((page === "reprodukcija" || page === "podrijetlo-teksta") && read.workState === "in_progress") {
         const list = await client("student-work.works.get", NONE).catch(() => UNREACHED);
         if (!live) return;
         if (!list.ok) {

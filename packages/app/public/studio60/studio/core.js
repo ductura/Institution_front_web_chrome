@@ -220,6 +220,17 @@ function go(k='home',a={}){
  if(args.block)selected=args.block;
  render(0,true);
 }
+function firstText(){
+ if(shell.hidden||!ctx.privateReview||ctx.imported||ctx.blocks.length)return;
+ // Rebuild a passive empty state only. Forms, selections and searches are
+ // kept intact. The next tool reads the first real paragraph from the host.
+ if(key!=='home'&&root.querySelector('.d-empty')&&!root.querySelector('input,textarea,select,button,[contenteditable]')&&
+    head.querySelector('#d-teacher[hidden]')){
+  unmount();
+  render(scroll.scrollTop);
+ }
+ toast('Stigao je prvi odlomak rada.');
+}
 function open(k='home',a={}){
  if(!shell.hidden)return go(k,a);
  D30.onEnter?.();oldFocus=document.activeElement;anchor=D30.host.prepare();quote=anchor.quote||'';
@@ -383,5 +394,5 @@ function boot(){
 function shortcut(){
  return `<button type="button" class="d30-context" data-studio="home" title="Studio uz označeni tekst" aria-label="Studio uz označeni tekst">${icon('Waypoints',17)}<span>Studio</span></button>`
 }
-window.D30={download,toast,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close};
+window.D30={download,toast,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close,firstText};
 })();

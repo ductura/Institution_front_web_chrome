@@ -215,7 +215,7 @@
     const u=ui(c),choices=listOf(c),pid=u.request||first(c);
     const target=paragraph(c,pid);
     if(target&&!Object.hasOwn(choices,pid))Object.defineProperty(choices,pid,{value:target.heading+' · '+cut(target.text),enumerable:true});
-    if(!Object.keys(choices).length)return card(blank('Prvo napiši odlomak uz koji će biti vezano pitanje.'));
+    if(!Object.keys(choices).length)return card(blank(live(c)?'Pitanje možeš povezati s odlomkom kad student započne rad.':'Prvo napiši odlomak uz koji će biti vezano pitanje.'));
     return card(between(title('Novo pitanje'),go('cancel-q','Odustani','X'))+
       selectBox('anchor','Odlomak rada',choices,pid)+
       input('question','Pitanje za obranu','Što student treba obrazložiti?')+
@@ -655,7 +655,7 @@
        input('topic','O čemu želite dogovor?','Jedna odluka vezana uz ovaj odlomak.','','text')+
        input('lead','Mentorski prijedlog','Kako predlažete da se pitanje riješi?')+
        row(actionBtn('pair-create','Otvori raspravu','Users'))+note('U ovom primjeru uloge se izmjenjuju na uređaju.'):
-       blank('Prvo dodaj odlomak u rad.')))
+       blank(live(c)?'Za raspravu s komentorom potreban je odlomak iz rada.':'Prvo dodaj odlomak u rad.')))
   }
   function renderPair(c){
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair);

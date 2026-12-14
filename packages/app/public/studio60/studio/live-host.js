@@ -221,6 +221,12 @@
       D30.toast(input.invalid ? 'Provjeri poruku. Dopušteno je najviše 2000 znakova.' : 'Provjeri posljednji odgovor i pokušaj ponovno.');
       return;
     }
+    if (input?.type === 'studio-first-text') {
+      if (!visible || model.version || model.blocks.length || input.version !== undefined || !Array.isArray(input.blocks)) return;
+      model = snapshot(input);
+      if (model.blocks.length) D30.firstText();
+      return;
+    }
     if (input?.type === 'studio-status') {
       saved = input.status;
       status();
@@ -288,6 +294,14 @@
     const block = paragraph && alias(paragraph);
     const focus = block && targets.has(block) && D30.entries.some(entry => entry.id === 'writing');
     D30.open(focus ? 'writing' : 'home', focus ? { block } : {});
+    if (input.wheel) {
+      const { id, word, start, x, y } = input.wheel;
+      const item = model.blocks.find(b => targets.get(b.id) === id);
+      if (!item || !text(word).trim() || !Number.isSafeInteger(start) || start < 0 ||
+          !item.text.startsWith(word, start) || !Number.isFinite(x) || !Number.isFinite(y) ||
+          !D30.reviewWheel(item.id, word, x, y, () => post('studio-wheel-end'))) D30.close();
+      return;
+    }
     if (paragraph && !focus) D30.toast('Ovaj odlomak više nije dostupan.');
   };
   window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);

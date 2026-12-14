@@ -170,7 +170,7 @@ function overview(c){
  const {items,order,original,changed}=orderOf(c),u=state(c),op=c.data.arrange;
  const zoom=u.zoom??1,apply=canChange(c),saved=valid(original,op?.order);
  const fixed=c.chapters.filter(ch=>ch.fixed);
- if(!items.length&&!fixed.length)return empty('Dodaj naslov i tekst za pregled stranica.');
+ if(!items.length&&!fixed.length)return empty(privateDesk(c)?'Pregled stranica bit će dostupan kad student započne rad.':'Dodaj naslov i tekst za pregled stranica.');
  let n=0;
  const set=[...(fixed.length?[{id:'fixed',title:fixed[0].title,parts:fixed,fixed:true}]:[]),...items].map(g=>{
   const pg=pages(g.parts).out;
@@ -432,7 +432,7 @@ function template(c){
 }
 const reviewSteps=['Naslov i autor','Redoslijed i sadržaj','Prijelomi i prilozi','Navodi i literatura'];
 function preflight(c){
- if(!c.chapters.length||!c.blocks.some(b=>nice(blockText(b))))return empty('Napiši prvi odlomak za probu predaje.');
+ if(!c.chapters.length||!c.blocks.some(b=>nice(blockText(b))))return empty(privateDesk(c)?'Za probu predaje potreban je barem jedan odlomak u radu.':'Napiši prvi odlomak za probu predaje.');
  const {op,book,page,i,count}=proof(c);
  const bib=book.toc.filter(e=>isBib(e)),sig=signature(c,op),seen=local(c).checks,checks=seen?.sig===sig?seen.done:[];
  const cutoff=Math.max(0,Math.min(i-3,count-7)),thumbs=book.sheets.slice(cutoff,cutoff+7);

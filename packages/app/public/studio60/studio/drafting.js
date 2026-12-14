@@ -131,7 +131,7 @@ function alternatives(c){
 }
 function pledges(c){
   const [d,u]=state(c),b=current(c,u),can=student(c),selected=d.pledges.find(a=>a.id===u.edit?.id);
-  if(!b)return empty('Dodaj odlomak u uvod pa poveži najavu s nalazom.');
+  if(!b)return empty(c.privateReview&&c.teacher&&!c.imported?'Za usporedbu najave i nalaza potreban je tekst rada.':'Dodaj odlomak u uvod pa poveži najavu s nalazom.');
   const complete=p=>p.closed&&[p.start,p.finding,p.end].every(id=>by(c,id));
   const open=d.pledges.filter(p=>!complete(p)),list=u.onlyOpen?open:d.pledges;
   const refs=[['start','Najava u uvodu','Flag'],['finding','Nalaz','ChartNoAxesColumn'],['end','Zaključak','CheckCheck']];
