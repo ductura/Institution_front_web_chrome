@@ -90,8 +90,18 @@ const actions = {
     await command(await element(selector) + '/click', {});
   },
   async type(selector, text) {
+    stage = 'editor focus';
+    const focused = () => execute('return document.activeElement === document.querySelector(arguments[0])', selector);
+    if (phone === 'iphone') {
+      await sleep(600);
+      if (!await focused()) {
+        console.log(phone, 'paragraph not focused, trying the writing control');
+        await actions.tap('#dock [data-act="startWriting"]');
+        stage = 'editor focus after writing control';
+      }
+    }
+    await until(focused);
     stage = 'text input';
-    await until(() => execute('return document.activeElement === document.querySelector(arguments[0])', selector));
     const length = () => execute('return document.querySelector(arguments[0]).textContent.length', selector);
     const before = await length();
     await command(await element(selector) + '/value', { text, value: [...text] });
@@ -129,6 +139,8 @@ const actions = {
 try {
   const result = await command('', { capabilities: { alwaysMatch: {
     browserName,
+    // A JS click on an iOS paragraph can leave the keyboard closed.
+    ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
       projectName: 'Ductura', buildName: 'Staging ' + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
