@@ -17,7 +17,10 @@ async function openReview(page: Page, version = 1) {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
       port.onmessage = ({ data }) => {
-        if (data.type === "studio-save") document.body.dataset.notes = data.state;
+        if (data.type === "studio-save") {
+          document.body.dataset.notes = data.state;
+          document.body.dataset.ticket = String(data.ticket);
+        }
         else {
           document.body.dataset.action = data.type;
           document.body.dataset.preview = data.body;
@@ -26,6 +29,9 @@ async function openReview(page: Page, version = 1) {
       };
       window.addEventListener("test-discussion", event => {
         port.postMessage({ type: "studio-defence", feed: (event as CustomEvent).detail });
+      });
+      window.addEventListener("test-save-status", event => {
+        port.postMessage({ type: "studio-status", ...(event as CustomEvent).detail });
       });
       port.postMessage({
         type: "studio-init", title: "Test", version, status: "ready", notes: {},
@@ -218,6 +224,33 @@ test("sharing one example needs a preview, with replies disabled after submissio
   await feed(page, "standards", body, replies, true);
   await expect(frame.locator("[data-do=as-discussion-share]")).toHaveCount(0);
   await expect(frame.locator("[data-as-topic]")).toHaveCount(0);
+});
+
+test("only the current confirmed save announces the criterion", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  const host = page.locator("body");
+  const toast = frame.locator(".d-toast");
+  async function report(status: string, ticket: number) {
+    await page.evaluate(detail => {
+      window.dispatchEvent(new CustomEvent("test-save-status", { detail }));
+    }, { status, ticket });
+  }
+  await go(11);
+  await click("as-new");
+  await frame.locator("#as-title").fill("Jasnoća");
+  await frame.locator("#as-desc").fill("Navedi opseg i ograničenja.");
+  await click("as-save-criterion");
+  await expect(host).toHaveAttribute("data-notes", /Jasnoća/);
+  const ticket = Number(await host.getAttribute("data-ticket"));
+  expect(ticket).toBeGreaterThan(0);
+  await expect(toast).toBeHidden();
+  await report("saved", ticket - 1);
+  await report("saving", ticket);
+  await expect(frame.locator("[data-sync]")).toHaveText("Spremam…");
+  await expect(toast).toBeHidden();
+  await report("saved", ticket);
+  await expect(toast).toHaveText("Kriterij je spremljen.");
+  await expect(toast).toBeVisible();
 });
 
 test("blind review targets its own paragraph without changing the next tool's selection", async ({ page }) => {
