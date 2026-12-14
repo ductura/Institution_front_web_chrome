@@ -302,7 +302,7 @@ function meaningExchange(c,detail){
       changedText?'Odlomak se promijenio. Za poziv otvori novi krug.':'Poziv sadrži samo pitanje.');
     const privacy=shared?'Tumačenje je poslano.':'Tvoje tumačenje ostaje privatno dok ne potvrdiš slanje.';
     const invite=!status&&!topic&&!changedText?action('meaning-invite','Pozovi studenta','MessageSquare'):'';
-    return `<div class="d-between">${note(message+' '+privacy)}<div class="d-row">${switchRole(c)}${invite}</div></div>`;
+    return `<div class="d-between">${note(message+' '+privacy)}<div class="d-row">${invite}${switchRole(c)}</div></div>`;
   }
   if(status)return note(status);
   return `<div class="d-row">${shared?tag('Tumačenje poslano','Check'):action('meaning-share','Pregledaj tumačenje za studenta','MessageSquare')}
@@ -515,6 +515,15 @@ function navEntry(c,key,item,list,label,create){
   return `<div class="d-between"><div class="mn-grow">${list.length?opt(key,label,Object.fromEntries(list.map((x,i)=>[x.id,num(i)+' · '+short(x.title,80)])),item?.id):''}</div>${create||''}</div>`;
 }
 const sampleTag=x=>x.example?tag('Ogledni primjer','BookOpen'):'';
+const adviceBody=r=>[r.title,'A) '+r.options[0],'B) '+r.options[1],'Koji smjer biraš i zašto?'].join('\n');
+function adviceActions(c,r,live){
+  const canTransfer=live&&!changed(live.text,r.text);
+  const body=adviceBody(r),shorten=canTransfer&&body.length>2000;
+  const editor=shorten?area('advice-summary','Skrati komentar na najviše 2000 znakova. Izvorni prijedlozi ostaju spremljeni.',body,'',body.length):'';
+  const transfer=canTransfer?button('mn-advice-comment','U komentar','MessageSquareText','quiet',
+    shorten?'aria-label="Prenesi sažetak u komentar"':'aria-label="Prenesi oba prijedloga u komentar" title="Prenesi oba prijedloga u komentar"'):'';
+  return `${editor}<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${transfer}${switchRole(c)}</div></div>`;
+}
 function advice(c){
   const real=!!D30.host.nativeTools&&!c.imported;
   const a=seed(c),u=ui(c),r=current(c,'advice'),b=focus(c,'advice-new',c.demo?'b':'');
@@ -530,7 +539,7 @@ function advice(c){
     <div class="d-between"><span class="mn-letter">${i?'B':'A'}</span>${chosen?.index===i?tag('Odabrano','Check'):mini('Prijedlog '+(i?'B':'A'))}</div>${txt(s)}</article>`).join('');
   const question=`<div class="d-stack"><div class="d-between"><h2>${h(r.title)}</h2>${sampleTag(r)}</div>${paper(r.text,r.heading+' · '+r.version)}
     ${!live?note('Izvorni je odlomak uklonjen.'):changed(live.text,r.text)?note('U radu postoji noviji odlomak. Savjeti se odnose na ovu snimku.'):''}</div>`;
-  const result=real?`<div class="d-between">${note('Prijedlozi su privatni do potvrde slanja.')}<div class="d-row">${switchRole(c)}${live&&!changed(live.text,r.text)?button('mn-advice-comment','U komentar','MessageSquareText','quiet','aria-label="Prenesi oba prijedloga u komentar" title="Prenesi oba prijedloga u komentar"'):''}</div></div>`:chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
+  const result=real?adviceActions(c,r,live):chosen?`<section class="d-card d-stack">${mini('Obrazloženje studenta')}${txt(chosen.why)}
     <div class="d-between">${note('Izbor je povezan s prijedlogom dogovora.')}${action('advice-open','Otvori dogovor','ArrowRight','primary',chosen.link)}</div></section>`:c.teacher?`<div class="d-between">${note('Student bira smjer i obrazlaže izbor.')}${switchRole(c)}</div>`:
     `<section class="d-card d-stack"><h3>Koji smjer želiš predložiti mentoru?</h3>
       ${opt('choice','Moj izbor',{'':'Odaberi smjer',a:'Prijedlog A',b:'Prijedlog B'},'')}
@@ -554,8 +563,11 @@ screen('advice',advice,(c,cmd,id)=>{
   if(cmd==='advice-comment'&&c.teacher&&!c.imported&&D30.host.nativeTools){
     const block=get(c,r.block);
     if(!block||changed(block.text,r.text))return c.toast('Odlomak se promijenio. Provjeri rad.');
-    const body=[r.title,'A) '+r.options[0],'B) '+r.options[1],'Koji smjer biraš i zašto?'].join('\n');
-    if(body.length>2000)return c.toast('Za komentar skrati prijedloge na ukupno 2000 znakova.');
+    const original=adviceBody(r),body=original.length>2000?read(c,'advice-summary'):original;
+    if(!body||body.length>2000){
+      c.root.querySelector('#mn-advice-summary')?.focus();
+      return c.toast(body?'Za komentar skrati prijedloge na ukupno 2000 znakova.':'Upiši sažetak prijedloga.');
+    }
     return D30.host.comment(r.block,body);
   }
   if(cmd==='advice-open'&&r.choice?.link===id){u.agreements=id;u.newAgreement=false;return c.go('agreements')}
@@ -572,6 +584,7 @@ screen('advice',advice,(c,cmd,id)=>{
   bind(c,'advice',id=>{ui(c).advice=id;c.refresh()});
   bind(c,'advice-new',id=>pick(c,'advice-new',id));
   keepDraft(c,'advice:'+read(c,'advice-new'),['topic','opt-a','opt-b']);
+  if(c.root.querySelector('#mn-advice-summary'))keepDraft(c,'summary:'+current(c,'advice').id,['advice-summary']);
   publicationHint(c,'advice-create',['topic','opt-a','opt-b'],'Slijedi pregled prijedloga. Student će ih vidjeti tek kad ih preneseš u komentar i potvrdiš slanje.');
 });
 

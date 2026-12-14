@@ -5,6 +5,11 @@
 .d30 .sc-journal{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start;gap:18px}
 .d30 .sc-var,.d30 .sc-item{padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0}
 .d30 .sc-var .d-btn{min-height:28px;padding-block:4px;overflow-wrap:anywhere}
+.d30 :where(h2+.sc-storage,.sc-storage+div){margin-top:7px}
+.d30 .sc-storage summary{display:block;cursor:help}
+.d30 .sc-storage summary::-webkit-details-marker{display:none}
+.d30 .sc-storage summary:is(:hover,:focus-visible),.d30 .sc-storage[open] summary{text-decoration:underline;text-underline-offset:3px}
+.d30 .sc-storage[open] p{margin-block:8px 0}
 .d30 .sc-note{white-space:pre-wrap;overflow-wrap:anywhere}
 .d30 .sc-result{position:relative;font-variant-numeric:tabular-nums;overflow:hidden;background:linear-gradient(to bottom,transparent 71%,color-mix(in srgb,var(--paperaccent) 5%,transparent)),var(--paper)}
 .d30 .sc-result .d-note{color:var(--ink2)}

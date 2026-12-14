@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { afterEach, expect, it } from "vitest";
 
 type Screen = {
-  firstText(context: object): boolean;
+  firstText(context: object, next?: object): boolean;
   render(context: object): string;
   mount(context: object): (() => void) | undefined;
   action(context: object, command: string, button: HTMLElement): void;
@@ -30,7 +30,7 @@ function review(name = "rubric") {
   let id = 0;
   let cleanup: (() => void) | undefined;
   const c = {
-    host: "mentor", teacher: true, privateReview: true, title: "Test", version: "",
+    host: "mentor", key: "test-work", teacher: true, privateReview: true, title: "Test", version: "",
     uid: () => String(++id), data: {}, ui: {}, blocks: [] as object[], selected: "", root,
     refresh() {
       cleanup?.();
@@ -40,8 +40,9 @@ function review(name = "rubric") {
   };
   c.refresh();
   const field = (key: string) => root.querySelector<HTMLInputElement | HTMLTextAreaElement>("#as-" + key)!;
-  const click = (key: string) => screen.action(c, "as-" + key, root.querySelector<HTMLElement>(`[data-do="as-${key}"]`)!);
-  const firstText = () => screen.firstText(c);
+  const click = (key: string, button = root.querySelector<HTMLElement>(`[data-do="as-${key}"]`)!) =>
+    screen.action(c, "as-" + key, button);
+  const firstText = (next?: object) => screen.firstText(c, next);
   const receive = () => {
     discussion.available = false;
     events.dispatchEvent(new Event("studio-discussion"));
@@ -91,4 +92,73 @@ it("keeps an active rating explanation and the cursor across discussion updates"
   expect(next.value).toBe("Privatno mišljenje.");
   expect([next.selectionStart, next.selectionEnd]).toEqual([2, 6]);
   expect(JSON.stringify(c.data)).not.toContain("Privatno mišljenje.");
+});
+
+it("offers the first paragraph without interrupting an active evaluation", () => {
+  const { c, firstText, field, click } = review();
+  const text = field("explain");
+  text.focus();
+  text.value = "Privatno mišljenje.";
+  text.setSelectionRange(3, 5);
+  const blocks = [{ id: "p1", kind: "p", chapter: 1, heading: "Uvod", text: "Tekst." }];
+  expect(firstText({ key: "other", blocks })).toBe(false);
+  expect(field("rubric-block")).toBeNull();
+  expect(firstText({ key: c.key, blocks })).toBe(false);
+  expect(document.activeElement).toBe(text);
+  expect([text.selectionStart, text.selectionEnd]).toEqual([3, 5]);
+  expect(field("rubric-block").value).toBe("p1");
+  expect(c.root.querySelector("[data-do=as-discussion-invite]")).not.toBeNull();
+  text.dispatchEvent(new Event("input"));
+  click("link");
+  expect(field("paragraph").value).toBe("p1");
+  expect(field("explain").value).toBe("Privatno mišljenje.");
+});
+
+it("keeps focus on a mobile criterion switch and a rating during a discussion update", () => {
+  const { c, field, receive } = review();
+  const chooser = c.root.querySelector<HTMLSelectElement>("#as-choose")!;
+  chooser.focus();
+  chooser.selectedIndex = 1;
+  chooser.dispatchEvent(new Event("change"));
+  expect(document.activeElement).toBe(field("choose"));
+  expect(field("choose").value).toBe(chooser.value);
+  const rating = c.root.querySelector<HTMLInputElement>("input[name=as-rating]")!;
+  rating.focus();
+  rating.click();
+  receive();
+  expect(document.activeElement).toBe(c.root.querySelector("input[name=as-rating]:checked"));
+});
+
+it("updates the privacy instructions in place on first text and keeps unavailable comments unavailable", () => {
+  for (const available of [true, false]) {
+    const { c, firstText, click, field, receive } = review();
+    if (!available) receive();
+    click("assessment-info", document.createElement("button"));
+    const panel = c.root.querySelector("#as-info")!;
+    expect(panel.textContent).toContain(available ? "Za komentar je potreban odlomak" : "Razgovor trenutačno nije dostupan");
+    const blocks = [{ id: "p1", kind: "p", chapter: 1, text: "Tekst." }];
+    expect(firstText({ key: c.key, blocks })).toBe(false);
+    expect(document.activeElement).toBe(panel);
+    expect(panel.textContent).toContain(available ? "Odaberi kriterij i odlomak" : "Razgovor trenutačno nije dostupan");
+    expect(Boolean(field("rubric-block"))).toBe(available);
+    expect(c.root.querySelectorAll("[data-do=as-link]")).toHaveLength(1);
+  }
+});
+
+it("finds the paragraph from a blind draft across chapters and preserves the other draft", () => {
+  const { c, field, click } = review("blind");
+  c.blocks = [1, 2].map(chapter => ({ id: "p" + chapter, kind: "p", chapter, text: "Dio " + chapter }));
+  c.refresh();
+  field("blind-note").value = "Prvi osvrt";
+  click("blind-draft");
+  click("after");
+  field("blind-note").value = "Drugi osvrt";
+  field("blind-note").dispatchEvent(new Event("input"));
+  const action = c.root.querySelector<HTMLElement>(".as-entry [data-do=as-blind-pick]")!;
+  action.focus();
+  click("blind-pick", action);
+  expect(document.activeElement).toBe(c.root.querySelector(".as-blind-line[aria-pressed=true]"));
+  expect(c.selected).toBe("p1");
+  click("after");
+  expect(field("blind-note").value).toBe("Drugi osvrt");
 });

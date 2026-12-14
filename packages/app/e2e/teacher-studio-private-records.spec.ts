@@ -199,14 +199,17 @@ test("a text-only voice note opens the original paragraph in a comment draft", a
   await expect(saved.locator("audio, [data-do=shareVoice]")).toHaveCount(0);
   const transfer = saved.getByRole("button", { name: "U komentar", exact: true });
   await expect(transfer).toHaveAccessibleDescription("Prije slanja pregledaj komentar za studenta.");
-  await page.setViewportSize({ width: 360, height: 720 });
   const buttons = saved.locator(".d-between button");
   await expect(buttons).toHaveCount(3);
-  await expect.poll(() => buttons.evaluateAll(async elements => {
-    await document.fonts.ready;
-    const rects = elements.map(element => element.getBoundingClientRect());
-    return rects.every(rect => rect.top === rects[0]?.top && rect.width >= 44 && rect.height >= 44);
-  })).toBe(true);
+  for (const width of [320, 340, 360, 390, 400]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect.poll(() => buttons.evaluateAll(async elements => {
+      await document.fonts.ready;
+      const rects = elements.map(element => element.getBoundingClientRect());
+      return rects.every((rect, index) => rect.top === rects[0]?.top && rect.width >= 44 && rect.height >= 44 &&
+        elements[index]!.scrollWidth <= elements[index]!.clientWidth);
+    }), { message: `Voice note actions at ${width}px` }).toBe(true);
+  }
   expect(await actions()).toEqual([]);
   await transfer.click();
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "first", quote: "Prvi odlomak.", body }]);
@@ -268,6 +271,38 @@ test("the passport keeps unsaved text and the selected paragraph through filteri
   await click("publish");
   await click("add");
   await expect(entry).toHaveValue("");
+});
+
+test("switching passport milestones isolates drafts and cancel only clears the active one", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 60);
+  const reviewButton = frame.locator('[data-do="add"][data-id="review"]');
+  const defenseButton = frame.locator('[data-do="add"][data-id="defense"]');
+  const entry = frame.locator("#wt-entry");
+  const linked = frame.locator("#wt-linked");
+  const stage = frame.locator("#wt-stage");
+  await reviewButton.click();
+  await linked.selectOption("");
+  await entry.fill("Privatni dogovor");
+  await defenseButton.click();
+  await expect(entry).toHaveValue("");
+  await linked.selectOption({ index: 2 });
+  const second = await linked.inputValue();
+  await entry.fill("Tekst za obranu");
+  await stage.selectOption("review");
+  await expect(stage).toBeFocused();
+  await expect(entry).toHaveValue("Privatni dogovor");
+  await expect(linked).toHaveValue("");
+  await click("cancel");
+  await expect(defenseButton).toBeFocused();
+  await reviewButton.click();
+  await expect(entry).toHaveValue("");
+  await defenseButton.click();
+  await expect(linked).toHaveValue(second);
+  await expect(entry).toHaveValue("Tekst za obranu");
+  await click("publish");
+  await expect(frame.locator(".wt-timeline")).toContainText("Tekst za obranu");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Privatni dogovor/);
+  expect(await actions()).toEqual([]);
 });
 
 test("preparing a comment directly from the passport does not publish or add a milestone", async ({ page }) => {

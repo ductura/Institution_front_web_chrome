@@ -170,7 +170,8 @@ function openPair(tool){
  toast('Druga uloga otvara se u novoj kartici. Ako je blokirana, promijeni ulogu ovdje.')
 }
 
-function unmount(){if(typeof cleanup==='function')cleanup();cleanup=null}
+let pendingFirstText=null;
+function unmount(){pendingFirstText=null;if(typeof cleanup==='function')cleanup();cleanup=null}
 // An imported document has its own transient UI. It cannot consume or replace
 // unsent drafts from the teacher's current submission, even if block IDs match.
 let sourceView=null;
@@ -220,20 +221,35 @@ function go(k='home',a={}){
  if(args.block)selected=args.block;
  render(0,true);
 }
+function redrawFirstText(view){
+ if(ctx!==view||shell.hidden||!head.querySelector('#d-teacher[hidden]')||window.getSelection()?.isCollapsed===false)return;
+ const focused=document.activeElement,heading=focused?.id==='d30-title',teacher=focused===head.querySelector('[data-sys=teacher]');
+ if(shell.contains(focused)&&!heading&&!teacher&&focused!==scroll)return;
+ const y=scroll.scrollTop;
+ unmount();
+ render(y,heading);
+ if(teacher)head.querySelector('[data-sys=teacher]').focus({preventScroll:true});
+}
 function firstText(){
  if(shell.hidden||!ctx.privateReview||ctx.imported||ctx.blocks.length)return;
  // A tool can update options in place, or request a redraw for an idle view.
  // Keep an active selection, the directory, and any open teacher menu intact.
  const model=D30.host.read();
+ if(model.key!==ctx.key||!model.blocks.length)return;
  const refresh=screens.get(key)?.firstText?.(ctx,model);
+ // Keep search results and the caret intact while enabling the toolbar.
+ if(key==='home')ctx.blocks=model.blocks;
+ // Tools that populated their own pickers skipped render(). Set the same
+ // toolbar target as a fresh open without linking anything in the form.
+ if(ctx.blocks.length&&!ctx.selected){
+  pick(ctx.blocks[0].id);
+  head.querySelector('[data-sys=comment]').hidden=false;
+ }
  const waiting=root.querySelector('[data-await-first-text]')||
    (root.querySelector('.d-empty')&&!root.querySelector('input,textarea,select,button,[contenteditable]'));
- const focused=document.activeElement,heading=focused?.id==='d30-title';
- if(key!=='home'&&(refresh??waiting)&&head.querySelector('#d-teacher[hidden]')&&
-    (heading||!shell.contains(focused))&&window.getSelection()?.isCollapsed!==false){
-  const y=scroll.scrollTop;
-  unmount();
-  render(y,heading);
+ if(key!=='home'&&(refresh??waiting)){
+  if(head.querySelector('#d-teacher:not([hidden])'))pendingFirstText=ctx;
+  else redrawFirstText(ctx);
  }
  toast('Stigao je prvi odlomak rada.');
 }
@@ -357,6 +373,12 @@ function boot(){
   if(!menu)return;
   menu.hidden=!show;
   button.setAttribute('aria-expanded',String(show));
+  if(!show&&pendingFirstText){
+   // Let Escape restore focus or a selected command change screens first.
+   const view=pendingFirstText;
+   pendingFirstText=null;
+   queueMicrotask(()=>redrawFirstText(view));
+  }
  }
  shell.addEventListener('focusin',e=>{
   if(inReview()&&!e.target.closest('#d-teacher,[data-sys=teacher]'))teacherMenu(false);

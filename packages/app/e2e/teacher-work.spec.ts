@@ -534,7 +534,39 @@ async function newTeacherWork(page: Page) {
 }
 
 for (const width of [400, 1440]) {
-  test(`new live work at ${width} opens all Studio tools before the first paragraph and retains private notes`, async ({ page }) => {
+  test(`all 60 entries open and return on a blank live work at ${width}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 900 });
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    const { seen } = await newTeacherWork(page);
+    const open = page.getByRole("button", { name: "Studio", exact: true });
+    const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
+    await open.click();
+    await expect(search).toBeVisible();
+    const screens = new Set<string>();
+    for (let n = 1; n <= 60; n++) {
+      await search.fill(String(n));
+      const hit = studio.locator(".d-directory button:not([hidden])");
+      await expect(hit).toHaveCount(1);
+      const id = await hit.getAttribute("data-dgo");
+      expect(id).toBeTruthy();
+      screens.add(id!);
+      const title = await hit.locator("span").first().innerText();
+      await search.press("Enter");
+      await expect(studio.locator("#d30-title"), `Tool ${n}`).toHaveText(title);
+      await expect(studio.locator(".d-content"), `Tool ${n}`).not.toBeEmpty();
+      await expect(studio.locator("[data-sys=comment]")).toBeHidden();
+      await studio.locator("button.d-logo").click();
+      await expect(search).toBeVisible();
+    }
+    expect(screens.size).toBe(49);
+    expect(seen).not.toContain("/api/v1/comments/create");
+    expect(errors).toEqual([]);
+  });
+
+  test(`new live work at ${width} retains private notes through the first paragraph`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
@@ -544,17 +576,6 @@ for (const width of [400, 1440]) {
     const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
     await open.click();
     await expect(search).toBeVisible();
-    const tools = await search.evaluate(input => {
-      const field = input as HTMLInputElement;
-      return Array.from({ length: 60 }, (_, i) => {
-        field.value = String(i + 1);
-        field.dispatchEvent(new Event("input", { bubbles: true }));
-        const matches = document.querySelectorAll<HTMLElement>(".d-directory button:not([hidden])");
-        return matches.length === 1 ? matches[0]!.dataset.dgo : null;
-      });
-    });
-    expect(tools.every(Boolean)).toBe(true);
-    expect(new Set(tools).size).toBe(49);
     await search.fill("24");
     await search.press("Enter");
     await studio.getByRole("button", { name: "označi hipotezu", exact: true }).click();

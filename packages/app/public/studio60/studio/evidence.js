@@ -61,7 +61,18 @@
     const role=ctx.teacher?'teacher':'student';
     if(u.role!==role){Object.assign(u,{role,edit:null,importing:false,remove:false,confirm:false});}
     if(ctx.args?.block&&u.arg!==ctx.args){
-      u.arg=ctx.args;u.pid=ctx.args.block;u.sid=s.sets.find(d=>d.blocks.includes(u.pid))?.id;
+      u.arg=ctx.args;u.pid=ctx.args.block;
+      const attached=s.sets.find(d=>d.blocks.includes(u.pid));
+      if(review(ctx)){
+        // A map node can point to a number without a separate whole-paragraph attachment.
+        const related=links(ctx,s).filter(a=>a.link.pid===u.pid&&numeric(a.v));
+        const matches=related.filter(a=>a.t);
+        const active=matches.find(({link:l})=>l.sid===u.sid&&l.r===u.r&&l.c===u.c);
+        // With only a lost anchor, show it for repair instead of an unrelated first table.
+        const match=active||matches.find(a=>a.link.sid===u.sid)||matches[0]||(!attached&&related[0]);
+        const link=match?.link;
+        pick(u,link?.sid??attached?.id,link?.r,link?.c);
+      }else u.sid=attached?.id;
     }
     return {s,u,terms:s.terms[role]};
   }
@@ -337,8 +348,10 @@
       return;
     }
     if(k==='calculate'&&review(ctx)&&d){
-      const linked=s.links.find(l=>l.sid===d.id&&l.r===u.r&&l.c===u.c);
-      return ctx.go('calculations',{sid:d.id,block:linked?.pid||d.blocks[0]||ctx.selected});
+      const matches=links(ctx,s).filter(a=>a.d===d&&a.link.r===u.r&&a.link.c===u.c&&a.t);
+      const linked=(matches.find(a=>a.link.pid===u.pid)||matches[0])?.link;
+      const attached=d.blocks.includes(u.pid)&&find(ctx,u.pid)?u.pid:d.blocks.find(pid=>find(ctx,pid));
+      return ctx.go('calculations',{sid:d.id,block:linked?.pid||attached||ctx.selected});
     }
     if(k==='numbers'&&review(ctx)&&u.importing){
       const b=find(ctx,read(ctx,'paragraph'));
@@ -378,7 +391,9 @@
     }
     if(k==='attach'){
       const id=read(ctx,'attach');if(!find(ctx,id)||d.blocks.includes(id))return;
-      d.blocks.push(id);return refresh('Odlomak je povezan.');
+      d.blocks.push(id);
+      if(review(ctx))u.pid=id;
+      return refresh('Odlomak je povezan.');
     }
     if(k==='detach'){d.blocks=d.blocks.filter(id=>id!==data.pid);return refresh('Veze s brojevima ostale su sačuvane.');}
     if(k==='set-value'){

@@ -219,3 +219,30 @@ test("advice drafts are local to the paragraph and the student example receives 
   await click("advice-new");
   await expect(field("topic")).toHaveValue("");
 });
+
+test("a long pair of suggestions can be shortened for a comment without changing the saved advice", async ({ page }) => {
+  const { field, click, go } = await review(page);
+  const host = page.locator("body");
+  await go(41);
+  await field("topic").fill("Izbor uzorka");
+  await field("opt-a").fill("Opiši uzorak. ".repeat(90));
+  await field("opt-b").fill("Usporedi uzorke. ".repeat(75));
+  await click("advice-create");
+  const summary = field("advice-summary");
+  await expect(summary).toHaveValue(/^Izbor uzorka\nA\) Opiši uzorak\.[\s\S]+\nB\) Usporedi uzorke\./);
+  await click("advice-comment");
+  await expect(summary).toBeFocused();
+  await expect(host).not.toHaveAttribute("data-comment");
+  await summary.fill("   ");
+  await click("advice-comment");
+  await expect(host).not.toHaveAttribute("data-comment");
+  const text = "Sažetak za studenta. Koji smjer biraš i zašto?";
+  await summary.fill(text);
+  await go(38);
+  await go(41);
+  await expect(summary).toHaveValue(text);
+  await click("advice-comment");
+  await expect(host).toHaveAttribute("data-comment", text);
+  await expect(host).toHaveAttribute("data-notes", /Opiši uzorak\. Opiši uzorak\./);
+  await expect(host).not.toHaveAttribute("data-notes", /Sažetak za studenta/);
+});

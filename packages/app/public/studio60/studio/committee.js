@@ -64,7 +64,10 @@ function club(c){
     const turns=r.turns.map(t=>({...t,id:r.number+'-'+t.id,reply:t.reply&&verifiedReply(c,claim,t.reply)}));
     return {...r,pid:claim.pid,claim,turns};
   });
-  return {revision:JSON.stringify(source),rounds};
+  // An unrelated discussion reply must not reopen the defence and move focus
+  // out of the question or discard a text selection in progress.
+  const revision=source&&JSON.stringify([source.rounds,source.available,source.submitted,source.firstQuestion]);
+  return {revision,rounds};
 }
 function ui(c){
   if(c.ui.committee?.key!==c.key||!c.ui.committee)c.ui.committee={key:c.key,temporary:{}};
@@ -148,8 +151,9 @@ function paper(c,draft){
   <div class="cm-feedback ${mark?'cm-marked-ok':''}" aria-live="polite">${icon(mark?'Check':'TextSelect',16)}${mark?'Označeno · '+h(cut(excerpt(mark),96)):'Povuci po tekstu pa potvrdi odabir ili označi cijeli odlomak.'}</div>`
 }
 function picker(c,draft,search=false){
-  return `<div class="d-stack cm-picker">${search?field('cm-search','Pronađi dokaz u radu','','Pretraži tekst ili naziv poglavlja','search','autocomplete="off"'):''}
-    <label class="d-field" for="cm-source"><span>Odlomak rada</span><select id="cm-source">${sourceOptions(choices(c,draft),draft.pid)}</select></label>
+  const query=search&&mentorDeck(c)?draft.search||'':'',list=choices(c,draft,query.trim());
+  return `<div class="d-stack cm-picker">${search?field('cm-search','Pronađi dokaz u radu',query,'Pretraži tekst ili naziv poglavlja','search','autocomplete="off"'):''}
+    <label class="d-field" for="cm-source"><span>Odlomak rada</span><select id="cm-source"${query&&!list.length?' disabled':''}>${sourceOptions(list,draft.pid)}</select></label>
     <div class="d-stack" id="cm-paper">${paper(c,draft)}</div></div>`
 }
 function mountPicker(c,draft){
@@ -165,6 +169,7 @@ function mountPicker(c,draft){
   const paint=()=>{lastRange=null;paperBox.innerHTML=paper(c,draft)};
   sel.onchange=()=>{setSource(c,draft,sel.value);paint()};
   if(search)search.oninput=()=>{
+    if(mentorDeck(c))draft.search=search.value;
     const list=choices(c,draft,search.value.trim());sel.disabled=!list.length;
     sel.innerHTML=sourceOptions(list,draft.pid);
     if(!list.some(b=>b.id===draft.pid))setSource(c,draft,sel.value);
@@ -454,17 +459,30 @@ function deck(c){
   return c.data.slides
 }
 function current(c){return selected(deck(c).items,ui(c).slide)}
+// Browsing a saved slide need not discard another slide's unfinished edits.
+// Only this work's in-memory UI holds drafts. Neither the deck nor its
+// presentation sees new notes until the teacher explicitly saves them.
+function parkSlide(c){
+  const u=ui(c),draft=u.editSlide;
+  if(mentorDeck(c)&&draft)(u.slideDrafts??=new Map()).set(draft.key,draft)
+}
 function beginSlide(c,entry){
   const u=ui(c),b=entry?get(c,entry.span.pid):get(c,c.args?.block||c.selected);
-  u.present=false;u.slideReview=false;u.remove='';u.editSlide={
+  parkSlide(c);
+  const key=entry?'edit:'+entry.id:'new:'+(c.args?.block||'');
+  const previous=mentorDeck(c)&&u.slideDrafts?.get(key);
+  u.slideDrafts?.delete(key);
+  u.present=false;u.slideReview=false;u.remove='';u.editSlide=previous||{
+    key,
     id:entry?.id||'',caption:entry?.title??'',notes:deck(c).notes[entry?.id]||'',
     theme:entry?.theme||'paper',orig:entry?.span
   };
-  ensureSource(c,u.editSlide,'slide',b?.id,entry?.span)
+  if(!previous)ensureSource(c,u.editSlide,'slide',b?.id,entry?.span)
 }
 function jumpToSlide(c,item){
   if(!item)return;
   const u=ui(c);
+  parkSlide(c);
   u.slide=item.id;u.remove='';u.editSlide=null;
   c.refresh()
 }
@@ -522,7 +540,12 @@ function slideView(c){
   if(canCompose(c)&&u.editSlide){
     // A teacher can open the composer before the student writes anything.
     const d=u.editSlide;
-    if(mentorDeck(c)&&!d.orig&&!('pid' in d))ensureSource(c,d,'slide',c.selected);
+    if(mentorDeck(c)){
+      if(!d.orig&&!('pid' in d))ensureSource(c,d,'slide',c.selected);
+      if(d.mark&&!matches(d.mark,get(c,d.pid)))d.mark=null;
+      const list=choices(c,d,(d.search||'').trim());
+      if((d.pid||list.length)&&!list.some(b=>b.id===d.pid))setSource(c,d,list[0]?.id)
+    }
     return split(slideForm(c,d),rail)
   }
   if(!item)return split(stage('Izlaganje',mentorDeck(c)&&!paragraphs(c).length?'Rad još nema odlomaka':'Odaberi prvi ulomak','Izvorni tekst · vlastite bilješke')+card(
@@ -610,6 +633,7 @@ function slideAction(c,cmd,elClicked){
     case 'confirm':
       if(!item||u.remove!==item.id||id!==item.id)return;
       delete u.temporary['slide-'+item.id];
+      u.slideDrafts?.delete('edit:'+item.id);
       list.splice(index,1);delete s.notes[item.id];u.remove='';u.slide=(list[index]||list.at(-1))?.id;s.example=false;
       return c.refresh('Slajd je uklonjen. Rad je nepromijenjen.')
   }

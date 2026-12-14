@@ -23,13 +23,15 @@ function open(name: string) {
   const load = (file: string) => vm.runInContext(
     readFileSync(join(import.meta.dirname, "../../../../public/studio60/studio", file), "utf8"), env);
   load("core.js");
+  const feed = { rounds: [], available: true, submitted: false, topics: [] as string[] };
+  if (name === "live") env.D30.host = { defence: () => feed };
   env.D30.register = (key: string, tool: Screen) => screens.set(key, tool);
   load(name === "passport" || name === "desk" ? "worktable.js" : "committee.js");
   const tool = screens.get(name)!;
   let release: (() => void) | undefined;
   const c = {
     key: next.key, privateReview: true, teacher: true, imported: false, root, ui: {}, data: {}, sources: [], uid: () => "note1", save: vi.fn(),
-    blocks: [] as (typeof passage)[], comment: vi.fn(), record: vi.fn(), args: {}, title: "Vrt",
+    blocks: [] as (typeof passage)[], comment: vi.fn(), record: vi.fn(), go: vi.fn(), args: {}, title: "Vrt",
     refresh() {
       release?.();
       root.innerHTML = tool.render(c);
@@ -39,8 +41,33 @@ function open(name: string) {
     },
   };
   c.refresh();
-  return { c, tool, release: () => release?.(), action: (cmd: string) => tool.action(c, cmd, document.createElement("button")) };
+  function action(cmd: string, id = "") {
+    const button = document.createElement("button");
+    button.dataset.cmid = id;
+    tool.action(c, cmd, button);
+  }
+  return { c, tool, release: () => release?.(), action, feed, listeners: env.addEventListener };
 }
+
+it("keeps a defence selection when other discussion topics change but reacts to a locked submission", () => {
+  const { c, feed, listeners, release } = open("live");
+  c.blocks = next.blocks;
+  c.refresh();
+  const [, refresh] = listeners.mock.calls.at(-1)!;
+  const field = c.root.querySelector<HTMLTextAreaElement>("#cm-question")!;
+  field.focus();
+  field.value = "Koji vrt?";
+  field.setSelectionRange(2, 5);
+  feed.topics.push("Drugi razgovor");
+  refresh();
+  expect(c.go).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(field);
+  expect([field.selectionStart, field.selectionEnd]).toEqual([2, 5]);
+  feed.submitted = true;
+  refresh();
+  expect(c.go).toHaveBeenCalledExactlyOnceWith("live", c.args);
+  release();
+});
 
 it.each(["live", "slides"])("shows the first real passage when %s was opened before writing", (name) => {
   const { c, tool, action, release } = open(name);
@@ -51,6 +78,62 @@ it.each(["live", "slides"])("shows the first real passage when %s was opened bef
   c.refresh();
   expect(c.root.querySelector("#cm-copy mark")?.textContent).toBe(passage.text);
   expect(c.root.querySelector(name === "slides" ? "#cm-caption" : "#cm-question")).not.toBeNull();
+  expect(c.comment).not.toHaveBeenCalled();
+  release();
+});
+
+it("keeps slide drafts separate when browsing and never projects or stores unsaved edits", () => {
+  const { c, action, release } = open("slides");
+  const field = (name: string) => c.root.querySelector<HTMLInputElement>("#cm-" + name)!;
+  const fill = (name: string, value: string) => {
+    field(name).value = value;
+    field(name).dispatchEvent(new Event(name === "theme" ? "change" : "input"));
+  };
+  c.blocks = [passage, { ...passage, id: "p2", heading: "Zaključak", text: "Jedan. Dva." }];
+  action("cm-add");
+  fill("caption", "Prvi");
+  action("cm-save-slide");
+  action("cm-edit");
+  fill("search", "Zaključak");
+  const second = '[data-do="cm-frag"][data-cmid="1"]';
+  c.root.querySelector<HTMLButtonElement>(second)!.focus();
+  action("cm-frag", "1");
+  expect(document.activeElement).toBe(c.root.querySelector(second));
+  fill("notes", "Privatno");
+  fill("theme", "berry");
+  action("cm-add");
+  expect(field("notes").value).toBe("");
+  fill("caption", "Drugi");
+  fill("search", "Nema rezultata");
+  action("cm-slide", "note1");
+  action("cm-present");
+  expect(c.root.querySelector("#cm-stage")?.textContent).toContain("Prvi");
+  expect(c.root.textContent).not.toContain("Privatno");
+  expect(JSON.stringify(c.data)).not.toMatch(/Privatno|Drugi/);
+  action("cm-leave");
+  action("cm-slide-mode");
+  action("cm-edit");
+  expect(field("notes").value).toBe("Privatno");
+  expect(field("theme").value).toBe("berry");
+  expect(field("search").value).toBe("Zaključak");
+  expect(field("source").value).toBe("p2");
+  expect(c.root.querySelector("#cm-copy mark")?.textContent).toBe("Dva.");
+  action("cm-slide", "note1");
+  c.blocks[1] = { ...passage, id: "p2", heading: "Zaključak", text: "Promijenjeni tekst." };
+  action("cm-edit");
+  expect(c.root.querySelector("#cm-copy mark")).toBeNull();
+  expect(field("notes").value).toBe("Privatno");
+  action("cm-cancel");
+  action("cm-edit");
+  expect(field("notes").value).toBe("");
+  expect(field("source").value).toBe("p1");
+  action("cm-add");
+  expect(field("caption").value).toBe("Drugi");
+  expect(field("source").disabled).toBe(true);
+  action("cm-cancel");
+  action("cm-add");
+  expect(field("caption").value).toBe("");
+  expect(field("search").value).toBe("");
   expect(c.comment).not.toHaveBeenCalled();
   release();
 });

@@ -80,7 +80,7 @@
   .d30 .dc-meter output {font-size: 17px}
 }
 .d30 .dc-message:has([data-do=prepareTranscript]) {container: voice-card / inline-size}
-@container voice-card (max-width: 314px) {
+@container voice-card (max-width: 352px) {
   .d30 .dc-message .d-between:has([data-do=prepareTranscript]) {gap: 5px}
   .d30 .dc-message .d-between:has([data-do=prepareTranscript]) .d-btn {padding-inline: 3px;gap: 4px;min-height: 44px}
 }

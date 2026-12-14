@@ -91,6 +91,12 @@ Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `CO
 
 Za dodatnu dijagnostiku koristi `COMPARE_SIGNED=same-input`. U toj provjeri izvorni prikaz iz ZIP-a u memoriji čita model iste testne predaje bez unaprijed unesenih oglednih sadržaja. Ovlasti, naredbe, stilovi i prikaz ostaju odvojeni. Snimke i rezultati imaju zasebna imena. U toj usporedbi potpuno se podudaralo 41 od 49 prikaza na računalu i 43 od 49 na mobitelu. Rezultat se ne ubraja u izravnu usporedbu s izvornim ZIP-om.
 
+### Novi rad bez odlomaka
+
+U `teacher-work.spec.ts` testovi `all 60 entries` na obje širine upisuju broj svake funkcije, tipkom Enter otvaraju alat, uspoređuju naslov s rezultatom pretrage, provjeravaju da alat prikazuje sadržaj i vraćaju se u imenik. Ukupno je 60 stavki za 49 različitih ekrana. To provjerava otvaranje. Za radnje unutar alata služe zasebni scenariji.
+
+Testovi u `teacher-studio-research.spec.ts` provjeravaju dolazak prvog odlomka dok je otvoren izbornik nastavnika, dok se pretražuje imenik i tijekom unosa tablice. Provjera čuva tekst i položaj pokazivača. Komentar i reprodukcija dobivaju oznaku stvarnog odlomka. Priprema komentara ne šalje poruku studentu.
+
 ### Usporedba nakon radnji
 
 Za ponavljanje usporedbe unutarnjih prikaza na istoj testnoj predaji pokreni obje naredbe iz korijena repozitorija uz pokrenutu lokalnu aplikaciju. Podaci su izmišljeni.
@@ -102,7 +108,7 @@ COMPARE_SIGNED=steps VIEW_WIDTH=400 REPORT_DIR=viz-out/steps-mobile node scripts
 
 U datoteci `steps.json` svaki od 159 koraka ima broj funkcije i redni broj unutar nje. `immediate` uspoređuje neizrezane snimke nakon iscrtavanja. Ako je vidljiva privremena poruka, `status` bilježi novu usporedbu nakon što poruka sama nestane. Inače se zadržava prva usporedba. Rezultati se ne pribrajaju početnim zaslonima. Slijed zadržava posljedice ranijih radnji, uključujući odabrani odlomak, podatke i fokus.
 
-U Chromiumu na izmišljenoj predaji V3 izmjereno je 318 koraka. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
+Početno mjerenje na reviziji `4e4c511d` obuhvatilo je 318 koraka na izmišljenoj predaji V3 u Chromiumu. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
 
 | Rezultat nakon radnje | 1440 × 900 | 400 × 900 |
 | --- | ---: | ---: |
@@ -118,9 +124,11 @@ Dodatni testovi provjeravaju povratak na izvorni odabir nakon pregleda prenesene
 
 Koraci bez usporedivog para snimki navode se posebno. `app` označava provjeru posebne radnje prijavljenog korisnika. `different-flow` znači da ista naredba u ZIP-u nije bila dostupna ili nije izvršena u zadanom roku. `previous` označava sljedeće korake iste funkcije nakon tog prekida. Aplikacija nastavlja svoj slijed i pri izostanku para. Pokretanjem bez `COMPARE_SIGNED` provjeravaju se spremanje, dijalozi i povratak fokusa. Za korake bez para provjeravaju se i konkretni ishodi u aplikaciji, uključujući promjenu vrijednosti s 38 na 39, bilješku uz hipotezu, povezani odlomak i skrivanje privatnih bilješki pri izlaganju.
 
-Za usporedbu oglednih kartica pokreni iste naredbe uz `COMPARE_SIGNED=previews` i zaseban izlazni direktorij. Uloga studenta u novoj kartici uspoređuje se s izvornim primjerom u istoj ulozi. Provjeravaju se slijepi pregled, procjena, vršnjački pregled, tumačenje odlomka, smjerovi dorade, izlaganje i šest radnji od sastavljanja slajda do završetka prezentacije. Na svakoj širini podudara se 11 od 12 parova. U slijepom pregledu dvije kartice neovisno stvaraju oznaku rada. Ovi se parovi ne uračunavaju u prikaze prijavljene uloge. Za povratak iz pregleda recenzenta u slijedu `steps` obje strane sada otvaraju pregled i vraćaju se u nastavnički prikaz.
+Za usporedbu oglednih kartica pokreni iste naredbe uz `COMPARE_SIGNED=previews` i zaseban izlazni direktorij. Uloga studenta u novoj kartici uspoređuje se s izvornim primjerom u istoj ulozi. Provjeravaju se slijepi pregled, procjena, vršnjački pregled, tumačenje odlomka, smjerovi dorade, izlaganje i šest radnji od sastavljanja slajda do završetka prezentacije. S neovisno dodijeljenim oznakama slijepog pregleda podudaralo se 11 od 12 parova na svakoj širini. Za ponovljivu usporedbu oglednih kartica skripta u njima generira iste testne oznake. Oznake u prijavljenom pregledu ostaju nepromijenjene. Ovi se parovi ne uračunavaju u prikaze prijavljene uloge. Za povratak iz pregleda recenzenta u slijedu `steps` obje strane sada otvaraju pregled i vraćaju se u nastavnički prikaz.
 
-### Pregled 64 različite snimke
+### Pregled 64 razlike iz početnog mjerenja
+
+Nakon početnog mjerenja izračun, ponavljanje izračuna i prikaz grafikona koriste lokalnu kopiju vidljivih vrijednosti. Klik na oznaku kopije objašnjava gdje se čuvaju privatni podaci. Izvorna tablica i bilješke ostaju odvojene od lokalnog izračuna. Testovi u `analysis-copy.dom.test.ts` provjeravaju promjenu izvora prije spremanja, ponovni izračun i uklanjanje izvora.
 
 Prvi broj označava alat, drugi radnju iz [scenarija](../scripts/teacher-signed-actions.mjs). Svaki navedeni korak broji se jednom po označenoj širini. Uspoređuje se cijeli prozor, bez maskiranja obavijesti i bez dopuštenog odstupanja. Polje `controls` u `steps.json` za različite parove čuva redoslijed, natpise, vrijednosti i stanja kontrola u sadržaju alata. To pomaže razlikovati promjenu teksta od promjene dostupne radnje. Sam popis kontrola ne potvrđuje cijeli postupak.
 
@@ -158,7 +166,9 @@ Svaki red uključuje obje širine. Istovjetan ishod u drugoj ulozi ne dokazuje d
 | 13-3 | 2 | Upozorenje o potpisu povezano je s poljem. Nacrt ostaje nakon ponovnog učitavanja. |
 | 24-1 do 24-4 | 8 | Odabir hipoteze i drugog odlomka s nalazom, privatna bilješka i spremanje. Nakon učitavanja vraćaju se obje veze i bilješka, a pitanje za studenta ostaje prazno. |
 | 30-1 | 2 | Otvaranje portfelja i filtra vještina, izostanak privatnih bilježaka i povratak fokusa u Studio. |
-| 58-1 do 58-4 | 8 | Isti odlomak, tema i početna polja, označena rečenica, naslov i bilješke te tekst i tema spremljenog slajda. Početni odabir teksta ovisi o ulozi. Izlaganje skriva bilješke, a uređivanje ih vraća i nakon učitavanja. |
+| 58-1 do 58-4 | 8 | Isti odlomak, tema i početna polja, označena rečenica, naslov i bilješke te tekst i tema spremljenog slajda. Provjerava se i početna oznaka teksta nakon odabira istog odlomka. Izlaganje skriva bilješke, a uređivanje ih vraća i nakon učitavanja. |
+
+Za provjeru unosa na potpuno novom studentskom radu koristi `COMPARE_SIGNED=tables` uz `STUDENT_DIST`. Skripta kroz sučelje otvara prazan rad, unosi isti odlomak i uspoređuje polja, retke i ćelije tablice u obje uloge. `cross-role-tables.json` zasebno bilježi i usporedbu cijelih zaslona različitih uloga.
 
 Za dodatnu provjeru tablica postavi `STUDENT_DIST=../Ductura_Studio_60/Student/dist` uz svaku naredbu za `steps` i odaberi zaseban izlazni direktorij. Datoteka `table-cross-role.json` bilježi sedam provjera. Taj niz mijenja i kasniji sadržaj radnog stola pa se rezultati ne pribrajaju osnovnoj usporedbi. Datoteka `slide-cross-role.json` bilježi četiri provjere izrade slajda. Za ostalih 14 koraka provjerava se ponašanje same aplikacije. Sve se provjere izvode s lokalnim testnim odgovorima API-ja.
 

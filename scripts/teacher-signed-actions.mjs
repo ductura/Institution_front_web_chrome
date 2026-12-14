@@ -1,4 +1,5 @@
 // Set STUDENT_DIST to the student dist directory to pair the table audit with the same input.
+// With STUDENT_DIST and COMPARE_SIGNED=tables, compare editable tables across roles separately.
 // Run from the repository root with a local Next build and the original teacher dist.
 // CHROMIUM_PATH=/tmp/chromium node scripts/teacher-signed-actions.mjs /path/to/Nastavnik/dist http://127.0.0.1:9496
 import { createRequire } from "node:module";
@@ -13,7 +14,8 @@ assert(["localhost","127.0.0.1"].includes(new URL(origin).hostname));
 const comparePreviews = process.env.COMPARE_SIGNED === "previews";
 const compareSteps = process.env.COMPARE_SIGNED === "steps";
 const diagnostic = compareSteps || process.env.COMPARE_SIGNED === "same-input";
-const compare = comparePreviews || diagnostic || process.env.COMPARE_SIGNED === "1";
+const compareTables = process.env.COMPARE_SIGNED === "tables";
+const compare = compareTables || comparePreviews || diagnostic || process.env.COMPARE_SIGNED === "1";
 const prefix = "/aplikacija/studio60/";
 const out = resolve(process.env.REPORT_DIR || (comparePreviews ? "viz-out/teacher-previews" : compareSteps ? "viz-out/teacher-steps" : diagnostic ? "viz-out/teacher-same-input" : "viz-out/teacher-signed"));
 mkdirSync(out, { recursive: true });
@@ -110,7 +112,7 @@ async function mountTeacher(page, model) {
   assert.equal(snapshot.title,model.title);
   assert.deepEqual(snapshot.chapters.map(c=>[c.title,...c.blocks.map(b=>b.text)]),model.chapters.map(c=>[c.title,...c.blocks.map(b=>b.text)]));
   console.log("Matched",snapshot.chapters.length,"chapters and",snapshot.blocks.length,"paragraphs", snapshot.version);
-  return {live, state:()=>studio};
+  return {live, state:()=>({...studio,edition:snapshot.version||'live'})};
 }
 async function go(frame, n, expected) {
   const search = frame.getByRole("searchbox",{name:"Pretraži sve alate"});
@@ -182,9 +184,9 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
     await expect(panel.locator("#as-info")).toBeFocused();
     await panel.locator("[data-do=as-close-info]").click();
     await expect(panel.locator("#as-info")).toHaveCount(0);
-    await expect(panel.locator("#as-desc")).toHaveValue(scenarios[11][1]["as-desc"]);
     await expect(menu).toBeFocused();
     await expect(panel.locator("#as-title")).toHaveValue("Jasnoća");
+    await expect(panel.locator("#as-desc")).toHaveValue(scenarios[11][1]["as-desc"]);
     return;
   }
   if(step==="blind-notice"){
@@ -192,6 +194,9 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
     await expect(panel.locator("#as-blind-note")).toHaveAttribute("aria-describedby","as-comment-info");
     await expect(panel.locator("#as-comment-info")).toBeVisible();
     await expect(panel.locator("#as-comment-info")).toContainText("ima tvoje ime");
+    for(const selector of ["#as-blind-note","[data-do=as-blind-share]"]){
+      await expect(panel.locator(selector)).toHaveAccessibleDescription(/ima tvoje ime/);
+    }
     return;
   }
   if(["preview-role","preview-slides","preview-student","preview-blind"].includes(step)) {
@@ -289,11 +294,14 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
     await shared.press("Enter");
     const portfolio=page.getByRole("region",{name:"Portfelj napretka",exact:true});
     await expect(portfolio).toContainText("Nema podijeljenih osvrta.");
-    await portfolio.getByRole("button",{name:/Sve vještine/}).click();
+    const all=portfolio.getByRole("button",{name:/Sve vještine/});
+    await all.click();
+    await expect(all).toHaveAttribute("aria-pressed","true");
     await expect(portfolio).not.toContainText(scenarios[13][1]["as-blind-note"]);
     await expect(portfolio).not.toContainText(scenarios[24][2]["rg-private"]);
     await portfolio.getByRole("button",{name:"Natrag u Studio"}).click();
     await expect(portfolio).toBeHidden();
+    await expect(panel).toBeVisible();
     await expect(shared).toBeFocused();
     await shared.press("Escape");
     await expect(menu).toBeFocused();
@@ -306,7 +314,26 @@ async function act(page, frame, step, actions, { inspectPreview, previewTool } =
 
 // These signed controls have no teacher equivalent in the sample. Confirm their
 // effects independently, without turning a successful action into a pixel match.
-async function verifyPrivateAction(panel,n,step,before){
+async function privateTarget(panel,step){
+  if(step==="ev-attach")return panel.locator("#ev-attach").inputValue();
+  if(step==="rg-review-mark")return panel.locator("#rg-block").inputValue();
+  if(step==="rg-review-save")return {
+    block:await panel.locator("[data-hypothesis]").getAttribute("data-hypothesis"),
+    finding:await panel.locator("#rg-block").inputValue(),
+    note:scenarios[24][2]["rg-private"],
+  };
+  if(step==="as-blind-draft"){
+    const selected=panel.locator(".as-blind-line[aria-pressed=true]");
+    return selected.evaluate(el=>D30.host.read().blocks.filter(b=>b.text?.trim()&&!/^h[1-6]$/.test(b.kind))[+el.dataset.id].id);
+  }
+}
+async function verifyPrivateAction(panel,n,step,before,state){
+  if(step==="as-blind-draft"){
+    assert(before);
+    await expect.poll(()=>JSON.parse(state().state)[state().edition]?.assessment?.blind?.notes?.at(-1))
+      .toMatchObject({block:before,text:scenarios[13][1]["as-blind-note"],shared:false});
+    return;
+  }
   if(![3,24,28,58].includes(n))return;
   if(typeof step==="object"){
     for(const [key,value] of Object.entries(step)){
@@ -327,9 +354,17 @@ async function verifyPrivateAction(panel,n,step,before){
     case "ev-set-value":
       await expect(panel.locator('[data-do=ev-cell][data-r="0"][data-c="2"]')).toHaveText("39");
       return expect(panel).toContainText("38 → 39");
-    case "rg-review-add":return expect(panel.locator("[data-do=rg-review-mark]")).toBeEnabled();
-    case "rg-review-mark":return expect(panel.locator("#rg-private")).toBeEditable();
+    case "rg-review-add":
+      await expect(panel.locator("#rg-block")).toBeFocused();
+      return expect(panel.locator("[data-do=rg-review-mark]")).toBeEnabled();
+    case "rg-review-mark":
+      assert(before);
+      await expect(panel.locator("[data-hypothesis]")).toHaveAttribute("data-hypothesis",before);
+      return expect(panel.locator("#rg-private")).toBeEditable();
     case "rg-review-save":
+      assert(before.block && before.finding && before.block!==before.finding);
+      await expect.poll(()=>JSON.parse(state().state)[state().edition]?.reasoning?.markedHypotheses?.find(item=>item.block===before.block))
+        .toMatchObject(before);
       await expect(panel.locator("#rg-private")).toHaveValue("Nalaz o uzorku treba poduprijeti.");
       return expect(panel.locator("#rg-question")).toHaveValue("");
     case "ev-attach":
@@ -382,7 +417,64 @@ try {
     });
     return sha(await page.screenshot({path:resolve(out,name+".png"),caret:"hide",animations:"disabled"}));
   };
-  if (comparePreviews) {
+  // Optional comparison with the editable original. These are different roles,
+  // so keep the seven checks out of the signed teacher parity totals.
+  if (compareTables) {
+    assert(process.env.STUDENT_DIST,"Set STUDENT_DIST to the original Student/dist");
+    const student=await open(browser,true,resolve(process.env.STUDENT_DIST));
+    try {
+      await student.goto(origin+prefix+"index.html");
+      await student.locator("#writing").waitFor();
+      await student.keyboard.press("Control+k");
+      await student.locator("#allTools [data-act=newWork]").click();
+      await student.locator("#topic").fill(model.title);
+      await student.locator("[data-act=startWork]").click();
+      const passage=model.blocks.find(b=>b.text.includes("Među 60 studenata"));
+      assert(passage);
+      await student.locator("#writing > p").first().click();
+      await student.keyboard.insertText(passage.text);
+      await student.locator('[data-studio="home"]:visible').first().click();
+      const original=await student.evaluate(()=>D30.host.read());
+      assert.equal(original.teacher,false);
+      assert.equal(original.frozen,false);
+      assert.equal(original.demo,false);
+      assert.deepEqual(original.blocks.filter(b=>b.text.trim()).map(b=>b.text),[passage.text]);
+      const sides=[[app,live],[student,student]];
+      const aliases={"ev-new-table":"ev-import","ev-confirm-table":"ev-confirm-import"};
+      for (const n of [3,28]) {
+        for(const [,frame] of sides)await go(frame,n,actions[n-1]);
+        for(const [index,step] of scenarios[n].entries()){
+          if(step==="ev-audit")break;
+          const name="tables-"+n+"-"+(index+1);
+          const hashes=[],grids=[];
+          for(const [page,frame] of sides){
+            const panel=frame.locator(".d-content");
+            let before;
+            if(step==="ev-attach"){
+              const field=panel.locator("#ev-attach");
+              before=await field.locator("option").filter({hasText:"Među 60 studenata"}).getAttribute("value");
+              assert(before);
+              await field.selectOption(before);
+            }
+            const control=frame===student && typeof step==="string" ? aliases[step]||step : step;
+            await act(page,frame,control,actions);
+            await verifyPrivateAction(panel,n,step,before);
+            await frame.locator(".d-toast").waitFor({state:"hidden",timeout:6000});
+            grids.push(await panel.locator(".ev-table tr").evaluateAll(rows=>
+              rows.map(row=>Array.from(row.cells,cell=>cell.textContent.trim()))));
+            hashes.push(await capture(page,frame,name+(frame===student?"-student":"-teacher")));
+          }
+          assert.deepEqual(grids[1],grids[0]);
+          if(n===3 && index>0)assert.equal(grids[0][1][2],step==="ev-set-value"?"39":"38");
+          results.push({n,j:index+1,step,rows:grids[0].length,teacher:hashes[0],student:hashes[1],equal:hashes[0]===hashes[1]});
+        }
+      }
+      assert.equal(results.length,7);
+      assert.deepEqual(errors,[]);
+      writeFileSync(resolve(out,"cross-role-tables.json"),JSON.stringify({results,errors},null,2));
+      console.log("Cross-role table checks",results.length,"pixel matches",results.filter(r=>r.equal).length);
+    } finally {await student.close();}
+  } else if (comparePreviews) {
     // The popup always holds a separate sample. Compare only to a fresh ZIP sample
     // in the same role, never to the signed submission or the teacher's private slides.
     const privateText={23:"Bilješka o prvom kriteriju.",38:scenarios[38][0]["mn-meaning"],41:scenarios[41][0]["mn-opt-b"]};
@@ -530,9 +622,7 @@ try {
       if(step==="cm-save-slide")return frame.locator(".cm-slide").first().evaluate(slide=>({
         text:slide.innerText,theme:[...slide.classList].find(name=>name.startsWith("cm-theme-")),
       }));
-      const snapshot=await slideDraft(frame);
-      if(step==="cm-add")delete snapshot.selection; // The initial selection depends on the active role.
-      return snapshot;
+      return slideDraft(frame);
     };
     const prepareSlides=async draft=>{
       assert(draft.source && draft.selection);
@@ -543,9 +633,14 @@ try {
       for(const [index,item] of scenarios[58].slice(0,4).entries()){
         await act(zip,zip,item,actions);
         if(item==="cm-add"){
-          await zip.locator("#cm-source").selectOption(draft.source);
-        } else if(typeof item==="object"){
-          assert.deepEqual(await slideDraft(zip),draft);
+          // A redundant change event clears the initial whole-paragraph selection.
+          const picker=zip.locator("#cm-source");
+          if(await picker.inputValue()!==draft.source){
+            await picker.selectOption(draft.source);
+            if(await zip.locator("#cm-copy").textContent()===slideEffects[0].selection){
+              await zip.locator("[data-do=cm-whole]").click();
+            }
+          }
         }
         assert.deepEqual(await slideEffect(zip,item),slideEffects[index],"Slide step "+(index+1));
       }
@@ -562,7 +657,7 @@ try {
     zip.setDefaultTimeout(1800);
     for(const action of actions){
       await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
-      let blocked=false,draft58,preparation;
+      let blocked=false,preparation;
       for(const [index,step] of scenarios[action.n].entries()){
         const j=index+1,record={...action,j,step};
         if(blocked&&action.n===28&&step==="ev-audit"&&await zip.locator("[data-do=ev-audit]").isVisible()){
@@ -574,7 +669,8 @@ try {
           } else preparation="audit-without-attachment";
         }
         if(blocked&&action.n===58&&step==="cm-present"){
-          await prepareSlides(draft58);
+          await prepareSlides(slideEffects[2]);
+          for(const row of results.slice(-4))row.crossRole="student-created-slide";
           blocked=false;
           preparation="student-created-slide";
         }
@@ -600,19 +696,17 @@ try {
             return "different-flow";
           }
         };
-        const attachment=step==="ev-attach"?await live.locator("#ev-attach").inputValue():null;
+        const before=await privateTarget(review,step);
         const [,skip]=await Promise.all([act(app,live,step,actions),runPrototype()]);
         // The reference returns via the role button, the app via a separate dialog.
         // Compare both after the pointer has left those different controls.
         if(step==="preview-role")await Promise.all([app.mouse.move(0,0),zip.mouse.move(0,0)]);
-        if(action.n===58&&typeof step==="object")draft58=await slideDraft(live);
         if(skip){
           if(action.n===58){
             await verifyPrivateAction(review,58,step);
             slideEffects.push(await slideEffect(live,step));
           }
           if(action.n===24){
-            await verifyPrivateAction(review,24,step);
             if(step==="rg-review-add"){
               hypothesis=await review.locator("#rg-block").inputValue();
               assert(hypothesis);
@@ -637,7 +731,7 @@ try {
                 if(preparation==="student-imported-table")await expect(f.locator(".d-content")).toContainText("U tekstu je 38, a u tablici 39.");
               }
               if(step==="cm-present"||step==="cm-leave"){
-                await expect(f.locator(".cm-root")).not.toContainText(draft58.notes);
+                await expect(f.locator(".cm-root")).not.toContainText(slideEffects[2].notes);
               }
               if(step==="cm-present")await expect(f.locator("#cm-stage")).toContainText("Uvod");
               if(step==="cm-leave")await expect(f.locator("#cm-stage")).toHaveCount(0);
@@ -662,16 +756,17 @@ try {
           }
         }
         if(action.n===3||step==="ev-attach"){
-          teacherEffects.push({n:action.n,j,step,effect:await tableEffect(live,action.n,step,attachment)});
+          teacherEffects.push({n:action.n,j,step,effect:await tableEffect(live,action.n,step,before)});
         }
         if(action.n===58&&step==="cm-leave"){
           // Check recovery separately, after the two presentation screenshots.
           await live.locator("[data-sys=teacher]").click();
           await live.getByRole("button",{name:"Uređivanje i bilješke"}).click();
           await live.locator("[data-do=cm-edit]").click();
-          assert.deepEqual(await slideDraft(live),draft58);
+          assert.deepEqual(await slideDraft(live),slideEffects[2]);
           await live.locator("[data-do=cm-cancel]").first().click();
         }
+        if(action.n===24||action.n===13)await verifyPrivateAction(review,action.n,step,before,state);
         results.push(record);
         writeFileSync(resolve(out,"steps.json"),JSON.stringify({results,errors},null,2));
         console.log(action.n+"-"+j,action.id,record.status);
@@ -738,9 +833,9 @@ try {
       for(const step of scenarios[action.n]) {
         try {
           const panel=live.locator(".d-content");
-          const before=step==="ev-attach"?await panel.locator("#ev-attach").inputValue():null;
+          const before=await privateTarget(panel,step);
           await act(app,live,step,actions);
-          await verifyPrivateAction(panel,action.n,step,before);
+          await verifyPrivateAction(panel,action.n,step,before,state);
           changed ||= beforeHash!==await readState();
           steps.push(step);
         } catch (e) {

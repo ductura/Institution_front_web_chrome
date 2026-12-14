@@ -83,6 +83,22 @@ function status(s,d){
   const live=observe(d,s);
   return live.inputs.every((v,i)=>v===s.inputs[i])?'Isti ulazi':'Ulazi su promijenjeni';
 }
+// A render gets a new context. Keep the table and verification inputs in
+// memory for this view so Save uses precisely the values that produced the
+// visible result. Reopening or refreshing reads any later source edits.
+function workingCopy(c,kind,source){
+  const copies=c.analysisCopies??={};
+  if(!copies[kind]||copies[kind].id!==source.id)copies[kind]=structuredClone(source);
+  return copies[kind];
+}
+function sourceNote(c,source,prefix='',table=source){
+  // Evidence imports, legacy tables and detached calculations keep their
+  // original provenance, even when the displayed values are snapshotted.
+  if(!table?.analytical||source.origin!==privateOrigin||
+    (c.analysisCopies?.table!==source&&c.analysisCopies?.trial!==source))return note(prefix+source.origin);
+  const scope='Računaš na kopiji u pregledniku. Tablica i spremljeni izračuni čuvaju se u privatnim bilješkama na poslužitelju.';
+  return `<details class="sc-storage"><summary class="d-note" title="${h(scope)}" aria-description="${h(scope)}">${h(prefix)}Lokalna analitička kopija</summary>${note(scope)}</details>`;
+}
 function state(c){
   const res=c.data.research||D.research(c);
   const st=c.data.science??={saved:[],notes:[],checks:[],local:[]};
@@ -134,7 +150,9 @@ function state(c){
   const saved=st.saved.find(x=>x.id===u.chosen)||st.saved[0];
   // Inspect the saved calculation's source without replacing another working table.
   const preview=review(c)&&c.args?.trialSource&&set(c.args.trialSource);
-  return {c,res,st,u,sets,d:preview||d,set,saved,f:u.form,preview};
+  const table=review(c)&&d&&!preview&&!u.table&&!u.importing?workingCopy(c,'table',d):d;
+  const trial=review(c)&&saved?workingCopy(c,'trial',saved):saved;
+  return {c,res,st,u,sets,d:preview||table,set,saved:trial,f:u.form,preview};
 }
 function nav(x){
   const {c,sets,d}=x;
@@ -156,7 +174,7 @@ function tablePreview({u,d}){
 function landing(x){
   const {u,d}=x;
   if(x.preview)return tablePreview({u:{},d});
-  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note(review(x.c)?'Uvezi tablicu bez osobnih podataka. Otvaranjem dodaješ sadržaj u privatne bilješke uz ovaj rad i možeš ga koristiti u alatu Podaci i dokazi.':'Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
+  if(u.importing)return `<div class="d-card d-stack"><h2>Analitička kopija tablice</h2>${note(review(x.c)?'Uvezi tablicu bez osobnih podataka. Računaš na lokalnoj kopiji. Tablica se sprema u privatne bilješke uz ovaj rad na poslužitelju i dostupna je u alatu Podaci i dokazi.':'Koristi samo ogledne podatke bez osobnih podataka. Kopija ostaje u ovoj lokalnoj analizi i vidljiva je objema ulogama. Izvorni rad ostaje neizmijenjen.') }${field('sc-name','Naziv tablice')}<input type="file" id="sc-file" aria-label="CSV ili TSV" accept=".csv,.tsv,.txt">${field('sc-raw','Ili zalijepi tablicu','','Skupina;Ukupno;Odaziv\nA;40;22\nB;32;12','area')}${note('Prvi red sadrži zaglavlja. Najviše 200 redaka i 12 stupaca. Razdvoji stupce zarezom, točkom sa zarezom ili tabulatorom.')}<div class="d-row">${B('save-local','Otvori kopiju','Check','primary') }${B('cancel','Odustani')}</div></div>`;
   if(!d)return `<div class="d-card d-stack"><h2>Odaberi podatke za analizu</h2>${note('Uvezi tablicu s barem jednim stupcem brojčanih vrijednosti.') }${nav(x)}</div>`;
   if(u.table&&(d.local||(review(x.c)&&analytical(d))))return tablePreview(x);
   if(!d.rows.some(row=>row.some(valid)))return `<div class="d-stack">${nav(x)}${note('Nema odgovarajućih brojeva. Odaberi drugu tablicu.')}</div>`;
@@ -203,7 +221,7 @@ function calculations(c){
   if(empty)return `<div class="d-stack">${empty}${savedList(x)}</div>`;
   const opsOptions=Object.fromEntries(Object.entries(ops).map(([k,a])=>[k,a[0]]));
   return `<div class="d-stack sc-body">${nav(x)}<div class="d-grid"><div class="d-card d-stack"><div class="sc-pair">${select('sc-op','Postupak',opsOptions,f.op)}${select('sc-places','Decimalna mjesta',{0:0,1:1,2:2,3:3,4:4,5:5,6:6},f.places)}</div>${inputs(x)}${note('Brojevi redaka uključuju zaglavlje. Promjena ćelije u izvornoj tablici mijenja račun.')}</div>
-    <div class="d-stack">${result(d,f)}<div class="d-card d-stack">${K('Trag izračuna')}<strong>${h(d.name)}</strong>${note(d.origin)}${field('sc-label','Naziv izračuna',f.label,ops[f.op][0])}${select('sc-pid','Odlomak',blockOpt(c),f.pid)}${traceText(c,d,f)}<div class="d-row">${!observe(d,f).error?B('save','Spremi za provjeru','BookmarkPlus','primary'):''}${B('chart','Grafikon','ChartNoAxesColumn')}</div>${note('Spremanjem bilježiš ulazne vrijednosti, postupak i rezultat. U tekst se ništa ne upisuje.')}</div></div></div>${savedList(x)}</div>`;
+    <div class="d-stack">${result(d,f)}<div class="d-card d-stack">${K('Trag izračuna')}<strong>${h(d.name)}</strong>${sourceNote(c,d)}${field('sc-label','Naziv izračuna',f.label,ops[f.op][0])}${select('sc-pid','Odlomak',blockOpt(c),f.pid)}${traceText(c,d,f)}<div class="d-row">${!observe(d,f).error?B('save','Spremi za provjeru','BookmarkPlus','primary'):''}${B('chart','Grafikon','ChartNoAxesColumn')}</div>${note('Spremanjem bilježiš ulazne vrijednosti, postupak i rezultat. U tekst se ništa ne upisuje.')}</div></div></div>${savedList(x)}</div>`;
 }
 
 
@@ -241,7 +259,7 @@ function reproduce(c){
   const t=u.trial,stage=['Izvor','Ulazi','Račun','Usporedba'],saved=st.checks.filter(r=>r.id===s.id);
   const legs=s.cells.slice(0,s.inputs.length);
   const stepper=`<div class="sc-steps">${stage.map((name,i)=>`<div class="${i<=t.step?'sc-active':''}" ${i===t.step?'aria-current="step"':''}><span>${i<t.step?'✓':i+1}</span> ${name}</div>`).join('')}</div>`;
-  const sourceCard=`<div class="d-card d-stack">${K('Ulazi u trenutku spremanja')}<h2>${h(s.source)}</h2>${note(s.origin)}${legs.map((p,i)=>`<div class="sc-item"><div class="d-between"><strong>${A[i]} · ${address(p.r,p.c)}</strong><strong>${h(hr(s.inputs[i]))}</strong></div>${note(p.row+' · '+p.col)}${d&&s.inputs[i]!==live.inputs[i]?tag('Sada · '+hr(live.inputs[i])):''}</div>`).join('')}${d?`<div>${B('table','Pregledaj izvor','Table2','soft',{id:d.id})}</div>`:''}${jump(c,s.pid)}</div>`;
+  const sourceCard=`<div class="d-card d-stack">${K('Ulazi u trenutku spremanja')}<h2>${h(s.source)}</h2>${sourceNote(c,s,'',d)}${legs.map((p,i)=>`<div class="sc-item"><div class="d-between"><strong>${A[i]} · ${address(p.r,p.c)}</strong><strong>${h(hr(s.inputs[i]))}</strong></div>${note(p.row+' · '+p.col)}${d&&s.inputs[i]!==live.inputs[i]?tag('Sada · '+hr(live.inputs[i])):''}</div>`).join('')}${d?`<div>${B('table','Pregledaj izvor','Table2','soft',{id:d.id})}</div>`:''}${jump(c,s.pid)}</div>`;
   let content='';
   if(t.step===0)content=`<h2>Pregledaj podrijetlo podataka</h2>${note(s.actor+' · '+s.when)}<div class="d-row">${tag(status(s,d))}</div><p>${diff?'Provjera koristi spremljene vrijednosti. Promjene u izvoru prikazat će se zasebno.':'Usporedi stupce i retke sa spremljenim ulazima. Izračun ćeš ponoviti prije nego što vidiš spremljeni rezultat.'}</p><div>${B('begin','Provjeri ulaze','ArrowRight','primary')}</div>`;
   if(t.step===1)content=`<h2>Ponovno unesi vrijednosti</h2>${note('Prepiši iznose iz spremljenih ćelija. Prihvaćaju se decimalni zarez i točka.') }<div class="sc-pair">${legs.map((p,i)=>field('sc-in'+i,A[i]+' · '+address(p.r,p.c),'','','text','inputmode="decimal"')).join('')}</div><div class="d-row">${B('verify-input','Usporedi ulaze','Check','primary') }${B('back','Natrag')}</div>`;
@@ -309,7 +327,7 @@ function charts(c){
     <div class="sc-pair">${field('sc-filter','Naziv sadrži',p.q)}${field('sc-min','Najmanja vrijednost',p.min,'Bez granice')}</div><div class="d-row">${B('filter','Primijeni filtre','Filter','primary')}</div></div>`;
   const trace=pt?`<div class="d-card d-stack">${K('Odabrani redak · '+(pt.r+2))}<h2>${h(pt.label)}</h2><div class="sc-eq">${h(chosen.map(t=>hr(d.rows[t.r][t.c])).join(' ÷ ')+(p.den!==''?' × 100 = '+pt.pretty:''))}</div>${chosen.map(t=>`<div class="sc-item">${origin(d,t)}${note('Redak '+(t.r+2)+' · stupac '+(t.c+1)+' · '+hr(d.rows[t.r][t.c]))}</div>`).join('')}${p.den!==''?note('Prikaz je zaokružen na dva decimalna mjesta. Filtriraju se nezaokruženi udjeli.'):''}<div class="d-row">${B('use-row','Otvori u izračunima','Sigma','soft',{r:pt.r})}${links.map(id=>jump(c,id)).join('')}</div></div>`:'';
   return `<div class="d-stack sc-body">${nav(x)}<div class="d-split"><div class="d-card d-stack"><div class="d-between">${K('Prikazano '+rows.length+' od '+d.rows.length)}${B('style',p.style==='bar'?'Točke':'Stupci',p.style==='bar'?'Dot':'ChartNoAxesColumn','quiet')}</div>
-    <h2>${h(d.headers[p.col]+(p.den===''?'':' / '+d.headers[p.den]+' (%)'))}</h2>${note(d.name+' · '+d.origin)}
+    <h2>${h(d.headers[p.col]+(p.den===''?'':' / '+d.headers[p.den]+' (%)'))}</h2>${sourceNote(c,d,d.name+' · ')}
     <div class="sc-plot">${bars||note('Nema redaka za odabrane uvjete.')}</div>
     ${note('Odaberi redak za trag do izvornih ćelija. Ljestvica uključuje nulu.'+(absent?' Izostavljeno zbog praznog ili nebrojčanog podatka ili dijeljenja nulom · '+absent+'.':'')) }
     ${p.q||p.min!==''?tag([p.q?'Naziv sadrži „'+p.q+'”':'',p.min!==''?'Najmanje '+p.min:''].filter(Boolean).join(' · ')):''}

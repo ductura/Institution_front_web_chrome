@@ -452,14 +452,22 @@
   function reviewAction(c,d,u,task,id,el){
     if(!teacherReview(c))return;
     if(task==='review-from-map'&&d.nodes.some(n=>n.block===id&&n.onMap&&n.type==='hypothesis')&&byId(c,id)){
-      c.pick(id);u.addHypothesis=true;u.seek='form';u.focus='rg-block';delete u.reviewComparison;
-      return c.go('hypotheses');
+      c.pick(id);u.hypothesisOrigin='map';u.addHypothesis=true;u.seek='form';delete u.reviewComparison;
+      // The shell focuses the new heading after mount. Move focus once navigation finishes.
+      c.go('hypotheses');
+      return c.root.querySelector('#rg-block')?.focus({preventScroll:true});
     }
-    if(task==='review-add'){u.fromMenu=!!el.closest('#d-teacher');u.addHypothesis=true;u.seek='form';u.focus='rg-block';return c.refresh()}
+    if(task==='review-add'){u.hypothesisOrigin=el.closest('#d-teacher')?'menu':'panel';u.addHypothesis=true;u.seek='form';u.focus='rg-block';return c.refresh()}
     if(task==='review-cancel'){
-      u.addHypothesis=false;
+      const origin=u.hypothesisOrigin;
+      delete u.hypothesisOrigin;u.addHypothesis=false;
+      if(origin==='map'){
+        u.seek='inspect';
+        c.go('map');
+        return c.root.querySelector('[data-do=rg-review-from-map]')?.focus({preventScroll:true});
+      }
       c.refresh();
-      const trigger=!u.fromMenu&&c.root.querySelector('[data-do=rg-review-add]');
+      const trigger=origin!=='menu'&&c.root.querySelector('[data-do=rg-review-add]');
       (trigger||document.querySelector('[data-sys=teacher]'))?.focus();
       return;
     }
@@ -470,7 +478,7 @@
         if(task!=='review-mark'||!byId(c,block))return;
         marked.push({block,date:c.now(),note:''});
       }
-      delete u.reviewComparison;u.reviewBlock=block;u.addHypothesis=false;u.seek='record';c.pick(block);
+      delete u.hypothesisOrigin;delete u.reviewComparison;u.reviewBlock=block;u.addHypothesis=false;u.seek='record';c.pick(block);
       return c.refresh();
     }
     const item=marked.find(x=>x.block===id);
@@ -556,7 +564,7 @@
       case 'jump':return c.jump(id);
       case 'defense':c.pick(id);return c.go('defense',{block:id});
       case 'comment':if(teacherReview(c)&&byId(c,id))return c.comment(id);return;
-      case 'evidence':c.pick(id);return c.go('evidence',{block:id});
+      case 'evidence':if(!teacherReview(c)||byId(c,id))c.pick(id);return c.go('evidence',{block:id});
       case 'back':return c.root.querySelector('.rg-stage')?.scrollIntoView({block:'start'});
       case 'clear':u.chapter=u.role='';return c.refresh();
       case 'view':close();u.viewReg=id;return show('record');

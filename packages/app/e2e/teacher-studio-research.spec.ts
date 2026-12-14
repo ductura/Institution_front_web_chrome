@@ -2,7 +2,7 @@ import { expect, test, type Page } from "./fixtures/test";
 
 // Exercise the real sandbox and its message channel with a synthetic verified snapshot.
 // The authenticated host and the revision-checked save endpoint are covered in teacher-work.
-async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta utječu na prinos.", extraChapter = false) {
+async function openReview(page: Page, version: number | "empty" = 1, lastParagraph = "Uvjeti rasta utječu na prinos.", extraChapter = false) {
   const shell = "/aplikacija/teacher-studio-research-test";
   await page.route("**" + shell, route => route.fulfill({
     contentType: "text/html; charset=utf-8", body: '<html lang="hr"><body></body></html>',
@@ -25,6 +25,7 @@ async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta
           document.body.dataset.action = data.type;
           document.body.dataset.preview = data.body;
           if (data.type === "studio-comment") document.body.dataset.target = data.id;
+          if (data.type === "studio-replay") document.body.dataset.target = data.nodeId;
         }
       };
       window.addEventListener("test-discussion", event => {
@@ -33,10 +34,13 @@ async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta
       window.addEventListener("test-save-status", event => {
         port.postMessage({ type: "studio-status", ...(event as CustomEvent).detail });
       });
+      if (version === "empty") window.addEventListener("test-first-text", () => {
+        port.postMessage({ type: "studio-first-text", title: "Test", blocks: [{ id: "2", text: lastParagraph }] });
+      });
       port.postMessage({
-        type: "studio-init", title: "Test", version, status: "ready", notes: {},
+        type: "studio-init", title: "Test", version: version === "empty" ? undefined : version, status: "ready", notes: {},
         defence: { available: true, submitted: false, topics: [], rounds: [] },
-        blocks: [
+        blocks: version === "empty" ? [] : [
           { id: "1", text: "Uvod", level: 1 },
           { id: "2", text: "Na uzorku 12 i 8 biljaka prosjek je 10." },
           { id: "3", text: lastParagraph },
@@ -57,6 +61,65 @@ async function openReview(page: Page, version = 1, lastParagraph = "Uvjeti rasta
   }
   return { frame, click, go };
 }
+
+test("the first paragraph waits for the teacher menu to close by Escape or outside click", async ({ page }) => {
+  for (const dismiss of ["escape", "outside"]) {
+    const { frame, go } = await openReview(page, "empty");
+    await go(13);
+    const teacher = frame.locator("[data-sys=teacher]");
+    const note = frame.locator("#as-blind-note");
+    await teacher.click();
+    await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+    await expect(frame.locator(".d-toast")).toHaveText("Stigao je prvi odlomak rada.");
+    await expect(frame.locator("#d-teacher")).toBeVisible();
+    await expect(note).toHaveCount(0);
+    if (dismiss === "escape") await page.keyboard.press("Escape");
+    else await frame.locator(".d-content .d-empty").click();
+    await expect(frame.locator("#d-teacher")).toBeHidden();
+    await expect(note).toBeVisible();
+    await expect(frame.locator(".as-blind-line")).toContainText("Uvjeti rasta utječu na prinos.");
+    if (dismiss === "escape") await expect(teacher).toBeFocused();
+    await expect(page.locator("body")).not.toHaveAttribute("data-notes", /.+/);
+  }
+});
+
+test("the first paragraph enables the toolbar without resetting the directory search", async ({ page }) => {
+  const { frame } = await openReview(page, "empty");
+  const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
+  await search.fill("24");
+  await search.press("ArrowLeft");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(frame.locator(".d-toast")).toHaveText("Stigao je prvi odlomak rada.");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("24");
+  await expect(search).toHaveJSProperty("selectionStart", 1);
+  await expect(frame.locator(".d-directory button:not([hidden])")).toHaveAttribute("data-dgo", "hypotheses");
+  await frame.locator("[data-sys=teacher]").click();
+  await frame.locator("[data-sys=comment]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-action", "studio-comment");
+  await expect(page.locator("body")).toHaveAttribute("data-target", "2");
+});
+
+test("the first paragraph enables comment and replay without replacing an unfinished import", async ({ page }) => {
+  for (const number of [3, 28]) {
+    const { frame, go, click } = await openReview(page, "empty", "Uspjelo je 12 biljaka.");
+    await go(number);
+    await click("ev-add-table");
+    const input = frame.locator("#ev-raw");
+    await input.fill("Skupina;Broj\nA;12");
+    await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+    await expect(frame.locator("#ev-paragraph")).toBeVisible();
+    await expect(input).toBeFocused();
+    await frame.locator("[data-sys=teacher]").click();
+    await expect(frame.locator("[data-sys=comment]")).toBeVisible();
+    const action = number === 3 ? "comment" : "replay";
+    await frame.locator(`[data-sys=${action}]`).click();
+    await expect(page.locator("body")).toHaveAttribute("data-action", "studio-" + action);
+    await expect(page.locator("body")).toHaveAttribute("data-target", "2");
+    await expect(input).toHaveValue("Skupina;Broj\nA;12");
+    await expect(page.locator("body")).not.toHaveAttribute("data-notes", /A;12/);
+  }
+});
 
 test("keyboard users can keep navigating transfer and blind chapter selectors after a change", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 });

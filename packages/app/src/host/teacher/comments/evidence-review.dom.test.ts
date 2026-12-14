@@ -29,7 +29,13 @@ function review() {
   const ctx = {
     key: "live", host: "mentor", teacher: true, privateReview: true, imported: false, frozen: true,
     data: {}, ui: {}, blocks, root, uid: () => "table",
-    go(name: string) { tool = screens.get(name)!; ctx.refresh(); },
+    args: {} as { block?: string; sid?: string },
+    go(name: string, args = {}) {
+      ctx.args = args;
+      if (name === "calculations") return;
+      tool = screens.get(name)!;
+      ctx.refresh();
+    },
     refresh() { root.innerHTML = tool.render(ctx); tool.mount(ctx); },
   };
   ctx.go("values");
@@ -119,4 +125,62 @@ it.each(["import", "values", "evidence"])("adds the first real paragraph to %s w
   }
   expect(root.querySelector("[data-do=ev-unlink]")).toBeNull();
   expect(JSON.stringify(ctx.data)).toBe(data);
+});
+
+it("opens the linked private cell from an evidence node, ignoring stale anchors and unrelated cells", () => {
+  const { ctx, click, field, root } = review();
+  ctx.blocks.push({ id: "p1", kind: "p", heading: "Nalazi", text: "Ukupno 52." },
+    { id: "p2", kind: "p", heading: "Ostalo", text: "Preostalo 17." });
+  const table = { headers: ["Oznaka", "Broj"], rows: [["A", "17"], ["B", "53"]], blocks: [] };
+  const link = { pid: "p1", token: "52", right: ".", c: 1 };
+  Object.assign(ctx.data, { research: {
+    sets: [{ ...table, id: "first", name: "Prva" }, { ...table, id: "second", name: "Druga" }],
+    links: [
+      { ...link, id: "old", sid: "first", r: 0, left: "Prije " },
+      { ...link, id: "other", sid: "second", r: 1, pid: "p2", left: "Preostalo ", token: "17" },
+      { ...link, id: "current", sid: "second", r: 1, left: "Ukupno " },
+    ],
+    terms: { teacher: [], student: [] }, log: [],
+  } });
+  const saved = JSON.stringify(ctx.data);
+  ctx.refresh();
+  expect(field("value").value).toBe("17");
+  ctx.go("evidence", { block: "p1" });
+  expect(field("set").value).toBe("second");
+  click("values");
+  expect(field("value").value).toBe("53");
+  expect(field("pid").value).toBe("p1");
+  expect(root.textContent).toContain("52 → 53");
+  click("calculate");
+  expect(ctx.args).toEqual({ sid: "second", block: "p1" });
+  ctx.blocks.pop();
+  ctx.go("evidence", { block: "p2" });
+  click("values");
+  expect(field("value").value).toBe("53");
+  expect(root.textContent).toContain("Provjeri vezu");
+  expect(JSON.stringify(ctx.data)).toBe(saved);
+});
+
+it("carries an explicit attachment into the number picker without moving a saved cell anchor", () => {
+  const { ctx, click, field, firstText } = review();
+  const table = { id: "data", name: "Mjerenja", headers: ["Oznaka", "Broj"],
+    rows: [["A", "52"], ["B", "17"]], blocks: ["p1"] };
+  const anchor = { id: "saved", sid: "data", r: 0, c: 1, pid: "p1", token: "52", left: "Ukupno ", right: "." };
+  const links = [{ ...anchor }];
+  Object.assign(ctx.data, { research: { sets: [table], links, terms: { teacher: [], student: [] }, log: [] } });
+  ctx.go("evidence");
+  firstText();
+  field("attach").value = "p2";
+  click("attach");
+  expect(table.blocks).toEqual(["p1", "p2"]);
+  click("values");
+  expect(field("pid").value).toBe("p2");
+  expect(field("token").textContent).toContain("17");
+  click("calculate");
+  expect(ctx.args.block).toBe("p1");
+  ctx.go("values");
+  click("cell", '[data-r="1"]');
+  click("calculate");
+  expect(ctx.args.block).toBe("p2");
+  expect(links).toEqual([anchor]);
 });

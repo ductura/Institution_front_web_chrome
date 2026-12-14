@@ -572,6 +572,16 @@ function passport(c){
  <div class="d-card d-stack"><h3>Dalje u radu</h3>${openTool('preflight','Proba predaje','FileCheck2')+openTool('live','Vježba obrane','GraduationCap')+openTool('agreements','Praćenje dogovora','CheckCheck')}</div>
  ${note('Putovnica je radni pregled. Ne potvrđuje predaju ili uspjeh na obrani.')}</aside></div></div>`
 }
+// Keep each unfinished milestone in this review's UI, never in the export.
+function switchEntry(u,stage){
+ if(u.stage===stage)return;
+ const drafts=u.entryDrafts??={};
+ if(u.stage)drafts[u.stage]={text:u.entryText,block:u.entryBlock};
+ u.stage=stage;
+ u.entryText=drafts[stage]?.text;
+ u.entryBlock=drafts[stage]?.block;
+ delete drafts[stage];
+}
 function clearEntry(u){
  u.stage='';
  delete u.entryText;
@@ -600,13 +610,32 @@ register('passport',{render:passport,firstText(c,next){
   u.entryBlock=linked.value;
   entry.addEventListener('input',()=>{u.entryText=entry.value});
   linked.addEventListener('change',()=>{u.entryBlock=linked.value});
-  q(c,'#wt-stage').addEventListener('change',e=>{u.stage=e.target.value});
+  q(c,'#wt-stage').addEventListener('change',e=>{
+   const next=e.target.value;
+   // Reclassify the open draft unless another draft already exists there.
+   if(!u.entryDrafts?.[next]){u.stage=next;return}
+   switchEntry(u,next);c.refresh();q(c,'#wt-stage')?.focus({preventScroll:true})
+  });
  }
- q(c,'#wt-phase')?.addEventListener('change',e=>{state(c).phase=e.target.value;c.refresh()})
+ q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.refresh();if(c.privateReview)q(c,'#wt-phase')?.focus({preventScroll:true})})
 },action(c,cmd,el){
  const u=state(c);
- if(cmd==='add'){u.stage=el.dataset.id||(c.privateReview&&u.stage)||'idea';c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});return q(c,'#wt-entry')?.focus({preventScroll:true})}
- if(cmd==='cancel'){clearEntry(u);return c.refresh()}
+ if(cmd==='add'){
+  if(c.privateReview){
+   u.entryOrigin=el.dataset.id||'';
+   switchEntry(u,u.entryOrigin||u.stage||'idea')
+  }else u.stage=el.dataset.id||'idea';
+  c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});
+  return q(c,'#wt-entry')?.focus({preventScroll:true})
+ }
+ if(cmd==='cancel'){
+  clearEntry(u);c.refresh();
+  if(c.privateReview){
+   const origin=u.entryOrigin&&q(c,`[data-do="add"][data-id="${u.entryOrigin}"]`);
+   (origin||q(c,'.wt-band [data-do="add"]'))?.focus()
+  }
+  return
+ }
  if((cmd==='prepare-entry'||cmd==='prepare-record')&&canPrepare(c)){
   const saved=cmd==='prepare-record';
   const record=saved?c.events[Number(el.dataset.index)]:null;

@@ -37,6 +37,9 @@ function review(data = {}, options = {}, initial = "hypotheses") {
     go(key: string) {
       tool = screens.get(key)!;
       this.refresh();
+      // The shell focuses its page heading after mount on every fresh navigation.
+      root.tabIndex = -1;
+      root.focus();
     },
     refresh() {
       cleanup?.();
@@ -154,5 +157,22 @@ it("opts into the first paragraph refresh for empty teacher tools only", () => {
       page.click("review-add");
       expect(page.root.querySelector(".d-empty[data-await-first-text]")).not.toBeNull();
     }
+  }
+});
+
+it("returns to the same map node and restores the trigger on cancellation", () => {
+  const node = { id: "n1", block: "p2", type: "hypothesis", onMap: true };
+  const page = review({ reasoning: { nodes: [node], edges: [], registrations: [] } }, {}, "map");
+  document.body.append(page.root);
+  try {
+    page.click("review-from-map");
+    expect(document.activeElement).toBe(page.input("block"));
+    expect(page.input("block").value).toBe("p2");
+    page.click("review-cancel");
+    expect(document.activeElement).toBe(page.root.querySelector("[data-do=rg-review-from-map]"));
+    expect(page.root.querySelectorAll(".rg-node")).toHaveLength(1);
+    expect(page.comment).not.toHaveBeenCalled();
+  } finally {
+    page.root.remove();
   }
 });
