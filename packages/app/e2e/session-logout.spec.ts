@@ -54,6 +54,14 @@ async function expectConfirmed(page: Page) {
     .toEqual({ title: "Odjavljeni ste iz Ducture", status: "Dovršavamo odjavu iz sustava AAI@EduHr.", buttons: 0 });
 }
 
+async function expectPublicExit(page: Page) {
+  // The fallback cancels the deliberately stalled native POST. Firefox can
+  // reject a navigation waiter for that cancellation after the new page wins.
+  await expect.poll(() => new URL(page.url()).pathname, { timeout: 12_000 }).toBe(PUBLIC_HOME);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("Odjava iz AAI@EduHr nije dovršena", { exact: true })).toBeVisible();
+}
+
 for (const [role, home] of roles) {
   test(`${role}: confirmed logout leaves a stalled provider request for the public home`, async ({ page }) => {
     const login = await signedIn(page, role);
@@ -66,9 +74,8 @@ for (const [role, home] of roles) {
     });
     await page.goto(`/aplikacija${home}`);
     await (await ask(page)).getByRole("button", { name: "Odjavi se", exact: true }).click();
-    await expect(page).toHaveURL((url) => url.pathname === PUBLIC_HOME, { timeout: 12_000 });
+    await expectPublicExit(page);
     await expectConfirmed(page);
-    await expect(page.getByText("Odjava iz AAI@EduHr nije dovršena", { exact: true })).toBeVisible();
     expect(sent).toEqual(["fetch", "document"]);
     expect(login.count).toBe(0);
   });
@@ -96,7 +103,7 @@ test("logout of all sessions confirms first and uses the same bounded native exi
   await page.route(`**${LOGOUT}`, (route) => { sent.push(route.request().resourceType()); });
   await page.goto("/aplikacija/student/moji-zadaci");
   await (await ask(page)).getByRole("button", { name: "Odjavi sve sesije", exact: true }).click();
-  await expect(page).toHaveURL((url) => url.pathname === PUBLIC_HOME, { timeout: 12_000 });
+  await expectPublicExit(page);
   await expectConfirmed(page);
   expect(sent).toEqual(["all", "document"]);
 });

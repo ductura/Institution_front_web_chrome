@@ -60,8 +60,10 @@ export type ReplaySession = { number: number; firstIndex: number; lastIndex: num
 
 const HASH = /^[0-9a-f]{64}$/;
 const KEYS = ["replayFormat", "segmentCount", "head", "from", "next", "startDocument", "segments", "resumeDocuments"];
-/** Since API 1.193.0 every page also has `resolutions` and since 1.256.0 the first page `sessions`; the contract keeps both optional for older servers. */
-const OPTIONAL_KEYS = ["resolutions", "sessions"];
+/** These event kinds need player support before a nonempty map can be replayed faithfully. */
+const EMPTY_EVENT_MAPS = ["restores", "suggestions"];
+/** The current server also emits empty event maps for ordinary histories; older servers omit them. */
+const OPTIONAL_KEYS = ["resolutions", "sessions", ...EMPTY_EVENT_MAPS];
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -136,6 +138,9 @@ function sessionsOf(value: unknown, from: number, count: number): ReplaySession[
  */
 export function parseReplayPage(value: unknown, from: number, pin: EvidenceChainHeadV2 | null): ReplayPage | null {
   if (!withOptional(value, KEYS, OPTIONAL_KEYS) || value.replayFormat !== REPLAY_PAGE_FORMAT) return null;
+  // Do not discard an event and show its change as ordinary input. Until the player represents
+  // restores and accepted suggestions, only an absent or strictly empty map is supported.
+  if (EMPTY_EVENT_MAPS.some((key) => Object.hasOwn(value, key) && !exactly(value[key], []))) return null;
   const { segmentCount: count, next, startDocument, segments } = value;
   if (!whole(count, 0) || value.from !== from) return null;
 

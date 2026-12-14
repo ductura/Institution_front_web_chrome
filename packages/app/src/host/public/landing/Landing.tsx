@@ -21,7 +21,7 @@ export function Landing({ notice }: { base?: string; notice?: ReactNode }) {
       <SiteHeader />
       <div className={styles.backdrop} aria-hidden="true" />
       <main id="sadrzaj" className={styles.main}>
-        {notice}
+        <div className={styles.notice}>{notice}</div>
         <div className={styles.opening}>
           <Hero />
         </div>
