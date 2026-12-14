@@ -121,6 +121,9 @@ function ensureSource(c,draft,kind,desired,source){
   }
   b=get(c,desired);
   if(!b?.text.trim())b=paragraphs(c)[0];
+  // An empty live draft has never had a selection. Allow normal initial
+  // selection once a real passage arrives, but never replace a stale mark.
+  if(!b&&c.privateReview&&!('pid' in draft))return;
   const mark=b&&(matches(source,b)?source:source||kind==='evidence'||'pid' in draft?null:selectText(b,b.id===c.selected?c.quote:''));
   setSource(c,draft,b?.id,mark)
 }
@@ -402,6 +405,7 @@ function liveAction(c,cmd,elClicked){
   }
 }
 register('live',{
+  firstText:c=>mentorDeck(c)&&!ui(c).preview&&!running(c)&&!el(c,'question'),
   render:c=>`<div class="d-stack cm-root">${liveView(c)}</div>`,
   action:liveAction,
   mount(c){
@@ -513,7 +517,12 @@ function slideView(c){
   if(u.present&&item)return presentation(c,item,index,n);
   const rail=listing(c,list,item)+card(
     small(c.teacher?'Iz odabranog slajda možeš otvoriti pitanje za obranu.':'Svaki slajd prikazuje izvorni tekst. Uredi naslov i odaberi odlomak ili jednu rečenicu.')+row(roleSwitch(c)));
-  if(canCompose(c)&&u.editSlide)return split(slideForm(c,u.editSlide),rail);
+  if(canCompose(c)&&u.editSlide){
+    // A teacher can open the composer before the student writes anything.
+    const d=u.editSlide;
+    if(mentorDeck(c)&&!d.orig&&!('pid' in d))ensureSource(c,d,'slide',c.selected);
+    return split(slideForm(c,d),rail)
+  }
   if(!item)return split(stage('Izlaganje',mentorDeck(c)&&!paragraphs(c).length?'Rad još nema odlomaka':'Odaberi prvi ulomak','Izvorni tekst · vlastite bilješke')+card(
     c.teacher?row(primary('role','Uredi kao student','PenLine')):row(primary('add','Sastavi slajd','Plus'))),rail);
   const own=deck(c).notes[item.id];
@@ -629,5 +638,7 @@ function slideMount(c){
   };
   return ()=>{if(stage.open)stage.close?.()}
 }
-register('slides',{render:c=>`<div class="d-stack cm-root">${slideView(c)}</div>`,action:slideAction,mount:slideMount});
+register('slides',{
+  firstText:c=>mentorDeck(c)&&!current(c)&&!el(c,'caption'),
+  render:c=>`<div class="d-stack cm-root">${slideView(c)}</div>`,action:slideAction,mount:slideMount});
 })();

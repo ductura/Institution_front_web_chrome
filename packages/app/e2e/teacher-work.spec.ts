@@ -589,6 +589,47 @@ for (const width of [400, 1440]) {
   });
 }
 
+for (const tool of ["13", "24", "60"]) {
+  test(`an incoming first paragraph updates open Studio tool ${tool} without losing private input`, async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 900 });
+    const { seen, publish } = await newTeacherWork(page);
+    await page.getByRole("button", { name: "Studio", exact: true }).click();
+    const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    const search = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
+    await search.fill(tool);
+    await search.press("Enter");
+    const entry = studio.locator("#wt-entry");
+    const link = studio.locator("#wt-linked");
+    if (tool === "60") {
+      await studio.getByRole("button", { name: "Zabilježi etapu", exact: true }).click();
+      await entry.fill("Privatni plan");
+      await entry.press("ArrowLeft");
+      await expect(link.locator("option")).toHaveCount(1);
+    } else if (tool === "24") {
+      await studio.locator(".d-content [data-do=rg-review-add]").click();
+      await expect(studio.locator(".d-empty")).toContainText("Nema dostupnih odlomaka");
+    } else {
+      await expect(studio.locator(".d-empty")).toContainText("nema odlomaka");
+    }
+    publish();
+    if (tool === "60") {
+      await expect(link.locator("option")).toHaveCount(2, { timeout: 10_000 });
+      await expect(link).toHaveValue("");
+      await expect(entry).toBeFocused();
+      await expect(entry).toHaveValue("Privatni plan");
+      await expect(entry).toHaveJSProperty("selectionStart", 12);
+      await link.selectOption({ index: 1 });
+      await expect(link).not.toHaveValue("");
+    } else if (tool === "24") {
+      await expect(studio.locator(".rg-picked")).toHaveText(text, { timeout: 10_000 });
+      await expect(studio.locator("[data-do=rg-review-mark]")).toBeVisible();
+    } else {
+      await expect(studio.locator(".as-blind-line")).toContainText(text, { timeout: 10_000 });
+    }
+    expect(seen).not.toContain("/api/v1/comments/create");
+  });
+}
+
 test("an incoming first paragraph keeps an unfinished private glossary form intact", async ({ page }) => {
   const { seen, publish } = await newTeacherWork(page);
   await page.getByRole("button", { name: "Studio", exact: true }).click();

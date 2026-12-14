@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "./fixtures/test";
 
-async function openAnalysis(page: Page) {
+async function openAnalysis(page: Page, empty = false) {
   const shell = "/aplikacija/teacher-studio-analysis-test";
   await page.route("**" + shell, route => route.fulfill({ contentType: "text/html", body: "<body></body>" }));
   await page.goto(shell);
-  await page.evaluate(() => {
+  await page.evaluate(empty => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts");
@@ -16,13 +16,17 @@ async function openAnalysis(page: Page) {
         if (data.type === "studio-save") document.body.dataset.notes = data.state;
         else document.body.dataset.action = data.type;
       };
+      const blocks = [{ id: "p1", text: "Dva mjerenja." }];
+      if (empty) window.addEventListener("first-paragraph", () => {
+        port.postMessage({ type: "studio-first-text", title: "Test", blocks });
+      });
       port.postMessage({
-        type: "studio-init", title: "Test", version: 1, status: "ready", notes: {},
-        blocks: [{ id: "p1", text: "Dva mjerenja." }],
+        type: "studio-init", title: "Test", version: empty ? undefined : 1, status: "ready", notes: {},
+        blocks: empty ? [] : blocks,
       });
     });
     document.body.append(frame);
-  });
+  }, empty);
   const frame = page.frameLocator("iframe");
   const field = (name: string) => frame.locator("#sc-" + name);
   const click = (name: string) => frame.locator('[data-do="sc-' + name + '"]').first().click();
@@ -107,4 +111,64 @@ test("chart sorting and filtering respect the exact cell values and signed ratio
   await click("filter");
   await expect(bars).toHaveCount(1);
   await expect(bars.first()).toContainText("66,67 %");
+});
+
+test("the first paragraph updates the calculation picker without linking or losing a pending title", async ({ page }) => {
+  const { field, frame } = await openAnalysis(page, true);
+  await field("label").fill("Nedovršeni račun");
+  await expect(field("pid").locator("option")).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event("first-paragraph")));
+  await expect(field("pid").locator("option")).toHaveCount(2);
+  await expect(field("label")).toBeFocused();
+  await expect(field("label")).toHaveValue("Nedovršeni račun");
+  await expect(field("pid")).toHaveValue("");
+  await field("pid").selectOption({ index: 1 });
+  await expect(frame.locator(".d-quote")).toContainText("Dva mjerenja.");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nedovršeni račun/);
+});
+
+test("unfinished calculations and chart filters stay with each source", async ({ page }) => {
+  const { field, frame, click, add } = await openAnalysis(page);
+  await field("label").fill("Prvi nacrt");
+  await field("op").selectOption("plus");
+  await click("chart");
+  await click("style");
+  await frame.locator(".sc-bar").last().click();
+  await field("min").fill("3,71");
+  await add("Drugi skup", "Uzorak;Broj\nC;9\nD;5");
+  await expect(field("min")).toHaveValue("");
+  await field("set").selectOption({ label: "Mjerenja" });
+  await expect(field("min")).toHaveValue("3,71");
+  await expect(frame.locator(".sc-bar[aria-pressed=true] .sc-dot")).toBeVisible();
+  await expect(frame.locator(".sc-bar[aria-pressed=true]")).toContainText("B");
+  await frame.locator(".d-logo").click();
+  const search = frame.getByRole("searchbox");
+  await search.fill("34");
+  await search.press("Enter");
+  await expect(field("label")).toHaveValue("Prvi nacrt");
+  await expect(field("op")).toHaveValue("plus");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Prvi nacrt|3,71/);
+});
+
+test("switching saved calculations keeps verification inputs separate until explicit reset", async ({ page }) => {
+  const { field, click } = await openAnalysis(page);
+  await field("label").fill("Prvi");
+  await click("save");
+  await field("label").fill("Drugi");
+  await click("save");
+  await click("trial");
+  await click("begin");
+  await field("in0").fill("20,00");
+  await field("saved").selectOption({ index: 1 });
+  await click("begin");
+  await expect(field("in0")).toHaveValue("");
+  await field("in0").fill("20");
+  await field("in1").fill("8");
+  await click("verify-input");
+  await field("answer").fill("12,01");
+  await field("saved").selectOption({ index: 0 });
+  await expect(field("in0")).toHaveValue("20,00");
+  await field("saved").selectOption({ index: 1 });
+  await expect(field("answer")).toHaveValue("12,01");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /20,00|12,01/);
 });

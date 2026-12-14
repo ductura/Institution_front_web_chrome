@@ -222,12 +222,18 @@ function go(k='home',a={}){
 }
 function firstText(){
  if(shell.hidden||!ctx.privateReview||ctx.imported||ctx.blocks.length)return;
- // Rebuild a passive empty state only. Forms, selections and searches are
- // kept intact. The next tool reads the first real paragraph from the host.
- if(key!=='home'&&root.querySelector('.d-empty')&&!root.querySelector('input,textarea,select,button,[contenteditable]')&&
-    head.querySelector('#d-teacher[hidden]')){
+ // A tool can update options in place, or request a redraw for an idle view.
+ // Keep an active selection, the directory, and any open teacher menu intact.
+ const model=D30.host.read();
+ const refresh=screens.get(key)?.firstText?.(ctx,model);
+ const waiting=root.querySelector('[data-await-first-text]')||
+   (root.querySelector('.d-empty')&&!root.querySelector('input,textarea,select,button,[contenteditable]'));
+ const focused=document.activeElement,heading=focused?.id==='d30-title';
+ if(key!=='home'&&(refresh??waiting)&&head.querySelector('#d-teacher[hidden]')&&
+    (heading||!shell.contains(focused))&&window.getSelection()?.isCollapsed!==false){
+  const y=scroll.scrollTop;
   unmount();
-  render(scroll.scrollTop);
+  render(y,heading);
  }
  toast('Stigao je prvi odlomak rada.');
 }

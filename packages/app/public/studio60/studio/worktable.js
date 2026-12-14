@@ -310,12 +310,29 @@ function moveCard(c,d,i,j){
  if(j<0||j>=d.cards.length)return;
  d.cards=moved(d.cards,i,j);c.refresh();q(c,`[data-wt-item="${j}"] .wt-grip`)?.focus({preventScroll:true})
 }
-register('desk',{render:desk,mount(c){
+function watchMaterial(c){
+ q(c,'#wt-item')?.addEventListener('change',e=>{(state(c).material??={})[get(c,'kind')]=e.target.value});
+}
+register('desk',{render:desk,firstText(c,next){
+ // Only replace the missing material picker. Notes, layout drafts and the
+ // teacher's arrangement of cards stay exactly where they are.
+ if(!privateDesk(c)||c.blocks.length||next.key!==c.key||get(c,'kind')!=='p')return false;
+ const back=q(c,'.wt-picker [data-do="backText"]'),message=q(c,'.wt-picker .d-note');
+ if(!back||!message||back===back.ownerDocument.activeElement)return false;
+ const items=paras(next);
+ if(!items.length)return false;
+ c.blocks=next.blocks;
+ const options=Object.fromEntries(items.map((b,i)=>[b.id,(i+1)+'. '+blockLabel(b)]));
+ message.outerHTML=select('wt-item','Materijal',options,items[0].id);
+ back.outerHTML=button('add','Dodaj karticu','Plus','primary');
+ watchMaterial(c);
+ return false
+},mount(c){
  const d=local(c).desk;
  q(c,'#wt-kind')?.addEventListener('change',e=>{state(c).type=e.target.value;c.refresh()});
  if(privateDesk(c)){
   const u=state(c),preset=q(c,'#wt-preset');
-  q(c,'#wt-item')?.addEventListener('change',e=>{(u.material??={})[get(c,'kind')]=e.target.value});
+  watchMaterial(c);
   preset.value=u.layoutName||'';
   preset.oninput=()=>{u.layoutName=preset.value};
   if(preset.value)q(c,'.wt-presets').open=true;
@@ -560,7 +577,22 @@ function clearEntry(u){
  delete u.entryText;
  delete u.entryBlock;
 }
-register('passport',{render:passport,mount(c){
+register('passport',{render:passport,firstText(c,next){
+ // Preserve a draft, caret and explicit "Bez poveznice" choice. A new passage
+ // becomes available to link or comment on without publishing anything.
+ if(!privateDesk(c)||c.blocks.length||next.key!==c.key||!paras(next).length)return false;
+ const linked=q(c,'#wt-linked');
+ if(!linked)return true;
+ c.blocks=next.blocks;
+ for(const [id,label] of Object.entries(paragraphOptions(c))){
+  if(!id)continue;
+  const option=linked.ownerDocument.createElement('option');
+  option.value=id;
+  option.textContent=label;
+  linked.append(option);
+ }
+ return false
+},mount(c){
  // Keep an unfinished entry in this review's UI only, outside records and downloads.
  const u=state(c);
  if(c.privateReview&&u.stage){

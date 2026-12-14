@@ -4,8 +4,10 @@
 
 1. **Student** otvara zadatak i odabire **Započni rad**. U uređivaču dodaje poglavlje kroz **Umetni**, gumb ispod teksta ili pretraživanje alata tipkama Ctrl+K. Na mobitelu se pri pisanju pojavljuju kontrole za uređivanje. **Spusti tipkovnicu** vraća navigaciju.
 2. **Nastavnik** otvara rad i odabire **Studio**. Nakon što aplikacija potvrdi da je nacrt prazan, svih 60 brojeva vodi na 49 alata. Pojmovnik i privatna priprema dostupni su odmah. Za komentar ili fokus na rečenicu potreban je odlomak.
-3. Prvi odlomak koji stigne u otvoreni Studio aktivira prazan prikaz fokusa. Otvoreni obrazac s unosom ostaje sačuvan. U već popunjenom pregledu kopija se i dalje osvježava pri ponovnom otvaranju Studija.
+3. Kad stigne prvi odlomak, otvoreni fokus na rečenicu, slijepi pregled i označavanje hipoteze mogu ga prikazati odmah. Ako već pišeš u Putovnici ili uređuješ izračun, odlomak se pojavljuje među opcijama. Sam biraš želiš li ga povezati s unosom. U već popunjenom pregledu kopija se i dalje osvježava pri ponovnom otvaranju Studija.
 4. Dugi pritisak na riječ ili broj u nastavničkom pregledu otvara kružni izbornik kad je uključen. Odabir teksta i pomicanje stranice imaju prednost. Na tipkovnici je dostupan Alt+Enter uz kursor u riječi.
+5. U alatima **Povezane vrijednosti** i **Podaci i dokazi** odaberi **Uvezi tablicu**. Ako uvoz započneš prije prvog odlomka, popis odlomaka s brojevima pojavit će se čim stigne odgovarajući tekst. Uvezeni sadržaj ostaje u nastavnikovim privatnim bilješkama.
+6. Na karti otvori hipotezu i odaberi **Usporedi s nalazom**. Pri povratku ostaje sačuvan nacrt pitanja. Za slanje studentu pripremi zaseban komentar i pregledaj ga prije slanja.
 
 Ogledni rad ima odvojeno lokalno spremanje. Nacrt u kolegiju koristi vlastiti dokument, izvore, pravila i zapise pisanja. Student može pregledati podrijetlo teksta prije predaje. Ako učitavanje popisa verzija ne uspije, u povijesti rada ostaje poveznica za reprodukciju.
 

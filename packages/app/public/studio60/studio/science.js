@@ -111,11 +111,19 @@ function state(c){
   }
   const d=set(u.sid)||set(c.ui.ev?.sid)||sets[0];
   if(u.table&&u.sid!==d?.id)Object.assign(u,{table:false,remove:false,cell:''});
+  // Unconfirmed settings belong to a source, never to the saved notes.
+  if(review(c)&&u.byTable){
+    for(const sid of u.byTable.keys())if(!set(sid))u.byTable.delete(sid);
+  }
   if(d&&u.form?.sid!==d.id){
-    u.sid=d.id;u.form=setup(d);u.chart=null;
+    if(review(c)&&u.form&&set(u.form.sid)){
+      (u.byTable??=new Map()).set(u.form.sid,{form:u.form,chart:u.chart});
+    }
+    const previous=review(c)&&u.byTable?.get(d.id);
+    u.sid=d.id;u.form=previous?.form??setup(d);u.chart=previous?.chart??null;
     // A new analytical copy is unrelated to the last selection in another table.
     const selected=c.args?.block===c.selected||c.quote||c.selected!==c.blocks[0]?.id;
-    if(review(c)&&!analytical(d)&&selected&&para(c,c.selected))u.form.pid=c.selected;
+    if(!previous&&review(c)&&!analytical(d)&&selected&&para(c,c.selected))u.form.pid=c.selected;
   }
   if(d&&newArg&&c.args?.block&&para(c,c.args.block)){
     // The values tool may pass the current paragraph even for an unlinked cell.
@@ -222,7 +230,14 @@ function reproduce(c){
   const x=state(c),{saved:s,st,u,set}=x;
   if(!s)return `<div class="d-card d-stack"><h2>Za početak spremi izračun</h2>${note('Sačuvaj ćelije, postupak i decimalna mjesta za neovisnu provjeru.')}<div>${B('calculate','Otvori izračune','Sigma','primary')}</div></div>`;
   const d=set(s.sid),live=d&&observe(d,s),diff=status(s,d)!=='Isti ulazi';
-  if(u.trial?.id!==s.id)u.trial={id:s.id,step:0};
+  if(u.trial?.id!==s.id){
+    if(review(c)){
+      const pending=u.pendingTrials??=new Map();
+      if(u.trial?.step===1||u.trial?.step===2)pending.set(u.trial.id,u.trial);
+      u.trial=pending.get(s.id)??{id:s.id,step:0};
+      pending.delete(s.id);
+    }else u.trial={id:s.id,step:0};
+  }
   const t=u.trial,stage=['Izvor','Ulazi','Račun','Usporedba'],saved=st.checks.filter(r=>r.id===s.id);
   const legs=s.cells.slice(0,s.inputs.length);
   const stepper=`<div class="sc-steps">${stage.map((name,i)=>`<div class="${i<=t.step?'sc-active':''}" ${i===t.step?'aria-current="step"':''}><span>${i<t.step?'✓':i+1}</span> ${name}</div>`).join('')}</div>`;
@@ -322,7 +337,7 @@ function mount(c){
     });
     change('row'+i,v=>f.cells[i].r=+v);
   }
-  change('saved',v=>{u.chosen=v;u.trial=null;});
+  change('saved',v=>{u.chosen=v;if(!review(c))u.trial=null;});
   for(const [id,k] of [['metric','col'],['den','den'],['sort','sort'],['by','by']])change(id,v=>u.chart[k]=k==='col'?+v:v);
   if(!u.entry){
     change('filterkind',v=>u.kind=v);
@@ -432,7 +447,7 @@ function action(c,cmd,el,event){
     Object.assign(u,{sid,form:{sid,op,cells:cells.map(({r,c})=>({r,c})),places,label,pid},chart:null,table:false,importing:false});
     return c.go('calculations');
   }
-  if(k==='trial'){u.chosen=id;u.trial=null;return c.go('reproduce');}
+  if(k==='trial'){u.chosen=id;if(!review(c)||u.trial?.step===3)u.trial=null;return c.go('reproduce');}
   if(k==='begin'&&t?.step===0){t.step=1;return refresh();}
   if(k==='back'&&t?.step>0){t.step--;return refresh();}
   if(k==='reset'){u.trial=null;return refresh();}
@@ -484,5 +499,16 @@ function action(c,cmd,el,event){
     u.form=next;return c.go('calculations');
   }
 }
-for(const [key,render] of Object.entries({calculations,journal,reproduce,charts}))register(key,{render,mount,action});
+// Populate the first real paragraph without replacing a focused input or
+// silently assigning the calculation or decision to that paragraph.
+function firstText(c,next){
+  const picker=Q(c,'pid')||Q(c,'block');
+  if(!review(c)||!picker)return false;
+  c.blocks=next.blocks;
+  for(const [id,title] of Object.entries(blockOpt(c))){
+    if(id)picker.add(new Option(title,id));
+  }
+  return false;
+}
+for(const [key,render] of Object.entries({calculations,journal,reproduce,charts}))register(key,{render,mount,action,firstText});
 })();

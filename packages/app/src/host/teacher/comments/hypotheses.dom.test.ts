@@ -16,7 +16,7 @@ const blocks = [
   Object.freeze({ id: "p2", kind: "p", heading: "Rezultati", text: "Izmjereni udio je 21 %." }),
 ] as const;
 
-function review(data = {}, options = {}) {
+function review(data = {}, options = {}, initial = "hypotheses") {
   const root = document.createElement("div");
   const comment = vi.fn();
   const pick = vi.fn();
@@ -29,17 +29,22 @@ function review(data = {}, options = {}) {
   load("core.js");
   env.D30.register = (name: string, screen: Screen) => screens.set(name, screen);
   load("reasoning.js");
-  const tool = screens.get("hypotheses")!;
+  let tool = screens.get(initial)!;
   let cleanup: (() => void) | undefined;
   const context = {
     host: "mentor", teacher: true, privateReview: true, title: "Ogledni udjeli", version: "V2",
     data, ui: {}, blocks, selected: "p1", root, comment, jump, pick, now: () => "12. 12. 2026.", ...options,
+    go(key: string) {
+      tool = screens.get(key)!;
+      this.refresh();
+    },
     refresh() {
       cleanup?.();
       root.innerHTML = tool.render(context);
       cleanup = tool.mount(context);
     },
   };
+  pick.mockImplementation((id: string) => { context.selected = id; });
   context.refresh();
   const click = (name: string) => {
     const button = root.querySelector<HTMLElement>(`[data-do="rg-${name}"]`)!;
@@ -109,4 +114,45 @@ it("keeps an orphan note private when its paragraph vanishes and offers no quest
   const sample = review({}, { demo: true, privateReview: false });
   expect(sample.root.textContent).toContain("Polazište istraživanja");
   expect(sample.root.querySelector("[data-do=rg-review-mark]")).toBeNull();
+});
+
+it("compares the selected map hypothesis with a finding and returns with private drafts intact", () => {
+  const node = { id: "n1", block: "p2", type: "hypothesis", onMap: true };
+  const page = review({ reasoning: { nodes: [node], edges: [], registrations: [] } }, {}, "map");
+  page.click("review-from-map");
+  expect(page.input("block").value).toBe("p2");
+  page.click("review-mark");
+  page.input("question").value = "Što ćemo provjeriti?";
+  page.click("review-compare");
+  expect(page.root.querySelector(".rg-leaf h3")?.textContent).toBe("Označena hipoteza");
+  expect(page.root.querySelector(".rg-leaf p")?.textContent).toBe(blocks[1].text);
+  expect(page.input("question")).toBeNull();
+  page.fill("block", "p1");
+  page.fill("private", "Moja usporedba.");
+  page.click("review-return");
+  expect(page.input("block").value).toBe("p1");
+  expect(page.input("question").value).toBe("Što ćemo provjeriti?");
+  expect(JSON.stringify(page.data)).not.toContain("Moja usporedba.");
+  page.click("review-compare");
+  page.click("review-save");
+  expect(JSON.stringify(page.data)).toContain("Moja usporedba.");
+  expect(JSON.stringify(page.data)).not.toContain("Što ćemo provjeriti?");
+  page.click("review-map");
+  expect(page.root.querySelectorAll(".rg-node")).toHaveLength(1);
+  expect(page.root.querySelector('[data-do="rg-review-from-map"]')).toBeNull();
+  expect(page.root.textContent).toContain("Otvori hipotezu");
+  expect(page.comment).not.toHaveBeenCalled();
+});
+
+it("opts into the first paragraph refresh for empty teacher tools only", () => {
+  for (const tool of ["map", "hypotheses"]) {
+    const page = review({}, { blocks: [] }, tool);
+    expect(page.root.querySelector("[data-await-first-text]")).not.toBeNull();
+    expect(review({}, {}, tool).root.querySelector("[data-await-first-text]")).toBeNull();
+    expect(review({}, { blocks: [], imported: true }, tool).root.querySelector("[data-await-first-text]")).toBeNull();
+    if (tool === "hypotheses") {
+      page.click("review-add");
+      expect(page.root.querySelector(".d-empty[data-await-first-text]")).not.toBeNull();
+    }
+  }
 });

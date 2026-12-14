@@ -41,7 +41,10 @@ function options(c,blank=false){
 function where(c,b){
  return `<div class="d-between dc-where"><div>${select('dcParagraph','Odlomak rada',options(c),b.id)}</div>${button('jump','U radu','ArrowUpRight','soft',`data-id="${h(b.id)}"`)}</div>`
 }
-const none=c=>`<div class="d-empty">${c.privateReview&&c.teacher&&!c.imported?'Kad student napiše prvi odlomak, uz njega možeš dodati bilješku.':'Prvo napiši odlomak u radu.'}</div>`;
+function none(c){
+ const waiting=c.privateReview&&c.teacher&&!c.imported;
+ return `<div class="d-empty"${waiting?' data-await-first-text':''}>${waiting?'Kad student napiše prvi odlomak, uz njega možeš dodati bilješku.':'Prvo napiši odlomak u radu.'}</div>`;
+}
 function picker(c){
  q(c,'#dcParagraph')?.addEventListener('change',e=>{c.pick(e.target.value);prefs(c).inkId=null;c.refresh()})
 }

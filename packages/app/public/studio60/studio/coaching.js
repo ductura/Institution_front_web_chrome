@@ -25,7 +25,7 @@
   const pill = (s,ok=false) => `<span class="d-tag ${ok?'d-good':''}">${h(s)}</span>`;
   const eyebrow = s => `<div class="d-kicker">${h(s)}</div>`;
   const note = s => `<p class="d-note">${h(s)}</p>`;
-  const blank = s => `<div class="d-empty">${h(s)}</div>`;
+  const blank = (s,waiting=false) => `<div class="d-empty"${waiting?' data-await-first-text':''}>${h(s)}</div>`;
   const quote = s => `<div class="d-quote cc-prose">${h(s)}</div>`;
   const card = x => `<section class="d-card d-stack">${x}</section>`;
   const row = x => `<div class="d-row">${x}</div>`;
@@ -215,7 +215,7 @@
     const u=ui(c),choices=listOf(c),pid=u.request||first(c);
     const target=paragraph(c,pid);
     if(target&&!Object.hasOwn(choices,pid))Object.defineProperty(choices,pid,{value:target.heading+' · '+cut(target.text),enumerable:true});
-    if(!Object.keys(choices).length)return card(blank(live(c)?'Pitanje možeš povezati s odlomkom kad student započne rad.':'Prvo napiši odlomak uz koji će biti vezano pitanje.'));
+    if(!Object.keys(choices).length)return card(blank(live(c)?'Pitanje možeš povezati s odlomkom kad student započne rad.':'Prvo napiši odlomak uz koji će biti vezano pitanje.',live(c)));
     return card(between(title('Novo pitanje'),go('cancel-q','Odustani','X'))+
       selectBox('anchor','Odlomak rada',choices,pid)+
       input('question','Pitanje za obranu','Što student treba obrazložiti?')+
@@ -268,7 +268,7 @@
     switch(cmd){
       case 'tick':case 'reset':return u.clock?.(cmd==='reset');
       case 'ask':if(c.teacher){u.request=first(c);u.composing=true;c.refresh()}break;
-      case 'cancel-q':if(!q)return c.go('readiness');u.composing=false;c.refresh();break;
+      case 'cancel-q':delete u.questionForm;if(!q)return c.go('readiness');u.composing=false;c.refresh();break;
       case 'save-q':{
         if(!c.teacher)return;
         const pid=read(c,'anchor'),body=read(c,'question'),scenario=read(c,'premise'),what=read(c,'what');
@@ -276,6 +276,7 @@
         if(!!scenario!==!!what)return msg(c,'Popuni oba polja za drugi krug ili ih ostavi praznima.',scenario?'what':'premise');
         const x=question(c,c.uid(),pid,body,scenario,what);
         if(live(c)&&exchange(c,'practice',x).body.length>2000)return msg(c,'Skrati pitanje. U komentar stane do 2000 znakova.','question');
+        delete u.questionForm;
         m.questions.unshift(x);choose(c,x.id);u.fromMap=c.args;u.mapMissing=false;
         c.refresh('Pitanje je dostupno za vježbu.');break
       }
@@ -296,6 +297,7 @@
   }
   registerScreen('defense',renderDefense,defenseAction,c=>{
     const u=ui(c),q=pick(model(c).questions,u.question),a=element(c,'answer');
+    keepForm(c,'questionForm',['question','premise','what']);
     if(a&&q){const key=q.id+(u.alt&&q.what?'_alt':'_base');a.oninput=()=>{(u.drafts??={})[key]=a.value}}
     return live(c)?listen(c,'practice'):faceClock(c)
   });
@@ -411,6 +413,26 @@
     const decision=(ok?accepted:returned)[d.kind];
     window.D30.host.reply(d.topic,decision+(feedback?'\n'+feedback:''));
   }
+  // A new exercise belongs to the current review only. Never restore an
+  // unfinished prompt against a different text or a new explicit map target.
+  function keepForm(c,key,names){
+    const anchor=element(c,'anchor');
+    if(!live(c)||!anchor)return false;
+    const u=ui(c),draft=u[key],fields=names.map(name=>element(c,name));
+    const restore=draft&&(!c.args?.block||draft.pid===c.args.block)&&
+      paragraph(c,draft.pid)?.text===draft.text&&[...anchor.options].some(o=>o.value===draft.pid);
+    if(restore){
+      anchor.value=draft.pid;
+      fields.forEach((field,i)=>{field.value=draft.values[i]});
+    }
+    const save=()=>{
+      const pid=anchor.value;
+      u[key]={pid,text:paragraph(c,pid)?.text,values:fields.map(field=>field.value)};
+    };
+    anchor.addEventListener('change',save);
+    for(const field of fields)field.addEventListener('input',save);
+    return !!restore;
+  }
   function listen(c,kind){
     if(!live(c))return;
     const snapshot=()=>{
@@ -433,7 +455,8 @@
       // Preserve unfinished forms. Never move a private draft into a public reply.
       const fields=[...c.root.querySelectorAll('input[id^=cc-],textarea[id^=cc-],select[id^=cc-]')].map(el=>({
         id:el.id,value:el.value,label:el.closest('label')?.querySelector('span')?.textContent,
-        response:el.closest('[data-cc-response]')?.dataset.ccResponse,focused:document.activeElement===el
+        response:el.closest('[data-cc-response]')?.dataset.ccResponse,focused:document.activeElement===el,
+        start:el.selectionStart,end:el.selectionEnd,direction:el.selectionDirection
       }));
       c.refresh();
       for(const field of fields){
@@ -441,7 +464,10 @@
         if(!el||field.label!==el.closest('label')?.querySelector('span')?.textContent)continue;
         if(field.response!==el.closest('[data-cc-response]')?.dataset.ccResponse)continue;
         el.value=field.value;
-        if(field.focused)el.focus({preventScroll:true});
+        if(field.focused){
+          el.focus({preventScroll:true});
+          if(field.start!=null)el.setSelectionRange(field.start,field.end,field.direction);
+        }
       }
     };
     window.addEventListener('studio-discussion',update);
@@ -579,7 +605,7 @@
 
   // Progressive prompts are written by the mentor. A different target is required for transfer.
   function newHint(c){
-    if(paragraphs(c).length<2)return card(blank('Za ovu vježbu trebaju barem dva odlomka.')+row(go('hint-cancel','Natrag')));
+    if(paragraphs(c).length<2)return card(blank('Za ovu vježbu trebaju barem dva odlomka.',live(c))+row(go('hint-cancel','Natrag')));
     return card(between(title('Nova vježba'),go('hint-cancel','Odustani','X'))+
       selectBox('anchor','Polazni odlomak',listOf(c),first(c))+
       input('prompt','Početno pitanje','Na što student treba obratiti pozornost?','','text')+
@@ -619,6 +645,7 @@
     const m=model(c),u=ui(c),x=pick(m.hints,u.hint);
     if(cmd==='hint-select'){u.hint=id;u.addHint=false;focusBlock(c,pick(m.hints,id)?.pid);return c.refresh()}
     if(cmd==='hint-add'||cmd==='hint-cancel'){
+      if(cmd==='hint-cancel')delete u.hintForm;
       u.addHint=cmd==='hint-add'&&c.teacher;
       if(!u.addHint&&!m.hints.length)return c.go('map');
       return c.refresh()
@@ -633,6 +660,7 @@
         hint.version=c.version;
         if(exchange(c,'hints',hint).body.length>2000)return msg(c,'Skrati zadatak. U komentar stane do 2000 znakova.','transfer');
       }
+      delete u.hintForm;
       m.hints.unshift(hint);u.hint=hint.id;u.addHint=false;
       return c.refresh('Vježba je dodana.')
     }
@@ -649,6 +677,7 @@
     const u=ui(c),x=pick(model(c).hints,u.hint),t=element(c,'target'),a=element(c,'answer');
     if(t&&x)t.onchange=()=>{(u.hintPlace??={})[x.id]=t.value;element(c,'preview').textContent=paragraph(c,t.value)?.text||''};
     if(a&&x)a.oninput=()=>{(u.transferDrafts??={})[x.id]=a.value}
+    keepForm(c,'hintForm',['prompt','hint-1','hint-2','hint-3','transfer']);
     return listen(c,'hints');
   });
 
@@ -661,7 +690,7 @@
        input('topic','O čemu želite dogovor?','Jedna odluka vezana uz ovaj odlomak.','','text')+
        input('lead','Mentorski prijedlog','Kako predlažete da se pitanje riješi?')+
        row(actionBtn('pair-create','Otvori raspravu','Users'))+note('U ovom primjeru uloge se izmjenjuju na uređaju.'):
-       blank(live(c)?'Za raspravu s komentorom potreban je odlomak iz rada.':'Prvo dodaj odlomak u rad.')))
+       blank(live(c)?'Za raspravu s komentorom potreban je odlomak iz rada.':'Prvo dodaj odlomak u rad.',live(c))))
   }
   function renderPair(c){
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair);
@@ -719,6 +748,7 @@
       return
     }
     if(cmd==='pair-add'||cmd==='pair-cancel'){
+      if(cmd==='pair-cancel')delete u.pairForm;
       u.addPair=cmd==='pair-add';if(!u.addPair&&!p)return c.go('board');return c.refresh()
     }
     if(cmd==='pair-create'){
@@ -726,6 +756,7 @@
       if(!partner||partner===c.mentor)return msg(c,'Navedi drugu osobu kao komentora.','partner');
       if(!pid||!topic||!lead)return msg(c,'Odaberi ulomak i ispuni prijedlog.',''+(!topic?'topic':'lead'));
       const item={id:c.uid(),pid,topic,lead,partner,text:paragraph(c,pid)?.text||'',second:'',notes:[],final:'',proposal:'',author:'',clarify:''};
+      delete u.pairForm;
       m.partner=partner;m.pairs.unshift(item);u.pair=item.id;u.addPair=false;u.second=true;
       return c.refresh('U primjeru sada piše komentor.')
     }
@@ -756,7 +787,8 @@
     }
   },c=>{
     if(!c.privateReview)return;
-    privateGuidance(c,'partner','Vježba je privatna. Pišeš oba prijedloga.');
+    const restored=keepForm(c,'pairForm',['partner','topic','lead']);
+    privateGuidance(c,'partner','Vježba je privatna. Pišeš oba prijedloga.',restored);
     rememberPairInput(c);
   });
 

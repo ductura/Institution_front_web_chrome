@@ -19,8 +19,11 @@ const tag=(s,i='')=>`<span class="d-tag">${i?icon(i,14):''}${h(s)}</span>`;
 const mini=s=>`<div class="d-kicker">${h(s)}</div>`;
 const note=s=>`<div class="d-note">${h(s)}</div>`;
 const txt=s=>`<div class="mn-text">${h(s)}</div>`;
-const empty=s=>`<div class="d-empty">${h(s)}</div>`;
-const noText=c=>empty(c.privateReview&&c.teacher&&!c.imported?'Kad student započne rad, ovdje možeš odabrati odlomak za pregled.':'U radu još nema odlomaka. Nakon što upišeš tekst, ovdje možeš odabrati mjesto za čitanje.');
+const empty=(s,waiting=false)=>`<div class="d-empty"${waiting?' data-await-first-text':''}>${h(s)}</div>`;
+function noText(c){
+  const waiting=c.privateReview&&c.teacher&&!c.imported;
+  return empty(waiting?'Kad student započne rad, ovdje možeš odabrati odlomak za pregled.':'U radu još nema odlomaka. Nakon što upišeš tekst, ovdje možeš odabrati mjesto za čitanje.',waiting);
+}
 const switchRole=c=>action('role',c.teacher?'Isprobaj kao student':'Isprobaj kao mentor','UserRound');
 const jump=(id,l='Mjesto u radu')=>action('jump',l,'ArrowUpRight','quiet',id);
 const paper=(s,title,caption='')=>`<article class="d-paper mn-paper">${mini(title)}${txt(s)}${caption?note(caption):''}</article>`;

@@ -172,11 +172,12 @@
       const drafts=u.reviewDrafts??=new Map();
       drafts.set(review.dataset.hypothesis,{
         note:review.querySelector('#rg-private').value,
-        question:review.querySelector('#rg-question')?.value,
+        question:review.querySelector('#rg-question')?.value??drafts.get(review.dataset.hypothesis)?.question,
         finding:picker?.value||''
       });
     };
     review?.addEventListener('input',keepDraft);
+    review?.addEventListener('change',keepDraft);
     const filters=['chapter','role'].map(k=>c.root.querySelector('#rg-'+k)).filter(Boolean);
     const filter=event=>{
       u[event.target.id.slice(3)]=event.target.value;u.focus=event.target.id;c.refresh();
@@ -188,12 +189,22 @@
        const el=c.root.querySelector('.rg-'+seek);
        if(el && (seek!=='inspect'||!chart||c.root.clientWidth<=865||el.classList.contains('d-card')))el.scrollIntoView({block:seek==='inspect'||seek==='form'?'start':'nearest'});
     });
-    return ()=>{review?.removeEventListener('input',keepDraft);observer?.disconnect();if(raf)cancelAnimationFrame(raf);picker?.removeEventListener('change',sync);for(const f of filters)f.removeEventListener('change',filter)};
+    return ()=>{
+      if(review){
+        // A restored field can change without dispatching input. Keep it in the current view only.
+        keepDraft();
+        review.removeEventListener('input',keepDraft);
+        review.removeEventListener('change',keepDraft);
+      }
+      observer?.disconnect();if(raf)cancelAnimationFrame(raf);
+      picker?.removeEventListener('change',sync);
+      for(const f of filters)f.removeEventListener('change',filter);
+    };
   }
   function nodeForm(c,d,u,fromTags){
     const n=d.nodes.find(x=>x.id===u.edit?.id),start=u.edit?.block||n?.block||c.selected;
     const id=candidates(c).some(b=>b.id===start)?start:candidates(c)[0]?.id;
-    if(!id)return `<div class="d-empty">${teacherReview(c)?'Nema dostupnih odlomaka za označavanje.':'Najprije napiši odlomak u radu.'}</div>`+act('cancel','Natrag','ArrowLeft');
+    if(!id)return `<div class="d-empty"${waitForText(c)}>${teacherReview(c)?'Nema dostupnih odlomaka za označavanje.':'Najprije napiši odlomak u radu.'}</div>`+act('cancel','Natrag','ArrowLeft');
     const type=n?.type||u.edit?.type||'claim';
     return `<aside class="d-card d-stack rg-inspect">
       <div class="d-between"><h2>${n?'Uredi oznaku':fromTags?'Nova oznaka':'Dodaj na kartu'}</h2>${act('cancel','Zatvori','X','quiet')}</div>
@@ -244,6 +255,7 @@
       </div>
       ${row([block&&act('defense',c.teacher?'Pitanje za obranu':'Vježbaj obranu','Speech','primary',n.block),n.type==='evidence'&&act('evidence','Podaci','Table2','soft',n.block),
         marked&&act('register','Otvori hipotezu','ArrowUpRight','soft',n.block),
+        teacherReview(c)&&!marked&&n.type==='hypothesis'&&block&&act('review-from-map','Označi hipotezu','Lightbulb','soft',n.block),
         block&&teacherReview(c)&&act('comment','Komentar uz odlomak','MessageSquare','soft',n.block)])}
       <div class="d-card"><div class="d-between"><strong>Veze · ${siblings.length}</strong>${can&&allNodes(d).length>1?act('edge','Poveži','Link2','soft'):''}</div>
       ${flow||'<p class="d-note">Ovaj dio još nema veze s drugim dijelovima.</p>'}</div>
@@ -271,7 +283,7 @@
              <span class="d-kicker">${icon('Waypoints',16)} Dijelovi · ${shown?.size??ns.length}  /  Veze · ${edgeCount}</span>
              ${ns.length>1?act('filter',u.local?'Prikaži sve':'Samo povezano',u.local?'LayoutGrid':'Focus','quiet'):''}
            </div>
-           ${n?renderGraph(c,d,u,n):`<div class="d-empty">Karta je prazna. ${empty}</div>`}
+           ${n?renderGraph(c,d,u,n):`<div class="d-empty"${waitForText(c)}>Karta je prazna. ${empty}</div>`}
            ${n?'<div class="rg-legend"><span>Veza</span><span>Ograničenje</span></div>':''}
         </div>
         ${side}
@@ -363,9 +375,10 @@
   }
   // Review annotations are private. A marked paragraph is not a student's registered plan.
   const teacherReview=c=>c.privateReview&&c.teacher&&!c.imported;
+  const waitForText=c=>teacherReview(c)&&!c.blocks.length?' data-await-first-text':'';
   function reviewHypotheses(c,d,u){
     const marked=d.markedHypotheses||[];
-    if(!marked.length&&!u.addHypothesis)return `<div class="rg-wrap d-stack"><div class="rg-plans">
+    if(!marked.length&&!u.addHypothesis)return `<div class="rg-wrap d-stack"${waitForText(c)}><div class="rg-plans">
       <aside class="d-stack">
         <div class="d-between"><h2>Označene hipoteze</h2></div>
         <p class="d-note">Ovdje će se prikazati hipoteze koje označiš u radu.</p>
@@ -392,27 +405,35 @@
         <div class="d-quote rg-picked">${h(candidate.text)}</div>
         ${row([act('review-mark','Označi hipotezu','Lightbulb','primary'),
           act('review-cancel','Odustani','X','quiet')])}
-      </div>`:`<div class="d-empty">Nema dostupnih odlomaka za označavanje. ${act('review-cancel','Natrag','ArrowLeft','quiet')}</div>`;
+      </div>`:`<div class="d-empty"${waitForText(c)}>Nema dostupnih odlomaka za označavanje. ${act('review-cancel','Natrag','ArrowLeft','quiet')}</div>`;
     }else{
       const block=byId(c,current.block), draft=u.reviewDrafts?.get(current.block);
       const findings=blocks.filter(b=>b!==block);
       const finding=findings.find(b=>b.id===(draft?.finding??current.finding));
-      record=`<div class="rg-record d-stack">
+      const comparing=block&&findings.length&&u.reviewComparison===current.block;
+      const heading=comparing?`<div class="d-between">
+          ${act('review-return','Na hipotezu','ArrowLeft','soft',current.block)}
+          <span class="d-note">${h(block.heading||'Hipoteza u radu')}</span>
+        </div>
         <div class="d-paper rg-leaf">
+          <h3>Označena hipoteza</h3><p>${h(block.text)}</p>
+        </div>`:`<div class="d-paper rg-leaf">
           <div class="d-between">${badge('hypothesis')}<span class="rg-date">${h(c.version)}</span></div>
           <h2>${h(block?.heading||'Hipoteza u radu')}</h2>
           ${paragraph(c,current.block,'rg-text')}
         </div>
-        ${row([findings.length&&act('review-compare','Usporedi s nalazom','GitCompare','primary',current.block),
+        ${row([block&&findings.length&&act('review-compare','Usporedi s nalazom','GitCompare','primary',current.block),
           block&&act('jump','Odlomak u radu','ArrowUpRight','soft',block.id),
           block&&act('review-map','Prikaži na karti','Waypoints','soft',block.id),
-          block&&act('defense','Pitanje za obranu','Speech','quiet',block.id)])}
+          block&&act('defense','Pitanje za obranu','Speech','quiet',block.id)])}`;
+      record=`<div class="rg-record d-stack">
+        ${heading}
         <div class="d-card d-stack" data-hypothesis="${h(current.block)}">
-          ${findings.length?`${select('rg-block','Usporedi s nalazom',{'':'Odaberi nalaz u radu',...choose(findings)},finding?.id||'')}
+          ${findings.length?`${select('rg-block',comparing?'Nalaz u radu':'Usporedi s nalazom',{'':'Odaberi nalaz u radu',...choose(findings)},finding?.id||'')}
           <div class="d-quote rg-picked">${h(finding?.text||'')}</div>`:''}
           ${field('rg-private','Privatna bilješka',draft?.note??current.note,'Kako se nalaz odnosi na hipotezu?','area','maxlength="3000"')}
           ${row([act('review-save','Spremi bilješku','BookMarked','primary',current.block)])}
-          ${block?`${field('rg-question','Pitanje studentu',draft?.question||'','Što treba pojasniti?','area','maxlength="2000"')}
+          ${block&&!comparing?`${field('rg-question','Pitanje studentu',draft?.question||'','Što treba pojasniti?','area','maxlength="2000"')}
             <p class="d-note">U komentar se prenosi samo pitanje. Prije slanja možeš ga urediti.</p>
             ${row([act('review-question','Pripremi komentar','MessageCircle','soft',current.block)])}`:''}
           ${warning}
@@ -430,6 +451,10 @@
   }
   function reviewAction(c,d,u,task,id,el){
     if(!teacherReview(c))return;
+    if(task==='review-from-map'&&d.nodes.some(n=>n.block===id&&n.onMap&&n.type==='hypothesis')&&byId(c,id)){
+      c.pick(id);u.addHypothesis=true;u.seek='form';u.focus='rg-block';delete u.reviewComparison;
+      return c.go('hypotheses');
+    }
     if(task==='review-add'){u.fromMenu=!!el.closest('#d-teacher');u.addHypothesis=true;u.seek='form';u.focus='rg-block';return c.refresh()}
     if(task==='review-cancel'){
       u.addHypothesis=false;
@@ -445,12 +470,19 @@
         if(task!=='review-mark'||!byId(c,block))return;
         marked.push({block,date:c.now(),note:''});
       }
-      u.reviewBlock=block;u.addHypothesis=false;u.seek='record';c.pick(block);
+      delete u.reviewComparison;u.reviewBlock=block;u.addHypothesis=false;u.seek='record';c.pick(block);
       return c.refresh();
     }
     const item=marked.find(x=>x.block===id);
     if(!item||c.root.querySelector('[data-hypothesis]')?.dataset.hypothesis!==id)return;
-    if(task==='review-compare')return c.root.querySelector('#rg-block')?.focus();
+    if(task==='review-compare'&&byId(c,id)){
+      u.reviewComparison=id;u.focus='rg-block';u.seek='record';
+      return c.refresh();
+    }
+    if(task==='review-return'){
+      delete u.reviewComparison;u.seek='record';u.focus='rg-block';
+      return c.refresh();
+    }
     if(task==='review-map'&&byId(c,id)){
       // Reuse the teacher's own label and links. The note and question stay in the review.
       let node=d.nodes.find(n=>n.block===id&&n.type==='hypothesis');
@@ -466,6 +498,7 @@
     if(task==='review-save'){
       item.note=get(c,'private');
       item.finding=get(c,'block');
+      if(u.reviewComparison===id){delete u.reviewComparison;u.seek='record';u.focus='rg-block'}
       return c.refresh();
     }
     if(task==='review-question'&&byId(c,id)&&c.comment){
@@ -517,7 +550,7 @@
       case 'tags':close();return c.go('tags');
       case 'register':
         close();delete u.viewReg;
-        if(teacherReview(c)&&id){u.reviewBlock=id;u.addHypothesis=false;u.seek='record'}
+        if(teacherReview(c)&&id){delete u.reviewComparison;u.reviewBlock=id;u.addHypothesis=false;u.seek='record'}
         return c.go('hypotheses');
       case 'filter':u.local=!u.local;return c.refresh();
       case 'jump':return c.jump(id);

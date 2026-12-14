@@ -168,6 +168,9 @@
       return window.D30.host.reply(topic,body);
     }
   }
+  // The host can deliver a first paragraph while these tools are still open.
+  // Leave active controls, forms and the privacy panel untouched.
+  const passive=c=>realReview(c)&&!c.root.matches(':focus-within')&&!c.root.querySelector('#as-info');
   function listen(c,kind){
     if(!realReview(c))return;
     const u=ui(c);
@@ -186,19 +189,32 @@
     const oldCounts=new Map(topics(c,kind).map(t=>[t.number,t.count]));
     const before=snapshot(),update=()=>{
       if(before===snapshot())return;
+      // Preserve the live textarea even when an edit has not fired input yet.
+      const current=c.root.querySelector('textarea:focus');
+      if(current?.dataset.asTopic)(u.replies??={})[current.dataset.asTopic]=current.value;
+      if(current?.id==='as-example-message'&&u.example)u.example.body=current.value;
+      if(current?.id==='as-explain')draft(c).note=current.value;
       for(const t of topics(c,kind)){
-        if(kind==='standards'&&u.example&&t.body===exampleHeader(c)+u.example.body.trim())u.example=null;
+        if(kind==='standards'&&!oldCounts.has(t.number)&&u.example&&t.body===exampleHeader(c)+u.example.body.trim())u.example=null;
         if(t.count===oldCounts.get(t.number))continue;
         const last=t.replies.at(-1);
         if(last?.role==='teacher'&&last.body===u.replies?.[t.number]?.trim())delete u.replies[t.number];
       }
+      const info=c.root.querySelector('#as-info');
       c.refresh();
+      if(info)assessmentInfo(c);
+      if(!current)return;
+      const next=c.root.querySelector('textarea#'+current.id);
+      if(!next||next.value!==current.value)return;
+      next.focus({preventScroll:true});
+      next.setSelectionRange(current.selectionStart,current.selectionEnd,current.selectionDirection);
+      next.scrollTop=current.scrollTop;
     };
     window.addEventListener('studio-discussion',update);
     return ()=>window.removeEventListener('studio-discussion',update);
   }
   function pickCriterion(c,key){
-    const u=ui(c);u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
+    const u=ui(c);u.criterionDraft=null;u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
   }
   function status(k,role,c){
     if(realReview(c)){
@@ -248,13 +264,13 @@
     }
     const k=active(c),locked=lockedCriterion(c,k);
     const total=a.criteria.length,done=a.criteria.filter(x=>x.answers[role]).length;
-    const spec=u.form==='edit'?k:null;
+    const editing=u.form==='edit',spec=u.criterionDraft||(editing?k:null);
     const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} ${realReview(c)&&done?'procijenjeno':'predano'}</span></div>
       <div class="as-steps" aria-hidden="true">${a.criteria.map(x=>`<i class="${x.answers[role]?'complete':''}"></i>`).join('')}</div>
       <div class="as-rail-list">${a.criteria.map((x,i)=>`<button type="button" class="as-nav" data-do="as-pick" ${idAttr(x.id)} aria-pressed="${x.id===k.id&&!u.form}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x.title)}<small>${h(status(x,role,c))} · Odlomci ${x.links.length}</small></span>${icon(x.answers[role]?'CircleCheck':'ChevronRight',16)}</button>`).join('')}</div>
       <div class="as-mobile-select">${select('as-choose','Prikaži kriterij',Object.fromEntries(a.criteria.map((x,i)=>[x.id,(i+1)+'. '+x.title+' · '+status(x,role,c)])),k.id)}</div>
       <div class="d-row">${c.teacher?button('as-new','Novi kriterij','Plus','soft'):''}${button('as-go-standards','Standardi','BookMarked','quiet')}</div></aside>`;
-    if(c.teacher&&u.form&&(u.form==='new'||!locked))return `<div class="as-rubric">${left}<section class="d-card d-stack as-wide"><h2>${spec?'Uredi kriterij':'Novi kriterij'}</h2>
+    if(c.teacher&&u.form&&(u.form==='new'||!locked))return `<div class="as-rubric">${left}<section class="d-card d-stack as-wide"><h2>${editing?'Uredi kriterij':'Novi kriterij'}</h2>
       ${field('as-title','Naziv kriterija',spec?.title||'','Npr. Valjanost mjerenja','text','maxlength="90"')}
       ${field('as-desc','Što treba provjeriti?',spec?.desc||'','Kako student pokazuje da je kriterij ispunjen?','area','maxlength="750"')}
       <div class="d-row">${button('as-save-criterion','Spremi kriterij','Check','primary')}${button('as-cancel','Odustani','','quiet')}</div></section></div>`;
@@ -294,7 +310,7 @@
       case 'as-cancel':pickCriterion(c,k.id);return c.refresh();
       case 'as-go-standards':return c.go('standards');
       case 'as-toggle':return c.toggleRole();
-      case 'as-new':if(c.teacher){u.form='new';u.link=false;c.refresh()}return;
+      case 'as-new':if(c.teacher){if(u.form!=='new')u.criterionDraft=null;u.form='new';u.link=false;c.refresh()}return;
       case 'as-edit':if(canEdit){u.form='edit';c.refresh()}return;
       case 'as-save-criterion':{
         if(!c.teacher)return;
@@ -327,8 +343,14 @@
       }return;
     }
   }
-  register('rubric',{render:rubric,action:rubricAction,mount(c){
+  register('rubric',{render:rubric,action:rubricAction,firstText:c=>passive(c)&&!ui(c).form&&!ui(c).link,mount(c){
     const root=scope(c);
+    if(realReview(c)&&root.querySelector('#as-title')){
+      const title=root.querySelector('#as-title'),desc=root.querySelector('#as-desc');
+      const remember=()=>{ui(c).criterionDraft={title:title.value,desc:desc.value}};
+      title.oninput=remember;
+      desc.oninput=remember;
+    }
     root.querySelector('#as-choose')?.addEventListener('change',e=>{pickCriterion(c,e.target.value);c.refresh()});
     root.querySelector('#as-paragraph')?.addEventListener('change',e=>{root.querySelector('#as-clip').textContent=para(c).find(x=>x.id===e.target.value)?.text||''});
     root.querySelector('#as-explain')?.addEventListener('input',e=>{draft(c).note=e.target.value});
@@ -390,7 +412,7 @@
     const dest=list.find(b=>b.chapter===ch[target]);
     if(dest){ui(c).blindId=dest.id;c.refresh()}
   }
-  register('blind',{render:blind,action(c,cmd,el){
+  register('blind',{render:blind,firstText:passive,action(c,cmd,el){
     const {notes}=state(c).blind,u=ui(c),id=el.dataset.id;
     if(cmd==='as-toggle')return c.toggleRole();
     if(cmd==='as-before'||cmd==='as-after')return choosePart(c,cmd==='as-before'?-1:1);
@@ -490,7 +512,7 @@
       ${cards||empty('Nema primjera u ovom odabiru.')}</div></div>
       ${realReview(c)?blocked(c)+topics(c,'standards').map(t=>conversation(c,t)).join(''):''}</div>`;
   }
-  register('standards',{render:standards,action(c,cmd,el){
+  register('standards',{render:standards,firstText:c=>passive(c)&&!ui(c).stdForm&&!ui(c).example,action(c,cmd,el){
     const a=state(c),u=ui(c),s=selectedSet(c),id=el.dataset.id;
     if(cmd.startsWith('as-discussion-'))return exchange(c,cmd,id,'standards');
     if(cmd==='as-jump'&&realReview(c))return c.jump(id);
