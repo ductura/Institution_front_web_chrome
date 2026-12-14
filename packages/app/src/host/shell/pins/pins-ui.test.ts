@@ -82,11 +82,33 @@ describe("PinsProvider", () => {
     expect(seen?.full).toBe(false);
   });
 
+  it("updates the button from a second tab before the next change, including a cleared list", () => {
+    const first = { href: "/student/radni-prostor/1", label: "A" };
+    const second = { href: "/student/radni-prostor/2", label: "B" };
+    show(KEY, createElement(PinButton, first));
+    act(() => button().focus());
+    const changed = (key: string | null) => act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
+    });
+    localStorage.setItem(KEY, JSON.stringify([first, second]));
+    changed(KEY + ".other");
+    expect(seen?.pins).toEqual([]);
+    changed(KEY);
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(button());
+    act(() => button().click());
+    expect(readPins(KEY)).toEqual([second]);
+    localStorage.clear();
+    changed(null);
+    expect(seen?.pins).toEqual([]);
+  });
+
   it("keeps no pins without a session", () => {
     localStorage.setItem(KEY, JSON.stringify([{ href: "/student/radni-prostor/1", label: "A" }]));
     show(null);
     expect(seen?.pins).toEqual([]);
     act(() => seen!.toggle({ href: "/student/radni-prostor/2", label: "B" }));
+    expect(seen?.pins).toEqual([]);
     expect(readPins(KEY).map((p) => p.href)).toEqual(["/student/radni-prostor/1"]);
   });
 });
