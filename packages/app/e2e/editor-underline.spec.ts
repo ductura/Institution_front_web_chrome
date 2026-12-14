@@ -89,4 +89,48 @@ test("v4 without the header keeps bold available and does not offer underline", 
   await expect(line.locator("strong, b")).toHaveText(text);
   await expect(line.locator("u")).toHaveCount(0);
   await expect(underline).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const toolbar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
+  await toolbar.getByRole("button", { name: "Više", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  await expect(menu.getByRole("menuitem", { name: /^Blok-citat/ })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: /^Podcrtano/ })).toHaveCount(0);
+});
+
+test("Više applies underline on a phone and undo and redo keep the original bold text after resizing", async ({ page }) => {
+  const marked = { ...paragraph, children: [{ type: "text", text, marks: ["bold"] }] };
+  const doc = Buffer.from(canonicalizeJcs({ schemaVersion: 4, sources: [], nodes: [marked] })).toString("base64");
+  const { line, bold, underline } = await openWork(page, true, doc);
+  const toolbar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
+  const more = toolbar.getByRole("button", { name: "Više", exact: true });
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  const item = menu.getByRole("menuitem", { name: /^Podcrtano/ });
+  await expect(underline).toBeEnabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(underline).toBeHidden();
+  await line.click({ clickCount: 3 });
+  await more.click();
+  await expect(item).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(line.locator("u")).toHaveCount(0);
+
+  await line.click({ clickCount: 3 });
+  await more.click();
+  await item.click();
+  await expect(menu).toBeHidden();
+  await expect(line.locator("u")).toHaveText(text);
+  await expect(line.locator("strong, b")).toHaveText(text);
+
+  await page.setViewportSize(viewport);
+  await line.click({ clickCount: 3 });
+  await expect(underline).toHaveAttribute("aria-pressed", "true");
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await toolbar.getByRole("button", { name: "Poništi", exact: true }).click();
+  await expect(line.locator("u")).toHaveCount(0);
+  await expect(line.locator("strong, b")).toHaveText(text);
+  await toolbar.getByRole("button", { name: "Ponovi", exact: true }).click();
+  await expect(line.locator("u")).toHaveText(text);
+  await expect(line.locator("strong, b")).toHaveText(text);
+  await expect(line).toHaveText(text);
 });

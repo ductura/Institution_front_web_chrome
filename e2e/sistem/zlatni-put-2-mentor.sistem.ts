@@ -212,7 +212,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       commentedInUi = { workPath, comment: uiComment, revision: submittedRevision };
     });
 
-    await test.step('Prijedlog izmjene uz predani odlomak: poslužitelj ga objavi ili pošteno odbije jer je rad predan', async () => {
+    await test.step('Predani rad odbija prijedlog izmjene i ne stvara novu nit', async () => {
       const proposal = `Kompostiramo lišće i košenu travu (${randomUUID().slice(0, 8)}).`;
       const paragraph = teacherPage.getByRole('document', { name: t.liveView.documentLabel })
         .locator(`p[data-node-id="${nodeId}"]`);
@@ -229,15 +229,22 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       const form = panel.getByRole('form', { name: commentText.newTitle, exact: true });
       await expect(form).toBeVisible();
       await form.getByRole('textbox', { name: commentText.suggestion.label }).fill(proposal);
-      // The answer of the server is what is asserted: the proposal is stored (200, and it is in a thread) or refused
-      // with a documented client error because the work is submitted; a 5xx or no request at all fails the step.
+      // A valid proposal on a submitted revision must conflict without writing a thread.
+      const before = await postFromBrowser(teacherPage, '/api/v1/comments/list', { documentId });
+      expect(before.status).toBe(200);
       const [answer] = await Promise.all([
         teacherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/comments/create`
           && response.request().method() === 'POST' && response.request().postDataJSON()?.suggestion === proposal, { timeout: 30_000 }),
         form.getByRole('button', { name: commentText.newSubmit, exact: true }).click(),
       ]);
-      expect([200, 403, 409, 422], `Prijedlog izmjene: HTTP ${answer.status()}`).toContain(answer.status());
-      if (answer.status() === 200) await expect(panel.getByRole('article').filter({ hasText: proposal })).toBeVisible();
+      expect(answer.request().postDataJSON()).toMatchObject({
+        documentId, anchor: { nodeId }, revision: submittedRevision, suggestion: proposal,
+      });
+      expect(answer.status()).toBe(409);
+      expect(await answer.json()).toMatchObject({ code: 'conflict' });
+      const after = await postFromBrowser(teacherPage, '/api/v1/comments/list', { documentId });
+      expect(after.status).toBe(200);
+      expect(after.body.comments).toEqual(before.body.comments);
     });
 
     await test.step('Usporedba verzija: stranica se otvara, a uz jednu poslanu verziju kaže da usporedbe još nema', async () => {
