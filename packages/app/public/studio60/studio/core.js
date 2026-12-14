@@ -90,6 +90,17 @@ const snapshots=new Map();
 // The review frame never writes text or teacher notes to browser storage.
 const inReview=()=>!!window.D30?.host?.nativeTools;
 function download(file,name){
+ if(D30.host?.rehearsal){
+  // Let the transfer exercise reopen its packet without writing a file.
+  const input=document.querySelector('#d-packet');
+  if(name==='Ductura_nastavak.json'&&input){
+   const files=new DataTransfer();
+   files.items.add(new File([file],name,{type:file.type}));
+   input.files=files.files;
+   input.dispatchEvent(new Event('change'));
+  }
+  return toast('Vježba na kopiji · datoteka se ne sprema.');
+ }
  const reader=new FileReader();
  reader.onload=()=>{
   const box=document.createElement('div');
@@ -103,7 +114,7 @@ function download(file,name){
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 function dataFor(k){
  if(!mem.has(k)){
-  let x={};if(!inReview())try{x=JSON.parse(localStorage.getItem(k))||{}}catch{}
+  let x={};if(!inReview()&&!D30.host?.rehearsal)try{x=JSON.parse(localStorage.getItem(k))||{}}catch{}
   mem.set(k,x);snapshots.set(k,JSON.stringify(x))
  }
  return mem.get(k)
@@ -114,6 +125,7 @@ function noteDecision(data,teacher,title,detail,block=''){
  if(data.events.length>120)data.events.splice(0,data.events.length-120);
 }
 function saveAt(k,msg){
+ if(D30.host?.rehearsal){if(msg)toast('Samo u ovoj vježbi');return true}
  if(inReview()){
   if(k!=='ductura.studio30.v1.'+D30.host.scope()){if(msg)toast('Kopija u ovoj sesiji');return true}
   const doc=mem.get(k);
@@ -159,6 +171,7 @@ function receivePair(e){
 }
 function openPair(tool){
  if(ctx.imported||tool!=='live')return;
+ if(D30.host?.rehearsal)return toggleRole();
  if(inReview())return toast('Za probu u dvije kartice otvori ogledni rad.');
  if(!saveAt(storageKey))return;
  const address=new URL(document.baseURI);address.search='';address.hash='';
@@ -170,11 +183,43 @@ function openPair(tool){
  toast('Druga uloga otvara se u novoj kartici. Ako je blokirana, promijeni ulogu ovdje.')
 }
 
-function unmount(){if(typeof cleanup==='function')cleanup();cleanup=null}
+let pendingFirstText=null;
+function unmount(){pendingFirstText=null;if(typeof cleanup==='function')cleanup();cleanup=null}
+// An imported document has its own transient UI. It cannot consume or replace
+// unsent drafts from the teacher's current submission, even if block IDs match.
+let sourceView=null;
+function forgetPacket(){
+ mem.delete(storageKey);
+ snapshots.delete(storageKey);
+}
+function previewPacket(packet){
+ if(ui.$portable)forgetPacket();
+ else {
+  delete ui.packet;
+  sourceView={ui,selected,scopeKey};
+ }
+ ui={$portable:{...packet,key:'p.'+uid()},packet};
+ go('reader',{block:packet.selected});
+}
+function restoreSource(){
+ forgetPacket();
+ ui={};
+ if(sourceView?.scopeKey===D30.host.scope()){
+  ui=sourceView.ui;
+  selected=sourceView.selected;
+ }
+ sourceView=null;
+}
+function releasePacket(){
+ restoreSource();
+ go('home');
+}
 function close(){
  if(!shell||shell.hidden)return;
  unmount();shell.hidden=true;document.getElementById('app').inert=false;
- if(ui.$portable){mem.delete(storageKey);ui={}}notice.hidden=true;
+ // Discard the temporary copy, not the unsent drafts of the original review.
+ if(ui.$portable)restoreSource();
+ notice.hidden=true;
  D30.onExit?.();
  if(oldFocus?.isConnected)oldFocus.focus({preventScroll:true});else document.querySelector('.d30-entry')?.focus({preventScroll:true});
 }
@@ -194,6 +239,38 @@ function go(k='home',a={}){
  if(args.block)selected=args.block;
  render(0,true);
 }
+function redrawFirstText(view){
+ if(ctx!==view||shell.hidden||!head.querySelector('#d-teacher[hidden]')||window.getSelection()?.isCollapsed===false)return;
+ const focused=document.activeElement,heading=focused?.id==='d30-title',teacher=focused===head.querySelector('[data-sys=teacher]');
+ if(shell.contains(focused)&&!heading&&!teacher&&focused!==scroll)return;
+ const y=scroll.scrollTop;
+ unmount();
+ render(y,heading);
+ if(teacher)head.querySelector('[data-sys=teacher]').focus({preventScroll:true});
+}
+function firstText(){
+ if(shell.hidden||!ctx.privateReview||ctx.imported||ctx.blocks.length)return;
+ // A tool can update options in place, or request a redraw for an idle view.
+ // Keep an active selection, the directory, and any open teacher menu intact.
+ const model=D30.host.read();
+ if(model.key!==ctx.key||!model.blocks.length)return;
+ const refresh=screens.get(key)?.firstText?.(ctx,model);
+ // Keep search results and the caret intact while enabling the toolbar.
+ if(key==='home')ctx.blocks=model.blocks;
+ // Tools that populated their own pickers skipped render(). Set the same
+ // toolbar target as a fresh open without linking anything in the form.
+ if(ctx.blocks.length&&!ctx.selected){
+  pick(ctx.blocks[0].id);
+  head.querySelector('[data-sys=comment]').hidden=false;
+ }
+ const waiting=root.querySelector('[data-await-first-text]')||
+   (root.querySelector('.d-empty')&&!root.querySelector('input,textarea,select,button,[contenteditable]'));
+ if(key!=='home'&&(refresh??waiting)){
+  if(head.querySelector('#d-teacher:not([hidden])'))pendingFirstText=ctx;
+  else redrawFirstText(ctx);
+ }
+ toast('Stigao je prvi odlomak rada.');
+}
 function open(k='home',a={}){
  if(!shell.hidden)return go(k,a);
  D30.onEnter?.();oldFocus=document.activeElement;anchor=D30.host.prepare();quote=anchor.quote||'';
@@ -210,14 +287,20 @@ function context(){
  const data=dataFor(k);data.events??=[];
  const canWrite=()=>!!model.canEdit&&!model.imported;
  const actions={record:(title,detail,block)=>noteDecision(data,model.teacher,title,detail,block),events:data.events,openPair,
- privateReview:inReview(), comment:inReview()&&!p?D30.host.comment:null,
+ privateReview:inReview(), previewPacket:inReview()?previewPacket:null, comment:inReview()&&!p?D30.host.comment:null,
  applyDraft:(...params)=>canWrite()&&D30.host.applyDraft(...params),
  insertAfter:(...params)=>canWrite()&&D30.host.insertAfter(...params),park:(...params)=>canWrite()&&D30.host.park(...params)};
 
  if(!model.blocks.some(b=>b.id===selected))selected=model.blocks[0]?.id||'';
- return {...model,...actions,root,data,ui,selected,quote:p?'':quote,args,save:msg=>saveAt(k,msg),refresh:msg=>{
+ // Local file previews are UI state. They must not send a notebook save
+ // or wait for a server acknowledgement before reporting a parsing error.
+ const redraw=()=>{
   if(k!==storageKey||shell.hidden)return;
-  const y=scroll.scrollTop;saveAt(k,msg);unmount();render(y);
+  const y=scroll.scrollTop;unmount();render(y)
+ };
+ return {...model,...actions,root,data,ui,selected,quote:p?'':quote,args,save:msg=>saveAt(k,msg),redraw,refresh:msg=>{
+  if(k!==storageKey||shell.hidden)return;
+  saveAt(k,msg);redraw();
  },go,pick,jump,toggleRole,uid,now,toast,anchor,close,replace:(...params)=>!!model.canEdit&&D30.host.replace(...params)}
 }
 const navLink=(t,active=false)=>`<button type="button" data-dgo="${t.id}" ${active?'aria-current="page"':''}>${icon(t.icon,17)}<span>${t.title}</span></button>`;
@@ -225,6 +308,8 @@ const navLink=(t,active=false)=>`<button type="button" data-dgo="${t.id}" ${acti
 // Keep each command in its screen action handler, including its access checks.
 function teacherTool(tool,c){
  if(c.imported||!c.teacher)return '';
+ const toolMenu=screens.get(tool)?.teacherTool;
+ if(toolMenu)return toolMenu(c);
  const importer=!c.data.research?.sets?.length&&!c.ui.ev?.importing?['ev-new-table','Plus','Uvezi tablicu']:null;
  const entry={
   rubric:['as-assessment-info','ClipboardPenLine','Privatnost i samoprocjena'],
@@ -237,6 +322,10 @@ function teacherTool(tool,c){
   portfolio:['cc-portfolio-open','ArrowUpRight','Otvori podijeljene osvrte'],
   coMentor:['cc-pair-open','Users','Dogovor s drugim nastavnikom'],
   voice:['sharedVoice','Headphones','Podijeljene snimke'],
+  slides:c.ui.committee?.editSlide||c.ui.committee?.present?null:
+    !c.data.slides?.items?.length?['cm-add','PenLine','Sastavi slajd']:
+    c.ui.committee?.slideReview?['cm-slide-mode','PenLine','Uređivanje i bilješke']:
+    ['cm-slide-mode','Play','Pregled bez bilješki'],
   charts:['sc-evidence','Table2','Podaci i dokazi'],
   calculations:['sc-evidence','Table2','Podaci i dokazi']
  }[tool];
@@ -253,9 +342,13 @@ function render(y=0,fresh=false){
  <div id="d-teacher" class="d-teacher d-card" hidden>
    <div class="d-note">Bilješke su privatne. Slanje komentara potvrđuješ zasebno.</div>
    <div class="d-note" data-save-label></div>
+   ${key==='pdf'?'<div class="d-note">PDF je dostupan do ponovnog učitavanja. Nakon toga uz spremljene oznake ponovno poveži izvornik s uređaja.</div>':''}
    ${teacherTool(key,ctx)}
-   ${ctx.imported?'':'<button type="button" data-sys="replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija</button>'}
+   ${ctx.imported?'':key==='writing'&&ctx.blocks.length
+    ?'<button type="button" data-do="wr-replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija odlomka</button>'
+    :'<button type="button" data-sys="replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija</button>'}
    <button type="button" data-sys="comment">${icon('MessageCircle',17)} Komentar studentu</button>
+   ${!ctx.imported&&ctx.blocks.length&&D30.host.rehearse?'<button type="button" data-sys="rehearse" aria-haspopup="dialog">'+icon('BookOpen',17)+' Vježba na kopiji predaje</button>':''}
    <button type="button" data-sys="example">${icon('GitCompareArrows',17)} Ogledni rad s obje uloge</button>
    <button type="button" data-sys="native">${icon('GraduationCap',17)} Alati aplikacije</button>
  </div>`:` <button type="button" class="d-role" data-sys="role" title="Promijeni ulogu" aria-label="Prikaz ${ctx.teacher?'nastavnika':'studenta'}. Promijeni ulogu">${icon(ctx.teacher?'GraduationCap':'UserRound',17)}<span>${ctx.teacher?'Nastavnik':'Student'}</span>${icon('GitCompareArrows',15)}</button>`}
@@ -307,6 +400,12 @@ function boot(){
   if(!menu)return;
   menu.hidden=!show;
   button.setAttribute('aria-expanded',String(show));
+  if(!show&&pendingFirstText){
+   // Let Escape restore focus or a selected command change screens first.
+   const view=pendingFirstText;
+   pendingFirstText=null;
+   queueMicrotask(()=>redrawFirstText(view));
+  }
  }
  shell.addEventListener('focusin',e=>{
   if(inReview()&&!e.target.closest('#d-teacher,[data-sys=teacher]'))teacherMenu(false);
@@ -319,15 +418,20 @@ function boot(){
   if(sys==='close')return close();
   if(sys==='teacher')return teacherMenu(el.getAttribute('aria-expanded')!=='true');
   if(sys==='role')return toggleRole();
-  if(sys==='preview'&&inReview())return D30.host.example(key);
-  if(sys==='example')return D30.host.example();
+  if(sys==='preview'&&inReview())return D30.host.example(key,el);
+  if(sys==='rehearse'&&inReview()&&!ctx.imported){
+   teacherMenu(false);
+   return D30.host.rehearse(key,ctx.selected);
+  }
+  if(sys==='example')return D30.host.example(find(key)?.id,el);
   if(sys==='retry')return D30.host.retry();
   if(sys==='replay'&&inReview()&&!ctx.imported)return D30.host.replay(ctx.selected);
   if(sys==='comment')return D30.host.comment(ctx.selected);
   if(sys==='native')return D30.host.nativeTools();
-  if(sys==='release'){mem.delete(storageKey);ui={};return go('home')}
+  if(sys==='release'&&ui.$portable)return releasePacket();
   if(dgo)return go(dgo,el.dataset.dblock?{block:el.dataset.dblock}:el.hasAttribute('data-on-selection')?{block:ctx.selected}:{});
-  if(inReview()&&el.closest('#d-teacher')&&['ev-new-table','rg-node','rg-new-tag','rg-review-add'].includes(el.dataset.do)){
+  if(inReview()&&el.closest('#d-teacher')&&
+     (el.hasAttribute('data-close-menu')||['ev-new-table','rg-node','rg-new-tag','rg-review-add'].includes(el.dataset.do))){
    teacherMenu(false);
    head.querySelector('[data-sys=teacher]').focus();
   }
@@ -350,5 +454,5 @@ function boot(){
 function shortcut(){
  return `<button type="button" class="d30-context" data-studio="home" title="Studio uz označeni tekst" aria-label="Studio uz označeni tekst">${icon('Waypoints',17)}<span>Studio</span></button>`
 }
-window.D30={download,toast,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close};
+window.D30={download,toast,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close,firstText};
 })();

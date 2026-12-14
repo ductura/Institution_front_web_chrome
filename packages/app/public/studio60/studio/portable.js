@@ -48,7 +48,7 @@ register('arrange',{
   if(cmd==='pickRow'){c.ui.section=order[i];c.refresh();return}
   if(cmd==='moveDown'||cmd==='moveUp')return shift(c,i,i+(cmd==='moveUp'?-1:1));
   if(cmd==='resetOrder'){c.ui.structure=original;return c.refresh('U pregledu je trenutačni raspored rada.')}
-  if(cmd==='offerOrder'){c.data.arrange={order,when:c.now(),by:c.teacher?'Nastavnik':'Student'};return c.refresh('Prijedlog vide obje uloge u ovom pregledniku.')}
+  if(cmd==='offerOrder'){c.data.arrange={order,when:c.now(),by:c.teacher?'Nastavnik':'Student'};return c.refresh(c.privateReview?'Prijedlog redoslijeda spremljen je privatno.':'Prijedlog vide obje uloge u ovom pregledniku.')}
   if(c.canEdit&&['applyOrder','undoOrder'].includes(cmd)){
     const undo=cmd==='undoOrder',p=undo?c.ui.undoOrder:order;
     if(!valid(original,p)||!D30.host.reorder(p))return c.toast('Raspored se promijenio. Ponovno otvori Studio.');
@@ -89,15 +89,25 @@ function parse(text){
  const b=blocks.find(b=>b.id===raw.selected);if(!b||blocks.length>5000)throw Error();
  return {title:str(raw.title,600),blocks,chapters,selected:b.id,offset:Math.max(0,Math.min(b.text.length,Number.isInteger(raw.offset)?raw.offset:0)),version:'Kopija'}
 }
+function transferSource(c,b){
+ return `<p>${!b&&c.privateReview&&c.teacher&&!c.imported?'Za preuzimanje je potreban barem jedan odlomak. Spremljenu kopiju možeš otvoriti odmah.':'Dodirni mjesto u tekstu prije otvaranja Studija ili odaberi odlomak ispod.'}</p>
+   ${b?select('d-send-start','Nastavi od',Object.fromEntries(c.blocks.map((r,j)=>[r.id,(j+1)+'. '+(r.text||r.caption||r.heading).slice(0,68)])),b.id):''}
+   ${b?`<div class="d-paper"><div class="d-kicker">${h(b.heading)}</div><p>${excerpt(b.text,b.id===c.anchor.id?c.anchor.offset:0)}</p></div>`:''}
+   <div class="d-row">${button('packet','Preuzmi za prijenos','Download','primary',b?'':'disabled')}</div>
+   <p class="d-note">Datoteka sadrži naslov, naslove poglavlja, obični tekst i mjesto kursora. Slike, oblikovanje, komentari, privitci i povijest ostaju ovdje. Prenesi samo ogledni tekst.</p>`
+}
+function sourcePicker(c){
+ c.root.querySelector('#d-send-start')?.addEventListener('change',e=>{
+  const focused=e.target===document.activeElement;
+  c.pick(e.target.value);c.refresh();
+  if(focused)c.root.querySelector('#d-send-start')?.focus({preventScroll:true});
+ });
+}
 register('transfer',{
  render(c){
   const b=c.blocks.find(x=>x.id===c.selected)||c.blocks[0],f=c.ui.packet;
   return `<div class="d-grid"><section class="d-card d-stack"><div class="d-row"><span class="d-tag">${icon('FileDown',17)} 01</span><h2>Na ovom uređaju</h2></div>
-   <p>Dodirni mjesto u tekstu prije otvaranja Studija ili odaberi odlomak ispod.</p>
-   ${b?select('d-send-start','Nastavi od',Object.fromEntries(c.blocks.map((r,j)=>[r.id,(j+1)+'. '+(r.text||r.caption||r.heading).slice(0,68)])),b.id):''}
-   ${b?`<div class="d-paper"><div class="d-kicker">${h(b.heading)}</div><p>${excerpt(b.text,b.id===c.anchor.id?c.anchor.offset:0)}</p></div>`:''}
-   <div class="d-row">${button('packet','Preuzmi za prijenos','Download','primary',b?'':'disabled')}</div>
-   <p class="d-note">Datoteka sadrži naslov, naslove poglavlja, obični tekst i mjesto kursora. Slike, oblikovanje, komentari, privitci i povijest ostaju ovdje. Prenesi samo ogledni tekst.</p>
+   ${transferSource(c,b)}
    </section><section class="d-card d-stack"><div class="d-row"><span class="d-tag">${icon('FileUp',17)} 02</span><h2>Na drugom uređaju</h2></div>
    <p>Otvori ovaj alat u drugom prototipu ili na drugom uređaju. Odaberi spremljenu datoteku.</p>
    <label class="d-field"><span>Datoteka iz Studija · JSON do 4 MB</span><input id="d-packet" type="file" accept=".json,application/json"></label>
@@ -115,18 +125,43 @@ register('transfer',{
   }
   const p=c.ui.packet;if(!p)return;
   if(cmd==='preview'){
+   if(c.previewPacket)return c.previewPacket(p);
    for(const k of Object.keys(c.ui))delete c.ui[k];
    c.ui.$portable={...p,key:'p.'+c.uid()};c.ui.packet=p;
    c.go('reader',{block:p.selected})
   }
   if(cmd==='resume'&&!D30.host.resume(p))c.toast('Ne mogu sigurno otvoriti kopiju. Provjeri spremanje i aktivnu ulogu.')
  },
+ firstText(c,next){
+  if(!c.privateReview||c.imported||next.key!==c.key||c.blocks.length||!next.blocks.length)return false;
+  // Only rebuild the source card. The file input may still be reading a
+  // second manuscript, with its own selection and unrelated paragraph IDs.
+  const source=c.root.querySelector('[data-do=packet]')?.closest('section');
+  if(!source)return true;
+  c.blocks=next.blocks;c.chapters=next.chapters;c.title=next.title;
+  const title=source.firstElementChild;
+  source.replaceChildren(title);
+  source.insertAdjacentHTML('beforeend',transferSource(c,c.blocks[0]));
+  sourcePicker(c);
+  return false
+ },
  mount(c){
-  c.root.querySelector('#d-send-start')?.addEventListener('change',e=>{c.pick(e.target.value);c.refresh()});
-  const input=c.root.querySelector('#d-packet');input.addEventListener('change',async()=>{
+  sourcePicker(c);
+  const input=c.root.querySelector('#d-packet');
+  function report(message){
+   if(!c.privateReview)return c.refresh(message);
+   const focused=input===document.activeElement;
+   c.redraw();
+   if(focused)c.root.querySelector('#d-packet')?.focus({preventScroll:true});
+   c.toast(message)
+  }
+  input.addEventListener('change',async()=>{
    const f=input.files[0];if(!f)return;
-   try{if(f.size>4194304)throw Error();const p=parse(await f.text());if(!input.isConnected)return;c.ui.packet=p;c.refresh('Datoteka je spremna za pregled.')}
-   catch{if(input.isConnected){delete c.ui.packet;c.refresh('Odaberi ispravnu datoteku iz Studija do 4 MB.')}}
+   let copy;
+   try{if(f.size>4194304)throw Error();copy=parse(await f.text())}catch{}
+   if(!input.isConnected||input.files[0]!==f)return;
+   if(copy){c.ui.packet=copy;report('Datoteka je spremna za pregled.')}
+   else{delete c.ui.packet;report('Odaberi ispravnu datoteku iz Studija do 4 MB.')}
   })
  }
 });

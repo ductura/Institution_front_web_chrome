@@ -14,12 +14,12 @@ const local = vi.hoisted(() => ({ editor: null as unknown, target: undefined as 
 vi.mock("../LocalDocument", () => ({ useLocalEditor: () => local.editor, useLocalEditorIfAny: () => local.editor }));
 vi.mock("../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => ({ get: () => local.target }) }));
 import { onChapterMenuRequest } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
-import { barPercent, insertChapter, LeftPanel } from "./LeftPanel";
+import { barPercent, insertChapter, LeftPanel, SheetChapterAction } from "./LeftPanel";
 import { assistHr } from "../../../../packages/app/src/host/editor/assist/messages.hr";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
 import { layoutPrefsHr } from "./messages.hr";
 import { requestRevealSection } from "./reveal-section";
-import { offerDialog } from "../commands/dialog-request";
+import { dialogOffered, offerDialog, requestDialog } from "../commands/dialog-request";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
@@ -79,6 +79,18 @@ const twoChapters = () => {
   root = createRoot(host);
   return host;
 };
+
+it("offers the chapter dialog only while the sheet accepts changes, even with no outline mounted", () => {
+  const host = twoChapters();
+  const editor = local.editor as Editor;
+  act(() => root!.render(<SheetChapterAction />));
+  expect(dialogOffered("chapter")).toBe(true);
+  expect(host.querySelector("[data-chapter-tail] button")?.textContent).toBe(leftHr.addChapter.title);
+  act(() => editor.setEditable(false));
+  expect(host.querySelector("[data-chapter-tail]")).toBeNull();
+  expect(dialogOffered("chapter")).toBe(false);
+  expect(requestDialog("chapter")).toBe(false);
+});
 
 it("adds a chapter before the chosen heading, keeping old IDs and minting IDs for both new blocks", () => {
   twoChapters();

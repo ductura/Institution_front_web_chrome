@@ -111,3 +111,72 @@ test.describe("ED-31 on a phone", () => {
     for (const name of ["Navod", "Komentar", "Za provjeru"]) expect(more.some((n) => n.startsWith(name)), `${name} in Više`).toBe(true);
   });
 });
+
+test.describe("Touch controls while writing a real student work", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("320: selected text keeps the mentor panel reachable alongside the question action", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [] } }));
+    const editor = await openEditor(page);
+    const dock = page.locator('[data-student-dock=""]');
+    await page.keyboard.type("Odabrani navod");
+    await page.keyboard.press("Shift+Home");
+    await expect(dock.getByRole("button", { name: "Pitanje mentoru" })).toBeInViewport();
+    await expect(dock.getByRole("button", { name: "Spusti tipkovnicu" })).toBeInViewport();
+    const mentor = dock.locator('[data-dock="mentor"]');
+    await expect(mentor).toBeInViewport();
+    await mentor.tap();
+    await expect(page.locator('[data-student-dock="sheet"] [data-dock="mentor"]')).toHaveAttribute("aria-current", "true");
+    await expect(editor).toContainText("Odabrani navod");
+  });
+
+  test("320: a folded citation and a mentor question use the current text selection", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [] } }));
+    const editor = await openEditor(page);
+    const dock = page.locator('[data-student-dock=""]');
+    await dock.getByRole("button", { name: "Umetni navod" }).tap();
+    const citation = page.getByRole("dialog", { name: "Umetni navod" });
+    await expect(citation).toContainText("Nema izvora");
+    await expect(citation).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await editor.focus();
+    await page.keyboard.type("Pokusni ulomak");
+    await page.keyboard.press("Shift+Home");
+    await dock.getByRole("button", { name: "Pitanje mentoru" }).tap();
+    const draft = page.getByRole("dialog", { name: "Novi komentar" });
+    await expect(draft.getByRole("textbox", { name: "Tekst komentara" })).toBeVisible();
+    await expect(draft).toContainText("Pokusni ulomak");
+  });
+  for (const width of [320, 390]) {
+    test(`${width}: editing keys act on the manuscript and closing the keyboard restores navigation`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const editor = await openEditor(page);
+      const dock = page.locator('[data-student-dock=""]');
+      const key = (name: string) => dock.getByRole("button", { name, exact: true });
+      await expect(key("Spusti tipkovnicu")).toBeInViewport({ ratio: 0.99 });
+      await expect(key("Poništi")).toBeInViewport({ ratio: 0.99 });
+      await expect(dock.getByRole("button")).toHaveCount(7);
+      await expect(dock.getByRole("combobox", { name: "Stil odlomka" })).toBeVisible();
+      await key("Podebljano").tap();
+      await expect(key("Podebljano")).toHaveAttribute("aria-pressed", "true");
+      await expect(editor).toBeFocused();
+      await page.keyboard.type("Pokus");
+      await expect(editor.locator("strong, b").filter({ hasText: "Pokus" })).toBeVisible();
+      await key("Poništi").tap();
+      await expect(editor).not.toContainText("Pokus");
+      await key("Spusti tipkovnicu").tap();
+      await expect(editor).not.toBeFocused();
+      await expect(dock.locator("[data-dock]")).toHaveCount(5);
+      await dock.locator('[data-dock="write"]').tap();
+      await expect(editor).toBeFocused();
+      await key("Umetni").tap();
+      await expect(page.getByRole("menu", { name: "Umetni" })).toBeInViewport({ ratio: 0.99 });
+      await expect(page.getByRole("menuitem", { name: /^Navod/ })).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await editor.focus();
+      await key("Svi alati").tap();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    });
+  }
+});

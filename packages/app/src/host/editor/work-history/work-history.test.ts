@@ -118,10 +118,21 @@ describe("WorkHistoryHost", () => {
     expect(el.querySelectorAll("[data-work-history] li button")).toHaveLength(3);
   });
 
-  it("says when there are no versions yet", async () => {
+  it("still offers replay when there are no versions yet", async () => {
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port: fakeTimeMachinePort([]), client: noComparison }));
     await ask();
     expect(el.querySelector("[role=status]")?.textContent).toBe(t.empty);
+    expect(el.querySelector('[data-work-history] a[href="/r"]')?.textContent).toBe(t.replay);
+  });
+
+  it("does not offer replay after the session expires", async () => {
+    const versions = vi.fn<TimeMachinePort["versions"]>().mockResolvedValue({ kind: "signedOut" });
+    const el = await mount(createElement(WorkHistoryHost, {
+      documentId: "dok-1", replayHref: "/r", port: { ...fakeTimeMachinePort(), versions }, client: noComparison,
+    }));
+    await ask();
+    expect(el.querySelector("[role=alert]")?.textContent).toBe(t.signedOut);
+    expect(el.querySelector("[data-work-history] a")).toBeNull();
   });
 
   it("keeps the local text safe when the list fails, and asks again on retry", async () => {
@@ -131,11 +142,13 @@ describe("WorkHistoryHost", () => {
     const el = await mount(createElement(WorkHistoryHost, { documentId: "dok-1", replayHref: "/r", port, client: noComparison }));
     await ask();
     expect(el.querySelector("[role=alert]")?.textContent).toBe(t.failed);
+    expect(el.querySelector('[data-work-history] a[href="/r"]')?.textContent).toBe(t.replay);
     const retry = [...el.querySelectorAll("button")].find((b) => b.textContent === t.retry)!;
     await act(async () => { retry.click(); });
     await settle();
     expect(versions).toHaveBeenCalledTimes(2);
     expect(el.textContent).toContain(t.empty);
+    expect(el.querySelectorAll('[data-work-history] a[href="/r"]')).toHaveLength(1);
   });
 
   it("does not take a request while the page has no document, and does not open later by itself", async () => {

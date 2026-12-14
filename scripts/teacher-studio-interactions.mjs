@@ -85,7 +85,7 @@ async function open(browser, width, original, errors) {
     crypto.randomUUID = () => "00000000-0000-4000-8000-" + Math.random().toString(16).slice(2).padEnd(12,"0").slice(0,12);
     localStorage.clear();
   });
-  await page.goto(new URL(prefix+"index.html",origin).href);
+  await page.goto(new URL(prefix+"index.html?studio=home",origin).href);
   await page.locator("#paper").waitFor();
   await page.evaluate(async () => { await Promise.all([...document.fonts].map(face=>face.load())); });
   return page;
@@ -128,10 +128,22 @@ async function snapshot(page) {
   assert.equal(image.readUInt32BE(20),page.viewportSize().height);
   return {state, image};
 }
-const results = [], errors = [];
+const results = [], openings = [], errors = [];
+async function compareOpening(pages, width, id) {
+  const [a,b] = await Promise.all(pages.map(snapshot));
+  const label = width+"-"+id;
+  const pixels = a.image.equals(b.image);
+  const state = JSON.stringify(a.state)===JSON.stringify(b.state);
+  if (!pixels || !state) console.log("Opening difference", label, {pixels,state});
+  openings.push({label, pixels, state, reference:sha(a.image), actual:sha(b.image)});
+}
 async function check(browser,width) {
   const pages = await Promise.all([true,false].map(flag => open(browser,width,flag,errors)));
   try {
+    await Promise.all(pages.map(page => page.locator("#d30-title").waitFor()));
+    await compareOpening(pages,width,"home");
+    await Promise.all(pages.map(page => page.evaluate(() => { D30.close(); })));
+    await compareOpening(pages,width,"review");
     for (const [id,steps] of Object.entries(cases)) {
       if (process.env.ONLY && !process.env.ONLY.split(",").includes(id)) continue;
       let index = 0;
@@ -144,6 +156,7 @@ async function check(browser,width) {
           },id);
           await page.locator("#d30-title").waitFor();
         }));
+        await compareOpening(pages,width,id);
         for (const step of steps) {
           const label = [width,id,++index,typeof step==="string"?step:"input"].join("-");
           const [left,right] = await Promise.all(pages.map(page=>act(page,step)));
@@ -173,8 +186,11 @@ const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH 
 try {
   for (const width of [1440,400]) await check(browser,width);
   results.sort((a,b)=>a.label.localeCompare(b.label));
-  writeFileSync(resolve(out,"interactions.json"),JSON.stringify({results,errors},null,2)+"\n");
+  writeFileSync(resolve(out,"interactions.json"),JSON.stringify({results,openings,errors},null,2)+"\n");
   console.log("Compared",results.length,"matching",results.filter(r=>r.pixels&&r.state).length,"errors",errors.length);
+  console.log("Openings",openings.length,"matching",openings.filter(r=>r.pixels&&r.state).length);
   assert.deepEqual(errors,[]);
+  assert(openings.every(r=>r.pixels&&r.state));
+  if (!process.env.ONLY) assert.equal(openings.length,102);
   assert(results.length && results.every(r=>r.pixels&&r.state));
 } finally { await browser.close(); }
