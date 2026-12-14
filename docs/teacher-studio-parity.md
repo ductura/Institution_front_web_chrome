@@ -11,6 +11,12 @@
 
 Ogledni rad ima odvojeno lokalno spremanje. Nacrt u kolegiju koristi vlastiti dokument, izvore, pravila i zapise pisanja. Student može pregledati podrijetlo teksta prije predaje. Ako učitavanje popisa verzija ne uspije, u povijesti rada ostaje poveznica za reprodukciju.
 
+## Vježba na oglednom radu
+
+U bočnom izborniku nastavničkog pregleda odaberi **Vježba na oglednom radu**. Na mobitelu najprije otvori **Sadržaj i alati**. Nova kartica prikazuje svih 60 radnji izvornog Studija na oglednom radu. Gumbom **Nastavnik** možeš prijeći u ulogu studenta.
+
+Za vježbu u alatu koji već koristiš odaberi **Nastavnik → Ogledni rad s obje uloge → Isprobaj isti alat kao nastavnik**. Poveznica prenosi samo naziv alata. U vježbi koristi izmišljene podatke jer se promjene mogu zadržati u pregledniku. Zatvori karticu vježbe i odaberi **Natrag u Studio** za nastavak rada s neposlanim nacrtom.
+
 ## Što je dostupno
 
 U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Otvoreni alat određuje koja je dodatna radnja dostupna u tom izborniku. Glasovna bilješka nudi **Podijeljene snimke**, Dva mentora **Dogovor s drugim nastavnikom**, Vršnjački pregled **Upravljaj recenzijama zadatka**, Portfelj napretka **Otvori podijeljene osvrte**, a Živi izračuni i Podrijetlo grafikona **Podaci i dokazi**. Izbornik također nudi dodavanje odlomka na kartu, označavanje odlomka ili hipoteze, uvoz prve tablice te objašnjenje privatnosti samoprocjene, ovisno o otvorenom alatu. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.

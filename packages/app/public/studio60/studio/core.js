@@ -403,7 +403,7 @@ function boot(){
   if(sys==='teacher')return teacherMenu(el.getAttribute('aria-expanded')!=='true');
   if(sys==='role')return toggleRole();
   if(sys==='preview'&&inReview())return D30.host.example(key,el);
-  if(sys==='example')return D30.host.example(undefined,el);
+  if(sys==='example')return D30.host.example(find(key)?.id,el);
   if(sys==='retry')return D30.host.retry();
   if(sys==='replay'&&inReview()&&!ctx.imported)return D30.host.replay(ctx.selected);
   if(sys==='comment')return D30.host.comment(ctx.selected);

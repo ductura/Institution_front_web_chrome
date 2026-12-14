@@ -303,12 +303,16 @@ export default function StudioWorkspace(props: Props) {
       current={current} verify={verify} onClose={resume}
       onComment={(id, quote, text) => !props.selection && props.onComment(id, quote, text)} />}
     {peer && <PeerReview key={props.assignmentId} assignmentId={props.assignmentId} studio={{ title: props.title, back: resume }} />}
-    {example && <section className={styles.sample}>
-      <h2>Ogledni rad</h2>
-      <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorene predaje i bilješke neće se prenijeti.</p>
+    {example && <section className={styles.sample} data-practice aria-label="Vježba na oglednom radu">
+      <h2>Vježba na oglednom radu</h2>
+      <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorenog rada i privatne bilješke ostaju ovdje.</p>
+      <p>Koristi samo izmišljene podatke. Promjene u vježbi mogu ostati u ovom pregledniku.</p>
       {example === "slides" && <p>Za prvi privatni slajd vrati se u Studio i u izborniku „Nastavnik” odaberi „Sastavi slajd”.</p>}
       {example !== "home" && <a href={BASE_PATH + "/studio60/index.html?studio=" + example + "&preview=student"}
         target="_blank" rel="noopener noreferrer">{example === "peer" ? "Isprobaj kao recenzent" : "Isprobaj kao student"} ↗</a>}
+      {example !== "home" && <a href={BASE_PATH + "/studio60/index.html?studio=" + example}
+        target="_blank" rel="noopener noreferrer">Isprobaj isti alat kao nastavnik ↗</a>}
+      <a href={BASE_PATH + "/studio60/index.html?studio=home"} target="_blank" rel="noopener noreferrer">Otvori svih 60 radnji ↗</a>
       <a href={BASE_PATH + "/studio60/index.html"} target="_blank" rel="noopener noreferrer">Otvori mentorski pregled ↗</a>
       <a href={BASE_PATH + "/studio60/draft.html"} target="_blank" rel="noopener noreferrer">Otvori nacrt za pisanje ↗</a>
       <div><button onClick={resume} autoFocus>Natrag u Studio</button>

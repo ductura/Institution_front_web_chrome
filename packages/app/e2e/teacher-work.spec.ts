@@ -296,7 +296,35 @@ test("the review opens an isolated teacher Studio with the verified paragraph an
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 
-test("the example chooser returns to a private blind review and passes only a confirmed draft to the native form", async ({ page }) => {
+for (const width of [400, 1440]) {
+  test(`teacher opens the full practice in a separate tab at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { seen } = await fakeServer(page);
+    await page.goto(work);
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
+    if (width === 400) await page.getByRole("button", { name: "Sadržaj i alati" }).click();
+    const link = page.getByRole("link", { name: "Vježba na oglednom radu", exact: true });
+    await expect(link).toHaveAttribute("href", "/aplikacija/studio60/index.html?studio=home");
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeInViewport();
+    expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const opened = context.waitForEvent("page");
+    await link.click();
+    const sample = await opened;
+    await expect(sample.locator(".d-role")).toHaveText("Nastavnik");
+    await expect(sample.locator(".d-directory button[data-dgo]")).toHaveCount(49);
+    await expect(sample.locator("#paper")).toContainText("Politička participacija mladih");
+    await expect(sample.locator("body")).not.toContainText(text);
+    expect(await sample.evaluate(() => [window.opener === null, document.referrer])).toEqual([true, ""]);
+    await sample.locator(".d-role").click();
+    await expect(sample.locator(".d-role")).toHaveText("Student");
+    await sample.close();
+    await expect(page).toHaveURL(work);
+    expect(seen).not.toContain("/api/v1/comments/create");
+  });
+}
+
+test("the example chooser returns to a private blind review and passes only a confirmed draft to the native form", async ({ page, context }) => {
   const { seen } = await fakeServer(page);
   await page.goto(work);
   await expect(page.getByText(comments.empty)).toBeVisible();
@@ -312,6 +340,17 @@ test("the example chooser returns to a private blind review and passes only a co
     await example.click();
     const back = page.getByRole("button", { name: "Natrag u Studio" });
     await expect(back).toBeVisible();
+    if (!escape) {
+      const practice = page.getByRole("link", { name: /Isprobaj isti alat kao nastavnik/ });
+      await expect(practice).toHaveAttribute("href", "/aplikacija/studio60/index.html?studio=blind");
+      const opened = context.waitForEvent("page");
+      await practice.click();
+      const sample = await opened;
+      await expect(sample.locator("#as-blind-note")).toHaveValue("");
+      await expect(sample.locator("body")).not.toContainText(note);
+      await sample.locator("#as-blind-note").fill("Bilješka samo za vježbu");
+      await sample.close();
+    }
     if (escape) await back.press("Escape");
     else await back.click();
     await expect(example).toBeFocused();

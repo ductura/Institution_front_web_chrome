@@ -65,7 +65,7 @@ export function StudentDock({ active, shown, onPick, inSheet = false, readOnly =
   }, [editor, active, inSheet]);
   if (typing && !inSheet && active === "write" && editor && !editor.isDestroyed && editor.isEditable) {
     return <nav ref={nav} className={`${styles.dock} ${styles.typingDock}`} aria-label="Alati za pisanje" data-student-dock="">
-      <TypingKeys editor={editor} dismiss={() => {
+      <TypingKeys editor={editor} mentor={shown.includes("comments") ? () => onPick("mentor") : undefined} dismiss={() => {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         setTyping(false);
       }} />
@@ -88,14 +88,15 @@ export function StudentDock({ active, shown, onPick, inSheet = false, readOnly =
 
 // Use the same editor commands and the toolbar's own handlers, including tools folded into Više.
 // Keep the text selection while tapping the keys and preserve native keyboard access to each key.
-function TypingKeys({ editor, dismiss }: { editor: Editor; dismiss: () => void }) {
+function TypingKeys({ editor, dismiss, mentor }: { editor: Editor; dismiss: () => void; mentor?: () => void }) {
+  const hasSelection = useEditorState({ editor, selector: ({ editor }) => !editor.state.selection.empty });
   const state = useEditorState({ editor, selector: ({ editor }) => stateOf(editor) });
   const palette = useDialogOffered("palette");
   const tool = (id: "undo" | "bold") => TOOLS.find(item => item.key === id)!.run(editor);
   const row = (id: "cite" | "insert" | "comment") =>
     document.querySelector<HTMLButtonElement>(`[data-student-tools] button[data-tool="${id}"]`)?.click();
   const key = (name: string, label: string, run: () => void, path = "", disabled = false) => (
-    <button type="button" aria-label={label} title={label} disabled={disabled || !state.editable}
+    <button type="button" data-dock={name === "mentor" ? "mentor" : undefined} aria-label={label} title={label} disabled={disabled || !state.editable}
       aria-pressed={name === "bold" ? state.bold : undefined}
       onMouseDown={event => event.preventDefault()} onClick={() => {
         if (!editor.isDestroyed && editor.isEditable) run();
@@ -122,6 +123,7 @@ function TypingKeys({ editor, dismiss }: { editor: Editor; dismiss: () => void }
     {key("cite", "Umetni navod", () => row("cite"), "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm0-4v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8")}
     {key("insert", "Umetni", () => row("insert"), "M5 12h14M12 5v14")}
     {key("comment", "Pitanje mentoru", () => row("comment"), "M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM7 8h10M7 12h6")}
+    {hasSelection && mentor && key("mentor", t.dock.mentor, mentor, marks.mentor)}
     {key("more", "Svi alati", () => requestDialog("palette"), "", !palette)}
     {key("keyboard", "Spusti tipkovnicu", dismiss, "M2 2l20 20M9 5h11a2 2 0 0 1 2 2v9M2 7v10a2 2 0 0 0 2 2h12M6 9h.01M6 12h.01M9 12h.01M15 9h.01M18 9h.01M18 12h.01M8 16h5")}
   </>;

@@ -114,6 +114,22 @@ test.describe("ED-31 on a phone", () => {
 
 test.describe("Touch controls while writing a real student work", () => {
   test.use({ hasTouch: true, isMobile: true });
+  test("320: selected text keeps the mentor panel reachable alongside the question action", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [] } }));
+    const editor = await openEditor(page);
+    const dock = page.locator('[data-student-dock=""]');
+    await page.keyboard.type("Odabrani navod");
+    await page.keyboard.press("Shift+Home");
+    await expect(dock.getByRole("button", { name: "Pitanje mentoru" })).toBeInViewport();
+    await expect(dock.getByRole("button", { name: "Spusti tipkovnicu" })).toBeInViewport();
+    const mentor = dock.locator('[data-dock="mentor"]');
+    await expect(mentor).toBeInViewport();
+    await mentor.tap();
+    await expect(page.locator('[data-student-dock="sheet"] [data-dock="mentor"]')).toHaveAttribute("aria-current", "true");
+    await expect(editor).toContainText("Odabrani navod");
+  });
+
   test("320: a folded citation and a mentor question use the current text selection", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [] } }));
