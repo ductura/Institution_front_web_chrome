@@ -39,6 +39,16 @@
   gap: var(--space-3);
 }
 
+/* Leave room for focus rings when the browser scrolls a tall form into view.
+   The shell scales viewport units as well as the dialog itself. */
+:global(:root:not([data-editor-look])) .dialog[aria-modal="true"] {
+  max-width: calc((100vw - 32px) / var(--shell-zoom, 1));
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  scroll-padding-block: var(--space-3);
+  overscroll-behavior: contain;
+}
+
 .dialog::backdrop {
   background: var(--scrim);
   -webkit-backdrop-filter: var(--glass-scrim-blur);
@@ -129,6 +139,13 @@
   .actions > * {
     width: 100%;
     min-height: 44px;
+  }
+
+  /* The shared button sets inline-size: fit-content, even in a column. */
+  :global(:root:not([data-editor-look])) .dialog[aria-modal="true"] > .actions > button {
+    inline-size: 100%;
+    min-height: 44px;
+    overflow-wrap: anywhere;
   }
 }
 

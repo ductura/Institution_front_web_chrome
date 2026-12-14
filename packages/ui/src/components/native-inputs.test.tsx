@@ -249,3 +249,9 @@ describe("in a browser DOM", () => {
   });
 });
 
+
+it("keeps a date field explicitly valid while describing its format", () => {
+  const html = renderToStaticMarkup(<TextField type="date" label="Rok" aria-invalid="false" aria-describedby="pravila" />);
+  expect(html).toContain('aria-invalid="false"');
+  expect(html).toContain('aria-describedby="pravila ');
+});
