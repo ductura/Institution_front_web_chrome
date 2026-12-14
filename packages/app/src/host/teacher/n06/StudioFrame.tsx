@@ -1,5 +1,6 @@
 "use client";
 
+import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn } from "../n09/entry";
 import { defenceRound } from "../../defence";
 import VersionsDialog from "./VersionsDialog";
@@ -244,7 +245,17 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {preview && <p className={s.notice}>Prikaz teksta bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.</p>}
             {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
             <div ref={manuscript}>
-              <StudioPaper context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>{children}</StudioPaper>
+              <StudioPaper context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
+                {!reading && readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version &&
+                  <SubmittedOverview key={documentId + ":" + receipt.version} role="teacher" revision={receipt.version} submittedAt={receipt.submittedAt}
+                    sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
+                    <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
+                    <a href={workHref + "/usporedba"}>Usporedi verzije</a>
+                    <a href={workHref + "/sazetak"}>Sažetak procesa</a>
+                    <button type="button" onClick={() => setDialog("plan")}>Plan dorade</button>
+                  </SubmittedOverview>}
+                {children}
+              </StudioPaper>
             </div>
             <div className={s.info} hidden={preview}>
               <div data-tool="facts" tabIndex={-1}>{connection}{details}{status}</div>

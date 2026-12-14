@@ -1,0 +1,109 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { formatDateTimeHr } from "@/lib/i18n/hr";
+import type { ProcessSummaryV1 } from "@/client/process-summary";
+import { workFrameMessages as t } from "../teacher/n06/messages.hr";
+import { sessionRows, totals } from "../teacher/n06/timeline-model";
+import { duration } from "../teacher/n10/model";
+import { replayLink } from "../teacher/n09/entry";
+import s from "./overview.module.css";
+
+type Props = {
+  revision: number;
+  submittedAt: string;
+  sessions?: ProcessSummaryV1["sessions"]["items"];
+  replayHref: string;
+  role: "student" | "teacher";
+  heading?: ReactNode;
+  children: ReactNode;
+};
+
+/** Keep the actual paper, comments and submission actions mounted. This is only navigation and a reading of existing data. */
+export default function SubmittedOverview({ revision, submittedAt, sessions, role, replayHref, heading, children }: Props) {
+  const gradient = useId();
+  const picker = useRef<HTMLSelectElement>(null);
+  // A document-level summary can already include work from the next round.
+  const rows = useMemo(() => {
+    const cutoff = Date.parse(submittedAt);
+    if (!sessions?.every(item => Date.parse(item.to) <= cutoff)) return [];
+    return sessionRows(sessions, []);
+  }, [sessions, submittedAt]);
+  const sum = totals(rows);
+  const [chosen, choose] = useState<string | null>(null);
+  const current = rows.find(row => row.from === chosen) ?? rows.at(-1);
+  const origin = role === "student" ? "receipt" : "submitted";
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !rows.length) return;
+    restored.current = true;
+    const requested = new URLSearchParams(location.search).get("sesija");
+    if (requested && rows.some(row => row.from === requested)) {
+      choose(requested);
+      picker.current?.focus();
+    }
+  }, [rows]);
+
+  let elapsed = 0;
+  const points = rows.map((row, i) => {
+    elapsed += row.minutes;
+    return { x: rows.length === 1 ? 50 : 100 * i / (rows.length - 1), y: 100 - 100 * elapsed / (sum?.minutes || 1) };
+  });
+  const path = points.map(({ x, y }, i) => {
+    const prev = points[i - 1];
+    if (!prev) return `M${x},${y}`;
+    const mid = (prev.x + x) / 2;
+    return `C${mid},${prev.y} ${mid},${y} ${x},${y}`;
+  }).join(" ");
+
+  return (
+    <section className={s.overview} aria-label="Pregled predanog rada" data-role-view={role}>
+      {heading}
+      <div className={s.row}>
+        <div><strong>Predana verzija V{revision}</strong>
+          <time className={s.time} dateTime={submittedAt}>{formatDateTimeHr(submittedAt)}</time>
+        </div>
+        <a className={s.play} href={replayLink(replayHref, origin)}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2L14 8L3 14Z" stroke="currentColor" fill="none" strokeLinejoin="round" /></svg>
+          {t.linkReplay}
+        </a>
+      </div>
+      {sum && current && <>
+        <h3>{t.timeline}</h3>
+        <dl className={s.stats}>
+          <div><dt>{t.statWriting}</dt><dd>{duration(sum.minutes)}</dd></div>
+          <div><dt>{t.statSessions(rows.length)}</dt><dd>{rows.length}</dd></div>
+          <div><dt>{t.statDays(sum.days)}</dt><dd>{sum.days}</dd></div>
+        </dl>
+        {rows.length > 1 && <figure className={s.figure}>
+          <div className={s.plot}>
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id={gradient} x2="0" y2="1">
+                <stop stopColor="currentColor" stopOpacity=".25" /><stop offset="1" stopColor="currentColor" stopOpacity="0" />
+              </linearGradient></defs>
+              <path d={path + " V100 H0 Z"} fill={`url(#${gradient})`} />
+              <path d={path} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+            </svg>
+            {points.map(({ x, y }, i) => (points.length <= 6) &&
+              <button key={i} type="button" className={s.point} style={{ left: x + "%", top: y + "%" }}
+                aria-pressed={i === current.index} aria-label={t.sessionOf(i + 1, rows.length)}
+                onClick={() => choose(rows[i]!.from)} />)}
+            {points.length > 6 && <span aria-hidden="true" className={s.point} data-marker=""
+              style={{ left: points[current.index]!.x + "%", top: points[current.index]!.y + "%" }} />}
+            {points.length > 6 && <input className={s.range} type="range" min={0} max={rows.length - 1}
+              aria-label="Odaberi sesiju na grafikonu" value={current.index} onChange={event => choose(rows[Number(event.target.value)]!.from)} />}
+          </div>
+          <figcaption>Zbroj minuta pisanja po sesijama</figcaption>
+        </figure>}
+        <div className={s.row}>
+          <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" value={current.from} onChange={event => choose(event.target.value)}>
+            {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day}</option>)}
+          </select>
+          <a href={replayLink(replayHref, origin, { kind: "session", at: current.from })}>Pokreni sesiju</a>
+        </div>
+        <span className={s.time} aria-live="polite">{current.time} · {duration(current.minutes)}</span>
+      </>}
+      <nav className={s.tools} aria-label="Alati predanog rada">{children}</nav>
+    </section>
+  );
+}

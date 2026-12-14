@@ -1,6 +1,6 @@
 // A replay may open from several surfaces. Rebuild the return path from the
 // current authorised work and fixed routes, never from a supplied URL.
-export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "teacherView" | "history" | "mentor" | "submission";
+export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "teacherView" | "history" | "mentor" | "submission" | "receipt" | "submitted";
 export type ReplayTarget =
   | { kind: "session"; at: string }
   | { kind: "place"; at: string }
@@ -62,6 +62,7 @@ export function replayEntry(search: string, workHref: string, role: "student" | 
   const from = single(params, "iz");
   const session = target?.kind === "session" ? `?sesija=${encodeURIComponent(target.at)}#odabrana-sesija` : "";
   if (role === "teacher") {
+    if (from === "submitted") return { from, target, backHref: workHref + session };
     if (from === "review") {
       const place = target?.kind === "place" ? `&mjesto=${encodeURIComponent(target.at)}` : "";
       return { from, target, backHref: `${workHref}/pregled?kartica=reprodukcija${place}` };
@@ -74,6 +75,7 @@ export function replayEntry(search: string, workHref: string, role: "student" | 
     }
   } else {
     if (from === "teacherView") return { from, target, backHref: `${workHref}/kako-vidi-nastavnik${session}` };
+    if (from === "receipt") return { from, target, backHref: `${workHref}/predaja/potvrda${session}` };
     if (from === "submission") return { from, target, backHref: `${workHref}/predaja/pregled` };
     if (from === "history") return { from, target, backHref: `${workHref}?povijest=1` };
     if (from === "mentor") return { from, target, backHref: `${workHref}?usporedi=1` };
