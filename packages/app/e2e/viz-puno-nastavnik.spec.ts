@@ -2,7 +2,7 @@
 // through the course cards, the aggregate, the work and its review, and the mentorship, on the
 // scenario's own server with no answer faked in the test (test-fakes/viz-nastavnik.ts,
 // viz-mentorstvo.ts). Every person, course, text and identifier is invented.
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { DOKUMENT_T1 } from "../test-fakes/viz-predaja";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -102,6 +102,7 @@ test("NZ-18: the aggregate links each submitted work, and the extension lists th
   await page.goto(`/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
   const extended = main(page).getByRole("list", { name: "Produljeni rokovi" }).getByRole("listitem").filter({ hasText: "Demo Kompost" }).filter({ hasText: "28. 12. 2026." });
   await expect(extended).toBeVisible();
+  await settle(page);
   await axe(page, info, "produljenje");
 });
 
