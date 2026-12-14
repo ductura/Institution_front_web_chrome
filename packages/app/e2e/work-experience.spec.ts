@@ -131,7 +131,7 @@ async function measure(page: Page): Promise<Measures> {
       return { size: parseFloat(s.fontSize), line: parseFloat(s.lineHeight), weight: Number(s.fontWeight), tracking: parseFloat(s.letterSpacing) };
     };
     return {
-      paper: { left: box.left, width: box.width, paddingLeft: parseFloat(p.paddingLeft), paddingRight: parseFloat(p.paddingRight),
+      paper: { top: box.top, left: box.left, width: box.width, paddingLeft: parseFloat(p.paddingLeft), paddingRight: parseFloat(p.paddingRight),
         radius: parseFloat(p.borderTopLeftRadius), headerHeight: head.getBoundingClientRect().height, toolsHeight: tools.getBoundingClientRect().height },
       // Text differs between the example and the assignment. Its wrapping and title height are intentionally unconstrained.
       title: { ...type(title), marginTop: parseFloat(t.marginTop), marginBottom: parseFloat(t.marginBottom) },
@@ -166,6 +166,10 @@ async function view(page: Page, info: TestInfo, state: string, theme: Theme, siz
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await expect(paper).toHaveAttribute("data-sheet-theme", theme);
   await expect(paper.locator("[data-work-title]")).toHaveCount(1);
+  if (isSample) {
+    await expect(paper).toHaveCSS("overflow", "hidden");
+    await expect(paper.locator("[data-work-ornament]")).toHaveCSS("border-start-end-radius", "0px");
+  }
   if (size.width > 920) {
     await expect(page.locator(isSample ? "#right" : 'aside[aria-label="Bočni panel"]')).toBeVisible();
     if (!isSample) await expect(page.locator('aside[aria-label="Bočni panel"] #right-tab-comments')).toHaveAttribute("aria-selected", "true");
