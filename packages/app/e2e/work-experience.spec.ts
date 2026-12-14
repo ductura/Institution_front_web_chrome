@@ -177,6 +177,9 @@ async function view(page: Page, info: TestInfo, state: string, theme: Theme, siz
     else await expect(dock).toBeHidden();
   }
   if (size.width === 1050) await expect(page.locator(isSample ? "#left" : 'aside[aria-label="Struktura rada"]')).toBeHidden();
+  if (isSample && size.width > 760 && size.width <= 1090) {
+    await expect(page.locator("#head .logoArea")).toHaveCSS("width", "203px");
+  }
   const metrics = await measure(page);
   const toolCenters = await page.locator(isSample ? "#tools" : "[data-above-sheet]").evaluate((root) =>
     [...root.querySelectorAll<HTMLElement>("button, select")].flatMap((el) => {

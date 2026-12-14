@@ -36,7 +36,7 @@
   :root { --work-rail-width: 215px; --work-panel-width: 309px; --work-stage-padding: 15px; }
 }
 @media (max-width: 1090px) {
-  :root { --work-header-height: 61px; --work-panel-width: 320px; }
+  :root { --work-header-height: 61px; --work-rail-width: 190px; --work-panel-width: 320px; }
 }
 @media (max-width: 760px) {
   :root { --work-header-height: 57px; --work-tools-height: 45px; --work-stage-padding: 0px; }
