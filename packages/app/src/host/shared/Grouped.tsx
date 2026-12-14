@@ -206,15 +206,26 @@ export function FocusList<T>({
   const local = useState(initialIndex);
   const [position, move] = pager ?? local;
   const focus = useAppearance().look === "Focus";
+  const index = Math.max(0, Math.min(position, items.length - 1));
+  // Keep the displayed position after a shorter result set grows again.
+  useEffect(() => {
+    if (focus && items.length && position !== index) move(index);
+  }, [focus, items.length, position, index, move]);
   if (!focus || items.length < 2) return <>{children(items)}</>;
-  const index = Math.min(position, items.length - 1);
   return (
     <>
-      <div className={css.pager}>
+      <div className={css.pager} role="group" aria-label="Kretanje po popisu"
+        aria-keyshortcuts="Home End"
+        onKeyDown={event => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (event.key !== "Home" && event.key !== "End") return;
+          event.preventDefault();
+          move(event.key === "Home" ? 0 : items.length - 1);
+        }}>
         <button type="button" aria-label="Prethodno" onClick={() => move((index + items.length - 1) % items.length)}>
           ←
         </button>
-        <span aria-live="polite">
+        <span aria-live="polite" aria-atomic="true">
           {index + 1} od {items.length}
         </span>
         <button type="button" aria-label="Sljedeće" onClick={() => move((index + 1) % items.length)}>

@@ -145,3 +145,38 @@ it("keeps a query with matches outside the current view and clears only a truly 
   expect(button("Idućih 7 dana").getAttribute("aria-pressed")).toBe("true");
   expect(host.querySelector("details")?.textContent).toContain("Izvještaj");
 });
+
+it("closes task ordering when focus leaves and keeps Escape local to the open picker", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const onOrder = vi.fn();
+  root = createRoot(host);
+  await act(async () => root?.render(h(TasksDesk, {
+    rows: [row("zadatak")], now: Date.parse("2098-12-01T10:00:00Z"),
+    base: "/aplikacija", order: "rok", onOrder,
+  })));
+  const toggle = host.querySelector<HTMLButtonElement>('[aria-controls="po-poredak"]')!;
+  const choice = host.querySelector<HTMLButtonElement>('#po-poredak button[aria-pressed=false]')!;
+  const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
+  const open = () => {
+    act(() => toggle.click());
+    act(() => choice.focus());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  };
+  open();
+  act(() => field.focus());
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(field);
+  open();
+  const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  act(() => { choice.dispatchEvent(escape); });
+  expect(escape.defaultPrevented).toBe(true);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(toggle);
+  expect(onOrder).not.toHaveBeenCalled();
+  open();
+  act(() => choice.click());
+  expect(onOrder).toHaveBeenCalledWith("kolegij");
+  expect(document.activeElement).toBe(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+});
