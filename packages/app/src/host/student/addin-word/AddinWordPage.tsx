@@ -89,7 +89,9 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
     const reading = generation.current;
     const timer = window.setTimeout(() => {
       if (reading !== generation.current || currentRead.current === "idle") return;
-      generation.current++;
+      // A slow answer is still useful until another attempt supersedes it.
+      // Only a read started before expiry is known to be stale already.
+      if (currentRead.current === "crossedExpiry") generation.current++;
       currentRead.current = "idle";
       // A timeout consumes the same bounded retry budget as any failed read.
       setView({ kind: "unavailable" });

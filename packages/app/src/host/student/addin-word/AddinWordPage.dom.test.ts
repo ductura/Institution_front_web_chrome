@@ -335,6 +335,22 @@ describe("Poveži dokument iz Worda", () => {
       expect(code()).toBeNull();
     });
 
+    it("accepts a slow paired response before a manual retry and resumes record polling", async () => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      await advance(PAIRED_WATCH_MS);
+      const count = calls.length;
+      await advance(31_000);
+      expect(host.textContent).toContain(t.unavailable);
+      await act(async () => { finish(ok({ ...EMPTY, link: PAIRED })); });
+      expect(stateText()).toContain("programa Word");
+      await advance(PAIRED_WATCH_MS);
+      expect(calls).toHaveLength(count + 1);
+    });
+
     it("recovers a stalled background refresh after pairing without stacking more reads", async () => {
       const { calls, update } = await issue();
       update(PAIRED);
