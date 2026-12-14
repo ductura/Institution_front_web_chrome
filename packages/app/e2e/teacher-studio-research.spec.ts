@@ -158,7 +158,7 @@ test("private imports and hypotheses return focus to the control that opened the
   const { frame, go } = await openReview(page);
   for (const n of [3, 28, 24]) {
     await go(n);
-    const start = frame.locator(n === 24 ? ".d-content [data-do=rg-review-add]" : ".d-content [data-do=ev-import]");
+    const start = frame.locator(n === 24 ? ".d-content [data-do=rg-review-add]" : ".d-content [data-do=ev-add-table]");
     const cancel = frame.locator(n === 24 ? "[data-do=rg-review-cancel]" : "[data-do=ev-cancel]");
     await start.press("Enter");
     await expect(frame.locator(n === 24 ? "#rg-block" : "#ev-paragraph")).toBeFocused();

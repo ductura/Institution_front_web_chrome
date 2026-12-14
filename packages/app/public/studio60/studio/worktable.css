@@ -114,6 +114,8 @@
 @media(prefers-reduced-motion:reduce){.d30 .wt-sheetpile button{transition:none}}
 .d30 .wt-stage .wt-comment{margin-inline-start:auto}
 @media(max-width:640px){
+ /* The larger tap targets use one pixel of the bottom inset. */
+ .d30 .wt-stage:has(.wt-comment){padding-block-end:14px}
  .d30 .wt-stage .d-row:has(.wt-comment) .d-btn{min-height:44px}
 }
 @media(max-width:399px){
