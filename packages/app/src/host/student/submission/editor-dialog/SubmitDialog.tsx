@@ -114,9 +114,10 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
     s.closeDialog();
     onClose();
   };
-  // As "Dalje" on /predaja/izjava: the student confirms the declaration here, whatever the gate says,
-  // and sending also waits for the server's gate.
-  const proceed = s.canSend && canProceed(decl.view, decl.confirm);
+  // An optional declaration can still have a form or draft. Keep the final submission
+  // confirmation separate and wait for any voluntary confirmation already in flight.
+  const notRequired = s.gate.kind === "not_required";
+  const proceed = s.canSend && (notRequired ? decl.confirm !== "sending" : canProceed(decl.view, decl.confirm));
   const toConfirm = () => {
     if (!proceed) return;
     s.openDialog();
@@ -133,8 +134,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
   if (step === 0) {
     const loading = s.work.kind === "loading";
     const held = blocks.length > 0 || loading;
-    const ready = decl.ready;
-    const notRequired = s.gate.kind === "not_required";
+    const ready = notRequired && decl.ready?.declared === null ? null : decl.ready;
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
     const blockedNow = held || !proceed;
     return (
@@ -176,7 +176,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
           <StudentStatement port={decl.ports.statement} assignmentId={assignmentId} read={decl.step.statement} onReload={decl.reload} onSignIn={signIn} />
         )}
         <p className={styles.ptitle}>{t.authorship}</p>
-        {decl.again && <p className="note" role="status">{dt.staleNotice}</p>}
+        {!notRequired && decl.again && <p className="note" role="status">{dt.staleNotice}</p>}
         {notRequired && <p className={styles.muted}>{s.declarationWhy}</p>}
         {ready !== null && (
           <>
