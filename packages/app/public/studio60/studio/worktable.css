@@ -108,21 +108,29 @@
  .d30 .wt-node{width:33px;height:33px}
  .d30 .wt-track:not(:last-child)::before{left:16px;top:35px}
  .d30 .wt-track .wt-entry{padding:12px}
- .d30 .wt-comment{min-width:44px;padding-inline:10px}
- .d30 .wt-comment span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.d30 .wt-sheetpile button{transition:none}}
 .d30 .wt-entry>div:has(.wt-comment){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .d30 .wt-passport .wt-comment{margin-inline-start:auto}
-@media(max-width:735px){
+.d30 .wt-entry:has(.wt-comment){container:passport-entry / inline-size}
+@container passport-entry (max-width:460px){
+ .d30 .wt-entry>div:has(.wt-comment) .d-btn{min-height:44px}
+ .d30 .wt-entry>div:has(.wt-comment){flex-wrap:nowrap}
+ .d30 .wt-entry .wt-comment{min-width:44px;padding-inline:10px}
+ .d30 .wt-entry .wt-comment span{display:none}
+ .d30 .wt-entry [data-do=wt-jump]{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:760px){
+ .d30 .wt-passport .wt-comment{min-width:44px;padding-inline:10px}
+ .d30 .wt-passport .wt-comment span{display:none}
  .d30 .wt-passport :is(.wt-stage .d-row,.wt-entry>div):has(.wt-comment) .d-btn{min-height:44px}
  .d30 .wt-entry>div:has(.wt-comment){flex-wrap:nowrap}
  .d30 .wt-entry:has(.wt-comment) [data-do=wt-jump]{min-width:0;overflow-wrap:anywhere}
- .d30 .wt-track .wt-entry:has(.wt-comment){padding-block-end:11px}
-}
-@media(max-width:640px){
  /* The larger tap targets use one pixel of the bottom inset. */
  .d30 .wt-stage:has(.wt-comment){padding-block-end:14px}
+}
+@media(max-width:735px){
+ .d30 .wt-track .wt-entry:has(.wt-comment){padding-block-end:11px}
 }
 @media(max-width:399px){
  .d30 .wt-stage .d-row:has(.wt-comment){gap:6px;align-items:stretch}

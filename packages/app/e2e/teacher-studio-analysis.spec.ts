@@ -83,6 +83,30 @@ test("the mobile import and chart source keep their layout and disclose private 
   await expect(frame.locator("#ev-set option")).toHaveCount(1);
 });
 
+test("keyboard users can correct a private import and return from a chart cell", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 900 });
+  const { frame, field, click } = await openAnalysis(page);
+  const control = (key: string) => frame.locator('[data-do="sc-' + key + '"]').first();
+  await control("import").press("Enter");
+  await expect(field("name")).toBeFocused();
+  await field("name").fill("Mjerenja");
+  await field("raw").fill("Uzorak;Broj\nA;tekst");
+  await control("save-local").press("Enter");
+  await expect(field("name")).toBeFocused();
+  await field("name").fill("Novi uzorak");
+  await control("save-local").press("Enter");
+  await expect(field("raw")).toBeFocused();
+  await expect(field("raw")).toHaveValue("Uzorak;Broj\nA;tekst");
+  await control("cancel").press("Enter");
+  await expect(control("import")).toBeFocused();
+  await click("chart");
+  await control("cell").press("Enter");
+  await expect(control("edit-cell")).toBeFocused();
+  await control("cancel").press("Enter");
+  await expect(control("cell")).toBeFocused();
+  await expect(field("set").locator("option")).toHaveCount(1);
+});
+
 test("viewing the saved source keeps the current table and unconfirmed trial values separate", async ({ page }) => {
   const { frame, field, click, add } = await openAnalysis(page);
   await click("save");

@@ -420,7 +420,16 @@ test("a private rating opens the student example separately and keeps the real r
   await expect(frame.locator("[data-do=as-edit]")).toHaveCount(0);
   const nextRound = frame.locator(".as-lock [data-do=as-round]");
   await expect(nextRound).toBeVisible();
-  expect(await nextRound.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(24);
+  await expect(frame.locator(".as-lock")).toContainText("Nakon prve potvrde kriterij i poveznice ostaju zaključani.");
+  for (const width of [1440, 400, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => nextRound.evaluate(el => {
+      const button = el.getBoundingClientRect();
+      const card = el.closest(".d-card")!.getBoundingClientRect();
+      return button.height >= 44 && button.bottom <= card.bottom &&
+        button.left >= card.left && button.right <= card.right;
+    }), { message: `Next round touch target at ${width}px` }).toBe(true);
+  }
   await nextRound.click();
   await expect(frame.locator("[data-do=as-edit]")).toBeVisible();
   await expect(frame.locator("#as-explain")).toHaveValue("");
@@ -589,6 +598,7 @@ test("a blind draft stays private until a signed comment preview is requested fo
   await go(13);
   const field = frame.locator("#as-blind-note");
   const form = frame.locator("aside").filter({ has: field });
+  await expect(frame.getByText("Odaberi odlomak u tekstu i napiši privatni nacrt.")).toBeVisible();
   const height = await form.evaluate(async el => {
     await document.fonts.ready;
     return el.getBoundingClientRect().height;

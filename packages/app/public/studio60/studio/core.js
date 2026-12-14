@@ -188,7 +188,7 @@ function previewPacket(packet){
  ui={$portable:{...packet,key:'p.'+uid()},packet};
  go('reader',{block:packet.selected});
 }
-function releasePacket(){
+function restoreSource(){
  forgetPacket();
  ui={};
  if(sourceView?.scopeKey===D30.host.scope()){
@@ -196,12 +196,17 @@ function releasePacket(){
   selected=sourceView.selected;
  }
  sourceView=null;
+}
+function releasePacket(){
+ restoreSource();
  go('home');
 }
 function close(){
  if(!shell||shell.hidden)return;
  unmount();shell.hidden=true;document.getElementById('app').inert=false;
- if(ui.$portable){forgetPacket();ui={};sourceView=null}notice.hidden=true;
+ // Discard the temporary copy, not the unsent drafts of the original review.
+ if(ui.$portable)restoreSource();
+ notice.hidden=true;
  D30.onExit?.();
  if(oldFocus?.isConnected)oldFocus.focus({preventScroll:true});else document.querySelector('.d30-entry')?.focus({preventScroll:true});
 }

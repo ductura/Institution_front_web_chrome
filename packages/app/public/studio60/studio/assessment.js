@@ -304,7 +304,7 @@
     const answers=comparison(c,k,k.history.length+1);
     // The sample switch stays in the evaluation card. Keep the real round action with the locked criterion.
     const lockNotice=realReview(c)&&answers.mentor&&!answers.student
-      ?`<p class="d-note as-lock">Kriterij i poveznice zaključani su do sljedećeg kruga. <button type="button" data-do="as-round">Otvori novi krug</button></p>`
+      ?`<p class="d-note as-lock">Nakon prve potvrde kriterij i poveznice ostaju zaključani. <button type="button" data-do="as-round" title="U novom krugu možeš ponovno uređivati kriterij i poveznice.">Otvori novi krug</button></p>`
       :small(realReview(c)?'Nakon slanja poziva ili potvrde procjene kriterij i poveznice ostaju zaključani do sljedećeg kruga.':'Nakon prve potvrde kriterij i poveznice ostaju zaključani do sljedećeg kruga.');
     const attach=canLink&&u.link&&list.length?`<div class="d-card d-stack">${paragraphSelect(c,'paragraph','Odaberi odlomak',focus?.id)}
       <div id="as-clip" class="d-quote">${h(focus?.text||'')}</div><div class="d-row">${button('as-add-link','Poveži','Link2','primary')}${button('as-cancel','Odustani','','quiet')}</div></div>`:'';
@@ -445,7 +445,7 @@
     }).join('');
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${badge('Rad '+code,'EyeOff')}${small('Prikaz skriva poznata imena i adrese e-pošte. Sadržaj može odati identitet.')}</div></div>
       <div class="d-split">${body}<div class="d-stack">${form}<section class="d-card d-stack"><h2>Osvrti · ${visible.length}</h2>
-      ${feed||small(c.comment?'Nacrt ostaje privatan dok ne potvrdiš slanje.':c.teacher?'Odaberi odlomak u tekstu i napiši osvrt bez potpisa.':'Nema podijeljenih osvrta. Isprobaj pregled rada u ulozi mentora.')}
+      ${feed||small(c.comment?'Odaberi odlomak u tekstu i napiši privatni nacrt.':c.teacher?'Odaberi odlomak u tekstu i napiši osvrt bez potpisa.':'Nema podijeljenih osvrta. Isprobaj pregled rada u ulozi mentora.')}
       ${button('as-toggle',c.teacher?'Pogledaj kao student':'Isprobaj kao mentor','UserRound','soft')}</section></div></div></div>`;
   }
   function choosePart(c,offset,absolute){

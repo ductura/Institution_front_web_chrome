@@ -114,6 +114,15 @@ function publicationHint(c,cmd,fields,message,existing){
     el.addEventListener('input',reveal,{once:true});
   }
   if(elements.some(el=>el.value))reveal();
+  if(!line)return;
+  return next=>{
+    if(next===message)return;
+    const visible=hint.textContent===message;
+    message=next;
+    for(const el of [...elements,control])el.setAttribute('aria-description',message);
+    if(visible)line.textContent=message;
+    else hint.dataset.reserve=message;
+  };
 }
 const canSend=(feed,topic)=>feed?.available&&!feed.submitted&&!topic?.closed;
 const unavailable=(feed,topic)=>!feed.available?'Provjeri vezu s komentarima.':feed.submitted?'Rad je predan.':topic?.closed?'Razgovor je riješen.':'';
@@ -376,11 +385,20 @@ screen('understanding',understanding,(c,cmd)=>{
   }
 },c=>{
   bind(c,'meaning-block',id=>pick(c,'meaning',id));
-  publicationHint(c,'meaning-confirm',['meaning'],'Potvrdom spremaš privatno tumačenje. Dijeliš ga zasebno.',c.root.querySelector('.mn-mentor .d-note'));
+  const notice=()=>conversation(c)?.submitted?
+    'Potvrdom spremaš privatno tumačenje. Slanje je zaključano.':
+    'Potvrdom spremaš privatno tumačenje. Dijeliš ga zasebno.';
+  const updateHint=publicationHint(c,'meaning-confirm',['meaning'],notice(),c.root.querySelector('.mn-mentor .d-note'));
   c.root.querySelector('textarea#mn-meaning')?.addEventListener('input',e=>{ui(c).draft[meaningDraft(c)]=e.target.value});
   const b=meaningBlock(c);
   if(b)keepDraft(c,'next:'+b.id,['next']);
   if(b&&clarity(c,b.id).at(-1)?.answers.mentor)return observeDiscussion(c,'understanding',b.id);
+  if(updateHint){
+    // A submission can arrive while the teacher is typing. Keep the live field and selection intact.
+    const update=()=>updateHint(notice());
+    window.addEventListener('studio-discussion',update);
+    return ()=>window.removeEventListener('studio-discussion',update);
+  }
 });
 
 // 39. Group guidance is authored from scratch. No student work, names or private notes are imported.

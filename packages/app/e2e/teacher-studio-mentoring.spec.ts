@@ -200,6 +200,28 @@ test("the private interpretation notice keeps the confirmation button still on m
   expect(await top()).toBe(before);
 });
 
+test("submission changes the private interpretation notice in place without saving the draft", async ({ page }) => {
+  const { field, go } = await review(page);
+  await go(38);
+  const input = field("meaning");
+  const hint = field("publication-meaning-confirm");
+  await input.fill("Moje čitanje teksta.");
+  await input.evaluate(el => (el as HTMLTextAreaElement).setSelectionRange(5, 12));
+  for (const submitted of [true, false]) {
+    await page.evaluate(submitted => window.dispatchEvent(new CustomEvent("discussion", {
+      detail: { available: true, submitted, topics: [], rounds: [] },
+    })), submitted);
+    const status = submitted ? "Slanje je zaključano." : "Dijeliš ga zasebno.";
+    await expect(hint).toContainText(status);
+    await expect(input).toHaveAttribute("aria-description", "Potvrdom spremaš privatno tumačenje. " + status);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Moje čitanje teksta.");
+    expect(await input.evaluate(el => (el as HTMLTextAreaElement).selectionStart)).toBe(5);
+    expect(await input.evaluate(el => (el as HTMLTextAreaElement).selectionEnd)).toBe(12);
+    await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Moje čitanje/);
+  }
+});
+
 test("a submitted work confirms the private interpretation only after saving and explains why it cannot be sent", async ({ page }) => {
   const { frame, field, click, go } = await review(page);
   await go(38);

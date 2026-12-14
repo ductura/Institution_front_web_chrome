@@ -1188,6 +1188,43 @@ test("the teacher can preview an unsent defence as a student without changing ro
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 
+test("both sample defence tabs stay separate from the teacher's private question", async ({ page, context }) => {
+  const { seen } = await fakeServer(page);
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  await studio.getByRole("searchbox").fill("55");
+  await studio.getByRole("searchbox").press("Enter");
+  const question = "Kako ste odredili granice uzorka u ovoj predaji?";
+  await studio.locator("#cm-question").fill(question);
+  const open = studio.getByRole("button", { name: "Otvori karticu za studenta" });
+  await expect(open).toHaveAccessibleDescription(/oglednom radu/);
+  await open.click();
+  const studentLink = page.getByRole("link", { name: /Isprobaj kao student/ });
+  await expect(studentLink).toHaveAttribute("href", "/aplikacija/studio60/index.html?studio=live&preview=student");
+  const studentTab = context.waitForEvent("page");
+  await studentLink.click();
+  const student = await studentTab;
+  await expect(student.locator(".d-role")).toHaveText("Student");
+  const teacherTab = context.waitForEvent("page");
+  await student.locator("[data-do=cm-pair]").click();
+  const teacher = await teacherTab;
+  await expect(teacher.locator(".d-role")).toHaveText("Nastavnik");
+  await expect(teacher.locator("#cm-question")).not.toHaveValue(question);
+  await expect(teacher.locator("#cm-copy")).not.toContainText(text);
+  await teacher.locator("[data-do=cm-start]").click();
+  await expect(student.locator("#cm-argument")).toBeVisible();
+  await expect(student.locator(".cm-root")).not.toContainText(question);
+  await teacher.close();
+  await student.close();
+  await page.getByRole("button", { name: "Natrag u Studio" }).click();
+  await expect(open).toBeFocused();
+  await expect(studio.locator("#cm-question")).toHaveValue(question);
+  await expect(studio.locator(".d-role")).toHaveText("Nastavnik");
+  expect(seen).not.toContain("/api/v1/comments/create");
+});
+
 test("a submitted defence keeps the warning and prepares an ordinary comment in one step", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.route("**/api/v1/live/" + documentId, route => route.fulfill({

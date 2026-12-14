@@ -641,15 +641,32 @@ register('passport',{render:passport,firstText(c,next){
   const record=saved?c.events[Number(el.dataset.index)]:null;
   if(saved&&(!record||!Object.values(phaseLabels).includes(record.title)))return;
   const detail=saved?record.detail:get(c,'entry'),block=saved?record.block:get(c,'linked');
-  if(!detail)return c.toast('Upiši tekst zapisa.');
-  if(!paras(c).some(b=>b.id===block))return c.toast('Za komentar odaberi povezani odlomak.');
+  if(!detail){
+   if(!saved)q(c,'#wt-entry')?.focus();
+   return c.toast('Upiši tekst zapisa.')
+  }
+  if(!paras(c).some(b=>b.id===block)){
+   if(!saved)q(c,'#wt-linked')?.focus();
+   return c.toast('Za komentar odaberi povezani odlomak.')
+  }
   return c.comment(block,detail)
  }
  if(cmd==='publish'){
   const detail=get(c,'entry'),phase=get(c,'stage'),block=get(c,'linked');
-  if(!detail)return c.toast('Upiši tekst zapisa.');
+  if(!detail){
+   if(c.privateReview)q(c,'#wt-entry')?.focus();
+   return c.toast('Upiši tekst zapisa.')
+  }
+  const keyboard=c.privateReview&&el.matches?.(':focus-visible');
   c.record(phaseLabels[phase],detail,block);clearEntry(u);u.phase=phase;
-  return c.refresh(c.privateReview?'Zapis je dodan u privatnu putovnicu.':'Zapis je dodan u putovnicu obiju uloga.')
+  c.refresh(c.privateReview?'Zapis je dodan u privatnu putovnicu.':'Zapis je dodan u putovnicu obiju uloga.');
+  // Publishing filters the timeline to this phase and appends the new record.
+  if(keyboard){
+   const entry=c.root.querySelectorAll('.wt-track .wt-entry');
+   const latest=entry.item(entry.length-1);
+   if(latest){latest.tabIndex=-1;latest.focus()}
+  }
+  return
  }
  if(cmd==='export')return download('Ductura-putovnica.txt',passportText(c));
  common(c,cmd,el)

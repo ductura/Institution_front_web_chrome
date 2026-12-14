@@ -22,11 +22,13 @@ async function review(page: Page, tool: 14 | 16 | 20 | 21 | 25 | 28 | 60, title 
           document.body.dataset.actions = JSON.stringify(actions);
         }
       };
-      port.postMessage({
+      const open = () => port.postMessage({
         type: "studio-init", title, version: 1, status: "ready", notes: {},
         defence: submitted ? { available: true, submitted, rounds: [], topics: [] } : undefined,
         blocks: [{ id: "first", text: "Prvi odlomak." }, { id: "second", text: "Drugi odlomak." }],
       });
+      window.addEventListener("reopen-review", open);
+      open();
     });
     document.body.append(frame);
   }, { submitted: tool === 14 || tool === 20 || tool === 21, title });
@@ -189,6 +191,43 @@ test("reading a transferred copy does not replace the original paragraph or its 
   expect(await actions()).toEqual([]);
 });
 
+test("closing Studio inside a transferred copy preserves only the original review draft", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 16);
+  const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
+  await frame.locator("#dcTranscript").fill("Nacrt izvornika");
+  await frame.locator(".d-logo").click();
+  await search.fill("7");
+  await search.press("Enter");
+  await frame.locator("#d-packet").setInputFiles({
+    name: "Kopija.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({
+      format: "ductura.continue.1", title: "Kopija", selected: "first", offset: 0,
+      chapters: [{ title: "Primjer", blocks: [{ id: "first", text: "Preneseni sadržaj." }] }],
+    })),
+  });
+  await click("preview");
+  await expect(frame.locator("[data-sys=release]")).toBeVisible();
+  await frame.getByRole("button", { name: "Zatvori Studio", exact: true }).click();
+  await expect.poll(actions).toEqual([{ type: "studio-close" }]);
+  await page.evaluate(() => { window.dispatchEvent(new Event("reopen-review")); });
+  await expect(frame.locator(".d-local")).toContainText("bilješke su privatne");
+  await expect(frame.locator("[data-sys=release]")).toHaveCount(0);
+  await search.fill("16");
+  await search.press("Enter");
+  await expect(frame.locator("#dcTranscript")).toHaveValue("Nacrt izvornika");
+  await expect(frame.locator(".dc-text")).toHaveText("Prvi odlomak.");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nacrt izvornika|Preneseni sadržaj/);
+});
+
+test("empty voice comments focus the transcript and explain where the recording stays", async ({ page }) => {
+  const { frame, actions } = await review(page, 16);
+  await frame.locator("[data-do=sendAudio]").press("Enter");
+  const field = frame.locator("#dcTranscript");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAccessibleDescription(/Prvo snimi poruku.*Zvuk ostaje u ovoj kartici/);
+  expect(await actions()).toEqual([]);
+});
+
 test("a long work title keeps the voice note actions together and the full title accessible", async ({ page }) => {
   const title = "Prikaz istraživačkoga postupka u školi";
   const { frame, click } = await review(page, 16, title);
@@ -241,7 +280,7 @@ test("the private passport keeps all three actions on one line on narrow phones"
   await click("add");
   const actions = frame.locator(".wt-stage button");
   await expect(actions).toHaveCount(3);
-  for (const width of [320, 340, 349, 350, 360, 369, 370, 375, 390, 400]) {
+  for (const width of [320, 340, 349, 350, 360, 369, 370, 375, 390, 400, 736, 760]) {
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => actions.evaluateAll(async buttons => {
       await document.fonts.ready;
@@ -283,6 +322,29 @@ test("a private passport entry stays private until a comment draft is requested"
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "second", quote: "Drugi odlomak.", body }]);
 });
 
+test("passport keyboard navigation follows incomplete fields and the newly added entry", async ({ page }) => {
+  const { frame, click, actions } = await review(page, 60);
+  await click("add");
+  const entry = frame.locator("#wt-entry");
+  const publish = frame.locator("[data-do=publish]");
+  await publish.press("Enter");
+  await expect(entry).toBeFocused();
+  await entry.fill("Prvi zapis");
+  await frame.locator("#wt-linked").selectOption("");
+  await frame.locator("[data-do=prepare-entry]").press("Enter");
+  await expect(frame.locator("#wt-linked")).toBeFocused();
+  await expect(entry).toHaveValue("Prvi zapis");
+  await publish.press("Enter");
+  await expect(frame.locator(".wt-entry")).toBeFocused();
+  await click("add");
+  await entry.fill("Drugi zapis");
+  await publish.press("Enter");
+  await expect(frame.locator(".wt-entry")).toHaveCount(2);
+  await expect(frame.locator(".wt-entry").last()).toBeFocused();
+  await expect(frame.locator(".wt-entry").last()).toContainText("Drugi zapis");
+  expect(await actions()).toEqual([]);
+});
+
 test("a saved passport entry separates its paragraph link from the comment on phones", async ({ page }) => {
   const { frame, click, actions } = await review(page, 60);
   await click("add");
@@ -290,7 +352,7 @@ test("a saved passport entry separates its paragraph link from the comment on ph
   await click("publish");
   const controls = frame.locator(".wt-entry button");
   await expect(controls).toHaveCount(2);
-  for (const width of [320, 400, 735]) {
+  for (const width of [320, 400, 735, 736, 760, 821, 900]) {
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => controls.evaluateAll(async buttons => {
       await document.fonts.ready;
@@ -387,11 +449,12 @@ test("preparing a comment directly from the passport does not publish or add a m
 });
 
 test("a hint exercise on a submitted paper stays private with no pending student request", async ({ page }) => {
-  const { frame, click, actions } = await review(page, 14);
+  const { frame, actions } = await review(page, 14);
   await frame.locator("#cc-prompt").fill("Što se zaključuje?");
   await frame.locator("#cc-hint-1").fill("Usporedi uvod i zaključak.");
   await frame.locator("#cc-transfer").fill("Pronađi još jedan primjer.");
-  await click("cc-hint-create");
+  await frame.locator("[data-do=cc-hint-create]").press("Enter");
+  await expect(frame.locator(".cc-choice[aria-pressed=true]")).toBeFocused();
   await expect(frame.getByText("Rad je predan. Vježba je privatna.")).toBeVisible();
   await expect(frame.locator('[data-do="cc-hint-invite"]')).toHaveCount(0);
   await expect(frame.locator(".cc-wrap")).not.toContainText("Čeka se studentski odgovor.");
@@ -416,11 +479,12 @@ test("a submitted preparation point makes the private decision clear before conf
 });
 
 test("both submitted rehearsal questions report no answer without implying a student invitation", async ({ page }) => {
-  const { frame, click, actions } = await review(page, 21);
+  const { frame, actions } = await review(page, 21);
   await frame.locator("#cc-question").fill("Koja je metoda?");
   await frame.locator("#cc-premise").fill("Drugi uzorak.");
   await frame.locator("#cc-what").fill("Što se mijenja?");
-  await click("cc-save-q");
+  await frame.locator("[data-do=cc-save-q]").press("Enter");
+  await expect(frame.locator(".cc-pills button[aria-pressed=true]")).toBeFocused();
   for (const key of ["cc-main", "cc-alt"]) {
     const toggle = frame.locator(`[data-do="${key}"]`);
     await toggle.click();
@@ -441,7 +505,8 @@ test("agreeing as a second mentor only prepares the final instruction on explici
   await frame.locator("#cc-topic").fill("Tema");
   await frame.locator("#cc-lead").fill("Prva privatna bilješka.");
   await expect(frame.getByText("Vježba je privatna. Pišeš oba prijedloga.")).toBeVisible();
-  await click("cc-pair-create");
+  await frame.locator("[data-do=cc-pair-create]").press("Enter");
+  await expect(frame.locator("#cc-view")).toBeFocused();
   const switchTo = async (role: string) => {
     const toggle = frame.locator(`[data-do="cc-side"][data-ccid="${role}"]`);
     await toggle.press("Space");

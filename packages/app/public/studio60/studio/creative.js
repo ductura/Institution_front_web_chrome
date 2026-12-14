@@ -101,7 +101,7 @@ function renderVoice(c){
   </div>
   ${field('dcTranscript','Ručni prijepis ili bilješka','','Upiši poruku uz odlomak…','area','maxlength="1800"')}
   <div class="d-between">${button('sendAudio','Dodaj komentar','MessageSquareText','primary')+button('goInk','Označi rukom','PenLine','quiet')}</div>
-  <p class="d-note">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici dok ga izričito ne podijeliš. Tekst bilješke ostaje privatan dok ne potvrdiš slanje.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
+  <p class="d-note" id="dcVoicePrivacy">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici dok ga izričito ne podijeliš. Tekst bilješke ostaje privatan dok ne potvrdiš slanje.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
  </section>`:none(c)}</div>
  <div class="d-stack dc-rail"><div class="d-between"><h3>Uz ovaj rad</h3><span class="d-tag">${db(c).voice.length}</span></div>
  ${soundCards(c)}</div></div>`
@@ -116,6 +116,8 @@ function mountVoice(c){
  const notes=c.privateReview&&!c.imported?(prefs(c).transcripts??=new Map()):null;
  if(notes){
   transcript.value=notes.get(b.id)||'';
+  transcript.setAttribute('aria-describedby','dcMsg dcVoicePrivacy');
+  control('sendAudio').setAttribute('aria-describedby','dcVoicePrivacy');
   transcript.addEventListener('input',()=>{
    if(transcript.value)notes.set(b.id,transcript.value);else notes.delete(b.id);
   });
@@ -232,7 +234,10 @@ function mountVoice(c){
  document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',close);
  audioState.set(c.root,{pending:()=>busy||!!draft,record:start,stopRec:stop,uploadAudio(){input.click()},clearAudio:clear,sendAudio(){
   if(busy)return;const note=val(c,'#dcTranscript');
-  if(!draft&&!note)return msg('Prvo snimi poruku, dodaj zvuk ili upiši bilješku.');
+  if(!draft&&!note){
+   if(notes)transcript.focus();
+   return msg('Prvo snimi poruku, dodaj zvuk ili upiši bilješku.');
+  }
   const keyboard=notes&&control('sendAudio').matches(':focus-visible');
   notes?.delete(b.id);clips?.delete(b.id);
   db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});

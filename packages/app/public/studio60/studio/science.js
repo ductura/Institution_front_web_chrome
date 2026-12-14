@@ -386,11 +386,15 @@ function action(c,cmd,el,event){
   if(!cmd.startsWith('sc-'))return;
   const x=state(c),{u,d,st,sets,set,saved:s,f}=x,{id,r,c:col}=el.dataset,k=cmd.slice(3);
   const t=u.trial,p=u.chart,refresh=msg=>c.refresh(msg),warn=msg=>c.toast(msg);
-  // A refresh replaces the entire panel. Keep keyboard navigation on the
-  // selected chart row or its source rather than restarting at the header.
-  const refreshChart=selector=>{
-    refresh();
-    if(review(c)&&event?.detail===0)c.root.querySelector(selector)?.focus();
+  // Refresh replaces the panel. Keep the keyboard in the current workflow.
+  const keyboard=review(c)&&event?.detail===0;
+  const refreshAt=(selector,message)=>{
+    refresh(message);
+    if(keyboard)c.root.querySelector(selector)?.focus();
+  };
+  const importError=(field,message)=>{
+    if(review(c))Q(c,field)?.focus();
+    return warn(message);
   };
   const record=(title,desc,pid='')=>c.record?.(title,desc,pid);
   if(k==='jump')return c.jump(id);
@@ -403,20 +407,20 @@ function action(c,cmd,el,event){
     if(!c.frozen&&!c.teacher){
       u.sid=null;c.ui.ev={...c.ui.ev,role:'student',importing:true,remove:false};return c.go('evidence');
     }
-    u.importing=true;return refresh();
+    u.importing=true;return refreshAt('#sc-name');
   }
   if(k==='save-local'){
-    const name=val(c,'name');if(!name||sets.some(d=>d.name.toLocaleLowerCase('hr')===name.toLocaleLowerCase('hr')))return warn('Odaberi jedinstven naziv tablice.');
+    const name=val(c,'name');if(!name||sets.some(d=>d.name.toLocaleLowerCase('hr')===name.toLocaleLowerCase('hr')))return importError('name','Odaberi jedinstven naziv tablice.');
     let parsed;
-    try{parsed=D.parseTable(Q(c,'raw').value);}catch(e){return warn(e.message);}
-    if(!parsed.rows.some(row=>row.some(valid)))return warn('Za analizu uključi barem jedan broj.');
+    try{parsed=D.parseTable(Q(c,'raw').value);}catch(e){return importError('raw',e.message);}
+    if(!parsed.rows.some(row=>row.some(valid)))return importError('raw','Za analizu uključi barem jedan broj.');
     const sid=c.uid();
     if(review(c)){
       x.res.sets.push({...parsed,id:sid,name,origin:privateOrigin,blocks:[],imported:true,analytical:true});
       c.ui.ev={...c.ui.ev,role:'teacher',sid,r:undefined,c:undefined,importing:false,remove:false};
     }else st.local.push({...parsed,id:sid,name,origin:'Lokalna analitička kopija',blocks:[],local:true});
     delete u.tableDraft;
-    Object.assign(u,{importing:false,sid,table:false});return refresh('Tablica je dodana analizi.');
+    Object.assign(u,{importing:false,sid,table:false});return refreshAt('#sc-set','Tablica je dodana analizi.');
   }
   if(k==='remove'&&review(c)&&analytical(d)){
     // The evidence tool owns the confirmation and removal of private tables and their links.
@@ -430,8 +434,16 @@ function action(c,cmd,el,event){
   }
   if(k==='cancel'){
     if(x.preview)return c.go('reproduce');
+    const importing=u.importing,cell=u.table&&u.cell;
     if(Q(c,'raw'))delete u.tableDraft;
-    Object.assign(u,{entry:null,importing:false,remove:false,table:false});return refresh();
+    Object.assign(u,{entry:null,importing:false,remove:false,table:false});
+    if(importing)return refreshAt('[data-do=sc-import]');
+    refresh();
+    if(keyboard&&cell){
+      const links=[...c.root.querySelectorAll('[data-do=sc-cell]')];
+      links.find(link=>address(+link.dataset.r,+link.dataset.c)===cell)?.focus();
+    }
+    return;
   }
   if(k==='cell'||k==='table'||k==='edit-cell'){
     const target=set(id);if(!target)return warn('Tablica više nije dostupna.');
@@ -441,7 +453,7 @@ function action(c,cmd,el,event){
     if(target.local||(k==='cell'&&review(c)&&analytical(target))){
       Object.assign(u,{sid:id,table:true,cell:k==='cell'?address(+r,+col):'',remove:false});
       if(!Q(c,'set'))return c.go('calculations');
-      return refreshChart('.sc-edit-cell');
+      return refreshAt('.sc-edit-cell');
     }
     u.table=false;
     c.ui.ev={...c.ui.ev,role:c.teacher?'teacher':'student',sid:id,r:k==='table'?undefined:+r,c:k==='table'?undefined:+col,importing:false,remove:false};
@@ -502,8 +514,8 @@ function action(c,cmd,el,event){
     delete p.tableDraft;
     Object.assign(p,{q:val(c,'filter'),min});return refresh();
   }
-  if(k==='style'){p.style=p.style==='bar'?'dot':'bar';return refreshChart('[data-do=sc-style]');}
-  if(k==='select-row'){p.selected=+r;return refreshChart('.sc-bar[aria-pressed=true]');}
+  if(k==='style'){p.style=p.style==='bar'?'dot':'bar';return refreshAt('[data-do=sc-style]');}
+  if(k==='select-row'){p.selected=+r;return refreshAt('.sc-bar[aria-pressed=true]');}
   if(k==='reset-chart'){u.chart=prepChart(d);return refresh();}
   if(k==='use-row'){
     const next=setup(d);
