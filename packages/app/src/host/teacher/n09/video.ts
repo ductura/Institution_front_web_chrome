@@ -29,9 +29,12 @@ export const pasted = (source: EvidenceSourceV2): boolean => source === "paste" 
 
 export type VideoMark = { index: number; kind: "paste" | "delete"; chars: number; source: EvidenceSourceV2; blockIds: string[] };
 
-/** The marks of the record in change order: every paste or drop, and every other change that removed many characters at once. */
-export function marksOf(histories: Histories): VideoMark[] {
-  const byIndex = new Map<number, { source: EvidenceSourceV2; inserted: number; removed: number; blockIds: string[] }>();
+type Change = { source: EvidenceSourceV2; inserted: number; removed: number; blockIds: string[] };
+
+/** What each change did, summed over the paragraphs it touched, in change order. */
+function changesOf(histories: Histories): [number, Change][] {
+  const byIndex = new Map<number, Change>();
+
   for (const [id, history] of histories) {
     for (const e of history) {
       if (e.entry !== "change") continue;
@@ -42,12 +45,72 @@ export function marksOf(histories: Histories): VideoMark[] {
       byIndex.set(e.index, at);
     }
   }
+  return [...byIndex].sort((a, b) => a[0] - b[0]);
+}
+
+/** The marks of the record in change order: every paste or drop, and every other change that removed many characters at once. */
+export function marksOf(histories: Histories): VideoMark[] {
   const marks: VideoMark[] = [];
-  for (const [index, c] of [...byIndex].sort((a, b) => a[0] - b[0])) {
+  for (const [index, c] of changesOf(histories)) {
     if (pasted(c.source) && c.inserted > 0) marks.push({ index, kind: "paste", chars: c.inserted, source: c.source, blockIds: c.blockIds });
     else if (c.removed >= DELETE_MARK_CHARS && c.removed > c.inserted) marks.push({ index, kind: "delete", chars: c.removed, source: c.source, blockIds: c.blockIds });
   }
   return marks;
+}
+
+/** A replacement shorter than this (the larger side, in characters) is a correction of typing, not a mark of its own. */
+export const REPLACE_MARK_CHARS = 3;
+
+export type RailMarkKind = "paste" | "delete" | "replace";
+export type RailMark = { index: number; kind: RailMarkKind; chars: number; source: EvidenceSourceV2 };
+
+/**
+ * The marks of the rail (REP-2): the marks of `marksOf`, as they are, and a third kind, the replacement: a change that took
+ * text out and put text in at once, typed (a pasted insert stays a paste, a large removal stays a deletion).
+ */
+export function railMarksOf(histories: Histories): RailMark[] {
+  const own = new Map(marksOf(histories).map((mark) => [mark.index, mark] as const));
+  const marks: RailMark[] = [];
+  for (const [index, c] of changesOf(histories)) {
+    const mark = own.get(index);
+    if (mark !== undefined) marks.push({ index, kind: mark.kind, chars: mark.chars, source: mark.source });
+    else if (!pasted(c.source) && c.removed > 0 && c.inserted > 0 && Math.max(c.removed, c.inserted) >= REPLACE_MARK_CHARS)
+      marks.push({ index, kind: "replace", chars: Math.max(c.removed, c.inserted), source: c.source });
+  }
+  return marks;
+}
+
+/** The text one change took out and put in, over every paragraph it touched, cut to `max` characters each. */
+export function excerptOf(histories: Histories, index: number, max = 160): { removed: string; inserted: string } {
+  let removed = "";
+  let inserted = "";
+  for (const history of histories.values()) {
+    for (const e of history) {
+      if (e.entry !== "change" || e.index !== index) continue;
+      removed += e.removed;
+      inserted += e.inserted;
+    }
+  }
+  const cut = (s: string): string => { const one = s.replace(/\s+/g, " "); return one.length > max ? `${one.slice(0, max)}…` : one; };
+  return { removed: cut(removed), inserted: cut(inserted) };
+}
+
+export type PackPoint = { at: number; index: number };
+export type Pack<T extends PackPoint = PackPoint> = { entries: T[]; x: number; left: number; right: number };
+
+/**
+ * Close marks grouped into one pack by the width there is: points (`at` 0 to 1 along the track) whose centres are less than
+ * `size` px from the pack before are in it. Every point is in exactly one pack, so every mark stays reachable.
+ */
+export function packMarks<T extends PackPoint>(points: readonly T[], width: number, size: number): Pack<T>[] {
+  const packs: Pack<T>[] = [];
+  for (const point of [...points].sort((a, b) => a.at - b.at || a.index - b.index)) {
+    const x = point.at * width;
+    const tail = packs[packs.length - 1];
+    if (tail !== undefined && x - tail.right < size) { tail.entries.push(point); tail.right = x; tail.x = (tail.left + x) / 2; }
+    else packs.push({ entries: [point], x, left: x, right: x });
+  }
+  return packs;
 }
 
 /** The histories of every paragraph the record touched, read once. */

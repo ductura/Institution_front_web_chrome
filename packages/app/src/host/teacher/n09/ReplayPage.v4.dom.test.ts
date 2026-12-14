@@ -12,6 +12,7 @@ import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
+import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -167,5 +168,32 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).toContain(messagesHr.replay.purpose);
     expect(text).toContain("Izmišljena rečenica.");
     expect(text).toContain("Druga rečenica.");
+  });
+
+  it("student: the page shows the teacher's player (REP-1) with the student's own sentences and no summary read", async () => {
+    serveV4(SESSIONS);
+    const host = await mount(h(StudentReplay, { documentId: DOC, session: null }));
+    const text = host.textContent ?? "";
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
+    expect(text).toContain(messagesHr.replay.intro);
+    expect(text).toContain(messagesHr.replay.purpose);
+    expect(text).toContain(messagesHr.replay.foot);
+    // The same deck: the play button, the transport, one speed chip and the switch.
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
+    for (const label of [m.first, m.stepBack, m.stepForward, m.last, m.restart]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
+    const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
+    expect([...speed.options].map((o) => o.value)).toEqual(["1", "2", "4", "8"]);
+    expect(host.querySelector("input[role=switch]")).not.toBeNull();
+    expect(host.querySelector("#replay-sessions")).not.toBeNull();
+  });
+
+  it("student and teacher start at the same speed", async () => {
+    serveV4(SESSIONS);
+    const teacher = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    const teacherSpeed = teacher.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!.value;
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    const student = await mount(h(StudentReplay, { documentId: DOC, session: null }));
+    expect(student.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!.value).toBe(teacherSpeed);
   });
 });
