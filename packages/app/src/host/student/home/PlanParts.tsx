@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { homeText as t } from "./messages.hr";
-import { addStep, isTemporaryPlan, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDay, setDone, type Step } from "./plan";
+import { addStep, isPlanDay, isTemporaryPlan, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDay, setDone, type Step } from "./plan";
 import styles from "./TasksDesk.module.css";
 
 export type PlanState = {
@@ -158,7 +158,12 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
                 <span>{step.text}</span>
               </label>
               <input type="date" className={styles.stepDay} value={step.day ?? ""} aria-label={t.plan.dayFor.replace("{text}", step.text)}
-                onChange={(event) => plan.schedule(step.id, event.target.value === "" ? null : event.target.value)} />
+                onChange={(event) => {
+                  // A partially typed date can look empty without being a request to clear it.
+                  const { value, validity } = event.currentTarget;
+                  if (validity.badInput || (value !== "" && !isPlanDay(value))) return;
+                  plan.schedule(step.id, value || null);
+                }} />
               <button type="button" className={styles.stepRemove} aria-label={t.plan.remove.replace("{text}", step.text)}
                 onClick={() => { plan.remove(step.id); input.current?.focus(); }}>
                 <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
