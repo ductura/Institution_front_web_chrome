@@ -72,6 +72,12 @@
   z-index: 1;
 }
 
+/* A notice clears the fixed header at every breakpoint. With no rendered
+   notice the empty slot adds no space to the original opening. */
+.notice:not(:empty) {
+  padding: calc(var(--header-space) + 16px) max(24px, calc((100% - 1032px) / 2)) 0;
+}
+
 .opening {
   position: relative;
   overflow: hidden;

@@ -20,7 +20,7 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
-import { workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
+import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
@@ -46,6 +46,8 @@ import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
 import PdfExport from "../editor/export/PdfExport";
 import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
+import { StatusTools } from "../editor/status/StatusTools";
+import { StatusZoom } from "../editor/status/StatusZoom";
 import { ChapterHints } from "../editor/right/ChapterHints";
 import { UputeGroup } from "../editor/right/UputeGroup";
 import { SelfNoteStatus } from "../editor/status/SelfNoteStatus";
@@ -91,6 +93,7 @@ import { StudentGrade } from "./rubric/StudentGrade";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
+import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
@@ -161,7 +164,7 @@ function PracticeNote() {
 type Shown = { kind: "loading" } | { kind: "notFound" } | { kind: "page"; node: ReactNode };
 
 export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
-  const { base, institution } = useHost();
+  const { base, institution, institutionSlug, displayName } = useHost();
   const router = useRouter();
   const [shown, setShown] = useState<Shown>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -238,7 +241,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           kind: "page",
           node: <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
-            statusExtra={<StatusExtras />} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
+            statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
@@ -257,6 +260,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)}
                   onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
                 {/* ED-60 (Daniel, Ductus#2058 c.7185479035): the teacher's direct edits are set here, above the round's actions. */}
+                {/* Keep Drive actions in the always available work group, inside the viewport. */}
+                <GdocsHost documentId={documentId} />
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
                 <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
@@ -298,7 +303,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               sheetBottom: ({ editor }) => <SheetLiterature editor={editor as unknown as LiteratureEditor | null} assignmentId={assignmentId} />,
             }}
             leftSections={({ documentId }) => ({ ...leftSectionsFor(assignmentId, documentId, read.dueAt, undefined, courseIdOf(assignments, assignmentId) !== null), workTitle: title, chapter: <ChapterPanel workId={assignmentId} />,
+              // This is the current student's assignment, never infer an author for an offline frame.
+              workAuthor: kept !== null ? null : displayName ?? null,
+              workKind: workKindLabel(read.workType),
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
+              // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
+              faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi") } : null,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
@@ -311,9 +321,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <WorkHistoryHost documentId={documentId} replayHref={appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`)} />
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
+              <DialogsBHost workId={assignmentId} />
               <ImportHost documentId={documentId} />
-              {/* WEB-GDOCS: "Uvezi iz Google Docsa" / "Izvezi u Google Docs"; drawn only while gdocs.status.get says it is on. */}
-              <GdocsHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
@@ -371,7 +380,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     return () => {
       live = false;
     };
-  }, [assignmentId, base, attempt, institution]);
+  }, [assignmentId, base, attempt, institution, institutionSlug, displayName]);
   if (shown.kind === "notFound") notFound();
   if (shown.kind === "loading") {
     // E-7 `ucitavanje`: the frame with a disabled "Predaja rada" and the card of grey bars.

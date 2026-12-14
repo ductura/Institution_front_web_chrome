@@ -51,10 +51,14 @@ describe("WorkHistoryDialog, comparison with the current text", () => {
     await settle();
     return el;
   };
-  const buttons = (el: HTMLElement) => [...el.querySelectorAll("button")].filter((b) => b.textContent === t.compareCurrent);
+  const buttons = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>("[data-work-history] li button")];
 
-  it("offers no comparison without a current text", async () => {
-    expect(buttons(await mount())).toHaveLength(0);
+  it("opens the version text, not a comparison, without a current text", async () => {
+    const el = await mount();
+    await act(async () => { buttons(el)[0]!.click(); });
+    await settle();
+    expect(el.querySelector("[data-version-text]")).not.toBeNull();
+    expect(el.querySelector("[data-current-comparison]")).toBeNull();
   });
 
   it("offers it per version and shows the difference to the current text, then goes back", async () => {

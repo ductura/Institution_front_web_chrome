@@ -82,6 +82,14 @@ describe("sign-out notice on the public home (QA-ODJAVA)", () => {
     expect(takeSignOutIncomplete(broken)).toBe(false);
   });
 
+  it("uses the host's current language for the incomplete provider notice", () => {
+    const text = messagesEn.landing.signOutIncomplete;
+    const html = renderToStaticMarkup(createElement(SignOutNoticeView, { shown: true, text }));
+    expect(html).toContain(text.title);
+    expect(html).toContain(text.body);
+    expect(html).not.toContain(t.landing.signOutIncomplete.title);
+  });
+
   it("styles the notice by classes only", () => {
     const css = readFileSync(new URL("./SignOutNotice.module.css", import.meta.url), "utf8");
     expect(css).toMatch(/\.notice\s*\{/);

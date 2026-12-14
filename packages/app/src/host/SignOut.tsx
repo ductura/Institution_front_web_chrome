@@ -1,6 +1,7 @@
 "use client";
 
 import { useContext, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 
 import { Button, Dialog } from "@ductura/ui";
 
@@ -57,6 +58,7 @@ function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }
   const { work, app } = useLocale();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [all, setAll] = useState(false);
   const stay = useRef<HTMLButtonElement>(null);
 
@@ -71,6 +73,8 @@ function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }
     setFailed(false);
     // Daniel 3. 12.: signOutHere also clears the pins this browser keeps, on every sign-out path.
     if (await signOutHere(null, browserSignOutDeps(everywhere))) {
+      // Commit the confirmed state before native navigation can pause React's rendering.
+      flushSync(() => setConfirmed(true));
       // The provider logout is followed through the plain logout route in both
       // cases: it works without the cookie the route above just cleared.
       followLogoutNatively();
@@ -82,20 +86,20 @@ function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }
   return (
     <Dialog
       open={open}
-      title={work.auth.logoutTitle}
+      title={confirmed ? app.host.signOutConfirmedTitle : work.auth.logoutTitle}
       onClose={close}
       dismissible={!busy}
       initialFocus={stay}
       error={failed ? app.host.signOutFailed : undefined}
       actions={
-        <>
+        confirmed ? undefined : <>
           <Button ref={stay} tone="quiet" onClick={close} disabled={busy}>{work.auth.logoutStay}</Button>
           <Button tone="quiet" busy={busy && all} onClick={() => void confirm(true)} disabled={busy}>{busy && all ? work.auth.loggingOut : app.host.signOutAll}</Button>
           <Button tone="secondary" busy={busy && !all} onClick={() => void confirm(false)} disabled={busy}>{busy && !all ? work.auth.loggingOut : work.auth.logoutConfirm}</Button>
         </>
       }
     >
-      <p>{work.signInState.logoutBody}</p>
+      <p role={confirmed ? "status" : undefined}>{confirmed ? app.host.signOutProviderPending : work.signInState.logoutBody}</p>
     </Dialog>
   );
 }

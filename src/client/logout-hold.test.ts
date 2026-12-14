@@ -225,7 +225,7 @@ describe("unsavedAfterSettle (#1542)", () => {
     const request = readFileSync(new URL("./logout-request.ts", import.meta.url), "utf8");
     for (const code of [editor, request]) expect(code).not.toMatch(/const LOGOUT_TIMEOUT_MS\b/);
     expect(editor).toMatch(/import \{[^}]*\bpostLogout\b[^}]*\} from "@\/client\/logout-request";/);
-    expect(request).toContain("setTimeout(() => abort.abort(), timeoutMs)");
+    expect(request).toContain("abort.abort(); resolve(false); }, timeoutMs)");
     expect(request).toContain("timeoutMs = LOGOUT_TIMEOUT_MS");
   });
 });

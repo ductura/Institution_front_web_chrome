@@ -1,0 +1,180 @@
+/* Ductura_Student, continuous writing view only. Keep the institutional cover,
+   media print, page dimensions and explicit reading preferences in charge. */
+.mast, .byline { display: none; }
+
+@media screen {
+  .frame :global(main):has(> .paper:not([data-paged])) {
+    container-type: inline-size;
+    padding: 0 clamp(16px, 1.85vw, 38px);
+    overscroll-behavior: contain;
+    scroll-padding-block: 60px 115px;
+  }
+  .frame :global(main) > .paper:not([data-paged]) {
+    --edge: clamp(46px, 8.85cqw, 82px);
+    --etch: #bc9856;
+    --caption: #866121;
+    --hairline: #dedbd2;
+    --byline: #66655e;
+    padding: 0 var(--edge) 110px;
+    min-height: 100%;
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+    zoom: 1;
+  }
+  .frame :global(main) > .paper[data-sheet-theme="dark"]:not([data-paged]) {
+    --etch: #d4b270;
+    --caption: #e7c489;
+    --hairline: #4c4c45;
+    --byline: #c9c6bb;
+  }
+  :global(html:not([data-reading-width="narrow"], [data-reading-width="wide"])) .frame .paper:not([data-paged]) {
+    max-width: 824px;
+  }
+  .paper:not([data-paged]) .mast {
+    position: relative;
+    display: block;
+    padding-top: clamp(42px, 8cqw, 76px);
+  }
+  .engraving {
+    position: absolute;
+    inset: 0 calc(-1 * var(--edge)) auto auto;
+    pointer-events: none;
+    width: 60%;
+    height: auto;
+    color: var(--etch);
+    opacity: .84;
+    border-start-end-radius: 7px;
+  }
+  .kind {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font: 600 .7625rem / 1.55 var(--ff-ui);
+    letter-spacing: .145em;
+    text-transform: uppercase;
+    color: var(--caption);
+  }
+  .kind::before { content: ""; flex: 0 0 25px; height: 1.5px; background: var(--etch); }
+  .frame :global(main) > .paper:not([data-paged]) > h1 {
+    position: relative;
+    font-size: calc(clamp(2rem, 5.7cqw, 3.05rem) * min(var(--tz, 1), 1.1));
+    font-weight: 500;
+    line-height: 1.105;
+    text-wrap: balance;
+    margin: 3.2cqw 0 2.7cqw;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) > h1 {
+    letter-spacing: -.042em;
+  }
+  .paper:not([data-paged]) .byline {
+    display: flex;
+    position: relative;
+    gap: 9px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 5.3cqw;
+    margin-bottom: 5.7cqw;
+    color: var(--byline);
+    font: 500 .86rem / 1.55 var(--ff-ui);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .byline span + span::before {
+    content: "";
+    display: inline-block;
+    vertical-align: middle;
+    margin-inline-end: 9px;
+    width: 3px;
+    height: 3px;
+    background: currentColor;
+    border-radius: 50%;
+    opacity: .8;
+  }
+  :global(html[data-reading-font="dyslexia"]) .frame .paper:not([data-paged]) > h1 {
+    font-family: var(--ff-reading);
+  }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) {
+    font-size: calc(clamp(1.09rem, 2.77cqw, 1.32rem) * var(--tz, 1));
+    min-height: 30vh;
+    caret-color: var(--caption);
+    tab-size: 4;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) {
+    letter-spacing: -.003em;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) :is(h2,h3,h4) {
+    letter-spacing: -.025em;
+  }
+  :global(html:not([data-reading-line-height="relaxed"], [data-reading-line-height="loose"])) .frame .paper:not([data-paged]) :global(.ProseMirror) {
+    line-height: 1.67;
+  }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) :is(h2,h3,h4) {
+    margin: 1.55em 0 .72em;
+    font-weight: 520;
+    font-style: normal;
+    line-height: 1.25;
+    scroll-margin-top: 24px;
+  }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) h2 { font-size: 1.54em; }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) h3 { font-size: 1.27em; }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) h4 { font-size: 1.13em; }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) [data-chapter-number]::before {
+    color: inherit;
+    font-weight: inherit;
+    user-select: none;
+  }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) > :first-child { margin-top: 0; }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) > p:not([data-block]) { text-align: left; }
+  :global(html:not([data-reading-paragraph-gap="wide"], [data-reading-paragraph-gap="wider"])) .frame .paper:not([data-paged]) :global(.ProseMirror) > p:not([data-block]) {
+    margin-bottom: 1.05em;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  .frame :global(main):has(> .paper:not([data-paged])) { padding: 0; }
+  .frame :global(main) > .paper:not([data-paged]) {
+    --edge: clamp(21px, 6.6cqw, 38px);
+    padding: 0 42px 95px var(--edge);
+    border-radius: 0;
+  }
+  .paper:not([data-paged]) .mast { padding-top: 32px; }
+  .engraving { right: -42px; width: 62%; border-radius: 0; }
+  .kind { font-size: .71rem; letter-spacing: .115em; }
+  .kind::before { flex-basis: 18px; }
+  .frame :global(main) > .paper:not([data-paged]) > h1 {
+    font-size: calc(clamp(1.7rem, 7.5cqw, 2.1rem) * min(var(--tz, 1), 1.08));
+    margin: 19px 0 13px;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) > h1 {
+    letter-spacing: -.036em;
+  }
+  .paper:not([data-paged]) .byline { font-size: .805rem; gap: 5px; padding-bottom: 24px; margin-bottom: 28px; }
+  .byline span + span::before { margin-inline-end: 5px; }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) {
+    font-size: calc(clamp(1.1rem, 4.58cqw, 1.22rem) * var(--tz, 1));
+    min-height: 55dvh;
+  }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) h2 { font-size: 1.43em; }
+  .frame .paper:not([data-paged]) :global(.editor-surface .ProseMirror) h3 { font-size: 1.21em; }
+  :global(html:not([data-reading-paragraph-gap="wide"], [data-reading-paragraph-gap="wider"])) .frame .paper:not([data-paged]) :global(.ProseMirror) > p:not([data-block]) {
+    margin-bottom: 1.14em;
+  }
+}
+
+@media screen and (max-width: 382px) {
+  .paper:not([data-paged]) .byline { display: grid; gap: 2px; }
+  .byline span + span::before { display: none; }
+}
+
+@media screen and (max-width: 920px) and (max-height: 540px) {
+  .paper:not([data-paged]) .mast { padding-top: 25px; }
+}
+
+/* Until a reader chooses widths, match the prototype's fluid desktop columns.
+   Override the shell's fixed width rules only for the continuous student view. */
+@media screen and (min-width: 1201px) {
+  .frame.autoColumns:has(.paper:not([data-paged])) {
+    --rail-w: clamp(236px, 18.3vw, 292px) !important;
+    --panel-w: clamp(326px, 25.2vw, 398px) !important;
+  }
+}

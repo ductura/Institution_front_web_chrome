@@ -161,6 +161,8 @@ export const hostTextEn = {
   signInNoRoleTitle: "Signed in",
   signInNoRoleBody: "This account has no role yet, so your space cannot be opened.",
   signOutFailed: "Signing out did not work. Please try again.",
+  signOutConfirmedTitle: "You are signed out of Ductura",
+  signOutProviderPending: "Finishing sign-out of AAI@EduHr.",
   signOutAll: "Sign out of all sessions",
   signIn: "Sign in",
   deadlineExtensions: "Deadline extension",

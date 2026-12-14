@@ -5128,6 +5128,7 @@
         "next": null,
         "replayFormat": "ductus-evidence-replay-v1",
         "resolutions": {},
+        "restores": {},
         "resumeDocuments": {},
         "segmentCount": 1,
         "segments": [
@@ -5142,7 +5143,8 @@
             "startedAt": "2026-10-12T08:03:00.000Z"
           }
         ],
-        "startDocument": "{\"nodes\":[{\"children\":[],\"id\":\"5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13\",\"type\":\"paragraph\"},{\"children\":[],\"id\":\"8b3e2d71-6c4f-4a90-b5d2-e17f0a9c3b46\",\"type\":\"paragraph\"}],\"schemaVersion\":1}"
+        "startDocument": "{\"nodes\":[{\"children\":[],\"id\":\"5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13\",\"type\":\"paragraph\"},{\"children\":[],\"id\":\"8b3e2d71-6c4f-4a90-b5d2-e17f0a9c3b46\",\"type\":\"paragraph\"}],\"schemaVersion\":1}",
+        "suggestions": {}
       }
     }
   },
@@ -5174,11 +5176,13 @@
         "next": null,
         "replayFormat": "ductus-evidence-replay-v1",
         "resolutions": {},
+        "restores": {},
         "resumeDocuments": {},
         "segmentCount": 0,
         "segments": [],
         "sessions": [],
-        "startDocument": null
+        "startDocument": null,
+        "suggestions": {}
       }
     }
   },
@@ -31364,8 +31368,43 @@
           "student"
         ],
         "displayName": "Ana Primjer",
+        "unit": {
+          "slug": "demo-fakultet",
+          "displayName": "Demo fakultet (test)"
+        },
         "journalScope": "4e84fd38a2f8f663661b8e1b2fc52bad9b9da56f8accead18bfd24ca20b96d12",
-        "sessionTag": "c87c2b8c6e066e9f0b3ddbb338a2188630c0364f769518a616173518dc6c603f"
+        "sessionTag": "c87c2b8c6e066e9f0b3ddbb338a2188630c0364f769518a616173518dc6c603f",
+        "mentorshipEligible": true
+      }
+    }
+  },
+  {
+    "route": "profile.me.get",
+    "name": "student-not-eligible",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni_token-racuna_studenta_0000000001"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "institution": {
+          "slug": "demo-fakultet",
+          "displayName": "Demo fakultet (test)"
+        },
+        "roles": [
+          "student"
+        ],
+        "displayName": "Ana Primjer",
+        "unit": {
+          "slug": "demo-fakultet",
+          "displayName": "Demo fakultet (test)"
+        },
+        "journalScope": "4e84fd38a2f8f663661b8e1b2fc52bad9b9da56f8accead18bfd24ca20b96d12",
+        "sessionTag": "c87c2b8c6e066e9f0b3ddbb338a2188630c0364f769518a616173518dc6c603f",
+        "mentorshipEligible": false
       }
     }
   },
@@ -31390,8 +31429,10 @@
           "teacher"
         ],
         "displayName": null,
+        "unit": null,
         "journalScope": "c3c10a7bd4a52fae73329070fefa320aa45810a01f113936745f05b769698a45",
-        "sessionTag": "20b16d54e309bb495b4d7e1b3a4a15de55a95f76ec4646500be44fac8111dc1b"
+        "sessionTag": "20b16d54e309bb495b4d7e1b3a4a15de55a95f76ec4646500be44fac8111dc1b",
+        "mentorshipEligible": false
       }
     }
   },

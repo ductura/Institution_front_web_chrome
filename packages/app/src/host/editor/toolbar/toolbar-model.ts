@@ -4,6 +4,7 @@
 // @ductura/ui toolbar draws, the outline and the progress against the range.
 import { bodyWordCount, editorToolbarHr as t, type EditorToolbarGroup, type OutlineEntry, type ProgressBlock, type WordRange } from "@ductura/ui";
 
+import { toolbarBehaviourHr } from "./messages.hr";
 import { ariaKeyShortcuts } from "../shortcuts/shortcut-definitions";
 
 export type BlockStyle = "paragraph" | "heading1" | "heading2" | "heading3";
@@ -16,6 +17,7 @@ export type ToolbarState = {
   block: BlockStyle | null;
   bold: boolean;
   italic: boolean;
+  underline?: boolean;
   bulletList: boolean;
   numberedList: boolean;
   quote: boolean;
@@ -30,6 +32,7 @@ export type ToolbarCommands = {
   setBlock(style: BlockStyle): void;
   toggleBold(): void;
   toggleItalic(): void;
+  toggleUnderline?(): void;
   toggleBulletList(): void;
   toggleNumberedList(): void;
   toggleQuote(): void;
@@ -59,6 +62,10 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
     { id: "text", label: t.text, actions: [
       { id: "bold", label: t.bold, icon: "bold", pressed: state.bold, disabled: off, shortcut: keysOf("bold"), onSelect: run.toggleBold },
       { id: "italic", label: t.italic, icon: "italic", pressed: state.italic, disabled: off, shortcut: keysOf("italic"), onSelect: run.toggleItalic },
+      ...(run.toggleUnderline ? [{
+        id: "underline", label: toolbarBehaviourHr.underline, icon: "paragraph" as const, pressed: !!state.underline,
+        disabled: off, shortcut: IS_MAC ? "Meta+U" : "Control+U", onSelect: run.toggleUnderline,
+      }] : []),
     ] },
     { id: "blocks", label: t.blocks, actions: [
       { id: "bulletList", label: t.bulletList, icon: "bulletList", pressed: state.bulletList, disabled: off, shortcut: keysOf("bulletList"), onSelect: run.toggleBulletList },

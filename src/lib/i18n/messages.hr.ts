@@ -19,6 +19,8 @@ export const editorPanelLayoutsHr = {
   customize: { left: "Prilagodi panel", right: "Prilagodi desni panel" },
   // Prototype app.js 459 and right.js 122: the close of a side panel drawer.
   closePanel: "Zatvori panel",
+  // STUD-1: the bottom dock on a phone (student package, workspace.js `dock()`).
+  dock: { label: "Dijelovi radnog prostora", contents: "Sadržaj", sources: "Izvori", write: "Piši", mentor: "Mentor", check: "Provjera" },
   layout: "Raspored",
   mobile: "Na mobitelu",
   same: "Kao na računalu",
@@ -61,7 +63,7 @@ export const editorPanelLayoutsHr = {
       c: "Prvo samo poglavlja; klik otvara poglavlje s opcijama i potpoglavljima.",
     },
     right: {
-      a: "Kartice u jednom redu: Izvori, Komentari, Pregled, Mentor i predaja, Asistent.",
+      a: "Kartice u jednom redu: Mentor, Izvori, Pregled, Rad, Pomoćnik.",
       b: "Bez kartica. Panel prati poglavlje u kojem pišete; ostalo se otvara po potrebi.",
       c: "Uska traka s ikonama. Panel se otvori na klik i zatvori kad ne treba, pa tekst ima više mjesta.",
     },
@@ -73,7 +75,7 @@ export const editorPanelLayoutsHr = {
   /** Prototype rail.js `railB`: the flat tab strip says "Prikazi", not the accordion's "Prikazi i fusnote (n)". */
   stashCount: (n: number) => `${n} odloženo`,
   leftTabShort: { figures: "Prikazi", thread: "Nit" },
-  structureHeading: "Struktura",
+  structureHeading: "Sadržaj rada",
   allChapters: "‹ Sva poglavlja",
   /** Prototype rail.js `railC` drill. */
   cursorIn: (chapter: string) => `Kursor je u poglavlju ${chapter} ›`,
@@ -90,8 +92,27 @@ export const editorPanelLayoutsHr = {
   foldChapter: (title: string) => `Sklopi ili rasklopi potpoglavlja: ${title}`,
   /** The "…" on a chapter row (prototype rail.js `rmore`): opens the chapter's "Više radnji" menu in the sheet below the list. */
   chapterActions: (title: string) => `Radnje za poglavlje: ${title}`,
-  groups: { sources: "Izvori", comments: "Komentari", review: "Pregled", work: "Mentor", assistant: "Asistent" },
-  workFull: "Mentor i predaja",
+  groups: { sources: "Izvori", comments: "Mentor", review: "Pregled", work: "Rad", assistant: "Pomoćnik" },
+  workFull: "Rad i predaja",
+  /** STUD-4: the Mentor tab's plan row, filters and foot (student package `commentsPane`). */
+  mentorTab: {
+    card: "Mentor rada",
+    heading: "Mentor",
+    name: "Vaš mentor",
+    initials: "M",
+    cardHint: "Komentari i dorade vašeg mentora",
+    more: "Više o komentarima i mentoru",
+    plan: "Plan dorade",
+    planOpen: "Otvori plan dorade",
+    filters: "Prikaz komentara",
+    open: "Otvoreno",
+    solved: "Riješeno",
+    all: "Sve",
+    prev: "Prethodni komentar",
+    next: "Sljedeći komentar",
+    ask: "Pitaj mentora",
+    topics: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "tema" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "teme" : "tema"}`,
+  },
   emptyGroup: "Ovdje još nema sadržaja.",
   wholeWork: "Cijeli rad",
   writingIn: "Pišete u poglavlju",
@@ -1765,7 +1786,8 @@ export const hr = {
     // WEB-15 (E§3.6 toolbar2): the block style, as the prototype names it.
     blockStyle: "Stil odlomka",
     blockStyleMenu: "Stil odlomka",
-    paragraph: "Odlomak",
+    // STUD-3: the package names the plain style "Tekst".
+    paragraph: "Tekst",
     bulletItem: "Popis",
     quote: "Blok-citat",
     heading1: "Naslov rada",

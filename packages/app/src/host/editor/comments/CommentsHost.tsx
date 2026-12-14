@@ -20,7 +20,7 @@ import type { HostSectionContext } from "../../../../../../src/components/editor
 import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAcceptance, type ActionOutcome, type Decision, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
 import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
-import { useChapterScope } from "./chapter-scope";
+import { chapterNameAt, useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
@@ -203,6 +203,8 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   // The list projects each place against this same document snapshot.
   const currentText = useCallback((range: Place): string | null =>
     doc && !range.lost ? doc.textBetween(range.from, range.to, " ") : null, [doc]);
+  // STUD-4: the heading a comment's place lies under, for the Mentor card's head.
+  const chapterOf = useCallback((range: Place): string | null => (doc ? chapterNameAt(doc, range.from) : null), [doc]);
   const onSessionEnd = useCallback(() => setEnded(true), []);
   // ED-97: the chapter under the cursor, for "Ovo poglavlje"; without an editor the card has no scope.
   const chapter = useChapterScope(editor);
@@ -235,7 +237,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText}
+      <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />

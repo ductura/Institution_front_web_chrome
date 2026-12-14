@@ -19,6 +19,7 @@ import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json"
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
+import { replayMarkSchemas } from "./replay-marks";
 import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
@@ -275,6 +276,32 @@ function onlyNamed(names: ReadonlySet<string> | null, value: unknown): boolean {
   return names === null || typeof value !== "object" || value === null || Object.keys(value).every((key) => names.has(key));
 }
 
+// Institution_server 5e51ed5, server/contracts/routes/{profile,evidence}.ts.
+// The v4 server adds optional profile fields and replay maps. Remove this supplement when
+// the generated extract catches up. Keep the profile and its unit closed.
+function currentResponseSchema(id: string, schema: Schema): Schema {
+  if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
+  if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
+  if (id !== "profile.me.get") return schema;
+  return {
+    ...schema,
+    properties: {
+      mentorshipEligible: { type: "boolean" },
+      unit: { anyOf: [
+        { type: "null" },
+        {
+          type: "object", additionalProperties: false, required: ["slug", "displayName"],
+          properties: {
+            slug: { type: "string", minLength: 1, maxLength: 120, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            displayName: { anyOf: [{ type: "string" }, { type: "null" }] },
+          },
+        },
+      ] },
+      ...schema.properties,
+    },
+  };
+}
+
 /**
  * True when a success answer is exactly what the contract declares for its
  * status. bodyBytes is the size of the body as received: the generated client
@@ -287,7 +314,8 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
   // A declared non-JSON body (the JPEG proof image, WEB-2133B) is bytes the client does not read.
   const bytes = Object.keys(spec.content ?? {}).some((type) => type !== "application/json");
   if (schema === undefined) return body === undefined && (bytes || bodyBytes === 0);
-  return body !== undefined && matchesSchema(schema, body);
+  const expected = status === 200 ? currentResponseSchema(id, schema) : schema;
+  return body !== undefined && matchesSchema(expected, body);
 }
 
 /**
@@ -689,46 +717,75 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
  * ended by then: this tab's unsent work of the person is dropped first,
  * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB).
  */
-export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & Partial<Pick<Document, "addEventListener">> = document): void {
+export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & LogoutFollowDocument = document): void {
   forgetTabData();
   forgetPersonOnDevice();
-  leaveIfFollowRefused(doc);
+  const failed = leaveIfFollowRefused(doc);
   const form = doc.createElement("form");
   form.method = "post";
   form.action = LOGOUT_PATH;
   form.hidden = true;
   doc.body.append(form);
-  form.submit();
+  try {
+    form.submit();
+  } catch {
+    failed("Sign-out: the browser refused the native logout request; leaving for the public home.");
+  }
 }
 
 /**
  * QA-ODJAVA: where the page goes when the native follow-up cannot leave it. The session has ended by then.
- * The public home, where sign-out ends (Daniel 3. 12., as in SignOut.tsx).
+ * The explicit public home also works on the direct institution-front host,
+ * whose bare "/" opens the application and starts sign-in again.
  */
-export const SIGNED_OUT_FALLBACK_HREF = "/";
+export const SIGNED_OUT_FALLBACK_HREF = "/aplikacija/naslovnica";
+
+/** The local session has already ended; an unresponsive provider must not hold its page open indefinitely. */
+export const LOGOUT_FOLLOW_TIMEOUT_MS = 8_000;
+
+type LogoutFollowDocument = Partial<Pick<Document, "addEventListener" | "removeEventListener" | "defaultView">>;
 
 /**
  * QA-ODJAVA: the native follow-up redirects to the provider's logout, another origin. Where the page policy's
  * form-action does not name that origin, the browser refuses the redirect and the page stays on "Odjava…",
- * though the session has already ended. Only then does the page leave, once, for SIGNED_OUT_FALLBACK_HREF,
- * and it says why in the console and, with a mark (./signout-incomplete), on the public home. A slow but working provider logout is never cut short: there is no timer.
+ * though the session has already ended. A stalled navigation can leave it there without a policy event,
+ * too. Either failure leaves once for SIGNED_OUT_FALLBACK_HREF and marks that AAI@EduHr sign-out may be
+ * incomplete. The deadline is cancelled as soon as the document leaves, including when it enters the
+ * back/forward cache, so it cannot interrupt a provider page or fire when this old page is restored.
  * The policy itself stays as it is. A document without events (no browser) arms nothing.
  */
 export function leaveIfFollowRefused(
-  doc: Partial<Pick<Document, "addEventListener">>,
+  doc: LogoutFollowDocument,
   leave: (href: string) => void = leaveFor,
   warn: (message: string) => void = (message) => console.warn(message),
   mark: () => void = markSignOutIncomplete,
-): void {
-  if (doc.addEventListener === undefined) return;
-  let left = false;
-  doc.addEventListener("securitypolicyviolation", (event) => {
-    if ((event as SecurityPolicyViolationEvent).effectiveDirective !== "form-action" || left) return;
-    left = true;
-    warn("Sign-out: the page policy (form-action) refused the redirect to the sign-in provider's logout; leaving for the public home.");
+): (reason: string) => void {
+  if (doc.addEventListener === undefined) return () => {};
+  let finished = false;
+  const stop = () => {
+    finished = true;
+    clearTimeout(timer);
+    doc.removeEventListener?.("securitypolicyviolation", refused);
+    doc.defaultView?.removeEventListener("pagehide", stop);
+  };
+  const failed = (reason: string) => {
+    if (finished) return;
+    stop();
+    warn(reason);
     mark();
     leave(SIGNED_OUT_FALLBACK_HREF);
-  });
+  };
+  const refused = (event: Event) => {
+    const policy = event as SecurityPolicyViolationEvent;
+    if (policy.effectiveDirective !== "form-action" || policy.disposition === "report") return;
+    failed("Sign-out: the page policy (form-action) refused the redirect to the sign-in provider's logout; leaving for the public home.");
+  };
+  const timer = setTimeout(() => {
+    failed("Sign-out: the provider's logout did not leave the page in time; leaving for the public home.");
+  }, LOGOUT_FOLLOW_TIMEOUT_MS);
+  doc.addEventListener("securitypolicyviolation", refused);
+  doc.defaultView?.addEventListener("pagehide", stop, { once: true });
+  return failed;
 }
 
 // ---------------------------------------------------------------------------

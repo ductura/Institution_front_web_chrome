@@ -9,8 +9,6 @@
 .counters { display: inline-flex; align-items: center; gap: 2px; }
 /* ED-CIJELI: a row tool folded into Više (useFold) stays in the page so Više can open it, out of sight and of the tab order. */
 :global([data-student-tools]) :global([data-folded]) { display: none !important; }
-/* ED-TRAKA-GORE: in the one top bar the row's Fokus is there only at 640 px and below, where the bar's own Fokus gives way. */
-@media (min-width: 641px) { :global([data-student-tools]) :global([data-tool="focus"][data-bar-narrow]) { display: none; } }
 /* A separator with no tool left between it and the one before (its tools folded) goes, as in the prototype's fit(). */
 :global([data-student-tools]) :global([data-tool-sep][data-orphan]) { display: none !important; }
 /* The prototype's counters and "Pošalji mentoru" are one `.tb.ic` (editor.css 659): 7 px each side, 4 px apart, no frame,
@@ -52,7 +50,9 @@
     padding-inline-start: 0;
     border-inline-start: 0;
   }
-  :global([data-student-tools]) > .wrap [data-toolbar-group="history"]::after {
+  :global([data-student-tools]) > :global([data-tool-sep="leading"]) { order: -1; }
+  :global([data-student-tools]) > .wrap [data-toolbar-group="history"]::after,
+  :global([data-student-tools]):has(> :global([data-tool-sep="leading"])) > .wrap [data-toolbar-group="block"]::after {
     content: "";
     width: 1px;
     height: 20px;
@@ -64,15 +64,22 @@
   :global([data-student-tools]) > .wrap [role="toolbar"] :is(button, select) { height: 32px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 34px; padding-inline: 7px; gap: 2px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] select {
-    color: var(--ink);
-    background: var(--chrome);
-    border-color: var(--rule-2);
+    /* STUD-3 (package `.format`): the style menu is a quiet word with its arrow, no frame, 9 px each side, .87rem. */
+    color: var(--ink-2);
+    background: transparent;
+    border-color: transparent;
     border-radius: var(--radius-control);
-    width: 110px;
-    padding-inline: 8px;
-    font-size: 12.5px;
-    margin-inline-end: 4px;
+    /* Round 6: the select is as wide as its word, so "Tekst" and its arrow stand together, right after Ponovi. */
+    width: auto;
+    min-width: 62px;
+    field-sizing: content;
+    padding-inline: 9px 4px;
+    font-size: .87rem;
+    margin-inline-end: 2px;
   }
+  :global([data-student-tools]) > .wrap [role="toolbar"] select:hover { background: var(--hover); color: var(--ink); }
+  /* Package `.t-insert` / `.t-cite`: "Umetni" is the plus and the word, no arrow. */
+  :global([data-student-tools]) > :global(button[data-tool="insert"])::after { content: none; }
   /* Prototype `.tb`: no border, 34 px minimum, an icon and its small arrow 4 px apart less the arrow's -2 px. */
   :global([data-student-tools]) > .wrap [role="toolbar"] button,
   :global([data-student-tools]) > :global(button[data-tool]) { border-width: 0; }
@@ -82,12 +89,15 @@
   :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"]::after { margin-inline-start: 2px; }
   :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-action="marker"] { gap: 0; }
 }
+/* STUD-3 (package): Navod and Umetni are icons at every width, Umetni without an arrow. */
+:global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="insert"])::after { content: none; }
 /* The prototype's "Više" (#tbMore) is a `.tb.txt`, not an icon button: 10 px each side, and its block layout sets
    the small ▾ under the three dots (toolbar2.js 79), so it is 38 px wide. */
 :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"] {
-  flex-direction: column; justify-content: center; gap: 0; padding-inline: 10px; line-height: 1;
+  flex-direction: row; align-items: center; justify-content: center; gap: 0; padding-inline: 10px; line-height: 1;
 }
-:global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { margin: 0; line-height: 1; }
+/* STUD-3 (package): the three dots alone, centred on the row's axis like the other icons; the small arrow is dropped. */
+:global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { content: none; }
 /* ED-CIJELI: the prototype's row (toolbar2.js build) at every width: the writing tools, the context button, the
    spacer, the document tools and "Više" last, shown only while a tool is folded or turned off. The wrap and its
    toolbar hand their groups to the row; the DOM order, and so the keys, stay as they were. */
@@ -97,19 +107,34 @@
 :global([data-student-tools]) > :global([data-toolbar-spacer]),
 :global([data-student-tools]) > :global([data-toolbar-spacer]) ~ * { order: 2; }
 :global([data-student-tools]) > .wrap [data-toolbar-group="more"] { order: 3; }
+/* STUD-3 (package): Više stands before the full-screen button, which closes the row. */
+:global([data-student-tools]) > :global(button[data-tool="focus"]) { order: 4; }
 :global([data-student-tools]) > .wrap[data-show-more="false"] [data-toolbar-group="more"] { display: none; }
 /* Prototype phone bar (editor.css:306-307) has `.tb` and `.sel` at 40 px; the product's touch targets are 44 × 44
    (NF2-P4, toolbar-targets.spec), so the phone bar keeps 44 here. A difference from the prototype for Daniel to judge. */
 @media (max-width: 640px) {
   /* The empty items after the bar wrap onto a row of their own; the row gap would add 2 px to the bar. */
   :global([data-student-tools]) { row-gap: 0; }
+  /* At 390 px the six 44 px controls and the style selector fit beside the panel toggle without extra gaps. */
+  :global([data-in-bar]) :global([data-student-tools]) { gap: 0; }
+  :global([data-student-tools]) > :global([data-tool-sep="leading"]) { display: none; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] [data-toolbar-group] {
+    gap: 0; padding-inline: 0; margin-inline: 0; border-inline-start: 0;
+  }
   :global([data-student-tools]) > :global(button[data-tool]),
   :global([data-student-tools]) > .wrap [role="toolbar"] button { min-width: 44px; min-height: 44px; height: 44px; }
-  :global([data-student-tools]) > .wrap [role="toolbar"] select { min-height: 44px; height: 44px; width: 110px; margin-inline-end: 4px; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] select {
+    min-height: 44px; height: 44px; width: 110px; margin-inline-end: 4px;
+    /* Round 7 (package `.format`): a quiet word with its arrow, no box, also on the phone. */
+    background: transparent; border-color: transparent; color: var(--ink-2); font-size: .87rem; box-shadow: none;
+  }
   :global([data-student-tools]) > :global([data-counters]) > button { min-width: 44px; min-height: 44px; height: 44px; }
   :global([data-student-tools]) > .wrap .ctx button { min-height: 44px; height: 44px; }
   /* ED-TRAKA-GORE: in the one top bar the style select cannot fold, so it narrows to leave the title its room. */
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] select { width: 88px; margin-inline-end: 0; }
+  /* STUD-1: the package's order on a phone: ⋯ first, then Fokus at the end. */
+  :global([data-student-tools]) > .wrap [data-toolbar-group="more"] { order: 2; }
+  :global([data-student-tools]) > :global(button[data-tool="focus"][data-tool]) { order: 3; }
   /* The select and Više sit side by side: no spacer and no group inset between them in the bar. */
   :global([data-in-bar]) :global([data-student-tools]) > :global([data-toolbar-spacer]) { display: none; }
   :global([data-in-bar]) :global([data-student-tools]) > .wrap [role="toolbar"] [role="group"] { padding-inline: 0; margin-inline: 0; }
@@ -132,9 +157,11 @@
 @media (min-width: 1400px) {
   /* Not in the look "Ikone" (data-look sits on the wrap, which is display: contents in the row, so the row asks with :has). */
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
-    > :global(:is(button[data-tool="cite"], button[data-tool="comment"], button[data-tool="insert"], [data-tool="insert"] button[aria-haspopup])) {
+    > :global(:is(button[data-tool="comment"])) {
     font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
   }
+  /* Round 7 (package `.t-insert`): Umetni has no arrow after its word; the menu still opens on click. */
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]) > :global(button[data-tool="insert"]) :global([data-menu-caret]) { display: none; }
   /* Umetni's word already ends in its own ▾. */
   :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"])) > :global(button[data-tool="insert"])::after { content: none; }
 }
@@ -142,8 +169,21 @@
    (BAR_FIT_WEIGHT) moves the less needed tools to Više first. Below 641 px they are icons, named by title and aria-label. */
 @media (min-width: 641px) {
   :global(:root[data-editor-look] [data-editor-chrome][data-in-bar] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
-    > :global(:is(button[data-tool="cite"], button[data-tool="comment"])) {
+    > :global(:is(button[data-tool="comment"])) {
     font-size: 12.5px; gap: 6px; padding-inline: 8px 10px;
+  }
+}
+/* STUD-3 round 6 (package `@container stage (max-width: 750px)`): Navod and Umetni carry their word where the stage is
+   wide (about 1400 px and more with both panels open) and are icons below it; the package's .t-cite/.t-insert are 9 px
+   each side, .87rem, 5 px between icon and word. */
+@media (min-width: 1400px) {
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
+    > :global(:is(button[data-tool="cite"], button[data-tool="insert"])) {
+    font-size: .87rem; font-weight: 500; gap: 5px; padding-inline: 9px;
+  }
+  :global(:root[data-editor-look] [data-editor-chrome] [data-student-tools]):not(:has(> .wrap[data-look="icons"]))
+    > :global(:is(button[data-tool="cite"], button[data-tool="insert"])) > :global(span) {
+    font-size: .87rem; font-weight: 500;
   }
 }
 /* ED-DIZ (alatna traka, Daniel 9. 12.): from 1700 px the bar is wider (1640 px) and the counters say what they count, unless the
@@ -171,17 +211,6 @@
    under them it made the row two lines tall, and the fit folded every tool into Više. Outside the student's row
    (the wrap's display is contents there) the wrap keeps its own line. */
 .wrap { display: flex; align-items: center; }
-.quick {
-  position: fixed; inset-inline: 0; z-index: 36; display: flex; justify-content: space-around; gap: 4px; padding: 4px 6px;
-  background: var(--glass-fill), var(--glass-bar); border-top: 1px solid var(--glass-rim); box-shadow: var(--glass-sheen);
-  /* Glass (25 Nov 2026): the sheet scrolls blurred under the quick bar. */
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-}
-/* NF2-P4: 44 px targets; the bar is only drawn at phone widths. */
-.quick button { min-width: 44px; min-height: 44px; padding: 0 10px; font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: var(--radius-control); }
-.quick button:disabled { color: var(--ink-3); }
-.quick button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.fixedBottom { bottom: var(--keyboard-inset, 0); }
 .rows { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; }
 .row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; }
 .rowName { font-size: 14px; }
@@ -189,3 +218,26 @@
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .help { margin: 4px 0 8px; font-size: 13px; color: var(--ink-3); }
 .sizeGroup { display: inline-flex; gap: 2px; }
+
+/* STUD-1 (phone, the student package's `.tb`): "Tekst ⌄" is plain text with a small chevron, no frame (the native select
+   stays for readers and keyboards); the ⋯ is three dots without the arrow under them; the tools sit tight. */
+@media (max-width: 640px) {
+  :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select,
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select {
+    appearance: none; -webkit-appearance: none; border: 0; border-radius: 0; background-color: transparent;
+    background-image: url("./icons/style-caret.svg");
+    background-repeat: no-repeat; background-position: right 4px center;
+    color: var(--ink-2); font: inherit; font-size: .84rem; font-weight: 550; width: 62px; padding-inline: 6px 18px; margin-inline: 2px;
+  }
+  :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { display: none; }
+  :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"] { padding-inline: 6px; }
+}
+@media (max-width: 359px) {
+  :global([data-in-bar]) :global([data-student-tools]) > .wrap.wrap [role="toolbar"] select { width: 56px; padding-inline: 4px 16px; }
+}
+/* Keep all three mark icons at the package's size within the 44px touch targets. */
+@media (max-width: 640px) {
+  :global([data-student-tools]) > .wrap [role="toolbar"] :is([data-toolbar-action="bold"], [data-toolbar-action="italic"], [data-toolbar-action="underline"]) > svg {
+    width: 18px; height: 18px; flex: none;
+  }
+}

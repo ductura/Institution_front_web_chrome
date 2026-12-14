@@ -24,6 +24,8 @@ export const commentsHr = {
   },
   status: { open: "otvoreno", resolved: "riješeno", awaiting: "riješeno, čeka potvrdu mentora", confirmed: "riješeno, potvrdio mentor", praise: "pohvala" },
   show: "Pokaži u tekstu",
+  rework: "Doradi",
+  cardMore: "Više radnji za ovaj komentar",
   stepGroup: "Kretanje po komentarima",
   prevComment: "Prethodni komentar",
   nextComment: "Sljedeći komentar",

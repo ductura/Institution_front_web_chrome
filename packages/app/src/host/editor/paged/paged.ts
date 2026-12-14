@@ -56,9 +56,9 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number): { brea
   return { breaks, pages: page };
 }
 
-/** On unless the person turned it off (prototype: `S.pgView !== false`). */
+/** New sessions start with the continuous manuscript. Preserve saved A4 preferences. */
 export function readPaged(): boolean {
-  try { return window.localStorage.getItem(KEY) !== "0"; } catch { return true; }
+  try { return window.localStorage.getItem(KEY) === "1"; } catch { return false; }
 }
 
 export function keepPaged(on: boolean): void {

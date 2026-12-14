@@ -524,6 +524,32 @@ test("Kako Ductura radi opens bare for a signed-out visitor, with no forced sign
   expect(seen.login).toHaveLength(0);
 });
 
+test("the public landing opens one sign-in screen and AAI returns to the role workspace", async ({ page }) => {
+  const session: Me = { status: 401 };
+  const seen = await fakeServer(page, session);
+  const visited: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) visited.push(new URL(request.url()).pathname);
+  });
+  await page.goto("/aplikacija/naslovnica");
+  await page.locator('header a[href="/aplikacija/prijava"]').click();
+  await expect(page).toHaveURL("/aplikacija/prijava");
+  expect(seen.login).toEqual([]);
+  await page.getByRole("link", { name: "Prijava sustavom AAI@EduHr" }).click();
+  await page.waitForURL(/\/api\/v1\/auth\/login\?returnTo=/, { waitUntil: "commit" });
+  expect(seen.login).toHaveLength(1);
+  const returnTo = new URL(seen.login[0]!).searchParams.get("returnTo");
+  expect(returnTo).toBe("/aplikacija/");
+  expect(visited).not.toContain("/ulaz");
+
+  // The fake provider has signed in; follow the actual returnTo requested by the screen.
+  session.status = 200;
+  session.body = { roles: ["student"], institution: { slug: "izm", displayName: INSTITUTION } };
+  await page.goto(returnTo!);
+  await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
+  expect(seen.login).toHaveLength(1);
+});
+
 const STATUS_PATH = "**/api/v1/status";
 const PUBLIC_STATUS = {
   checkedAt: "2026-11-20T08:30:00Z",

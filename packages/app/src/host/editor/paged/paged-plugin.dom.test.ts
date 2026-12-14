@@ -79,8 +79,10 @@ describe("page gaps", () => {
 });
 
 describe("the choice", () => {
-  it("is on until the person turns it off, as in the prototype", () => {
+  it("opens a continuous manuscript by default and respects a saved A4 choice", () => {
     window.localStorage.removeItem("ductura:editor:paged");
+    expect(readPaged()).toBe(false);
+    window.localStorage.setItem("ductura:editor:paged", "1");
     expect(readPaged()).toBe(true);
     keepPaged(false);
     expect(readPaged()).toBe(false);
