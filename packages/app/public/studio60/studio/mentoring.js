@@ -270,7 +270,7 @@ function meaningExchange(c,detail){
     const changedText=r.text!==get(c,r.block)?.text;
     const message=status||(topic?'Čeka se odgovor studenta u razgovoru '+topic.number+'.':
       changedText?'Odlomak se promijenio. Za poziv otvori novi krug.':'Poziv sadrži samo pitanje.');
-    const privacy=shared?'Tumačenje je poslano.':'Tvoje tumačenje ostaje privatno.';
+    const privacy=shared?'Tumačenje je poslano.':'Tvoje tumačenje ostaje privatno dok ne potvrdiš slanje.';
     const invite=!status&&!topic&&!changedText?action('meaning-invite','Pozovi studenta','MessageSquare'):'';
     return `<div class="d-between">${note(message+' '+privacy)}<div class="d-row">${switchRole(c)}${invite}</div></div>`;
   }

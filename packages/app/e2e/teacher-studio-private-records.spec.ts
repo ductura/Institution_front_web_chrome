@@ -145,6 +145,7 @@ test("a private passport entry stays private until a comment draft is requested"
   const body = "Dogovor o doradi drugog odlomka.";
   await frame.locator("#wt-entry").fill(body);
   await frame.locator("#wt-linked").selectOption({ index: 0 });
+  await expect(frame.locator('[data-do="prepare-entry"]')).toHaveAccessibleName("Pripremi komentar");
   await click("prepare-entry");
   await expect(frame.getByText("Za komentar odaberi povezani odlomak.")).toBeVisible();
   expect(await actions()).toEqual([]);
@@ -159,6 +160,7 @@ test("a private passport entry stays private until a comment draft is requested"
   expect(exported).toContain(body);
   expect(exported).not.toContain("javnih zapisa");
   expect(await actions()).toEqual([]);
+  await expect(frame.locator('[data-do="prepare-record"]')).toHaveAccessibleName("Pripremi komentar");
   await click("prepare-record");
   await expect.poll(actions).toEqual([{ type: "studio-comment", id: "second", quote: "Drugi odlomak.", body }]);
 });

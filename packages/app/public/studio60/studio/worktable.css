@@ -108,5 +108,7 @@
  .d30 .wt-node{width:33px;height:33px}
  .d30 .wt-track:not(:last-child)::before{left:16px;top:35px}
  .d30 .wt-track .wt-entry{padding:12px}
+ .d30 .wt-comment{min-width:44px;padding-inline:10px}
+ .d30 .wt-comment span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.d30 .wt-sheetpile button{transition:none}}

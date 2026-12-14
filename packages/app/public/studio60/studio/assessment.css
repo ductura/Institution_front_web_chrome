@@ -3,7 +3,7 @@
 .d30 .as-rubric>*{min-width:0}
 .d30 #as-info{margin-bottom:16px}
 .d30 .as-rating-privacy,.d30 .as-blind-privacy{display:none}
-.d30 .as-lock button{display:inline;padding:0;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.d30 .as-lock button{display:inline;min-height:0;padding:0;border:0;background:transparent;font:inherit;color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{display:inline}
 .d30 #as-comment-info{margin-top:-7px}
 .d30 aside:is(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) .as-blind-privacy{display:block}

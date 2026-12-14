@@ -522,6 +522,9 @@ function passportText(c){
  ...(s.rows.length?s.rows.flatMap(r=>['',[r.when,r.role,r.title].filter(Boolean).join(' · '),r.detail||'',
  r.block&&find(c,r.block)?'Poglavlje · '+find(c,r.block).heading:''].filter(Boolean)):[passportGaps(c)[s.id]])])].join('\n')
 }
+function passportComment(cmd,extra=''){
+ return `<button type="button" class="d-btn soft wt-comment" data-do="${cmd}" aria-label="Pripremi komentar" title="Pripremi komentar" ${extra}>${icon('MessageSquareText')}<span>Pripremi komentar</span></button>`;
+}
 function passport(c){
  const sections=milestones(c),u=state(c),events=c.events||[];
  const active=u.phase||'all';
@@ -539,14 +542,14 @@ function passport(c){
  ${u.stage?`<section class="d-card d-stack wt-stage"><div class="d-grid">${select('wt-stage','Etapa',phaseLabels,u.stage)+select('wt-linked','Povezani odlomak',paragraphOptions(c),u.entryBlock??find(c,c.selected)?.id??'')}</div>
  ${field('wt-entry',c.privateReview?'Privatni zapis':'Javni zapis',u.entryText,'Upiši vlastitu ideju ili kratko opiši postignuti dogovor…','area','maxlength="700"')}
  ${note(c.privateReview?'Zapis ostaje privatan u Studiju i ulazi u izvoz putovnice. Student ga vidi samo ako mu pošalješ komentar.':'Zapis će biti vidljiv objema ulogama i u izvozu. Izostavi osobne podatke, privatne bilješke i povjerljive sadržaje.')}
- <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+(canPrepare(c)?button('prepare-entry','Pripremi komentar','MessageSquare','soft'):'')+button('cancel','Odustani','','quiet')}</div></section>`:''}
+ <div class="d-row">${button('publish','Dodaj u putovnicu','Check','primary')+(canPrepare(c)?passportComment('prepare-entry'):'')+button('cancel','Odustani','','quiet')}</div></section>`:''}
  <div class="d-split wt-timeline"><div class="d-stack">
  ${sections.filter(s=>active==='all'||s.id===active).map(s=>`<section class="wt-track"><div class="wt-node">${icon(s.icon,20)}</div><div class="d-stack">
  <div class="d-between"><h2>${h(s.label)}</h2><span class="d-tag">${s.rows.length}</span></div>
  ${s.rows.map(r=>`<article class="d-card d-stack wt-entry">
  <div class="d-between"><strong>${h(r.title)}</strong><small class="d-note">${h([r.when,r.role].filter(Boolean).join(' · '))}</small></div>
  ${r.detail?`<p>${h(r.detail)}</p>`:''}
- ${r.block&&find(c,r.block)?`<div>${jump(r.block,cut(find(c,r.block).heading,40))}${canPrepare(c)&&r.detail&&phaseLabels[r.phase]===r.title?button('prepare-record','Pripremi komentar','MessageSquare','soft',attrs(r.index,'index')):''}</div>`:''}</article>`).join('')||note(passportGaps(c)[s.id])}
+ ${r.block&&find(c,r.block)?`<div>${jump(r.block,cut(find(c,r.block).heading,40))}${canPrepare(c)&&r.detail&&phaseLabels[r.phase]===r.title?passportComment('prepare-record',attrs(r.index,'index')):''}</div>`:''}</article>`).join('')||note(passportGaps(c)[s.id])}
  ${s.id!=='version'?`<div>${button('add','Dodaj zapis','Plus','quiet',attrs(s.id))}</div>`:''}</div></section>`).join('')}</div>
  <aside class="d-stack"><section class="d-card d-stack">${select('wt-phase','Prikaži etape',selector,active)}${note(c.privateReview?'Inačice odgovaraju predajama rada. U izvoz ulaze sve etape i privatni zapisi iz putovnice. Provjeri sadržaj prije dijeljenja datoteke.':'Inačice dolaze iz editora. Zajedničke odluke prikazane su po etapama. U izvoz ulaze sve etape bez teksta rada, privatnih bilješki i snimki.')}</section>
  <div class="d-card d-stack"><h3>Dalje u radu</h3>${openTool('preflight','Proba predaje','FileCheck2')+openTool('live','Vježba obrane','GraduationCap')+openTool('agreements','Praćenje dogovora','CheckCheck')}</div>
