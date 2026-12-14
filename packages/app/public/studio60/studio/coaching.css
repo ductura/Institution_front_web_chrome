@@ -2,10 +2,11 @@
 .d30 .cc-wrap{min-width:0;overflow-wrap:anywhere;--cc-gilt:color-mix(in srgb,var(--gold) 9%,transparent);--cc-stroke:color-mix(in srgb,var(--gold) 57%,transparent)}
 .d30 .cc-prose{white-space:pre-wrap}
 .d30 .cc-submitted{container-type:inline-size}
-/* Give the private status and preview action equal columns when both fit. */
+/* Keep the preview action aligned with the practice view as the status wraps. */
 @container (min-width:23rem){
-  .d30 .cc-submitted>.d-row{display:grid;grid-template-columns:1fr 1fr;width:fit-content}
-  .d30 .cc-submitted .d-note{max-width:11rem;line-height:1.4;text-wrap:balance}
+  .d30 .cc-submitted .d-note{display:grid;line-height:1.4}
+  .d30 .cc-submitted .d-note>span{grid-area:1/1;max-width:11rem;text-wrap:balance}
+  .d30 .cc-submitted .d-note::after{grid-area:1/1;content:attr(data-reserve);visibility:hidden}
 }
 .d30 .cc-bubble{background:var(--shade);padding:14px 16px;border-radius:4px 14px 14px 14px}
 .d30 .cc-bubble strong{font-size:.87rem}

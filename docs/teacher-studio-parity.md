@@ -215,6 +215,18 @@ Svaki red uključuje obje širine. Istovjetan ishod u drugoj ulozi ne dokazuje d
 
 Za provjeru unosa na potpuno novom studentskom radu koristi `COMPARE_SIGNED=tables` uz `STUDENT_DIST`. Skripta kroz sučelje otvara prazan rad, unosi isti odlomak i uspoređuje polja, retke i ćelije tablice u obje uloge. `cross-role-tables.json` zasebno bilježi i usporedbu cijelih zaslona različitih uloga.
 
+Za provjeru položaja kontrola uz isti prilog koristi `AUDIT_STUDENT_DIST` bez `STUDENT_DIST`. Usporedba zadržava osnovni rezultat s različitim prilozima. Zatim izvorna studentska stranica prolazi uvoz, izmjenu i povezivanje broja. Skripta privremeno dodaje upravo tu tablicu i veze u nastavnički prototip za korak 28-2, provjerava upozorenje o brojevima 38 i 39 te uspoređuje neizrezane snimke i položaje svih kontrola. Rezultat se zapisuje pod `attachedAudit`. Prije nastavka vraćaju se izvorni podaci prototipa da se ne promijeni Radni stol.
+
+```sh
+for width in 400 1440; do
+  COMPARE_SIGNED=steps VIEW_WIDTH="$width" REPORT_DIR="viz-out/geometry-$width" \
+    AUDIT_STUDENT_DIST=../Ductura_Studio_60/Student/dist \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+Na 400 px dodatno se provjeravaju prijepis (16-2) i Putovnica (60-1 do 60-4), a na 1440 px uputa i obrana (14-2, 21-2 i 22-1). Za svaku od tih radnji `aligned` broji zajedničke kontrole s potpuno jednakim položajem i veličinom. Nedostaje li očekivana kontrola ili se razlikuje i djelić CSS piksela, provjera se prekida. Gumbi prijepisa i Putovnice na mobitelu visoki su 43 px. Testovi u pregledniku provjeravaju i reagira li svaki gumb na dodir 22 px iznad i ispod središta.
+
 Za dodatnu provjeru tablica postavi `STUDENT_DIST=../Ductura_Studio_60/Student/dist` uz svaku naredbu za `steps` i odaberi zaseban izlazni direktorij. Datoteka `table-cross-role.json` bilježi sedam provjera. Taj niz mijenja i kasniji sadržaj radnog stola pa se rezultati ne pribrajaju osnovnoj usporedbi. Datoteka `slide-cross-role.json` bilježi četiri provjere izrade slajda. Za ostalih 14 koraka provjerava se ponašanje same aplikacije. Sve se provjere izvode s lokalnim testnim odgovorima API-ja.
 
 ### Preostale razlike pri istoj predaji

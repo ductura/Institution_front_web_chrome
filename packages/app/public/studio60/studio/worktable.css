@@ -123,14 +123,14 @@
 @media(max-width:760px){
  .d30 .wt-passport .wt-comment{min-width:44px;padding-inline:10px}
  .d30 .wt-passport .wt-comment span{display:none}
- .d30 .wt-passport :is(.wt-stage .d-row,.wt-entry>div):has(.wt-comment) .d-btn{min-height:44px}
+ /* Keep the native Studio button height. Extend its hit area into the card
+    padding around the 1px border so at least 44px remains clickable. */
+ .d30 .wt-passport :is(.wt-stage .d-row,.wt-entry>div):has(.wt-comment) .d-btn{position:relative;min-height:43px}
+ .d30 .wt-passport :is(.wt-stage .d-row,.wt-entry>div):has(.wt-comment) .d-btn::after{
+  content:"";position:absolute;inset:-3px 0
+ }
  .d30 .wt-entry>div:has(.wt-comment){flex-wrap:nowrap}
  .d30 .wt-entry:has(.wt-comment) [data-do=wt-jump]{min-width:0;overflow-wrap:anywhere}
- /* The larger tap targets use one pixel of the bottom inset. */
- .d30 .wt-stage:has(.wt-comment){padding-block-end:14px}
-}
-@media(max-width:735px){
- .d30 .wt-track .wt-entry:has(.wt-comment){padding-block-end:11px}
 }
 @media(max-width:399px){
  .d30 .wt-stage .d-row:has(.wt-comment){gap:6px;align-items:stretch}

@@ -151,6 +151,7 @@
     return list.map((t,i)=>fold('Pokušaj '+(i+1)+' · '+(t.decision==='ok'?'Potvrđeno':t.decision==='again'?'Dopuni':'Čeka mentora'),
       (t.target?blockRef(c,t.target,t.excerpt):'')+conversation(c.author||'Student',t.body,t.date)+(t.reply?conversation(c.mentor||'Mentor',t.reply,t.reviewed):''),i===list.length-1)).join('')
   }
+  const awaitingReply='Čeka se studentski odgovor.';
   function reviewArea(c,list,kind,id){
     const latest=list.at(-1),waiting=latest&&!latest.decision,done=latest?.decision==='ok';
     const copy=kind==='hint'?'Primjena upute':'Obrazloženje';
@@ -159,7 +160,7 @@
       if(done)return row(pill('Mentor je potvrdio odgovor',true)+go('portfolio','Dodaj osvrt','BookmarkPlus',id));
       return ''
     }
-    if(!waiting)return done?row(pill('Odgovor je potvrđen',true)+go('ready','Pregled spremnosti','ListChecks')):row(note(latest?'Čeka se dopuna.':'Čeka se studentski odgovor.')+flip(c));
+    if(!waiting)return done?row(pill('Odgovor je potvrđen',true)+go('ready','Pregled spremnosti','ListChecks')):row(note(latest?'Čeka se dopuna.':awaitingReply)+flip(c));
     return input('reply','Povratna informacija','Što je uvjerljivo, a što još treba obrazložiti?')+
       row(actionBtn(kind+'-accept','Potvrdi odgovor','Check')+b(kind+'-return','Zatraži dopunu','RotateCcw'))
   }
@@ -372,7 +373,8 @@
   function sharedPanel(c,item,prefix,d){
     const hints=d.kind==='hints',exercise=prefix!=='ready'&&prefix!=='read';
     if(exercise&&!d.topic&&d.submitted){
-      return `<div class="cc-submitted">${row(note(d.locked+' Vježba je privatna.')+flip(c))}</div>`;
+      const status=`<p class="d-note" data-reserve="${h(awaitingReply)}"><span>${h(d.locked)} Vježba je privatna.</span></p>`;
+      return `<div class="cc-submitted">${row(status+flip(c))}</div>`;
     }
     if(!d.topic)return d.locked?note(d.locked):note(hints?
       'U komentar prelaze samo pitanje i zadatak. Tragove otkrivaš pojedinačno na zahtjev studenta.':

@@ -591,10 +591,13 @@ test("passport actions fit on one row on narrow phones", async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => buttons.evaluateAll(async elements => {
       await document.fonts.ready;
+      elements[0]!.scrollIntoView({ block: "center" });
       const top = elements[0]?.getBoundingClientRect().top;
       return elements.length === 3 && elements.every(el => {
         const rect = el.getBoundingClientRect();
-        return rect.top === top && rect.width >= 44 && rect.height >= 44 &&
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        return rect.top === top && rect.width >= 44 && rect.height === 43 &&
+          [-22, 0, 22].every(offset => el.contains(document.elementFromPoint(x, y + offset))) &&
           el.scrollWidth <= el.clientWidth;
       });
     }), { message: `Passport layout at ${width}px` }).toBe(true);

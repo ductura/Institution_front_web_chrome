@@ -265,9 +265,16 @@ test("a text-only voice note opens the original paragraph in a comment draft", a
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => buttons.evaluateAll(async elements => {
       await document.fonts.ready;
+      elements[0]!.scrollIntoView({ block: "center" });
       const rects = elements.map(element => element.getBoundingClientRect());
-      return rects.every((rect, index) => rect.top === rects[0]?.top && rect.width >= 44 && rect.height >= 44 &&
-        elements[index]!.scrollWidth <= elements[index]!.clientWidth);
+      return rects.every((rect, index) => {
+        const button = elements[index]!;
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        // The visible row is 43px high. Its hit area extends beyond both edges.
+        return rect.top === rects[0]?.top && rect.width >= 44 && rect.height === 43 &&
+          button.scrollWidth <= button.clientWidth &&
+          [-22, 0, 22].every(offset => button.contains(document.elementFromPoint(x, y + offset)));
+      });
     }), { message: `Voice note actions at ${width}px` }).toBe(true);
   }
   expect(await actions()).toEqual([]);
@@ -284,9 +291,12 @@ test("the private passport keeps all three actions on one line on narrow phones"
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => actions.evaluateAll(async buttons => {
       await document.fonts.ready;
+      buttons[0]!.scrollIntoView({ block: "center" });
       return buttons.every((button, i) => {
         const rect = button.getBoundingClientRect();
-        return rect.height === 44 && rect.width >= 44 && button.scrollWidth <= button.clientWidth &&
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        return rect.height === 43 && [-22, 0, 22].every(offset => button.contains(document.elementFromPoint(x, y + offset))) &&
+          rect.width >= 44 && button.scrollWidth <= button.clientWidth &&
           rect.top === buttons[0]!.getBoundingClientRect().top &&
           (!i || rect.left >= buttons[i-1]!.getBoundingClientRect().right);
       });
@@ -356,9 +366,16 @@ test("a saved passport entry separates its paragraph link from the comment on ph
     await page.setViewportSize({ width, height: 720 });
     await expect.poll(() => controls.evaluateAll(async buttons => {
       await document.fonts.ready;
+      buttons[0]!.scrollIntoView({ block: "center" });
       const [jump, comment] = buttons.map(button => button.getBoundingClientRect());
       if (!jump || !comment) return false;
-      return jump.width >= 44 && jump.height >= 44 && comment.width >= 44 && comment.height >= 44 &&
+      const fullTargets = buttons.every(button => {
+        const rect = button.getBoundingClientRect();
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        if (innerWidth > 760) return rect.height >= 44;
+        return rect.height === 43 && [-22, 0, 22].every(offset => button.contains(document.elementFromPoint(x, y + offset)));
+      });
+      return fullTargets && jump.width >= 44 && comment.width >= 44 &&
         comment.left >= jump.right + 8 && comment.right <= window.innerWidth &&
         jump.top < comment.bottom && comment.top < jump.bottom;
     }), { message: `Saved passport actions at ${width}px` }).toBe(true);

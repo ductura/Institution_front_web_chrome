@@ -606,8 +606,10 @@ try {
     };
     // Optional source for the audit comparison. Only the original student
     // can import a table in the ZIP. Leave the private editing steps unpaired.
+    const auditOnly=process.env.AUDIT_STUDENT_DIST;
+    assert(!(auditOnly&&process.env.STUDENT_DIST),"Use just one student fixture per run");
     const prepareAudit=async ()=>{
-      const student=await open(browser,true,resolve(process.env.STUDENT_DIST));
+      const student=await open(browser,true,resolve(auditOnly||process.env.STUDENT_DIST));
       try {
         await student.goto(origin+prefix+"index.html?studio=home");
         await student.locator(".d-role").waitFor();
@@ -690,6 +692,55 @@ try {
       }
       return boxes;
     });
+    // Record a second audit with the same attachment, without changing the
+    // original baseline, the later desk contents or the signed work.
+    const compareAttachedAudit=async record=>{
+      const original=await zip.evaluateHandle(()=>{
+        const {sets,links}=D30.memory(D30.host.read().key).research;
+        return {sets,links};
+      });
+      try {
+        await prepareAudit();
+        await go(zip,28,actions[27]);
+        await act(zip,zip,"ev-audit",actions);
+        for(const f of [live,zip]){
+          await expect(f.locator(".d-content")).toContainText("U tekstu je 38, a u tablici 39.");
+        }
+        const [actual,reference]=await Promise.all([
+          capture(app,live,"28-2-attached-app"),capture(zip,zip,"28-2-attached-zip"),
+        ]);
+        const [a,b]=await Promise.all([positions(live),positions(zip)]);
+        assert.equal(actual,record.endApp||record.app,"The application must still show the original audit");
+        assert.deepEqual(a,b,"Audit control positions with the same attachment");
+        assert.equal(actual,reference,"Audit screenshot with the same attachment");
+        record.attachedAudit={actual,reference,positions:a};
+      } finally {
+        await zip.evaluate(saved=>{
+          const research=D30.memory(D30.host.read().key).research;
+          Object.assign(research,saved);
+        },original);
+        await original.dispose();
+      }
+    };
+    // With equal inputs these actions should align exactly, including fractional
+    // CSS pixels. A missing control must not pass as an empty intersection.
+    const expectedControls=opts.viewport.width===400 ? {
+      "16-2":["jump#2","removeVoice#1"],
+      "60-1":["publish#1","cancel#1"], "60-2":["publish#1","cancel#1"],
+      "60-3":["wt-jump#1"], "60-4":["wt-jump#1"],
+    } : opts.viewport.width===1440 ? {
+      "14-2":["cc-role#1"], "21-2":["cc-role#1"], "22-1":["cc-role#1"],
+    } : {};
+    const verifyAlignment=async record=>{
+      const key=record.n+"-"+record.j;
+      const required=expectedControls[key];
+      if(!required)return;
+      const [a,b]=await Promise.all([positions(live),positions(zip)]);
+      for(const name of required)assert(a[name]&&b[name],key+" missing "+name);
+      const shared=Object.keys(b).filter(name=>a[name]);
+      for(const name of shared)assert.deepEqual(a[name],b[name],key+" "+name);
+      record.aligned=shared.length;
+    };
     const slideEffects=[];
     const slideEffect=async (frame,step)=>{
       if(step==="cm-save-slide")return frame.locator(".cm-slide").first().evaluate(slide=>({
@@ -837,6 +888,10 @@ try {
             };
           }
         }
+        if(auditOnly){
+          if(action.n===28&&step==="ev-audit")await compareAttachedAudit(record);
+          await verifyAlignment(record);
+        }
         if(action.n===3||step==="ev-attach"){
           teacherEffects.push({n:action.n,j,step,effect:await tableEffect(live,action.n,step,before)});
         }
@@ -872,7 +927,7 @@ try {
     assert.deepEqual(await slideDraft(live),slideEffects[2]);
     console.log("Verified private hypothesis, blind draft and slide after reload");
     assert.deepEqual(errors,[]);
-    if(process.env.STUDENT_DIST)assert.equal(comparedEffects,scenarios[3].length+1);
+    if(auditOnly||process.env.STUDENT_DIST)assert.equal(comparedEffects,scenarios[3].length+1);
     const pairs=results.filter(item=>item.immediate);
     console.log("Total",results.length,"paired",pairs.length,"equal immediately",
       pairs.filter(item=>item.immediate==="equal").length,"after notices",
