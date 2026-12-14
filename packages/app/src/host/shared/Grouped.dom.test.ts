@@ -35,6 +35,7 @@ it("keeps all entries closed by default, groups equal names by course ID and rem
   localStorage.clear();
 });
 it("validates stored preferences without overwriting an existing theme", () => {
+  expect(parseAppearance(null).theme).toBe("dark");
   expect(parseAppearance("{", "light").theme).toBe("light");
   expect(parseAppearance('{"look":"Glass","size":9,"face":"not-a-face"}')).toMatchObject({
     look: "Glass",

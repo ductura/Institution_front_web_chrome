@@ -451,7 +451,8 @@ function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
   const shown = byNextDeadline(courses, now).filter((course) => matches(course, view));
   return (
     <>
-      {courses.length < 2 ? null : (
+      <Grouped items={shown} label="Po kolegiju" scope="teacher-courses" by={course=>course.name} identity={course=>course.id}
+        filters={courses.length < 2 ? null : (
         <CalmFilters label={t.viewsLabel} value={view} onChange={(value) => setView(value as CoursesView)}
           filters={[
             { value: "all", label: t.viewAll, count: counts.all },
@@ -459,7 +460,6 @@ function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
             { value: "quiet", label: t.viewQuiet, count: counts.quiet, disabled: counts.quiet === 0 },
           ]} />
       )}
-      <Grouped items={shown} label="Po kolegiju" scope="teacher-courses" by={course=>course.name} identity={course=>course.id}
         count={items=>items.reduce((sum,course)=>sum+course.assignments.length,0)}
         search={course=>[course.name,course.academicYear,...course.assignments.map(task=>task.title)].join(" ")}>
         {courses=><CalmRows label={t.title}>

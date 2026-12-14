@@ -11,12 +11,24 @@ type Props<T> = {
   by: (item: T) => string;
   identity?: (item: T) => string;
   alternative?: { label: string; by: (item: T) => string };
+  filters?: ReactNode;
   search?: (item: T) => string;
   count?: (items: readonly T[]) => number;
   children: (items: readonly T[]) => ReactNode;
 };
 
-export function Grouped<T>({ items, scope, label, by, identity, alternative, search, count, children }: Props<T>) {
+export function Grouped<T>({
+  items,
+  scope,
+  label,
+  by,
+  identity,
+  alternative,
+  filters,
+  search,
+  count,
+  children,
+}: Props<T>) {
   const focus = useAppearance().look === "Focus";
   const [mode, select] = useState("primary");
   const [expanded, expand] = useState<Set<string>>(new Set());
@@ -46,21 +58,29 @@ export function Grouped<T>({ items, scope, label, by, identity, alternative, sea
   const all = entries.every(([key]) => expanded.has(key));
   const sequence = entries.flatMap(([, group]) => group.items);
 
-  if (!items.length) return <>{children(items)}</>;
+  if (!items.length)
+    return (
+      <>
+        {filters}
+        {children(items)}
+      </>
+    );
   return (
     <div className={css.root}>
+      {search && (
+        <input
+          className={css.search}
+          type="search"
+          aria-label="Pretraži popis"
+          placeholder="Pretraži popis"
+          value={query}
+          onChange={(event) => {
+            find(event.target.value);
+          }}
+        />
+      )}
+      {filters}
       <div className={css.controls}>
-        {search && (
-          <input
-            type="search"
-            aria-label="Pretraži popis"
-            placeholder="Pretraži popis"
-            value={query}
-            onChange={(event) => {
-              find(event.target.value);
-            }}
-          />
-        )}
         <select
           aria-label="Grupiranje"
           value={mode}

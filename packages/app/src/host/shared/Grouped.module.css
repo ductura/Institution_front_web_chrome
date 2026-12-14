@@ -13,12 +13,14 @@
 }
 .controls {
   flex-wrap: wrap;
+  justify-content: space-between;
   margin-bottom: 12px;
 }
-.controls input {
+.search {
   min-width: 0;
   max-width: 100%;
-  margin-right: auto;
+  width: 100%;
+  margin-bottom: 12px;
   border: 1px solid var(--rule-2);
   background: var(--field);
   border-radius: 11px;
@@ -96,8 +98,7 @@
   min-width: 44px;
 }
 @container (max-width:540px) {
-  .controls input {
-    width: 100%;
+  .search {
     font-size: 16px;
   }
   .controls {

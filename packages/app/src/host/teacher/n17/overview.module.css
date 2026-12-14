@@ -5,3 +5,4 @@
 
 .exports { cursor: pointer; min-block-size: 44px; align-content: center; }
 .exports h2 { display: inline; font: 500 1rem/1.4 var(--ff-ui); }
+.downloads { margin-block: 8px; text-align: start; }

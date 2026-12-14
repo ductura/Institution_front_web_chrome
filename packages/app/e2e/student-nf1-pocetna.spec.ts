@@ -47,19 +47,17 @@ for (const width of [390, 1280]) {
         { assignmentId: DONE, workState: "submitted" },
       ]);
       await page.goto("/aplikacija/student/moji-zadaci");
-      const next = page.getByRole("region", { name: "Sažetak o bliskom roku" });
-      await expect(next).toBeVisible();
-      await expect(page.getByRole("region", { name: "Esej o dalekom roku" })).toHaveCount(0);
-      // The work to continue leads once and is not repeated in the list; the rest by deadline: Kasnije
-      // (nearest first), and the submitted work at the bottom. Uskoro held only the work to continue.
-      // DIZ-ZADACI-SREDINA: the page's h1 is "Moji zadaci", so the list region is named apart from it.
       const tasks = page.getByRole("region", { name: "Popis zadataka" });
-      await expect(tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Sažetak o bliskom roku" })).toHaveCount(0);
+      const next = tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" });
+      await expect(next).toHaveCount(1);
+      await expect(next.getByRole("link", { name: /Nastavi/ })).toBeVisible();
       // The config starts a student who has closed the guide, so it does not cover the list here (see below).
       await expect(page.getByRole("dialog")).toHaveCount(0);
       // A section heading carries its count after the name.
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Kasnije\d/, /^Predano\d/]);
-      await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Uskoro\d/, /^Kasnije\d/, /^Predano\d/]);
+      await expect(tasks.getByRole("listitem").first()).toContainText("Sažetak o bliskom roku");
+      await expect(tasks.getByRole("listitem").nth(1)).toContainText("Esej o dalekom roku");
       // DIZ-ZADACI-SREDINA: the order sits behind one button that names the current order and opens the group.
       await page.getByRole("button", { name: "Poredak: Po roku" }).click();
       await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();

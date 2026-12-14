@@ -68,8 +68,7 @@ for (const width of [390, 1280]) {
       await page.goto("/aplikacija/student/moji-zadaci");
       const late = page.getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
       await expect(late.getByText("Rok je prošao 10. siječnja 2026.")).toBeVisible();
-      // DIZ-ZADACI-SREDINA: the open task with the nearest deadline ahead leads as "Sljedeći rok", a region named by its title.
-      const extended = page.getByRole("region", { name: "Esej o izmišljenom gradu" });
+      const extended = page.getByRole("listitem").filter({ hasText: "Esej o izmišljenom gradu" });
       await expect(extended.getByText("Produljeni rok: 31. prosinca 2099. u 23:59")).toBeVisible();
       await expect(extended.getByText("Izvorni rok je prošao 12. siječnja 2026.")).toBeVisible();
       await expect(extended.getByText(/^Rok je prošao/)).toHaveCount(0);

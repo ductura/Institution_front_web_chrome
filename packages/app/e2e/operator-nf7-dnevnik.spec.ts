@@ -92,6 +92,7 @@ for (const width of [390, 1280]) {
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
+      await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
       const reports = page.getByRole("table", { name: "Prijave problema" });
       await expect(reports.getByRole("row")).toHaveCount(3);
       await expect(reports.getByRole("row").nth(1)).toContainText("Izmišljeni opis prijave 2");
@@ -220,6 +221,7 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
       : route.fulfill({ status, json: { error: "forbidden" } });
   });
   await page.goto("/aplikacija/ustanova/prijave-problema");
+  await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
   const row = page.getByRole("table", { name: "Prijave problema" }).getByRole("row").nth(1);
   await expect(row).toContainText("zaprimljeno");
   status = 403;
@@ -288,7 +290,8 @@ for (const width of [390, 1280]) {
       await page.emulateMedia({ colorScheme });
       const seen = await fakeExports(page, ["institution_admin"], [201]);
       await page.goto("/aplikacija/ustanova/izvoz-podataka");
-      for (const state of ["Čeka odobrenje", "Odobren", "Preuzet", "Istekao"]) await expect(page.getByText(state, { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Proširi sve", exact: true }).click();
+      for (const state of ["Čeka odobrenje", "Odobren", "Preuzet", "Istekao"]) await expect(page.getByRole("listitem").getByText(state, { exact: true })).toBeVisible();
       await expect(page.getByText("Preuzet ili istekao: zahtjev je zatvoren", { exact: false })).toBeVisible();
       // One person records a request (the registry office), another approves it (the administrator).
       await expect(page.getByRole("region", { name: REQUEST_FORM })).toHaveCount(0);

@@ -79,7 +79,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
             );
           })()}
           {exportCourses(cards).length === 0 ? null : (
-            <details className="card" aria-labelledby="n17-izvoz-kolegiji" data-testid="n17-course-exports">
+            <details className={styles.downloads} aria-labelledby="n17-izvoz-kolegiji" data-testid="n17-course-exports">
               <summary className={styles.exports}><h2 id="n17-izvoz-kolegiji">{text.export.coursesHeading}</h2></summary>
               {exportCourses(cards).map((course) => (
                 <ExportActions key={course.id} scope="course" id={course.id} label={course.name} noteId={`n17-izvoz-kolegij-${course.id}`} />

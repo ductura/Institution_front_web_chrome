@@ -202,15 +202,24 @@ export function UsersPanel() {
       <div role="status">{line !== null && step.kind === "done" && (step.outcome === "confirmed" || step.outcome === "revoked") ? <p>{line}</p> : null}</div>
       <div role="alert">{line !== null && step.kind === "done" && step.outcome !== "confirmed" && step.outcome !== "revoked" ? <p>{line}</p> : null}</div>
 
-      <Grouped scope="admin-roles" label="Po statusu" items={[t.pending.heading,t.confirmed.heading]} by={name=>name}
-        count={names=>names[0]===t.pending.heading?pending.length:confirmed.length}>
-        {names=><>
+      <Grouped scope="admin-roles" label="Po statusu"
+        items={[
+          ...(pending.length ? pending : [null]).map(person => ({ status: t.pending.heading, person })),
+          ...(confirmed.length ? confirmed : [null]).map(person => ({ status: t.confirmed.heading, person })),
+        ]}
+        by={row => row.status}
+        count={rows => rows.filter(row => row.person !== null).length}
+        search={row => row.person ? displayName(row.person.name, t.unnamed) : ""}>
+        {rows => {
+          const names = rows.map(row => row.status);
+          const people = new Set(rows.map(row => row.person));
+          return <>
       {names.includes(t.pending.heading)&&<Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
         {pending.length === 0 ? undefined : (
           <>
             <p>{t.pending.note}</p>
             <TaskCardList label={t.pending.heading}>
-              {pending.map((p) => {
+              {pending.filter(p => people.has(p)).map((p) => {
                 const name = displayName(p.name, t.unnamed);
                 return (
                   <TaskCard key={p.personId} as="li" title={name}
@@ -226,7 +235,7 @@ export function UsersPanel() {
       {names.includes(t.confirmed.heading)&&<Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
         {confirmed.length === 0 ? undefined : (
           <TaskCardList label={t.confirmed.heading}>
-            {confirmed.map((c) => {
+            {confirmed.filter(c => people.has(c)).map((c) => {
               const name = displayName(c.name, t.unnamed);
               return (
                 <TaskCard key={c.personId} as="li" title={name}
@@ -241,7 +250,8 @@ export function UsersPanel() {
           </TaskCardList>
         )}
       </Card>}
-      </>}
+          </>;
+        }}
       </Grouped>
       <Dialog
         open={open}

@@ -39,7 +39,7 @@ function Icon({ d }: { d: string }) {
   );
 }
 const key = "ductura.appearance.v1";
-const defaults = { look: "Original", face: "Ductura", theme: "system", motion: "normal", surface: "normal", size: 1 };
+const defaults = { look: "Original", face: "Ductura", theme: "dark", motion: "normal", surface: "normal", size: 1 };
 type Preferences = typeof defaults;
 const choices = {
   look: looks,
@@ -131,6 +131,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     system?.addEventListener?.("change", apply);
     const observer = new MutationObserver(() => {
       const theme = root.dataset.theme;
+      // Only a saved choice from the shell switch should replace the preference.
+      try {
+        if (localStorage.getItem("ductura.theme") !== theme) return;
+      } catch {
+        // With storage disabled the switch still works for this page.
+      }
       if (
         (theme === "dark" || theme === "light") &&
         theme !== (prefs.theme === "system" ? (system?.matches ? "dark" : "light") : prefs.theme)

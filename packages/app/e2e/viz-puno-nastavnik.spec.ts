@@ -34,6 +34,7 @@ for (const width of [390, 1280]) {
       await teacher(page);
       // Daniel 9. 12.: "Moji kolegiji" lists compact cards; the course's own page holds its role, code and tasks.
       await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+      await page.getByRole("button", { name: "Proširi sve" }).click();
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
       await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji\/[^/]+$/);
@@ -94,6 +95,7 @@ test("NZ-18: the aggregate links each submitted work, and the extension lists th
   await page.setViewportSize({ width: 1280, height: 900 });
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/zbirni-pregled");
+  await page.getByRole("button", { name: "Proširi sve" }).click();
   await expect(main(page).getByRole("link", { name: "Demo Kompost" }).first()).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
   await expect(main(page).getByRole("link", { name: "Produljenje" }).first()).toBeVisible();
   await axe(page, info, "zbirni");
