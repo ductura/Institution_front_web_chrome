@@ -25,7 +25,15 @@ const CHAPTER = "Izmišljeno poglavlje o susjedstvu";
 const PARAGRAPH = "Stanari su u izmišljenom vrtu dijelili sjeme, razgovarali o biljkama i zapisivali svoja opažanja.";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const VERSION_PATH = `/api/v1/works/${encodeURIComponent(PAYLOAD.documentId)}/versions/${PAYLOAD.revision}`;
-const VIEWS = [{ width: 1440, height: 900 }, { width: 1050, height: 900 }, { width: 400, height: 844 }, { width: 390, height: 844 }] as const;
+const VIEWS = [
+  { width: 1440, height: 900 },
+  { width: 1050, height: 900 },
+  { width: 844, height: 390 },
+  { width: 768, height: 1024 },
+  { width: 400, height: 844 },
+  { width: 390, height: 844 },
+  { width: 360, height: 780 },
+] as const;
 // Canonical key order, a known text schema and fresh invented block identifiers.
 const DOCUMENT = JSON.stringify({ nodes: [
   { children: [{ marks: [], text: CHAPTER, type: "text" }], id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", level: 2, type: "heading" },
@@ -163,9 +171,15 @@ async function view(page: Page, info: TestInfo, state: string, theme: Theme, siz
     if (!isSample) await expect(page.locator('aside[aria-label="Bočni panel"] #right-tab-comments')).toHaveAttribute("aria-selected", "true");
   } else {
     await expect(page.locator(isSample ? "#right" : 'aside[aria-label="Bočni panel"]')).toBeHidden();
-    await expect(page.locator(isSample ? "#dock" : '[data-student-dock=""]')).toBeInViewport({ ratio: .99 });
+    // The side panel collapses before the bottom dock takes over.
+    const dock = page.locator(isSample ? "#dock" : '[data-student-dock=""]');
+    if (size.width <= 760) await expect(dock).toBeInViewport({ ratio: .99 });
+    else await expect(dock).toBeHidden();
   }
   if (size.width === 1050) await expect(page.locator(isSample ? "#left" : 'aside[aria-label="Struktura rada"]')).toBeHidden();
+  if (isSample && size.width > 760 && size.width <= 1090) {
+    await expect(page.locator("#head .logoArea")).toHaveCSS("width", "203px");
+  }
   const metrics = await measure(page);
   const toolCenters = await page.locator(isSample ? "#tools" : "[data-above-sheet]").evaluate((root) =>
     [...root.querySelectorAll<HTMLElement>("button, select")].flatMap((el) => {
@@ -225,7 +239,7 @@ for (const theme of ["dark", "light"] as const) {
     await expect(receipt).toHaveAttribute("href", `${PATH}/predaja/potvrda`);
     for (const size of VIEWS) {
       sameManuscript(await view(page, info, "submitted", theme, size), reference.get(size.width)!, `submitted/${theme}/${size.width}`);
-      await expect(receipt).toBeInViewport({ ratio: .99 });
+      await expect(receipt, `receipt/${theme}/${size.width}`).toBeInViewport({ ratio: .99 });
       if (size.width === 1440) await expect(page.locator('aside[aria-label="Struktura rada"]').getByText(CHAPTER, { exact: false }).first()).toBeVisible();
       if (size.width === 1440) await expect(page.locator("footer")).toContainText("18 riječi");
     }

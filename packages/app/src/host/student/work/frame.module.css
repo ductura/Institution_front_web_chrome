@@ -27,3 +27,17 @@
   .banner { margin: 0 12px 12px; }
   .load { padding: 32px 20px; border-radius: 0; }
 }
+
+/* Keep the receipt reachable before a wrapping title on short or narrow screens.
+   Only the submitted continuous sheet has actions in its status banner. */
+@media screen and (max-height: 540px), screen and (max-width: 382px) {
+  :global([data-work-scroll]) > :global(.sheet:not([data-paged])):has(> .banner > .actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  :global([data-work-scroll]) > :global(.sheet:not([data-paged])) > .banner:has(> .actions) {
+    order: -1;
+    margin-block: 12px 0;
+  }
+}
