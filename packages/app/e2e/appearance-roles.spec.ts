@@ -83,3 +83,25 @@ test("appearance and navigation keep the same pinned task in two tabs", async ({
   await unpin.click();
   await expect(page.getByRole("main").getByRole("button", { name: label!, exact: true }).first()).toBeVisible();
 });
+
+test("the selected task filter stays aligned after search and phone rotation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
+  const filters = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
+  const week = filters.getByRole("button", { name: /^Idućih 7 dana/ });
+  await week.click();
+  const search = page.getByRole("searchbox", { name: "Traži zadatke" });
+  for (const width of [320, 720, 390]) {
+    await page.setViewportSize({ width, height: width === 720 ? 320 : 720 });
+    await search.fill(width === 720 ? "Kolegij A" : "");
+    await expect(week).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => filters.evaluate(root => {
+      const pad = root.querySelector(":scope > span[aria-hidden]")?.getBoundingClientRect();
+      const active = root.querySelector('button[aria-pressed="true"]')?.getBoundingClientRect();
+      if (!pad || !active) return Infinity;
+      return Math.max(Math.abs(pad.x - active.x), Math.abs(pad.y - active.y),
+        Math.abs(pad.width - active.width), Math.abs(pad.height - active.height));
+    })).toBeLessThanOrEqual(1.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
