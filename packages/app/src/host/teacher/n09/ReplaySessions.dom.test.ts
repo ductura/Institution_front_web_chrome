@@ -329,6 +329,7 @@ describe("N09Player sessions", () => {
 
   it("gives focus back to the session's button when the window it opened is closed", async () => {
     const host = await mount(SESSIONS);
+    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.click());
     show(host, 1);
     const from = lane(host, 1);
     act(() => from.click());
@@ -360,6 +361,7 @@ describe("N09Player sessions", () => {
 
   it("opens the window from the session's own heading, which moves the replay to that session's start", async () => {
     const host = await mount(SESSIONS);
+    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.click());
     const head = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(m.laneJump) === true)!;
     // The replay is brought to change 2, inside session 1, and the window is closed again.
     act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === m.previous)!.click());
@@ -398,5 +400,29 @@ describe("N09Player sessions", () => {
     const one = host.querySelector("#replay-scope")!.closest("section")!.querySelectorAll<HTMLElement>("[role=radio], button")[1]!;
     act(() => one.click());
     expect(history().open).toBe(true);
+  });
+});
+
+describe("session reading tracks", () => {
+  it("shows all sessions together, pauses on seek and opens the selected recorded change", async () => {
+    const host = await mount(SESSIONS);
+    const tracks = host.querySelector<HTMLElement>("[data-tracks]")!;
+    const runs = tracks.querySelectorAll<HTMLButtonElement>("button[aria-pressed]");
+    expect(runs).toHaveLength(2);
+    act(() => runs[0]!.click());
+    expect(pop(host).hidden).toBe(true);
+    expect(runs[0]!.getAttribute("aria-pressed")).toBe("true");
+    act(() => runs[1]!.click());
+    expect(runs[0]!.getAttribute("aria-pressed")).toBe("false");
+    expect(runs[1]!.getAttribute("aria-pressed")).toBe("true");
+    const words = [...tracks.querySelectorAll<HTMLButtonElement>("button[data-i]")];
+    act(() => words.find((b) => b.textContent === "Druga.")!.click());
+    expect(runs[1]!.getAttribute("aria-pressed")).toBe("false");
+    const from = tracks.querySelector<HTMLButtonElement>("button[title]")!;
+    act(() => from.click());
+    expect(pop(host).hidden).toBe(false);
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    act(() => [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
+    expect(document.activeElement).toBe(from);
   });
 });

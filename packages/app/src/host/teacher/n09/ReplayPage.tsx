@@ -12,6 +12,7 @@ import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { displayMessages as dm } from "./display.messages.hr";
 import { changeKindOf, useReplayDisplay } from "./display";
 import { LookDialog } from "./Look";
+import { Tracks } from "./Tracks";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
@@ -530,6 +531,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     focusPop();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest("[data-tracks]")) return;
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
     const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
@@ -625,6 +627,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     setPlaying(false);
     setPeekAt(on && canPeek ? n : null);
   };
+  const [expanded, setExpanded] = useState(false);
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   const keysBlock = (
           <p className={styles.keys}>
@@ -917,10 +920,19 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         <span className="visually-hidden"> {spoken}</span>
       </p>
       </div>
+      {spans.length > 0 && <Tracks lanes={laneWords} initial={shownLane} blocked={popOpen || dialog !== null}
+        expanded={expanded} onExpand={() => setExpanded(!expanded)}
+        onOpen={(from, number, change) => {
+          showPop(from);
+          if (change === undefined) playSession(number);
+          else { setScoped(null); seek(change); setOnly(number); }
+        }} />}
+      <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {sessionsCard}
+      </div>
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
-      <div className={styles.folds}>
+      <div className={styles.folds} hidden={spans.length > 0 && !expanded && scoped === null}>
       <Fold id="rp-more" title={m.moreTitle}>
       <div className={stack.stack}>
       <div className={styles.ctl}>

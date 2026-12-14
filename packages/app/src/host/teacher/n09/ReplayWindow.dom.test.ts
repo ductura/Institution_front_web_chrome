@@ -229,6 +229,7 @@ describe("N09Player: the replay's own window", () => {
 
   it("opens the window from the gap's own button on the page", async () => {
     const host = await mount(true);
+    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.click());
     const go = [...host.querySelectorAll<HTMLButtonElement>("#replay-gaps button, section button")].find((b) => b.textContent === messagesHr.replay.goTo.replace("{n}", "2"));
     if (go === undefined) throw new Error("the gap's button is not on the page");
     act(() => byText(host, m.previous).click());
