@@ -162,7 +162,7 @@ function tableOps(){
   closeModal(false);changed('Uređena tablica',true)
  }
 }
-function editAction(a,id,opt){
+function editAction(a,id,offset){
  if(!editable())return false;
  if(toolFmt[a]){execEdit(toolFmt[a],a==='highlight'?'#f0d48a':null);return true}
  const b=currentBlock(),value=val('simple');
@@ -173,14 +173,15 @@ function editAction(a,id,opt){
  case 'quote':execEdit('formatBlock',b?.tagName==='BLOCKQUOTE'?'p':'blockquote');break;
  case 'indent':case 'outdent':execEdit(a);break;
  case 'align':execEdit('justify'+(id==='Justify'?'Full':id));break;
- case 'insert':case 'part':palette(true);break;
+ case 'insert':palette(true);break;
+ case 'part':structureDialog();break;
  case 'chapter':show('Dodaj poglavlje',field('newChapter','Naslov')+select('depth','Razina',{h2:'Poglavlje',h3:'Podnaslov',h4:'Naslov 3'},'h2')+select('place','Položaj',opt('end','Na kraju rada','')+displayHeads.map(h=>opt(h.id,'Prije · '+h.name,'')).join(''))+footer('addChapter','Dodaj','Plus'),'','#newChapter');break;
  case 'addChapter':{
   if(!val('newChapter'))return warn('Upiši naslov.');
   let h=document.createElement(val('depth')),p=document.createElement('p');h.textContent=val('newChapter');p.innerHTML='<br>';beforeAction();
   const dest=resolve(val('place'));ed.insertBefore(h,dest);ed.insertBefore(p,dest);changed('Novo poglavlje',true);jump(h.id,true);break}
  case 'order':ordering();break;
- case 'reorder':reorder(+id,+opt);break;
+ case 'reorder':reorder(+id,+offset);break;
  case 'cover':show('Naslovnica',infoBox(school(profile()).n,work.author+'\n'+work.name+'\n'+work.mentor)+field('placeYear','Mjesto i godina',work.fields.place)+checkbox('includeCover','Uključi naslovnicu pri izvozu',work.fields.cover)+footer('applyCover','Spremi','Check'));break;
  case 'applyCover':work.fields.cover=$('#includeCover').checked;work.fields.place=val('placeYear');save();closeModal();break;
  case 'toc':{
@@ -373,4 +374,3 @@ function voiceStart(scope){
  }
  closeModal(false);toast('Za pauzu ili prekid ponovno otvori Čitaj naglas.')
 }
-

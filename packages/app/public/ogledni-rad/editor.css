@@ -126,6 +126,11 @@ table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9em}td,t
 ::highlight(edit){background:#85b2f64f;text-decoration:underline #77a6d9}
 ::highlight(source){background:#70c3a84f;text-decoration:underline #609d84}
 ::highlight(find){background:#ffd878a8}
+/* Keep the gold highlights readable on dark paper, including overlapping search matches. */
+:root[data-paper=dark] #writing ::highlight(live){background:#f5dfa5;color:#242422}
+:root[data-paper=dark] #writing ::highlight(find){background:#fee4a4;color:#242422}
+/* The Marker command writes its background inline via hiliteColor. */
+:root[data-paper=dark] #writing span:is([style*="background-color: rgb(240, 212, 138)"],[style*="background-color: #f0d48a" i]){color:#242422}
 #pins{position:absolute;inset:0;pointer-events:none}
 .pin{position:absolute;right:calc(var(--pp)*.5 - 19px);height:38px;width:38px;pointer-events:auto}
 .num{height:22px;width:22px;display:inline-grid;place-items:center;border-radius:50%;font:600 .79rem var(--ui);background:var(--spot,#e4bf79);color:#322a1b;flex:none;font-style:normal}
@@ -219,4 +224,3 @@ details{margin:12px 0;border-top:1px solid var(--line);padding-top:10px}summary{
 .sentence{margin:18px 0}.sentence p{margin:7px 0 0;color:var(--sub)}
 .sentence .meter{flex:1;height:6px;max-width:85%}.sentence .flex>b{color:var(--gold);font-size:.89rem}
 .chapter[data-progress]{position:relative}.chapter[data-progress]::after{position:absolute;content:"";bottom:0;left:2px;right:2px;height:2px;opacity:.7;background:linear-gradient(to right,var(--gold) var(--rowDone),var(--line2) var(--rowDone))}
-

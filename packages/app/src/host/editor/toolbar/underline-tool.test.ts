@@ -45,6 +45,7 @@ describe("student underline", () => {
     const { editor, root, source } = setup();
     const toggle = vi.fn();
     const stop = listenUnderlineKey(editor, toggle);
+    expect(root.dataset.underlineShortcut).toBe("true");
     const press = (init: KeyboardEventInit, target: HTMLElement = root) => target.dispatchEvent(
       new KeyboardEvent("keydown", { key: "u", bubbles: true, cancelable: true, ...init }),
     );
@@ -58,6 +59,7 @@ describe("student underline", () => {
     press({ ctrlKey: true });
     source.isEditable = true;
     stop();
+    expect(root.dataset.underlineShortcut).toBeUndefined();
     expect(press({ ctrlKey: true })).toBe(true);
     expect(toggle).toHaveBeenCalledTimes(2);
   });
