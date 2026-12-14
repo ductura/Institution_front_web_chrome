@@ -2,6 +2,8 @@ import "@ductura/ui/fonts.css";
 import "@ductura/ui/tokens.css";
 import "@ductura/ui/reading-font.css";
 
+import { AppearanceProvider } from "../src/host/settings/display/Appearance";
+import "../src/host/settings/display/appearance.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
@@ -36,7 +38,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <a className="skip-link" href="#sadrzaj">
             {t.shell.skipToContent}
           </a>
-          {children}
+          <AppearanceProvider>{children}</AppearanceProvider>
         </Ulaz>
         {/* NF-S-OFFLINE-WEB-1: the static shell for opening without a network (public/sw.js). */}
         <ShellWorker />

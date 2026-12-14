@@ -11,10 +11,11 @@ import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matches
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { heroDay, leafDate, protoDateTime, relativeDateTime, rowClock, shortDate, shortDateTime } from "./format";
+import { useAppearance } from "../../settings/display/Appearance";
 import { Guide } from "./Guide";
 import { HeroPlan, PlanSection, usePlan, type PlanState } from "./PlanParts";
 import { homeText as t } from "./messages.hr";
-import { deadlineTag, extensionLine, nearTag, nextDeadline, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
+import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
 import { useStoredChoice } from "./stored";
 import styles from "./TasksDesk.module.css";
 
@@ -147,8 +148,8 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           </span>
         ) : null}
         <span className={styles.title} id={lead ? "po-n" : undefined}>{row.title}</span>
-        {/* FUN-MOJ-PLAN: the next of the student's own steps on the card of the next deadline; never on a submitted work or a notice. */}
-        {lead && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
+        {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}
@@ -287,7 +288,7 @@ type Group = { readonly key: string; readonly heading: string; readonly slot: nu
 
 /**
  * E-2 "Moji zadaci" in glass, one column of the current tasks: one bar (search, the three views, the order),
- * the work to continue leading once, then the other rows; by course each course says what is submitted.
+ * a collapsible list for each group; by course each course says what is submitted.
  * The deadlines export lives in the rail's "Ostalo" (Daniel 4. 12.).
  */
 export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
@@ -309,12 +310,17 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
   const anyLate = useMemo(() => rows.some((row) => isLate(row, now)), [rows, now]);
   const shown = useMemo(() => searched.filter((row) => matchesFilter(row, filter, now)), [searched, filter, now]);
-  // DIZ-ZADACI-SREDINA (DAN-1623): the nearest deadline still ahead leads as "Sljedeći rok"; the groups below hold the rest.
-  const current = nextDeadline(shown, now);
-  const listed = current === null ? shown : shown.filter((row) => row !== current);
+  // Every assignment, including the nearest one, belongs to exactly one group.
   const groups: Group[] = order === "rok"
-    ? sections(listed, now, "rok").map((section) => ({ key: section.key, heading: t.sections[section.key], slot: null, share: null, progress: null, rows: section.rows }))
-    : groupByCourse(listed).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows }));
+    ? sections(shown, now, "rok").map((section) => ({ key: section.key, heading: t.sections[section.key], slot: null, share: null, progress: null, rows: section.rows }))
+    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows }));
+  const focusMode = useAppearance().look === "Focus";
+  const [picked, pick] = useState("");
+  const sequence = groups.flatMap(group => group.rows);
+  const index = Math.max(0, sequence.findIndex(row => row.id === picked));
+  const active = sequence[index];
+  const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
+  const advance = (by: number) => pick(sequence[(index + sequence.length + by) % sequence.length]!.id);
   const tabs: { value: DeskFilter; label: string; n: number; disabled?: boolean }[] = [
     { value: "all", label: t.desk.filterAll, n: count.all },
     { value: "week", label: t.desk.filterWeek, n: count.week },
@@ -369,10 +375,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
         </div>
       ) : (
         <>
-          {current === null ? null : (
-            <Row key={current.id} row={current} now={now} base={base} lead />
-          )}
-          {groups.map((group) => {
+          {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
+          {visible.map((group) => {
             const head = (
               <>
                 <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
@@ -394,7 +398,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
             );
             // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
             return (
-              <details className={`${styles.group} ${styles.fold}`} key={group.key} data-slot={group.slot ?? undefined} open>
+              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined} open>
                 <summary className={styles.gtop}>{head}</summary>
                 {list}
               </details>

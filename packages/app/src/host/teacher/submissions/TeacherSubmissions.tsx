@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusList } from "../../shared/Grouped";
 import { useEffect, useState } from "react";
 import { Button, Card, PageState, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
@@ -102,15 +103,17 @@ export default function TeacherSubmissions(
             {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} />}
             {objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
               onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
+            <FocusList key={assignmentId} items={read.rows}>{visible=>
             <TaskCardList label={text.caption}>
-              {read.rows.map((row) => (
+              {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
                   state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId)}
                   select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
               ))}
-            </TaskCardList>
+            </TaskCardList>}
+            </FocusList>
             </>
           )}
     </Card>

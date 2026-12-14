@@ -1,0 +1,133 @@
+.root {
+  min-width: 0;
+  container-type: inline-size;
+  color: var(--ink);
+  font: 500 calc(14px * var(--appearance-zoom, 1)) / 1.4 var(--ff-ui);
+}
+.controls,
+.pager,
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.controls {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.controls input {
+  min-width: 0;
+  max-width: 100%;
+  margin-right: auto;
+  border: 1px solid var(--rule-2);
+  background: var(--field);
+  border-radius: 11px;
+  padding: 0 12px;
+  color: inherit;
+  font: inherit;
+  min-height: 44px;
+}
+.controls select,
+.controls button,
+.pager button,
+.heading {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0 5px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+.controls select {
+  appearance: auto;
+  max-width: 100%;
+}
+.controls option {
+  background: Canvas;
+  color: CanvasText;
+}
+.controls button:hover,
+.heading:hover,
+.pager button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.heading {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.heading strong {
+  font-size: 1.1em;
+  font-weight: 600;
+}
+.heading span {
+  font-size: 0.9em;
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.heading:after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rule-2);
+}
+.heading svg {
+  flex: none;
+  transition: rotate 0.18s ease;
+}
+.heading[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.group + .group {
+  margin-top: 8px;
+}
+.group > [hidden] {
+  display: none;
+}
+.pager {
+  justify-content: center;
+  margin-block: 12px;
+}
+.pager button {
+  border: 1px solid var(--rule-2);
+  min-width: 44px;
+}
+@container (max-width:540px) {
+  .controls input {
+    width: 100%;
+    font-size: 16px;
+  }
+  .controls {
+    justify-content: space-between;
+    gap: 5px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-display-motion="reduce"]):not([data-animation="off"]):not([data-animation="less"]))
+    .reveal
+    > * {
+    animation: settle 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .reveal > :nth-child(2) {
+    animation-delay: 28ms;
+  }
+  .reveal > :nth-child(3) {
+    animation-delay: 56ms;
+  }
+  .reveal > :nth-child(n + 4) {
+    animation-delay: 84ms;
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

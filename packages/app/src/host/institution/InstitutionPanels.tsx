@@ -1,5 +1,6 @@
 "use client";
 
+import { Grouped } from "../shared/Grouped";
 import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -201,7 +202,10 @@ export function UsersPanel() {
       <div role="status">{line !== null && step.kind === "done" && (step.outcome === "confirmed" || step.outcome === "revoked") ? <p>{line}</p> : null}</div>
       <div role="alert">{line !== null && step.kind === "done" && step.outcome !== "confirmed" && step.outcome !== "revoked" ? <p>{line}</p> : null}</div>
 
-      <Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
+      <Grouped scope="admin-roles" label="Po statusu" items={[t.pending.heading,t.confirmed.heading]} by={name=>name}
+        count={names=>names[0]===t.pending.heading?pending.length:confirmed.length}>
+        {names=><>
+      {names.includes(t.pending.heading)&&<Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
         {pending.length === 0 ? undefined : (
           <>
             <p>{t.pending.note}</p>
@@ -217,9 +221,9 @@ export function UsersPanel() {
             </TaskCardList>
           </>
         )}
-      </Card>
+      </Card>}
 
-      <Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
+      {names.includes(t.confirmed.heading)&&<Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
         {confirmed.length === 0 ? undefined : (
           <TaskCardList label={t.confirmed.heading}>
             {confirmed.map((c) => {
@@ -236,7 +240,9 @@ export function UsersPanel() {
             })}
           </TaskCardList>
         )}
-      </Card>
+      </Card>}
+      </>}
+      </Grouped>
       <Dialog
         open={open}
         title={copy.title}

@@ -194,6 +194,11 @@ export function SideShell({
   const [dragging, setDragging] = useState(false);
   const [flyout, setFlyout] = useState<Flyout | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    const dismiss = () => { setOpen(false); setMenuOpen(false); };
+    window.addEventListener("ductura:appearance", dismiss);
+    return () => window.removeEventListener("ductura:appearance", dismiss);
+  }, []);
   const [hint, setHint] = useState(false);
   const [move, setMove] = useState<"widen" | "narrow">("widen");
   const moreItems = items.filter((item) => item.group === "more");

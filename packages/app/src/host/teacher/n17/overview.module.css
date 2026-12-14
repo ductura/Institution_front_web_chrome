@@ -2,3 +2,6 @@
 :global([data-mode="desktop"]:not([data-move="narrow"]) [data-page]):has(.taskActions) {
   transform: none !important;
 }
+
+.exports { cursor: pointer; min-block-size: 44px; align-content: center; }
+.exports h2 { display: inline; font: 500 1rem/1.4 var(--ff-ui); }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Grouped } from "../../shared/Grouped";
 import { Button, Card, DataTable, PageFrame, Select, Tag, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
@@ -107,7 +108,10 @@ export default function ProblemReportsPage() {
               <p role="status">{t.filterCount.replace("{shown}", String(shown.size)).replace("{total}", String(view.data.reports.length))}</p>
               {shown.size === 0
                 ? <Card title={t.filteredEmptyTitle} level={3} center empty={t.filteredEmptyBody} />
-                : <DataTable caption={t.table} columns={columns} rows={reportRows(view.data.reports).filter((row) => shown.has(row.reference))} rowKey={(row) => row.reference} empty="" />}
+                : <Grouped scope="admin-reports" label="Po statusu" items={reportRows(view.data.reports).filter(row=>shown.has(row.reference))}
+                    by={row=>t.stateNames[row.status]} alternative={{label:"Po vrsti zahtjeva",by:row=>row.category}}>
+                    {items=><DataTable caption={t.table} columns={columns} rows={items} rowKey={(row) => row.reference} empty="" />}
+                  </Grouped>}
               {view.data.truncated && <p>{t.truncated.replace("{count}", String(view.data.reports.length))}</p>}
               <p>{t.privacy}</p>
             </Card>

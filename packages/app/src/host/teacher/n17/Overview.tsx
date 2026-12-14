@@ -1,5 +1,6 @@
 "use client";
 
+import { Grouped } from "../../shared/Grouped";
 import { useEffect, useState } from "react";
 
 import { Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
@@ -78,14 +79,18 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
             );
           })()}
           {exportCourses(cards).length === 0 ? null : (
-            <section className="card" aria-labelledby="n17-izvoz-kolegiji" data-testid="n17-course-exports">
-              <h2 id="n17-izvoz-kolegiji">{text.export.coursesHeading}</h2>
+            <details className="card" aria-labelledby="n17-izvoz-kolegiji" data-testid="n17-course-exports">
+              <summary className={styles.exports}><h2 id="n17-izvoz-kolegiji">{text.export.coursesHeading}</h2></summary>
               {exportCourses(cards).map((course) => (
                 <ExportActions key={course.id} scope="course" id={course.id} label={course.name} noteId={`n17-izvoz-kolegij-${course.id}`} />
               ))}
-            </section>
+            </details>
           )}
-          {cards.map((card) => { const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, activeGroup(cards)); return (
+          <Grouped items={cards} label="Po kolegiju" scope="teacher-works" by={card=>card.courseName}
+            identity={card=>card.courseId??card.courseName}
+            search={card=>[card.title,card.courseName,...(card.rows??[]).map(row=>row.name)].join(" ")}
+            alternative={{label:"Po statusu",by:card=>card.rows===null?"Nedostupno":card.rows.length===0?"Bez studenata":card.rows.every(row=>row.submitted)?"Svi predali":"Čeka predaje"}}>
+          {grouped=>grouped.map((card) => { const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, activeGroup(cards)); return (
             <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
               {cardDeadline(card, Date.now()) === null ? null : <p className="meta">{cardDeadline(card, Date.now())}</p>}
@@ -113,6 +118,7 @@ export default function N17Overview({ port = unavailablePort }: { port?: N17Port
               )}
             </section>
           ); })}
+          </Grouped>
         </>
       )} />
   );

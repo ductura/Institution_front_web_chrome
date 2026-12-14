@@ -1,0 +1,284 @@
+"use client";
+import { useEffect, useState, useContext, createContext, useRef, type ReactNode } from "react";
+import { browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
+export const looks = ["Original", "Minimal", "Focus", "Compact", "Glass"] as const;
+export const faces = [
+  "Ductura",
+  "Newsreader",
+  "Instrument Sans",
+  "Literata",
+  "Sustav",
+  "Geist",
+  "Manrope",
+  "IBM Plex Sans",
+  "Source Serif 4",
+  "DM Sans",
+] as const;
+const symbols = [
+  "M4 5h16M4 12h3m4 0h9M4 19h3m4 0h9",
+  "M4 8h16M4 16h10",
+  "M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 12h6",
+  "M4 5h16M4 10h16M4 15h16M4 20h16",
+  "M4 4h12v12H4zM9 16v4h11V9h-4",
+];
+function Icon({ d }: { d: string }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
+const key = "ductura.appearance.v1";
+const defaults = { look: "Original", face: "Ductura", theme: "system", motion: "normal", surface: "normal", size: 1 };
+type Preferences = typeof defaults;
+const choices = {
+  look: looks,
+  face: faces,
+  theme: ["system", "dark", "light"],
+  motion: ["normal", "less", "off"],
+  surface: ["normal", "less", "off"],
+  size: [0.9, 1, 1.1, 1.2, 1.3],
+};
+export function parseAppearance(raw: string | null, previousTheme: string | null = null): Preferences {
+  const out = { ...defaults };
+  if (previousTheme === "light" || previousTheme === "dark") out.theme = previousTheme;
+  try {
+    const input: unknown = JSON.parse(raw ?? "null");
+    if (input && typeof input === "object")
+      for (const name of Object.keys(choices) as (keyof Preferences)[]) {
+        const value = (input as Record<string, unknown>)[name];
+        if ((choices[name] as readonly unknown[]).includes(value)) Object.assign(out, { [name]: value });
+      }
+  } catch {
+    /* Invalid browser preference. */
+  }
+  return out;
+}
+const Appearance = createContext(defaults);
+export function useAppearance() {
+  return useContext(Appearance);
+}
+const OPEN = "ductura:appearance";
+export function AppearanceButton({ className, art }: { className?: string; art?: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={className ?? "appearanceButton"}
+      onClick={() => window.dispatchEvent(new Event(OPEN))}
+    >
+      {art ?? (
+        <Icon d="M3 7h3m4 0h11M3 17h11m4 0h3M10 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0" />
+      )}
+      <span>Postavke izgleda</span>
+    </button>
+  );
+}
+export function AppearanceProvider({ children }: { children: ReactNode }) {
+  const [prefs, set] = useState(defaults),
+    [ready, start] = useState(false),
+    [open, toggle] = useState(false);
+  const close = () => toggle(false);
+  useEffect(() => {
+    function read() {
+      try {
+        set(parseAppearance(localStorage.getItem(key), localStorage.getItem("ductura.theme")));
+      } catch {
+        /* storage blocked */
+      }
+    }
+    read();
+    start(true);
+    const show = () => toggle(true);
+    const sync = (e: StorageEvent) => {
+      if (e.key === key) read();
+    };
+    window.addEventListener(OPEN, show);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(OPEN, show);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const root = document.documentElement;
+    const system = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const apply = () => {
+      root.dataset.theme = prefs.theme === "system" ? (system?.matches ? "dark" : "light") : prefs.theme;
+    };
+    root.dataset.look = prefs.look;
+    root.dataset.face = prefs.face;
+    root.dataset.surface = prefs.surface;
+    root.dataset.animation = prefs.motion;
+    root.dataset.textSize = String(Math.round(prefs.size * 100));
+    apply();
+    try {
+      localStorage.setItem(key, JSON.stringify(prefs));
+      localStorage.setItem("ductura.theme", root.dataset.theme!);
+    } catch {
+      /* live preview still works */
+    }
+    system?.addEventListener?.("change", apply);
+    const observer = new MutationObserver(() => {
+      const theme = root.dataset.theme;
+      if (
+        (theme === "dark" || theme === "light") &&
+        theme !== (prefs.theme === "system" ? (system?.matches ? "dark" : "light") : prefs.theme)
+      )
+        set((old) => ({ ...old, theme }));
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => {
+      system?.removeEventListener?.("change", apply);
+      observer.disconnect();
+    };
+  }, [prefs, ready]);
+  useEffect(
+    () =>
+      onDisplayChange((display) =>
+        set((old) => ({
+          ...old,
+          size: display.textSize === "100" ? old.size : 1,
+          motion: display.motion === "reduce" ? "less" : old.motion === "less" ? "normal" : old.motion,
+        })),
+      ),
+    [],
+  );
+  return (
+    <Appearance.Provider value={prefs}>
+      {children}
+      {open && <Panel prefs={prefs} set={set} close={close} />}
+    </Appearance.Provider>
+  );
+}
+function Panel({ prefs, set, close }: { prefs: Preferences; set: (p: Preferences) => void; close: () => void }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    const root = document.documentElement;
+    root.dataset.appearanceOpen = "true";
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) close();
+    };
+    document.addEventListener("keydown", escape);
+    panel.current?.querySelector("button")?.focus({ preventScroll: true });
+    return () => {
+      delete root.dataset.appearanceOpen;
+      document.removeEventListener("keydown", escape);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
+  function change(patch: Partial<Preferences>) {
+    const current = readDisplay(browserStorage);
+    if (patch.size !== undefined || patch.motion !== undefined)
+      saveDisplay(
+        {
+          ...current,
+          ...(patch.size !== undefined ? { textSize: "100" as const } : {}),
+          ...(patch.motion !== undefined
+            ? { motion: patch.motion === "normal" ? ("system" as const) : ("reduce" as const) }
+            : {}),
+        },
+        browserStorage,
+      );
+    set({ ...prefs, ...patch });
+  }
+  const reset = () => change(defaults);
+  const select = (title: string, name: "face" | "motion" | "surface", pairs: string[][]) => (
+    <label>
+      {title}
+      <select value={prefs[name]} onChange={(e) => change({ [name]: e.target.value })}>
+        {pairs.map(([x, y]) => (
+          <option key={x} value={x}>
+            {y}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <aside className="appearancePanel" aria-label="Postavke izgleda" ref={panel}>
+      <header>
+        <div>
+          <small>Postavke</small>
+          <h2>Izgled</h2>
+        </div>
+        <button className="close" aria-label="Zatvori postavke" onClick={close}>
+          Gotovo
+        </button>
+      </header>
+      <div className="inner">
+        <div className="modes" role="group" aria-label="Stil">
+          {looks.map((name, i) => (
+            <button key={name} onClick={() => change({ look: name })} aria-pressed={prefs.look === name}>
+              <Icon d={symbols[i]!} />
+              {name}
+            </button>
+          ))}
+        </div>
+        <div className="themes">
+          {(
+            [
+              ["light", "Svijetla"],
+              ["dark", "Tamna"],
+              ["system", "Sistemska"],
+            ] as const
+          ).map(([key, title]) => (
+            <button key={key} aria-pressed={prefs.theme === key} onClick={() => change({ theme: key })}>
+              {title}
+            </button>
+          ))}
+        </div>
+        {select(
+          "Font",
+          "face",
+          faces.map((f) => [f, f]),
+        )}
+        <div className="size">
+          Veličina teksta
+          <div>
+            <button
+              disabled={prefs.size <= 0.9}
+              aria-label="Smanji tekst"
+              onClick={() => change({ size: +(prefs.size - 0.1).toFixed(1) })}
+            >
+              −
+            </button>
+            <output>{Math.round(prefs.size * 100)}%</output>
+            <button
+              aria-label="Povećaj tekst"
+              disabled={prefs.size >= 1.3}
+              onClick={() => change({ size: +(prefs.size + 0.1).toFixed(1) })}
+            >
+              +
+            </button>
+          </div>
+        </div>
+        {select("Animacije", "motion", [
+          ["normal", "Standardne"],
+          ["less", "Smanjene"],
+          ["off", "Isključene"],
+        ])}
+        {select("Prozirnost", "surface", [
+          ["normal", "Standardna"],
+          ["less", "Smanjena"],
+          ["off", "Isključena"],
+        ])}
+        <p>Promjene vrijede za sve uloge i pamte se u ovom pregledniku.</p>
+        <button className="reset" onClick={() => reset()}>
+          Vrati zadani izgled
+        </button>
+      </div>
+    </aside>
+  );
+}

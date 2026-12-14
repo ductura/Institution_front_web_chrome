@@ -1,5 +1,6 @@
 "use client";
 
+import { Grouped } from "../../shared/Grouped";
 import {
   Button, CalmFilters, CalmRow, CalmRows, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
   hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
@@ -458,9 +459,13 @@ function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
             { value: "quiet", label: t.viewQuiet, count: counts.quiet, disabled: counts.quiet === 0 },
           ]} />
       )}
-      <CalmRows label={t.title}>
-        {shown.map((course) => <CourseListCard key={course.id} course={course} />)}
-      </CalmRows>
+      <Grouped items={shown} label="Po kolegiju" scope="teacher-courses" by={course=>course.name} identity={course=>course.id}
+        count={items=>items.reduce((sum,course)=>sum+course.assignments.length,0)}
+        search={course=>[course.name,course.academicYear,...course.assignments.map(task=>task.title)].join(" ")}>
+        {courses=><CalmRows label={t.title}>
+        {courses.map((course) => <CourseListCard key={course.id} course={course} />)}
+      </CalmRows>}
+      </Grouped>
     </>
   );
 }
