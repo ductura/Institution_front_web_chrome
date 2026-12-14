@@ -517,7 +517,7 @@ screen('lenses',lensView,(c,cmd,id)=>{
   if(cmd==='lens-other')return c.go(lenses[u.lens].key,{block:b.id});
   if(cmd==='lens-go')return pick(c,'lens'+u.lens,id);
   if(cmd==='lens-save'){
-    const text=read(c,'lens-text');if(!text)return c.toast('Upiši bilješku uz odabrani odlomak.');
+    const text=read(c,'lens-text');if(!text)return promptField(c,'lens-text','Upiši bilješku uz odabrani odlomak.');
     const privacy=read(c,'privacy')==='shared'?'shared':'private';
     if(c.privateReview&&privacy==='shared'){
       if(!c.comment)return c.toast('Komentar možeš dodati samo uz odlomak otvorenog rada.');
@@ -529,7 +529,7 @@ screen('lenses',lensView,(c,cmd,id)=>{
 },c=>{
   if(c.privateReview)c.root.querySelector('#mn-privacy')?.addEventListener('change',()=>{
     const button=c.root.querySelector('[data-do="mn-lens-save"]');
-    if(button)button.textContent=read(c,'privacy')==='shared'?'Pregledaj komentar':'Spremi bilješku';
+    if(button)button.replaceChildren(...button.querySelectorAll('svg'),read(c,'privacy')==='shared'?'Pregledaj komentar':'Spremi bilješku');
   });
   bind(c,'lens-pick',id=>pick(c,'lens'+ui(c).lens,id));
   c.root.querySelector('#mn-lens-text')?.addEventListener('input',e=>{ui(c).draft[lensDraft(c)]=e.target.value});

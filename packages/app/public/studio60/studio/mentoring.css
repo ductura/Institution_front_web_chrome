@@ -60,3 +60,9 @@
 }
 /* Paint the focused editing surface independently of the adjacent publication notice. */
 .d30 .mn-advice-draft textarea{isolation:isolate}
+
+/* Private notes in the mounted teacher workspace, including rotated phones. */
+@media(max-width:760px),(max-width:920px) and (max-height:540px){
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other],[data-do=mn-lens],#mn-lens-pick,#mn-privacy){min-height:44px}
+  .studio-review .d30 :is(#mn-lens-text,#mn-lens-pick,#mn-privacy){font-size:max(1rem,16px)}
+}
