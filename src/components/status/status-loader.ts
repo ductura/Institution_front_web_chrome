@@ -91,13 +91,13 @@ export function statusLoader(
  * while a device sleeps, so the board asks at once instead of showing an old
  * answer until the next poll. Returns the function that stops listening.
  */
-export function onWake(win: EventTarget, doc: EventTarget & { visibilityState: string }, wake: () => void): () => void {
+export function onWake(win: EventTarget, doc: EventTarget & { visibilityState: string }, wake: () => void, watchVisibility = true): () => void {
   const visible = () => {
     if (doc.visibilityState === "visible") wake();
   };
   win.addEventListener("pageshow", wake);
   win.addEventListener("online", wake);
-  doc.addEventListener("visibilitychange", visible);
+  if (watchVisibility) doc.addEventListener("visibilitychange", visible);
   return () => {
     win.removeEventListener("pageshow", wake);
     win.removeEventListener("online", wake);
