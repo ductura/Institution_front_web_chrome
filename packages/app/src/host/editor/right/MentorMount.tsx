@@ -5,6 +5,8 @@
 // panel's drawer. Every read goes through src/client; what the server does not give stays "nedostupno".
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type { HostSectionContext } from "@/components/editor/EditorPageWork";
+import { anchorRange } from "../../../../../editor-core/src/editor/comment-anchor";
 import { SharedPlan } from "../../shared/revision-plan/SharedPlan";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { trailingDebounce } from "../trailing-debounce.ts";
@@ -35,7 +37,6 @@ const copyText = (text: string): Promise<boolean> =>
   navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
 
 type Read<T> = T | null | undefined;
-type Doc = Parameters<typeof abstractWords>[0];
 type Reads = {
   requests: Read<readonly RevisionRequest[]>; milestones: Read<readonly WorkMilestone[]>;
   messages: Read<readonly WorkMessage[]>; slots: Read<readonly ConsultationSlot[]>;
@@ -136,7 +137,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   /** The replay page, for "Usporedi s …" when fewer than two versions were sent. */
   replayHref?: string;
   /** The open editor; the abstract's length is counted from its text. */
-  editor: { readonly state: { readonly doc: Doc }; on(event: "update", fn: () => void): unknown; off(event: "update", fn: () => void): unknown } | null;
+  editor: HostSectionContext["editor"];
 }) {
   const [attempt, setAttempt] = useState(0);
   const [allWords, setAllWords] = useState<number | null>(null);
@@ -217,7 +218,22 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   const cmp = useMentorCompare({ documentId, replayHref });
   return (
     <>
-      <SharedPlan key={documentId} documentId={documentId} role="student" readOnly={submitted} />
+      <SharedPlan key={documentId} documentId={documentId} role="student" readOnly={submitted}
+        visitQuote={editor && !submitted ? (anchor, button) => {
+          if (editor.isDestroyed) return false;
+          const range = anchorRange(editor.state.doc, anchor);
+          if (!range) return false;
+          const drawer = button.closest<HTMLDialogElement>('dialog[data-drawer-side="right"]');
+          if (drawer) drawer.dispatchEvent(new Event("cancel", { cancelable: true }));
+          requestAnimationFrame(() => {
+            if (editor.isDestroyed) return;
+            const current = anchorRange(editor.state.doc, anchor);
+            if (!current) return;
+            editor.chain().setTextSelection(current).scrollIntoView().run();
+            editor.view.focus();
+          });
+          return true;
+        } : undefined} />
       <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={howText} words={words} prep={null}

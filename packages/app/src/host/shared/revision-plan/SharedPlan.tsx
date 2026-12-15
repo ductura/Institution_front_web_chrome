@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createApi, type Input } from "@/client/api";
 import type { RevisionPlanOperations } from "@/client/revision-plan-types.generated";
+import { StudentSource, usePlanSources, type VisitQuote } from "./StudentSource";
 import { noteDraft } from "./pending-note";
 import s from "./plan.module.css";
 
@@ -12,6 +13,7 @@ type Item = Plan["items"][number];
 type Step = Input<"work.revision-plan-steps.post">["body"];
 type Role = "teacher" | "student";
 type Props = { documentId: string; role: Role; draft?: Draft; readOnly?: boolean;
+  visitQuote?: VisitQuote;
   onPublished?: (plan: Plan) => void;
   contextFor?: (plan: Plan, item: Item, expand: boolean) => ReactNode;
 };
@@ -49,7 +51,7 @@ function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnl
     if (busy || !canAct || (state === "returned" && !text) || (state === "accepted" && text)) return;
     if (await save({ kind: waiting ? "decision" : "response", state, ...(text ? { text } : {}) })) change("");
   }
-  return <details hidden={hidden} open={expand} className={s.item} data-state={group(item)} data-position={item.position} data-review={context ? "" : undefined}>
+  return <details hidden={hidden} open={expand} className={s.item} data-state={group(item)} data-position={item.position} data-review={role === "teacher" && context ? "" : undefined}>
     <summary><span className={s.number}>{item.position}</span>
       <span className={s.instruction}><strong>{item.text}</strong><small>{status}</small></span>
     </summary>
@@ -78,7 +80,7 @@ function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnl
 
 const unknown = "Nema potvrde spremanja. Osvježi plan prije novog pokušaja.";
 const unavailable = "Plan trenutačno nije dostupan. Pokušaj ponovno.";
-export function SharedPlan({ documentId, role, draft, onPublished, contextFor, readOnly = false }: Props) {
+export function SharedPlan({ documentId, role, draft, visitQuote, onPublished, contextFor, readOnly = false }: Props) {
   const [filter, setFilter] = useState<Filter | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [linked, setLinked] = useState(false);
@@ -93,6 +95,7 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
   const panel = useRef<HTMLElement>(null);
   const latest = plans.at(-1);
   const plan = plans.find(p => p.id === selected) ?? latest;
+  const sources = usePlanSources(documentId, open && role === "student", plans, plan);
   const counts = progress(plan?.items ?? []);
   const active = filter && counts[filter] ? filter : null;
   const next = plan?.items.find(i => i.steps.at(-1)?.state === "returned") ??
@@ -257,7 +260,9 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
           const key = JSON.stringify([documentId, role, plan.id, item.id, item.steps.length]);
           return <ItemReview key={key} draftKey={key} owner={owner} role={role} item={item} readOnly={readOnly || !!draft}
             hidden={!!active && group(item) !== active} expand={expanded}
-            context={!draft && role === "teacher" && contextFor?.(plan, item, expanded)}
+            context={role === "student" && item.threadId
+              ? <StudentSource sources={sources} item={item} revision={plan.revision} visit={readOnly ? undefined : visitQuote} />
+              : !draft && role === "teacher" && contextFor?.(plan, item, expanded)}
             busy={busy || !!error} save={body => save(item, body)} />;
         })}
       </>}
