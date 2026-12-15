@@ -1,7 +1,6 @@
 name: Deploy staging
-# CD-STAGING-AUTO (Daniel, 9. 12. 2026.): after every merge into main the web
-# code goes to the staging on its own, but only the exact head whose ci-ok is
-# green. What this workflow never does:
+# Manual only. A successful CI run is required but never triggers a deployment.
+# What this workflow never does:
 # - migrations, seed or reset of a database: those stay a separate step by
 #   hand with Daniel (this repository has no database);
 # - production: it stays manual, one click with Daniel's approval in GitHub
@@ -15,11 +14,6 @@ name: Deploy staging
 # only by someone Daniel names. Nothing here prints an address: the log is
 # public (see docs/STAGING.md, §6).
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
-  # A redeploy of the current main by hand, under the same gate; it takes no input.
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,13 +28,7 @@ jobs:
   # head of main. A red or unfinished ci-ok, or an older head, deploys nothing.
   gate:
     name: Gate (ci-ok on the main head)
-    if: >-
-      ${{ (github.event_name == 'workflow_run'
-        && github.event.workflow_run.event == 'push'
-        && github.event.workflow_run.head_branch == 'main'
-        && github.event.workflow_run.path == '.github/workflows/ci.yml'
-        && github.event.workflow_run.head_repository.full_name == github.repository)
-      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -56,7 +44,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ github.sha }}
         run: |
           # gate:begin
           set -euo pipefail
