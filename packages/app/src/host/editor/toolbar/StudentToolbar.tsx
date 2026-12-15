@@ -39,6 +39,7 @@ import {
 } from "@/components/editor/toolbar-menu";
 import { askPrintPreview, askWordDownload } from "@/components/editor/print-export/print-event";
 import { insertSourceAction } from "../sources-mention/new-source-request";
+import { exportText } from "@/components/editor/EarlierDraft";
 import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
@@ -151,12 +152,23 @@ async function copyWorkText(editor: Editor | null): Promise<boolean> {
 /** What the toast says after "Stavi tekst rada u međuspremnik" (prototype ACT.copy). */
 export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.copyDone : toolbarBehaviourHr.copyFailed;
 
-/** The "Izvezi" menu in the prototype's order (features.js menu-export): Word, the print preview, then the copy. */
+/** Read the current draft locally, including unsubmitted edits and numbered footnotes. */
+function downloadWorkText(editor: Editor | null): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  try {
+    exportText(textWithFootnotes(editor), "rad.txt");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function exportMenuItems(editor: Editor | null): { id: string; label: string; disabled?: boolean; hint?: string }[] {
   return [
     { id: "docx", label: t.toolbar.exportItems.docx, hint: toolbarBehaviourHr.exportDocxHint },
     { id: "print", label: t.toolbar.exportItems.print, hint: toolbarBehaviourHr.exportPrintHint },
     { id: "copy", label: toolbarBehaviourHr.exportCopy, disabled: !editor || editor.isDestroyed },
+    { id: "txt", label: toolbarBehaviourHr.exportTxt, disabled: !editor || editor.isDestroyed },
   ];
 }
 
@@ -827,6 +839,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (id === "docx") askWordDownload();
           else if (id === "print") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
+          else if (id === "txt") toast(downloadWorkText(editor) ? toolbarBehaviourHr.txtStarted : toolbarBehaviourHr.txtFailed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");
         }} />

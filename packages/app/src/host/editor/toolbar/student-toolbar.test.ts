@@ -110,7 +110,9 @@ describe("student toolbar over the editor", () => {
     const e = editorWith();
     expect(exportMenuItems(e).map((i) => [i.id, i.label, i.hint, !!i.disabled])).toEqual([
       ["docx", "Word (.docx)", "kućni stil FPZG", false], ["print", "Pregled ispisa", "A4 po FPZG-u", false], ["copy", "Stavi tekst rada u međuspremnik", undefined, false],
+      ["txt", "Obični tekst (.txt)", undefined, false],
     ]);
+    expect(exportMenuItems(null).find((i) => i.id === "txt")!.disabled).toBe(true);
     expect(exportMenuItems(null).find((i) => i.id === "copy")!.disabled).toBe(true);
   });
 
