@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-record/replay-player";
 import type { Bookmarks } from "./bookmarks";
 import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
@@ -78,7 +78,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
   }, [groups, session, kind, needle, marked, bookmarks.items, texts, matches]);
   const [external, setExternal] = useState<number | null>(null);
   const seen = useRef(cursor);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!cursor || cursor === seen.current) return;
     seen.current = cursor;
     if (groupIndexAt(filtered, cursor.index) >= 0) {
@@ -91,7 +91,7 @@ export function Explore({ changes, histories, spans, bookmarks, initial, cursor,
   const position = groupIndexAt(filtered, chosen);
   const current = outside ?? filtered[Math.max(0, position)];
   const step = outside ? external! : position < 0 ? current?.last ?? 0 : chosen;
-  useEffect(() => { if (step > 0) onSelection(step); }, [step, onSelection]);
+  useLayoutEffect(() => { if (step > 0) onSelection(step); }, [step, onSelection]);
   const offset = Math.floor(Math.max(0, position) / batch) * batch;
   const active = useRef<HTMLButtonElement>(null);
   useEffect(() => {

@@ -3,7 +3,7 @@
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
-import { commentReturn } from "../n09/entry";
+import { commentReturn, pinReplay } from "../n09/entry";
 import { defenceRound } from "../../defence";
 import VersionsDialog from "./VersionsDialog";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
@@ -203,7 +203,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <nav className={s.tabs} aria-label={t.linksLabel}>
           <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />Pregled</button>
           {submitted && <a aria-label={t.linkCompare} href={workHref + "/usporedba"}><Icon name="compare" />Usporedba</a>}
-          <a className={s.playAction} href={workHref + "/reprodukcija"}><Icon name="play" />{t.linkReplay}</a>
+          <a className={s.playAction} href={pinReplay(workHref + "/reprodukcija", typeof studioEdition === "number" ? studioEdition : receipt?.version)}><Icon name="play" />{t.linkReplay}</a>
         </nav>
         <div className={s.actions}>
           <button className={s.studio} onClick={() => reveal("studio")}><Icon name="studio" />Studio</button>

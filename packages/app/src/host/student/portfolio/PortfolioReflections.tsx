@@ -5,6 +5,7 @@ import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
+import { StudentReplayLink } from "../../editor/StudentReplayLink";
 import styles from "./reflections.module.css";
 
 const skills = [
@@ -248,7 +249,7 @@ function Status({ data }: { data: AccessState }) {
   </>;
 }
 
-type StudentProps = Access & { selection: () => { sameParagraph: boolean; quote: string } | null };
+type StudentProps = Access & { replayHref?: string; selection: () => { sameParagraph: boolean; quote: string } | null };
 export function StudentPortfolio(props: StudentProps) {
   return <StudentWork key={props.documentId} {...props} />;
 }
@@ -317,6 +318,7 @@ function StudentWork(props: StudentProps) {
             ...[...options].filter(Boolean).map(title => ({ value: "#" + title, label: title })),
             { value: "custom", label: "Drugi rad…" },
           ]} onChange={event => { setWork(event.target.value); setShare(false); }} />
+          {work === "current" && props.replayHref && <div className={styles.row}><StudentReplayLink href={props.replayHref} /></div>}
           {work === "custom" && <TextField label="Naslov rada" maxLength={180} placeholder="Upiši naslov."
             value={customTitle} busy={data.busy} onChange={event => { setCustomTitle(event.target.value); setShare(false); }} />}
           {work !== "current" && <p>Uz osvrt se dodaje samo naslov drugog rada. Ako ga podijeliš, naslov i osvrt vide nastavnici ovog zadatka.</p>}

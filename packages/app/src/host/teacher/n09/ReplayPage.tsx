@@ -81,6 +81,17 @@ function Fold({ id, title, open, children }: { id: string; title: string; open?:
   );
 }
 
+// Only compensate for layout above a clicked control. Keep the page scrollable.
+function restoreHeight(element: HTMLElement, anchorY: number) {
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    if (box === document.scrollingElement || /auto|scroll/.test(getComputedStyle(box).overflowY)) {
+      const delta = element.getBoundingClientRect().top - anchorY;
+      if (Math.abs(delta) < 1) break;
+      box.scrollTop += delta;
+    }
+  }
+}
+
 const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
   const i = nodes?.findIndex((node) => node.id === id) ?? -1;
   return i < 0 ? null : i + 1;
@@ -90,8 +101,8 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player, positionKey = null, sessions = [], target = null, intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
-  positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
+export function N09Player({ player, positionKey = null, positionSession = null, sessions = [], target = null, intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
+  positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
   onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
   const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
@@ -103,14 +114,15 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
   const [playing, setPlaying] = useState(false);
   const [mode, setMode] = useState<PlaybackMode>("smart");
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
-  const [pauseAtMarks, setPauseAtMarks] = useState(true);
+  const [pauseAtMarks, setPauseAtMarks] = useState(false);
+  const [pauseBetweenSessions, setPauseBetweenSessions] = useState(false);
   // The number of the one session that plays alone, from its own row, or null. The slider and the bar are always the whole
   // work's (Daniel 10. 12.): a session alone only bounds where playback runs, it never narrows the slider.
   const [only, setOnly] = useState<number | null>(null);
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(start !== null);
-  const saved = useReplayPosition(positionKey, player.total, popOpen, n);
+  const saved = useReplayPosition(positionKey, player.total, popOpen, n, positionSession);
   const openRef = useRef<HTMLButtonElement>(null);
   const jumpOrigin = useRef<{ button: HTMLElement; anchorY: number } | null>(null);
   const fromRef = useRef<HTMLElement | null>(null);
@@ -290,6 +302,18 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
   const playNext = followingStep(playSteps, n);
+  // Only the whole work can pause between sessions. A gap isn't a session:
+  // show the checkpoint even in a fast batch, then keep playing.
+  const sessionStops = useMemo(() => {
+    if (!pauseBetweenSessions || !popOpen || scoped !== null || onlySpan || repeatEnd !== null) return null;
+    return new Set(spans.slice(0, -1).map(s => s.last));
+  }, [pauseBetweenSessions, popOpen, scoped, onlySpan, repeatEnd, spans]);
+  const boundaries = useMemo(() => {
+    const indices = new Set(gaps.map(g => g.beforeIndex));
+    if (pauseAtMarks || mode !== "steady") for (const index of markAt) indices.add(index);
+    sessionStops?.forEach(index => indices.add(index));
+    return indices;
+  }, [gaps, pauseAtMarks, mode, markAt, sessionStops]);
   useEffect(() => {
     if (!playing) return;
     // A session that ran out lets go of its bound, so "Nastavi" and the large button play on through the whole work.
@@ -301,16 +325,16 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
     const hold = playFrom(playSteps, n) < 0;
     const frame = Math.max(16, delay);
     const tick = hold ? (popOpen ? 900 : 200) : mode === "smart" && !pauseAtMarks && markAt.has(n) ? Math.max(frame, 420) : frame;
-    const boundaries = pauseAtMarks || mode !== "steady" ? markAt : null;
     const timer = setTimeout(() => {
       const candidate = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(frame / delay), boundaries)]!;
       const to = repeatEnd !== null && repeatEnd >= n ? Math.min(candidate, repeatEnd) : candidate;
       setN(to);
       if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
       if (popOpen && pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
+      else if (sessionStops?.has(to)) setPlaying(false);
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, popOpen, playNext, mode, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
+  }, [playing, popOpen, playNext, mode, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd, sessionStops, boundaries]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   useEffect(() => {
     if (!playing || popOpen) return;
@@ -419,8 +443,12 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
 
   // Opening the paragraph scope also expands the disclosures. Only an explicit
   // explorer move may drive the session preview, never a change in the full player.
+  const tabAnchor = useRef<{ step: number; y: number } | null>(null);
   const lastPreview = useRef<number | null>(null);
   const followSelection = useCallback((step: number) => {
+    const anchor = tabAnchor.current;
+    tabAnchor.current = null;
+    if (anchor?.step === step && lanesRef.current) restoreHeight(lanesRef.current, anchor.y);
     const nextPreview = detailsOpen ? step : null;
     if (lastPreview.current === nextPreview) return;
     lastPreview.current = nextPreview;
@@ -436,6 +464,8 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
     if (start !== null) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
   }, [start]);
 
+  const searchFrom = useRef<HTMLElement | null>(null);
+  const theme = useSheetTheme();
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
 
   const ordinal = (id: string) => ordinalIn(nodes, id) ?? ordinalIn(priorNodes, id);
@@ -483,7 +513,6 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
   // REP-4: the search reads the record up to its last step, the submission cut, and finds what was taken out as well.
   // The control the search was opened from; the window opens from it when a result is chosen (the window's own opener is `fromRef`).
-  const searchFrom = useRef<HTMLElement | null>(null);
   const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => { setPlaying(false); searchFrom.current = from; setDialog("search"); };
   const openHelp = () => { setPlaying(false); setDialog("help"); };
   const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
@@ -515,6 +544,9 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
   const tabTo = (number: number) => {
     const span = spans.find((s) => s.number === number);
     if (span === undefined) return;
+    if (lanesRef.current && expanded && lastPreview.current !== span.first) {
+      tabAnchor.current = { step: span.first, y: lanesRef.current.getBoundingClientRect().top };
+    }
     jumpTo(number);
     revealStep(span.first);
     setSaid(`${m.markerLabel(number)}, ${m.sliderValue(span.first, player.total)}`);
@@ -615,7 +647,6 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
-  const theme = useSheetTheme();
   const dialogOpen = legendOpen || lookOpen || paragraphId !== null;
   // A dialog gives the focus back to what opened it: "Aa" to its button, a paragraph to the paragraph.
   const closeLook = () => { setLookOpen(false); lookFrom.current?.focus(); };
@@ -665,13 +696,7 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
       // The history above the list can change height when a different session is selected.
       const restore = () => {
         if (!button.isConnected || document.activeElement !== button) return;
-        for (let box = button.parentElement; box; box = box.parentElement) {
-          if (box === document.scrollingElement || /auto|scroll/.test(getComputedStyle(box).overflowY)) {
-            const delta = button.getBoundingClientRect().top - anchorY;
-            if (Math.abs(delta) < 1) break;
-            box.scrollTop += delta;
-          }
-        }
+        restoreHeight(button, anchorY);
       };
       requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
       return;
@@ -965,6 +990,7 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
             {settings ? (
               <div className={styles.options}>
                 <label><input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />{m.pauseAtMarks}</label>
+                {spans.length > 1 && <label><input type="checkbox" checked={pauseBetweenSessions} onChange={(e) => setPauseBetweenSessions(e.currentTarget.checked)} />{m.pauseBetweenSessions}</label>}
                 <button type="button" disabled={previousMark === null} onClick={() => { seek(previousMark); closeLegend(); }}>{m.prevMarked}</button>
                 <button type="button" disabled={nextMark === null} onClick={() => { seek(nextMark); closeLegend(); }}>{m.nextMarked}</button>
                 <button type="button" disabled={steps.length === 0} onClick={() => { restart(); closeLegend(); }}>{m.restart}</button>
@@ -1160,7 +1186,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       ? <PageState kind="empty" text={m.empty} />
       : (
         <>
-          <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
+          <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
             pasteAbove={pasteAbove} />
           <p className="meta">{m.foot}</p>
         </>

@@ -83,6 +83,22 @@ const fillTitle = (title: string) => act(async () => {
 });
 
 describe("portfolio exchange", () => {
+  it("only offers the current editor replay and never attaches it to another title", async () => {
+    const replayHref = "/aplikacija/student/radni-prostor/task/reprodukcija";
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select, replayHref })));
+    await click("Portfelj napretka");
+    await click("Novi osvrt");
+    const link = () => host.querySelector("a[data-student-replay=work]");
+    expect(link()?.getAttribute("href")).toBe(replayHref + "?promjena=0");
+    expect(link()?.getAttribute("target")).toBe("_blank");
+    await changeWork("custom");
+    expect(link()).toBeNull();
+    await changeWork("current");
+    expect(link()).not.toBeNull();
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    expect(link()).toBeNull();
+  });
+
   it("reuses another work by title and requires fresh consent for the new selection", async () => {
     rows = [example];
     await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
