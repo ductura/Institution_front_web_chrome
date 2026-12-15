@@ -2,13 +2,13 @@ import { expect, test, type Page } from "./fixtures/test";
 
 // Exercise the real sandbox and its message channel with a synthetic verified snapshot.
 // The authenticated host and the revision-checked save endpoint are covered in teacher-work.
-async function openReview(page: Page, version: number | "empty" = 1, lastParagraph = "Uvjeti rasta utječu na prinos.", extraChapter = false) {
+async function openReview(page: Page, version: number | "empty" = 1, lastParagraph = "Uvjeti rasta utječu na prinos.", extraChapter = false, notes: object = {}) {
   const shell = "/aplikacija/teacher-studio-research-test";
   await page.route("**" + shell, route => route.fulfill({
     contentType: "text/html; charset=utf-8", body: '<html lang="hr"><body></body></html>',
   }));
   await page.goto(shell);
-  await page.evaluate(({ version, lastParagraph, extraChapter }) => {
+  await page.evaluate(({ version, lastParagraph, extraChapter, notes }) => {
     const frame = document.createElement("iframe");
     frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:none";
     frame.sandbox.add("allow-scripts", "allow-downloads");
@@ -46,7 +46,7 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
         port.postMessage({ type: "studio-first-text", title: "Novi naslov", blocks: [{ id: "1", text: "Uvod", level: 1 }, { id: "2", text: lastParagraph }] });
       });
       port.postMessage({
-        type: "studio-init", title: "Test", version: version === "empty" ? undefined : version, status: "ready", notes: {},
+        type: "studio-init", title: "Test", version: version === "empty" ? undefined : version, status: "ready", notes,
         defence: { available: true, submitted: false, topics: [], rounds: [] },
         blocks: version === "empty" ? [] : [
           { id: "1", text: "Uvod", level: 1 },
@@ -63,7 +63,7 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
       });
     });
     document.body.appendChild(frame);
-  }, { version, lastParagraph, extraChapter });
+  }, { version, lastParagraph, extraChapter, notes });
   const frame = page.frameLocator("iframe");
   const search = frame.getByRole("searchbox", { name: "Pretraži sve alate" });
   const click = (key: string) => frame.locator('[data-do="' + key + '"]').first().click();
@@ -1161,4 +1161,24 @@ test("blind review keeps typed feedback on its passage through edits, moves and 
   await expect(field).toHaveValue("");
   await expect(host).toHaveAttribute("data-notes", saved!);
   await expect(host).not.toHaveAttribute("data-action", "studio-comment");
+});
+
+test("older blind feedback asks for review without claiming the paragraph changed", async ({ page }) => {
+  const { frame, go } = await openReview(page, 0, undefined, false, {
+    assessment: { id: "original", blind: { code: "R-1234", notes: [
+      { id: "old", block: "p32", text: "Provjeri uzorak.", shared: false },
+    ] } },
+  });
+  await go(13);
+  const entry = frame.locator(".as-entry");
+  const share = entry.locator("[data-do=as-blind-publish]");
+  await expect(share).toBeHidden();
+  await expect(entry.locator("summary")).toHaveText("Stariji osvrt. Provjeri sadašnji odlomak.");
+  await entry.locator("summary").click();
+  await expect(entry.locator(".d-quote")).toContainText("Na uzorku 12 i 8 biljaka");
+  await expect(page.locator("body")).not.toHaveAttribute("data-action", "studio-comment");
+  await share.click();
+  await expect(page.locator("body")).toHaveAttribute("data-target", "2");
+  await expect(page.locator("body")).toHaveAttribute("data-preview", "Provjeri uzorak.");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes");
 });

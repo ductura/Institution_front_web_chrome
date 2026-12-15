@@ -426,9 +426,10 @@
     for(let i=0;i<block.text.length;i++)hash=Math.imul(hash^block.text.charCodeAt(i),16777619);
     return block.text.length+'-'+(hash>>>0);
   }
-  function reviewChange(c,block,tag,action){
-    if(!realReview(c)||!block||!tag||tag===passageTag(block))return action;
-    return `<details class="as-changed"><summary>Odlomak je izmijenjen. Provjeri novi tekst.</summary>
+  function reviewChange(c,block,tag,action,saved=false){
+    if(!realReview(c)||!block||(!tag&&!saved)||tag===passageTag(block))return action;
+    const label=tag?'Odlomak je izmijenjen. Provjeri novi tekst.':'Stariji osvrt. Provjeri sadašnji odlomak.';
+    return `<details class="as-changed"><summary>${label}</summary>
       <div class="d-stack"><div class="d-quote">${h(mask(c,block.text))}</div>
       ${small('Osvrt je i dalje privatan. Slanje potvrđuješ zasebno.')}
       <div>${action}</div></div></details>`;
@@ -460,7 +461,7 @@
       return `<section class="as-entry"><div class="d-between"><strong>${idx===-1?'Uklonjen odlomak':'Odlomak '+(idx+1)}</strong>${badge(!c.privateReview&&n.shared?'Podijeljeno':'Nacrt')}</div>
         ${escLines(mask(c,n.text))}<div class="d-row">
         ${idx===-1?'':button('as-blind-pick','Pronađi','ScanText','quiet',idAttr(idx))}
-        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?reviewChange(c,list[idx],n.passageTag,button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview)):''}</div></section>`;
+        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?reviewChange(c,list[idx],n.passageTag,button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview),true):''}</div></section>`;
     }).join('');
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${badge('Rad '+code,'EyeOff')}${small('Prikaz skriva poznata imena i adrese e-pošte. Sadržaj može odati identitet.')}</div></div>
       <div class="d-split">${body}<div class="d-stack">${form}<section class="d-card d-stack"><h2>Osvrti · ${visible.length}</h2>

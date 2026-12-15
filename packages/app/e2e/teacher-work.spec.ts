@@ -1750,3 +1750,29 @@ for (const width of [400, 1440]) {
     expect(updates).toHaveLength(1);
   });
 }
+
+test("Studio retains a blind response when the live edit follows the quoted prefix", async ({ page }) => {
+  const { seen, publish } = await newTeacherWork(page);
+  const prefix = "U istraživanju o školskim vrtovima usporedili smo podatke prikupljene tijekom cijele školske godine u različitim županijama. ";
+  let count = 30;
+  await page.route("**/api/v1/live/" + documentId, route => {
+    const body = snapshot.replace(text, prefix + "Broj učenika je " + count + ".");
+    return route.fulfill({ contentType: "application/json", body, headers: {
+      etag: '"' + createHash("sha256").update(body).digest("hex") + '"',
+    } });
+  });
+  publish();
+  await expect(page.getByText(/Broj učenika je 30/).first()).toBeVisible({ timeout: 12000 });
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  await studio.getByRole("searchbox").fill("13");
+  await studio.getByRole("searchbox").press("Enter");
+  const field = studio.locator("#as-blind-note");
+  await field.fill("Zašto baš 30 učenika?");
+  count = 48;
+  await expect(page.getByText(/Broj učenika je 48/).first()).toBeAttached({ timeout: 12000 });
+  await studio.locator("[data-do=as-blind-share]").click();
+  await expect(studio.locator(".d-toast")).toContainText("Odlomak se promijenio");
+  await expect(field).toHaveValue("Zašto baš 30 učenika?");
+  expect(seen).not.toContain("/api/v1/comments/create");
+});

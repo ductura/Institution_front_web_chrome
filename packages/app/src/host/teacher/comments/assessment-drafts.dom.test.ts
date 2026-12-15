@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 type Screen = {
   firstText(context: object, next?: object): boolean;
@@ -32,7 +32,8 @@ function review(name = "rubric") {
   const c = {
     host: "mentor", key: "test-work", teacher: true, privateReview: true, title: "Test", version: "",
     uid: () => String(++id), data: {}, ui: {}, blocks: [] as object[], selected: "", root,
-    refresh() {
+    refresh: vi.fn(() => c.redraw()),
+    redraw() {
       cleanup?.();
       root.innerHTML = screen.render(c);
       cleanup = screen.mount(c);
@@ -151,6 +152,7 @@ it("finds the paragraph from a blind draft across chapters and preserves the oth
   c.refresh();
   field("blind-note").value = "Prvi osvrt";
   click("blind-draft");
+  c.refresh.mockClear();
   click("after");
   field("blind-note").value = "Drugi osvrt";
   field("blind-note").dispatchEvent(new Event("input"));
@@ -161,6 +163,7 @@ it("finds the paragraph from a blind draft across chapters and preserves the oth
   expect(c.selected).toBe("p1");
   click("after");
   expect(field("blind-note").value).toBe("Drugi osvrt");
+  expect(c.refresh).not.toHaveBeenCalled();
 });
 
 it("keeps keyboard navigation on the newest private blind draft after saving", () => {
