@@ -116,3 +116,15 @@
 :global(:root[data-editor-look] [data-panel-scroll]) .root[data-role=student] .item textarea { font-size: 16px; }
 :global(dialog[data-drawer-side]) .root[data-role=student],
 :global(dialog[data-drawer-side]) .root[data-role=student] .item { scroll-margin-block-start: 10px; }
+
+.source {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block: 10px;
+  padding-block: 10px; border-block: 1px solid var(--edge);
+  font-size: .9rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.source strong { color: var(--tone); font-size: .86rem; }
+.source q { color: var(--secondary); quotes: "„" "”"; font: 1.02rem/1.45 var(--ff-display, Georgia, serif); }
+.root .source button[data-bare] {
+  display: flex; align-items: center; justify-content: space-between;
+  color: var(--tone); background: var(--soft); border-color: var(--edge); font-weight: 600;
+}
