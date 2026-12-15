@@ -99,7 +99,7 @@ export const toolbarBehaviourHr = {
   exportHeading: "Izvezi",
   exportTxt: "Obični tekst (.txt)",
   txtStarted: "Pokrenuto je preuzimanje teksta rada.",
-  txtFailed: "Tekst nije moguće preuzeti. Pokušajte ga kopirati.",
+  txtFailed: "Preuzimanje nije uspjelo. Odaberite „Stavi tekst rada u međuspremnik”.",
   exportCopy: "Stavi tekst rada u međuspremnik",
   exportNote: "Brojeve stranica u sadržaju i u radu upisuje Word pri izvozu.",
   exportDocxHint: "kućni stil FPZG",
