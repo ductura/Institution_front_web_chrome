@@ -1,7 +1,7 @@
 "use client";
 
 import { sessionColors } from "../session-colors";
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { n09Messages as m } from "./messages.hr";
 import { sessionDate, type SessionSpan } from "./model";
 import { clipBars, sessionRow, trackWindow, type Row } from "./session-track";
@@ -40,6 +40,23 @@ export function V5Timeline({ spans, pieces, large, n, total, session, pause, see
   const pointers = useRef(new Map<number, number>());
   const pinch = useRef(0);
   const dragged = useRef(false);
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // A short landscape window shows two lanes. Follow the session without scrolling the document.
+    const host = grid.current;
+    if (!host) return;
+    const reveal = () => {
+      const row = host.querySelector("button[aria-current=step]");
+      if (!row || host.scrollHeight <= host.clientHeight) return;
+      const bounds = host.getBoundingClientRect();
+      const rect = row.getBoundingClientRect();
+      if (rect.top < bounds.top) host.scrollTop += rect.top - bounds.top;
+      else if (rect.bottom > bounds.bottom) host.scrollTop += rect.bottom - bounds.bottom;
+    };
+    reveal();
+    window.addEventListener("resize", reveal);
+    return () => window.removeEventListener("resize", reveal);
+  }, [session, level, offset, spans.length]);
   const span = spans[active];
   if (!span) return children;
   const classic = level === 4;
@@ -67,7 +84,7 @@ export function V5Timeline({ spans, pieces, large, n, total, session, pause, see
       {!classic && <>
         <input type="range" min={1} max={total} value={Math.max(n, 1)} aria-label="Pomak kroz cijeli rad"
           aria-valuetext={m.sliderValue(n, total)} onChange={e => seek(Number(e.target.value))} />
-        <div className={css.grid}>
+        <div ref={grid} className={css.grid}>
           <div className={css.names}>
             {rows.map(({ span: s }) => <button key={s.number} type="button" aria-current={span === s ? "step" : undefined}
               onClick={() => { seek(s.first); zoom(1); }} style={{ "--tint": sessionColors[(s.number - 1) % 4] } as CSSProperties}>

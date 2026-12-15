@@ -214,7 +214,7 @@
 /* A phone held sideways: the deck is one row again, so the sheet keeps most of the short screen. */
 @media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
   .controls {
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     justify-items: stretch;
     gap: 8px 12px;
     width: calc(100% - 24px);
@@ -462,7 +462,7 @@
   :global([data-rp-window]):has([data-rp-v5]) .controls { row-gap: 6px; }
 }
 @media (min-width: 621px) and (max-width: 830px), (min-width: 500px) and (max-width: 620px) and (max-height: 500px) and (orientation: landscape) {
-  .controls { grid-template-columns: 44px 1fr auto 1fr 44px; }
+  .controls { grid-template-columns: 44px minmax(0, 1fr) auto minmax(0, 1fr) 44px; }
   .controls .left, .controls .pace, .controls .right { display: contents; }
   .controls .count, .controls .chip > span { display: none; }
   .controls .chip { grid-area: 1 / 1; width: 44px; max-width: 44px; gap: 2px; min-height: 44px; justify-content: center; }
@@ -471,4 +471,7 @@
   .controls .pace select:last-child { grid-area: 1 / 4; justify-self: end; }
   .controls .right > .settings, .controls .switch { grid-area: 1 / 5; }
   .controls .right > .restart { grid-area: 1 / 4; justify-self: start; }
+}
+@media (min-width: 500px) and (max-width: 559px) and (orientation: landscape) {
+  .controls .pace .mode { appearance: none; font-size: .75rem; padding-inline: 1px; }
 }

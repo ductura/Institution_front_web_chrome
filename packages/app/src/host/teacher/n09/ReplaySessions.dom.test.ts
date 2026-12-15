@@ -493,3 +493,14 @@ it("labels the only session without offering a choice", async () => {
   expect(picker.disabled).toBe(true);
   expect(picker.textContent).toBe("Jedina sesija");
 });
+
+it("reveals the current lane after rotating to a short viewport", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 3 });
+  const active = pop(host).querySelector<HTMLElement>('[data-rp-v5] button[aria-current="step"]')!;
+  const grid = active.parentElement!.parentElement!;
+  Object.defineProperties(grid, { scrollHeight: { value: 48 }, clientHeight: { value: 24 } });
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 320, 24));
+  vi.spyOn(active, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 124, 80, 24));
+  act(() => { window.dispatchEvent(new Event("resize")); });
+  expect(grid.scrollTop).toBe(24);
+});
