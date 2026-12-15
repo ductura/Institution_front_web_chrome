@@ -1,5 +1,19 @@
-// Revision plans from Institution_server API 1.357.0.
+// Revision plans from Institution_server API 1.358.0.
 export type RevisionPlanOperations = {
+  "work.submission-acceptance.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "submissionId": string; "revision": number; "acceptedAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "work.submission-acceptance.put": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "submissionId": string };
+    success: { status: 200; body: { "submissionId": string; "revision": number; "acceptedAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unavailable" | "invalid_json" | "forbidden" | "conflict" | "unsupported_media_type" | "invalid_input";
+  };
   "work.revision-plans.get": {
     params: { "documentId": string };
     query: undefined;

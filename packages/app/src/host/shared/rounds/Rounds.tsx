@@ -1,5 +1,6 @@
 "use client";
 
+import { Acceptance } from "./Acceptance";
 import { useState } from "react";
 import { createApi } from "@/client/api";
 import type { TimeMachineBlock } from "@/client/time-machine";
@@ -68,7 +69,7 @@ function Result({ a, b }: { a: Event; b: Event }) {
   </>;
 }
 
-export default function Rounds({ events }: { events: readonly Event[] }) {
+function Comparison({ events }: { events: readonly Event[] }) {
   const list = ordered(events);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -89,4 +90,15 @@ export default function Rounds({ events }: { events: readonly Event[] }) {
     </div>
     <Result key={JSON.stringify([a, b])} a={a} b={b} />
   </details>;
+}
+
+export default function Rounds({ events, teacher = false }: { events: readonly Event[]; teacher?: boolean }) {
+  const last = events.at(-1);
+  return <>
+    {last?.kind === "submission" && last.documentId &&
+      <Acceptance key={JSON.stringify([last.documentId, last.submissionId, last.revision, teacher])}
+        documentId={last.documentId} submissionId={last.submissionId} revision={last.revision}
+        attempt={last.attempt} teacher={teacher} />}
+    <Comparison events={events} />
+  </>;
 }
