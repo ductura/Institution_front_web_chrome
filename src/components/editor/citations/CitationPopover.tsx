@@ -66,7 +66,7 @@ export function CitationForm({ sources, recent, pending, error, onCancel, onInse
     return () => cancelAnimationFrame(frame);
   }, [selected?.id]);
 
-  return <form ref={form} onSubmit={(event) => {
+  return <form ref={form} className={styles.form} onSubmit={(event) => {
     event.preventDefault();
     if (selected && !pageError && !viaError && !onInsert(selected, page, via)) setFailed(true);
   }}>

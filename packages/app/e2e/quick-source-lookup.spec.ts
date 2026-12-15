@@ -261,6 +261,32 @@ test("a browser without barcode detection keeps the manual form available", asyn
 
 test.describe("Writing after a touch citation", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("touch citation fields keep a readable size when focus moves from search to page", async ({ page }) => {
+    const { dialog } = await openQuick(page, [{ status: 200, json: { source: article } }]);
+    const field = dialog.getByLabel("DOI, ISBN ili naslov");
+    await field.fill(DOI);
+    await field.press("Enter");
+    await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toHaveValue(article.title);
+    await dialog.getByRole("button", { name: "Dodaj i citiraj" }).tap();
+    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(editor.locator("[data-citation]")).toHaveCount(1);
+    await editor.focus();
+    await page.keyboard.press("Control+End");
+    await page.locator("[data-student-dock]").getByRole("button", { name: "Umetni navod" }).tap();
+    const form = page.getByRole("dialog", { name: "Umetni navod" });
+    const smallestFont = () => form.locator("form input").evaluateAll(inputs =>
+      Math.min(...inputs.map(input => parseFloat(getComputedStyle(input).fontSize))));
+    await expect(form.getByRole("combobox")).toBeFocused();
+    expect(await smallestFont()).toBeGreaterThanOrEqual(16);
+    await form.getByRole("option", { name: /Horvat/ }).first().tap();
+    const locator = form.getByRole("textbox", { name: "Stranica", exact: true });
+    await expect(locator).toBeFocused();
+    expect(await smallestFont()).toBeGreaterThanOrEqual(16);
+    await locator.fill("47");
+    await form.getByRole("button", { name: "Umetni", exact: true }).tap();
+    await expect(editor.locator('[data-citation][data-locator="47"]')).toHaveCount(1);
+  });
+
   test("the cited line stays above the keyboard controls when the visual viewport moves", async ({ page }) => {
     const { dialog } = await openQuick(page, [{ status: 200, json: { source: article } }]);
     const field = dialog.getByLabel("DOI, ISBN ili naslov");
