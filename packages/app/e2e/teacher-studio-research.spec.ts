@@ -1255,3 +1255,51 @@ test("readiness keeps private drafts separate across points and the whole work",
   await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nacrt/);
   await expect(page.locator("body")).not.toHaveAttribute("data-action", "studio-comment");
 });
+
+test("keyboard focus follows readiness forms and both point selectors", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 0);
+  const add = frame.locator("[data-do=cc-ready-add]");
+  const goal = frame.locator("#cc-focus");
+  await go(20);
+  await goal.fill("Uzorak");
+  await click("cc-ready-save");
+  await add.press("Enter");
+  await expect(frame.locator("#cc-anchor")).toBeFocused();
+  await frame.locator("[data-do=cc-ready-cancel]").press("Enter");
+  await expect(add).toBeFocused();
+  await add.press("Enter");
+  await goal.fill("Prosjek");
+  await frame.locator("[data-do=cc-ready-save]").press("Enter");
+  await expect(frame.locator("#cc-comment")).toBeFocused();
+  for (const point of [
+    frame.locator('.cc-slice[title="Uzorak"]'),
+    frame.locator(".cc-choice[data-do=cc-ready-item]").filter({ hasText: "Prosjek" }),
+  ]) {
+    await point.press("Enter");
+    await expect(point).toHaveAttribute("aria-pressed", "true");
+    await expect(point).toBeFocused();
+  }
+  const confirm = frame.locator("[data-do=cc-ready-ok]");
+  await confirm.press("Enter");
+  await expect(confirm).toBeFocused();
+  await frame.locator("[data-do=cc-read-ok]").press("Enter");
+  const decision = frame.locator("details").filter({ has: frame.locator("#cc-read-note") });
+  await expect(decision.locator("summary")).toBeFocused();
+  await expect(frame.locator("#cc-read-note")).toBeHidden();
+});
+
+test("mobile readiness brings the chosen point into view without focusing the comment", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  const goal = frame.locator("#cc-focus");
+  await go(20);
+  await goal.fill("Uzorak");
+  await click("cc-ready-save");
+  await click("cc-ready-add");
+  await expect(frame.getByRole("heading", { name: "Nova točka pripreme" })).toBeInViewport();
+  await goal.fill("Prosjek");
+  await click("cc-ready-save");
+  await frame.locator('.cc-slice[title="Uzorak"]').click();
+  await expect(frame.getByRole("heading", { name: "Uzorak", exact: true })).toBeInViewport();
+  await expect(frame.locator("#cc-comment")).not.toBeFocused();
+});
