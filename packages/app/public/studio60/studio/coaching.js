@@ -823,7 +823,12 @@
       return split(lead+(history?card(eyebrow(p.final?'Ranija zajednička uputa':'Raniji prijedlog')+
         quote(history)+note(p.final?[name('lead')+' i '+name('second'),p.date].filter(Boolean).join(' · '):name(p.author))):''),rail)
     }
-    if(p.final)area=eyebrow('Zajednička uputa')+quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date)+
+    if(live(c)&&p.final?.length>2000){
+      area=fold('Izvorna zajednička uputa',quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date))+
+        note('Skrati kopiju na najviše 2000 znakova. Izvorna uputa ostaje privatna i ne mijenja se. Student vidi komentar tek nakon slanja.')+
+        field('cc-short','Kopija za komentar',p.final,'Sažmi dogovor za studenta.','area','maxlength="3000" aria-describedby="cc-count"')+
+        '<small id="cc-count"></small>'+row(actionBtn('pair-comment','Prenesi uputu u komentar','Send'));
+    }else if(p.final)area=eyebrow('Zajednička uputa')+quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date)+
       (c.privateReview?note(c.comment?'Uputa je privatna. U komentar se prenosi samo tekst upute uz odabrani odlomak. Student ga vidi tek nakon slanja komentara.':'Uputa ostaje privatna u Studiju.'):'')+
       (c.comment?row(actionBtn('pair-comment','Prenesi uputu u komentar','Send')):p.read?pill('Student je pročitao dogovor',true):c.teacher?row(flip(c)):row(actionBtn('pair-read','Jasno mi je','Check')+go('jump','Otvori odlomak','ArrowUpRight',p.pid)));
     else if(c.teacher){
@@ -840,11 +845,21 @@
   // and separate by discussion and writer, even when both edit the same field.
   function rememberPairInput(c){
     const u=ui(c),p=pick(model(c).pairs,u.pair);
-    const field=element(c,'view')||element(c,'consensus')||element(c,'objection');
+    const field=element(c,'view')||element(c,'consensus')||element(c,'objection')||element(c,'short');
     if(!p||!field||!c.teacher)return;
-    const drafts=u.pairDrafts??=new WeakMap(),writer=u.second?'second':'lead';
+    const drafts=u.pairDrafts??=new WeakMap(),writer=field.id==='cc-short'?'short':u.second?'second':'lead';
     const byWriter=drafts.get(p)||{};
     if(byWriter[writer]?.id===field.id)restoreDraft(field,byWriter[writer]);
+    if(writer==='short'){
+      const count=element(c,'count');
+      const update=()=>{
+        const length=field.value.trim().length;
+        count.textContent=length+' / 2000'+(length>2000?' · Skrati za još '+(length-2000)+'.':'');
+        field.setAttribute('aria-invalid',String(!length||length>2000));
+      };
+      field.addEventListener('input',update);
+      update();
+    }
     const save=()=>{
       byWriter[writer]={id:field.id,...captureDraft(field)};
       drafts.set(p,byWriter);
@@ -883,7 +898,9 @@
     if(warning)return c.toast(warning);
     if(cmd==='pair-comment'&&c.comment&&p?.final){
       if(paragraph(c,p.pid)?.text!==p.text)return c.toast('Odlomak se promijenio. Provjeri rad.');
-      return c.comment(p.pid,p.final);
+      const body=live(c)&&p.final.length>2000?read(c,'short'):p.final;
+      if(!body||body.length>2000)return msg(c,'Upiši od 1 do 2000 znakova za komentar.','short');
+      return c.comment(p.pid,body);
     }
     if(!p||p.final)return;
     switch(cmd){

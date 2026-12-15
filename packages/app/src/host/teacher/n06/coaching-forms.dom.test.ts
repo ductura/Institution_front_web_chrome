@@ -302,3 +302,62 @@ it("co-mentor history accepts matching legacy text but never guesses a missing p
     expect(!!context.root.querySelector("[data-do=cc-pair-comment]")).toBe(allowed);
   }
 });
+
+function agreementReview(...texts: string[]) {
+  const view = review("coMentor");
+  const { context, tool } = view;
+  const pairs = texts.map((final, i) => ({
+    id: "pair" + i, pid: "p1", text: blocks[0]!.text, topic: "Uzorak", partner: "Komentor", notes: [], final,
+  }));
+  context.data = { coaching: { pairs } };
+  context.redraw();
+  const act = (cmd: string, extra = "") => tool.action(context, "cc-" + cmd,
+    context.root.querySelector<HTMLElement>(`[data-do="cc-${cmd}"]${extra}`)!);
+  return { ...view, transfer: () => act("pair-comment"), select: (i: number) => act("pair", `[data-ccid="pair${i}"]`) };
+}
+
+it("a 2000-character agreement transfers in full without a second field", () => {
+  const original = "ž".repeat(2000);
+  const { context, field, transfer } = agreementReview(original);
+  expect(field("short")).toBeNull();
+  transfer();
+  expect(context.comment).toHaveBeenCalledExactlyOnceWith("p1", original);
+});
+
+it.each([1, 2000])("a long agreement only transfers an explicit trimmed copy of %i characters", length => {
+  const original = "a".repeat(2000) + "!";
+  const { context, field, fill, transfer } = agreementReview(original);
+  const saved = JSON.stringify(context.data);
+  expect(field("short").value).toBe(original);
+  transfer();
+  expect(context.comment).not.toHaveBeenCalled();
+  expect(field("short").value).toBe(original);
+  fill("short", "   ");
+  transfer();
+  expect(context.comment).not.toHaveBeenCalled();
+  const copy = "č".repeat(length);
+  fill("short", " " + copy + " ");
+  transfer();
+  expect(context.comment).toHaveBeenCalledExactlyOnceWith("p1", copy);
+  expect(JSON.stringify(context.data)).toBe(saved);
+});
+
+it("short drafts stay separate for identical agreements on the same passage", () => {
+  const original = "x".repeat(3000);
+  const { context, fill, field, transfer, select } = agreementReview(original, original);
+  const saved = JSON.stringify(context.data);
+  expect(field("short").value).toBe(original);
+  fill("short", "Prva skraćena uputa.");
+  select(1);
+  expect(field("short").value).toBe(original);
+  fill("short", "Druga skraćena uputa.");
+  select(0);
+  expect(field("short").value).toBe("Prva skraćena uputa.");
+  select(1);
+  expect(field("short").value).toBe("Druga skraćena uputa.");
+  expect(context.comment).not.toHaveBeenCalled();
+  transfer();
+  expect(context.comment).toHaveBeenCalledExactlyOnceWith("p1", "Druga skraćena uputa.");
+  expect(JSON.stringify(context.data)).toBe(saved);
+  expect(context.refresh).not.toHaveBeenCalled();
+});
