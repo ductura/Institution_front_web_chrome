@@ -95,37 +95,73 @@ async function tapKeyboardInSafari() {
     await command('/context', { name: web });
   }
 }
-// Use the iOS picker itself. Setting select.value in JavaScript would hide
-// broken touch targets and a picker that never opens.
+// Use native accessibility targets first. Safari's toolbar can offset web
+// coordinates, and the menu can format dates differently from the HTML option.
+async function nativeControls(run) {
+  const web = await command('/context', undefined, 'GET');
+  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
+  await command('/context', { name: 'NATIVE_APP' });
+  try {
+    const find = async (using, value) => (await command('/elements', { using, value }))[0]?.[elementKey];
+    const click = id => command('/element/' + encodeURIComponent(id) + '/click', {});
+    const named = label => find('accessibility id', label);
+    const visible = predicate => find('-ios predicate string', 'visible == 1 AND (' + predicate + ')');
+    return await run({ find, click, named, visible });
+  } finally {
+    await command('/context', { name: web });
+  }
+}
+
+async function tapReplay(selector) {
+  stage = 'locate replay control';
+  const label = await execute('return document.querySelector(arguments[0]).getAttribute("aria-label")', selector);
+  const tapped = await nativeControls(async ({ named, click }) => {
+    const id = label && await named(label);
+    if (!id) return false;
+    stage = 'native replay tap';
+    await click(id);
+    return true;
+  });
+  if (!tapped) await actions.tap(selector);
+  console.log('Replay tap', tapped ? 'native' : 'web');
+}
+
 async function chooseSession(selector, number) {
   stage = 'session choice ' + number;
   const label = await execute(
     'return Array.from(document.querySelector(arguments[0]).options).find(o => Number(o.value) === arguments[1]).textContent',
     selector, number);
-  const web = await command('/context', undefined, 'GET');
-  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
-  await actions.tap(selector);
+  await tapReplay(selector);
   stage = 'native session ' + number;
-  await command('/context', { name: 'NATIVE_APP' });
-  try {
-    const find = async (using, value) => (await command('/elements', { using, value }))[0]?.[elementKey];
-    const click = id => command('/element/' + encodeURIComponent(id) + '/click', {});
-    const choice = await until(async () => {
-      const item = await find('accessibility id', label);
+  await nativeControls(async ({ find, click, named, visible }) => {
+    const match = async () => {
+      const prefix = 'Sesija ' + number + ',';
+      const item = await named(label) || await visible(
+        `label BEGINSWITH "${prefix}" OR name BEGINSWITH "${prefix}" OR value BEGINSWITH "${prefix}"`);
       if (item) return { item };
+      const short = await visible(
+        `type IN {"XCUIElementTypeButton","XCUIElementTypeMenuItem","XCUIElementTypeCell"} AND label == "Sesija ${number}"`);
+      if (short) return { item: short };
       const wheel = await find('class name', 'XCUIElementTypePickerWheel');
       return wheel && { wheel };
-    }, 10000);
+    };
+    const choice = await until(match, 12000).catch(async error => {
+      // Only report control counts. Never dump a device's accessibility tree.
+      for (const type of ['MenuItem', 'PickerWheel', 'PopUpButton', 'Cell', 'Button']) {
+        const elements = await command('/elements', { using: 'class name', value: 'XCUIElementType' + type });
+        console.log('Picker', type, elements.length);
+      }
+      throw error;
+    });
     if (choice.item) {
       await click(choice.item);
     } else {
       await command('/element/' + encodeURIComponent(choice.wheel) + '/value', { text: label, value: [label] });
-      const done = await find('accessibility id', 'Done') || await find('accessibility id', 'Gotovo');
+      const done = await named('Done') || await named('Gotovo');
       if (done) await click(done);
     }
-  } finally {
-    await command('/context', { name: web });
-  }
+  });
+  stage = 'confirm session ' + number;
 }
 
 const actions = {
@@ -247,7 +283,7 @@ try {
     await command('/url', { url: 'https://example.com/' });
     await loadReplay(execute, step => { stage = step; });
     stage = 'render replay';
-    await checkReplay({ ...actions, execute, until, choose: chooseSession });
+    await checkReplay({ ...actions, execute, until, tap: tapReplay, choose: chooseSession });
   }
   passed = true;
 } catch (error) {
@@ -265,6 +301,8 @@ try {
           styles: !!document.adoptedStyleSheets?.length,
           fixtureError: !!document.body?.dataset.error,
           mounted: !!document.querySelector('[data-rp-window]'),
+          pickerFocused: !!document.activeElement?.matches('[data-rp-v5] select'),
+          second: document.querySelector('[data-rp-v5] select')?.value === '2',
           playing: !!document.querySelector('[data-play][aria-pressed=true]')
         };`));
     } catch { console.log('Replay metrics unavailable'); }
