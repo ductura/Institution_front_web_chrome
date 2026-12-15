@@ -186,6 +186,7 @@ function harness(responses: (() => Response | Promise<Response>)[]) {
   };
   const options = {
     documentId: DOC,
+    now: () => now,
     baseUrl: ORIGIN,
     onChange: (view: LiveView) => views.push(view),
     fetcher,
@@ -205,7 +206,7 @@ function harness(responses: (() => Response | Promise<Response>)[]) {
       if (!t) throw new Error("no timer");
       now = t.at;
       t.run();
-      for (let i = 0; i < 5; i += 1) await flush();
+      await new Promise<void>((resolve) => setImmediate(resolve));
     },
     async setVisible(value: boolean) { visible = value; onVisibility(); for (let i = 0; i < 5; i += 1) await flush(); },
     settle: async () => { for (let i = 0; i < 5; i += 1) await flush(); },
@@ -213,6 +214,72 @@ function harness(responses: (() => Response | Promise<Response>)[]) {
 }
 
 describe("startLiveReader", () => {
+  it("makes 288 conditional and initial reads in the first unchanged hour, then resumes fast on a change", async () => {
+    const second = withText("Druga izmišljena rečenica.");
+    const hash = await sha256(second);
+    const h = harness([
+      () => reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256),
+      ...Array.from({ length: 287 }, () => () => reply(304, null, REVISION_ZERO_SHA256)),
+      () => reply(200, second, hash),
+    ]);
+    const stop = startLiveReader(h.options);
+    await vi.waitFor(() => expect(h.pending()).toBe(1000));
+    // Include the initial request at t=0, exclude the one at exactly t=3600s.
+    while (h.timers[0]!.at < 3_600_000) {
+      await h.advance();
+      const elapsed = h.options.now();
+      expect(h.pending()).toBe(elapsed < 30_000 ? 1000 : elapsed < 180_000 ? 5000 : 15_000);
+    }
+    expect(h.fetcher).toHaveBeenCalledTimes(288);
+    expect(h.views).toHaveLength(1);
+    await h.advance();
+    await vi.waitFor(() => expect(h.pending()).toBe(1000));
+    expect(h.views.at(-1)).toMatchObject({ hash, changedAt: 3_600_000 });
+    stop();
+  });
+
+  it("slows down on repeated empty reads and restarts fast on focus", async () => {
+    const h = harness(Array.from({ length: 32 }, () => () => reply(204)));
+    const browser = new EventTarget();
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
+    vi.stubGlobal("window", browser);
+    try {
+      const stop = startLiveReader({ ...h.options, visibility: undefined });
+      await h.settle();
+      for (let i = 0; i < 30; i++) await h.advance();
+      expect(h.pending()).toBe(5000);
+      browser.dispatchEvent(new Event("focus"));
+      expect(h.pending()).toBe(0);
+      await h.advance();
+      expect(h.pending()).toBe(1000);
+      stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("refreshes once after returning during a pending read and rejects a late answer after sign-out", async () => {
+    let release: (response: Response) => void = () => {};
+    const deferred = () => new Promise<Response>((resolve) => { release = resolve; });
+    const h = harness([deferred, deferred]);
+    let current = true;
+    const stop = startLiveReader({ ...h.options, current: () => current });
+    await h.setVisible(false);
+    await h.setVisible(true);
+    await h.setVisible(true);
+    expect(h.fetcher).toHaveBeenCalledTimes(1);
+    release(reply(204));
+    await h.settle();
+    expect(h.pending()).toBe(0);
+    await h.advance();
+    current = false;
+    release(reply(204));
+    await h.settle();
+    expect(h.views.at(-1)?.connection).toBe("signedOut");
+    expect(h.pending()).toBeNull();
+    stop();
+  });
+
   it("reads every second, keeps the shown document on 304 and takes each new one", async () => {
     const second = withText("Izmišljena rečenica.");
     const secondHash = await sha256(second);
