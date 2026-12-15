@@ -42,19 +42,24 @@ export function TrackRow({ number, date, order, words, active, index, motion, pl
     if (!word) return;
     if (focusWord.current) word.focus({ preventScroll: true });
     focusWord.current = false;
+    // Commit a new word at the preceding word's right edge before paint.
+    fraction.current = 0;
     const measure = () => {
       const width = view.clientWidth;
       const scale = width ? view.getBoundingClientRect().width / width || 1 : 1;
-      const base = strip.getBoundingClientRect().left;
+      const rect = strip.getBoundingClientRect();
+      const base = rect.left;
+      const length = rect.width / scale;
       const start = ((word.previousElementSibling?.getBoundingClientRect().right ?? base) - base) / scale;
-      const end = (word.getBoundingClientRect().right - base) / scale;
-      const overflow = Math.max(0, strip.offsetWidth - width);
-      const margin = Math.min(Math.max(0, width - strip.offsetWidth), order * width * .099);
+      const end = index === words.length - 1 ? length : (word.getBoundingClientRect().right - base) / scale;
+      const overflow = Math.max(0, length - width);
+      const margin = Math.min(Math.max(0, width - length), order * width * .099);
       draw.current = () => {
         const x = start + (end - start) * fraction.current;
         const shift = Math.min(overflow, Math.max(0, x - width * .55));
         strip.style.transform = `translate3d(${margin - shift}px,0,0)`;
-        head.style.left = Math.max(4, Math.min(width - 4, margin + x - shift)) + "px";
+        const left = Math.max(0, Math.min(width - 2, margin + x - shift - 1, margin + length - shift - 2));
+        head.style.transform = `translate3d(${left}px,0,0)`;
         view.dataset.edge = !overflow ? "full" : shift < 1 ? "right" : shift >= overflow - 1 ? "left" : "both";
       };
       draw.current();
@@ -65,7 +70,7 @@ export function TrackRow({ number, date, order, words, active, index, motion, pl
     observer.observe(view);
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [buttons, first, index, order]);
+  }, [buttons, first, index, order, words.length]);
 
   useLayoutEffect(() => {
     if (!active) return;

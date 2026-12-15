@@ -6,7 +6,7 @@
 import { useCallback, useState } from "react";
 
 export type Frame = "dark" | "light";
-export const PALETTES = ["graphite", "studio", "studio-ii"] as const;
+export const PALETTES = ["graphite", "studio", "studio-ii", "plum", "ice", "linen"] as const;
 export type Palette = (typeof PALETTES)[number];
 export const ZOOMS = [0.9, 1, 1.15, 1.3] as const;
 export type Zoom = (typeof ZOOMS)[number];

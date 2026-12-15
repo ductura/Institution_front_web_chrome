@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { TrackRow } from "./TrackRow";
 import { trackWords } from "./trackWords";
 import { sentenceTrail } from "./sentence-history";
@@ -14,15 +14,18 @@ type Props = {
   session: number | null;
   blocked: boolean;
   expanded: boolean;
+  onPick: (index: number) => void;
   onExpand: () => void;
+  onLocalPlay: () => void;
   onOpen: (from: HTMLElement, number: number, change?: number) => void;
 };
 
-export function Tracks({ spans, histories, current, session, blocked, expanded, onExpand, onOpen }: Props) {
+export function Tracks({ spans, histories, current, session, blocked, expanded, onPick, onExpand, onLocalPlay, onOpen }: Props) {
   const rows = useMemo(() => spans.map(span => {
     const words = trackWords(histories, span.first, span.last);
     return { ...span, words, start: words.findIndex(w => !w.gap), count: words.filter(w => !w.gap).length };
   }), [spans, histories]);
+  const [sentencePlaying, runSentence] = useState(false);
   const [selected, select] = useState(session);
   const [positions, setPositions] = useState<Record<number, number>>({});
   const [running, play] = useState(false);
@@ -42,9 +45,22 @@ export function Tracks({ spans, histories, current, session, blocked, expanded, 
   const source = word?.source;
   const trail = useMemo(() => history && source ? sentenceTrail(source.history, source.at, source.text, source.range) : null, [history, source]);
 
-  useEffect(() => { setRevision(null); }, [source]);
-  const step = trail?.steps[revision ?? trail.steps.length - 1];
+  useLayoutEffect(() => { setRevision(null); runSentence(false); }, [source, history]);
+  useEffect(() => {
+    if (!sentencePlaying || !trail || revision === null || blocked) return;
+    if (revision >= trail.steps.length - 1) { runSentence(false); return; }
+    const timer = window.setTimeout(() => setRevision(revision + 1), 620 / speed);
+    return () => window.clearTimeout(timer);
+  }, [sentencePlaying, trail, revision, blocked, speed]);
+
+  // A single recorded change has two real states, before and after.
+  const beforeOnly = revision === -1 && trail?.steps.length === 1;
+  const action = sentencePlaying ? "Pauziraj povijest" : revision !== null && trail && revision < trail.steps.length - 1 ? "Nastavi povijest" : "Reproduciraj povijest";
+  const step = trail?.steps[beforeOnly ? 0 : revision ?? trail.steps.length - 1];
   function seek(id: number, i: number) {
+    runSentence(false);
+    const pickedWord = rows.find(r => r.number === id)?.words[i];
+    if (expanded && pickedWord && !pickedWord.gap) onPick(pickedWord.change);
     select(id);
     setPositions(prior => ({ ...prior, [id]: i }));
     setProgress(0);
@@ -54,13 +70,13 @@ export function Tracks({ spans, histories, current, session, blocked, expanded, 
   // A return from the sheet follows its session. Many words can share one paste,
   // so retain the clicked word if the reader did not move to a different edit.
   useEffect(() => {
-    if (blocked) { play(false); return; }
+    if (blocked) { runSentence(false); play(false); return; }
     const target = rows.find(r => r.number === session);
     if (!target) return;
     select(target.number);
     setPositions(previous => {
       const cursor = previous[target.number] ?? -1;
-      if (target.words[cursor]?.change === current) return previous;
+      if (target.words[cursor]?.change === current || current === 0 && cursor === target.start) return previous;
       const best = target.words.reduce((i, w, j) => !w.gap && w.change <= current &&
         (i < 0 || target.words[i]!.change < w.change) ? j : i, -1);
       return { ...previous, [target.number]: best < 0 ? target.start : best };
@@ -69,12 +85,12 @@ export function Tracks({ spans, histories, current, session, blocked, expanded, 
   }, [session, current, blocked, rows]);
 
   useEffect(() => {
-    const pause = () => { if (document.hidden) play(false); };
+    const pause = () => { if (document.hidden) { play(false); runSentence(false); } };
     document.addEventListener("visibilitychange", pause);
     return () => document.removeEventListener("visibilitychange", pause);
   }, []);
   // Reading speed is independent of the recorded sequence and the full player.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!running || blocked || !word || word.gap) return;
     const duration = (190 + Math.min(word.text.length, 12) * 33 + (/[?.!]$/u.test(word.text) ? 400 : 0)) / speed;
     const start = performance.now() - fraction.current * duration;
@@ -88,8 +104,10 @@ export function Tracks({ spans, histories, current, session, blocked, expanded, 
       }
       const next = words[index + 1];
       if (!next || next.gap) { setProgress(1); play(false); return; }
+      // Hold the old endpoint until React commits the following word.
+      setProgress(1);
+      fraction.current = 0;
       setPositions(prior => ({ ...prior, [number]: index + 1 }));
-      setProgress(0);
     }
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
@@ -102,16 +120,28 @@ export function Tracks({ spans, histories, current, session, blocked, expanded, 
       const next = words.findIndex((w, j) => j > index && !w.gap);
       seek(number, next < 0 ? row.start : next);
     }
+    runSentence(false);
+    onLocalPlay();
     play(true);
   }
 
   const before = useMemo(() => words.findLastIndex((w,j) => j < index && !w.gap), [words,index]);
   const after = useMemo(() => words.findIndex((w,j) => j > index && !w.gap), [words,index]);
   const ordinal = useMemo(() => words.slice(0,index + 1).filter(w => !w.gap).length, [words,index]);
-  return <section className={styles.folio} data-tracks="" aria-label="Sesije pisanja">
+  return <section className={styles.folio} data-tracks="" data-reading={running ? "" : undefined} aria-label="Sesije pisanja">
     <div className={styles.head}><h2>Sesije pisanja</h2>
-      <button type="button" className={styles.minor} aria-controls="rp-details" aria-expanded={expanded} onClick={() => { play(false); onExpand(); }}>
-        {expanded ? "Sakrij pojedinosti" : "Istraži promjene"}
+      <button type="button" className={styles.minor} aria-controls="rp-details" aria-expanded={expanded} onClick={() => {
+        play(false);
+        runSentence(false);
+        if (!expanded) {
+          select(rows[0]!.number);
+          setPositions({});
+          setProgress(0);
+          showHistory(false);
+        }
+        onExpand();
+      }}>
+        {expanded ? "Sakrij promjene" : "Istraži promjene"}
       </button>
     </div>
     <div className={styles.tracks}>
@@ -139,16 +169,33 @@ export function Tracks({ spans, histories, current, session, blocked, expanded, 
         <button type="button" className={styles.launch} title="Otvori izvornu promjenu" onClick={e => onOpen(e.currentTarget, number, word.change)}>Otvori od riječi</button>
       </div>
     </div>}
-    {trail && <div className={styles.history}>
-      <h3>Sesija {number}, povijest rečenice</h3>
+    {trail && <div className={styles.history} data-sentence-history="">
+      <div className={styles.historyTop}>
+        <h3>Sesija {number}, povijest rečenice</h3>
+        {trail.steps.length > 0 && <small>{beforeOnly ? d.sentenceBefore : ((revision ?? trail.steps.length - 1) + 1) + " / " + trail.steps.length}</small>}
+      </div>
+      <div className={styles.historyControls}>
+      {trail.steps.length > 0 && <button type="button" className={styles.sentencePlay} aria-label={action} title={action} aria-pressed={sentencePlaying}
+        onClick={() => {
+          play(false);
+          onLocalPlay();
+          if (!sentencePlaying && (revision === null || revision >= trail.steps.length - 1)) setRevision(trail.steps.length === 1 ? -1 : 0);
+          runSentence(!sentencePlaying);
+        }}>
+        <i aria-hidden="true" />
+      </button>}
+      {trail.steps.length > 1 && <input type="range" min={0} max={trail.steps.length - 1}
+        style={{ "--fraction": Math.min(1, Math.max(0, (revision ?? trail.steps.length - 1) / (trail.steps.length - 1))) } as React.CSSProperties}
+        aria-label={d.sentenceSlider} value={revision ?? trail.steps.length - 1}
+        onChange={e => { runSentence(false); setRevision(Number(e.target.value)); }} />}
+      {trail.steps.length === 1 && <span className={styles.single}>{d.paragraphChange(trail.steps[0]!.entry.index)}</span>}
+      </div>
       {trail.partial && <p>{d.sentencePartial}</p>}
       {!trail.steps.length && <p>{d.sentenceEmpty}</p>}
-      {trail.steps.length > 1 && <input type="range" min={0} max={trail.steps.length - 1}
-        aria-label={d.sentenceSlider} value={revision ?? trail.steps.length - 1}
-        onChange={e => setRevision(Number(e.target.value))} />}
-      {step && <button type="button" onClick={e => onOpen(e.currentTarget, number, step.entry.index)}>
-        <span>{step.before && <del>{step.before}</del>}{step.after}</span>
-        <small>{d.paragraphChange(step.entry.index)}</small></button>}
+      {step && <div className={styles.sentenceFrame}>
+        <p>{beforeOnly ? step.before || "—" : <>{step.before && <del>{step.before}</del>}{step.after}</>}</p>
+        {trail.steps.length > 1 && <small>{d.paragraphChange(step.entry.index)}</small>}
+      </div>}
     </div>}
     <p className={styles.info}>Odaberi riječ ili povuci tekst. Brzina čitanja je ogledna. Više riječi može pripadati istoj izmjeni.</p>
   </section>;
