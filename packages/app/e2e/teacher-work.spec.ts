@@ -1881,3 +1881,42 @@ test("guided teacher review keeps the same answer and note after a conflict", as
   await expect(note).toBeEnabled();
   await expect(note).toHaveValue("Dopuni opis.");
 });
+
+for (const width of [390, 1440]) test("accepted items need separate mentor consent at " + width, async ({ page }) => {
+  const { plan, createdAt, threadId } = await openRevisionOverview(page);
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
+  let puts = 0;
+  let given = false;
+  await page.route("**/works/*/mentor-consent", route => {
+    if (route.request().method() === "PUT") {
+      expect(route.request().postDataJSON()).toEqual({ given: true, comment: "Izvori su provjereni." });
+      given = true;
+      puts++;
+    }
+    const change = { changedAt: createdAt, changedBy: threadId, comment: "Izvori su provjereni." };
+    return route.fulfill({ json: { state: given ? "given" : "none", requiredForSubmission: false,
+      ...(given ? change : { changedAt: null, changedBy: null, comment: null }), history: given ? [{ ...change, given: true }] : [] } });
+  });
+  await page.route("**/revision-plans/*/items/*/steps", route => route.fulfill({
+    status: 201, json: { kind: "decision", state: "accepted", seq: 2, text: null, createdAt },
+  }));
+  await plan.getByRole("button", { name: "Pregledaj odgovore (2)" }).click();
+  const accept = plan.getByRole("button", { name: "Prihvati stavku" });
+  await accept.click();
+  const outcome = plan.getByRole("region", { name: "Ishod dorade" });
+  await expect(outcome).toHaveCount(0);
+  await expect(plan.getByText("Stavka 1 je prihvaćena.")).toBeVisible();
+  await accept.click();
+  await expect(outcome.getByText("Suglasnost još nije dana")).toBeVisible();
+  const start = outcome.getByText("Daj suglasnost za predaju rada");
+  await start.click();
+  await outcome.getByText("Odustani").click();
+  expect(puts).toBe(0);
+  await start.click();
+  await outcome.getByRole("textbox").fill("Izvori su provjereni.");
+  expect(await outcome.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await outcome.getByText("Potvrdi suglasnost").click();
+  await expect(outcome.getByText("Suglasnost je dana")).toBeVisible();
+  expect(puts).toBe(1);
+  await expect(start).toHaveCount(0);
+});

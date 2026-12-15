@@ -6,6 +6,7 @@ import { createApi, type Input } from "@/client/api";
 import type { RevisionPlanOperations } from "@/client/revision-plan-types.generated";
 import { StudentSource, usePlanSources, type VisitQuote } from "./StudentSource";
 import { noteDraft } from "./pending-note";
+import { PlanOutcome } from "./PlanOutcome";
 import s from "./plan.module.css";
 
 type Draft = Input<"work.revision-plans.post">["body"];
@@ -270,6 +271,8 @@ export function SharedPlan(props: Props) {
           {error && <p role="alert">{error} <button type="button" data-bare="" disabled={busy} onClick={refresh}>Osvježi stavke</button></p>}
           {notice && <p role="status">{notice}</p>}
         </div>}
+        {open && !draft && !busy && !error && plan === latest && plan.items.length > 0 && counts.accepted === plan.items.length &&
+          <PlanOutcome key={documentId + ":" + plan.id} documentId={documentId} teacher={role === "teacher" && !readOnly} />}
         <div hidden={reviewing}>
         {plans.length > 1 && <label>Objavljeni plan
           <select value={plan.id} disabled={busy} onChange={e => { setSelected(e.target.value); setExpanded(false); setFilter(null); setNotice(""); }}>
@@ -294,7 +297,7 @@ export function SharedPlan(props: Props) {
           <button type="button" data-bare="" className={s.jump} onClick={goToNext}>
             {next.steps.length ? "Nastavi doradu" : "Otvori sljedeću stavku"} ({next.position}) <span aria-hidden="true">↓</span>
           </button>}
-        {role === "student" && !next && <p>{counts.waiting ? "Nastavnik još pregledava tvoje odgovore." : "Sve su stavke prihvaćene."}</p>}
+        {role === "student" && !next && (counts.waiting > 0 || plan !== latest) && <p>{counts.waiting ? "Nastavnik još pregledava tvoje odgovore." : "Sve su stavke prihvaćene."}</p>}
         </div>
         {plan.items.map(item => {
           const selectedItem = current?.id === item.id;

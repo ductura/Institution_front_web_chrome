@@ -162,3 +162,12 @@
   color: var(--secondary); font-size: .86rem; background: transparent; padding: 0;
   border: none; text-decoration: underline; text-underline-offset: .2em;
 }
+
+.outcome { margin-block: 12px; padding: 14px; border: 1px solid var(--edge); border-radius: 12px; overflow-wrap: anywhere; }
+.outcome > strong { color: var(--tone); }
+.outcome > p { color: var(--secondary); }
+.outcome > div[role=status] { border-top: 1px solid var(--edge); padding-top: 12px; margin-block: 10px; white-space: pre-wrap; }
+.root .outcome > button[data-bare] { margin-top: 6px; }
+.root .outcome > button[data-bare]:last-child { border-color: transparent; background: transparent; color: var(--tone); }
+.root .outcome .actions button[data-bare]:last-child { background: var(--tone); color: var(--btn-text, var(--accent-ink)); }
+.root .outcome textarea { font-size: 16px; }
