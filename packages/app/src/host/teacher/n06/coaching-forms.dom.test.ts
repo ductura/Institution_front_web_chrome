@@ -142,3 +142,34 @@ it("a second mentor returns to the same selection in a private recommendation", 
   expect([field("view").selectionStart, field("view").selectionEnd, field("view").selectionDirection]).toEqual([3, 10, "backward"]);
   expect(JSON.stringify(context.data)).not.toContain("Novi prijedlog komentora.");
 });
+
+it.each([{}, { text: "Pitanje za rad.", version: "V0" }, { text: "Pitanje za rad. Dodatak.", version: "V1" }])(
+  "unverified readiness stays private even if an old action is triggered (%j)", snapshot => {
+    const { context, tool } = review("readiness");
+    const point = { id: "p", pid: "p1", focus: "Objasni uzorak.", status: "ready", comment: "Raniji osvrt.", ...snapshot };
+    context.data = { coaching: { questions: [], ready: [point] } };
+    context.redraw();
+    expect(context.root.textContent).toContain("Raniji osvrt.");
+    expect(context.root.textContent).toContain("Za provjeru");
+    expect(context.root.querySelector("[data-do=cc-ready-ok],[data-do=cc-ready-invite]")).toBeNull();
+    for (const cmd of ["cc-ready-invite", "cc-ready-ok", "cc-ready-again"]) tool.action(context, cmd, context.root);
+    expect(context.comment).not.toHaveBeenCalled();
+    expect(context.refresh).not.toHaveBeenCalled();
+    expect(point.comment).toBe("Raniji osvrt.");
+  });
+
+it.each(["defense", "hints"])("%s compares both texts and keeps outdated exercises private", name => {
+  const { context, tool } = review(name);
+  const old = { id: "q", pid: "p1", text: "Raniji tekst.", version: "V1", turns: [] };
+  const coaching = {
+    ready: [], questions: [{ ...old, body: "Zašto?", altTurns: [] }],
+    hints: [{ ...old, question: "Kako?", steps: ["Odabir."], task: "Primijeni." }],
+  };
+  context.data = { coaching };
+  context.redraw();
+  for (const label of ["Za provjeru", old.text, "Pitanje za rad."]) expect(context.root.textContent).toContain(label);
+  expect(context.root.querySelector("[data-do=cc-new-ready],[data-do=cc-def-invite],[data-do=cc-hint-invite]")).toBeNull();
+  if (name === "defense") tool.action(context, "cc-new-ready", context.root);
+  expect(coaching.ready).toEqual([]);
+  expect(context.comment).not.toHaveBeenCalled();
+});

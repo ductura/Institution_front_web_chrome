@@ -36,13 +36,16 @@
   const fold = (label,content,expanded=false) => `<details class="cc-fold" ${expanded?'open':''}><summary>${h(label)}</summary><div class="d-stack">${content}</div></details>`;
   const conversation = (who,s,date='')=>`<div class="cc-bubble">${between('<strong>'+h(who)+'</strong>',date?'<small>'+h(date)+'</small>':'')}<p class="cc-prose">${h(s)}</p></div>`;
   const flip = c=>go('role',c.teacher?'Isprobaj kao student':'Pregledaj kao mentor','UserRound');
-  const blockRef = (c,id,snapshot='',open=false) => {
+  const blockRef = (c,id,snapshot='',open=false,compare=false) => {
     const n=paragraph(c,id),s=snapshot||n?.text;
     if(!s)return note('Nije odabran odlomak rada.');
+    if(compare&&live(c)&&n&&snapshot&&snapshot!==n.text)
+      return fold((n.heading||'Odlomak')+' · Usporedi uporište',eyebrow('Ranije')+quote(snapshot)+eyebrow('Sada')+quote(n.text)+
+        row(go('jump','Otvori u radu','ArrowUpRight',id)+go('map','Karta argumenata','Waypoints',id)),open);
     return fold((n?.heading||'Raniji odlomak')+' · Prikaži uporište',quote(s)+(n&&n.text!==s?note('Tekst je izmijenjen od odabira. Prikazan je sačuvani ulomak.'):'')+(n?row(go('jump','Otvori u radu','ArrowUpRight',id)+go('map','Karta argumenata','Waypoints',id)):note('U aktualnom radu više nema tog odlomka.')),open);
   };
   const first = c=>paragraphs(c).find(x=>x.id===c.selected)?.id||paragraphs(c)[0]?.id||'';
-  const states = {practice:'Za vježbu',asked:'Čeka pregled',ready:'Spremno'};
+  const states = {earlier:'Za provjeru',practice:'Za vježbu',asked:'Čeka pregled',ready:'Spremno'};
   const skills={argument:'Argumentacija',sources:'Rad s izvorima',method:'Metodologija',data:'Tumačenje podataka',writing:'Akademsko pisanje',defense:'Obrana'};
   const question = (c,id,pid,body,scenario,what)=>({
     id,pid,body,scenario,what,text:paragraph(c,pid)?.text||'',version:c.version,turns:[],altTurns:[]
@@ -226,6 +229,7 @@
   }
   function practiceStatus(c,q,alt){
     const d=exchange(c,alt?'whatIf':'practice',q);
+    if(d?.stale)return states.earlier;
     return !d?phase(alt?q.altTurns:q.turns):d.decision==='ok'?'Potvrđeno':
       d.decision==='again'?'Dopuna':d.waiting?'Čeka pregled':d.topic?'Čeka odgovor':
       d.submitted?'Bez odgovora':'Privatno';
@@ -253,8 +257,8 @@
     const area=card(between(smallTitle(alt?'Odgovor na potpitanje':'Odgovor na pitanje'),pill(label,label==='Potvrđeno'))+
       (d?sharedPanel(c,q,'def',d):trail(c,list)+studentArea+reviewArea(c,list,'def',q.pid)));
     return split((nav?between(nav,go('jump','U radu','ArrowUpRight',q.pid)):'')+front+
-      (!c.teacher?timer():'')+blockRef(c,q.pid,q.text)+area,queue+
-      (c.teacher?card(eyebrow('Rad s mentorom')+note('Pitanje možeš povezati s odlomkom i dodati promjenu uvjeta za drugi krug vježbe.')+row(go('new-ready','Uvrsti u pripremu','ListPlus',q.pid)+flip(c))):''))
+      (!c.teacher?timer():'')+blockRef(c,q.pid,q.text,false,true)+area,queue+
+      (c.teacher?card(eyebrow('Rad s mentorom')+note('Pitanje možeš povezati s odlomkom i dodati promjenu uvjeta za drugi krug vježbe.')+row((d?.stale?'':go('new-ready','Uvrsti u pripremu','ListPlus',q.pid))+flip(c))):''))
   }
   // A refresh replaces the entire practice panel, including the focused button.
   function refreshPractice(c,el,target,message){
@@ -294,9 +298,16 @@
       case 'new-ready':{
         if(!c.teacher||!q)return;
         const focus=u.alt&&q.what?q.what:q.body;
-        if(!m.ready.some(r=>r.focus===focus&&r.pid===q.pid))m.ready.unshift(practice(c.uid(),q.pid,focus,'practice'));
-        u.ready=m.ready.find(r=>r.focus===focus&&r.pid===q.pid).id;u.addReady=false;
-        c.save();c.go('readiness');break
+        if(exchange(c,u.alt&&q.what?'whatIf':'practice',q)?.stale)return c.redraw();
+        let point=m.ready.find(r=>r.focus===focus&&r.pid===q.pid&&!exchange(c,'readiness',r)?.stale);
+        if(!point){
+          point=practice(c.uid(),q.pid,focus,'practice');
+          if(live(c))Object.assign(point,{text:q.text,version:c.version});
+          m.ready.unshift(point);
+          c.save();
+        }
+        u.ready=point.id;u.addReady=false;
+        c.go('readiness');break
       }
       case 'respond':if(q){const body=read(c,'answer');if(body&&u.drafts)delete u.drafts[q.id+(u.alt&&q.what?'_alt':'_base')];submit(c,data,body)}break;
       case 'def-accept':case 'def-return':review(c,data,cmd==='def-accept');break
@@ -339,11 +350,14 @@
     const changed=!block||(item.text!==undefined&&item.text!==block.text)||
       (item.version!==undefined&&item.version!==c.version)||
       (topic&&(!topic.quote||!block.text.startsWith(topic.quote,topic.start)));
+    const stale=!block?'Odlomak je uklonjen.':
+      !item.whole&&item.text===undefined?'Izvorni tekst nije sačuvan. Provjeri odlomak prije nove pripreme.':
+      item.version!==undefined&&item.version!==c.version?'Otvorena je druga verzija rada. Provjeri odlomak prije nove pripreme.':
+      changed?'Odlomak se promijenio. Provjeri rad prije nove vježbe.':'';
     const submitted=feed?.available&&feed.submitted;
-    const locked=!feed?.available?'Razgovor trenutačno nije dostupan.':submitted?'Rad je predan.':
-      changed?'Odlomak se promijenio. Provjeri rad prije nove vježbe.':
+    const locked=stale||(!feed?.available?'Razgovor trenutačno nije dostupan.':submitted?'Rad je predan.':
       matches.length>1?'Više je razgovora o istoj vježbi. Provjeri komentare uz rad.':
-      topic?.closed?'Razgovor je riješen.':'';
+      topic?.closed?'Razgovor je riješen.':'');
     const replies=topic?.replies||[];
     let count=0,decision='',answered=false;
     for(const reply of replies){
@@ -366,7 +380,7 @@
     const exhausted=requested&&count>=item.steps.length;
     const reveal=requested&&!exhausted?('Trag '+(count+1)+'\n'+item.steps[count]).normalize('NFC'):'';
     const key=topic?topic.number+'-'+topic.count:'';
-    return {kind,body,topic,locked,submitted,proof,decision,waiting,reveal,exhausted,count,key};
+    return {kind,body,topic,locked,stale,submitted,proof,decision,waiting,reveal,exhausted,count,key};
   }
   const whole=c=>({whole:true,pid:paragraphs(c)[0]?.id,focus:'Pregled cijelog rada\nJe li rad spreman za čitanje?'});
   const sharedStatus=d=>d.decision==='ok'?'ready':d.waiting?'asked':'practice';
@@ -546,12 +560,13 @@
     const m=model(c),u=ui(c);
     const a=live(c)?m.ready.map(item=>{
       const shared=exchange(c,'readiness',item);
-      return {...item,shared,status:shared.topic?sharedStatus(shared):item.status};
+      const previous=shared.topic?sharedStatus(shared):item.status;
+      return {...item,shared,previous,status:shared.stale?'earlier':previous};
     }):m.ready;
-    const r=pick(a,u.ready),n=a.length,done=a.filter(x=>x.status==='ready').length;
+    const r=pick(a,u.ready),n=a.length,current=n-a.filter(x=>x.status==='earlier').length,done=a.filter(x=>x.status==='ready').length;
     const steps=`<div class="cc-tally">${a.map((x,i)=>`<button type="button" class="cc-slice cc-${x.status}" data-do="cc-ready-item" ${attr(x.id)} aria-label="${h(x.focus+' · '+states[x.status])}" title="${h(x.focus)}" aria-pressed="${r===x}"><span>${two(i+1)}</span></button>`).join('')}</div>`;
-    const board=reading(c)+card(between(eyebrow('Potvrda mentora'),`<strong class="cc-stat">${done}<small> / ${n}</small></strong>`)+
-      (n?steps+note(done===n?'Sve su točke pripreme potvrđene.':'Označi točku za pregled. Mentor potvrđuje svaki korak pripreme.'):blank('Mentor ovdje može dodati prvu točku pripreme.'))+
+    const board=reading(c)+card(between(eyebrow('Potvrda mentora'),`<strong class="cc-stat">${done}<small> / ${current}</small></strong>`)+
+      (n?steps+(current<n?note('Točke za provjeru nisu uključene u zbroj.'):'')+note(!current?'Dodaj novu točku uz aktualni tekst.':done===current?'Sve su točke pripreme potvrđene.':'Označi točku za pregled. Mentor potvrđuje svaki korak pripreme.'):blank('Mentor ovdje može dodati prvu točku pripreme.'))+
       a.map((x,i)=>menuItem('ready-item',x.id,i+1,x.focus,states[x.status]+' · '+nameOf(c,x.pid),r===x&&!u.addReady,x.status==='ready')).join('')+
       row((c.teacher?b('ready-add','Dodaj točku','Plus'):'')+go('defense','Proba obrane','GraduationCap')));
     if(c.teacher&&(u.addReady||!n))return split(card(
@@ -561,7 +576,10 @@
     if(!r)return split(card(title('Priprema za obranu')+note('U primjeru možeš dodati ciljeve u mentorskom prikazu.')+row(flip(c))),board);
     const relevant=m.questions.filter(x=>x.pid===r.pid);
     const practiceLink=relevant.map(q=>`<button class="cc-related" type="button" data-do="cc-practice" ${attr(q.id)}>${icon('GraduationCap',19)}<span>${h(q.body)}<small>${h(practiceStatus(c,q,false))}${q.what?' · Što ako? '+h(practiceStatus(c,q,true)):''}</small></span>${icon('ArrowUpRight',15)}</button>`).join('');
-    const comment=r.shared?.topic?sharedPanel(c,r,'ready',r.shared):c.teacher?
+    const comment=r.shared?.stale?
+      (r.shared.topic?sharedPanel(c,r,'ready',r.shared):note(r.shared.stale))+
+      note('Ranija odluka · '+states[r.previous])+(r.comment?conversation('Privatna bilješka',r.comment,r.updated):''):
+      r.shared?.topic?sharedPanel(c,r,'ready',r.shared):c.teacher?
       (r.shared&&!r.shared.submitted?sharedPanel(c,r,'ready',r.shared)+note('Odluka ispod ostaje privatna.'): '')+
       input('comment','Uputa ili obrazloženje','Što je uvjerljivo, a što treba još uvježbati?',r.comment)+
       row(actionBtn('ready-ok','Potvrdi spremnost','Check')+b('ready-again','Za vježbu','RotateCcw')) :
@@ -569,7 +587,7 @@
       (r.status==='practice'?input('reason','Kako se pripremaš?','Ukratko opiši što je sada jasnije ili gdje trebaš pomoć.',r.reflection)+row(actionBtn('ready-ask','Zatraži pregled','Send')) :
        r.status==='asked'?row(note('Mentor još nije pregledao ovu točku.')+flip(c)):row(go('portfolio','Dodaj osvrt','BookmarkPlus',r.pid)));
     return split(card(between(eyebrow('Priprema · '+two(a.indexOf(r)+1)),pill(states[r.status],r.status==='ready'))+
-      title(r.focus)+blockRef(c,r.pid)+
+      title(r.focus)+blockRef(c,r.pid,live(c)?r.text:'',false,true)+
       (r.reflection&&(c.teacher||r.status!=='practice')?conversation(c.author||'Student',r.reflection,r.asked):'')+comment)+
       ((practiceLink||c.teacher)?card(smallTitle('Pitanja uz isti odlomak')+practiceLink+(c.teacher?row(go('defense','Dodaj pitanje','Plus',r.pid)) : '')):''),board)
   }
@@ -582,6 +600,7 @@
       const item=whole(c);
       if(cmd==='read-invite'||((cmd==='read-ok'||cmd==='read-again')&&exchange(c,'readiness',item).topic))
         return sendShared(c,item,'read',cmd,id);
+      if(r&&['ready-invite','ready-ok','ready-again'].includes(cmd)&&exchange(c,'readiness',r).stale)return c.redraw();
       if(r&&(cmd==='ready-invite'||((cmd==='ready-ok'||cmd==='ready-again')&&exchange(c,'readiness',r).topic)))
         return sendShared(c,r,'ready',cmd,id);
     }
@@ -647,6 +666,7 @@
     const u=ui(c),m=model(c),x=pick(m.hints,u.hint);
     const status=item=>{
       const d=exchange(c,'hints',item);
+      if(d?.stale)return states.earlier;
       return d?.topic?d.decision==='ok'?'Potvrđeno':d.decision==='again'?'Dopuna':d.waiting?'Čeka pregled':d.reveal?'Traži trag':'Čeka odgovor':phase(item.turns);
     };
     const rail=card(between(smallTitle('Vježbe uz rad'),pill(String(m.hints.length)))+
@@ -658,7 +678,7 @@
     const visible=c.teacher?x.steps.length:x.revealed;
     const prompts=`<ol class="cc-hints">${x.steps.map((v,i)=>`<li class="${i<visible?'':'cc-hidden'}"><span>${i<visible?two(i+1):icon('LockKeyhole',15)}</span><div>${i<visible?h(v):'Trag '+(i+1)}</div></li>`).join('')}</ol>`;
     const next=!c.teacher&&visible<x.steps.length?row(b('reveal',visible?'Otkrij sljedeći trag':'Trebam mali trag','Lightbulb')+note('Otvoreno '+visible+' / '+x.steps.length)):'';
-    const intro=card(between(eyebrow('01 · Polazni odlomak'),pill(nameOf(c,x.pid)))+title(x.question)+blockRef(c,x.pid,x.text,true)+prompts+next);
+    const intro=card(between(eyebrow('01 · Polazni odlomak'),pill(nameOf(c,x.pid)))+title(x.question)+blockRef(c,x.pid,x.text,true,true)+prompts+next);
     if(d)return split(intro+card(between(eyebrow('02 · Primijeni drugdje'),pill(status(x)))+smallTitle(x.task)+
       sharedPanel(c,x,'hint',d)),rail);
     const choices=listOf(c,x.pid);
