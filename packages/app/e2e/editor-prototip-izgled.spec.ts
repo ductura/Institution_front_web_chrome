@@ -770,7 +770,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await send.scrollIntoViewIfNeeded();
       expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await send.tap();
-      await expect(shared).toContainText("Čeka pregled (1)");
+      await expect(shared.getByRole("button", { name: /1\s*Čeka pregled/ })).toBeVisible();
       await expect(shared).toContainText("0 od 1 riješeno");
       expect(await shared.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     });
@@ -1086,4 +1086,44 @@ test.describe("Student revision item", () => {
     expect(sent).toEqual(["Dorada za pregled\nDodala sam primjer.\n\n„Uređeni vrt”"]);
     expect(await plan.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   });
+});
+
+for (const width of [390, 1440]) test("revision overview filters and opens returned work at " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 390 ? 844 : 960 });
+  const server = generatedServer("puno");
+  await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const result = server.answer("student", req.method(), new URL(req.url()).pathname);
+    return result === "hang" ? undefined : route.fulfill(result);
+  });
+  const createdAt = "2026-12-05T11:20:00.000Z";
+  const id = "00000000-0000-4000-8000-00000000e401";
+  const response = { seq: 1, kind: "response", state: "revised", text: "Dodala sam podatke iz intervjua.", createdAt };
+  const accepted = { seq: 2, kind: "decision", state: "accepted", text: null, createdAt };
+  const items = ["Opiši uzorak istraživanja.", "Navedi izvor podataka.", "Usporedi dva gradska vrta."].map((text, i) => ({
+    id: "00000000-0000-4000-8000-00000000e41" + i, position: i + 1, text, nodeId: null,
+    steps: i === 0 ? [response, accepted] : i === 1 ?
+      [response, { ...accepted, state: "returned", text: "Dodaj godinu i broj sudionika." }] : [response],
+  }));
+  await page.route("**/api/v1/works/*/revision-plans", route => route.fulfill({ json: { plans: [{ id, createdAt, revision: 3, items }] } }));
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  if (width < 600) await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
+  await page.locator(".mentor-tab__plan:visible").first().click();
+  const plan = page.getByRole("region", { name: "Zajednički plan" });
+  await plan.getByText("Zajednički plan dorade").click();
+  await plan.getByRole("button", { name: /1\s*Za doradu/ }).click();
+  await expect(plan.locator("summary:visible")).toHaveCount(1);
+  await plan.getByRole("button", { name: /Prikaži sve stavke/ }).click();
+  await plan.getByRole("button", { name: /Nastavi doradu/ }).click();
+  await expect(plan.getByText("Dodaj godinu i broj sudionika.")).toBeVisible();
+  expect(await plan.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await plan.getByRole("button", { name: /1\s*Za doradu/ }).click();
+  await plan.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  await plan.getByRole("textbox").fill("Dodala sam godinu.");
+  await plan.getByRole("button", { name: /1\s*Prihvaćeno/ }).click();
+  await plan.getByRole("button", { name: /Prikaži sve stavke/ }).click();
+  await expect(plan.getByRole("textbox")).toHaveValue("Dodala sam godinu.");
 });

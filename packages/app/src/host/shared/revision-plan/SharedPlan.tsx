@@ -13,19 +13,24 @@ type Step = Input<"work.revision-plan-steps.post">["body"];
 type Role = "teacher" | "student";
 type Props = { documentId: string; role: Role; draft?: Draft; readOnly?: boolean;
   onPublished?: (plan: Plan) => void;
-  contextFor?: (plan: Plan, item: Item) => ReactNode;
+  contextFor?: (plan: Plan, item: Item, expand: boolean) => ReactNode;
 };
 const labels = { revised: "Izmijenjeno", kept: "Zadržano", returned: "Vrati na doradu", accepted: "Prihvaćeno" };
 
 export function progress(items: readonly Item[]) {
-  const states = items.map(i => i.steps.at(-1)?.state);
-  const accepted = states.filter(state => state === "accepted").length;
-  const waiting = states.filter(state => state === "revised" || state === "kept").length;
-  return { accepted, waiting, remaining: items.length - accepted - waiting };
+  const counts = { accepted: 0, waiting: 0, remaining: 0 };
+  for (const item of items) counts[group(item)]++;
+  return counts;
 }
 
-function ItemReview({ draftKey, owner, item, role, busy, readOnly, context, save }: {
-  context?: ReactNode; draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
+type Filter = "remaining" | "waiting" | "accepted";
+function group(item: Item): Filter {
+  const state = item.steps.at(-1)?.state;
+  return state === "accepted" ? "accepted" : state === "kept" || state === "revised" ? "waiting" : "remaining";
+}
+
+function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnly, context, save }: {
+  hidden: boolean; expand: boolean; context?: ReactNode; draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
 }) {
   const last = item.steps.at(-1);
   const waiting = last?.kind === "response";
@@ -44,8 +49,10 @@ function ItemReview({ draftKey, owner, item, role, busy, readOnly, context, save
     if (busy || !canAct || (state === "returned" && !text) || (state === "accepted" && text)) return;
     if (await save({ kind: waiting ? "decision" : "response", state, ...(text ? { text } : {}) })) change("");
   }
-  return <details className={s.item} data-review={context ? "" : undefined}>
-    <summary><strong>{item.position}. {item.text}</strong><span>{status}</span></summary>
+  return <details hidden={hidden} open={expand} className={s.item} data-state={group(item)} data-position={item.position} data-review={context ? "" : undefined}>
+    <summary><span className={s.number}>{item.position}</span>
+      <span className={s.instruction}><strong>{item.text}</strong><small>{status}</small></span>
+    </summary>
     {context}
     {item.steps.map(step => <p key={step.seq}>
       <b>{role === "teacher" && step.kind === "response" && "Odgovor studenta, "}{step.state === "returned" ? "Vraćeno na doradu" : labels[step.state]}</b>
@@ -65,13 +72,15 @@ function ItemReview({ draftKey, owner, item, role, busy, readOnly, context, save
           <button type="button" data-bare="" disabled={busy} onClick={() => void submit("kept")}>Zadržavam tekst</button>
         </>}
       </div>
-    </> : !last && <p>Student još nije poslao odgovor.</p>}
+    </> : role === "teacher" && !last && <p>Student još nije poslao odgovor.</p>}
   </details>;
 }
 
 const unknown = "Nema potvrde spremanja. Osvježi plan prije novog pokušaja.";
 const unavailable = "Plan trenutačno nije dostupan. Pokušaj ponovno.";
 export function SharedPlan({ documentId, role, draft, onPublished, contextFor, readOnly = false }: Props) {
+  const [filter, setFilter] = useState<Filter | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [linked, setLinked] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [owner, setOwner] = useState<string | null>(null);
@@ -85,6 +94,19 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
   const latest = plans.at(-1);
   const plan = plans.find(p => p.id === selected) ?? latest;
   const counts = progress(plan?.items ?? []);
+  const active = filter && counts[filter] ? filter : null;
+  const next = plan?.items.find(i => i.steps.at(-1)?.state === "returned") ??
+    plan?.items.find(i => group(i) === "remaining");
+  function goToNext() {
+    setFilter(null);
+    requestAnimationFrame(() => {
+      const row = panel.current?.querySelector<HTMLDetailsElement>('details[data-position="' + next?.position + '"]');
+      if (!row) return;
+      row.open = true;
+      row.querySelector("summary")?.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "start" });
+    });
+  }
   const params = { documentId };
   const payload = !draft || linked ? draft : {
     revision: draft.revision, items: draft.items.map(({ text, nodeId }) => ({ text, nodeId })),
@@ -132,6 +154,10 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
         setOwner(tag || null);
       }
       setLinked(result.body.linked === true);
+      if (!selected && latest?.id !== result.body.plans.at(-1)?.id) {
+        setFilter(null);
+        setExpanded(false);
+      }
       setPlans(result.body.plans);
       return "";
     }, true);
@@ -182,13 +208,16 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
     });
   }
 
-  return <section ref={panel} className={s.root} aria-label="Zajednički plan">
+  return <section ref={panel} className={s.root} data-role={role} aria-label="Zajednički plan">
     <button data-bare="" type="button" aria-expanded={open} disabled={busy} onClick={() => {
       if (!open) refresh();
       setOpen(!open);
     }}>{draft ? "Provjeri plan prije objave" : "Zajednički plan dorade"}<span aria-hidden="true">{open ? "−" : "+"}</span></button>
     <div hidden={!open}>
-      <div className={s.actions}><button type="button" data-bare="" disabled={busy} onClick={refresh}>Osvježi plan</button></div>
+      <div className={s.head}>
+        {plan && <strong>V{plan.revision}, {counts.accepted} od {plan.items.length} riješeno</strong>}
+        <button type="button" data-bare="" disabled={busy} onClick={refresh}>Osvježi plan</button>
+      </div>
       {busy && <p role="status">U tijeku…</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -201,17 +230,34 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
       {!plan && !busy && !error && <p>Još nema objavljenih planova.</p>}
       {plan && <>
         {plans.length > 1 && <label>Objavljeni plan
-          <select value={plan.id} disabled={busy} onChange={e => { setSelected(e.target.value); setNotice(""); }}>
+          <select value={plan.id} disabled={busy} onChange={e => { setSelected(e.target.value); setExpanded(false); setFilter(null); setNotice(""); }}>
             {plans.map((p, i) => <option key={p.id} value={p.id}>Plan {i + 1}, V{p.revision}</option>)}
           </select>
         </label>}
-        <p><b>V{plan.revision}, {counts.accepted} od {plan.items.length} riješeno</b></p>
         <progress aria-label="Prihvaćene stavke" value={counts.accepted} max={plan.items.length} />
-        <p>Čeka pregled ({counts.waiting}), za doradu ({counts.remaining})</p>
+        <div className={s.filters} role="group" aria-label="Filtriraj stavke po statusu">
+          {([["remaining", "Za doradu"], ["waiting", "Čeka pregled"], ["accepted", "Prihvaćeno"]] as const).map(([id, label]) =>
+            <button type="button" key={id} data-bare="" aria-pressed={active === id}
+              disabled={!counts[id]} onClick={() => setFilter(active === id ? null : id)}>
+              <b>{counts[id]}</b>{label}
+            </button>)}
+        </div>
+        {active && <button type="button" data-bare="" onClick={() => setFilter(null)}>Prikaži sve stavke ({plan.items.length})</button>}
+        {!draft && role === "teacher" && contextFor &&
+          <button type="button" data-bare="" className={s.jump} onClick={() => {
+            setFilter(null);
+            setExpanded(!expanded);
+          }}>{expanded ? "Sažmi sve stavke" : "Prikaži sve izmjene"}</button>}
+        {role === "student" && !readOnly && next && !active &&
+          <button type="button" data-bare="" className={s.jump} onClick={goToNext}>
+            {next.steps.length ? "Nastavi doradu" : "Otvori sljedeću stavku"} ({next.position}) <span aria-hidden="true">↓</span>
+          </button>}
+        {role === "student" && !next && <p>{counts.waiting ? "Nastavnik još pregledava tvoje odgovore." : "Sve su stavke prihvaćene."}</p>}
         {plan.items.map(item => {
           const key = JSON.stringify([documentId, role, plan.id, item.id, item.steps.length]);
           return <ItemReview key={key} draftKey={key} owner={owner} role={role} item={item} readOnly={readOnly || !!draft}
-            context={!draft && role === "teacher" && contextFor?.(plan, item)}
+            hidden={!!active && group(item) !== active} expand={expanded}
+            context={!draft && role === "teacher" && contextFor?.(plan, item, expanded)}
             busy={busy || !!error} save={body => save(item, body)} />;
         })}
       </>}

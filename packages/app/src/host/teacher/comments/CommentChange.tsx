@@ -1,5 +1,5 @@
 import { DiffView } from "@ductura/ui";
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useMemo, useEffectEvent, useState, type ReactNode } from "react";
 import type { CommentThread } from "@/client/comments";
 import { blockText, commentBlocks, type LiveBlock, type LiveTextDocument } from "@/components/teacher/comment-place";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -10,6 +10,7 @@ import s from "./change.module.css";
 type ReviewText = {
   documentId: string;
   edition: number | "live";
+  pending: NonNullable<Parameters<typeof readEarlierPlace>[4]>;
   blocks: ReadonlyMap<string, LiveBlock>;
 };
 const TextContext = createContext<ReviewText | null>(null);
@@ -18,39 +19,50 @@ export function ReviewTextProvider({ documentId, doc, edition, children }: {
   documentId: string; doc?: LiveTextDocument | null; edition: number | "live" | null; children: ReactNode;
 }) {
   const value = useMemo<ReviewText | null>(() => doc && edition !== null ? {
-    documentId, edition, blocks: new Map(commentBlocks(doc).map(block => [block.id, block])),
+    documentId, edition, pending: new Map(), blocks: new Map(commentBlocks(doc).map(block => [block.id, block])),
   } : null, [doc, documentId, edition]);
   return <TextContext.Provider value={value}>{children}</TextContext.Provider>;
 }
 
-export function CommentChange({ thread }: { thread: CommentThread }) {
+export function CommentChange({ thread, expand }: { thread: CommentThread; expand?: boolean }) {
   const review = useContext(TextContext);
   const { anchor, revision } = thread;
   if (!review || !anchor || revision === null || thread.comments[0]?.role !== "teacher" ||
       !thread.comments[0].body || (review.edition !== "live" && review.edition <= revision)) return null;
   // A rewritten quote may no longer resolve. Only the original block id can link the paragraphs.
   return <Disclosure key={JSON.stringify([review.documentId, review.edition, thread.id, revision, anchor])}
-    review={review} revision={revision} anchor={anchor} />;
+    expand={expand} review={review} revision={revision} anchor={anchor} />;
 }
 
-function Disclosure({ review, revision, anchor }: { review: ReviewText; revision: number; anchor: TextAnchor }) {
-  const [open, setOpen] = useState(false);
+function Disclosure({ review, revision, anchor, expand }: { expand?: boolean; review: ReviewText; revision: number; anchor: TextAnchor }) {
+  const [open, setOpen] = useState(!!expand);
+  const [lastExpand, setLastExpand] = useState(expand);
+  if (lastExpand !== expand) {
+    setLastExpand(expand);
+    setOpen(!!expand);
+  }
+  const pending = useRef(false);
   const [result, setResult] = useState<EarlierPlace | null>(null);
   const [loading, setLoading] = useState(false);
   const block = review.blocks.get(anchor.nodeId);
   async function load() {
-    if (loading || !block) return;
+    if (pending.current || !block) return;
+    pending.current = true;
     setLoading(true);
-    setResult(await readEarlierPlace(review.documentId, anchor, revision));
+    setResult(await readEarlierPlace(review.documentId, anchor, revision, undefined, review.pending));
+    pending.current = false;
     setLoading(false);
   }
+  const loadOnOpen = useEffectEvent(load);
+  useEffect(() => {
+    if (open && !result) void loadOnOpen();
+  }, [open, result, block]);
   return <div className={s.change} data-comment-change="">
     <button type="button" aria-expanded={open} onClick={(event) => {
       const button = event.currentTarget;
       if (!open && button.getBoundingClientRect().bottom > window.innerHeight * .55) {
         requestAnimationFrame(() => button.scrollIntoView({ block: "start" }));
       }
-      if (!open && !result) void load();
       setOpen(!open);
     }}>{open ? "Sakrij usporedbu" : "Usporedi odlomak"}<span aria-hidden="true">{open ? "−" : "+"}</span></button>
     {open && <div className={s.body}>
