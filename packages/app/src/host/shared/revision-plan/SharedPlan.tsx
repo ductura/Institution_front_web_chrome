@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import type { HostSectionContext } from "@/components/editor/EditorPageWork";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
 import { createApi, type Input } from "@/client/api";
 import type { RevisionPlanOperations } from "@/client/revision-plan-types.generated";
+import { StudentSource, usePlanSources, type VisitQuote } from "./StudentSource";
 import { noteDraft } from "./pending-note";
 import s from "./plan.module.css";
 
@@ -12,6 +14,7 @@ type Item = Plan["items"][number];
 type Step = Input<"work.revision-plan-steps.post">["body"];
 type Role = "teacher" | "student";
 type Props = { documentId: string; role: Role; draft?: Draft; readOnly?: boolean;
+  editor?: HostSectionContext["editor"]; visitQuote?: VisitQuote;
   onPublished?: (plan: Plan) => void;
   submittedRevision?: number | null;
   contextFor?: (plan: Plan, item: Item, expand: boolean) => ReactNode;
@@ -31,8 +34,9 @@ function group(item: Item): Filter {
 }
 
 function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnly, context, save }: {
-  hidden: boolean; expand: boolean; context?: ReactNode; draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
+  hidden: boolean; expand: boolean; context?: ReactNode | ((shown: boolean) => ReactNode); draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
 }) {
+  const [shown, setShown] = useState(false);
   const last = item.steps.at(-1);
   const waiting = last?.kind === "response";
   const accepted = last?.state === "accepted";
@@ -50,11 +54,11 @@ function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnl
     if (busy || !canAct || (state === "returned" && !text) || (state === "accepted" && text)) return;
     if (await save({ kind: waiting ? "decision" : "response", state, ...(text ? { text } : {}) })) change("");
   }
-  return <details hidden={hidden} open={expand} className={s.item} data-state={group(item)} data-position={item.position} data-review={context ? "" : undefined}>
+  return <details onToggle={e => setShown(e.currentTarget.open)} hidden={hidden} open={expand} className={s.item} data-state={group(item)} data-position={item.position} data-review={role === "teacher" && context ? "" : undefined}>
     <summary><span className={s.number}>{item.position}</span>
       <span className={s.instruction}><strong>{item.text}</strong><small>{status}</small></span>
     </summary>
-    {context}
+    {typeof context === "function" ? context(shown && !hidden) : context}
     {item.steps.map(step => <p key={step.seq}>
       <b>{role === "teacher" && step.kind === "response" && "Odgovor studenta, "}{step.state === "returned" ? "Vraćeno na doradu" : labels[step.state]}</b>
       {step.text && <><br />{step.text}</>}
@@ -80,7 +84,7 @@ function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnl
 const unknown = "Nema potvrde spremanja. Osvježi plan prije novog pokušaja.";
 const unavailable = "Plan trenutačno nije dostupan. Pokušaj ponovno.";
 export function SharedPlan(props: Props) {
-  const { documentId, role, draft, onPublished, contextFor, readOnly = false, submittedRevision } = props;
+  const { documentId, role, draft, editor, visitQuote, onPublished, contextFor, readOnly = false, submittedRevision } = props;
   const [cursor, setCursor] = useState<{ planId: string; itemId: string; revision: number } | null>(null);
   const review = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
@@ -97,6 +101,8 @@ export function SharedPlan(props: Props) {
   const panel = useRef<HTMLElement>(null);
   const latest = plans.at(-1);
   const plan = plans.find(p => p.id === selected) ?? latest;
+  const pending = useMemo(() => new Map(), [documentId, owner]);
+  const sources = usePlanSources(documentId, open && role === "student", plans, plan);
   const counts = progress(plan?.items ?? []);
   const active = filter && counts[filter] ? filter : null;
   const next = plan?.items.find(i => i.steps.at(-1)?.state === "returned") ??
@@ -296,7 +302,10 @@ export function SharedPlan(props: Props) {
           const key = JSON.stringify([documentId, role, plan.id, item.id, item.steps.length]);
           return <ItemReview key={key} draftKey={key} owner={owner} role={role} item={item} readOnly={readOnly || !!draft}
             hidden={reviewing ? !selectedItem : !!active && group(item) !== active} expand={showDetails}
-            context={!draft && role === "teacher" && contextFor?.(plan, item, showDetails)}
+            context={role === "student" && item.threadId
+              ? (shown: boolean) => <StudentSource pending={pending} editor={open && shown && !readOnly ? editor : null} documentId={documentId}
+                sources={sources} item={item} revision={plan.revision} visit={readOnly ? undefined : visitQuote} />
+              : !draft && role === "teacher" && contextFor?.(plan, item, showDetails)}
             busy={busy || !!error} save={body => save(item, body)} />;
         })}
       </>}
