@@ -32,6 +32,16 @@ U započetom radu na dodirnom zaslonu od 390 × 844 upiši rečenicu i označi j
 
 Mjerenja u tablici odnose se na označeni tekst. Visina je 44 px. U Chromiumu svih šest parova snimaka donje trake neposredno nakon pokretanja novog rada i u započetom radu jednako je do piksela (tri širine, sa i bez odabira). Usporedba obuhvaća samo traku. Trajni test u quick-tools provjerava da se površine ne preklapaju i da svi alati stanu u jedan red.
 
+## Povratak pisanju nakon navoda
+
+[Provjera na iPhoneu 15](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49581821792) potvrdila je tipkovnicu, promjenu stila i umetnuti navod u izoliranom editoru v4. Provjera povratka pisanju nije prošla. Fokus je ostao u editoru. Zapisnik nije razlikovao položaj gumba, dodirnu površinu i očuvanje probnog teksta.
+
+U lokalnoj simulaciji prikaza 390 × 844 px vidljivi je dio nakon otvaranja tipkovnice bio između 60 i 536 px. Prije promjene gumb je završavao na 841 px. Nakon prilagodbe završava na 533 px. Dodatna obavijest iznad teksta naknadno je pomaknula navod, pa editor pri promjeni visine lista ponovno provjerava položaj kursora.
+
+- [Položaj trake, zumiranje i rotacija](../../packages/app/e2e/quick-tools.spec.ts)
+- [Vidljivost navoda pri naknadnoj promjeni sadržaja](../../packages/app/e2e/quick-source-lookup.spec.ts)
+- [Provjera na fizičkom uređaju](../BROWSERSTACK.md)
+
 ## Sljedeća provjera
 
-Na fizičkom mobitelu otvoriti izbornik stila, umetnuti navod i vratiti se pisanju. Provjeriti da tipkovnica ne prekriva odabrani odlomak ni traku nakon promjene orijentacije.
+Ponoviti iphone-editor na fizičkom uređaju nakon spajanja. Uz rezultat zabilježiti do koje je faze uređaj stigao i je li nakon povratka u uspravni položaj očuvan navod.

@@ -215,6 +215,42 @@ test.describe("Touch controls while writing a real student work", () => {
 
 test.describe("Writing across the phone dock breakpoint", () => {
   test.use({ hasTouch: true, isMobile: true });
+  test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const editor = await openEditor(page);
+    const draft = "Urbani vrtovi";
+    await page.keyboard.insertText(draft);
+    const dismiss = page.getByRole("button", { name: "Spusti tipkovnicu" });
+    const viewport = (height: number, offsetTop: number, scale = 1) =>
+      page.evaluate(values => {
+        const view = window.visualViewport!;
+        for (const [key, value] of Object.entries(values)) Object.defineProperty(view, key, { configurable: true, value });
+        view.dispatchEvent(new Event("resize"));
+        view.dispatchEvent(new Event("scroll"));
+      }, { height, offsetTop, scale });
+    const reachable = async (top: number, bottom: number) => {
+      await expect.poll(() => dismiss.evaluate((button, bounds) => {
+        const rect = button.getBoundingClientRect();
+        return rect.top >= bounds.top && rect.bottom <= bounds.bottom && rect.height >= 44 && rect.width >= 44
+          && button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      }, { top, bottom })).toBe(true);
+      await expect(editor).toBeFocused();
+      await expect(editor).toContainText(draft);
+    };
+    await viewport(476, 60);
+    await reachable(60, 536);
+    await viewport(476, 0);
+    await reachable(0, 476);
+    await viewport(350, 50, 1.5);
+    await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await viewport(168, 38);
+    await reachable(38, 206);
+    await dismiss.tap();
+    await expect(editor).not.toBeFocused();
+    await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);
+  });
+
   test("rotation keeps a single reachable keyboard action and the selected draft", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const editor = await openEditor(page);

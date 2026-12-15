@@ -10,6 +10,7 @@ function device(failure) {
     stage(label) { phase = label; },
     async execute(script) {
       if (script.startsWith('return document.activeElement ===')) return true;
+      if (phase === failure && script.includes('keyboard hit test')) return 'keyboard hit test';
       return phase !== failure;
     },
     async until(check) { if (!await check()) throw Error(phase); },
