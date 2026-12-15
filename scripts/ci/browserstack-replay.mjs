@@ -7,22 +7,35 @@ const play = replay + ' [data-play]';
 const picker = replay + ' [data-rp-v5] select[aria-label="Prijeđi na sesiju"]';
 const position = replay + ' [data-rp-v5] input[type=range]';
 
-// No route, public host or BrowserStack tunnel. The fresh blank page inherits
-// the secure context needed by the editor's record hashing. Only the local
-// build and invented text are transferred, never credentials or work data.
-export async function loadReplay(execute) {
-  const dist = new URL('../../packages/app/test-results/browserstack/', import.meta.url);
-  const [css, js] = await Promise.all(['player.css', 'player.js'].map(name => readFile(new URL(name, dist), 'utf8')));
-  const payload = gzipSync(css).toString('base64');
-  const blank = await execute(`
-    if (location.href !== 'about:blank' || !window.isSecureContext) return false;
+// WebKit can lose Web Crypto after a navigation to about:blank. Create an
+// empty document in place in the disposable HTTPS tab, before any transfer.
+export async function preparePage(execute) {
+  const ok = await execute(`
+    if (location.href !== 'https://example.com/' || !window.isSecureContext || !window.crypto?.subtle) return false;
+    const head = document.createElement('head');
+    const policy = document.createElement('meta');
+    policy.httpEquiv = 'Content-Security-Policy';
+    policy.content = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+    head.append(policy);
+    document.documentElement.replaceChildren(head, document.createElement('body'));
     window.parts = [];
     return true;
   `);
-  if (!blank) throw new Error('Expected a secure blank page');
+  if (!ok) throw new Error('Expected secure test context');
+}
+
+export async function loadReplay(execute, stage) {
+  stage('secure replay document');
+  await preparePage(execute);
+  stage('read replay bundle');
+  const dist = new URL('../../packages/app/test-results/browserstack/', import.meta.url);
+  const [css, js] = await Promise.all(['player.css', 'player.js'].map(name => readFile(new URL(name, dist), 'utf8')));
+  const payload = gzipSync(css).toString('base64');
+  stage('transfer replay styles');
   for (let i = 0; i < payload.length; i += 192000) {
     await execute('window.parts.push(arguments[0]);', payload.slice(i, i + 192000));
   }
+  stage('install replay styles');
   await execute(`
     document.documentElement.lang = 'hr';
     document.documentElement.dataset.theme = 'dark';
@@ -58,7 +71,8 @@ export async function loadReplay(execute) {
   `);
   // WebDriver runs the compiled test entry in the empty test document.
   // No inline script tags, CSP changes or JavaScript evaluation of page data.
-  await execute(`if (location.href !== 'about:blank') throw Error('Wrong page');
+  stage('transfer replay script');
+  await execute(`if (location.href !== 'https://example.com/' || !window.stylesReady) throw Error('Wrong page');
     window.stylesReady.then(() => { ${js}\n });`);
 }
 

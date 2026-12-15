@@ -237,25 +237,16 @@ try {
   } } });
   if (!result.sessionId) throw new Error('Missing session');
   session = '/' + encodeURIComponent(result.sessionId);
-  if (replayOnly) {
-    // Bootstrap a secure, non-Ductura browser context for Web Crypto.
-    // Send no test data to this static HTTPS page.
-    stage = 'prepare secure context';
-    await command('/url', { url: 'https://example.com/' });
-    if (!await execute("return location.origin === 'https://example.com' && isSecureContext"))
-      throw new Error('Unexpected origin');
-  } else {
+  if (!replayOnly) {
     stage = 'open sample';
     await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
     await exercise(actions);
   }
   if (phone === 'iphone') {
-    stage = 'open blank document for replay';
-    await execute("setTimeout(() => location.replace('about:blank'), 50)");
-    await sleep(500);
-    await until(() => execute("return location.href === 'about:blank' && document.readyState === 'complete'"));
-    stage = 'load session player';
-    await loadReplay(execute);
+    stage = 'prepare secure context';
+    await command('/url', { url: 'https://example.com/' });
+    await loadReplay(execute, step => { stage = step; });
+    stage = 'render replay';
     await checkReplay({ ...actions, execute, until, choose: chooseSession });
   }
   passed = true;
@@ -265,7 +256,19 @@ try {
   else if (error.name === 'TimeoutError') reason = 'command timeout';
   else if (error.message === 'Timeout') reason = 'condition timeout';
   console.error('BrowserStack failed:', stage, reason);
-  if (session) await reportLoad();
+  if (session) {
+    await reportLoad();
+    try {
+      console.log('Replay state', await execute(`
+        return {
+          secure: window.isSecureContext, crypto: !!window.crypto?.subtle,
+          styles: !!document.adoptedStyleSheets?.length,
+          fixtureError: !!document.body?.dataset.error,
+          mounted: !!document.querySelector('[data-rp-window]'),
+          playing: !!document.querySelector('[data-play][aria-pressed=true]')
+        };`));
+    } catch { console.log('Replay metrics unavailable'); }
+  }
   process.exitCode = 1;
 } finally {
   if (session) {
