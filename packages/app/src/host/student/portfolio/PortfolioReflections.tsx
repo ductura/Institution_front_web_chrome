@@ -1,6 +1,6 @@
 "use client";
 
-import { backgroundPoll, stagingHost } from "@/client/staging-poll";
+import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
@@ -70,7 +70,9 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
   const lock = useRef(false);
   const version = useRef(0);
   const reading = useRef(false);
-  const refresh = useCallback(async (manual = false) => {
+  const resetPoll = useRef<(() => void) | null>(null);
+  const refresh = useCallback(async (source?: "manual" | "poll") => {
+    const manual = source === "manual";
     if (!current()) { setCards(null); return; }
     // A pointer-down or keydown on Refresh may already have woken the list,
     // even completing the wake read before the click arrives.
@@ -81,6 +83,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     sleeping.current = false;
     setPaused(false);
     reading.current = true;
+    if (source !== "poll") resetPoll.current?.();
     const generation = ++version.current;
     const [feed, own] = await Promise.all([
       readExchange(documentId, "portfolio", current),
@@ -114,12 +117,12 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     const invalidate = (visibleIdle = false) => { version.current++; reading.current = false; setCards(null, visibleIdle); };
     const visibility = () => { if (document.hidden) invalidate(); else void refresh(); };
     void refresh();
-    const stop = backgroundPoll(() => {
+    const poll = resettableBackgroundPoll(() => {
       if (sleeping.current) {
         sleeping.current = false;
         wokeAt.current = performance.now();
       }
-      void refresh();
+      void refresh("poll");
     }, 5000, event => {
       sleeping.current = true;
       // A shared card can be withdrawn during a visible idle pause too.
@@ -140,6 +143,7 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       }
       setPaused(true);
     });
+    resetPoll.current = poll.reset;
     if (!stagingHost()) document.addEventListener("visibilitychange", visibility);
     return () => {
       sleeping.current = true;
@@ -147,7 +151,8 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       version.current++;
       reading.current = false;
       if (takeCreate()) setBusy(false);
-      stop();
+      resetPoll.current = null;
+      poll.stop();
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [open, refresh, setCards, current, student, takeCreate]);
@@ -301,7 +306,7 @@ function StudentWork(props: StudentProps) {
         <div className={styles.row}>
           <h3>Moji osvrti</h3>
           {data.items && <strong>Radova · {works.size}</strong>}
-          <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh(true)}>Osvježi</Button>
+          <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</Button>
           {!adding && <Button disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</Button>}
         </div>
         <p>Privatni osvrt sprema se uz rad i vidiš ga samo ti. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</p>
@@ -441,7 +446,7 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
     <header className={styles.row}>
       <Button tone="quiet" autoFocus onClick={onClose}>Natrag u Studio</Button>
       <span>{title}</span>
-      <Button tone="secondary" disabled={data.busy} onClick={() => void data.refresh(true)}>Osvježi</Button>
+      <Button tone="secondary" disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</Button>
     </header>
     <div className={styles.wrap}>
       <h2>Portfelj napretka</h2>
