@@ -238,7 +238,7 @@ function shelf(c){
   return `<div class="df-zone d-stack">
     <div class="d-between">${row(status('Na polici · '+active.length),d.shelf.length>active.length&&btn('past',u.past?'Na policu':'Povijest police','History','quiet'))}
       ${can&&b&&!u.past?btn('copy','Spremi kopiju','Copy','primary',b.id):''}</div>
-    <div class="df-desk">
+    <div class="df-desk"${!b&&!u.past&&c.privateReview?' data-await-first-text':''}>
       <aside class="df-rail d-stack" data-receive="source">
         <h2>${u.past?'Povijest':'Odloženo uz rad'}</h2>
         ${cards||empty(can&&!u.past?'Odaberi odlomak i spremi kopiju ili ga povuci ovamo.':'Ovdje još nema odlomaka.')}
@@ -288,7 +288,7 @@ function action(c,command,el){
   const item=d.shelf.find(x=>x.id===id);
   const confirm=(kind,key=id)=>u.confirm?.kind===kind&&u.confirm.id===key;
   const stop=msg=>c.toast(msg);
-  const redraw=(msg,seek)=>{delete u.confirm;u.seek=seek;c.refresh(msg)};
+  const redraw=(msg,seek)=>{delete u.confirm;u.seek=seek;if(c.privateReview&&!msg)return c.redraw();c.refresh(msg)};
   const request=(kind,extra={})=>{u.confirm={kind,id,...extra};u.seek='confirm';c.refresh()};
   switch(cmd){
     case 'jump':return c.jump(id);
@@ -438,7 +438,7 @@ function mount(c){
     if(f.id==='df-active'||f.id==='df-target'){
       if(f.id==='df-active'){u.active=f.value;c.pick(f.value)}
       else u.target=f.value;
-      delete u.confirm;c.refresh();return;
+      delete u.confirm;c.privateReview?c.redraw():c.refresh();return;
     }
     if(['df-start','df-finding','df-end'].includes(f.id)){
       const key=f.id.slice(3),hint=root.querySelector('[data-hint="'+key+'"]');
@@ -459,7 +459,7 @@ function mount(c){
       }
       if(c.teacher){
         const n=c.blocks.indexOf(b)+1;
-        u.review.set(id,{side:get(c,'side-'+n),text:get(c,'note-'+n)});
+        u.review.set(id,{side:get(c,'side-'+n),text:root.querySelector('#df-note-'+n).value});
       }
     }
     if(!student(c))return;

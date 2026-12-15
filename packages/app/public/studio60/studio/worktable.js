@@ -253,7 +253,10 @@ function materials(c){
 const makeCard=(c,type,key='')=>({id:c.uid(),type,key,page:1});
 const privateDesk=c=>c.privateReview&&c.teacher&&!c.imported;
 function deskData(c,src){
- const d=local(c);if(d.desk)return d.desk;
+ const d=local(c);
+ // Only a new, untouched desk may receive the same starter cards as a
+ // first visit with text. A stored layout never gets this transient flag.
+ if(d.desk&&!(privateDesk(c)&&src.p.length&&state(c).starter===d.desk))return d.desk;
  const cards=[],add=(kind,v)=>{if(v)cards.push(makeCard(c,kind,v.key))};
  add('p',src.p.find(x=>x.key===(c.args?.block||c.selected))||src.p[0]);
  // Prefer the manuscript. Only a table explicitly attached to a current
@@ -267,7 +270,9 @@ function deskData(c,src){
   }
  }
  add('pdf',src.pdf[0]);cards.push(makeCard(c,'note'));add('table',table);add('ref',src.ref[0]);
- return d.desk={cols:2,cards,notes:{},layouts:[]}
+ d.desk={cols:2,cards,notes:{},layouts:[]};
+ if(privateDesk(c))state(c).starter=src.p.length?null:d.desk;
+ return d.desk
 }
 function deskTable(t){
  return `<div class="wt-table" tabindex="0"><table><thead><tr>${t.headers.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead>
@@ -321,6 +326,7 @@ function watchMaterial(c){
  q(c,'#wt-item')?.addEventListener('change',e=>{(state(c).material??={})[get(c,'kind')]=e.target.value});
 }
 register('desk',{render:desk,firstText(c,next){
+ if(privateDesk(c)&&state(c).starter===local(c).desk&&!c.root.contains(document.activeElement))return true;
  // Only replace the missing material picker. Notes, layout drafts and the
  // teacher's arrangement of cards stay exactly where they are.
  if(!privateDesk(c)||c.blocks.length||next.key!==c.key||get(c,'kind')!=='p')return false;
@@ -339,6 +345,9 @@ register('desk',{render:desk,firstText(c,next){
  q(c,'#wt-kind')?.addEventListener('change',e=>{state(c).type=e.target.value;c.refresh()});
  if(privateDesk(c)){
   const u=state(c),preset=q(c,'#wt-preset');
+  const desk=q(c,'.wt-wrap');
+  const keep=()=>{u.starter=null};
+  for(const event of ['focusin','input','change','pointerdown'])desk.addEventListener(event,keep,{once:true});
   watchMaterial(c);
   preset.value=u.layoutName||'';
   preset.oninput=()=>{u.layoutName=preset.value};
@@ -349,6 +358,7 @@ register('desk',{render:desk,firstText(c,next){
  }
  mountMove(c,(i,j)=>moveCard(c,d,i,j))
 },action(c,cmd,el){
+ if(privateDesk(c))state(c).starter=null;
  const d=local(c).desk,u=state(c),i=+el.closest('[data-wt-item]')?.dataset.wtItem,item=d.cards[i],s=materials(c);
  if(cmd==='backText')return c.close();
  if(cmd==='cols'){d.cols=+el.dataset.cols;return c.refresh()}

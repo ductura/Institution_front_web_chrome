@@ -69,7 +69,9 @@ function keepDraft(c,key,names){
     });
   }
 }
-function pick(c,key,id){ui(c).focus[key]=id;c.pick(id);c.refresh()}
+// Navigating the reading tools must not write an empty private notebook.
+function navigate(c){if(c.privateReview&&!c.imported)c.redraw();else c.refresh()}
+function pick(c,key,id){ui(c).focus[key]=id;c.pick(id);navigate(c)}
 // Move only actions offered by the current review. The form and any unsent
 // text stay mounted while the teacher opens and closes the menu.
 function placeReviewActions(c,commands){
@@ -86,8 +88,8 @@ function placeReviewActions(c,commands){
     if(row.classList.contains('d-row')&&!row.childElementCount)row.remove();
   }
 }
-function screen(name,render,onAction,mount){
-  register(name,{render,action(c,cmd,el){
+function screen(name,render,onAction,mount,firstText){
+  register(name,{render,firstText,action(c,cmd,el){
     const id=el.dataset.id;
     if(cmd==='mn-role')return c.toggleRole();
     if(cmd==='mn-jump')return c.jump(id);
@@ -522,7 +524,7 @@ function lensView(c){
 const lensDraft=c=>'lens:'+role(c)+':'+ui(c).lens+':'+lensBlock(c)?.id;
 screen('lenses',lensView,(c,cmd,id)=>{
   const u=ui(c),b=lensBlock(c);
-  if(cmd==='lens'&&lenses[+id]){u.lens=+id;return c.refresh()}
+  if(cmd==='lens'&&lenses[+id]){u.lens=+id;return navigate(c)}
   if(!b)return;
   if(cmd==='lens-other')return c.go(lenses[u.lens].key,{block:b.id});
   if(cmd==='lens-go')return pick(c,'lens'+u.lens,id);
@@ -543,6 +545,15 @@ screen('lenses',lensView,(c,cmd,id)=>{
   });
   bind(c,'lens-pick',id=>pick(c,'lens'+ui(c).lens,id));
   c.root.querySelector('#mn-lens-text')?.addEventListener('input',e=>{ui(c).draft[lensDraft(c)]=e.target.value});
+},c=>{
+  // The generic idle refresh skips focused controls. The empty view has
+  // only lens tabs, so preserve the focused tab without activating it.
+  const tab=c.root.querySelector('.mn-tab:focus');
+  if(!tab)return;
+  return ()=>{
+    c.redraw();
+    c.root.querySelector('.mn-tab[data-id="'+tab.dataset.id+'"]')?.focus({preventScroll:true});
+  };
 });
 
 

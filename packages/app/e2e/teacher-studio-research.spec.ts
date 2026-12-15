@@ -38,7 +38,7 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
         port.postMessage({ type: "studio-status", ...(event as CustomEvent).detail });
       });
       if (version === "empty") window.addEventListener("test-first-text", () => {
-        port.postMessage({ type: "studio-first-text", title: "Test", blocks: [{ id: "2", text: lastParagraph }] });
+        port.postMessage({ type: "studio-first-text", title: "Novi naslov", blocks: [{ id: "1", text: "Uvod", level: 1 }, { id: "2", text: lastParagraph }] });
       });
       port.postMessage({
         type: "studio-init", title: "Test", version: version === "empty" ? undefined : version, status: "ready", notes: {},
@@ -1067,4 +1067,57 @@ test("the first paragraph enables practice and comments without replacing an unf
   await frame.locator("[data-sys=comment]").click();
   await expect(page.locator("body")).toHaveAttribute("data-target", "2");
   await expect(page.locator("body")).not.toHaveAttribute("data-notes");
+});
+
+test("the first paragraph updates the chapter filter without moving keyboard focus or saving", async ({ page }) => {
+  const { frame, go } = await openReview(page, "empty");
+  await go(10);
+  const filter = frame.locator("#rg-chapter");
+  await filter.focus();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(frame.locator(".d-file")).toContainText("Novi naslov");
+  await expect(filter.locator("option")).toHaveCount(2);
+  await expect(filter).toBeFocused();
+  await filter.selectOption({ label: "Uvod" });
+  await expect(frame.locator(".rg-entry")).toContainText("Uvjeti rasta");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /.+/);
+});
+
+test("a private readiness note survives the first available preparation target", async ({ page }) => {
+  const { frame, go } = await openReview(page, "empty");
+  await go(20);
+  const note = frame.locator("#cc-read-note");
+  await note.fill("Čuvaj napomenu");
+  await note.press("ArrowLeft");
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(frame.locator("#cc-anchor option")).toHaveCount(1);
+  await expect(note).toBeFocused();
+  await expect(note).toHaveValue("Čuvaj napomenu");
+  expect(await note.evaluate(node => (node as HTMLTextAreaElement).selectionStart)).toBe(13);
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /.+/);
+});
+
+test("the consistency check reads the introduction as soon as the first text arrives", async ({ page }) => {
+  const { frame, go } = await openReview(page, "empty", "Cilj je povećati prinos za 110 %.");
+  await go(27);
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(frame.locator(".ev-part .d-quote")).toContainText("Cilj je povećati prinos");
+  await expect(frame.locator(".d-content")).toContainText("izvan uobičajenog raspona");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /.+/);
+});
+
+test("preparation waits for the teacher menu and keeps the private note when dismissed", async ({ page }) => {
+  const { frame, go } = await openReview(page, "empty");
+  await go(20);
+  const menu = frame.locator("[data-sys=teacher]");
+  await frame.locator("#cc-read-note").fill("Ne šalji studentu");
+  await menu.click();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(frame.locator(".d-toast")).toHaveText("Stigao je prvi odlomak rada.");
+  await expect(frame.locator("#d-teacher")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(frame.locator("#cc-read-note")).toHaveValue("Ne šalji studentu");
+  await expect(frame.locator("#cc-anchor option")).toHaveCount(1);
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /.+/);
 });

@@ -33,7 +33,8 @@ function review(name: string) {
     host: "mentor", teacher: true, privateReview: true, title: "Test", version: "V1",
     args: {} as { block?: string }, blocks, root, data: {}, ui: {}, selected: "p1", uid: () => "one", now: () => "Danas",
     comment: vi.fn(), go: vi.fn(), pick: vi.fn(), toast: vi.fn(),
-    refresh() {
+    refresh: vi.fn(() => context.redraw()),
+    redraw() {
       cleanup?.();
       root.innerHTML = tool.render(context);
       cleanup = tool.mount(context);
@@ -82,11 +83,16 @@ it("a discussion update preserves the teacher's selection while composing a hint
   document.body.append(context.root);
   try {
     context.refresh();
+    context.refresh.mockClear();
+    const original = field("hint-1");
     fill("hint-1", "Prvi trag.");
     field("hint-1").focus();
     field("hint-1").setSelectionRange(2, 6);
     feed.available = false;
     events.dispatchEvent(new Event("studio-discussion"));
+    expect(context.refresh).not.toHaveBeenCalled();
+    expect(field("hint-1")).not.toBe(original);
+    expect(field("hint-1").value).toBe("Prvi trag.");
     expect(document.activeElement).toBe(field("hint-1"));
     expect([field("hint-1").selectionStart, field("hint-1").selectionEnd]).toEqual([2, 6]);
   } finally { context.root.remove(); }

@@ -56,6 +56,30 @@
     if(!entry(d,u.source)){u.source=d.rows[0]?.id||'';u.off=false;}
     return {d,u,s:entry(d,u.source)};
   }
+  // The first verified text can carry new bibliography entries as well
+  // as links to existing ones. Leave any active research form in place.
+  function firstReferences(c,next){
+    c.sources=next.sources;
+    const before=c.data.lit60.rows.length;
+    const {d}=model(c);
+    return d.rows.length>before&&!get(c,'title')&&!get(c,'reason');
+  }
+  function firstCitation(c,next){
+    const changed=firstReferences(c,next);
+    const anchor=get(c,'cite-anchor');
+    if(!anchor)return changed&&!get(c,'excerpt');
+    // Use the normal opening selection only for a pristine new form.
+    // Never infer a link for an existing excerpt or a draft already in progress.
+    const u=c.ui.lit60;
+    for(const [id,title] of Object.entries(choices(next)))anchor.add(new Option(title,id));
+    if(!u.editCite&&!u.citeDraft?.tableDraft)anchor.value=next.blocks[0].id;
+    if(changed){
+      const source=get(c,'cite-ref');
+      const labels=picklist(c.data.lit60);
+      for(const row of c.data.lit60.rows.slice(source.options.length))source.add(new Option(labels[row.id],row.id));
+    }
+    return false;
+  }
   function pdfMarks(c,s){
     return (c.data.srcPdf?.marks||[]).filter(m=>(s?.ref&&m.source===s.ref)||(s?.file&&m.file===s.file));
   }
@@ -254,6 +278,7 @@
   }
   register('impact',{
     render:makeImpact,mount:mountImpact,
+    firstText(c,next){c.sources=next.sources;return true;},
     action(c,cmd,el){
       if(shared(c,cmd,el))return;
       const {d,u,s}=model(c),id=el.dataset.id;
@@ -357,7 +382,7 @@
     D30.download(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}),'Ductura-matrica-literature.csv');
   }
   register('matrix',{
-    render:makeMatrix,
+    render:makeMatrix,firstText:firstReferences,
     mount(c){
       const {d,u}=model(c);
       if(u.editRow){
@@ -524,7 +549,7 @@
     </div>`);
   }
   register('debate',{
-    render:makeDebate,
+    render:makeDebate,firstText:firstReferences,
     mount(c){
       const {u}=model(c);
       on(c,'rel-filter',id=>{u.relFilter=id;u.editRel='';c.refresh();});
@@ -655,7 +680,7 @@
     </div>`);
   }
   register('citation',{
-    render:showCite,
+    render:showCite,firstText:firstCitation,
     mount(c){
       const {u}=model(c);
       on(c,'excerpt',id=>{u.excerpt=id;u.writeCite=false;c.refresh();});

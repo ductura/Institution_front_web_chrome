@@ -554,6 +554,9 @@ register('ink',{render:renderInk,mount(c){
 
 // A shared consultation surface, separate from the student's manuscript.
 const washes=['#f5dfd4','#dbece8','#f4e9c2','#e1e6f4'];
+function cardFooter(a,b){
+ return words(wrap((b?'↗ '+(b.heading||'U radu'):'')+(b?'   ·   ':'')+a.by,15.2),15,110,12,16,pigment(a.t),1)
+}
 function cards(c,obj,active){
  return obj.cards.map(a=>{
   const color=pigment(a.t),b=find(c,a.pid);
@@ -564,7 +567,7 @@ function cards(c,obj,active){
   <circle cx="17" cy="21" r="4" fill="${color}"/>
   <g font-family="Arial,sans-serif"><g font-weight="700">${words(wrap(a.head,10.3),30,27,16,19,color,1)}</g>
   ${words(wrap(a.body,12.1),15,52,15,18,'#343228',3)}
-  ${words(wrap((b?'↗ '+(b.heading||'U radu'):'')+(b?'   ·   ':'')+a.by,15.2),15,110,12,16,color,1)}
+  <g class="dc-card-link">${cardFooter(a,b)}</g>
   </g></g>`
  }).join('')
 }
@@ -581,6 +584,9 @@ function activeCard(c){
  if(prefs(c).newCard)return;
  return board.cards.find(x=>x.id===prefs(c).card)||board.cards[0]
 }
+function cardLink(b){
+ return b?`<p class="d-quote">${h(cut(one(b.text),138))}</p>${button('jump','Otvori u radu','ArrowUpRight','quiet',`data-id="${h(b.id)}"`)}`:''
+}
 function cardForm(c){
  const a=activeCard(c),b=find(c,a?.pid),list=db(c).board.cards;
  return `<div class="d-card d-stack dc-inspector">
@@ -590,7 +596,7 @@ function cardForm(c){
  ${field('dcBody','Sadržaj',a?.body||'','Dogovor ili otvoreno pitanje…','area','maxlength="420"')}
  ${select('dcTone','Boja',Object.fromEntries(swatches.map((v,i)=>[i,v])),a?.t??list.length%4)}
  ${select('dcTarget','Povezani odlomak',options(c,true),b?.id||'')}
- ${b?`<div><p class="d-quote">${h(cut(one(b.text),138))}</p>${button('jump','Otvori u radu','ArrowUpRight','quiet',`data-id="${h(b.id)}"`)}</div>`:''}
+ <div id="dcLink" ${b?'':'hidden'}>${cardLink(b)}</div>
  <div class="d-between">${button('storeCard',a?'Spremi':'Dodaj karticu','Check','primary')+(a?button('deleteCard','Ukloni','Trash2','quiet'):'')}</div>
  ${a?`<div class="d-note">Zadnja izmjena · ${h(a.by)}</div>`:''}</div>`
 }
@@ -605,12 +611,12 @@ function renderBoard(c){
  <g class="dc-lines">${edges(obj)}</g><g class="dc-cards">${cards(c,obj,a?.id)}</g>
  <g class="dc-marks" pointer-events="none">${marks(obj.paths)}</g><g class="dc-temp" pointer-events="none"></g></svg></div>
  ${lower(obj.paths)}</div>
- <p class="d-note">Obje uloge rade na istoj ploči u ovom pregledniku. Položaji, veze i potezi spremaju se odmah. Za uređivanje odaberi Pomakni i dodirni karticu.</p></div>
+ <p class="d-note">${c.privateReview&&!c.imported?'Ploča je privatna. Položaji, veze i potezi spremaju se u tvoje bilješke.':'Obje uloge rade na istoj ploči u ovom pregledniku. Položaji, veze i potezi spremaju se odmah.'} Za uređivanje odaberi Pomakni i dodirni karticu.</p></div>
  <aside class="dc-rail">${cardForm(c)}</aside></div>`
 }
 function pickCard(c,id){
  prefs(c).newCard=!id;prefs(c).card=id;
- c.refresh()
+ c.privateReview?c.redraw():c.refresh()
 }
 function place(obj){
  const plan=[];for(let i=0;i<9;i++){
@@ -620,9 +626,24 @@ function place(obj){
  }
  return plan.sort((a,b)=>a.area-b.area)[0]
 }
+function syncCardLink(c,model){
+ const target=q(c,'#dcTarget'),link=q(c,'#dcLink'),card=activeCard(c);
+ const id=prefs(c).cardDrafts?.get(card?.id||'')?.dcTarget??card?.pid;
+ const block=find(model,id);
+ target.value=block?.id||'';
+ link.hidden=!block;
+ link.innerHTML=cardLink(block)
+}
 register('board',{render:renderBoard,firstText(c,next){
  const target=q(c,'#dcTarget');
  if(target)for(const [id,label] of Object.entries(options(next)))target.add(new Option(label,id));
+ syncCardLink(c,next);
+ // Preserve drag targets and keyboard focus while restoring saved card labels.
+ const board=db(c).board;
+ for(const node of c.root.querySelectorAll('[data-card]')){
+  const card=board.cards.find(item=>item.id===node.dataset.card);
+  if(card?.pid)node.querySelector('.dc-card-link').innerHTML=cardFooter(card,find(next,card.pid));
+ }
  return false;
 },mount(c){
  const obj=db(c).board;
@@ -631,10 +652,14 @@ register('board',{render:renderBoard,firstText(c,next){
   for(const name of ['dcTitle','dcBody','dcTone','dcTarget']){
    const field=q(c,'#'+name),value=drafts.get(id)?.[name];
    if(value!==undefined)field.value=value;
-   const remember=()=>drafts.set(id,{...drafts.get(id),[name]:field.value});
+   const remember=()=>{
+    drafts.set(id,{...drafts.get(id),[name]:field.value});
+    if(name==='dcTarget')syncCardLink(c,c)
+   };
    field.addEventListener('input',remember);
    field.addEventListener('change',remember)
   }
+  syncCardLink(c,c);
  }
  q(c,'#dcCardPicker')?.addEventListener('change',e=>pickCard(c,e.target.value));
  return mountSheet(c,true,obj,()=>c.save(),a=>{

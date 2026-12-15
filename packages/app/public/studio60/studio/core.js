@@ -239,9 +239,16 @@ function go(k='home',a={}){
  if(args.block)selected=args.block;
  render(0,true);
 }
-function redrawFirstText(view){
+function redrawFirstText(view,refresh){
  if(ctx!==view||shell.hidden||!head.querySelector('#d-teacher[hidden]')||window.getSelection()?.isCollapsed===false)return;
  const focused=document.activeElement,heading=focused?.id==='d30-title',teacher=focused===head.querySelector('[data-sys=teacher]');
+ // A tool that owns a draft can restore it and its caret across a redraw.
+ if(typeof refresh==='function'){
+  refresh();
+  if(heading)shell.querySelector('#d30-title')?.focus({preventScroll:true});
+  if(teacher)head.querySelector('[data-sys=teacher]').focus({preventScroll:true});
+  return;
+ }
  if(shell.contains(focused)&&!heading&&!teacher&&focused!==scroll)return;
  const y=scroll.scrollTop;
  unmount();
@@ -257,8 +264,11 @@ function firstText(){
  const replay=head.querySelector('[data-sys=work-replay]');
  if(replay)replay.disabled=false;
  const refresh=screens.get(key)?.firstText?.(ctx,model);
- // Keep search results and the caret intact while enabling the toolbar.
- ctx.blocks=model.blocks;
+ // Forms keep their original context while a teacher types. Sync the entire
+ // reading model after the tool has compared its old and new options.
+ Object.assign(ctx,model);
+ const label=head.querySelector('.d-file');
+ if(label&&key!=='blind'&&key!=='peer')label.replaceChildren(model.title,label.querySelector('span'));
  const practice=head.querySelector('[data-sys=rehearse]');
  if(practice)practice.hidden=false;
  // Tools that populated their own pickers skipped render(). Set the same
@@ -270,8 +280,8 @@ function firstText(){
  const waiting=root.querySelector('[data-await-first-text]')||
    (root.querySelector('.d-empty')&&!root.querySelector('input,textarea,select,button,[contenteditable]'));
  if(key!=='home'&&(refresh??waiting)){
-  if(head.querySelector('#d-teacher:not([hidden])'))pendingFirstText=ctx;
-  else redrawFirstText(ctx);
+  if(head.querySelector('#d-teacher:not([hidden])'))pendingFirstText={view:ctx,refresh};
+  else redrawFirstText(ctx,refresh);
  }
  toast('Stigao je prvi odlomak rada.');
 }
@@ -407,9 +417,9 @@ function boot(){
   button.setAttribute('aria-expanded',String(show));
   if(!show&&pendingFirstText){
    // Let Escape restore focus or a selected command change screens first.
-   const view=pendingFirstText;
+   const {view,refresh}=pendingFirstText;
    pendingFirstText=null;
-   queueMicrotask(()=>redrawFirstText(view));
+   queueMicrotask(()=>redrawFirstText(view,refresh));
   }
  }
  shell.addEventListener('focusin',e=>{
