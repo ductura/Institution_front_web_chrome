@@ -670,7 +670,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
     // Prototype toolbar2.js 124: offered only where the gutter can be drawn (wider than 1050 px).
     ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewGutter", label: `${gutterOn ? "✓ " : ""}${marksHr.gutterToggle}` }] : []),
-    ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewPageEstimate", label: `${pageEstimate && !paged ? "✓ " : ""}${marksHr.pages.toggle}`, disabled: paged, hint: paged ? pagedHr.estimateHint : undefined }] : []),
+    ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [paged
+      ? { id: "viewPageEstimate", label: marksHr.pages.toggle, disabled: true, hint: pagedHr.estimateHint }
+      : { id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` }] : []),
     { kind: "heading", label: "Pisanje" },
     ...spellingItems(spelling ? menuState(spelling, editor) : null, editorSpellingHr.next),
     { id: "viewAddons", label: editorAddonsHr.title, hint: editorAddonsHr.menuHint },

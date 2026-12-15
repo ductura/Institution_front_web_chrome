@@ -9,6 +9,7 @@ import { Mapping } from "@tiptap/pm/transform";
 import type { Transaction } from "@tiptap/pm/state";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop";
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
 import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../../../../editor-core/src/outline/index.ts";
 
@@ -114,7 +115,8 @@ function headingPositions(doc: TocDoc): Map<string, number> {
   let i = 0;
   doc.forEach((node, offset) => {
     if (node.type.name !== "heading") return;
-    const id = typeof node.attrs.id === "string" && node.attrs.id !== "" ? node.attrs.id : null;
+    const raw = node.attrs[NODE_ID_ATTRIBUTE];
+    const id = typeof raw === "string" && raw !== "" ? raw : null;
     out.set(id ?? `heading-${i}`, offset);
     i += 1;
   });

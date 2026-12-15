@@ -183,7 +183,7 @@
 /* STUD-1: the package's phone head: the logo with the serif "Ductura", and "Predaj rad" with the send icon. */
 .phoneLabel { display: none; }
 @media (max-width: 640px) {
-  .one .mark { gap: 4px; min-width: 0; }
+  .one .mark { gap: 4px; min-width: 32px; min-height: 40px; }
   .one .wordmark { display: inline; font-family: var(--ff-display); font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.048em; color: var(--ink); padding-top: 5px; }
   .one .fullLabel { display: none; }
   .one .phoneLabel { display: inline-flex; align-items: center; gap: 6px; }

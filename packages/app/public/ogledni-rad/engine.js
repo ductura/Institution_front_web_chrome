@@ -157,30 +157,30 @@ function layoutPages(){
  $$(':scope > [data-page-band]',paper).forEach(n=>n.remove());
  if(!prefs.pages||!paper.clientWidth)return;
  const width=paper.clientWidth,gap=width<600?16:26,margin=width<600?42:60;
- const height=Math.max(700,Math.round(width*29.7/21)),top=paper.getBoundingClientRect().top;
+ const height=Math.max(700,Math.round(width*29.7/21)),paperTop=paper.getBoundingClientRect().top;
  const {numberStart,romanFront,numberPosition}=experience.numberingFor(work.profile);
  const breaks=[],rules=[],blocks=[...ed.children];
  // Read the uninterrupted manuscript once. Keep headings with the following
  // block, and let an oversized table or paragraph extend its sheet intact.
  const rects=blocks.map(n=>n.getBoundingClientRect());
  let introPage=numberStart==='intro'?Infinity:1;
- let previous=ed.getBoundingClientRect().top-top,shift=0,start=0,force=!!work.fields.cover;
+ let previous=ed.getBoundingClientRect().top-paperTop,shift=0,start=0,force=!!work.fields.cover;
  for(let i=0;i<blocks.length;i++){
   const n=blocks[i],rect=rects[i];
   if(n.hasAttribute('data-page')){
    force=true;
-   if(rect.height)previous=rect.bottom-top;
+   if(rect.height)previous=rect.bottom-paperTop;
    continue
   }
   const intro=introPage===Infinity&&n.matches('h2')&&experience.isIntro(n.textContent);
   const heading=n.matches('h2,h3,h4'),next=blocks[i+1];
   const pair=heading&&next&&!next.matches('h2,h3,h4,[data-page]');
-  const bottom=(pair?rects[i+1]:rect).bottom-top;
+  const bottom=(pair?rects[i+1]:rect).bottom-paperTop;
   if(force||i>0&&(intro||bottom+shift>start+height-margin)){
    const end=Math.max(start+height,previous+shift+margin);
    breaks.push(end);start=end+gap;
    rules.push('#writing>:nth-child('+(i+1)+'){margin-top:'+(start+margin-previous-shift)+'px}');
-   shift=start+margin-(rect.top-top)
+   shift=start+margin-(rect.top-paperTop)
   }
   if(intro)introPage=breaks.length+1;
   force=false;previous=bottom;

@@ -24,8 +24,8 @@ const margin = (v: unknown): v is number => typeof v === "number" && v >= 1 && v
 
 function marginsOf(value: unknown): Margins | null {
   if (!record(value)) return null;
-  const { top, right, bottom, left } = value;
-  return margin(top) && margin(right) && margin(bottom) && margin(left) ? { top, right, bottom, left } : null;
+  const { top: upper, right, bottom, left } = value;
+  return margin(upper) && margin(right) && margin(bottom) && margin(left) ? { top: upper, right, bottom, left } : null;
 }
 
 /** A confirmed assignment package takes precedence over the local example profile.

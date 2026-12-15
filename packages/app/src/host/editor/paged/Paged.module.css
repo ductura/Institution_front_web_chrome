@@ -33,7 +33,7 @@
 .gap[data-align="right"] > :global(.ductura-page-gap__f) { justify-content: flex-end; }
 .gap > :global(.ductura-page-gap__f) > b { font-weight: 400; font-size: calc(var(--pg-fs) * 0.92); color: var(--ink-2); }
 /* Continue the surrounding canvas between sheets. */
-.gap > :global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); box-shadow: inset 0 3px 6px #0001, inset 0 -2px 3px #0001; }
+.gap > :global(.ductura-page-gap__g) { height: var(--pg-gap); background: var(--ground); }
 .gap > :global(.ductura-page-gap__h) { height: var(--pg-mt); }
 /* The last foot only, the sheet's own bottom margin carrying on under it (`#pgEnd`). */
 .gap[data-end] { height: var(--pg-mb); margin-bottom: calc(-1 * var(--pg-mb)); }

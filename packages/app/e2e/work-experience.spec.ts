@@ -292,15 +292,21 @@ test("numbered paper keeps the introduction and its first paragraph together on 
   const feet = editor.locator(".ductura-page-gap__f");
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
-    await expect(feet.first()).toHaveText("I");
+    // The generated table of contents occupies I, the summary II, the introduction 1.
+    await expect(page.locator("[data-sheet-toc] + .ductura-page-gap .ductura-page-gap__f")).toHaveText("I");
+    await expect(page.locator("[data-sheet-toc] li button").first()).toHaveText(/Sažetak\s*II$/);
+    await expect(page.locator("[data-sheet-toc] li button").nth(1)).toHaveText(/Uvod\s*1$/);
+    await expect(feet.first()).toHaveText("II");
     await expect(feet.nth(1)).toHaveText("1");
     const gap = editor.locator(".ductura-page-gap__g").first();
     await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
     await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
+    // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
+    await expect.poll(() => gap.evaluate((el) => Math.abs(
+      el.getBoundingClientRect().width - el.closest("article")!.getBoundingClientRect().width,
+    ))).toBeLessThan(2);
     await gap.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await settle(page);
-    const sizes = await gap.evaluate((el) => [el.getBoundingClientRect().width, el.closest("article")!.getBoundingClientRect().width]);
-    expect(Math.abs(sizes[0]! - sizes[1]!)).toBeLessThan(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: info.outputPath(`introduction-${width}.jpg`), quality: 90, caret: "hide" });
   }

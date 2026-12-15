@@ -10,7 +10,7 @@ export const pagesMessages = {
   fromRules: "iz pravila fakulteta",
   general: "opća vrijednost",
   rulesHeading: "Iz pravila",
-  breakNote: "Prijelomi stranica na listu mjereni su u pregledniku i mogu se razlikovati za redak ili dva. Točan prijelom daje izvoz.",
+  breakNote: "Prijelomi i brojevi stranica na zaslonu ovise o širini prikaza i veličini slova. Prije predaje provjerite izvezeni dokument.",
   close: "Zatvori",
   numberBottomCenter: "dolje u sredini",
   numberBottomRight: "dolje desno",
