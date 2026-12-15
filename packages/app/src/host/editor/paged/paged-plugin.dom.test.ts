@@ -39,7 +39,7 @@ describe("page gaps", () => {
     const view = viewOf();
     const second = view.state.doc.child(0).nodeSize;
     view.dispatch(view.state.tr.setMeta(PAGED_KEY, { breaks: [{ pos: second, page: 2 }], pages: 2, align: "center" }));
-    const gaps = [...view.dom.querySelectorAll(`.${GAP_CLASS}`)];
+    const gaps = [...view.dom.parentElement!.querySelectorAll(`.${GAP_CLASS}`)];
     expect(gaps.map((g) => g.textContent)).toEqual(["1", "2"]);
     expect(gaps[0]?.nextElementSibling?.textContent).toBe("Drugi odlomak.");
     expect(view.state.doc.textContent).toBe("Prvi odlomak.Drugi odlomak.Treći odlomak.");
@@ -59,13 +59,13 @@ describe("page gaps", () => {
     const view = viewOf();
     const second = view.state.doc.child(0).nodeSize;
     view.dispatch(view.state.tr.setMeta(PAGED_KEY, { breaks: [{ pos: second, page: 2 }], pages: 2, align: "center" }));
-    const gapsBefore = () => [...view.dom.querySelectorAll(`.${GAP_CLASS}`)].map((g) => g.nextElementSibling?.textContent ?? "(end)");
+    const gapsBefore = () => [...view.dom.parentElement!.querySelectorAll(`.${GAP_CLASS}`)].map((g) => g.nextElementSibling?.textContent ?? "(end)");
     expect(gapsBefore()).toEqual(["Drugi odlomak.", "(end)"]);
     for (const ch of "novo") view.dispatch(view.state.tr.insertText(ch, 1));
     view.dispatch(view.state.tr.insertText("kraj", view.state.doc.content.size - 1));
     expect(PAGED_KEY.getState(view.state)?.breaks[0]?.pos).toBe(second + 4);
     expect(gapsBefore()[0]).toBe("Drugi odlomak.");
-    expect(view.dom.querySelectorAll(`.${GAP_CLASS}`)).toHaveLength(2);
+    expect(view.dom.parentElement!.querySelectorAll(`.${GAP_CLASS}`)).toHaveLength(2);
     view.dispatch(view.state.tr.split(3));
     expect(gapsBefore()[0]).toBe("Drugi odlomak.");
     view.destroy();
@@ -77,7 +77,7 @@ describe("page gaps", () => {
     const pos = view.state.doc.child(0).nodeSize;
     for (const [align, labels, fill] of [["center", ["I", 1], 16], ["right", [null, 1], 25], ["center", [1, 2], 0]] as const) {
       view.dispatch(view.state.tr.setMeta(PAGED_KEY, { breaks: [{ pos, page: 2, fill }], pages: 2, align, labels }));
-      const gaps = [...view.dom.querySelectorAll<HTMLElement>("." + GAP_CLASS)];
+      const gaps = [...view.dom.parentElement!.querySelectorAll<HTMLElement>("." + GAP_CLASS)];
       expect(gaps.map((gap) => gap.textContent)).toEqual(labels.map((label) => String(label ?? "")));
       expect(gaps[1]?.dataset.align).toBe(align);
       expect(gaps[0]?.style.paddingTop).toBe(fill ? fill + "px" : "");
@@ -86,9 +86,23 @@ describe("page gaps", () => {
     view.destroy();
   });
 
+  it("leaves the last paragraph editable and clears the external footer when the view closes", () => {
+    const view = viewOf();
+    const host = view.dom.parentElement!;
+    view.dispatch(view.state.tr.setMeta(PAGED_KEY, { breaks: [], pages: 1, endFill: 700, align: "center" }));
+    expect(view.dom.lastElementChild?.tagName).toBe("P");
+    const footer = host.querySelector<HTMLElement>("[data-end]")!;
+    expect(footer.previousElementSibling).toBe(view.dom);
+    expect(footer.style.paddingTop).toBe("700px");
+    view.dispatch(view.state.tr.insertText("Početak ", 1));
+    expect(host.querySelector("[data-end]")).toBe(footer);
+    view.destroy();
+    expect(host.querySelector("[data-end]")).toBeNull();
+  });
+
   it("draws nothing before the sheet is measured", () => {
     const view = viewOf();
-    expect(view.dom.querySelectorAll(`.${GAP_CLASS}`)).toHaveLength(0);
+    expect(view.dom.parentElement!.querySelectorAll(`.${GAP_CLASS}`)).toHaveLength(0);
     view.destroy();
   });
 });

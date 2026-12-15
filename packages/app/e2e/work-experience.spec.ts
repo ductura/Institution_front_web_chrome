@@ -289,7 +289,9 @@ test("numbered paper keeps the introduction and its first paragraph together on 
   const editor = page.locator('.editor-surface .ProseMirror[contenteditable="true"]').first();
   await expect(editor).toContainText("Sažetak");
   await skipGuide(page);
-  const feet = editor.locator(".ductura-page-gap__f");
+  const feet = page.locator(".editor-surface .ductura-page-gap__f");
+  await expect(editor.locator("[data-end]")).toHaveCount(0);
+  await expect(page.locator(".editor-surface .ProseMirror + [data-end]")).toHaveCount(1);
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
     // The generated table of contents occupies I, the summary II, the introduction 1.

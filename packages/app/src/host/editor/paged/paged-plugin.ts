@@ -1,6 +1,6 @@
 // ED-133: the page gaps on the sheet, as widgets between blocks; the document itself never changes.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { changesPlainTextOnly } from "../../../../../editor-core/src/editor/text-only-edit";
@@ -60,15 +60,45 @@ export function gapElement(page: string | number | null, align: Drawn["align"], 
   gap.append(foot, band, head);
   return gap;
 }
+// Keep the trailing paper OUTSIDE contenteditable. A large, non-editable
+// decoration after the last paragraph can steal the caret on Ctrl+End/Enter.
+function lastFooter(view: EditorView) {
+  let foot: HTMLElement | undefined;
+  let previous: Drawn | undefined;
+  const update = () => {
+    const pages = PAGED_KEY.getState(view.state);
+    if (!pages?.pages) {
+      foot?.remove();
+      foot = previous = undefined;
+      return;
+    }
+    if (previous?.labels === pages.labels && previous?.pages === pages.pages &&
+        previous.align === pages.align && previous.endFill === pages.endFill) return;
+    previous = pages;
+    foot?.remove();
+    foot = gapElement(labelOf(pages, pages.pages), pages.align, view.dom.ownerDocument, true, pages.endFill);
+    foot.onmousedown = (event) => event.preventDefault();
+    foot.onclick = () => {
+      if (!view.editable || view.isDestroyed) return;
+      view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)).scrollIntoView());
+      view.focus();
+    };
+    view.dom.after(foot);
+  };
+  update();
+  return { update, destroy: () => foot?.remove() };
+}
+
 export function pagedPlugin(): Plugin<Drawn> {
   return new Plugin<Drawn>({
     key: PAGED_KEY,
+    view: lastFooter,
     state: {
       init: () => NONE,
       apply(tr: Transaction, was: Drawn) {
         const next = tr.getMeta(PAGED_KEY) as Drawn | undefined;
         if (next) return next;
-        if (!tr.docChanged || !was.pages) return was;
+        if (!tr.docChanged || !was.breaks.length) return was;
         const moved: Drawn = { ...was, breaks: was.breaks.map((b) => ({ ...b, pos: tr.mapping.map(b.pos, -1) })) };
         const built = widgetsOf.get(was);
         if (built && built.doc === tr.before && changesPlainTextOnly(tr)) widgetsOf.set(moved, { set: built.set.map(tr.mapping, tr.doc), doc: tr.doc });
@@ -78,18 +108,17 @@ export function pagedPlugin(): Plugin<Drawn> {
     props: {
       decorations(state: EditorState) {
         const drawn = PAGED_KEY.getState(state);
-        if (!drawn || drawn.pages === 0) return null;
+        if (!drawn?.breaks.length) return null;
         const built = widgetsOf.get(drawn);
         if (built && built.doc === state.doc) return built.set;
         const size = state.doc.content.size;
-        const widget = (pos: number, page: number, fill = 0, end = false) => {
+        const widget = (pos: number, page: number, fill = 0) => {
           const label = labelOf(drawn, page);
-          const key = [end ? "end" : "page", page, label, drawn.align, fill].join("-");
+          const key = ["page", page, label, drawn.align, fill].join("-");
           return Decoration.widget(Math.max(0, Math.min(pos, size)),
-            () => gapElement(label, drawn.align, document, end, fill), { side: end ? 1 : -1, key, ignoreSelection: true });
+            () => gapElement(label, drawn.align, document, false, fill), { side: -1, key, ignoreSelection: true });
         };
         const widgets = drawn.breaks.map((b) => widget(b.pos, b.page - 1, b.fill));
-        widgets.push(widget(size, drawn.pages, drawn.endFill, true));
         const set = DecorationSet.create(state.doc, widgets);
         widgetsOf.set(drawn, { set, doc: state.doc });
         return set;
