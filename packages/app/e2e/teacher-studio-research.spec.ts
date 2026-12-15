@@ -1383,3 +1383,38 @@ test("Enter keeps focus through adding, cancelling and selecting practice items"
     await expect(control(select)).toBeFocused();
   }
 });
+
+test("mobile co-mentor agreement remains private and transferable only on its original passage", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  const original = { id: "2", text: "Na uzorku 12 i 8 biljaka prosjek je 10." };
+  const other = { id: "3", text: "Uvjeti rasta utječu na prinos." };
+  const agreement = "Objasni uzorak i prikaži izračun prosjeka.";
+  const transfer = frame.locator("[data-do=cc-pair-comment]");
+  await go(25);
+  await frame.locator("#cc-partner").fill("Iva Primjer");
+  await frame.locator("#cc-topic").fill("Uzorak");
+  await frame.locator("#cc-lead").fill("Objasni uzorak.");
+  await click("cc-pair-create");
+  await frame.locator("#cc-view").fill("Prikaži izračun.");
+  await click("cc-view");
+  await frame.locator("#cc-consensus").fill(agreement);
+  await click("cc-propose");
+  await click("cc-other");
+  await click("cc-agree");
+  await expect(transfer).toBeVisible();
+  const reopen = async (rows: typeof original[]) => {
+    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("test-reopen-work", { detail })), rows);
+    await expect(frame.getByRole("searchbox")).toBeVisible();
+    await go(25);
+    await expect(frame.getByText(agreement, { exact: true })).toBeVisible();
+    await expect(frame.locator("[data-do=cc-pair-add]")).toBeEnabled();
+  };
+  await reopen([other, original]);
+  await expect(transfer).toBeVisible();
+  await reopen([other, { ...original, text: original.text + " Uzorak je proširen." }]);
+  await expect(transfer).toHaveCount(0);
+  await reopen([other]);
+  await expect(transfer).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute("data-action", "studio-comment");
+});

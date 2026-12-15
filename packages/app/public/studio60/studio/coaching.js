@@ -788,22 +788,41 @@
        row(actionBtn('pair-create','Otvori raspravu','Users'))+note('U ovom primjeru uloge se izmjenjuju na uređaju.'):
        blank(live(c)?'Za raspravu s komentorom potreban je odlomak iz rada.':'Prvo dodaj odlomak u rad.',live(c))))
   }
+  function pairWarning(c,p){
+    if(!live(c)||!p)return '';
+    const block=paragraph(c,p.pid);
+    if(!block||block.kind!=='p'||!block.text.trim())return 'Odlomak je uklonjen.';
+    if(!p.text?.trim())return 'Izvorni tekst odlomka nije sačuvan.';
+    if(p.version!==undefined&&p.version!==c.version)return 'Rasprava se odnosi na drugu verziju rada.';
+    return block.text!==p.text?'Odlomak je izmijenjen.':'';
+  }
   function renderPair(c){
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair);
     const rail=card(between(smallTitle('Dogovori uz rad'),pill(String(m.pairs.length)))+
-      (m.pairs.map((y,i)=>menuItem('pair',y.id,i+1,y.topic,nameOf(c,y.pid)+' · '+(y.final?'Dogovoreno':y.proposal?'Čeka potvrdu':'Otvoreno'),y===p&&!u.addPair,!!y.final)).join('')||blank('Još nema dogovora.'))+
+      (m.pairs.map((y,i)=>{
+        const stale=pairWarning(c,y);
+        const status=stale?states.earlier:y.final?'Dogovoreno':y.proposal?'Čeka potvrdu':'Otvoreno';
+        return menuItem('pair',y.id,i+1,y.topic,nameOf(c,y.pid)+' · '+status,y===p&&!u.addPair,!stale&&!!y.final)
+      }).join('')||blank('Još nema dogovora.'))+
       row((c.teacher?b('pair-add','Nova rasprava','Plus'):'')+flip(c)));
 
     if(c.teacher&&(!p||u.addPair))return split(newPair(c),rail);
     if(!p)return split(card(title('Zajednička uputa')+note('Kad mentori usklade preporuke, ovdje ćeš vidjeti dogovor.')),rail);
+    const warning=pairWarning(c,p);
     const who=u.second?'second':'lead',name=k=>k==='lead'?c.mentor||'Mentor':p.partner;
-    const people=['lead','second'].map(k=>`<div class="cc-person ${c.teacher&&k===who?'cc-active':''}"><small>${k==='lead'?'Mentor':'Komentor'}</small><strong>${h(name(k))}</strong><p class="cc-prose">${h(p[k]||'Čeka se prijedlog.')}</p></div>`).join('');
+    const people=['lead','second'].map(k=>`<div class="cc-person ${!warning&&c.teacher&&k===who?'cc-active':''}"><small>${k==='lead'?'Mentor':'Komentor'}</small><strong>${h(name(k))}</strong><p class="cc-prose">${h(p[k]||'Čeka se prijedlog.')}</p></div>`).join('');
     const change=k=>`<button type="button" aria-pressed="${who===k}" data-do="cc-side" ${attr(k)}>${k==='lead'?'Mentor':'Komentor'}</button>`;
-    const lead=card(between(eyebrow('Usklađivanje preporuka'),pill(p.final?'Dogovoreno':'Otvoreno',!!p.final))+title(p.topic)+
-      blockRef(c,p.pid,p.text)+`<div class="cc-people">${people}</div>`+
+    const lead=card(between(eyebrow('Usklađivanje preporuka'),pill(warning?states.earlier:p.final?'Dogovoreno':'Otvoreno',!warning&&!!p.final))+title(p.topic)+
+      (warning?note(warning+' Rasprava ostaje privatna. Za aktualni tekst otvori novu raspravu.'):'')+
+      blockRef(c,p.pid,p.text,false,true)+`<div class="cc-people">${people}</div>`+
       (p.clarify?conversation(c.author||'Student',p.clarify):'')+
       (p.notes.length?fold('Razmjena mišljenja · '+p.notes.length,p.notes.map(x=>conversation(name(x.author),x.text,x.date)).join(''),!p.final):''));
     let area='';
+    if(warning){
+      const history=p.final||p.proposal;
+      return split(lead+(history?card(eyebrow(p.final?'Ranija zajednička uputa':'Raniji prijedlog')+
+        quote(history)+note(p.final?[name('lead')+' i '+name('second'),p.date].filter(Boolean).join(' · '):name(p.author))):''),rail)
+    }
     if(p.final)area=eyebrow('Zajednička uputa')+quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date)+
       (c.privateReview?note(c.comment?'Uputa je privatna. U komentar se prenosi samo tekst upute uz odabrani odlomak. Student ga vidi tek nakon slanja komentara.':'Uputa ostaje privatna u Studiju.'):'')+
       (c.comment?row(actionBtn('pair-comment','Prenesi uputu u komentar','Send')):p.read?pill('Student je pročitao dogovor',true):c.teacher?row(flip(c)):row(actionBtn('pair-read','Jasno mi je','Check')+go('jump','Otvori odlomak','ArrowUpRight',p.pid)));
@@ -855,10 +874,13 @@
       if(!partner||partner===c.mentor)return msg(c,'Navedi drugu osobu kao komentora.','partner');
       if(!pid||!topic||!lead)return msg(c,'Odaberi ulomak i ispuni prijedlog.',''+(!topic?'topic':'lead'));
       const item={id:c.uid(),pid,topic,lead,partner,text:paragraph(c,pid)?.text||'',second:'',notes:[],final:'',proposal:'',author:'',clarify:''};
+      if(live(c))item.version=c.version;
       delete u.pairForm;
       m.partner=partner;m.pairs.unshift(item);u.pair=item.id;u.addPair=false;u.second=true;
       return refreshPractice(c,event,'#cc-view',live(c)?'Prijedlog za drugog mentora spremljen je privatno.':'U primjeru sada piše komentor.')
     }
+    const warning=pairWarning(c,p);
+    if(warning)return c.toast(warning);
     if(cmd==='pair-comment'&&c.comment&&p?.final){
       if(paragraph(c,p.pid)?.text!==p.text)return c.toast('Odlomak se promijenio. Provjeri rad.');
       return c.comment(p.pid,p.final);
