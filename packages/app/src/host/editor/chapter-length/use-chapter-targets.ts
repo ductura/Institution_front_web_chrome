@@ -19,7 +19,7 @@ export function useChapterTargets(enabled: boolean): ChapterTargets {
     if (!enabled || !assignmentId) return;
     let active = true;
     void read(assignmentId).catch(() => NO_TARGETS).then((targets) => {
-      if (active) setAnswer({ read, targets });
+      if (active) setAnswer(targets.size === 0 ? null : { read, targets });
     });
     return () => { active = false; };
   }, [enabled, read]);

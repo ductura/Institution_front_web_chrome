@@ -18,6 +18,32 @@ function Panel() {
 }
 
 describe("chapter requirements of one open work", () => {
+  it.each(["empty", "offline"])("does not redraw the panels on an initial %s result", async (result) => {
+    const root = createRoot(document.createElement("div"));
+    const previous = location.href;
+    const rendered = vi.fn();
+    const read = vi.fn(async () => {
+      if (result === "offline") throw new Error("offline");
+      return new Map();
+    });
+    function Section() {
+      const current = useChapterTargets(true);
+      rendered(current.size);
+      return null;
+    }
+    try {
+      history.replaceState(null, "", "/aplikacija/student/radni-prostor/" + id);
+      await act(async () => {
+        root.render(h(ChapterReads.Provider, { value: chapterReadsFor(id, read) }, h(Section), h(Section), h(Section)));
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(rendered.mock.calls).toEqual([[0], [0], [0]]);
+    } finally {
+      act(() => root.unmount());
+      history.replaceState(null, "", previous);
+    }
+  });
+
   it("shares a pending read across panels and ignores a late answer from the previous editor", async () => {
     const host = document.createElement("div");
     const root = createRoot(host);
