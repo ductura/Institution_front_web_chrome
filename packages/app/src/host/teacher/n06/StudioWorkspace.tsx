@@ -93,6 +93,9 @@ export default function StudioWorkspace(props: Props) {
   const defence = useDefence(props.visible, channel, () => manuscriptBlocks(props));
   const [sentence, setSentence] = useState<Sentence | null>(null);
   const sent = useRef(false);
+  // Match a prepared response to the exact passage the teacher reviewed.
+  // The anchor quote may cover only the first 100 characters.
+  const reviewed = useRef<ReturnType<typeof manuscriptBlocks>>([]);
   const generation = useRef(0);
   const { visible, onClose, onTools, manuscript } = props;
 
@@ -103,6 +106,7 @@ export default function StudioWorkspace(props: Props) {
         !current() || !channel.current || !manuscript.current) return;
     const input = snapshot(props);
     if (!input.blocks.some(block => !block.level && block.text.trim())) return;
+    reviewed.current = input.blocks;
     channel.current.postMessage({ ...input, type: "studio-first-text", sources: props.sources ?? [] });
     setWaitingForText(false);
   }, [waitingForText, visible, props, current, manuscript]);
@@ -154,6 +158,7 @@ export default function StudioWorkspace(props: Props) {
       if (sent.current) channel.current?.postMessage({ type: "studio-hide" });
       sent.current = false;
       setWaitingForText(false);
+      reviewed.current = [];
       practice.current = null;
       setExample(false);
       setRehearsal(null);
@@ -177,6 +182,7 @@ export default function StudioWorkspace(props: Props) {
       void sync.open().then(saved => {
         if (request !== generation.current || target !== channel.current || !sent.current || !modal.open) return;
         if (wheel.current) modal.setAttribute("data-wheel", "");
+        reviewed.current = input.blocks;
         target.postMessage({ ...input, ...saved, wheel: wheel.current, sources: props.sources ?? [], defence: defence.latest.current });
         setWaitingForText(props.version === undefined && !input.blocks.some(block => !block.level && block.text.trim()));
         frame.current?.focus();
@@ -237,8 +243,12 @@ export default function StudioWorkspace(props: Props) {
       } else if (message?.type === "studio-retry") {
         void sync.retry();
       } else if (message?.type === "studio-comment") {
+        const passage = reviewed.current.find(block => block.id === message.id && !block.level);
         if (props.selection && message.body) {
           channel.current?.postMessage({ type: "studio-busy" });
+        } else if (message.body && (!passage || !manuscript.current ||
+            elementsById(manuscript.current).get(passage.id)?.textContent !== passage.text)) {
+          channel.current?.postMessage({ type: "studio-passage-changed" });
         } else if (typeof message.id !== "string" || typeof message.quote !== "string" ||
             (message.start !== undefined && !Number.isSafeInteger(message.start)) ||
             typeof message.body !== "string" || message.body.length > 2000 ||

@@ -420,6 +420,20 @@
   }
   const blindTarget=c=>para(c).find(x=>x.id===(ui(c).blindId||(c.privateReview&&c.selected)))||para(c)[0];
   const blindKey=c=>'blind-'+blindTarget(c)?.id;
+  // Compare the reviewed passage without putting its contents in private notes.
+  function passageTag(block){
+    let hash=2166136261;
+    for(let i=0;i<block.text.length;i++)hash=Math.imul(hash^block.text.charCodeAt(i),16777619);
+    return block.text.length+'-'+(hash>>>0);
+  }
+  function reviewChange(c,block,tag,action,saved=false){
+    if(!realReview(c)||!block||(!tag&&!saved)||tag===passageTag(block))return action;
+    const label=tag?'Odlomak je izmijenjen. Provjeri novi tekst.':'Stariji osvrt. Provjeri sadašnji odlomak.';
+    return `<details class="as-changed"><summary>${label}</summary>
+      <div class="d-stack"><div class="d-quote">${h(mask(c,block.text))}</div>
+      ${small('Osvrt je i dalje privatan. Slanje potvrđuješ zasebno.')}
+      <div>${action}</div></div></details>`;
+  }
   function blind(c){
     const {code,notes}=state(c).blind,list=para(c),focus=blindTarget(c),u=ui(c);
     // The teacher menu comments on this passage. Keep the workspace selection for other tools.
@@ -440,14 +454,14 @@
       ${c.comment&&!visible.length?`<span class="as-signature">${badge('Bez potpisa','EyeOff')}${signature}</span>`:signature||badge('Bez potpisa','EyeOff')}</div>
       <div class="d-quote">${h(short(mask(c,focus.text),134))}</div>
       ${field('as-blind-note','Povratna informacija',mask(c,u.drafts[blindKey(c)]),'Što bi čitatelju pomoglo da bolje razumije ovaj dio?','area','maxlength="2000" '+preview)}
-      <div class="d-row">${c.privateReview&&!c.comment?'':button('as-blind-share',publish,'Check','primary',preview)}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>
+      <div class="d-row">${c.privateReview&&!c.comment?'':reviewChange(c,focus,u.blindTags?.[focus.id],button('as-blind-share',publish,'Check','primary',preview))}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>
       </aside>`:'';
     const feed=visible.slice().reverse().map(n=>{
       const idx=list.findIndex(x=>x.id===n.block);
       return `<section class="as-entry"><div class="d-between"><strong>${idx===-1?'Uklonjen odlomak':'Odlomak '+(idx+1)}</strong>${badge(!c.privateReview&&n.shared?'Podijeljeno':'Nacrt')}</div>
         ${escLines(mask(c,n.text))}<div class="d-row">
         ${idx===-1?'':button('as-blind-pick','Pronađi','ScanText','quiet',idAttr(idx))}
-        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview):''}</div></section>`;
+        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?reviewChange(c,list[idx],n.passageTag,button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview),true):''}</div></section>`;
     }).join('');
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${badge('Rad '+code,'EyeOff')}${small('Prikaz skriva poznata imena i adrese e-pošte. Sadržaj može odati identitet.')}</div></div>
       <div class="d-split">${body}<div class="d-stack">${form}<section class="d-card d-stack"><h2>Osvrti · ${visible.length}</h2>
@@ -458,7 +472,7 @@
     const list=para(c),ch=[...new Set(list.map(b=>b.chapter))];
     const target=absolute??(ch.indexOf(blindTarget(c)?.chapter)+offset);
     const dest=list.find(b=>b.chapter===ch[target]);
-    if(dest){ui(c).blindId=dest.id;c.refresh()}
+    if(dest){ui(c).blindId=dest.id;realReview(c)?c.redraw():c.refresh()}
   }
   register('blind',{render:blind,firstText:passive,action(c,cmd,el){
     const {notes}=state(c).blind,u=ui(c),id=el.dataset.id;
@@ -471,7 +485,7 @@
     }
     if(cmd==='as-blind-pick'){
       const locate=realReview(c)&&(el.closest('.as-entry')||el.matches(':focus-visible'));
-      u.blindId=para(c)[+id]?.id;c.refresh();
+      u.blindId=para(c)[+id]?.id;realReview(c)?c.redraw():c.refresh();
       if(locate)c.root.querySelector('.as-blind-line[aria-pressed=true]')?.focus();
       return;
     }
@@ -489,7 +503,13 @@
       }
       if(c.privateReview&&cmd==='as-blind-share')return c.comment?.(blindTarget(c).id,text);
       const keyboard=realReview(c)&&el.matches?.(':focus-visible');
-      notes.push({id:c.uid(),block:blindTarget(c).id,text,shared:cmd==='as-blind-share'});
+      const block=blindTarget(c);
+      const note={id:c.uid(),block:block.id,text,shared:cmd==='as-blind-share'};
+      if(realReview(c)){
+        note.passageTag=u.blindTags?.[block.id]||passageTag(block);
+        if(u.blindTags)delete u.blindTags[block.id];
+      }
+      notes.push(note);
       delete u.drafts[blindKey(c)];c.refresh(cmd==='as-blind-share'?'Osvrt je vidljiv studentu.':'Nacrt je spremljen.');
       if(keyboard)c.root.querySelector('.as-entry [data-do=as-blind-pick]')?.focus();
     }
@@ -499,7 +519,15 @@
       choosePart(c,0,+e.target.value);
       if(focused)c.root.querySelector('#as-ch')?.focus({preventScroll:true});
     });
-    c.root.querySelector('#as-blind-note')?.addEventListener('input',e=>{ui(c).drafts[blindKey(c)]=e.target.value});
+    c.root.querySelector('#as-blind-note')?.addEventListener('input',e=>{
+      const u=ui(c),block=blindTarget(c);
+      u.drafts[blindKey(c)]=e.target.value;
+      if(realReview(c)){
+        const tags=u.blindTags??={};
+        if(e.target.value.trim())tags[block.id]??=passageTag(block);
+        else delete tags[block.id];
+      }
+    });
   }});
 
 
