@@ -454,7 +454,10 @@ function mountSheet(c,isBoard,obj,changed,onCard){
   if(e.type!=='pointerup')return;
   if(s.tool==='arrow'&&s.pts.length<2)return;
   paths.push(s);g.innerHTML=marks(paths);
-  if(s.note)q(c,'#dcPinText').value='';
+  if(s.note){
+   q(c,'#dcPinText').value='';
+   prefs(c).pinDrafts?.delete(obj.pid)
+  }
   paint();changed()
  }
  svg.addEventListener('pointerdown',down);svg.addEventListener('pointermove',move);
@@ -524,6 +527,15 @@ function renderInk(c){
 register('ink',{render:renderInk,mount(c){
  picker(c);
  const sheet=inkSheet(c);if(!sheet)return;
+ if(c.privateReview&&!c.imported){
+  const drafts=prefs(c).pinDrafts??=new Map(),field=q(c,'#dcPinText');
+  const pending=drafts.get(sheet.pid);
+  if(pending?.text===sheet.text)field.value=pending.note;
+  field.addEventListener('input',()=>{
+   if(field.value)drafts.set(sheet.pid,{text:sheet.text,note:field.value});
+   else drafts.delete(sheet.pid)
+  })
+ }
  return mountSheet(c,false,sheet,()=>{
   const sheets=db(c).ink;if(!sheets.includes(sheet))sheets.unshift(sheet);
   q(c,'#dcInkList').innerHTML=inkList(c,sheet);c.save()
@@ -610,6 +622,16 @@ function place(obj){
 }
 register('board',{render:renderBoard,mount(c){
  const obj=db(c).board;
+ if(c.privateReview&&!c.imported){
+  const drafts=prefs(c).cardDrafts??=new Map(),id=activeCard(c)?.id||'';
+  for(const name of ['dcTitle','dcBody','dcTone','dcTarget']){
+   const field=q(c,'#'+name),value=drafts.get(id)?.[name];
+   if(value!==undefined)field.value=value;
+   const remember=()=>drafts.set(id,{...drafts.get(id),[name]:field.value});
+   field.addEventListener('input',remember);
+   field.addEventListener('change',remember)
+  }
+ }
  q(c,'#dcCardPicker')?.addEventListener('change',e=>pickCard(c,e.target.value));
  return mountSheet(c,true,obj,()=>c.save(),a=>{
   c.save();
@@ -628,10 +650,12 @@ register('board',{render:renderBoard,mount(c){
   if(!a&&obj.cards.length>=12)return c.toast('Na ploči je već 12 kartica. Uredi ili ukloni postojeću.');
   const {x,y}=place(obj),card=a||{id:c.uid(),x,y};
   Object.assign(card,{head,body,pid,t,by});if(!a)obj.cards.push(card);
+  prefs(c).cardDrafts?.delete(a?.id||'');
   prefs(c).newCard=false;prefs(c).card=card.id;mode(c,true).tool='move';return c.refresh('Kartica je spremljena.')
  }
  if(cmd==='deleteCard'&&a){
   if(!el.dataset.ask){el.dataset.ask='1';el.textContent='Potvrdi uklanjanje';return}
+  prefs(c).cardDrafts?.delete(a.id);
   obj.cards=obj.cards.filter(b=>b!==a);obj.edges=obj.edges.filter(pair=>!pair.includes(a.id));
   prefs(c).card='';return c.refresh('Kartica je uklonjena.')
  }

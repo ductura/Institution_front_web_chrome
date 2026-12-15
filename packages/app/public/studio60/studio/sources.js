@@ -692,6 +692,7 @@
     action(ctx,cmd,el){
       const {cfg,u,all,lines}=collect(ctx);
       const e=all.find(v=>v.id===u.edit);
+      if(['src-stop','src-reset','src-unlist'].includes(cmd))u.drafts?.delete(u.edit||'');
       switch(cmd){
         case 'src-open-pdf':{
           const m=sourceData(ctx).marks.find(i=>i.file===DEMO && i.block===el.dataset.id);
@@ -713,7 +714,7 @@
           if(e && (e.auto||e.sample))cfg.labels[e.id]={title,kind};
           else if(e)Object.assign(cfg.manual.find(m=>m.id===e.id),{title,kind,block});
           else cfg.manual.push({id:ctx.uid(),title,kind,block});
-          u.edit='';u.adding=false;if(u.filter!=='all')u.filter=kind;
+          u.drafts?.delete(u.edit||'');u.edit='';u.adding=false;if(u.filter!=='all')u.filter=kind;
           return ctx.refresh('Popis je ažuriran.');
         }
         case 'src-reset':delete cfg.labels[u.edit];u.edit='';u.filter='all';break;
@@ -726,8 +727,25 @@
     },
     mount(ctx){
       const {cfg,u}=collect(ctx);
+      // A filter or numbering change redraws the entire form. Keep the
+      // teacher's draft in transient UI state, outside the saved notebook.
+      const review=ctx.privateReview&&ctx.teacher&&!ctx.imported;
+      const fields=['src-caption','src-kind','src-anchor'];
+      const idKey=u.edit||'',draft=u.drafts?.get(idKey);
+      if(review)for(const id of fields){
+        const field=q(ctx,'#'+id);
+        if(!field)continue;
+        if(draft?.[id]!==undefined)field.value=draft[id];
+        field.addEventListener('input',()=>{
+          (u.drafts??=new Map()).set(idKey,Object.fromEntries(fields.map(key=>[key,step(ctx,key)])));
+        });
+      }
       on(ctx,'src-number',v=>{cfg.mode=v;ctx.refresh();});
-      on(ctx,'src-filter',v=>{u.filter=v;u.edit='';u.adding=false;ctx.refresh();});
+      on(ctx,'src-filter',v=>{
+        u.filter=v;
+        if(!u.drafts?.has(idKey)){u.edit='';u.adding=false;}
+        if(review)ctx.redraw();else ctx.refresh();
+      });
       on(ctx,'src-demo',()=>{u.demo=q(ctx,'#src-demo').checked;u.edit='';ctx.refresh();});
       if(u.edit||u.adding){const el=q(ctx,'#src-caption');if(el)requestAnimationFrame(()=>{if(el.isConnected){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});}});}
     }

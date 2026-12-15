@@ -9,6 +9,13 @@
   const statuses={open:'Za provjeru',matches:'Odgovara kontekstu',qualify:'Treba navesti ogradu',wider:'Treba proširiti kontekst',changed:'Značenje se razlikuje'};
   const relGlyph={agree:'=',add:'+',differ:'≠'};
   const get=(c,key)=>c.root.querySelector('#lit-'+key);
+  // Keep unfinished forms in this review's UI only, scoped to the edited item.
+  function rememberForm(c,u,key,id,names){
+    if(!c.privateReview||!c.teacher||c.imported)return;
+    if(u[key]?.id!==id)u[key]={id};
+    window.D30.tableDraft(u[key],names.map(name=>get(c,name)));
+    return u[key];
+  }
   const val=(c,key)=>(get(c,key)?.value||'').trim();
   const on=(c,key,fn)=>get(c,key)?.addEventListener('change',ev=>fn(ev.target.value));
   const cut=(s,n=60)=>s?.length>n?s.slice(0,n-1).trimEnd()+'…':s||'';
@@ -96,10 +103,13 @@
       if(entry(d,id)){u.source=id;u.off=false;u.active='';u.editDep='';}
       const target=cmd.slice(4);
       if(target==='citation'){
+        const requested=el.dataset.block;
+        const saved=u.citeDraft?.tableDraft;
+        if(saved&&(saved['lit-cite-ref']!==u.source||(requested&&requested!==saved['lit-cite-anchor'])))delete u.citeDraft;
         u.excerpt=d.excerpts.find(x=>x.source===u.source && (!el.dataset.block||x.block===el.dataset.block))?.id||'';
         u.citeSource=u.source;u.writeCite=!u.excerpt;u.editCite='';u.askCite=false;
       }
-      if(target==='matrix'){u.editRow='';u.filter='all';}
+      if(target==='matrix'){if(!u.rowDraft?.tableDraft)u.editRow='';u.filter='all';}
       if(target==='debate'){u.edgeFocus=id||'';u.editRel='';u.relFilter='all';}
       c.go(target,el.dataset.block?{block:el.dataset.block}:{});return true;
     }
@@ -371,7 +381,10 @@
     render:makeMatrix,
     mount(c){
       const {d,u}=model(c);
-      if(u.editRow){goFocus(c,'title');return;}
+      if(u.editRow){
+        rememberForm(c,u,'rowDraft',u.editRow,['title','author','year',...Object.keys(fields)]);
+        goFocus(c,'title');return;
+      }
       on(c,'list',v=>{u.filter=v;c.refresh();});
       on(c,'sort',v=>{u.by=v;c.refresh();});
       on(c,'all',()=>{
@@ -414,7 +427,7 @@
         case 'lit-row-edit':u.editRow=id;u.remove=false;break;
         case 'lit-row-ask':u.remove=true;break;
         case 'lit-row-keep':u.remove=false;break;
-        case 'lit-row-cancel':u.editRow='';u.remove=false;break;
+        case 'lit-row-cancel':delete u.rowDraft;u.editRow='';u.remove=false;break;
         case 'lit-row-all':u.filter='all';break;
         case 'lit-row-compare':u.filter='chosen';break;
         case 'lit-row-pair':
@@ -427,7 +440,7 @@
           const existing=entry(d,u.editRow);
           if(existing)Object.assign(existing,row);
           else{row.id=c.uid();d.rows.unshift(row);u.source=row.id;u.off=false;u.active='';u.editDep='';u.filter='all';}
-          u.editRow='';u.remove=false;
+          delete u.rowDraft;u.editRow='';u.remove=false;
           return c.refresh('Izvor je spremljen u matrici.');
         }
         case 'lit-row-delete':{
@@ -437,7 +450,7 @@
           d.links=d.links.filter(l=>l.source!==id);
           d.relations=d.relations.filter(l=>l.from!==id&&l.to!==id);
           d.excerpts=d.excerpts.filter(l=>l.source!==id);
-          u.chosen=u.chosen.filter(i=>i!==id);u.remove=false;u.editRow='';u.edgeFocus='';
+          delete u.rowDraft;u.chosen=u.chosen.filter(i=>i!==id);u.remove=false;u.editRow='';u.edgeFocus='';
           return c.refresh('Izvor je uklonjen iz matrice.');
         }
         case 'lit-export':return saveCSV(visibleRows(d,u));
@@ -537,7 +550,15 @@
       const {u}=model(c);
       on(c,'rel-filter',id=>{u.relFilter=id;u.editRel='';c.refresh();});
       on(c,'rel-who',id=>{u.edgeFocus=id;u.editRel='';c.refresh();});
-      if(u.editRel)goFocus(c,'first');
+      if(u.editRel){
+        const pair=()=>JSON.stringify([u.relFrom,u.relTo]);
+        const draft=rememberForm(c,u,'relationDraft',u.editRel==='new'?pair():u.editRel,['first','second','relation','reason']);
+        if(draft&&u.editRel==='new'){
+          on(c,'first',id=>{u.relFrom=id;draft.id=pair();});
+          on(c,'second',id=>{u.relTo=id;draft.id=pair();});
+        }
+        goFocus(c,'first');
+      }
     },
     action(c,cmd,el){
       if(shared(c,cmd,el))return;
@@ -548,8 +569,8 @@
         case 'lit-rel-add':
           u.relFrom=u.edgeFocus||d.rows[0].id;u.relTo=d.rows.find(x=>x.id!==u.relFrom)?.id;u.editRel='new';break;
         case 'lit-rel-edit':u.editRel=id;break;
-        case 'lit-rel-delete':d.relations=d.relations.filter(e=>e.id!==id);u.editRel='';break;
-        case 'lit-rel-stop':u.editRel='';break;
+        case 'lit-rel-delete':delete u.relationDraft;d.relations=d.relations.filter(e=>e.id!==id);u.editRel='';break;
+        case 'lit-rel-stop':delete u.relationDraft;u.editRel='';break;
         case 'lit-rel-save':{
           const from=val(c,'first'),to=val(c,'second'),type=val(c,'relation'),note=val(c,'reason');
           if(from===to||!entry(d,from)||!entry(d,to))return err(c,'Odaberi dva različita izvora.');
@@ -557,7 +578,7 @@
           const old=d.relations.find(e=>e.id===u.editRel);
           const relation={id:old?.id||c.uid(),from,to,type,note};
           if(old)Object.assign(old,relation);else d.relations.unshift(relation);
-          u.editRel='';u.relFilter='all';u.edgeFocus='';
+          delete u.relationDraft;u.editRel='';u.relFilter='all';u.edgeFocus='';
           c.record?.('Usporedba izvora','Zabilježen je odnos između dvaju izvora u matrici.','');
           return c.refresh('Odnos je spremljen.');
         }
@@ -659,8 +680,19 @@
     mount(c){
       const {u}=model(c);
       on(c,'excerpt',id=>{u.excerpt=id;u.writeCite=false;c.refresh();});
+      const excerpt=get(c,'excerpt')?.value;
+      if(excerpt&&get(c,'comment')&&c.privateReview&&c.teacher&&!c.imported){
+        const drafts=u.reviewDrafts??=new Map();
+        if(!drafts.has(excerpt))drafts.set(excerpt,{});
+        window.D30.tableDraft(drafts.get(excerpt),[get(c,'status'),get(c,'comment')]);
+      }
       const p=get(c,'page');
-      if(p){p.min='1';p.step='1';}
+      if(p){
+        p.min='1';p.step='1';
+        const id=u.editCite||'new:'+get(c,'cite-ref').value;
+        const draft=rememberForm(c,u,'citeDraft',id,['cite-ref','page','cite-file','cite-anchor','raw','before','quote','after']);
+        if(draft&&!u.editCite)on(c,'cite-ref',source=>{u.citeSource=source;draft.id='new:'+source;});
+      }
     },
     action(c,cmd,el){
       if(shared(c,cmd,el))return;
@@ -670,17 +702,18 @@
         case 'lit-cite-add':
           u.writeCite=true;u.editCite='';u.askCite=false;u.citeSource=d.excerpts.find(i=>i.id===u.excerpt)?.source||u.source;break;
         case 'lit-cite-edit':u.writeCite=true;u.editCite=id;u.askCite=false;break;
-        case 'lit-cite-back':u.writeCite=false;u.editCite='';u.askCite=false;break;
+        case 'lit-cite-back':delete u.citeDraft;u.writeCite=false;u.editCite='';u.askCite=false;break;
         case 'lit-cite-remove':u.askCite=true;break;
         case 'lit-cite-delete':
           if(!u.askCite)return;
-          d.excerpts=d.excerpts.filter(v=>v.id!==id);u.writeCite=false;u.askCite=false;u.editCite='';u.excerpt='';break;
+          u.reviewDrafts?.delete(id);delete u.citeDraft;d.excerpts=d.excerpts.filter(v=>v.id!==id);u.writeCite=false;u.askCite=false;u.editCite='';u.excerpt='';break;
         case 'lit-extract':{
           const text=get(c,'raw'),start=text.selectionStart,end=text.selectionEnd;
           if(start===end||!text.value.slice(start,end).trim())return err(c,'Označi riječi u zalijepljenom tekstu.');
           get(c,'before').value=text.value.slice(0,start).trim();
           get(c,'quote').value=text.value.slice(start,end).trim();
           get(c,'after').value=text.value.slice(end).trim();
+          get(c,'quote').dispatchEvent(new Event('input'));
           goFocus(c,'quote');return;
         }
         case 'lit-cite-save':{
@@ -695,11 +728,12 @@
           const item={id:old?.id||c.uid(),before:val(c,'before'),after:val(c,'after'),quote,page:page||String(mark?.page||''),source,block:bid,
             file,mark:mark?.id||'',note:old?.note||'',status:'open',demo:false};
           if(old)Object.assign(old,item);else d.excerpts.unshift(item);
-          u.writeCite=false;u.excerpt=item.id;u.citeSource=source;u.editCite='';u.askCite=false;
+          delete u.citeDraft;u.writeCite=false;u.excerpt=item.id;u.citeSource=source;u.editCite='';u.askCite=false;
           return c.refresh('Izvadak je spremljen za provjeru.');
         }
         case 'lit-review-cite':
           if(!x)return;
+          u.reviewDrafts?.delete(id);
           x.note=val(c,'comment');x.status=val(c,'status');
           c.record?.('Ručna provjera citata','Zabilježena je čitateljska provjera konteksta navoda.',x.block||'');
           return c.refresh('Provjera je spremljena.');
