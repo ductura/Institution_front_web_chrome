@@ -9,18 +9,32 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
     stage(label);
     return until(() => execute(script, ...args));
   };
-  const writing = (label, cited) => expect(label, `
-    const [field, key, marker, citation, cited] = arguments;
-    const editor = document.querySelector(field);
-    const buttons = Array.from(document.querySelectorAll(key)).filter(b => b.getClientRects().length);
-    if (!editor || document.activeElement !== editor || !editor.textContent.includes(marker)
-        || buttons.length !== 1 || (cited && editor.querySelectorAll(citation).length !== 1)) return false;
-    const button = buttons[0], box = button.getBoundingClientRect(), vv = visualViewport;
-    const hit = document.elementFromPoint(box.x + box.width/2, box.y + box.height/2);
-    return box.width >= 44 && box.height >= 44 && button.contains(hit)
-      && box.left >= vv.offsetLeft - 1 && box.right <= vv.offsetLeft + vv.width + 1
-      && box.top >= vv.offsetTop - 1 && box.bottom <= vv.offsetTop + vv.height + 1;
-  `, field, keyboard, marker, citation, cited);
+  const writing = async (label, cited) => {
+    stage(label);
+    let last;
+    await until(async () => {
+      const result = await execute(`
+        const [field, key, marker, citation, cited] = arguments;
+        const editor = document.querySelector(field);
+        const buttons = Array.from(document.querySelectorAll(key)).filter(b => b.getClientRects().length);
+        if (!editor || document.activeElement !== editor) return 'focus';
+        if (!editor.textContent.includes(marker)) return 'marker';
+        if (cited && editor.querySelectorAll(citation).length !== 1) return 'citation count';
+        if (buttons.length !== 1) return 'keyboard buttons ' + buttons.length;
+        const button = buttons[0], box = button.getBoundingClientRect(), vv = visualViewport;
+        const hit = document.elementFromPoint(box.x + box.width/2, box.y + box.height/2);
+        if (box.width < 44 || box.height < 44) return 'keyboard target size';
+        if (box.left < vv.offsetLeft - 1 || box.right > vv.offsetLeft + vv.width + 1
+            || box.top < vv.offsetTop - 1 || box.bottom > vv.offsetTop + vv.height + 1)
+          return 'outside viewport ' + [box.top, box.bottom, vv.offsetTop, vv.height, vv.scale].join('/');
+        return button.contains(hit) || 'keyboard hit test';
+      `, field, keyboard, marker, citation, cited);
+      // Only fixed reasons and geometry, never document text.
+      if (result !== true && result !== last) console.log(label, result);
+      last = result;
+      return result === true;
+    });
+  };
 
   await expect('render editor', 'return !!document.querySelector(arguments[0])', field + ' p');
   await tap(field + ' p');
