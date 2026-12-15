@@ -1,12 +1,12 @@
 // Device-only host. Real editor, panel layout, keyboard actions and citation dialog.
 // One synthetic work in memory. No account, journal, network or saving.
 import { createRoot } from "react-dom/client";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor } from "@/components/editor/layout-prefs/browser/provider";
 import { createEditorExtensionsV4 } from "@/editor/schema";
-import { CiteDialog } from "../../../../../packages/app/src/host/editor/sources-mention/CiteDialog";
-import { requestCiteAtCaret } from "../../triggers/TriggerPopover";
-import { EditorPanelLayout } from "../EditorPanelLayout";
-import { DeviceEditor } from "./provider";
+import { CiteDialog } from "../../src/host/editor/sources-mention/CiteDialog";
+import { requestCiteAtCaret } from "@/components/editor/triggers/TriggerPopover";
+import { EditorPanelLayout } from "@/components/editor/layout-prefs/EditorPanelLayout";
+import { DeviceEditor } from "@/components/editor/layout-prefs/browser/provider";
 import "@ductura/ui/tokens.css";
 import "@ductura/ui/reading-font.css";
 

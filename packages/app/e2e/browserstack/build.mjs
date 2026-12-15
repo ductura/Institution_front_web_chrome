@@ -40,7 +40,7 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
   build: {
     minify: true, target: "safari17", outDir: "test-results/browserstack",
-    lib: { entry: fileURLToPath(new URL(editor ? fixture + "iphone.tsx" : "./player.ts", import.meta.url)), formats: ["iife"],
+    lib: { entry: fileURLToPath(new URL(editor ? "./iphone.tsx" : "./player.ts", import.meta.url)), formats: ["iife"],
       name: "DucturaTest", fileName: () => "player.js", cssFileName: "player" },
   },
 });
