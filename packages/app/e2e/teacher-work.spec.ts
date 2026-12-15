@@ -1512,7 +1512,7 @@ for (const width of [400, 1440]) {
   });
 }
 
-test("revision overview compares two comments sharing one version", async ({ page }) => {
+async function openRevisionOverview(page: Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeServer(page);
   const old = JSON.parse(snapshot);
@@ -1553,9 +1553,14 @@ test("revision overview compares two comments sharing one version", async ({ pag
   await page.getByRole("button", { name: /^Plan.*2/ }).click();
   const plan = page.getByRole("region", { name: "Zajednički plan" });
   await plan.getByText("Zajednički plan dorade").click();
+  return { plan, reads: () => reads, secondId, threadId, createdAt };
+}
+
+test("revision overview compares two comments sharing one version", async ({ page }) => {
+  const { plan, reads } = await openRevisionOverview(page);
   await plan.getByRole("button", { name: "Prikaži sve izmjene" }).click();
   await expect(plan.locator("ins:visible")).toHaveCount(2);
-  expect(reads).toBe(1);
+  expect(reads()).toBe(1);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
     await plan.evaluate(el => el.scrollIntoView({block:"start"}));
@@ -1828,4 +1833,51 @@ test("Studio retains a blind response when the live edit follows the quoted pref
   await expect(studio.locator(".d-toast")).toContainText("Odlomak se promijenio");
   await expect(field).toHaveValue("Zašto baš 30 učenika?");
   expect(seen).not.toContain("/api/v1/comments/create");
+});
+
+test("guided teacher review keeps skipped notes and advances only on a confirmed decision", async ({ page }) => {
+  const { plan, secondId, threadId, createdAt } = await openRevisionOverview(page);
+  const decisions: string[] = [];
+  await page.route("**/revision-plans/*/items/*/steps", route => {
+    const body = route.request().postDataJSON();
+    decisions.push(route.request().url().split("/").at(-2) + "/" + body.state);
+    return route.fulfill({ status: 201, json: { ...body, seq: 2, text: body.text ?? null, createdAt } });
+  });
+  await plan.getByRole("button", { name: "Pregledaj odgovore (2)" }).click();
+  const queue = plan.getByRole("group", { name: "Pregled odgovora" });
+  await expect(plan.locator("ins:visible")).toHaveCount(1);
+  for (const width of [390, 320, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : width === 320 ? 640 : 1000 });
+    await queue.evaluate(el => el.scrollIntoView({ block: "start" }));
+    expect(await plan.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const note = plan.getByRole("textbox", { name: "Razlog za vraćanje na doradu" });
+  await note.fill("Dodaj izvor.");
+  await queue.getByText("Preskoči").click();
+  await expect(note).toHaveValue("");
+  expect(decisions).toEqual([]);
+  await plan.getByRole("button", { name: "Prihvati stavku" }).click();
+  await expect(queue).toContainText("Stavka 2 je prihvaćena.");
+  await expect(note).toHaveValue("Dodaj izvor.");
+  await plan.getByRole("button", { name: "Vrati na doradu" }).click();
+  await expect(queue).toContainText("Nema više odgovora za pregled.");
+  expect(decisions).toEqual([secondId + "/accepted", threadId + "/returned"]);
+  await queue.getByText("Sve stavke").click();
+  await expect(plan.getByText("V1, 1 od 2 riješeno")).toBeVisible();
+});
+
+test("guided teacher review keeps the same answer and note after a conflict", async ({ page }) => {
+  const { plan } = await openRevisionOverview(page);
+  await page.route("**/revision-plans/*/items/*/steps", route => route.fulfill({ status: 409, json: { status: "conflict" } }));
+  await plan.getByRole("button", { name: "Pregledaj odgovore (2)" }).click();
+  const note = plan.getByRole("textbox", { name: "Razlog za vraćanje na doradu" });
+  await note.fill("Dopuni opis.");
+  await plan.getByRole("button", { name: "Vrati na doradu" }).click();
+  await expect(plan.getByRole("alert")).toBeVisible();
+  await expect(note).toHaveValue("Dopuni opis.");
+  await expect(plan.getByText("Navedi koje vrtove istražuješ.")).toBeVisible();
+  await plan.getByRole("button", { name: "Osvježi stavke" }).click();
+  await expect(note).toBeEnabled();
+  await expect(note).toHaveValue("Dopuni opis.");
 });

@@ -117,6 +117,24 @@
 :global(dialog[data-drawer-side]) .root[data-role=student],
 :global(dialog[data-drawer-side]) .root[data-role=student] .item { scroll-margin-block-start: 10px; }
 
+
+.queue { scroll-margin-block-start: 10px; padding-block-start: 4px; }
+.queue > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; }
+.queue span { flex: 1 1 auto; }
+.queue small { display: block; color: var(--secondary); font-size: .85rem; }
+.queue ~ .item .instruction small { display: none; }
+.queue ~ .item summary { align-items: center; }
+@container (max-width: 390px) {
+  .root .queue button[data-bare] { font-size: .86rem; padding-inline: 4px; }
+  .root .queue ~ .item { margin-block: 4px; padding-block: 5px; }
+  .root .queue ~ .item label { margin-top: 6px; }
+  .root .queue ~ .item > p { margin-block: 5px; padding-block: 4px; }
+}
+.root .queue button[data-bare] { width: auto; padding: 4px 8px; background: transparent; color: var(--tone); border: none; }
+.queue p { background: var(--soft); border-radius: 8px; padding: 6px 10px; }
+.root .queue ~ .item textarea { font-size: 16px; }
+.root .queue ~ .item .actions button[data-bare]:enabled { background: var(--tone); color: var(--btn-text, var(--accent-ink)); }
+
 .source {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block: 10px;
   padding-block: 10px; border-block: 1px solid var(--edge);
