@@ -61,7 +61,7 @@
 
 /* The bar: the views on our sliding switch (Daniel 13. 12.) on the left, the order on the right. */
 /* On a phone the order wraps under the views instead of pushing past the page's edge (WCAG 1.4.10). */
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-inline-size: 0; }
+
 /* Four views do not fit a phone: the switch scrolls sideways inside itself instead of widening the page. */
 .filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 
@@ -91,19 +91,6 @@
   .filters > button[aria-pressed="true"] { text-decoration: underline; }
 }
 /* "Po roku ⌄": a quiet text button that opens a small menu of the orders. */
-.order { position: relative; flex: none; margin-inline-start: auto; }
-.orderBtn { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 0 4px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 500 14px/1 var(--ff-ui); cursor: pointer; }
-.orderBtn:hover { color: var(--ink); background: var(--hover); }
-.orderBtn:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
-.orderBtn .icon { transition: rotate 0.2s var(--ease); }
-.orderBtn[aria-expanded="true"] .icon { rotate: 180deg; }
-.pop { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-end: 0; display: grid; min-inline-size: 180px; padding: 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--raised); box-shadow: 0 12px 40px rgb(0 0 0 / 0.2); animation: unfold 0.18s var(--ease) both; }
-.pop[hidden] { display: none; }
-.pop button { min-block-size: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 500 14px/1 var(--ff-ui); text-align: start; cursor: pointer; }
-.pop button:hover { background: var(--hover); color: var(--ink); }
-.pop button[aria-pressed="true"] { color: var(--gold); }
-.pop button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
-
 /* The course progress in a group's head: a small ring beside "n od m predano". */
 .ring { inline-size: 16px; block-size: 16px; flex: none; align-self: center; transform: rotate(-90deg); }
 .rtrack, .rfill { fill: none; stroke-width: 3; }
@@ -121,7 +108,7 @@
 .gtop { display: flex; align-items: center; gap: 10px; min-block-size: 32px; margin-block-end: 4px; cursor: pointer; list-style: none; border-radius: 8px; }
 .gtop::-webkit-details-marker { display: none; }
 .gtop:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 4px; }
-.gchev { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate 0.2s var(--ease); }
+.gchev { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate 0.32s var(--ease); }
 .fold[open] > .gtop .gchev { rotate: 0deg; }
 .ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font: 550 15px/1.3 var(--ff-ui); color: var(--ink-2); }
 .gcount { display: inline-grid; place-items: center; min-inline-size: 22px; padding: 2px 6px; border-radius: 6px; background: var(--capsule); font: 550 12px/1.2 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
@@ -140,7 +127,7 @@
   min-width: 0;
   padding: 17px 4px;
   border-block-end: 1px solid var(--line);
-  transition: background 0.2s var(--ease), scale 0.12s var(--ease);
+  transition: background-color 0.2s var(--ease);
   animation: rise 0.26s var(--ease) both;
 }
 .item:not([data-lead]):hover { background: var(--hover); }
@@ -152,7 +139,7 @@
 .list > .item:nth-child(6) { animation-delay: 175ms; }
 .list > .item:nth-child(7) { animation-delay: 210ms; }
 .list > .item:nth-child(n + 8) { animation-delay: 245ms; }
-.item:has(.open:active, .more:active) { scale: 0.99; }
+
 
 /* The deadline's leaf: the day over the short month, unboxed (Daniel 13. 12.), gold when near, red once passed. */
 .disc { display: grid; place-items: center; }
@@ -211,7 +198,7 @@ label.title { cursor: pointer; }
 .arrow { font-weight: 400; }
 .more:active, .open:active { scale: 0.97; }
 
-.details { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 4px 4px 70px; animation: unfold 0.24s var(--ease) both; }
+.details { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 4px 4px 70px; animation: unfold 0.32s var(--ease) both; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
 .instructions { margin: 0; max-inline-size: 68ch; font: 400 var(--fs-md)/1.6 var(--ff-display); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .dnote { margin: 0; font-size: 13px; color: var(--ink-2); }
@@ -318,8 +305,8 @@ label.title { cursor: pointer; }
 .desk:where([data-dense]) .item:not([data-lead]) { padding-block: 13px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .num, .item, .tab, .tab::after, .gchev, .orderBtn .icon, .chev, .open { transition: none; }
-  .item, .details, .pop { animation: none; }
+  .num, .item, .tab, .tab::after, .gchev, .chev, .open { transition: none; }
+  .item, .details { animation: none; }
   .item[data-lead]:hover, .item:has(.open:active, .more:active) { translate: none; scale: none; }
   .item[data-lead]::before { animation: none; display: none; }
   .more:active, .open:active { scale: none; }
@@ -330,7 +317,7 @@ label.title { cursor: pointer; }
 }
 
 @media (max-width: 640px) {
-  .bar { align-items: center; }
+
   /* A row: the leaf, the text and the time, then the actions under the text; the link 44 px tall for touch. */
   .item { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; padding: 14px 2px; }
   .cal { inline-size: 44px; block-size: 50px; }
@@ -383,8 +370,8 @@ label.title { cursor: pointer; }
  :global(html[data-face][data-look=Compact]) .cal b{font-size:18px}
  :global(html[data-face][data-look=Compact]) .group{margin-top:10px}
  :global(html[data-face][data-look=Compact]) .cal{gap:2px}
- :global(html[data-face][data-look=Focus]) .item{padding:26px 0;grid-template-columns:auto 1fr auto;gap:18px;border:0;border-top:1px solid var(--line-2)}
- :global(html[data-face][data-look=Focus]) .title{font-size:calc(clamp(21px,4cqw,34px)*var(--appearance-zoom,1));letter-spacing:-.025em}
+ :global(html[data-face][data-look=Focus]) .item{padding:12px 0;grid-template-columns:48px minmax(0,1fr) auto;gap:8px 14px;animation:none}
+ :global(html[data-face][data-look=Focus]) .title{font-size:calc(clamp(17px,2.4cqw,20px)*var(--appearance-zoom,1));letter-spacing:-.025em}
  :global(html[data-face][data-look=Focus]) .actions{grid-column:2/-1;justify-content:start}
  :global(html[data-face][data-look=Focus]) .details{padding-left:0}
  :global(html[data-face][data-look=Glass]) .group{background:linear-gradient(112deg,#ffffff10,transparent 65%),var(--mist);backdrop-filter:blur(20px);border:1px solid var(--edge);border-radius:20px;padding:12px clamp(10px,2cqw,22px);box-shadow:inset 0 1px #ffffff12,0 12px 40px #0000000c}
@@ -434,7 +421,7 @@ label.title { cursor: pointer; }
  :global(html[data-look][data-face]) .actions .arrow,:global(html[data-look][data-face]) .actions .chev{display:none}
  :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{min-height:52px!important;padding-block:2px}
 }
-.focusBar{display:flex;align-items:center;justify-content:center;gap:12px;margin:18px 0 0}.focusBar button{background:transparent;color:inherit;border:1px solid var(--line-2);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
+.focusBar{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 0;font-variant-numeric:tabular-nums}.focusBar button{background:transparent;color:inherit;border:1px solid var(--line-2);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
 
 :global(html[data-look=Minimal]) .disc,:global(html[data-look=Minimal]) .grule,:global(html[data-look=Minimal]) .gcount{display:none}
 :global(html[data-face]) .ghead{font-size:calc(15px * var(--appearance-zoom,1))}

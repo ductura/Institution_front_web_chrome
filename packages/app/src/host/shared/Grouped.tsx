@@ -3,6 +3,7 @@ import { Button, SearchField, hrCount, searchMatcher } from "@ductura/ui";
 import { useReturnScroll, useReturnState } from "./return-state";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
+import { InlineChoice } from "./InlineChoice";
 import css from "./Grouped.module.css";
 
 type Bucket<T> = { label: string; items: T[] };
@@ -134,11 +135,13 @@ export function Grouped<T>({
       )}
       {filters}
       <div className={css.controls}>
-        <select
-          aria-label="Grupiranje"
-          value={mode}
-          onChange={(event) => {
-            const next = event.target.value;
+        <InlineChoice<string> label="Grupiranje" value={mode}
+          options={[
+            { value: "primary", label },
+            ...(alternative ? [{ value: "secondary", label: alternative.label }] : []),
+            { value: "flat", label: "Bez grupiranja" },
+          ]}
+          onChange={next => {
             transition(next === "flat");
             select(next);
             resetPosition(0);
@@ -148,16 +151,12 @@ export function Grouped<T>({
               /* optional */
             }
           }}
-        >
-          <option value="primary">{label}</option>
-          {alternative && <option value="secondary">{alternative.label}</option>}
-          <option value="flat">Bez grupiranja</option>
-        </select>
-        {!focus && !flat && entries.length > 0 && (
-          <button type="button" onClick={() => setOpen(entries.map(([key]) => key), !all)}>
-            {all ? "Sažmi sve" : "Proširi sve"}
-          </button>
-        )}
+          after={!focus && !flat && entries.length > 0 && (
+            <button type="button" data-expand-all="" className={css.expand} onClick={() => setOpen(entries.map(([key]) => key), !all)}>
+              {all ? "Sažmi sve" : "Proširi sve"}
+            </button>
+          )}
+        />
       </div>
       {visible.length === 0 ? (
         <div className={css.empty}>

@@ -13,7 +13,7 @@ for (const [path, grouping] of [
     await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
     const main = page.getByRole("main");
     if (grouping) {
-      await expect(main.getByLabel("Grupiranje", { exact: true }).locator("option:checked")).toHaveText(grouping);
+      await expect(main.getByRole("button", { name: /^Grupiranje:/ })).toHaveText(grouping);
       const groups = main.locator("section[data-appearance-card] > button[aria-expanded]");
       await expect(groups.first()).toBeVisible();
       await expect(main.locator('section[data-appearance-card] > button[aria-expanded="true"]')).toHaveCount(0);
@@ -104,6 +104,11 @@ test("the task sorting menu stays inside the page when its button wraps below th
     await page.setViewportSize({ width, height: 900 });
     await toggle.click();
     await expect(menu).toBeInViewport({ ratio: 1 });
+    const first = page.locator("main details").first();
+    await expect.poll(async () => {
+      const [panel, group] = await Promise.all([menu.boundingBox(), first.boundingBox()]);
+      return !!panel && !!group && group.y >= panel.y + panel.height;
+    }).toBe(true);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(toggle).toBeFocused();

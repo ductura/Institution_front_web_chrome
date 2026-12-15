@@ -6,6 +6,7 @@ import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
 import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
@@ -233,47 +234,6 @@ export function weekSummary(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unk
 
 export { ListSkeleton as TasksSkeleton } from "../../states/ListSkeleton";
 
-/**
- * DIZ-ZADACI-SREDINA (DAN-1623): the order as a quiet button at the end of the bar that opens a small menu of
- * the two orders. Escape and selection restore focus. Moving outside keeps focus at its destination.
- */
-function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) => void }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-    };
-  }, [open]);
-  return (
-    <div className={styles.order} ref={root} onKeyDown={event => {
-      if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      toggle.current?.focus();
-    }}>
-      <button ref={toggle} type="button" className={styles.orderBtn} aria-expanded={open} aria-controls="po-poredak"
-        aria-label={`${t.orderLabel}: ${t.orders[order]}`} onClick={() => setOpen((was) => !was)}>
-        <span aria-hidden="true">{t.orders[order]}</span>
-        <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      <div className={styles.pop} id="po-poredak" role="group" aria-label={t.orderLabel} hidden={!open}>
-        {ORDERS.map((value) => (
-          <button key={value} type="button" aria-pressed={order === value}
-            onClick={() => { onOrder(value); setOpen(false); toggle.current?.focus(); }}>{t.orders[value]}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 const shareText =(stat: { submitted: number; total: number } | undefined) =>
   stat === undefined ? null : t.submittedOf.replace("{n}", String(stat.submitted)).replace("{total}", String(stat.total));
 
@@ -359,17 +319,20 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
       {/* DAN-1623: the views as underlined tabs over a rule, each with its count; the order at the end. */}
-      <div ref={filterBar} className={styles.bar}>
-        {/* Daniel 13. 12.: the views keep our sliding switch. */}
-        <SegmentedControl
-          slide
-          className={styles.filters}
-          label={t.desk.filterLabel}
-          value={filter}
-          onChange={(value) => setFilter(value as DeskFilter)}
-          options={tabs.map((tab) => ({ value: tab.value, label: <>{tab.label}<Num n={tab.n} /></>, disabled: tab.disabled }))}
+      <div ref={filterBar}>
+        <InlineChoice<Order> id="po-poredak" label={t.orderLabel} value={order} onChange={onOrder}
+          options={ORDERS.map(value => ({ value, label: t.orders[value] }))}
+          before={
+            <SegmentedControl
+              slide
+              className={styles.filters}
+              label={t.desk.filterLabel}
+              value={filter}
+              onChange={(value) => setFilter(value as DeskFilter)}
+              options={tabs.map((tab) => ({ value: tab.value, label: <>{tab.label}<Num n={tab.n} /></>, disabled: tab.disabled }))}
+            />
+          }
         />
-        <OrderMenu order={order} onOrder={onOrder} />
       </div>
       {shown.length === 0 ? (
         <div className={styles.empty}>

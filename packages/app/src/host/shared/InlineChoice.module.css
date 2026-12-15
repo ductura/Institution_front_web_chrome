@@ -1,0 +1,63 @@
+.wrap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-inline-size: 0;
+}
+.picker {
+  display: grid;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  justify-items: start;
+}
+.wrap[data-align="end"] .picker { margin-inline-start: auto; justify-items: end; }
+.wrap button.trigger, .choices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 14px/1.35 var(--ff-ui);
+  cursor: pointer;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+  border: 0;
+  border-radius: 9px;
+  padding: 5px 10px;
+}
+.trigger svg { flex: none; }
+.trigger[aria-expanded="true"] svg { rotate: 180deg; }
+.track { display: grid; grid-template-rows: 1fr; min-width: 0; }
+.track[aria-hidden="true"] { grid-template-rows: 0fr; visibility: hidden; opacity: 0; }
+.clip { min-block-size: 0; overflow: hidden; }
+.choices {
+  display: grid;
+  min-inline-size: min(174px, 60vw);
+  margin-block: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  border: 1px solid var(--rule-2);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+.choices button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.choices button[aria-pressed="true"]::after { content: ""; height: 6px; width: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.wrap button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .track {
+    transition: grid-template-rows 360ms cubic-bezier(.22,.75,.22,1), opacity 240ms ease, visibility 360ms;
+  }
+  :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .trigger svg {
+    transition: rotate 320ms cubic-bezier(.22,.75,.22,1);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .wrap button.trigger:hover, .choices button:hover {
+    color: var(--ink);
+    background-color: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+}

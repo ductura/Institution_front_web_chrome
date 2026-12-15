@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineChoice } from "../../shared/InlineChoice";
 import styles from "./tools.module.css";
 import { Button, Card, FieldGrid, Notice, PageFrame, PanelTabs, Select, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useState } from "react";
@@ -104,7 +105,7 @@ function BibliographyTool() {
   return (
     <Card level={2} title={t.bibliography.heading}>
       <TextArea label={t.bibliography.input} name="bibliography" value={raw} rows={8} onChange={(e) => setRaw(e.target.value)} />
-      <Select label={t.bibliography.sort} name="sort" value={sort} onChange={(e) => setSort(asSort(e.target.value))}
+      <InlineChoice<string> label={t.bibliography.sort} value={sort} onChange={value => setSort(asSort(value))}
         options={[{ value: "alphabetical", label: t.bibliography.sorts.alphabetical }, { value: "appearance", label: t.bibliography.sorts.appearance }]} />
       {result === null ? <p role="note">{t.bibliography.empty}</p> : (
         <Card level={3} title={t.bibliography.result}>
