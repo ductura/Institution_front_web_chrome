@@ -82,7 +82,8 @@ function institution() {
   };
 }
 
-test("an anchored teacher comment and the student's reply reach both open workspaces without a reload", async ({
+for (const mobile of [false, true]) {
+test(`an anchored teacher comment and the student's reply reach both open workspaces without a reload (${mobile ? "phone" : "desktop"})`, async ({
   page: student, browser, baseURL,
 }) => {
   test.setTimeout(60_000);
@@ -90,14 +91,15 @@ test("an anchored teacher comment and the student's reply reach both open worksp
   const connect = institution();
   const context = await browser.newContext({ baseURL, viewport, ...BLOCK_SHELL_WORKER });
   try {
-    await student.setViewportSize(viewport);
+    await student.setViewportSize(mobile ? { width: 390, height: 844 } : viewport);
     await connect(student, "student");
     await student.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await skipGuide(student);
     await expect(student.locator(".ProseMirror").first()).toContainText(quote);
+    if (mobile) await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();
     const commentsTab = student.getByRole("tab", { name: editorPanelLayoutsHr.groups.comments, exact: true });
-    await commentsTab.click();
-    await expect(commentsTab).toHaveAttribute("aria-selected", "true");
+    if (!mobile || await commentsTab.isVisible()) await commentsTab.click();
+    if (!mobile) await expect(commentsTab).toHaveAttribute("aria-selected", "true");
     const panel = student.locator("[data-comments-root]");
     await expect(panel.getByText(studentText.empty, { exact: true })).toBeVisible();
 
@@ -121,6 +123,10 @@ test("an anchored teacher comment and the student's reply reach both open worksp
     await expect(card).toContainText(quote);
     await card.getByRole("button", { name: studentText.reply, exact: true }).click();
     await card.getByRole("textbox", { name: studentText.replyLabel }).fill(answer);
+    if (mobile) {
+      await student.setViewportSize({ width: 568, height: 320 });
+      await expect(card.getByRole("textbox", { name: studentText.replyLabel })).toHaveValue(answer);
+    }
     await card.getByRole("button", { name: studentText.send, exact: true }).click();
     await expect(card).toContainText(answer);
 
@@ -132,3 +138,4 @@ test("an anchored teacher comment and the student's reply reach both open worksp
     await context.close();
   }
 });
+}
