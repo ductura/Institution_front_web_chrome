@@ -36,3 +36,16 @@ Ako odabrani uređaj nije dostupan, provjeri plan i kombinaciju uređaja i susta
 Za provjeru sesija iPhone u istom pregledniku priprema praznu stranicu na HTTPS adresi navedenoj iznad. GitHub Actions iz odabrane revizije gradi komponentu N09Player i prenosi je na uređaj kroz WebDriver. Četiri izmišljene sesije nastaju u pregledniku. Dodatna stranica ne objavljuje se na stagingu. Ovaj korak ne provjerava prijavu ni dohvat zapisa iz API-ja.
 
 U zapisniku potraži `session-1`, `session-2`, `pause`, `resume-pause`, `session-landscape`, `session-portrait` i `session-return`. Test koristi lijevi birač u Safariju. Provjerava napredovanje i mirovanje nakon dodira iste tipke, položaj nakon okretanja i povratak na početak prve sesije. Za pregled snimke u BrowserStacku odaberi Ductura i izgradnju `Staging <broj pokretanja>-<pokušaj>`. Dodatni koraci produljuju iPhone sesiju i mogu povećati potrošnju minuta. Samsung zadržava postojeći scenarij.
+
+## Studentski editor na iPhoneu bez staginga
+
+Nakon spajanja [popravka rotacije](https://github.com/ductura/Institution_front_web_chrome/pull/2263) i ove provjere u main, u **Actions → BrowserStack mobile → Run workflow** odaberi granu `main`, uređaj `iphone-editor` i ostavi `replay_pr` prazno. Druga grana ili broj PR-a ne pokreću ovaj uređaj. Pokretanje je ručno i troši minute BrowserStacka i GitHub Actionsa. Nije potrebna objava na Vercelu.
+
+Test koristi iPhone 15 s iOS-om 17 i Safarijem. Prati snimku **Editor** u projektu Ductura. U zapisniku provjeri oznake `editor-portrait`, `editor-landscape` i `editor-return` te završni status posla.
+
+1. Dodirni odlomak i upiši broj. Provjeri da iOS prikazuje tipkovnicu, a cijeli gumb za spuštanje tipkovnice stane u vidljivi dio zaslona.
+2. Promijeni stil u „Poglavlje” pa natrag u „Tekst”. Odaberi izmišljeni izvor iz popisa i umetni navod.
+3. Vrati fokus u tekst i okreni uređaj vodoravno. Provjeri tipkovnicu, uneseni broj, navod i jedan dostupan gumb od najmanje 44 × 44 px.
+4. Spusti tipkovnicu, provjeri njezin nestanak u iOS-u i vrati uređaj u uspravni položaj. Provjeri povratak navigacije, broj i navod.
+
+Paket se gradi bez pristupa okruženju browserstack. Koristi isti izolirani HTTPS dokument kao reproduktor, bez tunela i adrese staginga. Pokreće editor formata v4, EditorPanelLayout, StudentDock i CiteDialog s jednim izmišljenim izvorom u memoriji. Gornja traka je pojednostavljena, bočni paneli izostavljeni, a veza s poslužiteljem isključena. Test ne potvrđuje prijavu, spremanje, dostupnost funkcija u starijim formatima ni vizualnu jednakost cijelog radnog prostora.
