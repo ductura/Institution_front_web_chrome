@@ -1,0 +1,11 @@
+.rounds { margin-block: 12px; padding: 5px 14px; border: 1px solid var(--rule-2); border-radius: 12px; font: 400 .95rem/1.45 var(--ff-ui, sans-serif); overflow-wrap: anywhere; }
+.rounds summary { cursor: pointer; color: var(--accent); padding-block: 12px; font-weight: 650; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 210px),1fr)); gap: 12px; margin-block: 6px 12px; }
+.pair label { display: grid; gap: 5px; font-size: .88rem; color: var(--ink-2); min-width: 0; }
+.rounds select, .rounds button { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--rule-2); background: var(--field,var(--well)); color: var(--ink); font: inherit; font-size: 16px; border-radius: 9px; cursor: pointer; }
+.rounds button { color: var(--accent); margin-bottom: 10px; font-weight: 600; }
+.paper { padding: 14px; border-radius: 10px; margin-block: 10px; background: var(--field,var(--well)); white-space: pre-wrap; font: 1.05rem/1.55 var(--ff-display,Georgia,serif); }
+.paper b { display: block; color: var(--accent); font: 600 .85rem/1.6 var(--ff-ui,sans-serif); }
+.paper div + div { border-top: 1px solid var(--rule-2); margin-top: 10px; padding-top: 10px; }
+.paper ins { background: color-mix(in srgb,#48ad77 24%,transparent); }
+.paper del { background: color-mix(in srgb,#d56757 24%,transparent); }

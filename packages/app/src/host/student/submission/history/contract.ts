@@ -1,3 +1,4 @@
+import { receiptWork } from "../../../shared/rounds/receipt";
 // NF-3 PR-13, PR-15 (E-11b, E-11c; PO-38, PO-39): the student's own history of submissions and
 // withdrawals, student.submission-history.get from the contract excerpt, checked against the
 // contract's answer schema. A rejected call reads as "unavailable", never as "no history".
@@ -12,7 +13,7 @@ export type HistoryCall = (
 
 /** One entry of the history; a submission's receipt stays with the server, a withdrawal's can be saved. */
 export type HistoryEvent =
-  | { readonly kind: "submission"; readonly id: string; readonly attempt: number; readonly submissionId: string; readonly revision: number; readonly at: string; readonly afterDeadline: boolean }
+  | { readonly kind: "submission"; readonly documentId?: string; readonly id: string; readonly attempt: number; readonly submissionId: string; readonly revision: number; readonly at: string; readonly afterDeadline: boolean }
   | { readonly kind: "withdrawal"; readonly id: string; readonly attempt: number; readonly submissionId: string; readonly revision: number; readonly at: string; readonly receipt: SignedWithdrawalReceipt | null };
 
 export type StudentHistory = {
@@ -47,7 +48,7 @@ export async function readStudentHistory(call: HistoryCall, assignmentId: string
     if (!result.ok) return result.status === 401 ? { kind: "session-expired" } : UNKNOWN;
     if (result.status !== 200 || !matchesSchema(HISTORY, result.body)) return UNKNOWN;
     const body = result.body as { withdrawalAllowed: boolean; dueAt: string; events: Raw[] };
-    const events = body.events.map(toEvent);
+    const events = body.events.map(raw => ({ ...toEvent(raw), ...receiptWork(raw, assignmentId) }));
     if (new Set(events.map((e) => e.id)).size !== events.length) return UNKNOWN;
     return { kind: "ready", history: { withdrawalAllowed: body.withdrawalAllowed, dueAt: body.dueAt, events } };
   } catch {
