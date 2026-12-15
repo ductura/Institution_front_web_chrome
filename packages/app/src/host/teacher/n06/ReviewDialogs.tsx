@@ -127,7 +127,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
     }
     setLinks(previous => new Map([...previous, ...confirmed]));
   }
-  function contextFor(plan: Plan, item: Plan["items"][number]) {
+  function contextFor(plan: Plan, item: Plan["items"][number], expand: boolean) {
     const source = item.threadId ?? links.get(plan.id + "/" + item.id);
     const candidates = (placed ?? [...chosen, ...remaining]).filter(({ thread }) =>
       thread.comments[0]?.role === "teacher" && thread.comments[0].body &&
@@ -135,7 +135,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
       (thread.anchor?.nodeId ?? null) === item.nodeId);
     const linked = candidates.find(({ thread }) => thread.id === source);
     if (!linked && (source || !item.nodeId || !candidates.length)) return null;
-    return <PlanComment linked={linked} candidates={candidates} instruction={item.text} follow={follow} />;
+    return <PlanComment expand={expand} linked={linked} candidates={candidates} instruction={item.text} follow={follow} />;
   }
   function move(i: number, step: number) {
     const next = rows.map((r) => r.id);
@@ -202,8 +202,8 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
   </ReviewDialog>;
 }
 
-function PlanComment({ linked, candidates, instruction, follow }: {
-  linked?: PlacedThread; candidates: PlacedThread[]; instruction: string; follow: (number: number) => void;
+function PlanComment({ expand, linked, candidates, instruction, follow }: {
+  expand: boolean; linked?: PlacedThread; candidates: PlacedThread[]; instruction: string; follow: (number: number) => void;
 }) {
   const [selected, select] = useState("");
   const thread = (linked ?? candidates.find(entry => entry.thread.id === selected))?.thread;
@@ -223,7 +223,7 @@ function PlanComment({ linked, candidates, instruction, follow }: {
         <Icon name="file" size={16} />
       </button>
       {body?.trim().normalize("NFC") !== instruction && <div>{body}</div>}
-      <CommentChange key={thread.id} thread={thread} />
+      <CommentChange expand={expand} key={thread.id} thread={thread} />
     </>}
   </div>;
 }

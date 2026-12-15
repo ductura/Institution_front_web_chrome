@@ -39,7 +39,7 @@ it("requires a reason to return a specific item, preserves it on conflict and wa
     params: { documentId: "d", planId: "p", itemId: "i" }, query: undefined,
     body: { kind: "decision", state: "returned", text: "Nedostaje godina." },
   });
-  expect(host.textContent).toContain("za doradu (1)");
+  expect(host.querySelector("button[aria-pressed] b")?.textContent).toBe("1");
   expect(host.textContent).toContain("0 od 1 riješeno");
   act(() => root.unmount());
 });
