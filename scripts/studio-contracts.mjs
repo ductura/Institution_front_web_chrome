@@ -36,7 +36,9 @@ for (const id of plansOnly ? planIds : ["work.studio-exchange.get", "work.studio
   const method = id.split(".").at(-1);
   const [path, methods] = Object.entries(paths).find(([, v]) => v[method]?.operationId === id);
   const { parameters, requestBody, responses } = methods[method];
-  const params = parameters ?? [];
+  const params = (parameters ?? []).filter(p => p.in === "path");
+  const query = (parameters ?? []).filter(p => p.in === "query");
+  if (query.length + params.length !== (parameters ?? []).length || query.some(p => p.required)) throw Error(id);
   if (params.some(p => p.in !== "path" || !p.required)) throw Error(id);
   const errors = {};
   for (const [status, response] of Object.entries(responses)) {
@@ -49,6 +51,9 @@ for (const id of plansOnly ? planIds : ["work.studio-exchange.get", "work.studio
     params: !params.length ? undefined : {
       type: "object", required: params.map(p => p.name),
       properties: Object.fromEntries(params.map(p => [p.name, p.schema])), additionalProperties: false,
+    },
+    query: !query.length ? undefined : {
+      type: "object", properties: Object.fromEntries(query.map(p => [p.name, p.schema])), additionalProperties: false,
     },
     body: requestBody?.content["application/json"].schema,
     responses: Object.fromEntries(Object.entries(responses).filter(([status]) => status.startsWith("2"))), errors,

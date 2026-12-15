@@ -836,7 +836,7 @@ test("shared plan publishes edited instructions in order and counts only accepte
     id: item.threadId, position: index + 1, text: index ? "Dodaj izvor." : "Provjeri stranicu.", nodeId: null, steps: [],
   })) };
   let saved = false;
-  await page.route("**/api/v1/works/*/revision-plans", route => {
+  await page.route(/\/api\/v1\/works\/[^/]+\/revision-plans(?:\?sources=1)?$/, route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { plans: saved ? [{ ...published, items:
       published.items.map((item, i) => i ? item : { ...item, steps: [{ seq: 1, kind: "response", state: "revised", text: "Provjereno.", createdAt }] }) }] : [] } });
     expect(route.request().postDataJSON()).toEqual({ revision: 1, items: published.items.map(({ text, nodeId }) => ({ text, nodeId })) });
@@ -1541,13 +1541,14 @@ test("published plan connects the edited instruction to its teacher comment and 
   });
   const createdAt = "2026-12-05T11:20:00.000Z";
   const item = { id: "00000000-0000-4000-8000-00000000e402", position: 1,
-    text: "Navedi koje vrtove istražuješ.", nodeId: anchor.nodeId, steps: [] };
+    text: "Navedi koje vrtove istražuješ.", nodeId: anchor.nodeId, threadId, steps: [] };
   const plan = { id: "00000000-0000-4000-8000-00000000e401", revision: 7, createdAt, items: [item] };
   let saved = false;
-  await page.route("**/api/v1/works/*/revision-plans", route => {
-    if (route.request().method() === "GET") return route.fulfill({ json: { plans: saved ? [{ ...plan, items:
-      [{ ...item, steps: [{ seq: 1, kind: "response", state: "revised", text: "Istražujem gradske vrtove.", createdAt }] }] }] : [] } });
-    expect(route.request().postDataJSON()).toEqual({ revision: 7, items: [{ text: item.text, nodeId: item.nodeId }] });
+  let historical = false;
+  await page.route(/\/api\/v1\/works\/[^/]+\/revision-plans(?:\?sources=1)?$/, route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { linked: true, plans: saved ? [{ ...plan, items:
+      [{ ...item, ...(historical ? { threadId: undefined } : {}), steps: [{ seq: 1, kind: "response", state: "revised", text: "Istražujem gradske vrtove.", createdAt }] }] }] : [] } });
+    expect(route.request().postDataJSON()).toEqual({ revision: 7, items: [{ text: item.text, nodeId: item.nodeId, threadId }] });
     saved = true;
     return route.fulfill({ status: 201, json: plan });
   });
@@ -1584,6 +1585,11 @@ test("published plan connects the edited instruction to its teacher comment and 
   await page.getByRole("button", { name: /^Plan.*1/ }).click();
   await dialog.getByText("Zajednički plan dorade").click();
   await shared.locator("summary").first().click();
+  await expect(shared.getByRole("button", { name: /Izvorni komentar/ })).toBeVisible();
+  await shared.getByRole("button", { name: "Usporedi odlomak" }).click();
+  await expect(shared.locator("ins")).toContainText("gradskim");
+  historical = true;
+  await shared.getByRole("button", { name: "Osvježi plan" }).click();
   await expect(shared.getByText(/Izvorni komentar/)).toHaveCount(0);
   await expect(shared.getByRole("button", { name: "Usporedi odlomak" })).toHaveCount(0);
   await shared.getByLabel("Komentari uz isti odlomak").selectOption(threadId);

@@ -72,6 +72,7 @@ function ItemReview({ draftKey, owner, item, role, busy, readOnly, context, save
 const unknown = "Nema potvrde spremanja. Osvježi plan prije novog pokušaja.";
 const unavailable = "Plan trenutačno nije dostupan. Pokušaj ponovno.";
 export function SharedPlan({ documentId, role, draft, onPublished, contextFor, readOnly = false }: Props) {
+  const [linked, setLinked] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [owner, setOwner] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
@@ -85,10 +86,14 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
   const plan = plans.find(p => p.id === selected) ?? latest;
   const counts = progress(plan?.items ?? []);
   const params = { documentId };
+  const payload = !draft || linked ? draft : {
+    revision: draft.revision, items: draft.items.map(({ text, nodeId }) => ({ text, nodeId })),
+  };
   const duplicate = draft && latest?.revision === draft.revision && latest.items.length === draft.items.length &&
-    latest.items.every((item, i) => item.text === draft.items[i]?.text && item.nodeId === draft.items[i]?.nodeId);
+    latest.items.every((item, i) => item.text === draft.items[i]?.text && item.nodeId === draft.items[i]?.nodeId &&
+      (!linked || item.threadId === draft.items[i]?.threadId));
   const invalid = draft && (draft.items.length > 30 || draft.items.some(i => !i.text.trim() || [...i.text].length > 1000)
-    || new TextEncoder().encode(JSON.stringify(draft)).length > 16384);
+    || new TextEncoder().encode(JSON.stringify(payload)).length > 16384);
 
   async function run(action: () => Promise<string>, reading = false) {
     if (lock.current || (!reading && error)) return false;
@@ -110,7 +115,7 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
 
   function refresh() {
     void run(async () => {
-      const result = await createApi()("work.revision-plans.get", { params, query: undefined, body: undefined });
+      const result = await createApi()("work.revision-plans.get", { params, query: role === "teacher" ? { sources: "1" } : {}, body: undefined });
       if (!result.ok) {
         if (result.status > 0 && result.status < 500) setPlans([]);
         return unavailable;
@@ -126,6 +131,7 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
         }
         setOwner(tag || null);
       }
+      setLinked(result.body.linked === true);
       setPlans(result.body.plans);
       return "";
     }, true);
@@ -149,9 +155,9 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
   }, [open, draft]);
 
   function publish() {
-    if (!draft || invalid || duplicate) return;
+    if (!payload || invalid || duplicate) return;
     void run(async () => {
-      const result = await createApi()("work.revision-plans.post", { params, query: undefined, body: draft });
+      const result = await createApi()("work.revision-plans.post", { params, query: undefined, body: payload });
       if (!result.ok) return result.status === 422 ? "Provjeri verziju rada i duljinu uputa pa osvježi plan." : unknown;
       setPlans([...plans, result.body]);
       onPublished?.(result.body);

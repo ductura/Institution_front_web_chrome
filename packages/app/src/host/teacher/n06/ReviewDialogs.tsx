@@ -79,7 +79,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
   facts: () => void; submitted: boolean; prepare?: (draft: RevisionDraft) => void;
 }) {
   const { documentId, revision } = useContext(PlanWork) ?? {};
-  // Only keep confirmed IDs during this work view. The API persists paragraph IDs only.
+  // Keep a view-local fallback only for servers without persisted sources.
   const [links, setLinks] = useState(new Map<string, string>());
   const [preview, setPreview] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
@@ -117,7 +117,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
     };
   });
   function published(plan: Plan) {
-    if (plan.revision !== revision || plan.items.length !== rows.length) return;
+    if (plan.items.some(item => item.threadId) || plan.revision !== revision || plan.items.length !== rows.length) return;
     const confirmed = new Map<string, string>();
     for (const [i, item] of plan.items.entries()) {
       const row = rows[i];
@@ -128,13 +128,13 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
     setLinks(previous => new Map([...previous, ...confirmed]));
   }
   function contextFor(plan: Plan, item: Plan["items"][number]) {
-    const source = links.get(plan.id + "/" + item.id);
+    const source = item.threadId ?? links.get(plan.id + "/" + item.id);
     const candidates = (placed ?? [...chosen, ...remaining]).filter(({ thread }) =>
       thread.comments[0]?.role === "teacher" && thread.comments[0].body &&
       (thread.revision === null || thread.revision <= plan.revision) &&
       (thread.anchor?.nodeId ?? null) === item.nodeId);
     const linked = candidates.find(({ thread }) => thread.id === source);
-    if (!linked && (!item.nodeId || !candidates.length)) return null;
+    if (!linked && (source || !item.nodeId || !candidates.length)) return null;
     return <PlanComment linked={linked} candidates={candidates} instruction={item.text} follow={follow} />;
   }
   function move(i: number, step: number) {
@@ -184,7 +184,11 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
       <circle cx="12" cy="12" r="10" /><path d="M12 11v6M12 7v.25" /></svg>{prepare ? "Nacrt je privatan do objave. U zahtjevu provjeri upute i rok prije slanja." :
       "Nacrt je privatan do objave. Zahtjev za doradu dostupan je nakon predaje rada."}</p>
     {preview && documentId && revision && !incomplete && <SharedPlan onPublished={published} key={documentId + ":" + revision} documentId={documentId} role="teacher"
-      draft={{ revision, items: rows.map(row => ({ text: row.text.trim().normalize("NFC"), nodeId: row.anchor?.nodeId ?? null })) }} />}
+      draft={{ revision, items: rows.map(row => ({
+        text: row.text.trim().normalize("NFC"), nodeId: row.anchor?.nodeId ?? null,
+        ...(row.comments[0]?.role === "teacher" && (row.revision === null || row.revision <= revision)
+          ? { threadId: row.id } : {}),
+      })) }} />}
     {tooLong && <p role="status">Za zahtjev skrati upute na najviše {REVISION_TEXT_MAX} znakova.</p>}
     <footer>
       {!preview && <button onClick={facts}>{submitted ? "Predaja i dorada" : "Podaci o radu"}</button>}
