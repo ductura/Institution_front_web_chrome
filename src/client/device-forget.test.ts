@@ -103,7 +103,7 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     const exitCopy = `${EXIT_COPY_KEY_PREFIX}s-1:rad-1:journal`;
     const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, ...OTHER]);
     local.setItem(DEVICE_OWNER_KEY, ANA);
-    const tab = memory(["ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
+    const tab = memory(["ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
     forgetPersonOnDevice(local, tab);
     const aside = NOTES.map((k) => `${KEPT_NOTES_PREFIX}${ANA}:${k}`);
     expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, ...OTHER, ...aside].sort());
@@ -256,6 +256,7 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura.replay.step.",
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",

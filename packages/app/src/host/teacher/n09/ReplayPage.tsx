@@ -112,7 +112,7 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
   const [popOpen, setPopOpen] = useState(start !== null);
   const saved = useReplayPosition(positionKey, player.total, popOpen, n);
   const openRef = useRef<HTMLButtonElement>(null);
-  const jumpOrigin = useRef<{ button: HTMLElement; top: number } | null>(null);
+  const jumpOrigin = useRef<{ button: HTMLElement; anchorY: number } | null>(null);
   const fromRef = useRef<HTMLElement | null>(null);
   // What a move made on the page with the window closed is said as; the open window says its own moves.
   const [said, setSaid] = useState("");
@@ -571,7 +571,7 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
     focusPop();
   };
   const openSession = (button: HTMLElement, number: number) => {
-    jumpOrigin.current = { button, top: button.getBoundingClientRect().top };
+    jumpOrigin.current = { button, anchorY: button.getBoundingClientRect().top };
     showPop(button);
     jumpTo(number);
     setOnly(number);
@@ -660,14 +660,14 @@ export function N09Player({ player, positionKey = null, sessions = [], target = 
     const origin = jumpOrigin.current;
     jumpOrigin.current = null;
     if (origin && origin.button.isConnected) {
-      const { button, top } = origin;
+      const { button, anchorY } = origin;
       button.focus({ preventScroll: true });
       // The history above the list can change height when a different session is selected.
       const restore = () => {
         if (!button.isConnected || document.activeElement !== button) return;
         for (let box = button.parentElement; box; box = box.parentElement) {
           if (box === document.scrollingElement || /auto|scroll/.test(getComputedStyle(box).overflowY)) {
-            const delta = button.getBoundingClientRect().top - top;
+            const delta = button.getBoundingClientRect().top - anchorY;
             if (Math.abs(delta) < 1) break;
             box.scrollTop += delta;
           }
