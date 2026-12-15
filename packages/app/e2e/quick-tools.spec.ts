@@ -114,6 +114,38 @@ test.describe("ED-31 on a phone", () => {
 
 test.describe("Touch controls while writing a real student work", () => {
   test.use({ hasTouch: true, isMobile: true });
+  for (const width of [320, 360, 390]) {
+    test(`${width}: writing controls have separate touch areas with and without a selection`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 });
+      const editor = await openEditor(page);
+      const dock = page.locator('[data-student-dock=""]');
+      const dismiss = dock.getByRole("button", { name: "Spusti tipkovnicu" });
+      await page.keyboard.insertText("Vrtovi uz rijeku");
+      for (const selected of [false, true]) {
+        if (selected) await page.keyboard.press("Shift+Home");
+        const controls = dock.locator("button, select");
+        await expect(controls).toHaveCount(selected ? 9 : 8);
+        await expect(dismiss).toBeInViewport({ ratio: 0.99 });
+        const boxes = await controls.evaluateAll(items => items.map(item => {
+          const { left, right, width, height } = item.getBoundingClientRect();
+          return { left, right, width, height };
+        }));
+        let edge = 0;
+        for (const box of boxes) {
+          expect(box.left).toBeGreaterThanOrEqual(edge - 0.1);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+          expect(box.width).toBeGreaterThanOrEqual(34);
+          edge = box.right;
+        }
+        expect(edge).toBeLessThanOrEqual(width + 0.1);
+        expect((await dismiss.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+      }
+      await dismiss.tap();
+      await expect(editor).not.toBeFocused();
+      await expect(editor).toContainText("Vrtovi uz rijeku");
+    });
+  }
+
   test("320: selected text keeps the mentor panel reachable alongside the question action", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [] } }));
@@ -179,4 +211,43 @@ test.describe("Touch controls while writing a real student work", () => {
       await expect(page.getByRole("dialog")).toBeVisible();
     });
   }
+});
+
+test.describe("Writing across the phone dock breakpoint", () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test("rotation keeps a single reachable keyboard action and the selected draft", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const editor = await openEditor(page);
+    const draft = "Vrtovi uz rijeku";
+    await page.keyboard.insertText(draft);
+    await page.keyboard.press("Shift+Home");
+    const dismiss = page.getByRole("button", { name: "Spusti tipkovnicu", exact: true });
+    await expect(dismiss).toBeVisible();
+    for (const width of [761, 844, 920]) {
+      await page.setViewportSize({ width, height: 390 });
+      await expect(editor).toBeFocused();
+      await expect(dismiss).toHaveCount(1);
+      await expect(dismiss).toBeInViewport({ ratio: .99 });
+      await expect.poll(() => dismiss.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return Math.min(box.height, box.width);
+      })).toBeGreaterThanOrEqual(44);
+      await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe(draft);
+    }
+    await dismiss.tap();
+    await expect(editor).not.toBeFocused();
+    await expect(dismiss).toBeHidden();
+    await expect(editor).toContainText(draft);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('[data-student-dock=""] [data-dock]')).toHaveCount(5);
+  });
+});
+
+test.describe("Writing with a mouse in a short window", () => {
+  test.use({ hasTouch: false, viewport: { width: 844, height: 390 } });
+  test("the toolbar omits the touch keyboard action", async ({ page }) => {
+    const editor = await openEditor(page);
+    await expect(editor).toBeFocused();
+    await expect(page.getByRole("button", { name: "Spusti tipkovnicu" })).toBeHidden();
+  });
 });

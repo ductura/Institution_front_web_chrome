@@ -28,7 +28,7 @@ import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
-import { DOCK_GROUPS, StudentDock, type DockPart } from "./StudentDock";
+import { DOCK_GROUPS, LandscapeKeyboardButton, StudentDock, type DockPart } from "./StudentDock";
 
 const w = messagesHr.workspace;
 const serverSnapshot = () => false;
@@ -336,6 +336,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const toolRow = <>
     {merged && !phone && leftToggle}
     {tools}
+    {student && !readOnly && !docked && !focus && <LandscapeKeyboardButton />}
     {merged && rightToggle}
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
       onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
