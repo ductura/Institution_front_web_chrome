@@ -52,7 +52,7 @@ i.rule,#bottom>i{height:17px;width:1px;background:var(--line2);display:block;fle
 #app{height:100vh;height:100dvh;display:grid;grid-template-rows:var(--bar) minmax(0,1fr) auto}
 #head{background:var(--panel);border-bottom:1px solid var(--line);padding-right:var(--pad);z-index:5}
 .logoArea{width:calc(var(--left) + var(--pad));padding-left:calc(var(--pad) + 6px)}
-.brand{min-width:32px;min-height:36px;font:500 30px/1 var(--serif);letter-spacing:-.048em;gap:8px}
+.brand{min-width:32px;min-height:40px;font:500 30px/1 var(--serif);letter-spacing:-.048em;gap:8px}
 .brand>span{padding-top:4px}.brand:hover{background:none!important}
 .tabs{gap:30px;height:100%}.tabs button,.rightTabs button:not(.closePanel){position:relative;height:100%;border-radius:0;color:var(--sub);font-weight:520;font-size:.935rem;gap:8px}
 .tabs button:hover,.rightTabs button:hover{background:none;color:var(--text)}

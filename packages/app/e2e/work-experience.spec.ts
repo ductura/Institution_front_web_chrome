@@ -307,9 +307,52 @@ test("numbered paper keeps the introduction and its first paragraph together on 
     await expect.poll(() => gap.evaluate((el) => Math.abs(
       el.getBoundingClientRect().width - el.closest("article")!.getBoundingClientRect().width,
     ))).toBeLessThan(2);
+    if (width !== 320) {
+      await expect(page.locator("[data-one-bar] a[aria-label^='Ductura'] svg").first()).toBeVisible();
+      if (width === 1440) await page.locator('[data-status-act="lekta"]').click();
+      else {
+        await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
+        await page.getByRole("menuitem", { name: "Lekta", exact: true }).click();
+      }
+      const lekta = page.getByRole("dialog", { name: "Lekta", exact: true });
+      await expect(lekta.locator('[data-lekta="cover"]')).toBeDisabled();
+      await expect(lekta.locator('[data-lekta="format"]')).toContainText("Uvod počinje brojem 1");
+      await lekta.locator('[data-lekta="check"]').click();
+      await expect(lekta.locator('[data-lekta-result="sections"]')).toContainText("Svi obvezni odjeljci postoje.");
+      await page.keyboard.press("Escape");
+      await expect(lekta.locator('[data-lekta="format"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(lekta).not.toBeVisible();
+    }
     await gap.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await settle(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: info.outputPath(`introduction-${width}.jpg`), quality: 90, caret: "hide" });
+  }
+});
+
+test("Lekta and the Ductura mark stay inside the sample workspace", async ({ page }, info) => {
+  await sample(page, "dark");
+  const writing = page.locator("#writing");
+  const original = await writing.innerText();
+  const mark = page.locator('#head .brand img[src="./favicon.svg"]');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await expect(mark).toBeVisible();
+    await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    if (width === 390) {
+      await page.locator('#tools [data-act="commands"]').click();
+      await page.locator('#allTools [data-act="lekta"]').click();
+    } else await page.locator('#bottom [data-act="lekta"]').click();
+    const modal = page.locator("#modal");
+    await expect(modal.locator("#modalHeading")).toHaveText("Lekta");
+    for (const label of ["Naslovnica", "Oblik rada", "Izvori", "Usklađenost"]) await expect(modal).toContainText(label);
+    await settle(page);
+    await page.screenshot({ path: info.outputPath(`sample-lekta-${width}.jpg`), quality: 90 });
+    await modal.locator('[data-act="page"]').click();
+    await expect(modal.locator("#fontPrint")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(modal).not.toBeVisible();
+    expect(await writing.innerText()).toBe(original);
   }
 });

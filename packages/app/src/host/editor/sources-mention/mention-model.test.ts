@@ -56,6 +56,17 @@ it("adds a source to the work and cites it at the cursor in the same flow", () =
   expect(citations).toBe(1);
 });
 
+it.each([true, false])("preserves a selected passage when saving a source (cite %s)", (cite) => {
+  const v = view(stateWith("Mjesto za navod.", []));
+  v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, 7, 1)));
+  expect(addSourceAt(v, draft, NEW, cite)).toBe("ok");
+  expect(v.state.doc.firstChild?.firstChild?.text).toBe(cite ? "Mjesto " : "Mjesto za navod.");
+  if (cite) {
+    expect(v.state.doc.nodeAt(8)?.attrs.sourceId).toBe(NEW);
+    expect(v.state.doc.firstChild?.lastChild?.text).toBe(" za navod.");
+  } else expect(v.state.selection.to).toBe(7);
+});
+
 it("adds only to the list for 'Samo u Literaturu'", () => {
   const v = view(stateWith("Tekst.", []));
   expect(addSourceAt(v, draft, NEW, false)).toBe("ok");

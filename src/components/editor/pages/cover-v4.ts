@@ -13,7 +13,7 @@ import type { Editor } from "@tiptap/core";
 
 import { validateCover, type CoverV4, type ValidationError } from "@/domain/document";
 
-import { DEFAULT_COVER_FIELDS, type CoverFields } from "./cover";
+import type { CoverFields } from "./cover";
 
 export type CoverDraft = Pick<CoverFields, "study" | "place" | "date">;
 
@@ -49,13 +49,11 @@ export function readCover(editor: Pick<Editor, "schema" | "state">): CoverV4 | n
   return cover ?? null;
 }
 
-/** The dialog's fields for a kept cover; what it does not keep starts from the general values. */
+/** Opening and saving an incomplete cover must never add a city from the sample template. */
 export function coverDraftOf(cover: CoverV4 | null): CoverFields {
   return {
-    ...DEFAULT_COVER_FIELDS,
-    ...(cover?.study !== undefined ? { study: cover.study } : {}),
-    ...(cover?.place !== undefined ? { place: cover.place } : {}),
-    ...(cover?.date !== undefined ? { date: cover.date } : {}),
+    student: "", mentor: "",
+    study: cover?.study ?? "", place: cover?.place ?? "", date: cover?.date ?? "",
   };
 }
 

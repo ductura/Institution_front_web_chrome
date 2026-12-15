@@ -44,7 +44,7 @@ describe("page format in the student toolbar", () => {
     const read = vi.spyOn(port, "readFormatRules")
       .mockImplementationOnce(() => new Promise<port.RulesRead>((resolve) => { finish = resolve; }))
       .mockResolvedValueOnce(reply("drugi"));
-    function Probe({ id }: { id: string }) { return useWorkPageFormat(id, null).label; }
+    function Probe({ id }: { id: string }) { return useWorkPageFormat(id, null).format.label; }
     const host = document.body.appendChild(document.createElement("div"));
     const root = createRoot(host);
     try {

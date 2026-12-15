@@ -71,10 +71,16 @@ export function addSourceAt(
 ): "ok" | "limit" | "failed" {
   const added = addSourceTransaction(view.state, draft, id);
   if (added === "limit") return "limit";
+  // A quick citation belongs after the selected passage. Adding only to the list keeps the selection.
+  const selection = added.selection;
+  const afterSelection = cite && selection instanceof TextSelection && !selection.empty;
+  if (afterSelection) {
+    added.setSelection(TextSelection.create(added.doc, selection.to));
+  }
   view.dispatch(added);
   if (!cite) return "ok";
   const range = citationRange(view.state);
-  const tr = range && insertCitation(view.state, range, id, "");
+  const tr = range && insertCitation(view.state, range, id, "", "", afterSelection);
   if (!tr) return "failed";
   view.dispatch(tr);
   return "ok";
