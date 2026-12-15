@@ -247,3 +247,58 @@ it("private decisions and a student reply never exchange text when the discussio
   expect(context.refresh).not.toHaveBeenCalled();
   expect(context.comment).not.toHaveBeenCalled();
 });
+
+it.each(["changed", "deleted"])("co-mentor decisions stay private after the passage is %s", change => {
+  const { context, tool } = review("coMentor");
+  const pair = { id: "pair", pid: "p1", text: "Pitanje za rad.", version: "V1", topic: "Uzorak",
+    partner: "Komentor", lead: "Prijedlog mentora.", second: "Prijedlog komentora.", notes: [],
+    author: "second", proposal: "Obrazloži odabir uzorka.", final: "" };
+  context.data = { coaching: { pairs: [pair] } };
+  const button = (cmd: string) => context.root.querySelector<HTMLElement>(`[data-do="cc-${cmd}"]`);
+  const revised = change === "deleted" ? blocks.filter(b => b.id !== pair.pid) :
+    blocks.map(b => b.id === pair.pid ? { ...b, text: b.text + " Novi završetak." } : b);
+
+  context.redraw();
+  const agree = button("agree")!;
+  expect(agree).not.toBeNull();
+  context.blocks = revised;
+  context.redraw();
+  expect(button("agree")).toBeNull();
+  expect(context.root.textContent).toContain(pair.proposal);
+  tool.action(context, "cc-agree", agree);
+  expect(pair.final).toBe("");
+  expect(context.refresh).not.toHaveBeenCalled();
+
+  context.blocks = [...blocks].reverse();
+  context.redraw();
+  tool.action(context, "cc-agree", button("agree")!);
+  expect(pair.final).toBe(pair.proposal);
+  const transfer = button("pair-comment")!;
+  expect(transfer).not.toBeNull();
+  context.blocks = revised;
+  context.redraw();
+  expect(context.root.textContent).toContain(pair.final);
+  expect(button("pair-comment")).toBeNull();
+  tool.action(context, "cc-pair-comment", transfer);
+  expect(context.comment).not.toHaveBeenCalled();
+
+  context.blocks = blocks;
+  context.redraw();
+  tool.action(context, "cc-pair-comment", button("pair-comment")!);
+  expect(context.comment).toHaveBeenCalledExactlyOnceWith(pair.pid, pair.final);
+});
+
+it("co-mentor history accepts matching legacy text but never guesses a missing passage or version", () => {
+  const { context } = review("coMentor");
+  const pair = { id: "pair", pid: "p1", topic: "Uzorak", partner: "Komentor", notes: [], final: "Uputa." };
+  for (const [snapshot, allowed] of [
+    [{ text: blocks[0]!.text }, true],
+    [{ text: blocks[0]!.text, version: "" }, false],
+    [{}, false],
+  ] as const) {
+    context.data = { coaching: { pairs: [{ ...pair, ...snapshot }] } };
+    context.redraw();
+    expect(context.root.textContent).toContain(pair.final);
+    expect(!!context.root.querySelector("[data-do=cc-pair-comment]")).toBe(allowed);
+  }
+});
