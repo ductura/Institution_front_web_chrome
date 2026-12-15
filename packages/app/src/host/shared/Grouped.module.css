@@ -54,11 +54,20 @@
   font-weight: 600;
 }
 .heading span {
-  font-size: 0.9em;
+  display: inline-grid;
+  place-items: center;
+  min-width: 3ch;
+  min-height: 21px;
+  flex: none;
+  order: 1;
+  font-variant-numeric: tabular-nums;
+  font: 600 12px/1 var(--ff-ui);
   border-radius: 6px;
-  padding: 2px 6px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  padding: 0 3px;
+  background: rgb(228 191 119 / 11%);
+  color: #dec18a;
 }
+:global(html[data-theme="light"]) .heading span { color: #76551e; background: rgb(149 109 32 / 9%); }
 .heading:after {
   content: "";
   flex: 1;

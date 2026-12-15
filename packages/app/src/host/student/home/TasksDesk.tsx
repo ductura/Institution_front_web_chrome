@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -9,7 +9,7 @@ import { PinButton } from "../../shell/pins/PinButton";
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
-import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
+import { courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { heroDay, leafDate, protoDateTime, relativeDateTime, rowClock, shortDate, shortDateTime } from "./format";
@@ -25,17 +25,49 @@ const FILTERS = ["all", "week", "late", "submitted"] as const satisfies readonly
 
 const dueText = protoDateTime;
 
-/** The count in a capsule rolls through a registered integer property; the real number stays for assistive technology. */
-function Num({ n }: { n: number }) {
-  // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`, which drops inline styles.
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => { ref.current?.style.setProperty("--n", String(n)); }, [n]);
-  return (
-    <>
-      <span ref={ref} className={styles.num} aria-hidden="true" />
-      <span className={styles.sr}>{n}</span>
-    </>
-  );
+/** Move the selection immediately, then swap the list while it is transparent.
+ * Only one set of live task controls exists, even during rapid reversals. */
+function useTaskFilter() {
+  const [selected, select] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
+  const [leaving, setLeaving] = useState<DeskFilter | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const animation = useRef<Animation | null>(null);
+  const filter = leaving ?? selected;
+
+  useEffect(() => () => animation.current?.cancel(), []);
+  useLayoutEffect(() => {
+    const node = results.current;
+    const previous = animation.current;
+    if (!node || leaving !== null || !previous) return;
+    previous.cancel();
+    animation.current = node.animate(
+      [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+      { duration: 230, easing: "cubic-bezier(.2,.8,.2,1)" },
+    );
+  }, [leaving]);
+
+  function change(next: DeskFilter) {
+    if (next === selected) return;
+    const node = results.current;
+    const reduced = document.documentElement.matches('[data-animation="less"], [data-animation="off"], [data-display-motion="reduce"]')
+      || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    select(next);
+    if (!node?.animate || reduced) {
+      animation.current?.cancel();
+      animation.current = null;
+      setLeaving(null);
+      return;
+    }
+    // A second click during exit only changes the destination.
+    if (leaving !== null) return;
+    const opacity = getComputedStyle(node).opacity;
+    animation.current?.cancel();
+    setLeaving(filter);
+    const exit = node.animate([{ opacity }, { opacity: 0 }], { duration: 145, easing: "ease-in", fill: "forwards" });
+    animation.current = exit;
+    exit.onfinish = () => { if (animation.current === exit) setLeaving(null); };
+  }
+  return { selected, filter, change, results };
 }
 
 /** Submitted of all, as a small ring in the course hue; the text beside it says the same, so it is hidden from assistive technology. */
@@ -256,12 +288,11 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   useReturnScroll();
   const [query, setQuery] = useReturnState("tasks:query", "");
   const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
-  const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
+  const { selected, filter, change, results } = useTaskFilter();
   const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
   const statesKnown = onRetryStates === undefined;
   const stats = useMemo(() => new Map(courseStats(statesKnown ? rows : []).map((stat) => [stat.course, stat])), [rows, statesKnown]);
   const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
-  const count = useMemo(() => counts(searched, now), [searched, now]);
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
   const anyLate = useMemo(() => rows.some((row) => isLate(row, now)), [rows, now]);
   const shown = useMemo(() => searched.filter((row) => matchesFilter(row, filter, now)), [searched, filter, now]);
@@ -276,12 +307,12 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
   const advance = (by: number) => pick(sequence[(index + sequence.length + by) % sequence.length]!.id);
-  const tabs: { value: DeskFilter; label: string; n: number; disabled?: boolean }[] = [
-    { value: "all", label: t.desk.filterAll, n: count.all },
-    { value: "week", label: t.desk.filterWeek, n: count.week },
+  const tabs: { value: DeskFilter; label: string; disabled?: boolean }[] = [
+    { value: "all", label: t.desk.filterAll },
+    { value: "week", label: t.desk.filterWeek },
     // DIZ-ROK-PROSAO: the open work whose deadline has passed, offered only when there is some.
-    ...(anyLate || filter === "late" ? [{ value: "late" as const, label: t.desk.filterLate, n: count.late }] : []),
-    { value: "submitted", label: t.desk.filterSubmitted, n: count.submitted, disabled: rows.every((row) => row.kind !== "predano") },
+    ...(anyLate || filter === "late" ? [{ value: "late" as const, label: t.desk.filterLate }] : []),
+    { value: "submitted", label: t.desk.filterSubmitted, disabled: rows.every((row) => row.kind !== "predano") },
   ];
   const searchField = useRef<HTMLInputElement>(null);
   const filterBar = useRef<HTMLDivElement>(null);
@@ -290,7 +321,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
   const recover = () => {
     if (!matchesElsewhere) setQuery("");
-    if (!clearQueryOnly) setFilter("all");
+    if (!clearQueryOnly) change("all");
     if (clearQueryOnly) searchField.current?.focus();
     else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
   };
@@ -318,7 +349,6 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {onRetryStates === undefined ? null : <LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} />}
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
-      {/* DAN-1623: the views as underlined tabs over a rule, each with its count; the order at the end. */}
       <div ref={filterBar}>
         <InlineChoice<Order> id="po-poredak" label={t.orderLabel} value={order} onChange={onOrder}
           options={ORDERS.map(value => ({ value, label: t.orders[value] }))}
@@ -327,66 +357,68 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
               slide
               className={styles.filters}
               label={t.desk.filterLabel}
-              value={filter}
-              onChange={(value) => setFilter(value as DeskFilter)}
-              options={tabs.map((tab) => ({ value: tab.value, label: <>{tab.label}<Num n={tab.n} /></>, disabled: tab.disabled }))}
+              value={selected}
+              onChange={(value) => change(value as DeskFilter)}
+              options={tabs}
             />
           }
         />
       </div>
-      {shown.length === 0 ? (
-        <div className={styles.empty}>
-          <p role="status">{matchesElsewhere ? t.desk.outsideView
-            : searching ? t.desk.noMatches
-            : filter === "week" ? t.desk.noWeek
-            : filter === "late" && !onRetryStates ? t.desk.noLate
-            : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
-          {searching || filter !== "all" ? (
-            <Button tone="secondary" onClick={recover}>
-              {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
-          {visible.map((group) => {
-            const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
-            const head = (
-              <>
-                <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
-                <h3 className={styles.ghead}>
-                  {group.heading}
-                  {/* The count is quiet to the eye and read as "3 zadatka" after the name. */}
-                  <span className={styles.gcount} aria-hidden="true">{group.rows.length}</span>
-                  <span className={styles.sr}>{`, ${hrCount(group.rows.length, t.desk.taskForms)}`}</span>
-                </h3>
-                {group.progress === null ? null : <Ring submitted={group.progress.submitted} total={group.progress.total} />}
-                {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
-                <span className={styles.grule} aria-hidden="true" />
-              </>
-            );
-            const list = (
-              <ul className={styles.list}>
-                {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
-              </ul>
-            );
-            // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
-            return (
-              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined}
-                open={!folded.includes(foldKey)}
-                onToggle={event => {
-                  const closed = !event.currentTarget.open;
-                  setFolded(old => closed === old.includes(foldKey) ? old
-                    : closed ? [...old, foldKey] : old.filter(key => key !== foldKey));
-                }}>
-                <summary className={styles.gtop}>{head}</summary>
-                {list}
-              </details>
-            );
-          })}
-        </>
-      )}
+      <div className={styles.results} ref={results} data-order={order}>
+        {shown.length === 0 ? (
+          <div className={styles.empty}>
+            <p role="status">{matchesElsewhere ? t.desk.outsideView
+              : searching ? t.desk.noMatches
+              : filter === "week" ? t.desk.noWeek
+              : filter === "late" && !onRetryStates ? t.desk.noLate
+              : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
+            {searching || filter !== "all" ? (
+              <Button tone="secondary" onClick={recover}>
+                {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
+            {visible.map((group) => {
+              const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+              const head = (
+                <>
+                  <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+                  <h3 className={styles.ghead}>
+                    <span>{group.heading}</span>
+                    {/* The count is quiet to the eye and read as "3 zadatka" after the name. */}
+                    <span className={styles.gcount} aria-hidden="true">{group.rows.length}</span>
+                    <span className={styles.sr}>{`, ${hrCount(group.rows.length, t.desk.taskForms)}`}</span>
+                  </h3>
+                  {group.progress === null ? null : <Ring submitted={group.progress.submitted} total={group.progress.total} />}
+                  {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
+                  <span className={styles.grule} aria-hidden="true" />
+                </>
+              );
+              const list = (
+                <ul className={styles.list}>
+                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
+                </ul>
+              );
+              // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
+              return (
+                <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined}
+                  open={!folded.includes(foldKey)}
+                  onToggle={event => {
+                    const closed = !event.currentTarget.open;
+                    setFolded(old => closed === old.includes(foldKey) ? old
+                      : closed ? [...old, foldKey] : old.filter(key => key !== foldKey));
+                  }}>
+                  <summary className={styles.gtop}>{head}</summary>
+                  {list}
+                </details>
+              );
+            })}
+          </>
+        )}
+      </div>
     </section>
   );
 }

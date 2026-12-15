@@ -1,15 +1,3 @@
-/* DIZ-ZADACI-SREDINA (Daniel 13. 12., DAN-1623): the centre of "Moji zadaci" after Asta's V2: underlined
-   view tabs over a hairline, the order as a small menu, the next deadline as one calm focus card (cream in the
-   dark theme, graphite in the light one), then the groups that fold and the rows on hairlines.
-   Ours stay: the row entry, the counters and the transitions (and their reduced-motion end states), the course hues.
-   Host tokens for ink and rules; no inline style (CSP style-src 'self'). */
-
-@property --n {
-  syntax: "<integer>";
-  inherits: false;
-  initial-value: 0;
-}
-
 .desk {
   --k1: oklch(0.76 0.085 285);
   --k2: oklch(0.76 0.085 240);
@@ -59,38 +47,19 @@
 /* The search at the top right, level with the page title (the wrap is its containing block). */
 .search { position: absolute; inset-block-start: 20px; inset-inline-end: 0; inline-size: 270px; }
 
-/* The bar: the views on our sliding switch (Daniel 13. 12.) on the left, the order on the right. */
-/* On a phone the order wraps under the views instead of pushing past the page's edge (WCAG 1.4.10). */
-
 /* Four views do not fit a phone: the switch scrolls sideways inside itself instead of widening the page. */
 .filters { max-inline-size: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 
-/* The count after each view's name; its number counts up. */
-.num {
-  display: inline-block;
-  margin-inline-start: 6px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-3);
-  counter-reset: n var(--n);
-  transition: --n 0.4s var(--ease);
-}
-.num::after { content: counter(n); }
-/* Restrict the frosted moving surface to the student task filters. */
+/* One warm accent for the active selection and section counts. */
 .desk .filters > span[aria-hidden="true"] {
-  background: linear-gradient(165deg, rgb(255 255 255 / .15), transparent 68%),
-    color-mix(in srgb, #a5bde8 15%, transparent);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .25), inset 0 0 0 1px rgb(172 193 233 / .23);
-  backdrop-filter: blur(12px) saturate(135%);
+  background: linear-gradient(165deg, rgb(255 255 255 / .12), transparent), var(--gold-wash);
+  box-shadow: inset 0 0 0 1px var(--gold-rim);
 }
-.desk .filters > button[aria-pressed="true"], .desk .filters > button[aria-pressed="true"] .num { color: var(--ink); }
-:global(:root[data-theme="light"]) .desk .filters > span[aria-hidden="true"] {
-  background: linear-gradient(155deg, #ffffffec, #e0e8f4aa);
-  box-shadow: inset 0 0 0 1px #64769244, 0 1px 3px #34415715;
-}
+.desk .filters[data-slide] > button[aria-pressed="true"] { color: var(--gold); }
 @media (forced-colors: active) {
   .filters > button[aria-pressed="true"] { text-decoration: underline; }
 }
-/* "Po roku ⌄": a quiet text button that opens a small menu of the orders. */
+.results { min-inline-size: 0; display: flow-root; }
 /* The course progress in a group's head: a small ring beside "n od m predano". */
 .ring { inline-size: 16px; block-size: 16px; flex: none; align-self: center; transform: rotate(-90deg); }
 .rtrack, .rfill { fill: none; stroke-width: 3; }
@@ -104,16 +73,30 @@
 
 /* A group: a head that folds it (chevron, name, count, a hairline running on), then its rows. */
 .group:not([open]) + .group { margin-block-start: 10px; }
-.group { min-width: 0; display: grid; margin-block-start: 22px; }
+.group { min-width: 0; display: grid; margin-block-start: 16px; }
 .gtop { display: flex; align-items: center; gap: 10px; min-block-size: 32px; margin-block-end: 4px; cursor: pointer; list-style: none; border-radius: 8px; }
 .gtop::-webkit-details-marker { display: none; }
 .gtop:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 4px; }
 .gchev { inline-size: 16px; block-size: 16px; flex: none; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; rotate: -90deg; transition: rotate 0.32s var(--ease); }
 .fold[open] > .gtop .gchev { rotate: 0deg; }
-.ghead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; font: 550 15px/1.3 var(--ff-ui); color: var(--ink-2); }
-.gcount { display: inline-grid; place-items: center; min-inline-size: 22px; padding: 2px 6px; border-radius: 6px; background: var(--capsule); font: 550 12px/1.2 var(--ff-ui); font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.ghead { display: grid; grid-template-columns: minmax(0, 1fr) max-content; min-width: 0; align-items: center; overflow-wrap: anywhere; gap: 8px; margin: 0; font: 550 15px/1.3 var(--ff-ui); color: var(--ink-2); }
+.results[data-order="rok"] .ghead { inline-size: 7.5em; }
+.results[data-order="kolegij"] .ghead { inline-size: min(52%, 18em); }
+.gcount {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 3ch;
+  min-block-size: 21px;
+  padding-inline: 3px;
+  border-radius: 6px;
+  background: var(--gold-wash);
+  color: var(--gold);
+  font: 600 12px/1 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
 .gshare { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-3); }
-.grule { flex: 1 1 40px; block-size: 1px; background: var(--line); }
+.grule { flex: 1 1 0; block-size: 1px; background: var(--line); }
 
 .list { list-style: none; margin: 0; padding: 0; display: grid; }
 
@@ -128,17 +111,8 @@
   padding: 17px 4px;
   border-block-end: 1px solid var(--line);
   transition: background-color 0.2s var(--ease);
-  animation: rise 0.26s var(--ease) both;
 }
 .item:not([data-lead]):hover { background: var(--hover); }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
-.list > .item:nth-child(2) { animation-delay: 35ms; }
-.list > .item:nth-child(3) { animation-delay: 70ms; }
-.list > .item:nth-child(4) { animation-delay: 105ms; }
-.list > .item:nth-child(5) { animation-delay: 140ms; }
-.list > .item:nth-child(6) { animation-delay: 175ms; }
-.list > .item:nth-child(7) { animation-delay: 210ms; }
-.list > .item:nth-child(n + 8) { animation-delay: 245ms; }
 
 
 /* The deadline's leaf: the day over the short month, unboxed (Daniel 13. 12.), gold when near, red once passed. */
@@ -305,7 +279,7 @@ label.title { cursor: pointer; }
 .desk:where([data-dense]) .item:not([data-lead]) { padding-block: 13px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .num, .item, .tab, .tab::after, .gchev, .chev, .open { transition: none; }
+  .item, .tab, .tab::after, .gchev, .chev, .open { transition: none; }
   .item, .details { animation: none; }
   .item[data-lead]:hover, .item:has(.open:active, .more:active) { translate: none; scale: none; }
   .item[data-lead]::before { animation: none; display: none; }
@@ -423,7 +397,7 @@ label.title { cursor: pointer; }
 }
 .focusBar{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 0;font-variant-numeric:tabular-nums}.focusBar button{background:transparent;color:inherit;border:1px solid var(--line-2);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
 
-:global(html[data-look=Minimal]) .disc,:global(html[data-look=Minimal]) .grule,:global(html[data-look=Minimal]) .gcount{display:none}
+:global(html[data-look=Minimal]) .disc,:global(html[data-look=Minimal]) .grule{display:none}
 :global(html[data-face]) .ghead{font-size:calc(15px * var(--appearance-zoom,1))}
 
 @container (max-width: 345px) {

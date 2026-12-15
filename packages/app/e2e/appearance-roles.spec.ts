@@ -136,3 +136,34 @@ test("the selected task filter stays aligned after search and phone rotation", a
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test("task filters keep plain labels, aligned group counts and the last rapid selection", async ({ page }) => {
+  await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
+  const filters = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
+  await expect(filters.getByRole("button")).toHaveText(["Sve", "Idućih 7 dana", "Predano"]);
+  const results = page.locator('main [data-order="rok"]');
+  const counts = results.locator('summary h3 span[aria-hidden="true"]');
+  await expect(counts).toHaveText(["1", "3", "1"]);
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => counts.evaluateAll(nodes => {
+      const centres = nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.left + rect.width / 2;
+      });
+      return Math.max(...centres) - Math.min(...centres);
+    })).toBeLessThan(1);
+  }
+  await filters.evaluate(root => {
+    const buttons = root.querySelectorAll("button");
+    buttons[1]!.click();
+    buttons[0]!.click();
+    buttons[2]!.click();
+  });
+  await expect(results.locator("li[data-kind]")).toHaveCount(1);
+  await expect(results.locator('li[data-kind="predano"]')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await filters.getByRole("button", { name: "Sve" }).click();
+  await expect(results.locator("li[data-kind]")).toHaveCount(5);
+  expect(await results.evaluate(node => node.getAnimations().length)).toBe(0);
+});

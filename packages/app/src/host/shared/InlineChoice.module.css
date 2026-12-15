@@ -12,7 +12,27 @@
   max-inline-size: 100%;
   justify-items: start;
 }
-.wrap[data-align="end"] .picker { margin-inline-start: auto; justify-items: end; }
+/* Let the filters and trigger share a line independently of the choices below. */
+.wrap[data-align="end"] { gap: 0 6px; align-items: center; }
+.wrap[data-align="end"] .picker { display: contents; }
+.wrap[data-align="end"] button.trigger {
+  margin-inline-start: auto;
+  padding-inline: 5px;
+  min-inline-size: 104px;
+  justify-content: flex-end;
+}
+.wrap[data-align="end"] .track { flex: 0 0 100%; }
+.wrap[data-align="end"] .choices {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+.wrap[data-align="end"] .choices button {
+  justify-content: center;
+  padding-inline: 15px;
+}
 .wrap button.trigger, .choices button {
   display: flex;
   align-items: center;
@@ -37,15 +57,31 @@
 .clip { min-block-size: 0; overflow: hidden; }
 .choices {
   display: grid;
-  min-inline-size: min(174px, 60vw);
+  min-inline-size: min(150px, 60vw);
   margin-block: 4px;
   padding: 4px;
   border-radius: 13px;
   border: 1px solid var(--rule-2);
   background: color-mix(in srgb, var(--ink) 3%, transparent);
 }
-.choices button[aria-pressed="true"] { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
-.choices button[aria-pressed="true"]::after { content: ""; height: 6px; width: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.wrap {
+  --choice-ink: #e6c58d;
+  --choice-wash: var(--gold-wash, rgb(226 188 118 / 12%));
+}
+:global(html[data-theme="light"]) .wrap {
+  --choice-ink: #704b12;
+  --choice-wash: rgb(160 109 26 / 10%);
+}
+.wrap .trigger[aria-expanded="true"], .choices button[aria-pressed="true"] {
+  color: var(--choice-ink);
+}
+.choices button[aria-pressed="true"] {
+  background: var(--choice-wash);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .choices button[aria-pressed="true"] { text-decoration: underline; }
+}
 .wrap button:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
   :global(html:not([data-animation="less"],[data-animation="off"],[data-display-motion="reduce"])) .track {
@@ -56,7 +92,7 @@
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .wrap button.trigger:hover, .choices button:hover {
+  .wrap button.trigger:hover, .choices button:not([aria-pressed="true"]):hover {
     color: var(--ink);
     background-color: color-mix(in srgb, var(--ink) 10%, transparent);
   }
