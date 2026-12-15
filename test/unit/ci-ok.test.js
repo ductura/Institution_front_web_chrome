@@ -205,7 +205,17 @@ test('workflow_run is limited to staging deployment and the post-deploy mobile c
   assert.ok(mobile.jobs.gate.if.includes("github.ref == 'refs/heads/main'"));
   assert.ok(mobile.jobs.gate.if.includes("vars.BROWSERSTACK_AFTER_DEPLOY == 'true'"));
   assert.ok(mobile.jobs.gate.steps[0].run.includes('.name == "Deploy to staging" and .conclusion == "success"'));
-  assert.equal(mobile.jobs.mobile.needs, 'gate');
+  assert.deepEqual(mobile.jobs.mobile.needs, ['gate', 'player']);
+  assert.equal(mobile.jobs.player.needs, 'gate');
+  assert.equal(mobile.jobs.player.environment, undefined);
+  assert.ok(!JSON.stringify(mobile.jobs.player).includes('secrets.'));
+  assert.ok(mobile.jobs.gate.steps[0].run.includes('.head.repo.full_name == $repo'));
+  assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-replay'));
+  const device = mobile.jobs.mobile.steps.at(-1);
+  assert.equal(device.env.REPLAY_ONLY, "${{ inputs.device == 'iphone-replay' }}");
+  assert.equal(device.env.STAGING_URL, "${{ inputs.device != 'iphone-replay' && secrets.STAGING_URL || '' }}");
+  assert.equal(mobile.jobs.mobile.steps[0].with.ref, '${{ github.sha }}');
+  assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-replay'"));
   assert.equal(mobile.jobs.mobile.if, "needs.gate.outputs.run == 'true'");
   assert.equal(mobile.jobs.mobile.environment, 'browserstack');
   for (const file of ['other.yml', 'staging-smoke.yml', undefined, '__proto__', 'constructor'])
