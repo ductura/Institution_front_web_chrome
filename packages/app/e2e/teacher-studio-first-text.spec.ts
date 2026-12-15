@@ -209,3 +209,26 @@ test("a keyboard user keeps the preparation heading when the text arrives", asyn
   await expect(heading).toBeFocused();
   await expect(page.locator("body")).not.toHaveAttribute("data-notes");
 });
+
+test("a new untouched desk receives its first paragraph and source without saving", async ({ page }) => {
+  const { frame, start } = await emptyReview(page, 51);
+  await expect(frame.locator(".wt-card")).toHaveCount(1);
+  await start();
+  await expect(frame.locator(".wt-card")).toHaveCount(3);
+  await expect(frame.locator(".wt-ptext")).toHaveText("Biljke rastu na svjetlu.");
+  await expect(frame.locator(".wt-source")).toContainText("Rast biljaka");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes");
+});
+
+test("a custom desk keeps its cards and pending layout name when text arrives", async ({ page }) => {
+  const { frame, start } = await emptyReview(page, 51);
+  await frame.locator(".wt-presets summary").click();
+  const preset = frame.locator("#wt-preset");
+  await preset.fill("Moj raspored");
+  await start();
+  await expect(frame.locator("#wt-item option")).toHaveCount(2);
+  await expect(frame.locator(".wt-card")).toHaveCount(1);
+  await expect(preset).toHaveValue("Moj raspored");
+  await expect(preset).toBeFocused();
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes");
+});
