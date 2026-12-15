@@ -836,7 +836,7 @@ test("shared plan publishes edited instructions in order and counts only accepte
     id: item.threadId, position: index + 1, text: index ? "Dodaj izvor." : "Provjeri stranicu.", nodeId: null, steps: [],
   })) };
   let saved = false;
-  await page.route(/\/api\/v1\/works\/[^/]+\/revision-plans(?:\?sources=1)?$/, route => {
+  await page.route("**/api/v1/works/*/revision-plans", route => {
     if (route.request().method() === "GET") return route.fulfill({ json: { plans: saved ? [{ ...published, items:
       published.items.map((item, i) => i ? item : { ...item, steps: [{ seq: 1, kind: "response", state: "revised", text: "Provjereno.", createdAt }] }) }] : [] } });
     expect(route.request().postDataJSON()).toEqual({ revision: 1, items: published.items.map(({ text, nodeId }) => ({ text, nodeId })) });
@@ -1545,7 +1545,8 @@ test("published plan connects the edited instruction to its teacher comment and 
   const plan = { id: "00000000-0000-4000-8000-00000000e401", revision: 7, createdAt, items: [item] };
   let saved = false;
   let historical = false;
-  await page.route(/\/api\/v1\/works\/[^/]+\/revision-plans(?:\?sources=1)?$/, route => {
+  await page.route("**/api/v1/works/*/revision-plans", route => {
+    if (route.request().method() === "GET") expect(route.request().headers().prefer).toBe("include-plan-sources");
     if (route.request().method() === "GET") return route.fulfill({ json: { linked: true, plans: saved ? [{ ...plan, items:
       [{ ...item, ...(historical ? { threadId: undefined } : {}), steps: [{ seq: 1, kind: "response", state: "revised", text: "Istražujem gradske vrtove.", createdAt }] }] }] : [] } });
     expect(route.request().postDataJSON()).toEqual({ revision: 7, items: [{ text: item.text, nodeId: item.nodeId, threadId }] });

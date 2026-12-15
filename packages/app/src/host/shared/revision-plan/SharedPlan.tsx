@@ -115,7 +115,7 @@ export function SharedPlan({ documentId, role, draft, onPublished, contextFor, r
 
   function refresh() {
     void run(async () => {
-      const result = await createApi()("work.revision-plans.get", { params, query: role === "teacher" ? { sources: "1" } : {}, body: undefined });
+      const result = await createApi()("work.revision-plans.get", { params, query: undefined, body: undefined });
       if (!result.ok) {
         if (result.status > 0 && result.status < 500) setPlans([]);
         return unavailable;

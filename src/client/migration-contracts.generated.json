@@ -110988,16 +110988,6 @@
       },
       "additionalProperties": false
     },
-    "query": {
-      "type": "object",
-      "properties": {
-        "sources": {
-          "const": "1",
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
     "responses": {
       "200": {
         "description": "the plans, possibly none",
