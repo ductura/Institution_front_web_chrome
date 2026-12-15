@@ -12,6 +12,7 @@ import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { displayMessages as dm } from "./display.messages.hr";
 import { changeKindOf, useReplayDisplay } from "./display";
 import { LookDialog } from "./Look";
+import { Tracks } from "./Tracks";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
@@ -198,6 +199,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // The lines are aimed again when the window's width changes, since the playhead's place is a share of the line's width.
   // The end of a drag under way, so a drag the browser cancels or the page leaves still lets go of the window.
   const dragStop = useRef<(() => void) | null>(null);
+  const [expanded, setExpanded] = useState(start?.paragraph != null);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
     const resized = () => setLaneWidth(window.innerWidth);
@@ -242,7 +244,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       else { line.scrollLeft = left; markEdges(line); }
     }
     if (eased && g.frame === 0 && g.aims.size > 0) g.frame = requestAnimationFrame(step);
-  }, [n, laneWords, laneWidth]);
+  }, [n, laneWords, laneWidth, expanded]);
   // Dragging a line slides it by hand; the next step of the replay brings the change shown back into view.
   const dragLine = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
@@ -436,6 +438,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const choose = (id: string | null) => {
     setOnly(null);
     setPeekAt(null);
+    if (id !== null) setExpanded(true);
     setScoped(id);
     if (id === null) return;
     const own = playable(stepsOf(player.total, player.paragraphHistory(id)));
@@ -535,6 +538,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     focusPop();
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest("[data-tracks]")) return;
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
     const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
@@ -917,7 +921,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
             trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "" }}
             isScoped={scoped === paragraphId} narrowed={scoped !== null}
             onOnly={() => { choose(paragraphId); closeParagraph(); }} onWhole={() => { choose(null); closeParagraph(); }}
-            onJump={(index) => { setPeekAt(null); setScoped(paragraphId); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
+            onJump={(index) => { setPeekAt(null); setScoped(paragraphId); setExpanded(true); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
           popEl,
         )}
       <p aria-live="polite" role="status" className={styles.status}>
@@ -927,6 +931,14 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         <span className="visually-hidden"> {spoken}</span>
       </p>
       </div>
+      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={n} session={shownLane} blocked={popOpen || dialog !== null}
+        expanded={expanded} onExpand={() => setExpanded(!expanded)}
+        onOpen={(from, number, change) => {
+          showPop(from);
+          if (change === undefined) playSession(number);
+          else { setScoped(null); setOnly(null); seek(change); }
+        }} />}
+      <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {sessionsCard}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
@@ -1014,6 +1026,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           })}</ul>
         </Fold>
       )}
+      </div>
       </div>
     </div>
   );
