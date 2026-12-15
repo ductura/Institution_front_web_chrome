@@ -346,6 +346,22 @@ try {
     const mark = step => { stage = step; };
     await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
     if (editorOnly) {
+      if (phone === 'samsung') await execute(`
+        const trace = window.__imeTrace = [];
+        const record = kind => {
+          if (trace.length >= 60) trace.shift();
+          trace.push([kind, Math.round(performance.now()), innerWidth, innerHeight,
+            visualViewport.height, !!document.activeElement?.matches('.ProseMirror'),
+            !!document.querySelector('[data-writing-viewport]')]);
+        };
+        record(navigator.virtualKeyboard?.show ? 'supported' : 'unsupported');
+        for (const name of ['orientationchange', 'resize', 'focusout', 'focusin', 'pointerdown'])
+          window.addEventListener(name, () => record(name), true);
+        visualViewport.addEventListener('resize', () => record('visual'));
+        new MutationObserver(() => record(document.querySelector('[virtualkeyboardpolicy="manual"]')
+          ? 'request' : 'reset')).observe(document.body, { subtree: true, attributes: true,
+            attributeFilter: ['virtualkeyboardpolicy'] });
+      `);
       await checkEditor({ ...actions, execute, until, stage: mark, choose: phone === 'iphone' ? pickOption : pickAndroidStyle,
         keyboardVisible: async (shown, phase = shown ? 'initial typing' : 'dismissal') => {
           if (phone === 'samsung') {
@@ -383,6 +399,7 @@ try {
   if (session) {
     await reportLoad();
     try {
+      if (editorOnly && phone === 'samsung') console.log('Keyboard events', await execute('return window.__imeTrace || []'));
       if (editorOnly) console.log('Editor state', await execute(`
         const visible = s => !!document.querySelector(s)?.getClientRects().length;
         return { list: visible('[role="listbox"]'), source: visible('[role="option"]'),

@@ -215,8 +215,8 @@ test.describe("Touch controls while writing a real student work", () => {
 
 test.describe("Writing across the phone dock breakpoint", () => {
   test.use({ hasTouch: true, isMobile: true });
-  for (const dismiss of [false, true]) {
-    test(`Galaxy S23 rotation: ${dismiss ? "respect dismissal" : "restore the open keyboard once"}`, async ({ page }) => {
+  for (const order of ["direct", "hide first", "rotate first", "dismiss"]) {
+    test(`Galaxy S23 rotation: ${order}`, async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 649 });
       const editor = await openEditor(page);
       await page.keyboard.type("Vrtovi");
@@ -237,7 +237,19 @@ test.describe("Writing across the phone dock breakpoint", () => {
         height(355);
       });
       await expect(page.locator("[data-writing-viewport]")).toHaveCount(1);
+      const dismiss = order === "dismiss";
+      if (order === "hide first" || order === "rotate first") {
+        await page.evaluate(height => {
+          Object.defineProperty(visualViewport!, "height", { configurable: true, value: height });
+          visualViewport!.dispatchEvent(new Event("resize"));
+        }, order === "hide first" ? 649 : 150);
+        if (order === "hide first") await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);
+      }
       await page.setViewportSize({ width: 705, height: 280 });
+      if (order === "rotate first") {
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
+      }
       await page.evaluate(() => {
         Reflect.deleteProperty(visualViewport!, "height");
         visualViewport!.dispatchEvent(new Event("resize"));
