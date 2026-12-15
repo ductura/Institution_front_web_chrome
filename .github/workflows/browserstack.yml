@@ -62,7 +62,19 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - name: Test the sample work
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.phone == 'iphone'
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.phone == 'iphone'
+        with: { node-version: 22 }
+      - name: Build the isolated session player
+        if: matrix.phone == 'iphone'
+        run: |
+          pnpm install --frozen-lockfile
+          cd packages/app
+          node e2e/browserstack/build.mjs
+      - name: Test the sample work and iPhone session player
         env:
           STAGING_URL: ${{ secrets.STAGING_URL }}
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}

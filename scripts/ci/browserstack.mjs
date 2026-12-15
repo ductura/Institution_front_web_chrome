@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { checkReplay, loadReplay } from './browserstack-replay.mjs';
 import { exercise } from './browserstack-scenario.mjs';
 
 const devices = {
@@ -92,6 +93,39 @@ async function tapKeyboardInSafari() {
     await command('/context', { name: web });
   }
 }
+// Use the iOS picker itself. Setting select.value in JavaScript would hide
+// broken touch targets and a picker that never opens.
+async function chooseSession(selector, number) {
+  stage = 'session choice ' + number;
+  const label = await execute(
+    'return Array.from(document.querySelector(arguments[0]).options).find(o => Number(o.value) === arguments[1]).textContent',
+    selector, number);
+  const web = await command('/context', undefined, 'GET');
+  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
+  await actions.tap(selector);
+  stage = 'native session ' + number;
+  await command('/context', { name: 'NATIVE_APP' });
+  try {
+    const find = async (using, value) => (await command('/elements', { using, value }))[0]?.[elementKey];
+    const click = id => command('/element/' + encodeURIComponent(id) + '/click', {});
+    const choice = await until(async () => {
+      const item = await find('accessibility id', label);
+      if (item) return { item };
+      const wheel = await find('class name', 'XCUIElementTypePickerWheel');
+      return wheel && { wheel };
+    }, 10000);
+    if (choice.item) {
+      await click(choice.item);
+    } else {
+      await command('/element/' + encodeURIComponent(choice.wheel) + '/value', { text: label, value: [label] });
+      const done = await find('accessibility id', 'Done') || await find('accessibility id', 'Gotovo');
+      if (done) await click(done);
+    }
+  } finally {
+    await command('/context', { name: web });
+  }
+}
+
 const actions = {
   async wait(selector, text = '', limit) {
     stage = 'wait ' + selector;
@@ -204,6 +238,14 @@ try {
   stage = 'open sample';
   await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
   await exercise(actions);
+  if (phone === 'iphone') {
+    stage = 'open blank document for replay';
+    await execute("location.replace('about:blank')");
+    await until(() => execute("return location.href === 'about:blank' && document.readyState === 'complete'"));
+    stage = 'load session player';
+    await loadReplay(execute);
+    await checkReplay({ ...actions, execute, until, choose: chooseSession });
+  }
   passed = true;
 } catch (error) {
   let reason = 'driver error';
