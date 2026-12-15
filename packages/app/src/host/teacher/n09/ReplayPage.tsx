@@ -34,6 +34,7 @@ import { replayStart } from "./start";
 import type { ReplayTarget } from "./entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
+import { comparePages, comparisonBeat } from "./comparison";
 import { SelectionReplay } from "./SelectionReplay";
 import { chaptersOf, type Portion } from "./portions";
 import { n09Messages as m } from "./messages.hr";
@@ -316,6 +317,16 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     }));
   }, [peeking, priorNodes, nodes, pasteHistories, n]);
 
+  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
+  const [compare, setCompare] = useState(false);
+  const [pinned, setPinned] = useState<{
+    label: string; document: typeof priorDocument; blocks: typeof priorNodes;
+  } | null>(null);
+  const [comparisonSpeed, setComparisonSpeed] = useState<Speed>(1);
+  const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : priorNodes;
+  const comparedNodes = peeking ? priorNodes : nodes;
+  const differences = useMemo(() => compare && referenceNodes && comparedNodes
+    ? comparePages(referenceNodes, comparedNodes) : null, [compare, referenceNodes, comparedNodes]);
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
   const playNext = followingStep(playSteps, n);
@@ -337,7 +348,11 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     if (playNext === null) { setPlaying(false); setOnly(null); return; }
     // Batch changes faster than a frame, stopping at the first required mark or repeat boundary. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
-    const delay = popOpen ? stepDelay(speed) / (mode === "brief" ? 6 : 1) : 320;
+    const beat = compare ? comparisonBeat(touchedHistories.reduce((size, { history }) => {
+      const row = history.find(e => e.entry === "change" && e.index === n);
+      return row?.entry === "change" ? Math.max(size, row.inserted.length, row.removed.length) : size;
+    }, 0)) / comparisonSpeed : stepDelay(speed);
+    const delay = popOpen ? beat / (mode === "brief" ? 6 : 1) : 320;
     // Before the first step of what plays (the empty sheet, or the work as the session found it) the replay holds a beat.
     const hold = playFrom(playSteps, n) < 0;
     const frame = Math.max(16, delay);
@@ -351,7 +366,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       else if (sessionStops?.has(to)) setPlaying(false);
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, popOpen, playNext, mode, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd, sessionStops, boundaries]);
+  }, [playing, popOpen, playNext, mode, speed, compare, comparisonSpeed, touchedHistories, playSteps, n, pauseAtMarks, markAt, repeatEnd, sessionStops, boundaries]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   useEffect(() => {
     if (!playing || popOpen) return;
@@ -378,10 +393,6 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   }, [stoppedAt, n]);
   // The window's sheet follows the writing by itself (Daniel 11. 12.). The sheet's own region is the only thing
   // that scrolls; it moves only when the place written at leaves a calm band, so the page does not twitch at every key.
-  const [compare, setCompare] = useState(false);
-  const [pinned, setPinned] = useState<{
-    label: string; document: typeof priorDocument; blocks: typeof priorNodes;
-  } | null>(null);
   const beforeRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -475,7 +486,6 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
-  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
 
   // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
   // Stable across steps (it depends on the player only), so the panel's cache of numbers is not cleared on every step.
@@ -533,7 +543,6 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     return edits;
   };
   const referenceLabel = pinned?.label ?? (n === 0 || held ? "Početno stanje" : "Prije promjene " + n);
-  const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : priorNodes;
   const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : priorDocument;
   // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
   const repeatChange = (g: ChangeGroup) => {
@@ -997,15 +1006,17 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           </button>
         </div>
         <Stage stageRef={beforeRef} style={{ "--tz": zoom } as CSSProperties}>
-          {referenceNodes ? <Text nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
+          {referenceNodes ? <Text highlights={differences?.left} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
             sources={replaySources(referenceDocument)} notesAtFoot origins={new Map()} pasteNow={false} edits={new Map()} />
             : <p role="status">{t.unavailable}</p>}
         </Stage>
       </section>}
       <div className={compare ? display.version : display.single}>
-      {compare && <div className={display.versionBar}><strong>{peeking ? "Pregled prije promjene " + n : n === 0 || held ? "Početno stanje" : "Nakon promjene " + n}</strong></div>}
+      {compare && <div className={display.versionBar}><strong>{peeking ? "Pregled prije promjene " + n : n === 0 || held ? "Početno stanje" : "Nakon promjene " + n}</strong>
+        <span className={display.key} role="group" aria-label="Oznake razlika"><span>Isto</span><span data-diff="removed">Uklonjeno</span><span data-diff="added">Novo</span></span>
+      </div>}
       <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
-          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
+          <Text highlights={differences?.right} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
@@ -1066,7 +1077,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
         )}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
-        onRestart={restart} mode={mode} onMode={setMode} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
+        onRestart={restart} mode={mode} onMode={setMode} speed={compare ? comparisonSpeed : speed} onSpeed={compare ? setComparisonSpeed : setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
         rail={<V5Timeline pause={() => setPlaying(false)} spans={!portion && scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
           total={player.total} session={hereSession?.number ?? null} seek={seek}>
           <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}

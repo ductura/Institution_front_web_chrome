@@ -481,3 +481,20 @@
   .versionBar { min-height: 32px; font-size: 0.78rem; }
   .versionBar button { min-height: 36px; }
 }
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 0.75rem/1.35 var(--rp-ui);
+  color: var(--rp-mid);
+  white-space: nowrap;
+}
+.key [data-diff] { padding: 2px 6px; }
+@media (max-width: 1050px) {
+  .key { gap: 5px; font-size: 0.7rem; }
+  .key [data-diff] { padding: 2px 4px; }
+}
+
+/* Let the shorter reference page scroll far enough to align the final paragraph. */
+.pair > section.version :global(.sheet) { padding-block-end: 35%; }

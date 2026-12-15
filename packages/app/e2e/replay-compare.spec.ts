@@ -10,7 +10,10 @@ for (const role of ["student", "teacher"] as const) {
     const toggle = pop.getByRole("button", { name: "Usporedi verzije" });
     const slider = pop.getByLabel("Pomak kroz cijeli rad");
     const pages = pop.getByRole("document");
+    const speed = pop.locator('select:has(option[value="128"])');
+    await expect(speed).toHaveValue("2");
     await toggle.click();
+    await expect(speed).toHaveValue("1");
     await expect(pages).toHaveCount(2);
     await expect(pages.first()).toHaveText(OWN_TEXT);
     await expect(pages.last()).toHaveText(OWN_TEXT + FIRST_PART);
@@ -18,7 +21,10 @@ for (const role of ["student", "teacher"] as const) {
     await slider.press("ArrowRight");
     await expect(pages.last()).toContainText(SECOND_PART);
     await expect(pages.first()).toHaveText(OWN_TEXT);
+    const added = pages.last().locator('[data-diff="added"]');
+    await expect.poll(() => added.evaluateAll(els => els.map(el => el.textContent).join(""))).toBe(FIRST_PART + SECOND_PART);
     await pop.getByRole("button", { name: "Otpusti verziju" }).click();
+    await expect.poll(() => added.evaluateAll(els => els.map(el => el.textContent).join(""))).toBe(SECOND_PART);
     await expect(pages.first()).toHaveText(OWN_TEXT + FIRST_PART);
     for (const [width, height] of [[320, 640], [390, 844], [844, 390], [1024, 768], [1440, 900]] as const) {
       await page.setViewportSize({ width, height });
@@ -34,6 +40,7 @@ for (const role of ["student", "teacher"] as const) {
     await expect(pages.last()).toContainText("zalijepljena");
     await toggle.click();
     await expect(pages).toHaveCount(1);
+    await expect(speed).toHaveValue("2");
     await expect(slider).toHaveValue("5");
     await slider.press("Home");
     await toggle.click();
@@ -68,4 +75,19 @@ test("comparison separates two consecutive keystrokes in one paragraph", async (
   await expect(pages.first()).toHaveText("A");
   await expect(pages.last()).toHaveText("AB");
   await expect(pages.last().locator("ins")).toHaveText("B");
+});
+
+test("comparison marks removed and new text on their own pages", async ({ page }) => {
+  const { buildRecordV4, V4_DOCUMENT_ID, V4_START_JCS } = await import("../../../src/client/replay-record/replay-record-v4.fixture");
+  const b = await buildRecordV4([[s => s.tr.insertText("Prvo isto zadnje.", 1),
+    s => s.tr.insertText("Novo isto drugo.", 1, s.doc.content.size - 1)]]);
+  const { path } = await serveReplay(page, "teacher", { workId: V4_DOCUMENT_ID, total: 2,
+    record: { startDocument: V4_START_JCS, segments: b.segments, head: b.head, resumeDocuments: {} } });
+  await page.goto(path + "?promjena=2");
+  const pop = page.locator("[data-rp-window]");
+  await pop.getByRole("button", { name: "Usporedi verzije" }).click();
+  const pages = pop.getByRole("document");
+  await expect(pages.first().locator('[data-diff="removed"]')).toHaveText(["Prvo", "zadnje"]);
+  await expect(pages.last().locator('[data-diff="added"]')).toHaveText(["Novo", "drugo"]);
+  await expect(pages.last()).toHaveText("Novo isto drugo.", { useInnerText: true });
 });

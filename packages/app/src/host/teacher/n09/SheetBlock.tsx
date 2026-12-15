@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent, ReactNode } from "react";
 
+import type { Highlight } from "./comparison";
 import { Equation, markedRun, richContent, richClass } from "./RichSheet";
 import { atomLabel, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import replayStyles from "@/components/replay/ReplayView.module.css";
@@ -28,7 +29,8 @@ const pieceTag = (p: Shown, pasteNow: boolean) =>
  * One paragraph of the replayed sheet (ED-REPRODUKCIJA-VIDEO B): what the shown change took out is struck through, what it
  * put in is marked, the caret stands after it, and text still there from a paste or a drop keeps a warm wash.
  */
-export function SheetBlock({ node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
+export function SheetBlock({ highlights, node, figure = 0, numberLabel, focus, edit, origins, pasteNow, sources, noteNumbers, onOpen, openHint }: {
+  highlights?: Highlight[] | undefined;
   figure?: number; numberLabel?: string | null; node: DocumentNodeV3; focus: Focus; edit: ParagraphEdit | null; origins: readonly Origin[] | null; pasteNow: boolean; sources: readonly unknown[];
   /** A click or Enter on the paragraph opens its changes (REP-5); the paragraph is then a stop of the keyboard. */
   onOpen?: (id: string) => void; openHint?: string;
@@ -40,6 +42,30 @@ export function SheetBlock({ node, figure = 0, numberLabel, focus, edit, origins
     : rich && "children" in rich ? rich.children : undefined;
   const all = blockPieces(node.children.map((child) => (child.type === "text" ? child.text : null)), edit, origins);
   const replacement = all.some((parts) => parts?.some((part) => part.kind === "removed"));
+  // Offsets span all marked runs in this block. Decorations and struck
+  // deletions are not part of the current document's text.
+  let offset = 0;
+  let cursor = 0;
+  const highlight = (text: string): ReactNode => {
+    if (!highlights) return text;
+    const from = offset;
+    offset += text.length;
+    const parts: ReactNode[] = [];
+    let start = 0;
+    while (cursor < highlights.length) {
+      const range = highlights[cursor]!;
+      if (range.from >= offset) break;
+      const a = Math.max(0, range.from - from);
+      const b = Math.min(text.length, range.to - from);
+      if (a > start) parts.push(text.slice(start, a));
+      parts.push(<span key={cursor} data-diff={range.kind}>{text.slice(a, b)}</span>);
+      start = b;
+      if (range.to > offset) break;
+      cursor++;
+    }
+    parts.push(text.slice(start));
+    return parts;
+  };
   const children = node.children.map((child, i) => {
     const original = inline?.[i];
     if (original?.type === "inlineFormula") return <span key={i} data-atom="inlineFormula"><Equation tex={original.tex} /></span>;
@@ -57,7 +83,7 @@ export function SheetBlock({ node, figure = 0, numberLabel, focus, edit, origins
       <span key={i}>{(all[i] ?? []).map((p, k) => {
         if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.text)}</Tag>;
+        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.kind === "removed" ? p.text : highlight(p.text))}</Tag>;
       })}</span>
     );
   });
