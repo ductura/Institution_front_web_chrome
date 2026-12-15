@@ -61,6 +61,15 @@ export function addSourceTransaction(state: EditorState, draft: SourceDraft, id:
   return state.tr.setDocAttribute("sources", [...list, { id, ...draft }]);
 }
 
+/** The quick form can save a book from a heading, but must not offer to cite it there. */
+export function canCiteAfterSelection(state: EditorState): boolean {
+  const { selection, schema } = state;
+  const type = schema.nodes.citation;
+  const end = selection.$to;
+  return !!type && selection instanceof TextSelection && end.parent.isTextblock &&
+    end.parent.canReplaceWith(end.index(), end.index(), type);
+}
+
 /**
  * Adds the source to the work; with `cite` the citation goes at the cursor in a second step,
  * once the source is in the document. False when nothing could be written.
@@ -69,6 +78,7 @@ export function addSourceAt(
   view: { state: EditorState; dispatch: (tr: Transaction) => void },
   draft: SourceDraft, id: string, cite: boolean,
 ): "ok" | "limit" | "failed" {
+  if (cite && !canCiteAfterSelection(view.state)) return "failed";
   const added = addSourceTransaction(view.state, draft, id);
   if (added === "limit") return "limit";
   // A quick citation belongs after the selected passage. Adding only to the list keeps the selection.

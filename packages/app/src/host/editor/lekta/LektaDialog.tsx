@@ -15,6 +15,7 @@ import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import type { RulesRead } from "../format-check/format-rules-port";
 import { requestPregledView, requestPregledWholeWork } from "../right/pregled-view";
+import { canCiteAfterSelection } from "../sources-mention/mention-model";
 import { insertSourceAction, openSourceEdit } from "../sources-mention/new-source-request";
 import { lektaCheck } from "./lekta-check";
 import styles from "./LektaDialog.module.css";
@@ -39,6 +40,7 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
   const coverState = coverCardState({ schemaVersion, sheet: { hasCover: sheetHasCover(editor), editable }, readOnly: !editable });
   const cover = readCover(editor);
   const canSource = editable && !!editor.schema.nodes.citation && Array.isArray(doc.attrs.sources);
+  const canCite = canSource && canCiteAfterSelection(editor.state);
   const back = () => setView("home");
   const finish = () => {
     onClose();
@@ -85,7 +87,8 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
           <h3>Izvori</h3>
           {canSource ? <>
             {row("newSource", "Dodaj izvor", "Upiši podatke ili pronađi izvor prema oznaci.", () => { onClose(); insertSourceAction(editor, "newSource"); })}
-            {row("cite", "Umetni navod", "Odaberi izvor za navod iza označenog teksta.", () => { onClose(); insertSourceAction(editor, "cite"); })}
+            {row("cite", "Umetni navod", canCite ? "Odaberi izvor za navod iza označenog teksta." : "Najprije postavi kursor u odlomak.",
+              () => { onClose(); insertSourceAction(editor, "cite"); }, !canCite)}
           </> : <p>{editable ? "Ovaj oblik dokumenta ne podržava dodavanje izvora." : "Izvore možeš samo pregledavati."}</p>}
           {row("literature", "Literatura", sourceLine, () => { onClose(); requestPanel("sources"); })}
         </>}

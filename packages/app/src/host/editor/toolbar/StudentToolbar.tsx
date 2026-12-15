@@ -452,7 +452,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
-  useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId);
+  useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
   useDialogRequest("pageFormat", () => setDialog("pageFormat"));
   useDialogRequest("reading", () => setDialog("reading"));
   const [pageEstimate, setPageEstimate] = useState(false);

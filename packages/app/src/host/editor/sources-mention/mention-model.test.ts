@@ -56,6 +56,17 @@ it("adds a source to the work and cites it at the cursor in the same flow", () =
   expect(citations).toBe(1);
 });
 
+it("refuses a combined save in a heading without leaving an extra source", () => {
+  const { schema } = stateWith("Uvod");
+  const doc = schema.nodeFromJSON({ type: "doc", attrs: { sources: [] }, content: [{
+    type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Uvod" }] }] });
+  const v = view(EditorState.create({ doc, selection: TextSelection.create(doc, 2) }));
+  expect(addSourceAt(v, draft, NEW, true)).toBe("failed");
+  expect(v.state.doc).toBe(doc);
+  expect(addSourceAt(v, draft, NEW, false)).toBe("ok");
+  expect(v.state.doc.attrs.sources).toHaveLength(1);
+});
+
 it.each([true, false])("preserves a selected passage when saving a source (cite %s)", (cite) => {
   const v = view(stateWith("Mjesto za navod.", []));
   v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, 7, 1)));

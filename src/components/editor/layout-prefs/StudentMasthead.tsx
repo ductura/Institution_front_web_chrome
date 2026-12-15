@@ -6,7 +6,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import { editorPanelLayoutsHr as t } from "../../../lib/i18n/messages.hr";
 
 import sheet from "../EditorPage.module.css";
-import { readCover } from "../pages/cover-v4";
+import { readCover } from "../pages/read-cover";
 import manuscript from "./StudentManuscript.module.css";
 import "../experience/work-experience.css";
 
