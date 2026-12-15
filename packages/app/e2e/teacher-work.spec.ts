@@ -1686,3 +1686,67 @@ test("a failed Studio frame can retry without reloading the teacher work", async
   await page.getByRole("button", { name: "Pokušaj ponovno", exact: true }).click({ timeout: 16000 });
   await expect(page.frameLocator('iframe[title="Ductura Studio"]').getByRole("searchbox")).toBeVisible();
 });
+
+for (const width of [400, 1440]) {
+  test(`blind notes stay private across submission and a changed paragraph on return at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { seen } = await fakeServer(page);
+    let stage: "writing" | "submitted" | "returned" = "writing";
+    const revised = "Izmijenjeni odlomak o vrtovima u školi.";
+    const updates: string[] = [];
+    page.on("request", r => {
+      if (r.method() === "PUT" && r.url().endsWith("/studio")) updates.push(r.postDataJSON().state);
+    });
+    await page.route("**/api/v1/teacher/works/" + documentId, route =>
+      route.fulfill({ json: { ...workBody, state: stage === "submitted" ? "predano" : "nije_predano" } }));
+    await page.route("**" + receiptPath, route => stage === "submitted" ? route.fallback() : route.fulfill({ json: { state: "none" } }));
+    await page.route("**/api/v1/works/" + documentId + "/revision-due", route => route.fulfill({ json: {
+      returned: stage === "returned" ? { round: 1, revisionDueAt: "2026-12-24T22:59:00.000Z", returnedAt: "2026-12-12T12:00:00.000Z" } : null,
+    } }));
+    await page.route("**/api/v1/works/" + documentId + "/versions", route => stage === "writing"
+      ? route.fulfill({ json: { versions: [], nextBeforeRevision: null } }) : route.fallback());
+    await page.route("**/api/v1/live/" + documentId, route => {
+      const body = stage === "returned" ? snapshot.replace(text, revised) : snapshot;
+      return route.fulfill({ contentType: "application/json", body, headers: {
+        etag: '"' + createHash("sha256").update(body).digest("hex") + '"',
+        ...(stage === "submitted" ? { "ductus-live-state": "submitted" } : {}),
+      } });
+    });
+    const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+    const note = "Koje ste vrtove istražili?";
+    const open = async () => {
+      await page.goto(work);
+      await expect(page.getByText(stage === "returned" ? revised : text, { exact: true }).first()).toBeVisible();
+      await page.getByRole("button", { name: "Studio", exact: true }).click();
+      await studio.getByRole("searchbox").fill("13");
+      await studio.getByRole("searchbox").press("Enter");
+      await expect(studio.locator("#as-blind-note")).toBeVisible();
+    };
+    await open();
+    await studio.locator(".as-blind-line").first().click();
+    await studio.locator("#as-blind-note").fill(note);
+    expect(updates).toHaveLength(0);
+    const saved = page.waitForResponse(r => r.url().endsWith("/studio") && r.request().method() === "PUT");
+    await studio.locator("[data-do=as-blind-draft]").click();
+    expect((await saved).ok()).toBe(true);
+    expect(JSON.parse(updates[0]!)).toHaveProperty("live");
+    expect(updates[0]).not.toContain(text);
+    stage = "submitted";
+    await open();
+    await expect(studio.locator(".d-content")).not.toContainText(note);
+    stage = "returned";
+    await open();
+    const entry = studio.locator(".as-entry");
+    await expect(entry).toContainText(note);
+    const share = entry.locator("[data-do=as-blind-publish]");
+    await expect(share).toBeHidden();
+    await entry.locator("summary").click();
+    await expect(entry.locator(".d-quote")).toContainText(revised);
+    await share.click();
+    const form = page.getByRole("form", { name: comments.newTitle });
+    await expect(form.getByRole("textbox", { name: comments.newLabel, exact: true })).toHaveValue(note);
+    await expect(form).toContainText(revised);
+    expect(seen).not.toContain("/api/v1/comments/create");
+    expect(updates).toHaveLength(1);
+  });
+}
