@@ -215,6 +215,54 @@ test.describe("Touch controls while writing a real student work", () => {
 
 test.describe("Writing across the phone dock breakpoint", () => {
   test.use({ hasTouch: true, isMobile: true });
+  test("Android-sized screen: edit the end of a 15,000-word work across rotation", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const editor = await openEditor(page);
+    const paragraphs = Array.from({ length: 500 }, (_, i) =>
+      [String(i + 1), ...Array(29).fill("vrtovi")].join(" "));
+    await editor.evaluate((field, text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      field.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+    }, paragraphs.join("\n"));
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    const dock = page.locator('[data-student-dock=""]');
+    const bold = dock.getByRole("button", { name: "Podebljano", exact: true });
+    await bold.tap();
+    await page.keyboard.type("Zakljucak");
+    const end = editor.locator("strong, b").filter({ hasText: "Zakljucak" });
+    await expect(end).toBeInViewport();
+    await page.setViewportSize({ width: 780, height: 360 });
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport!, "height", { configurable: true, value: 172 });
+      visualViewport!.dispatchEvent(new Event("resize"));
+    });
+    const dismiss = page.getByRole("button", { name: "Spusti tipkovnicu" });
+    await expect(editor).toBeFocused();
+    await page.keyboard.type(" rada");
+    await expect(end).toHaveText("Zakljucak rada");
+    for (const target of [end, dismiss]) {
+      await expect.poll(() => target.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= visualViewport!.height + 1
+          && node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      })).toBe(true);
+    }
+    await dismiss.tap();
+    await expect(editor).not.toBeFocused();
+    await page.evaluate(() => {
+      Reflect.deleteProperty(visualViewport!, "height");
+      visualViewport!.dispatchEvent(new Event("resize"));
+    });
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(dock.locator("[data-dock]")).toHaveCount(5);
+    await dock.locator('[data-dock="write"]').tap();
+    await expect(editor).toBeFocused();
+    await expect(end).toHaveText("Zakljucak rada");
+    expect(await editor.evaluate(field => field.textContent)).toContain(paragraphs.join(""));
+  });
+
   test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const editor = await openEditor(page);
