@@ -11,7 +11,17 @@
 
 Ogledni rad ima odvojeno lokalno spremanje. Nacrt u kolegiju koristi vlastiti dokument, izvore, pravila i zapise pisanja. Student može pregledati podrijetlo teksta prije predaje. Ako učitavanje popisa verzija ne uspije, u povijesti rada ostaje poveznica za reprodukciju.
 
+## Rad nastavnika na novom tekstu
+
+Ako na **Ploči za konzultacije** pišeš karticu dok stiže prvi odlomak, Studio zadržava nacrt i položaj kursora. Odlomak se pojavljuje među ponuđenim poveznicama. Kartica ostaje nepovezana dok ga sam ne odabereš. U izborniku **Nastavnik** odmah su dostupni komentar i vježba na kopiji.
+
+U alatu **9** Studio iz rada u formatu V4 preuzima opise slika i tablica te izdvojene jednadžbe. Odabirom stavke vraćaš se na njezino mjesto u radu. Uređeni opis ostaje u tvojem popisu. U alatu **Mjerila i primjeri** pregledavanje primjera ostavlja zbirku nepromijenjenom. U privatne bilješke spremaju se skupovi koje izradiš ili urediš.
+
+Ako se Studio ne učita, odaberi **Pokušaj ponovno**. Rad ostaje otvoren.
+
 ## Vježba na kopiji otvorene predaje
+
+Za studentski prikaz slajdova odaberi **Uredi kao student → Isprobaj kao student na kopiji ovog rada**. Otvara se isti alat s tekstom otvorenog rada. Križićem se vraćaš na nastavnički prikaz. Za vježbu s izmišljenim sadržajem i dalje možeš odabrati ogledni rad.
 
 U Studiju otvori **Nastavnik → Vježba na kopiji predaje → Pokreni vježbu**. Vježba se otvara u istom alatu s tekstom rada i odabranim odlomkom. Dostupna je kad rad ima tekst. Na uvezenoj kopiji vrati se u pregled izvornog rada. Zatvori vježbu križićem za povratak u otvoreni pregled. Privatni nacrt ostaje u pregledu.
 

@@ -518,6 +518,16 @@
   ];
   let library;
   function sets(c){
+    if(realReview(c)){
+      // Browsing an example must not copy its fictional passages into a later private save.
+      const u=ui(c);
+      if(!u.sets){
+        const merged=new Map(defaultSets().map(s=>[s.id,s]));
+        for(const s of state(c).collection||[])merged.set(s.id,s);
+        u.sets=[...merged.values()];
+      }
+      return u.sets;
+    }
     if(c.privateReview)return state(c).collection??=defaultSets();
     if(library)return library;
     try{
@@ -529,6 +539,10 @@
   function saveSets(c){
     const u=ui(c);
     delete u.stdDraft;u.stdForm='';u.sampleFilter='';u.example=null;
+    if(realReview(c)){
+      const saved=state(c).collection??=[],edited=selectedSet(c);
+      if(edited&&!saved.includes(edited))saved.push(edited);
+    }
     if(c.privateReview)return c.refresh(realReview(c)?'Zbirka je spremljena u privatne bilješke.':undefined);
     try{window.localStorage.setItem(SETS,JSON.stringify(sets(c)));c.refresh('Zbirka je spremljena u ovom pregledniku.')}
     catch{c.refresh('Zbirka je dostupna samo dok je otvorena ova stranica.')}

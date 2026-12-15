@@ -238,7 +238,7 @@ const pdfAsset=typeof document==='object'?new URL('source-assets/',document.curr
 const icons={p:'Pilcrow',pdf:'FileText',note:'StickyNote',ref:'BookOpen',table:'Table2'};
 const types={p:'Odlomak',pdf:'PDF',note:'Bilješka',ref:'Izvor',table:'Tablica'};
 function materials(c){
- const files=[...(c.demo?[{id:samplePDF,name:'Ogledni prilog ankete',pages:2}]:[]),...(c.data.srcPdf?.files||[])];
+ const files=[...(c.demo?[D.sampleResearch.attachment(samplePDF)]:[]),...(c.data.srcPdf?.files||[])];
  const tables=(D.research?.(c)?.sets||c.data.research?.sets||[]).map(t=>({...t,key:'s:'+t.id}));
  for(const b of c.blocks.filter(x=>x.kind==='table')){
   const row=b.rows||[[blockText(b)]];tables.push({key:'b:'+b.id,name:b.caption||b.heading||'Tablica u radu',pid:b.id,headers:row[0]||[],rows:row.slice(1)})

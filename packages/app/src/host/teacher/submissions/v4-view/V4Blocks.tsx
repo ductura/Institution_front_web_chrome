@@ -65,7 +65,7 @@ function Block({ node, number, marks }: {
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
-    case "formula": return <Formula tex={node.tex} display />;
+    case "formula": return <Formula tex={node.tex} display itemId={node.id} />;
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
@@ -73,14 +73,15 @@ function Block({ node, number, marks }: {
   }
 }
 
-export function Formula({ tex, display }: { tex: string; display: boolean }) {
+export function Formula({ tex, display, itemId }: { tex: string; display: boolean; itemId?: string }) {
+  const item = itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {};
   const out = renderTex(tex, display);
-  if (out.html === "") return <code>{tex}</code>;
+  if (out.html === "") return <code {...item}>{tex}</code>;
   const body = <span dangerouslySetInnerHTML={{ __html: out.html }} />;
   if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.
-  return display ? <div>{body}</div> : body;
+  return display ? <div {...item}>{body}</div> : body;
   return (
-    <span data-invalid="true">
+    <span data-invalid="true" {...item}>
       <code>{tex}</code> <small role="note">{text.formulaInvalid}</small>
     </span>
   );
@@ -165,7 +166,7 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
   const body = node.header ? rest : node.rows;
   return (
     <table>
-      <caption>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${text.source}: ${node.source}` : ""}</caption>
+      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${text.source}: ${node.source}` : ""}</caption>
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
     </table>

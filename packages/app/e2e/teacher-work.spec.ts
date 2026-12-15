@@ -1650,3 +1650,39 @@ test("mobile revision plan compares the original paragraph and keeps the reply o
   await expect(card.locator("del")).toContainText("školskim");
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 });
+
+test("a teacher can try student slides on this submission without opening a sample or saving", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  await fakeServer(page);
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  const writes: string[] = [];
+  page.on("request", r => {
+    if (r.method() === "PUT" || r.url().endsWith("/comments/create") || r.url().includes("studio60/index.html")) writes.push(r.url());
+  });
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  const studio = page.frameLocator('iframe[title="Ductura Studio"]');
+  const copy = page.frameLocator('iframe[title="Vježba na kopiji predaje"]');
+  await studio.getByRole("searchbox").fill("58");
+  await studio.getByRole("searchbox").press("Enter");
+  const preview = studio.getByRole("button", { name: "Uredi kao student" });
+  await preview.click();
+  await page.getByRole("button", { name: "Isprobaj kao student na kopiji ovog rada" }).click();
+  await expect(copy.locator(".d-role")).toHaveText("Student");
+  await copy.getByRole("button", { name: "Sastavi slajd", exact: true }).click();
+  await expect(copy.locator("#cm-copy")).toContainText(text);
+  await copy.locator(".d-x").click();
+  await expect(preview).toBeFocused();
+  await expect(studio.locator(".d-role")).toHaveText("Nastavnik");
+  expect(writes).toEqual([]);
+});
+
+test("a failed Studio frame can retry without reloading the teacher work", async ({ page }) => {
+  await fakeServer(page);
+  await page.route("**/studio60/review.html", route => route.abort(), { times: 1 });
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  await page.getByRole("button", { name: "Pokušaj ponovno", exact: true }).click({ timeout: 16000 });
+  await expect(page.frameLocator('iframe[title="Ductura Studio"]').getByRole("searchbox")).toBeVisible();
+});

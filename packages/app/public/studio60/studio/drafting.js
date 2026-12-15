@@ -19,19 +19,9 @@ const status=(s,good=false)=>`<span class="d-tag ${good?'d-good':''}">${h(s)}</s
 const permit=c=>!c.teacher&&c.canEdit&&!c.frozen&&!c.imported;
 const student=c=>!c.teacher&&!c.imported;
 const record=(c,title,id='')=>c.record?.(title,c.version,id);
-const samples={
-  a:'Za mnoge mlade prvi susret s politikom odvija se na internetu. Objava prijatelja ili poziv na prosvjed mogu potaknuti razgovor o temi koja je do jučer djelovala daleko.',
-  b:'Pitanje je kada se takav razgovor pretvara u djelovanje. U ovom radu istražujem vezu između praćenja političkih sadržaja na internetu i sudjelovanja mladih u politici.',
-  j:'Studenti koji češće prate političke sadržaje u našem su uzorku češće naveli barem jednu aktivnost izvan mreže.',
-  n:'U promatranom su uzorku češće praćenje političkih sadržaja i sudjelovanje izvan mreže povezani.'
-};
 function init(c){
   const d={pairs:[],pledges:[],shelf:[],language:{hr:'',en:'',terms:[]}};
-  if(c.demo){
-    if(by(c,'b'))d.pledges.push({id:'goal1',name:'Povezanost praćenja objava i sudjelovanja',start:'b',finding:'j',end:'n',closed:!!(by(c,'j')&&by(c,'n'))});
-    if(by(c,'c'))d.pledges.push({id:'goal2',name:'Od čitanja objave do odluke o sudjelovanju',start:'c',finding:'k',end:'',closed:false});
-    d.language.terms=[['politička participacija','political participation'],['prigodni uzorak','convenience sample']];
-  }
+  if(c.demo)D30.reviewExamples.drafting(c,d,by);
   return d;
 }
 function state(c){
@@ -51,7 +41,7 @@ function current(c,u){
   return first(c,u.active);
 }
 function getPair(c,d,b){
-  return d.pairs.find(p=>p.id===b.id)||{id:b.id,base:b.text,A:b.text,B:c.demo&&Object.hasOwn(samples,b.id)?samples[b.id]:b.text,notes:[]};
+  return d.pairs.find(p=>p.id===b.id)||{id:b.id,base:b.text,A:b.text,B:c.demo?D30.reviewExamples.alternate(b):b.text,notes:[]};
 }
 function pair(c,d,u,b){
   const p=getPair(c,d,b),pending=student(c)&&u.buffer.get(b.id);

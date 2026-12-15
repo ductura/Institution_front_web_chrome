@@ -191,7 +191,8 @@ function observeDiscussion(c,kind,block,replyKey){
 const methodOptions={ready:'Pristup je prikladan',clarify:'Treba pojasniti postupak',revise:'Treba promijeniti pristup'};
 function defaultParts(c){
   const list=rows(c);
-  if(c.demo&&['b','g','j'].every(id=>get(c,id)))return {question:'b',method:['g','h','i'].filter(id=>get(c,id)),results:['j','k'].filter(id=>get(c,id))};
+  const sample=c.demo&&D30.reviewExamples.parts(c,get);
+  if(sample)return sample;
   const find=re=>list.filter(b=>re.test(b.heading||''));
   const q=find(/pitanj|cilj|uvod/i)[0],m=find(/metod|postupak|istraživački nacrt/i),r=find(/rezultat|nalaz/i);
   return {question:q?.id||list[0]?.id,method:m.map(b=>b.id),results:r.map(b=>b.id)};
@@ -429,8 +430,7 @@ screen('understanding',understanding,(c,cmd)=>{
 });
 
 // 39. Group guidance is authored from scratch. No student work, names or private notes are imported.
-const exampleGuide=()=>({group:'Seminarska grupa A',title:'Provjera prije predaje',intro:'Provjerite mogu li drugi čitatelji pratiti put od pitanja do zaključka.',items:['Označi istraživačko pitanje.','Provjeri koju mjeru opisuje metodologija.','Pronađi tvrdnju koja traži dodatno obrazloženje.']});
-const draftGuide=c=>state(c).guideDraft??(c.demo&&!state(c).guides.length?exampleGuide():{items:[]});
+const draftGuide=c=>state(c).guideDraft??(c.demo&&!state(c).guides.length?D30.reviewExamples.exampleGuide():{items:[]});
 function guideInput(c){
   return {title:read(c,'guide-title'),group:read(c,'group'),intro:read(c,'guide-body'),items:read(c,'steps').split(/\n+/).map(s=>s.trim()).filter(Boolean)};
 }
@@ -549,15 +549,7 @@ screen('lenses',lensView,(c,cmd,id)=>{
 // 41 and 42 share the original passage and the selected course of action.
 function seed(c){
   const a=state(c);if(a.seeded)return a;a.seeded=true;
-  const b=get(c,'b'),g=get(c,'g');
-  if(c.demo&&b)a.advice.push({...stamp(c,b),id:c.uid(),example:true,title:'Što upitnik zapravo mjeri?',options:[
-    'Uskladi istraživačko pitanje s podacima o već poduzetim aktivnostima. Pojasni što se tada može zaključiti.',
-    'Zadrži pitanje o spremnosti pa objasni što bi još trebalo izmjeriti i jasno označi ograničenje dostupnih podataka.'
-  ]});
-  if(c.demo&&g&&changed(g.text,'Anketni upitnik ispunilo je 120 studenata. Poziv na sudjelovanje podijeljen je u studentskim grupama.')){
-    a.agreements.push({...stamp(c,g),text:'Anketni upitnik ispunilo je 120 studenata. Poziv na sudjelovanje podijeljen je u studentskim grupama.',
-      id:c.uid(),version:'Ogledna ranija verzija',title:'Opiši tko je primio poziv i kako su odabrani sudionici.',example:true,by:'mentor',phase:'open',history:[]});
-  }
+  if(c.demo)D30.reviewExamples.mentoring(c,a,get,stamp,changed);
   return a;
 }
 function current(c,k){
