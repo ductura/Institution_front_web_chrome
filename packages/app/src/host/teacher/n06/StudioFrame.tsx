@@ -294,7 +294,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
       {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
-      <PlanDialog key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
+      <PlanDialog placed={placed} key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
       {studioAvailable && <StudioWorkspace workHref={workHref} replayParagraph={replayParagraph} documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}

@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { createApi, type Input } from "@/client/api";
 import type { RevisionPlanOperations } from "@/client/revision-plan-types.generated";
 import { noteDraft } from "./pending-note";
 import s from "./plan.module.css";
 
 type Draft = Input<"work.revision-plans.post">["body"];
-type Plan = RevisionPlanOperations["work.revision-plans.post"]["success"]["body"];
+export type Plan = RevisionPlanOperations["work.revision-plans.post"]["success"]["body"];
 type Item = Plan["items"][number];
 type Step = Input<"work.revision-plan-steps.post">["body"];
 type Role = "teacher" | "student";
-type Props = { documentId: string; role: Role; draft?: Draft; readOnly?: boolean };
+type Props = { documentId: string; role: Role; draft?: Draft; readOnly?: boolean;
+  onPublished?: (plan: Plan) => void;
+  contextFor?: (plan: Plan, item: Item) => ReactNode;
+};
 const labels = { revised: "Izmijenjeno", kept: "Zadržano", returned: "Vrati na doradu", accepted: "Prihvaćeno" };
 
 export function progress(items: readonly Item[]) {
@@ -21,8 +24,8 @@ export function progress(items: readonly Item[]) {
   return { accepted, waiting, remaining: items.length - accepted - waiting };
 }
 
-function ItemReview({ draftKey, owner, item, role, busy, readOnly, save }: {
-  draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
+function ItemReview({ draftKey, owner, item, role, busy, readOnly, context, save }: {
+  context?: ReactNode; draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
 }) {
   const last = item.steps.at(-1);
   const waiting = last?.kind === "response";
@@ -41,10 +44,11 @@ function ItemReview({ draftKey, owner, item, role, busy, readOnly, save }: {
     if (busy || !canAct || (state === "returned" && !text) || (state === "accepted" && text)) return;
     if (await save({ kind: waiting ? "decision" : "response", state, ...(text ? { text } : {}) })) change("");
   }
-  return <details className={s.item}>
+  return <details className={s.item} data-review={context ? "" : undefined}>
     <summary><strong>{item.position}. {item.text}</strong><span>{status}</span></summary>
+    {context}
     {item.steps.map(step => <p key={step.seq}>
-      <b>{step.state === "returned" ? "Vraćeno na doradu" : labels[step.state]}</b>
+      <b>{role === "teacher" && step.kind === "response" && "Odgovor studenta · "}{step.state === "returned" ? "Vraćeno na doradu" : labels[step.state]}</b>
       {step.text && <><br />{step.text}</>}
     </p>)}
     {canAct ? <>
@@ -67,7 +71,7 @@ function ItemReview({ draftKey, owner, item, role, busy, readOnly, save }: {
 
 const unknown = "Nema potvrde spremanja. Osvježi plan prije novog pokušaja.";
 const unavailable = "Plan trenutačno nije dostupan. Pokušaj ponovno.";
-export function SharedPlan({ documentId, role, draft, readOnly = false }: Props) {
+export function SharedPlan({ documentId, role, draft, onPublished, contextFor, readOnly = false }: Props) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [owner, setOwner] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
@@ -150,6 +154,7 @@ export function SharedPlan({ documentId, role, draft, readOnly = false }: Props)
       const result = await createApi()("work.revision-plans.post", { params, query: undefined, body: draft });
       if (!result.ok) return result.status === 422 ? "Provjeri verziju rada i duljinu uputa pa osvježi plan." : unknown;
       setPlans([...plans, result.body]);
+      onPublished?.(result.body);
       setSelected("");
       setNotice("Plan je objavljen i dostupan studentu.");
       return "";
@@ -200,6 +205,7 @@ export function SharedPlan({ documentId, role, draft, readOnly = false }: Props)
         {plan.items.map(item => {
           const key = JSON.stringify([documentId, role, plan.id, item.id, item.steps.length]);
           return <ItemReview key={key} draftKey={key} owner={owner} role={role} item={item} readOnly={readOnly || !!draft}
+            context={!draft && role === "teacher" && contextFor?.(plan, item)}
             busy={busy || !!error} save={body => save(item, body)} />;
         })}
       </>}

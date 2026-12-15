@@ -11,7 +11,7 @@ import { commentBankMessages } from "../comment-bank/messages.hr";
 import { CommentChange } from "../comments/CommentChange";
 import { threadKind } from "../comments/model";
 import type { RevisionDraft } from "../revision/RevisionSection";
-import { SharedPlan } from "../../shared/revision-plan/SharedPlan";
+import { SharedPlan, type Plan } from "../../shared/revision-plan/SharedPlan";
 import { Icon } from "./StudioIcons";
 import s from "./review-dialogs.module.css";
 
@@ -71,13 +71,16 @@ export function AppearanceDialog({ close, zoom, reading, toggle }: {
 export const PlanWork = createContext<{ documentId: string; revision?: number | null } | null>(null);
 
 // Publication is explicit and independent of returning the work.
-export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, facts, submitted, prepare, manuscript }: {
+export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, follow, facts, submitted, prepare, manuscript }: {
+  placed?: readonly PlacedThread[];
   manuscript?: RefObject<HTMLDivElement | null>;
   visible: boolean; close: () => void; chosen: PlacedThread[]; remaining: PlacedThread[];
   toggle: (number: number) => void; follow: (number: number) => void;
   facts: () => void; submitted: boolean; prepare?: (draft: RevisionDraft) => void;
 }) {
   const { documentId, revision } = useContext(PlanWork) ?? {};
+  // Only keep confirmed IDs during this work view. The API persists paragraph IDs only.
+  const [links, setLinks] = useState(new Map<string, string>());
   const [preview, setPreview] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [tasks, setTasks] = useState<Record<string, string>>({});
@@ -113,6 +116,27 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
       awaiting: thread.state === "answered" && last?.role === "student" && last.body !== null,
     };
   });
+  function published(plan: Plan) {
+    if (plan.revision !== revision || plan.items.length !== rows.length) return;
+    const confirmed = new Map<string, string>();
+    for (const [i, item] of plan.items.entries()) {
+      const row = rows[i];
+      if (!row || item.position !== i + 1 || item.text !== row.text.trim().normalize("NFC") ||
+        item.nodeId !== (row.anchor?.nodeId ?? null)) return;
+      confirmed.set(plan.id + "/" + item.id, row.id);
+    }
+    setLinks(previous => new Map([...previous, ...confirmed]));
+  }
+  function contextFor(plan: Plan, item: Plan["items"][number]) {
+    const source = links.get(plan.id + "/" + item.id);
+    const candidates = (placed ?? [...chosen, ...remaining]).filter(({ thread }) =>
+      thread.comments[0]?.role === "teacher" && thread.comments[0].body &&
+      (thread.revision === null || thread.revision <= plan.revision) &&
+      (thread.anchor?.nodeId ?? null) === item.nodeId);
+    const linked = candidates.find(({ thread }) => thread.id === source);
+    if (!linked && (!item.nodeId || !candidates.length)) return null;
+    return <PlanComment linked={linked} candidates={candidates} instruction={item.text} follow={follow} />;
+  }
   function move(i: number, step: number) {
     const next = rows.map((r) => r.id);
     next.splice(i + step, 0, ...next.splice(i, 1));
@@ -123,7 +147,7 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
   return <ReviewDialog wide title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} close={close}>
     {!preview && <p>Izdvoji komentare knjižnom oznakom i složi redoslijed dorade. Uređivanje plana ne mijenja komentare.</p>}
-    {documentId && !preview && <SharedPlan key={documentId} documentId={documentId} role="teacher" />}
+    {documentId && !preview && <SharedPlan contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
     {preview && <p>Broj stavki u nacrtu ({rows.length})
       {due && <>, rok <time dateTime={due}>{due.split("-").reverse().join(". ")}.</time></>}</p>}
     {preview ? note && <div className={s.note}>{note}</div> :
@@ -159,7 +183,7 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
       stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
       <circle cx="12" cy="12" r="10" /><path d="M12 11v6M12 7v.25" /></svg>{prepare ? "Nacrt je privatan do objave. U zahtjevu provjeri upute i rok prije slanja." :
       "Nacrt je privatan do objave. Zahtjev za doradu dostupan je nakon predaje rada."}</p>
-    {preview && documentId && revision && !incomplete && <SharedPlan key={documentId + ":" + revision} documentId={documentId} role="teacher"
+    {preview && documentId && revision && !incomplete && <SharedPlan onPublished={published} key={documentId + ":" + revision} documentId={documentId} role="teacher"
       draft={{ revision, items: rows.map(row => ({ text: row.text.trim().normalize("NFC"), nodeId: row.anchor?.nodeId ?? null })) }} />}
     {tooLong && <p role="status">Za zahtjev skrati upute na najviše {REVISION_TEXT_MAX} znakova.</p>}
     <footer>
@@ -172,4 +196,30 @@ export function PlanDialog({ visible, close, chosen, remaining, toggle, follow, 
       }}><Icon name="check" size={17} />Pripremi zahtjev</button>}
     </footer>
   </ReviewDialog>;
+}
+
+function PlanComment({ linked, candidates, instruction, follow }: {
+  linked?: PlacedThread; candidates: PlacedThread[]; instruction: string; follow: (number: number) => void;
+}) {
+  const [selected, select] = useState("");
+  const thread = (linked ?? candidates.find(entry => entry.thread.id === selected))?.thread;
+  const body = thread?.comments[0]?.body;
+  return <div className={s.source}>
+    {!linked && <label>Komentari uz isti odlomak
+      <select value={thread?.id ?? ""} onChange={event => select(event.target.value)}>
+        <option value="">Odaberi za usporedbu</option>
+        {candidates.map(({ thread: entry }) => <option key={entry.id} value={entry.id}>
+          {entry.number}. {entry.comments[0]?.body?.slice(0, 80)}
+        </option>)}
+      </select>
+    </label>}
+    {thread && <>
+      <button type="button" onClick={() => follow(thread.number)}>
+        <span>{linked ? "Izvorni komentar" : "Odabrani komentar"} {thread.number}{thread.revision !== null && " · V" + thread.revision}</span>
+        <Icon name="file" size={16} />
+      </button>
+      {body?.trim().normalize("NFC") !== instruction && <div>{body}</div>}
+      <CommentChange key={thread.id} thread={thread} />
+    </>}
+  </div>;
 }

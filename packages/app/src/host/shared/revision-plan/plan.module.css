@@ -42,3 +42,19 @@
 .root .actions button { flex: 1 1 180px; }
 .root button:disabled { opacity: .55; cursor: default; }
 .root :focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; }
+
+.item[data-review] { scroll-margin-block: 8px; }
+.item[data-review] > p { color: var(--text); }
+.item[data-review] > p b { color: var(--sub); font-size: .88rem; }
+.root .item[data-review] .actions button[data-bare]:enabled {
+  background: var(--btn);
+  color: var(--btn-text);
+  border-color: var(--btn);
+  font-weight: 650;
+}
+.root .item[data-review] .actions button[data-bare]:enabled:hover { background: var(--btn-hover); }
+@media (max-width: 520px) {
+  .root .item[data-review] textarea { min-height: 3.5em; padding-block: 4px; }
+  .item[data-review] .actions { margin-bottom: 0; }
+  .item[data-review] .actions button[data-bare] { flex: 1 1 136px; font-size: .875rem; padding-inline: 5px; }
+}
