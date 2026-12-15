@@ -6,7 +6,8 @@ import type { CSSProperties, ReactNode, Ref } from "react";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
 import replayStyles from "@/components/replay/ReplayView.module.css";
-import type { ParagraphEdit } from "@/components/replay/replay-view";
+import { orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
+import { replayCover, replayRichBlock, type ParagraphEdit } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -64,8 +65,12 @@ export function Text({ nodes, touched, edits, origins, pasteNow, sources, notesA
     }
   }
   // As in the replay prototype, no paragraph steps back; the touched one is marked for assistive technology only.
+  const cover = replayCover(nodes);
+  const ordered = orderedListNumbers(nodes.map(node => replayRichBlock(node) ?? node));
+  const labels = new Map(nodes.map((node, i) => [node.id, ordered[i] ?? null]));
+  let figure = 0;
   const block = (node: DocumentNodeV3) => (
-    <SheetBlock key={node.id} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
+    <SheetBlock key={node.id} numberLabel={labels.get(node.id) ?? null} figure={replayRichBlock(node)?.type === "image" ? ++figure : 0} node={node} sources={sources} edit={edits.get(node.id) ?? null} origins={origins.get(node.id) ?? null} pasteNow={pasteNow}
       focus={touched.has(node.id) ? "on" : "off"}
       {...(onOpenParagraph === undefined ? {} : { onOpen: onOpenParagraph, ...(openHint === undefined ? {} : { openHint: openHint(node.id) }) })}
       {...(notesAtFoot ? { noteNumbers: numbers.get(node.id) ?? new Map<number, number>() } : {})} />
@@ -74,6 +79,7 @@ export function Text({ nodes, touched, edits, origins, pasteNow, sources, notesA
     // The theme switch stands above the replay, not on the sheet (Daniel 10. 12.).
     <SheetFrame showThemeSwitch={false}>
       <div className={`manuscript ${replayStyles.text} ${styles.sheet}${notesAtFoot ? ` ${styles.sheetNotes}` : ""}`} role="document" aria-label={t.sheetLabel}>
+        {cover && <header data-cover="">{[cover.study, cover.place, cover.date].filter(Boolean).map((field, i) => <p key={i}>{field}</p>)}</header>}
         {/* blockRuns reads only the block types, which v3 shares with v1. */}
         {((blocks: ReactNode) => (notesAtFoot ? <div className={styles.sheetBody}>{blocks}</div> : blocks))(
           blockRuns([...nodes] as DocumentNode[]).map((run) => run.kind === "list" ? <ul key={run.items[0]!.id}>{run.items.map(block)}</ul>

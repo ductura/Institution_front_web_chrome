@@ -25,6 +25,22 @@ describe("SheetOrWork", () => {
     await act(async () => { root.render(h(SheetOrWork, { documentId: "doc-1", path: "/nastavnik/rad/doc-1", fallback: h("p", null, "TEKSTNA STRANICA"), read })); });
   };
 
+  it("plays only listed revisions and keeps the grid read-only", async () => {
+    vi.useFakeTimers();
+    const reader = await import("./read.ts");
+    const revision = vi.spyOn(reader, "readSheetRevision").mockResolvedValue({ kind: "sheet", revision: 1, document: doc() });
+    try {
+      await mount(async () => ({ kind: "sheet", revision: 7, revisions: [1, 7], document: doc() }));
+      await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Reproduciraj revizije")!.click(); });
+      expect(revision).toHaveBeenCalledWith("doc-1", 1);
+      expect(host.textContent).toContain("Prikazana revizija: 1");
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(host.textContent).toContain("Prikazana revizija: 7");
+      expect(host.querySelector("[aria-readonly=true]")).not.toBeNull();
+      expect(revision).toHaveBeenCalledTimes(1);
+    } finally { revision.mockRestore(); vi.useRealTimers(); }
+  });
+
   it("keeps the existing page for another kind, somebody else's work (404) and 401 (which shows its own state)", async () => {
     for (const kind of ["text", "unknown", "notFound", "signedOut"] as const) { await mount(async () => ({ kind })); expect(host.textContent).toBe("TEKSTNA STRANICA"); }
     expect(signIn).toHaveBeenCalled();

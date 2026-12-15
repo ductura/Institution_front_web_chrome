@@ -68,6 +68,53 @@ async function click(name: string | RegExp) {
 const stateText = () => host.querySelector("[data-testid=addin-state]")?.textContent;
 
 describe("Poveži dokument iz Worda", () => {
+  it("plays only snapshots of this pairing, oldest first, and stops on a manual selection", async () => {
+    vi.useFakeTimers();
+    const newer = { ...RECORD, recordId: "r2", receivedAt: "2026-12-13T10:03:00.000Z" };
+    const records = [newer, { ...RECORD, recordId: "paste", kind: "paste" }, { ...RECORD, recordId: "old", linkId: "other" }, RECORD];
+    const reads: string[] = [];
+    const { call } = apiOf({
+      "student.addin-link.get": () => ok({ link: PAIRED, records, recordCount: 4 }),
+      "student.addin-record.get": input => {
+        const { recordId } = input.params as { recordId: string };
+        reads.push(recordId);
+        return ok({ ...(recordId === "r1" ? RECORD : newer), text: "Snimka " + recordId });
+      },
+    });
+    await render(call);
+    expect(reads).toEqual([]);
+    await click(t.play);
+    expect(host.textContent).toContain("Snimka r1");
+    await click(t.pause);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(reads).toEqual(["r1"]);
+    await click(t.play);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(reads).toEqual(["r1", "r2"]);
+    expect(host.textContent).toContain("Snimka r2");
+    await click(t.repeat);
+    await click(t.next);
+    await click(t.previous);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(host.textContent).toContain("Snimka r1");
+    await click(t.closeSequence);
+    expect(host.textContent).not.toContain("Snimka r1");
+  });
+
+  it("rejects a snapshot response for another pairing and never plays revoked links", async () => {
+    const records = [RECORD, { ...RECORD, recordId: "r2" }];
+    const visit = (link: typeof PAIRED | typeof REVOKED) => render(apiOf({
+      "student.addin-link.get": () => ok({ link, records, recordCount: 2 }),
+      "student.addin-record.get": () => ok({ ...records[1], linkId: "other", text: "Drugi dokument" }),
+    }).call);
+    await visit(PAIRED);
+    await click(t.play);
+    expect(host.textContent).not.toContain("Drugi dokument");
+    expect(host.textContent).toContain(t.textFailed);
+    await visit(REVOKED);
+    expect(host.textContent).not.toContain(t.play);
+  });
+
   it("with no link, says so, explains what is sent and offers a code", async () => {
     const { call, calls } = apiOf({ "student.addin-link.get": () => ok(EMPTY) });
     await render(call);

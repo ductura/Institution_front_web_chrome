@@ -2,7 +2,7 @@
 
 import { fold } from "@ductura/ui";
 import { useEffect, useId, useRef, useState } from "react";
-import { replayLink } from "../n09/entry";
+import { pinReplay, replayLink } from "../n09/entry";
 import { reviewPath } from "../work/review/model";
 import { BrandMark } from "./StudioIcons";
 import styles from "./studio-dialog.module.css";
@@ -60,7 +60,7 @@ type Entry = [label: string, icon: keyof typeof icons, destination: StudioTool |
 type Group = [title: string, icon: keyof typeof icons, entries: Entry[]];
 
 // Only commands with a real destination in this work. The server still decides which actions are available there.
-function directory(work: string, submitted: boolean): Group[] {
+function directory(work: string, submitted: boolean, version?: number): Group[] {
   const versions: Entry = ["Usporedba verzija", "compare", { href: work + "/usporedba" }, "dvije verzije"];
   const receipt: Entry = ["Potvrda predaje", "check", { href: work + "/predaja" }];
   return [
@@ -78,7 +78,7 @@ function directory(work: string, submitted: boolean): Group[] {
       ["Komentari i prijedlozi", "talk", "comments", "odgovori"],
       ["Kriteriji i procjene", "check", "tools", "ocjena rubrika banka komentara međurokovi"],
       ["Sažetak procesa", "list", { href: work + "/sazetak" }],
-      ["Reprodukcija", "play", { href: replayLink(work + "/reprodukcija", "studio") }],
+      ["Reprodukcija", "play", { href: pinReplay(replayLink(work + "/reprodukcija", "studio"), version) }],
     ]],
     ["Radni prostor", "desk", [
       ["Prikaz", "theme", "appearance", "tema izgled papir veličina"],
@@ -105,7 +105,7 @@ export default function StudioDialog({ workHref, submitted, title, version, onCl
     return () => node.close();
   }, []);
   const words = fold(query).trim().split(/\s+/);
-  const results = directory(workHref, submitted).flatMap(([group, icon, tools]) => {
+  const results = directory(workHref, submitted, version).flatMap(([group, icon, tools]) => {
     const items = tools.filter(([label, , target, keywords = ""]) => {
       if (filter !== "Sve" && (filter === "U radu") !== (typeof target === "string")) return false;
       const text = fold([group, label, keywords].join(" "));

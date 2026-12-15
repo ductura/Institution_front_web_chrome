@@ -5,7 +5,9 @@
 // two revisions. `SlidesOrWork` is the one branch the teacher's work page makes by kind: a slides work opens
 // here, any other work keeps the existing page (`fallback`). Every state is the server's answer: loading and error
 // are never shown as "no slides". Somebody else's work is 404 on the server and "not available" here.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRevisionPlayback } from "../../shared/revision-playback/useRevisionPlayback";
+import { versionText as v } from "../../shared/revision-playback/messages.hr";
 import { Button, Select } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api.ts";
@@ -74,8 +76,8 @@ function Failure({ state, onRetry, home }: { state: { kind: "signedOut" | "notFo
   return <LoadAlert body={state.kind === "invalid" ? t.invalid : t.unavailable} retry={{ label: t.retry, onRetry }} />;
 }
 
-export function SlidesReview({ documentId, path, revisions, more, below }: {
-  documentId: string; path: string; revisions: readonly Revision[]; more: boolean; below?: ReactNode;
+export function SlidesReview({ documentId, path, revisions, more, below, embedded = false }: {
+  documentId: string; path: string; revisions: readonly Revision[]; more: boolean; below?: ReactNode; embedded?: boolean;
 }) {
   const { base } = useHost();
   const newest = revisions[0]!.revision;
@@ -89,9 +91,12 @@ export function SlidesReview({ documentId, path, revisions, more, below }: {
   const at = ordered.findIndex((r) => r.revision === shown);
   const options = revisions.map((r) => ({ value: String(r.revision), label: revisionLabel(r) }));
   const retry = () => setAttempt((n) => n + 1);
-  const home = appHref(base, "/nastavnik/moji-kolegiji");
+  const home = appHref(base, embedded ? path : "/nastavnik/moji-kolegiji");
 
-  const pick = (revision: number) => { setShown(revision); setSlideIndex(0); };
+  const move = useCallback((revision: number) => { setShown(revision); setSlideIndex(0); }, []);
+  const playback = useRevisionPlayback(ordered.map(r => r.revision), shown,
+    main === "loading" ? "loading" : main.kind === "ready" ? "ready" : "error", move);
+  const pick = (revision: number) => { playback.pause(); move(revision); };
   const doc: SlidesDocument | null = main !== "loading" && main.kind === "ready" ? main.document : null;
   const clamped = doc === null ? 0 : Math.min(slideIndex, Math.max(doc.slides.length - 1, 0));
   const failed = main !== "loading" && main.kind !== "ready" ? main : null;
@@ -99,13 +104,16 @@ export function SlidesReview({ documentId, path, revisions, more, below }: {
   if (failed?.kind === "signedOut" || otherFailed?.kind === "signedOut") goToSignIn(appHref(base, path));
 
   return (
-    <div className="page">
-      <h1>{t.title}</h1>
+    <div className={embedded ? undefined : "page"}>
+      {embedded ? <h2>{t.title}</h2> : <h1>{t.title}</h1>}
       <p role="note">{t.readOnly}</p>
       <section aria-label={t.revisionLabel}>
         <Select label={t.revisionSelect} options={options} value={String(shown)} onChange={(event) => pick(Number(event.target.value))} />
         <Button onClick={() => pick(ordered[at - 1]!.revision)} disabled={at <= 0}>{t.previous}</Button>
         <Button onClick={() => pick(ordered[at + 1]!.revision)} disabled={at < 0 || at >= ordered.length - 1}>{t.next}</Button>
+        {ordered.length > 1 && <Button onClick={playback.toggle} disabled={!playback.playing && !doc}>
+          {playback.playing ? v.pause : v.play}
+        </Button>}
         <p>{t.replayHint}</p>
         {more ? <p role="note">{t.olderExist}</p> : null}
       </section>
@@ -118,7 +126,7 @@ export function SlidesReview({ documentId, path, revisions, more, below }: {
               <ol>
                 {doc.slides.map((slide, index) => (
                   <li key={slide.id}>
-                    <Button onClick={() => setSlideIndex(index)} aria-current={index === clamped ? "true" : undefined}>
+                    <Button onClick={() => { playback.pause(); setSlideIndex(index); }} aria-current={index === clamped ? "true" : undefined}>
                       {fill(t.selectSlide, { n: index + 1, title: slideTitle(slide) ?? t.untitled })}
                     </Button>
                   </li>
@@ -133,7 +141,7 @@ export function SlidesReview({ documentId, path, revisions, more, below }: {
         {revisions.length < 2 ? <p role="note">{t.compareNeedTwo}</p> : (
           <>
             <Select label={t.compareFrom} options={[{ value: "", label: "—" }, ...options]} value={compareWith === null ? "" : String(compareWith)}
-              onChange={(event) => setCompareWith(event.target.value === "" ? null : Number(event.target.value))} />
+              onChange={(event) => { playback.pause(); setCompareWith(event.target.value === "" ? null : Number(event.target.value)); }} />
             {compareWith === shown ? <p role="note">{t.compareSame}</p> : null}
             {compareWith !== null && compareWith !== shown ? (
               other === "loading" || main === "loading" ? <p role="status">{t.compareLoading}</p>
@@ -144,7 +152,7 @@ export function SlidesReview({ documentId, path, revisions, more, below }: {
           </>
         )}
       </section>
-      <SlidesExport documentId={documentId} title={null} confirmed versionId={String(shown)} here={path} />
+      {!embedded && <SlidesExport documentId={documentId} title={null} confirmed versionId={String(shown)} here={path} />}
       {below}
     </div>
   );

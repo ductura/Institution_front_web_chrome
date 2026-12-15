@@ -46,6 +46,22 @@ describe("SlidesOrWork", () => {
   const click = async (el: Element) => { await act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); }); };
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
 
+  it("plays saved revisions in sequence, pauses and stops at the last", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount({ kind: "slides", revisions, more: false });
+      await click(button("Reproduciraj revizije"));
+      expect(reads.revision).toHaveBeenLastCalledWith("doc-1", 1);
+      await click(button("Pauziraj reprodukciju"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(reads.revision).toHaveBeenLastCalledWith("doc-1", 1);
+      await click(button("Reproduciraj revizije"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+      expect(reads.revision).toHaveBeenLastCalledWith("doc-1", 2);
+      expect(button("Reproduciraj revizije")).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("keeps the existing page for a text work and for a failed read (which shows its own state)", async () => {
     for (const kind of ["text", "notFound", "unavailable", "signedOut"]) {
       await mount({ kind });

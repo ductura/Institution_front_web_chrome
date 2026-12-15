@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { replayEntry, replayLink } from "../n09/entry";
+import { pinReplay, replayEntry, replayLink } from "../n09/entry";
 import { Icon } from "./StudioIcons";
 import styles from "./studio-dialog.module.css";
 
@@ -14,13 +14,13 @@ export function studioReturn(search: string, workHref: string): string | null {
 
 /** The iframe cannot supply a URL or inject a quote into the reader.
  * Use only distinct, non-empty paragraphs drawn by this work. */
-export function replayOptions(workHref: string, blocks: readonly Block[]) {
-  const full = replayLink(workHref + "/reprodukcija", "studio");
+export function replayOptions(workHref: string, blocks: readonly Block[], revision?: number) {
+  const full = pinReplay(replayLink(workHref + "/reprodukcija", "studio"), revision);
   const seen = new Set<string>();
   const paragraphs = blocks.flatMap(block => {
     if (!block.id || block.level || !block.text.trim() || seen.has(block.id)) return [];
     seen.add(block.id);
-    const href = replayLink(workHref + "/reprodukcija", "studio", { kind: "paragraph", id: block.id });
+    const href = pinReplay(replayLink(workHref + "/reprodukcija", "studio", { kind: "paragraph", id: block.id }), revision);
     if (href === full) return [];
     const text = block.text.trim().replace(/\s+/gu, " ");
     return [{ id: block.id, href, excerpt: text.length > 78 ? text.slice(0, 77) + "…" : text }];
@@ -28,10 +28,10 @@ export function replayOptions(workHref: string, blocks: readonly Block[]) {
   return { full, paragraphs };
 }
 
-export default function StudioReplay({ workHref, blocks, initial, back }: {
-  workHref: string; blocks: readonly Block[]; initial: string; back: () => void;
+export default function StudioReplay({ workHref, blocks, initial, back, revision }: {
+  revision?: number | undefined; workHref: string; blocks: readonly Block[]; initial: string; back: () => void;
 }) {
-  const { full, paragraphs } = replayOptions(workHref, blocks);
+  const { full, paragraphs } = replayOptions(workHref, blocks, revision);
   const [id, setId] = useState(initial);
   const selected = paragraphs.find(row => row.id === id);
   return <section className={styles.sample} data-studio-replay="" aria-label="Reprodukcija">

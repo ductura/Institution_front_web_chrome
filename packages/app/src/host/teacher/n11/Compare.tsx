@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card, PageFrame, PageState } from "@ductura/ui";
 
+import { comparisonFrom, pinReplay } from "../n09/entry";
 import { ComparisonReader } from "./ComparisonReader";
 import { goToSignIn } from "../../../../../../src/client/api";
 import {
@@ -49,16 +50,20 @@ function Result({ port, documentId, from, to, signInHref }: { port: N11Port; doc
 function Picker({ port, documentId, submitted, replayHref, signInHref }: {
   port: N11Port; documentId: string; submitted: readonly N11Version[]; replayHref: string; signInHref: string;
 }) {
-  const [from, setFrom] = useState(defaultFrom(submitted));
+  const [from, setFrom] = useState(() => {
+    const earlier = typeof window === "undefined" ? null : comparisonFrom(window.location.search);
+    return olderChoices(submitted).some(v => v.revision === earlier) ? earlier : defaultFrom(submitted);
+  });
   const newest = submitted[0];
   if (newest === undefined || from === null) {
-    return <PageState kind="empty" text={text.empty} action={<a href={replayHref}>{text.emptyAction}</a>} />;
+    return <PageState kind="empty" text={text.empty} action={<a href={pinReplay(replayHref, newest?.revision)}>{text.emptyAction}</a>} />;
   }
   return (
     <>
       <Card level={2} title={text.pickTitle}>
         <div className={stack.stack}>
           <p><b>{currentLine(newest)}</b></p>
+          <a href={pinReplay(replayHref, newest.revision) + "&ranija=" + from}>{text.replayLatest}</a>
           <div className="field" style={{ maxWidth: 460 }}>
             <label htmlFor="f-cmp">{text.selectLabel}</label>
             <select className="input" id="f-cmp" aria-describedby="f-cmp-hint" value={from} onChange={(e) => setFrom(Number(e.currentTarget.value))}>

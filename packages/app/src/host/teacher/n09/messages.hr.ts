@@ -74,6 +74,7 @@ export const n09Messages = {
   legendDelete: "veće brisanje",
   legendSession: "početak sesije",
   pauseAtMarks: "Zastani na oznakama",
+  pauseBetweenSessions: "Zastani između sesija",
   // The deck of the replay (REP-1): the transport, the count of changes and the one restart.
   panelTitle: "Tijek pisanja",
   transportLabel: "Kretanje kroz reprodukciju",

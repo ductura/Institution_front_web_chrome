@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures/test";
+import { settle } from "./a11y/check";
 import { serveReplay } from "./fixtures/replay-annotations";
 import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS, v4Schema } from "../../../src/client/replay-record/replay-record-v4.fixture";
 
@@ -52,5 +53,8 @@ test("24,000 words, 42 sessions and a rewritten chapter", async ({ page }) => {
   await expect(player.getByLabel("Pomak kroz cijeli rad")).toHaveValue("245");
   await page.keyboard.press("Escape");
   await expect(view.getByRole("searchbox")).toHaveValue("dovrseno");
+  // Rotating closes the side rail with a 220 ms translation of the page.
+  // Measure the settled mobile layout, still requiring zero overflow.
+  await settle(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });

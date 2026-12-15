@@ -9,6 +9,7 @@
 // none of them is shown as "no data". F4-V13-R03: under the editor, "Preuzmi .pptx" and "Preuzmi PDF" (the
 // WEB-V13-IZVOZ buttons), on only while the session holds a verified receipt for the state shown.
 import { useEffect, useState, type ReactNode } from "react";
+import { SavedVersions } from "../../shared/revision-playback/SavedVersions";
 import { Button, Card } from "@ductura/ui";
 import { goToSignIn } from "../../../../../../src/client/api.ts";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
@@ -91,6 +92,7 @@ function Body({ session, retry, title, here, assignmentId }: { session: SlidesSe
           {session.snapshot.stopped && <LoadAlert body={sync.stoppedNote} />}
           {session.snapshot.refused && <LoadAlert body={sync.refusedNote} />}
           <SlideEditor source={source} onSteps={session.onSteps} unsavedNote={false} />
+          <SavedVersions key={session.documentId} documentId={session.documentId} path={here} kind="slides" />
           <SlidesExport documentId={session.documentId} title={title} confirmed={session.snapshot.receiptVerified} here={here} />
         </>
       );
