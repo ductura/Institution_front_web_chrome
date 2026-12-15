@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { sessionDate } from "./model";
 import { sessionColors } from "../session-colors";
 import { n09Messages as m } from "./messages.hr";
@@ -8,11 +8,11 @@ import type { TrackWord } from "./trackWords";
 import styles from "./Tracks.module.css";
 
 type Props = {
-  number: number; date: string; order: number; words: readonly TrackWord[]; active: boolean; index: number; motion: React.RefObject<((value: number) => void) | null>; playing: boolean;
+  defer?: boolean; number: number; date: string; order: number; words: readonly TrackWord[]; active: boolean; index: number; motion: React.RefObject<((value: number) => void) | null>; playing: boolean;
   onToggle: () => void; onSeek: (index: number) => void;
 };
 
-export function TrackRow({ number, date, order, words, active, index, motion, playing, onToggle, onSeek }: Props) {
+export function TrackRow({ defer = false, number, date, order, words, active, index, motion, playing, onToggle, onSeek }: Props) {
   const lane = useRef<HTMLDivElement>(null);
   const tape = useRef<HTMLDivElement>(null);
   const needle = useRef<HTMLSpanElement>(null);
@@ -20,11 +20,25 @@ export function TrackRow({ number, date, order, words, active, index, motion, pl
   const focusWord = useRef(false);
   const fraction = useRef(0);
   const draw = useRef<() => void>(() => {});
+  // Keep the session button and the lane height even when the words are far
+  // outside the viewport. Never unmount the active row or keyboard focus.
+  const [near, setNear] = useState(!defer || order < 12);
+  const [focused, setFocused] = useState(false);
+  const renderWords = !defer || near || active || focused || typeof IntersectionObserver === "undefined";
+  useLayoutEffect(() => {
+    const view = lane.current;
+    if (!defer || !view || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setNear(entry.isIntersecting);
+    }, { rootMargin: "600px 0px" });
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, [defer]);
   const label = m.markerLabel(number) + " " + sessionDate(date);
 
   // Keep the DOM bounded even for a whole chapter. The offsets are local to the visible window.
   const first = Math.max(0, index - 48);
-  const buttons = useMemo(() => words.slice(first, index + 97).map((w, j) => {
+  const buttons = useMemo(() => !renderWords ? null : words.slice(first, index + 97).map((w, j) => {
     const i = first + j;
     if (w.gap) return <span key={i} className={styles.word} data-gap="">{m.sourceGap}</span>;
     const gap = i > 0 && w.source !== words[i - 1]?.source;
@@ -34,7 +48,7 @@ export function TrackRow({ number, date, order, words, active, index, motion, pl
         {w.text}
       </button>
     );
-  }), [first, index, words, active]);
+  }), [first, index, words, active, renderWords]);
 
   useLayoutEffect(() => {
     const view = lane.current!, strip = tape.current!, head = needle.current!;
@@ -124,7 +138,9 @@ export function TrackRow({ number, date, order, words, active, index, motion, pl
   }
 
   return (
-    <section className={active ? `${styles.trackrow} ${styles.active}` : styles.trackrow} aria-label={m.markerLabel(number)} style={{ "--tone": sessionColors[order % sessionColors.length] } as React.CSSProperties}>
+    <section onFocus={defer ? () => setFocused(true) : undefined}
+      onBlur={defer ? e => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false); } : undefined}
+      className={active ? `${styles.trackrow} ${styles.active}` : styles.trackrow} aria-label={m.markerLabel(number)} style={{ "--tone": sessionColors[order % sessionColors.length] } as React.CSSProperties}>
       <button type="button" className={styles.run} disabled={!words.length} aria-pressed={playing} onClick={onToggle}
         aria-label={`${label}, ${playing ? "Pauziraj" : "Pokreni"}`}>
         <i aria-hidden="true" />

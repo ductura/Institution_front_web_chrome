@@ -162,11 +162,12 @@ export function SlidesReview({ documentId, path, revisions, more, below, embedde
 export function SlidesOrWork({ documentId, path, fallback, below, read = readSlidesRevisions }: {
   documentId: string; path: string; fallback: ReactNode; below?: ReactNode; read?: (documentId: string) => Promise<SlidesRevisions>;
 }) {
-  const [answer, setAnswer] = useState<SlidesRevisions | null>(null);
+  const [loaded, setAnswer] = useState<{ documentId: string; value: SlidesRevisions } | null>(null);
+  const answer = loaded?.documentId === documentId ? loaded.value : null;
   useEffect(() => {
     let live = true;
     setAnswer(null);
-    void read(documentId).then((value) => { if (live) setAnswer(value); });
+    void read(documentId).then((value) => { if (live) setAnswer({documentId, value}); });
     return () => { live = false; };
   }, [documentId, read]);
   // The existing page is shown at once and stays until the kind is known to be slides: a read of the kind that

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { copiedFrontAliases } from "../../../../src/components/vitest.alias.ts";
@@ -27,6 +28,7 @@ await build({
         `;
         return;
       }
+      if (id.endsWith("/client/work-attachments.ts")) return readFileSync(new URL("./attachment.ts", import.meta.url), "utf8");
       const hooks = [
         ["/components/replay/ReplayView.tsx", "useReplay"],
         ["/teacher/n06/task-context.ts", "useTaskCrumb"],

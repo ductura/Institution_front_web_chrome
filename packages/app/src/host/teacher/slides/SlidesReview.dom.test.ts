@@ -62,6 +62,29 @@ describe("SlidesOrWork", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("does not request a previous work’s revision on navigation", async () => {
+    await mount({ kind: "slides", revisions, more: false });
+    reads.revision.mockClear();
+    await act(async () => root.render(h(SlidesOrWork, {
+      documentId: "doc-2", path: "/nastavnik/rad/doc-2", fallback: h("p", null, "DRUGI RAD"),
+      read: () => new Promise<never>(() => {}),
+    })));
+    expect(reads.revision).not.toHaveBeenCalled();
+    expect(host.textContent).toBe("DRUGI RAD");
+  });
+
+  it("pauses when leaving the page and never advances in the background", async () => {
+    vi.useFakeTimers();
+    try {
+      await mount({ kind: "slides", revisions, more: false });
+      await click(button("Reproduciraj revizije"));
+      act(() => { window.dispatchEvent(new Event("pagehide")); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(reads.revision).toHaveBeenLastCalledWith("doc-1", 1);
+      expect(button("Reproduciraj revizije")).toBeTruthy();
+    } finally { vi.useRealTimers(); }
+  });
+
   it("keeps the existing page for a text work and for a failed read (which shows its own state)", async () => {
     for (const kind of ["text", "notFound", "unavailable", "signedOut"]) {
       await mount({ kind });

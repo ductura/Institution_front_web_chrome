@@ -142,10 +142,14 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const bookmarks = useBookmarks();
   const [peekAt, setPeekAt] = useState<number | null>(null);
   const [repeatEnd, setRepeatEnd] = useState<number | null>(null);
-  const finalNodes = useMemo(() => replayBlocks(player.documentAt(player.total)) ?? [], [player]);
-  const nodes = useMemo(() => replayBlocks(player.documentAt(n)), [player, n]);
-  const priorNodes = useMemo(() => (n > 0 ? replayBlocks(player.documentBefore(n)) : null), [player, n]);
-  const change = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" && e.change.index === n ? [e.change] : []))[0] ?? null, [player, n]);
+  const finalDocument = useMemo(() => player.documentAt(player.total), [player]);
+  const finalBlocks = useMemo(() => replayBlocks(finalDocument), [finalDocument]);
+  const finalNodes = finalBlocks ?? [];
+  const currentDocument = useMemo(() => n === player.total ? finalDocument : player.documentAt(n), [player, n, finalDocument]);
+  const nodes = useMemo(() => currentDocument === finalDocument ? finalBlocks : replayBlocks(currentDocument), [currentDocument, finalDocument, finalBlocks]);
+  const priorDocument = useMemo(() => n > 0 ? player.documentBefore(n) : null, [player, n]);
+  const priorNodes = useMemo(() => priorDocument === null ? null : replayBlocks(priorDocument), [priorDocument]);
+  const change = allChanges[n - 1] ?? null;
   const gaps = useMemo(() => player.entries.flatMap((e) => (e.entry === "gap" ? [e] : [])), [player]);
   const deleted = useMemo(() => deletedParagraphs(
     allChanges, new Set(finalNodes.map((node) => node.id)),
@@ -174,7 +178,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
-  const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
+  const histories = useMemo(() => historiesOf(allChanges, player.paragraphHistory), [allChanges, player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
   // Pause and jump on the same marks the reader sees (including replacements).
   const markList = useMemo(() => {
@@ -293,11 +297,16 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   };
   // "Prije" and "Ponovi" follow only the changes before this one; a resume checkpoint cannot inherit earlier paste marks.
   const peeking = peekAt === n && priorNodes !== null;
+  const pasteHistories = useMemo(() => new Map([...histories].filter(([, entries]) =>
+    entries.some(e => e.entry === "change" && pasted(e.source)))), [histories]);
   const origins = useMemo(() => {
     const shown = peeking ? priorNodes : nodes;
-    return new Map((shown ?? []).map((node) => [node.id,
-      (peeking ? originsBefore : originsAt)(histories.get(node.id) ?? [], n, nodeText(node))] as const));
-  }, [peeking, priorNodes, nodes, histories, n]);
+    return new Map((shown ?? []).flatMap(node => {
+      const history = pasteHistories.get(node.id);
+      if (!history) return [];
+      return [[node.id, (peeking ? originsBefore : originsAt)(history, n, nodeText(node))] as const];
+    }));
+  }, [peeking, priorNodes, nodes, pasteHistories, n]);
 
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
@@ -902,7 +911,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       <div className={`${panelStyles.main} ${display.main}`}>
       <div className={display.stageWrap}>
       <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
-          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? player.documentBefore(n) : player.documentAt(n))} origins={origins}
+          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}

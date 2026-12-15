@@ -17,6 +17,23 @@ describe("readSlidesRevisions", () => {
     expect(r).toMatchObject({ kind: "slides", more: false });
     expect(r.kind === "slides" && r.revisions.map((x) => x.revision)).toEqual([3, 2]);
   });
+  it("plays a submission and its checkpoint as one state, even in reverse list order", async () => {
+    const checkpoint = { revision: 2, kind: "checkpoint", savedMinute: "2026-11-20T10:00:00.000Z" };
+    const rows = [checkpoint, { ...checkpoint, revision: 3 }, { ...checkpoint, revision: 3, kind: "submission" }];
+    for (const list of [rows, [...rows].reverse()]) {
+      const result = await readSlidesRevisions("d", callOf({
+        "work.versions.get": ok({ versions: list, nextBeforeRevision: 1 }),
+        "work.version.get": ok({ revision: 3, document: text, documentKind: "slides" }),
+      }));
+      expect(result).toMatchObject({ kind: "slides", more: true, revisions: [
+        { revision: 3, kind: "submission" }, { revision: 2, kind: "checkpoint" },
+      ] });
+    }
+  });
+  it("does not open the review from a mismatched first revision", async () => {
+    expect(await readSlidesRevisions("d", callOf({ "work.versions.get": versions,
+      "work.version.get": ok({ revision: 2, document: text, documentKind: "slides" }) }))).toEqual({ kind: "unavailable" });
+  });
   it("is text without the field (a text work) and for a work without a saved revision", async () => {
     expect(await readSlidesRevisions("d", callOf({ "work.versions.get": versions, "work.version.get": ok({ revision: 3, document: "{}" }) }))).toEqual({ kind: "text" });
     expect(await readSlidesRevisions("d", callOf({ "work.versions.get": ok({ versions: [], nextBeforeRevision: null }) }))).toEqual({ kind: "text" });

@@ -41,6 +41,27 @@ describe("SheetOrWork", () => {
     } finally { revision.mockRestore(); vi.useRealTimers(); }
   });
 
+  it("waits for the selected revision, and manual selection cancels playback and ignores late reads", async () => {
+    vi.useFakeTimers();
+    const reader = await import("./read.ts");
+    let finish!: (value: SheetRead) => void;
+    const pending = new Promise<SheetRead>(resolve => { finish = resolve; });
+    const read = vi.spyOn(reader, "readSheetRevision").mockReturnValue(pending);
+    try {
+      await mount(async () => ({kind: "sheet", revision: 7, revisions: [1, 4, 7], document: doc()}));
+      await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Reproduciraj revizije")!.click(); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledWith("doc-1", 1);
+      const select = host.querySelector("select")!;
+      act(() => { select.value = "7"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      await act(async () => { finish({kind: "sheet", revision: 1, document: doc()}); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+      expect(host.textContent).toContain("Prikazana revizija: 7");
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally { read.mockRestore(); vi.useRealTimers(); }
+  });
+
   it("keeps the existing page for another kind, somebody else's work (404) and 401 (which shows its own state)", async () => {
     for (const kind of ["text", "unknown", "notFound", "signedOut"] as const) { await mount(async () => ({ kind })); expect(host.textContent).toBe("TEKSTNA STRANICA"); }
     expect(signIn).toHaveBeenCalled();

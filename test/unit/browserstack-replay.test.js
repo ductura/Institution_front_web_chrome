@@ -7,7 +7,12 @@ function device(fault) {
   const labels = [];
   return {
     labels,
-    async execute() {
+    async execute(script) {
+      if (script.includes("canvas.width")) return fault !== 'image';
+      if (script.includes("sheet.querySelector")) return fault !== 'rich';
+      if (script.includes("range.max")) return fault !== 'history';
+      if (script.includes("data-written")) return fault !== 'details';
+      if (script.includes("scrollIntoView")) return true;
       if (state.playing || (fault === 'drift' && state.n > 10)) state.n++;
       return { ...state };
     },
@@ -21,7 +26,7 @@ function device(fault) {
       assert.match(selector, /Prijeđi na sesiju/);
       if (fault === 'stuck') return;
       state.session = number;
-      state.n = number === 1 ? 1 : 10;
+      state.n = number === 1 ? 1 : number * 5;
     },
     async rotate() { if (fault === 'rotation') state.n = 1; },
     async snapshot(label) { labels.push(label); },
@@ -32,9 +37,9 @@ test('the device must select both sessions, pause twice and preserve position on
   const phone = device();
   await checkReplay(phone);
   assert.deepEqual(phone.labels, ['session-1', 'session-2', 'pause', 'resume-pause',
-    'session-landscape', 'session-portrait', 'session-return']);
+    'session-landscape', 'session-portrait', 'rich-document', 'session-return', 'sentence-history', 'session-details']);
 });
-for (const fault of ['stuck', 'drift', 'rotation']) {
+for (const fault of ['stuck', 'drift', 'rotation', 'image', 'rich', 'history', 'details']) {
   test('detects ' + fault, async () => {
     await assert.rejects(checkReplay(device(fault)), /Unmet device condition|Playback moved while paused/);
   });

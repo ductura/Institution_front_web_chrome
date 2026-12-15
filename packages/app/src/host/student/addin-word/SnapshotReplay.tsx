@@ -19,13 +19,17 @@ export function SnapshotReplay({ linkId, ...props }: Props & { linkId: string })
   const records = props.records.filter(r => r.linkId === linkId && r.kind === "snapshot")
     .reverse().sort((a, b) => Date.parse(a.receivedAt) - Date.parse(b.receivedAt));
   if (records.length < 2) return null;
-  const key = JSON.stringify([props.assignmentId, linkId, records.map(r => r.recordId)]);
+  const key = JSON.stringify([props.assignmentId, linkId]);
   return <Sequence key={key} {...props} records={records} />;
 }
 
 function Sequence({ assignmentId, here, records, call }: Props) {
   const [attempt, retry] = useState(0);
-  const [index, pick] = useState<number | null>(null);
+  // Polling can append a snapshot or move an older one beyond the visible page.
+  // Never switch the reader to a different document state at the same offset.
+  const [recordId, pick] = useState<string | null>(null);
+  const position = records.findIndex(r => r.recordId === recordId);
+  const index = position < 0 ? null : position;
   const [result, setResult] = useState<{ id: string; read: Read<RecordText> } | null>(null);
   const selected = index === null ? undefined : records[index];
   const id = selected?.recordId;
@@ -33,11 +37,11 @@ function Sequence({ assignmentId, here, records, call }: Props) {
   const valid = read?.kind === "ok" && read.value.recordId === id && read.value.kind === "snapshot" &&
     read.value.linkId === selected?.linkId && read.value.source === selected?.source;
   const last = records.length - 1;
-  const playback = useRevisionPlayback(records.map((_, i) => i), index ?? last,
+  const playback = useRevisionPlayback(records.map(r => r.recordId), id ?? null,
     !read ? "loading" : valid ? "ready" : "error", pick);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) { pick(null); setResult(null); return; }
     const controller = new AbortController();
     void readRecord(call(controller.signal), assignmentId, id).then(value => {
       if (controller.signal.aborted) return;
@@ -47,7 +51,7 @@ function Sequence({ assignmentId, here, records, call }: Props) {
     return () => controller.abort();
   }, [assignmentId, call, here, id, attempt]);
 
-  const seek = (next: number | null) => { playback.pause(); setResult(null); pick(next); };
+  const seek = (next: number | null) => { playback.pause(); setResult(null); pick(next === null ? null : records[next]!.recordId); };
   return <section aria-label={t.snapshots}>
     <p>{t.sequenceInfo}</p>
     {read && !valid ? <Button tone="secondary" onClick={() => { setResult(null); retry(n => n + 1); }}>{t.retry}</Button>
