@@ -37,6 +37,10 @@ Za provjeru sesija iPhone u istom pregledniku priprema praznu stranicu na HTTPS 
 
 U zapisniku potraži `session-1`, `session-2`, `pause`, `resume-pause`, `session-landscape`, `session-portrait` i `session-return`. Test koristi lijevi birač u Safariju. Provjerava napredovanje i mirovanje nakon dodira iste tipke, položaj nakon okretanja i povratak na početak prve sesije. Za pregled snimke u BrowserStacku odaberi Ductura i izgradnju `Staging <broj pokretanja>-<pokušaj>`. Dodatni koraci produljuju iPhone sesiju i mogu povećati potrošnju minuta. Samsung zadržava postojeći scenarij.
 
+## Studentski editor na Samsungu bez staginga
+
+Na grani `main` ručno odaberi `samsung-editor` i ostavi `replay_pr` prazno. Opcija `samsung` i dalje otvara staging. Izolirana provjera troši minute za jedan Galaxy S23 s Androidom 13 i Chromeom. Isti scenarij kao na iPhoneu koristi Androidov izbornik stila i provjerava stanje tipkovnice preko Appiuma. Traži oznake `editor-portrait`, `editor-landscape` i `editor-return`. Ograničenja izoliranog editora opisana u nastavku vrijede i za Samsung.
+
 ## Studentski editor na iPhoneu bez staginga
 
 Nakon spajanja [popravka rotacije](https://github.com/ductura/Institution_front_web_chrome/pull/2263) i ove provjere u main, u **Actions → BrowserStack mobile → Run workflow** odaberi granu `main`, uređaj `iphone-editor` i ostavi `replay_pr` prazno. Druga grana ili broj PR-a ne pokreću ovaj uređaj. Pokretanje je ručno i troši minute BrowserStacka i GitHub Actionsa. Nije potrebna objava na Vercelu.

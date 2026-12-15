@@ -62,4 +62,4 @@ U istom je mjerenju vrh dokumenta bio na −183 px, a vidljivi je dio stranice p
 
 ## Sljedeća provjera
 
-Ponoviti iphone-editor na fizičkom uređaju i provjeriti dovršetak oba smjera rotacije.
+[Provjera nakon #2283](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49616138064) prošla je u oba smjera na iPhoneu 15. Potvrđeno je zatvaranje tipkovnice i očuvanje teksta i navoda u izoliranom editoru. Slijedi fizička provjera na Samsungu putem opcije `samsung-editor`.

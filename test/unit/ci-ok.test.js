@@ -214,10 +214,14 @@ test('workflow_run is limited to the post-deploy mobile check', () => {
   const device = mobile.jobs.mobile.steps.at(-1);
   assert.equal(device.env.REPLAY_ONLY, "${{ inputs.device == 'iphone-replay' }}");
   assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-editor'));
-  assert.equal(device.env.EDITOR_ONLY, "${{ inputs.device == 'iphone-editor' }}");
+  assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('samsung-editor'));
+  assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes(`(inputs.device == 'samsung' || inputs.device == 'samsung-editor') && '["samsung"]'`));
+  assert.equal(mobile.jobs.mobile.steps.at(-2).if, "matrix.phone == 'iphone' || inputs.device == 'samsung-editor'");
+  assert.ok(mobile.jobs.player.steps.some(step => step.run?.includes("inputs.device == 'samsung-editor'") && step.run.includes('build.mjs editor')));
+  assert.equal(device.env.EDITOR_ONLY, "${{ inputs.device == 'iphone-editor' || inputs.device == 'samsung-editor' }}");
   assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-editor'"));
   assert.ok(mobile.jobs.gate.steps[0].run.includes('$DEVICE" == iphone-replay'));
-  assert.equal(device.env.STAGING_URL, "${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && secrets.STAGING_URL || '' }}");
+  assert.equal(device.env.STAGING_URL, "${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}");
   assert.equal(mobile.jobs.mobile.steps[0].with.ref, '${{ github.sha }}');
   assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-replay'"));
   assert.equal(mobile.jobs.mobile.if, "needs.gate.outputs.run == 'true'");
