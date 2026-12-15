@@ -1303,3 +1303,83 @@ test("mobile readiness brings the chosen point into view without focusing the co
   await expect(frame.getByRole("heading", { name: "Uzorak", exact: true })).toBeInViewport();
   await expect(frame.locator("#cc-comment")).not.toBeFocused();
 });
+
+test("mobile defence reveals the selected question and new form without opening the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  const question = frame.locator("#cc-question");
+  await go(21);
+  await question.fill("Kako je odabran uzorak?");
+  await click("cc-save-q");
+  await click("cc-ask");
+  await expect(frame.getByRole("heading", { name: "Novo pitanje", exact: true })).toBeInViewport();
+  await expect(frame.locator("#cc-anchor")).not.toBeFocused();
+  await expect(question).not.toBeFocused();
+  await question.fill("Kako je izračunat prosjek?");
+  await click("cc-save-q");
+  await frame.locator("[data-do=cc-question]").filter({ hasText: "Kako je odabran uzorak?" }).click();
+  await expect(frame.getByRole("heading", { name: "Kako je odabran uzorak?", exact: true })).toBeInViewport();
+  await expect(frame.locator("input:focus, textarea:focus, select:focus")).toHaveCount(0);
+});
+
+test.describe("mobile hints", () => {
+  test.use({ hasTouch: true, viewport: { width: 400, height: 700 } });
+
+  test("tapping add and select reveals the exercise without opening an input", async ({ page }) => {
+    const { frame, go } = await openReview(page, 0);
+    const question = "Kako je odabran uzorak?";
+    const focused = frame.locator("input:focus, textarea:focus, select:focus");
+    const bottom = () => frame.locator(".d-scroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await go(14);
+    await frame.locator("#cc-prompt").fill(question);
+    await frame.locator("#cc-hint-1").fill("Provjeri broj biljaka.");
+    await frame.locator("#cc-transfer").fill("Objasni uvjete rasta.");
+    await frame.locator("[data-do=cc-hint-create]").tap();
+    await bottom();
+    await frame.locator("[data-do=cc-hint-add]").tap();
+    await expect(frame.getByRole("heading", { name: "Nova vježba" })).toBeInViewport();
+    await expect(focused).toHaveCount(0);
+    await bottom();
+    await frame.locator("[data-do=cc-hint-select]").tap();
+    await expect(frame.getByRole("heading", { name: question })).toBeInViewport();
+    await expect(focused).toHaveCount(0);
+  });
+});
+
+test("mobile co-mentor navigation reveals the form and selected discussion without focusing inputs", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  await go(25);
+  await frame.locator("#cc-partner").fill("Iva Primjer");
+  await frame.locator("#cc-topic").fill("Odabir uzorka");
+  await frame.locator("#cc-lead").fill("Obrazloži veličinu uzorka.");
+  await click("cc-pair-create");
+  await click("cc-pair-add");
+  await expect(frame.getByRole("heading", { name: "Uključi komentora" })).toBeInViewport();
+  await expect(frame.locator("#cc-anchor")).not.toBeFocused();
+  await click("cc-pair");
+  await expect(frame.getByRole("heading", { name: "Odabir uzorka", exact: true })).toBeInViewport();
+  await expect(frame.locator("#cc-view")).not.toBeFocused();
+});
+
+test("Enter keeps focus through adding, cancelling and selecting practice items", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 0);
+  const control = (key: string) => frame.locator(`[data-do="cc-${key}"]`);
+  for (const [tool, fields, create, add, cancel, select] of [
+    [21, { question: "Kako je odabran uzorak?" }, "save-q", "ask", "cancel-q", "question"],
+    [14, { prompt: "Koji uzorak?", "hint-1": "Prebroji biljke.", transfer: "Usporedi uvjete." }, "hint-create", "hint-add", "hint-cancel", "hint-select"],
+    [25, { partner: "Iva Primjer", topic: "Uzorak", lead: "Obrazloži odabir." }, "pair-create", "pair-add", "pair-cancel", "pair"],
+  ] as const) {
+    await go(tool);
+    for (const [key, value] of Object.entries(fields)) await frame.locator("#cc-" + key).fill(value);
+    await click("cc-" + create);
+    await control(add).press("Enter");
+    await expect(frame.locator("#cc-anchor")).toBeFocused();
+    await control(cancel).press("Enter");
+    await expect(control(add)).toBeFocused();
+    await control(add).press("Enter");
+    await control(select).press("Enter");
+    await expect(control(select)).toHaveAttribute("aria-pressed", "true");
+    await expect(control(select)).toBeFocused();
+  }
+});
