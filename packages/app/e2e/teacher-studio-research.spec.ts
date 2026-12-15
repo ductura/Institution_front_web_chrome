@@ -28,9 +28,10 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
           if (data.type === "studio-replay") document.body.dataset.target = data.nodeId;
         }
       };
-      window.addEventListener("test-reopen-blind", event => {
+      window.addEventListener("test-reopen-work", event => {
         port.postMessage({ type: "studio-hide" });
         port.postMessage({ type: "studio-init", title: "Test", version, status: "ready", notes: {},
+          defence: { available: true, submitted: false, topics: [], rounds: [] },
           blocks: (event as CustomEvent).detail });
       });
       window.addEventListener("test-replay-return", () => {
@@ -1135,7 +1136,7 @@ test("blind review keeps typed feedback on its passage through edits, moves and 
   const target = { id: "2", text: "Promijenjeni rezultati uzorka." };
   const other = { id: "3", text: "Neovisni rezultati." };
   const reopen = async (rows: typeof target[]) => {
-    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("test-reopen-blind", { detail })), rows);
+    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("test-reopen-work", { detail })), rows);
     await expect(frame.getByRole("searchbox", { name: "Pretraži sve alate" })).toBeVisible();
     await go(13);
   };
@@ -1181,4 +1182,47 @@ test("older blind feedback asks for review without claiming the paragraph change
   await expect(page.locator("body")).toHaveAttribute("data-target", "2");
   await expect(page.locator("body")).toHaveAttribute("data-preview", "Provjeri uzorak.");
   await expect(page.locator("body")).not.toHaveAttribute("data-notes");
+});
+
+test("defence readiness follows the saved paragraph through moves, revisions and removal", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 0);
+  const original = { id: "2", text: "Na uzorku 12 i 8 biljaka prosjek je 10." };
+  const changed = { ...original, text: original.text + " Uzorak je proširen." };
+  const other = { id: "3", text: "Drugi odlomak." };
+  const reopen = async (rows: typeof original[], tool = 20) => {
+    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("test-reopen-work", { detail })), rows);
+    await expect(frame.getByRole("searchbox")).toBeVisible();
+    await go(tool);
+  };
+  const question = "Kako je izračunat prosjek?";
+  const confirm = frame.locator("[data-do=cc-ready-ok]");
+  await go(21);
+  await frame.locator("#cc-question").fill(question);
+  await click("cc-save-q");
+  await click("cc-new-ready");
+  await frame.locator("#cc-comment").fill("Privatna odluka");
+  await click("cc-ready-ok");
+  await reopen([other, original]);
+  await expect(frame.getByText("Sve su točke pripreme potvrđene.")).toBeVisible();
+  await page.setViewportSize({ width: 400, height: 800 });
+  await reopen([changed, other]);
+  await expect(confirm).toHaveCount(0);
+  await expect(frame.locator("[data-do=cc-ready-invite]")).toHaveCount(0);
+  await expect(frame.getByText("Privatna odluka")).toBeVisible();
+  await expect(frame.getByText("Sve su točke pripreme potvrđene.")).toHaveCount(0);
+  await expect(frame.locator(".cc-fold").filter({ hasText: original.text }).first()).toContainText(changed.text);
+  await reopen([changed, other], 21);
+  await expect(frame.locator("[data-do=cc-new-ready]")).toHaveCount(0);
+  await click("cc-ask");
+  await frame.locator("#cc-anchor").selectOption("p32");
+  await frame.locator("#cc-question").fill(question);
+  await click("cc-save-q");
+  await click("cc-new-ready");
+  await expect(frame.locator(".cc-slice")).toHaveCount(2);
+  await expect(frame.locator("#cc-comment")).toHaveValue("");
+  await click("cc-ready-ok");
+  await expect(frame.getByText("Sve su točke pripreme potvrđene.")).toBeVisible();
+  await reopen([other]);
+  await expect(confirm).toHaveCount(0);
+  await expect(frame.getByText("Odlomak je uklonjen.")).toBeVisible();
 });
