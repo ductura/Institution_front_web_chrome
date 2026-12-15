@@ -190,7 +190,8 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       if (!stagingHost()) return backgroundPoll(reload, PAIRED_WATCH_MS);
       return backgroundPoll(() => {
         pairedPaused.current = false;
-        poll();
+        // Confirmation already owns a fresh, uncached link read.
+        if (!checkEnd.current) poll();
       }, PAIRED_WATCH_MS, () => {
         pairedPaused.current = true;
         setCanEnd(false);
@@ -290,6 +291,9 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           kind: "ok",
           value: { ...(old?.kind === "ok" ? old.value : beforeIssue), link: outcome.link },
         }));
+        // A fast issuance is already fresh for this tick. Recheck immediately
+        // if a tick elapsed during the POST or the code may expire by the next.
+        if (received - requested < WATCH_MS && received + WATCH_MS < hideAt) return;
       }
     } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
     reload();

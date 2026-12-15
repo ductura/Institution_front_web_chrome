@@ -147,6 +147,15 @@ describe("Poveži dokument iz Worda", () => {
       return { calls, signals, update: (next: unknown) => { link = next; } };
     }
 
+    it("uses the issuance response until the first scheduled check", async () => {
+      const { calls } = await issue();
+      await advance(WATCH_MS - 1);
+      expect(calls.map(c => c.id)).toEqual(["student.addin-link.get", "student.addin-link.post"]);
+      await advance(1);
+      expect(calls).toHaveLength(3);
+      expect(calls[2]?.id).toBe("student.addin-link.get");
+    });
+
     it.each([-120_000, 120_000])("uses the server lifetime when the device clock is off by %i ms", async (skew) => {
       vi.setSystemTime(Date.parse(LINK.createdAt) + skew);
       const { update } = await issue();
@@ -173,6 +182,7 @@ describe("Poveži dokument iz Worda", () => {
       await click(t.newCode);
       await advance(2 * WATCH_MS);
       await act(async () => { issued(ok({ code: "ABCDEFGH", link: PENDING }, 201)); });
+      expect(reads).toBe(2);
       await advance(Date.parse(LINK.codeExpiresAt) - Date.now() + 1);
       await act(async () => { finish(ok({ ...EMPTY, link: PENDING })); });
       expect(code()).toBeNull();
@@ -268,8 +278,7 @@ describe("Poveži dokument iz Worda", () => {
         if (id === "student.addin-link.post") return ok({ code: "ABCDEFGH", link: PENDING }, 201);
         reads++;
         if (reads === 1) return ok(EMPTY);
-        if (reads === 2) return ok({ ...EMPTY, link: PENDING });
-        return reads === 3 ? old : fresh;
+        return reads === 2 ? old : fresh;
       }) as never;
       await render(call);
       await click(t.newCode);
@@ -291,8 +300,7 @@ describe("Poveži dokument iz Worda", () => {
         "student.addin-link.get": () => {
           if (!issued) return ok(EMPTY);
           checks++;
-          if (checks === 1) return ok({ ...EMPTY, link: PENDING });
-          if (checks === 2) return new Error("offline");
+          if (checks === 1) return new Error("offline");
           return new Promise<Answer>(() => {});
         },
         "student.addin-link.post": () => {
@@ -308,7 +316,7 @@ describe("Poveži dokument iz Worda", () => {
       expect(host.textContent).toContain(t.unavailable);
       await act(async () => { finish(ok({ code: "JKLMNPQR", link: { ...PENDING, linkId: "new" } }, 201)); });
       await advance(WATCH_MS);
-      expect(checks).toBe(3);
+      expect(checks).toBe(2);
       expect(code()?.textContent).toContain("JKLM");
     });
 
@@ -331,6 +339,7 @@ describe("Poveži dokument iz Worda", () => {
       });
       await click(t.newCode);
       expect(code()).not.toBeNull();
+      await advance(WATCH_MS);
       await advance(25_000);
       expect(reads).toBe(2);
       await advance(5_000);
@@ -494,6 +503,26 @@ describe("Poveži dokument iz Worda", () => {
       await click(t.end);
       expect(host.querySelector("dialog[open]")).not.toBeNull();
       expect(calls.some(c => c.id === "student.addin-link.delete")).toBe(false);
+    });
+
+    it("skips a paired poll during the confirmation read and resumes after a failure", async () => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      await advance(PAIRED_WATCH_MS - 1_000);
+      await click(t.end);
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      const count = calls.length;
+      await click(t.confirmEnd.yes);
+      expect(calls.slice(count).map(c => c.id)).toEqual(["student.addin-link.get"]);
+      await advance(1_000);
+      expect(calls).toHaveLength(count + 1);
+      await act(async () => { finish(fail(503, "unavailable")); });
+      update(PAIRED);
+      await advance(PAIRED_WATCH_MS);
+      expect(calls.slice(count).map(c => c.id)).toEqual(["student.addin-link.get", "student.addin-link.get"]);
+      expect(stateText()).toContain("programa Word");
     });
 
     it.each(["changed", "hidden", "failed"])("does not end a link after a %s confirmation check", async (reason) => {
