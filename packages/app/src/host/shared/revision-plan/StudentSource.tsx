@@ -1,3 +1,5 @@
+import type { HostSectionContext } from "@/components/editor/EditorPageWork";
+import { StudentComparison, type PendingVersions } from "./StudentComparison";
 import { useEffect, useState } from "react";
 import { listComments, type CommentThread } from "@/client/comments";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -29,8 +31,8 @@ export function usePlanSources(documentId: string, enabled: boolean, plans: Plan
   return linked && result?.plans === plans ? result.sources : undefined;
 }
 
-export function StudentSource({ sources, item, revision, visit }: {
-  sources?: Sources; item: Plan["items"][number]; revision: number; visit?: VisitQuote;
+export function StudentSource({ pending, documentId, editor, sources, item, revision, visit }: {
+  pending: PendingVersions; documentId: string; editor?: HostSectionContext["editor"]; sources?: Sources; item: Plan["items"][number]; revision: number; visit?: VisitQuote;
 }) {
   const [missing, setMissing] = useState(false);
   if (!item.threadId) return null;
@@ -46,7 +48,10 @@ export function StudentSource({ sources, item, revision, visit }: {
   return <div className={s.source}>
     <strong>Komentar nastavnika{thread.revision !== null && ", V" + thread.revision}</strong>
     {first.body.trim().normalize("NFC") !== item.text && <div>{first.body}</div>}
-    {anchor && <q>{anchor.quote}</q>}
+    {anchor && (editor && thread.revision !== null
+      ? <StudentComparison pending={pending} key={JSON.stringify([documentId, thread.id, thread.revision, anchor])}
+          documentId={documentId} editor={editor} revision={thread.revision} anchor={anchor} />
+      : <q>{anchor.quote}</q>)}
     {anchor && visit && <button type="button" data-bare="" onClick={event => {
       setMissing(!visit(anchor, event.currentTarget));
     }}>Pronađi u radu

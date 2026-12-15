@@ -218,7 +218,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
   const cmp = useMentorCompare({ documentId, replayHref });
   return (
     <>
-      <SharedPlan key={documentId} documentId={documentId} role="student" readOnly={submitted}
+      <SharedPlan key={documentId} documentId={documentId} role="student" readOnly={submitted} editor={editor}
         visitQuote={editor && !submitted ? (anchor, button) => {
           if (editor.isDestroyed) return false;
           const range = anchorRange(editor.state.doc, anchor);

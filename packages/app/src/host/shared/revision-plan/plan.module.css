@@ -128,3 +128,19 @@
   display: flex; align-items: center; justify-content: space-between;
   color: var(--tone); background: var(--soft); border-color: var(--edge); font-weight: 600;
 }
+
+.source small { font-size: .85rem; color: var(--secondary); }
+.comparison {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 5px;
+  background: var(--field, var(--soft)); border-radius: 10px; padding: 10px 12px;
+}
+.comparison > div { font: 1.03rem/1.5 var(--ff-display, Georgia, serif); }
+.comparison b { font-size: .81rem; color: var(--secondary); }
+.comparison b + div + b { border-top: 1px solid var(--edge); margin-top: 4px; padding-top: 8px; }
+.comparison :is(ins,del) { padding-inline: .1em; box-decoration-break: clone; }
+.comparison del { background: color-mix(in srgb, #d56757 24%, transparent); }
+.comparison ins { background: color-mix(in srgb, #48ad77 25%, transparent); }
+.root .source .comparison button[data-bare] {
+  color: var(--secondary); font-size: .86rem; background: transparent; padding: 0;
+  border: none; text-decoration: underline; text-underline-offset: .2em;
+}
