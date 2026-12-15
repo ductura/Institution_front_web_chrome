@@ -258,7 +258,9 @@ function firstText(){
  if(replay)replay.disabled=false;
  const refresh=screens.get(key)?.firstText?.(ctx,model);
  // Keep search results and the caret intact while enabling the toolbar.
- if(key==='home')ctx.blocks=model.blocks;
+ ctx.blocks=model.blocks;
+ const practice=head.querySelector('[data-sys=rehearse]');
+ if(practice)practice.hidden=false;
  // Tools that populated their own pickers skipped render(). Set the same
  // toolbar target as a fresh open without linking anything in the form.
  if(ctx.blocks.length&&!ctx.selected){
@@ -351,7 +353,7 @@ function render(y=0,fresh=false){
     ?'<button type="button" data-do="wr-replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija odlomka</button>'
     :'<button type="button" data-sys="replay" aria-haspopup="dialog">'+icon('Play',17)+' Reprodukcija</button>'}
    <button type="button" data-sys="comment">${icon('MessageCircle',17)} Komentar studentu</button>
-   ${!ctx.imported&&ctx.blocks.length&&D30.host.rehearse?'<button type="button" data-sys="rehearse" aria-haspopup="dialog">'+icon('BookOpen',17)+' Vježba na kopiji predaje</button>':''}
+   ${!ctx.imported&&D30.host.rehearse?'<button '+(ctx.blocks.length?'':'hidden ')+'type="button" data-sys="rehearse" aria-haspopup="dialog">'+icon('BookOpen',17)+' Vježba na kopiji predaje</button>':''}
    <button type="button" data-sys="example">${icon('GitCompareArrows',17)} Ogledni rad s obje uloge</button>
    <button type="button" data-sys="native">${icon('GraduationCap',17)} Alati aplikacije</button>
  </div>`:` <button type="button" class="d-role" data-sys="role" title="Promijeni ulogu" aria-label="Prikaz ${ctx.teacher?'nastavnika':'studenta'}. Promijeni ulogu">${icon(ctx.teacher?'GraduationCap':'UserRound',17)}<span>${ctx.teacher?'Nastavnik':'Student'}</span>${icon('GitCompareArrows',15)}</button>`}
@@ -363,10 +365,10 @@ function render(y=0,fresh=false){
  const tool=screens.get(key);
  root.innerHTML=tool.render(ctx);
  if(inReview()){
-  // A role preview always starts in a separate sample. It cannot change the viewer of a submission.
+  // Role previews run in isolation. It cannot change the viewer of a submission.
   for(const control of root.querySelectorAll('[data-do="as-toggle"],[data-do="mn-role"],[data-do="cc-role"],[data-do="cm-role"],[data-do="role"]')){
    control.dataset.sys='preview';
-   control.title='Isprobaj na oglednom radu';
+   control.title='Isprobaj u zasebnoj vježbi';
    control.setAttribute('aria-haspopup','dialog');
   }
   for(const control of root.querySelectorAll('[data-do="cm-pair"],[data-do="pair"]'))control.hidden=true;
@@ -421,7 +423,7 @@ function boot(){
   if(sys==='close')return close();
   if(sys==='teacher')return teacherMenu(el.getAttribute('aria-expanded')!=='true');
   if(sys==='role')return toggleRole();
-  if(sys==='preview'&&inReview())return D30.host.example(key,el);
+  if(sys==='preview'&&inReview())return D30.host.example(key,el,!ctx.imported&&ctx.selected);
   if(sys==='rehearse'&&inReview()&&!ctx.imported){
    teacherMenu(false);
    return D30.host.rehearse(key,ctx.selected);
@@ -458,5 +460,20 @@ function boot(){
 function shortcut(){
  return `<button type="button" class="d30-context" data-studio="home" title="Studio uz označeni tekst" aria-label="Studio uz označeni tekst">${icon('Waypoints',17)}<span>Studio</span></button>`
 }
-window.D30={download,toast,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close,firstText};
+// Both mentor hosts expose the same immutable reading model. IDs and
+// permissions are supplied by the host, never inferred from example data.
+function mentorModel({key,title,version,history,chapters,sources,indexItems=[],teacher=true,demo=false,author='',mentor=''}){
+ const sections=chapters.map(({id,title,depth=0,blocks})=>Object.freeze({
+  id,title,depth,blocks:Object.freeze(blocks.map(b=>Object.freeze({
+   id:b.id,chapter:id,heading:title,text:b.text,caption:'',kind:'p'
+  })))
+ }));
+ return Object.freeze({
+  host:'mentor',key,teacher,canEdit:false,frozen:true,demo,title,version,author,mentor,
+  chapters:Object.freeze(sections),blocks:Object.freeze(sections.flatMap(section=>section.blocks)),
+  history:Object.freeze(history),sources:Object.freeze(sources),indexItems:Object.freeze(indexItems),
+  rules:Object.freeze([]),workTitles:Object.freeze([title])
+ });
+}
+window.D30={mentorModel,download,toast,memory:(scope)=>dataFor('ductura.studio30.v1.'+scope),saveScope:(scope)=>saveAt('ductura.studio30.v1.'+scope),shortcut,register,h,icon,button,field,select,box,entries,groups,open,boot,close,firstText};
 })();

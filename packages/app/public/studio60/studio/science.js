@@ -105,12 +105,7 @@ function state(c){
   const u=c.ui.science??={};
   if(!st.ready){
     st.ready=true;
-    const d=res.sets.find(d=>d.id==='groups');
-    if(c.demo&&d){
-      const f=setup(d);
-      if(!observe(d,f).error)st.saved.push(snapshot(d,{...f,label:'Razlika između dviju skupina'},'Ogledni izračun','Student','sample'));
-      st.notes.push({id:'demo',label:'Prikazati udjele po skupinama',why:'Skupine imaju zasebne osnovice. Broj aktivnih promatramo u odnosu na broj sudionika u svakoj skupini.',alt:'Usporedba samo apsolutnih brojeva.',kind:'Analiza',pid:'j',sid:d.id,when:'Ogledni primjer',actor:'Student'});
-    }
+    if(c.demo)D.sampleResearch.science(st,res.sets,{setup,observe,snapshot});
   }
   if(u.role!==role(c))Object.assign(u,{role:role(c),trial:null,entry:null,importing:false});
   const sets=[...res.sets,...st.local],set=id=>sets.find(t=>t.id===id);

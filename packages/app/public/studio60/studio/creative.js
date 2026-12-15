@@ -620,7 +620,11 @@ function place(obj){
  }
  return plan.sort((a,b)=>a.area-b.area)[0]
 }
-register('board',{render:renderBoard,mount(c){
+register('board',{render:renderBoard,firstText(c,next){
+ const target=q(c,'#dcTarget');
+ if(target)for(const [id,label] of Object.entries(options(next)))target.add(new Option(label,id));
+ return false;
+},mount(c){
  const obj=db(c).board;
  if(c.privateReview&&!c.imported){
   const drafts=prefs(c).cardDrafts??=new Map(),id=activeCard(c)?.id||'';

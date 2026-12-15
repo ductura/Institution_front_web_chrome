@@ -24,7 +24,7 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
         else {
           document.body.dataset.action = data.type;
           document.body.dataset.preview = data.body;
-          if (data.type === "studio-comment") document.body.dataset.target = data.id;
+          if (data.type === "studio-comment" || data.type === "studio-index-jump") document.body.dataset.target = data.id;
           if (data.type === "studio-replay") document.body.dataset.target = data.nodeId;
         }
       };
@@ -49,6 +49,11 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
           { id: "3", text: lastParagraph },
           ...(extraChapter ? [{ id: "4", text: "Rezultati", level: 1 }, { id: "5", text: "Prinos se povećao." }] : []),
         ],
+        indexItems: extraChapter ? [
+          { id: "a1", kind: "figure", caption: "Presjek tla", after: 0, section: "1" },
+          { id: "a2", kind: "table", caption: "Prinosi", after: 2, section: "4" },
+          { id: "a3", kind: "formula", caption: "a+b", after: 3, section: "4" },
+        ] : [],
         sources: [{ id: "s01", name: "Izmišljeni izvor", who: "I. Izmišljeni", year: "2020", blocks: ["2"] }],
       });
     });
@@ -988,4 +993,78 @@ test("a direct link to the manually selected citation source keeps the draft", a
   await click("lit-citation");
   await expect(source).toHaveValue(selected!);
   await expect(quote).toHaveValue("Navod iz odabranog izvora");
+});
+
+test("browsing example standards keeps untouched sample sets out of private notes", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  const host = page.locator("body");
+  await go(19);
+  await expect(frame.locator("#as-set option")).toHaveCount(2);
+  await go(13);
+  await frame.locator("#as-blind-note").fill("Privatni osvrt na biljke.");
+  await click("as-blind-draft");
+  await expect(host).toHaveAttribute("data-notes", /Privatni osvrt na biljke/);
+  await expect(host).not.toHaveAttribute("data-notes", /sample1|sample2/);
+  await go(19);
+  await frame.locator('[data-do=as-std-form][data-id=new]').click();
+  await frame.locator("#as-set-title").fill("Rast biljaka");
+  await frame.locator("#as-set-course").fill("Botanika");
+  await frame.locator("#as-set-kind").fill("Izvještaj");
+  await click("as-std-save");
+  await expect(host).toHaveAttribute("data-notes", /Rast biljaka/);
+  await expect(host).not.toHaveAttribute("data-notes", /sample1|sample2/);
+  await frame.locator("#as-set").selectOption("sample2");
+  await frame.locator('[data-do=as-std-form][data-id=criterion]').click();
+  await frame.locator("#as-std-name").fill("Mjerenje");
+  await frame.locator("#as-std-description").fill("Provjeri mjeru.");
+  await click("as-std-save");
+  await expect(host).toHaveAttribute("data-notes", /Provjeri mjeru/);
+  await expect(host).toHaveAttribute("data-notes", /sample2/);
+  await expect(host).not.toHaveAttribute("data-notes", /sample1/);
+  await expect(frame.locator("#as-set option")).toHaveCount(3);
+  await expect(host).not.toHaveAttribute("data-action", /.+/);
+});
+
+test("teacher lists rich manuscript items without turning them into comment passages", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 1, "Prinos.", true);
+  await go(9);
+  const items = frame.locator(".src-item");
+  await expect(items).toHaveCount(3);
+  await frame.locator("#src-number").selectOption("chapter");
+  await expect(items.locator("strong")).toHaveText(["Slika 1.1.", "Tablica 2.1.", "Jednadžba 2.1."]);
+  await click("src-add");
+  await expect(frame.locator("#src-anchor option")).toHaveCount(3);
+  await click("src-stop");
+  await click("src-edit");
+  await frame.locator("#src-caption").fill("Privatni opis");
+  await click("src-commit");
+  await expect(items.first()).toContainText("Privatni opis");
+  await click("src-edit");
+  await click("src-reset");
+  await expect(items.first()).toContainText("Presjek tla");
+  await items.nth(1).getByTitle("Otvori u radu").click();
+  await expect(page.locator("body")).toHaveAttribute("data-action", "studio-index-jump");
+  await expect(page.locator("body")).toHaveAttribute("data-target", "a2");
+});
+
+test("the first paragraph enables practice and comments without replacing an unfinished consultation card", async ({ page }) => {
+  const { frame, go } = await openReview(page, "empty");
+  await go(29);
+  const draft = frame.locator("#dcBody");
+  const target = frame.locator("#dcTarget");
+  await draft.fill("Još nije gotovo");
+  await draft.press("Home");
+  await draft.press("ArrowRight");
+  await expect(frame.locator("[data-sys=rehearse]")).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
+  await expect(target.locator("option")).toHaveCount(2);
+  await expect(target).toHaveValue("");
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue("Još nije gotovo");
+  expect(await draft.evaluate(node => (node as HTMLTextAreaElement).selectionStart)).toBe(1);
+  await frame.locator("[data-sys=teacher]").click();
+  await expect(frame.locator("[data-sys=rehearse]")).toBeVisible();
+  await frame.locator("[data-sys=comment]").click();
+  await expect(page.locator("body")).toHaveAttribute("data-target", "2");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes");
 });

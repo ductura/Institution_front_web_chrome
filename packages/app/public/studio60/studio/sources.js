@@ -592,7 +592,9 @@
   function collect(ctx){
     const cfg=ctx.data.srcIndex??={manual:[],labels:{},mode:'all'};
     const u=ctx.ui.srcIndex??={filter:'all'};
-    const auto=ctx.blocks.filter(b=>Object.hasOwn(kinds,b.kind)).map(b=>({
+    const objects=ctx.imported?[]:ctx.indexItems||[];
+    const index=new Map(objects.map(item=>[item.id,item]));
+    const auto=[...ctx.blocks,...objects].filter(b=>Object.hasOwn(kinds,b.kind)).map(b=>({
       id:'auto-'+b.id,kind:b.kind,block:b.id,title:b.caption || (b.kind==='formula'?crop(b.text,98):'') || 'Bez opisa',auto:true
     }));
     const extras=ctx.demo && ctx.blocks.some(b=>b.id==='j' && /38/.test(b.text))?[
@@ -601,11 +603,13 @@
     ]:[];
     const sample=!!extras.length && (u.demo??=(!auto.length && !cfg.manual.length));
     const positions=new Map(ctx.blocks.map((b,i)=>[b.id,i]));
+    const order=id=>index.has(id)?index.get(id).after-0.5:positions.get(id)??Infinity;
     const all=[...auto,...cfg.manual,...(sample?extras:[])].map(item=>({...item,...cfg.labels[item.id]}))
-      .sort((a,b)=>(positions.get(a.block)??Infinity)-(positions.get(b.block)??Infinity));
+      .sort((a,b)=>order(a.block)-order(b.block));
     const counters=new Map();
     for(const entry of all){
-      const b=ctx.blocks[positions.get(entry.block)],n=ctx.chapters.findIndex(c=>c.id===b?.chapter)+1;
+      const b=index.get(entry.block)||ctx.blocks[positions.get(entry.block)],n=ctx.chapters.findIndex(c=>c.id===b?.chapter)+1;
+      entry.object=index.has(entry.block);
       const prefix=cfg.mode==='chapter' && n?n+'.':'';
       const key=entry.kind+prefix;
       if(!b){entry.missing=true;entry.no='–';continue;}
@@ -639,7 +643,7 @@
             if(!group.length)return '';
             return `<h2>${titles[kind]}</h2>${group.map(i=>`
               <div class="src-item">
-                <button type="button" data-do="${i.sample?'src-open-pdf':'src-jump'}" ${i.missing?'disabled':''} ${attr(i.block)} ${attr(i.id,'entry')} title="${i.sample?'Otvori prilog':'Otvori u radu'}">
+                <button type="button" data-do="${i.sample?'src-open-pdf':i.object?'src-index-jump':'src-jump'}" ${i.missing||i.object&&!D30.host.jumpIndex?'disabled':''} ${attr(i.block)} ${attr(i.id,'entry')} title="${i.sample?'Otvori prilog':'Otvori u radu'}">
                   <strong>${kinds[i.kind]} ${h(i.no)}.</strong>
                   <span>${h(i.title)}</span>
                   <small>${i.missing?'Odaberi novi odlomak':i.sample?'Ogledni prilog · PDF · str. 2':h(i.heading)} ${icon('ArrowUpRight',13)}</small>
@@ -655,7 +659,7 @@
         <section class="d-card d-stack">
           <div class="d-between"><h3>${editing?'Uredi stavku':'Stavke u radu'}</h3>${!showForm && ctx.blocks.length?button('src-add','Dodaj','Plus','primary'):''}</div>
           ${!showForm?'<p class="d-note">Slike, tablice i jednadžbe prepoznaju se u radu. Za grafikon ili dodatni prilog odaberi odlomak uz koji se pojavljuje.</p>':''}
-          ${showForm && ctx.blocks.length?`
+          ${showForm && (ctx.blocks.length||editing?.auto)?`
             ${select('src-kind','Vrsta',kinds,editing?.kind||(u.filter!=='all'?u.filter:'figure'))}
             ${field('src-caption','Opis bez rednog broja',editing?.title||'','Upiši naziv stavke')}
             ${editing?.auto||editing?.sample?'':select('src-anchor','Mjesto u radu',anchorChoices,block?.id)}
@@ -703,6 +707,7 @@
           return ctx.go('pdf',{block:el.dataset.id});
         }
         case 'src-jump':return ctx.jump(el.dataset.id);
+        case 'src-index-jump':return D30.host.jumpIndex?.(el.dataset.id);
         case 'src-add':u.adding=true;u.edit='';break;
         case 'src-edit':u.adding=false;u.edit=el.dataset.id;break;
         case 'src-stop':u.adding=false;u.edit='';break;
