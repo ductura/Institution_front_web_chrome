@@ -71,30 +71,35 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     // same paragraph stays focused. Never refocus or move the selection.
     let portraitWriter: Element | null = null;
     let portraitWidth = 0;
+    let expire: number | undefined;
     let reopen: number | undefined;
     let release: (() => void) | undefined;
     const cancelReopen = () => {
       portraitWriter = null;
+      window.clearTimeout(expire);
+      expire = undefined;
       window.clearTimeout(reopen);
       release?.();
     };
     const trackKeyboard = (field: Element, obscured: number) => {
       const keyboard = (navigator as Navigator & { virtualKeyboard?: { show(): void } }).virtualKeyboard;
       if (!keyboard || typeof keyboard.show !== "function") return;
-      if (window.innerWidth < window.innerHeight) {
+      const portrait = window.innerWidth < window.innerHeight;
+      if (portrait && obscured >= 80) {
         cancelReopen();
-        if (obscured >= 80) {
-          portraitWriter = field;
-          portraitWidth = window.innerWidth;
-        }
+        portraitWriter = field;
+        portraitWidth = window.innerWidth;
         return;
       }
-      if (obscured >= 80) {
-        cancelReopen();
+      if (release && obscured >= 80) cancelReopen();
+      if (portraitWriter !== field) return;
+      // The IME resize and the orientation resize can arrive in either
+      // order. Keep the prior state briefly, never past a user interaction.
+      if (portrait || obscured >= 80 || window.innerWidth <= portraitWidth) {
+        if (expire === undefined) expire = window.setTimeout(cancelReopen, 750);
         return;
       }
-      if (portraitWriter !== field || window.innerWidth <= portraitWidth) return;
-      portraitWriter = null;
+      cancelReopen();
       reopen = window.setTimeout(() => {
         if (document.activeElement !== field || !phone.matches || !scroll.contains(field)
             || window.innerWidth <= window.innerHeight || viewport.scale > 1.05
