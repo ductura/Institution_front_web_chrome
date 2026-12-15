@@ -460,9 +460,11 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   }, [detailsOpen, popOpen, scoped]);
 
   const searchIndex = useMemo(() => buildSearchIndex(histories, player.total), [histories, player.total]);
-  useEffect(() => {
-    if (start !== null) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
-  }, [start]);
+  // Focus the newly visible window before paint, so an immediate Escape
+  // reaches its key handler even if the opening tap was on a touch screen.
+  useLayoutEffect(() => {
+    if (popOpen) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
+  }, [popOpen]);
 
   const searchFrom = useRef<HTMLElement | null>(null);
   const theme = useSheetTheme();
@@ -595,12 +597,10 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // A control on the page that moves the replay opens the window, where the sheet and the status line are: a move is
   // never made behind a closed window, unseen and unsaid (WCAG 4.1.3).
   // The opened window takes the focus on its play button; with nothing to play that button is off, so its close button does.
-  const focusPop = () => requestAnimationFrame(() => (steps.length > 0 ? playRef : closeRef).current?.focus());
   const showPop = (from: HTMLElement | null) => {
     if (popOpen) return;
     fromRef.current = from;
     setPopOpen(true);
-    focusPop();
   };
   const openSession = (button: HTMLElement, number: number) => {
     jumpOrigin.current = { button, anchorY: button.getBoundingClientRect().top };
@@ -873,7 +873,6 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
             setRepeatEnd(null);
             setN(0);
             setPlaying(wholeSteps.length > 0);
-            requestAnimationFrame(() => (wholeSteps.length > 0 ? playRef : closeRef).current?.focus());
           }}>
           {m.popOpen}
         </button>
