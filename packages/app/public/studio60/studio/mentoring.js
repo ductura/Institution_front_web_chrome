@@ -435,7 +435,7 @@ function guideInput(c){
   return {title:read(c,'guide-title'),group:read(c,'group'),intro:read(c,'guide-body'),items:read(c,'steps').split(/\n+/).map(s=>s.trim()).filter(Boolean)};
 }
 function guideCard(c,g,preview=false){
-  const checks=ui(c).guideChecks??={};
+  const checks=preview?(ui(c).previewChecks??={}):(ui(c).guideChecks??={});
   return `<article class="d-paper mn-guide d-stack">${mini((preview?'Pregled · ':'')+(g.group||'Grupa'))}
     <h2>${h(g.title||'Naslov upute')}</h2>${txt(g.intro||'Sadržaj upute')}
     ${g.items.length?`<div>${g.items.map((s,i)=>`<label class="mn-step"><input type="checkbox" data-mstep="${h(role(c)+'-'+(g.id||'preview')+'-'+i)}" ${checks[role(c)+'-'+(g.id||'preview')+'-'+i]?'checked':''}><span>${h(s)}</span></label>`).join('')}</div>
@@ -460,18 +460,28 @@ screen('groupGuide',groupGuide,(c,cmd,id)=>{
   const a=state(c);
   if(cmd==='guide-hide'){a.guides=a.guides.filter(x=>x.id!==id);return c.refresh('Uputa više nije u studentskom prikazu.')}
   const g=guideInput(c);
-  if(cmd==='guide-draft'){a.guideDraft=g;return c.refresh('Nacrt je spremljen u nastavničkom prikazu.')}
+  if(cmd==='guide-draft'){a.guideDraft=g;delete ui(c).draft.guide;return c.refresh('Nacrt je spremljen u nastavničkom prikazu.')}
   if(cmd==='guide-share'){
     if(!g.group||!g.title||!g.intro)return c.toast('Upiši naziv grupe, naslov i poruku.');
-    a.guides.unshift({...g,id:c.uid(),at:c.now()});a.guideDraft={items:[]};
+    a.guides.unshift({...g,id:c.uid(),at:c.now()});a.guideDraft={items:[]};delete ui(c).draft.guide;delete ui(c).previewChecks;
     return c.refresh(c.privateReview&&!c.imported?'Uputa je spremljena u privatnom primjeru.':'Uputa je vidljiva studentu u ovom primjeru.');
   }
 },c=>{
   const preview=c.root.querySelector('#mn-preview');
   if(c.teacher&&preview){
-    for(const id of ['group','guide-title','guide-body','steps'])c.root.querySelector('#mn-'+id)?.addEventListener('input',()=>{preview.innerHTML=guideCard(c,guideInput(c),true)});
+    const fields=['group','guide-title','guide-body','steps'];
+    keepDraft(c,'guide',fields);
+    const render=()=>{preview.innerHTML=guideCard(c,guideInput(c),true)};
+    if(ui(c).draft.guide)render();
+    for(const id of fields)c.root.querySelector('#mn-'+id)?.addEventListener('input',()=>{
+      if(id==='steps')delete ui(c).previewChecks;
+      render();
+    });
+    preview.addEventListener('change',e=>{
+      if(e.target.matches('input[data-mstep]'))ui(c).previewChecks[e.target.dataset.mstep]=e.target.checked;
+    });
   }
-  c.root.querySelectorAll('input[data-mstep]').forEach(x=>x.addEventListener('change',()=>{ui(c).guideChecks[x.dataset.mstep]=x.checked}));
+  c.root.querySelectorAll('input[data-mstep]:not(#mn-preview input)').forEach(x=>x.addEventListener('change',()=>{ui(c).guideChecks[x.dataset.mstep]=x.checked}));
 });
 
 
@@ -712,11 +722,13 @@ function agreements(c){
 
 screen('agreements',agreements,(c,cmd)=>{
   const u=ui(c),r=current(c,'agreements');
-  if(cmd==='new-proposal'||cmd==='cancel-proposal'){u.newAgreement=cmd==='new-proposal';return c.refresh()}
+  if(cmd==='new-proposal'||cmd==='cancel-proposal'){
+    if(cmd==='cancel-proposal')delete u.draft['proposal:'+read(c,'new-agreement')];
+    u.newAgreement=cmd==='new-proposal';return c.refresh()}
   if(cmd==='proposal'){
     const b=focus(c,'new-agreement'),title=read(c,'promised');
     if(!title||!b)return c.toast('Opiši željenu promjenu uz odabrani odlomak.');
-    agreement(c,stamp(c,b),title);u.newAgreement=false;
+    agreement(c,stamp(c,b),title);u.newAgreement=false;delete u.draft['proposal:'+b.id];
     return c.refresh(c.privateReview&&!c.imported?'Prijedlog dogovora je spremljen privatno.':'Prijedlog čeka potvrdu druge strane.');
   }
   if(!r)return;
@@ -758,6 +770,7 @@ screen('agreements',agreements,(c,cmd)=>{
   }
 },c=>{
   bind(c,'agreements',id=>{ui(c).agreements=id;c.refresh()});
+  keepDraft(c,'proposal:'+read(c,'new-agreement'),['promised']);
   bind(c,'new-agreement',id=>pick(c,'new-agreement',id));
   const r=current(c,'agreements');
   c.root.querySelector('#mn-trial')?.addEventListener('input',e=>{ui(c).draft['trial:'+r.id]=e.target.value});

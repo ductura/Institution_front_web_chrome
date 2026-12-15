@@ -57,6 +57,23 @@ Na 52 različite snimke provjereno je 455 pojavljivanja zajedničkih kontrola u 
 
 U prethodnom mjerenju s istim prilogom razlikovao se 61 par. Na prvom otvaranju radnog stola tablica iz rada ima prednost, a ako je nema, otvara se prva tablica povezana s odlomkom. Uvoz bez poveznice ne dodaje se automatski. Spremljeni raspored i ručno uklanjanje ostaju sačuvani. Razlike i dalje uključuju privatnost bilježaka, stanje predaje, oznaku slijepog pregleda i izbornike uz pojedine zapise.
 
+### Izvorna snimka i dodatne radnje nastavnika
+
+U prijavljenom pregledu nastavnik može pokrenuti reprodukciju i iz zaglavlja. Tipka ostaje visoka najmanje 44 px i ne pomiče sadržaj. Slijepi i vršnjački pregled, prenesena kopija i projekcija zadržavaju zaglavlje bez te tipke.
+
+U načinu `SIGNED_REFERENCE=1` usporedba najprije sprema izvorne snimke. U `steps.json` polje `status` opisuje izvorni ZIP nakon prolaznih poruka. Za prikaze s dodatnom radnjom provjera zatim crta zasebnu tipku u referentnom prikazu. Polja `withReplay` i `replayStatus` bilježe sažetak i rezultat te dodatne snimke. Usporedba provjerava visinu zaglavlja prije i nakon umetanja. Kod aplikacije ostaje netaknut.
+
+Završni rezultat u `submitted.json` uključuje i dogovorene razlike u tekstu i radnjama zaključane predaje. Za izvještaj o doslovnoj podudarnosti sa ZIP-om broji samo `status === "equal"` iz `steps.json`. Radnje koje postoje samo u aplikaciji ili zahtijevaju drugi redoslijed koraka provjeravaju se zasebno.
+
+Rezultat lokalne provjere od 15. prosinca 2026. s izmišljenom predajom V3 i simuliranim API-jem
+
+| Prozor | Izvorni ZIP | S gumbom za reprodukciju | S gumbom i prilagodbama predaje | Vježba prema ZIP-u |
+| --- | ---: | ---: | ---: | ---: |
+| 400 × 900 | 6/141 | 120/141 | 141/141 | 205/205 |
+| 1440 × 900 | 5/141 | 110/141 | 141/141 | 205/205 |
+
+Na obje širine izvršeno je po 159 koraka kroz 60 stavki. Od toga je 141 korak po širini imao usporediv par snimki. Preostalih 18 obuhvaća uvoz i provjeru podataka, privatne hipoteze, uređivanje slajdova, portfelj i zasebne radnje nastavnika. Njihovo izvršavanje provjerava funkcionalni prolaz. Na 52 para nakon dodavanja gumba, 455 pojavljivanja zajedničkih kontrola imalo je iste dimenzije i položaj. Provjera ne potvrđuje isporuku poruka stvarnom primatelju ni spremanje u udaljenu bazu.
+
 ### Dvije reference za istu predaju
 
 Prva usporedba zadržava izvorni ZIP. Druga provjerava kako bi izgledao s porukama i radnjama za zaključanu predaju. To je prilagodba prototipa izrađena za ovu provjeru. Kod aplikacije i izvorni ZIP ostaju nepromijenjeni.

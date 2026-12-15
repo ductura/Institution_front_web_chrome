@@ -100,7 +100,15 @@ function rangeFor(selection,node){
   const from=before.toString().length+raw.indexOf(s);
   return [from,from+s.length]
 }
-function selectText(block,quote){
+function selectText(c,block){
+  const quote=block.id===c.selected?c.quote:'';
+  const anchor=c.anchor;
+  // Only the verified reader selection can disambiguate a repeated excerpt.
+  if(c.privateReview&&!c.imported&&quote?.trim()&&anchor?.id===block.id&&anchor.quote===quote&&
+      Number.isInteger(anchor.offset)&&anchor.offset>=0&&block.text.startsWith(quote,anchor.offset)){
+    const start=anchor.offset+quote.length-quote.trimStart().length;
+    return copy(block,start,start+quote.trim().length)
+  }
   const s=quote?.trim(),i=s&&block.text.indexOf(s);
   return s&&i>=0&&block.text.lastIndexOf(s)===i?copy(block,i,i+s.length):copy(block)
 }
@@ -127,7 +135,7 @@ function ensureSource(c,draft,kind,desired,source){
   // An empty live draft has never had a selection. Allow normal initial
   // selection once a real passage arrives, but never replace a stale mark.
   if(!b&&c.privateReview&&!('pid' in draft))return;
-  const mark=b&&(matches(source,b)?source:source||kind==='evidence'||'pid' in draft?null:selectText(b,b.id===c.selected?c.quote:''));
+  const mark=b&&(matches(source,b)?source:source||kind==='evidence'||'pid' in draft?null:selectText(c,b));
   setSource(c,draft,b?.id,mark)
 }
 function choices(c,draft,query=''){

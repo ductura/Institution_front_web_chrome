@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
+import { headerCss, insertReplay } from "./teacher-reference/replay-header.mjs";
 import { snapshot } from "./teacher-reference/snapshot.mjs";
 import assert from "node:assert/strict";
 const { chromium, expect } = createRequire(resolve("packages/app/package.json"))("@playwright/test");
@@ -424,6 +425,8 @@ async function run(){
     assert.deepEqual(errors,[]);
     return;
   }
+  const compareReplay = compareSteps && process.env.SIGNED_REFERENCE === "1";
+  if (compareReplay) await zip.addStyleTag({ content: headerCss });
   const app = await open(browser,false);
   const model = await zip.evaluate(()=>D30.host.read());
   const actions = await zip.evaluate(()=>D30.entries.flatMap(({id,title,n})=>n.split(", ").map(v=>({id,title,n:+v}))).sort((a,b)=>a.n-b.n));
@@ -919,7 +922,13 @@ async function run(){
             [record.endApp,record.endZip]=await pair("-end");
             record.status=record.endApp===record.endZip?"equal":"different";
           }
-          if(record.status==="different"){
+          if (compareReplay && ![13,26].includes(action.n) && step!=="preview" && step!=="cm-present") {
+            const stem = action.n+"-"+j+(record.endApp?"-end":"");
+            await zip.evaluate(insertReplay);
+            record.withReplay = await capture(zip,zip,stem+"-with-replay");
+            record.replayStatus = record.withReplay === (record.endApp || record.app) ? "equal" : "different";
+          }
+          if((record.replayStatus ?? record.status)==="different"){
             if(process.env.SIGNED_REFERENCE==="1"){
               const name=action.n+"-"+j;
               await Promise.all([app.mouse.move(0,0),zip.mouse.move(0,0)]);
@@ -944,6 +953,7 @@ async function run(){
             };
           }
         }
+        if (record.withReplay) await zip.locator(".qa-replay").evaluate(el=>el.remove());
         if(auditOnly){
           if(action.n===28&&step==="ev-audit")await compareAttachedAudit(record);
           await verifyAlignment(record);
@@ -962,15 +972,15 @@ async function run(){
         if(action.n===24||action.n===13)await verifyPrivateAction(review,action.n,step,before,state);
         results.push(record);
         writeFileSync(resolve(out,"steps.json"),JSON.stringify({results,errors},null,2));
-        console.log(action.n+"-"+j,action.id,record.status);
+        console.log(action.n+"-"+j,action.id,record.status,record.replayStatus ?? "");
       }
     }
     assert.equal(results.length,Object.values(scenarios).flat().length);
     if(process.env.STUDENT_DIST&&[400,1440].includes(opts.viewport.width)){
       // Private labels may differ, but must not shift shared controls.
       for(const row of results){
-        if(row.n===51)assert.equal(row.status,"equal","Desk step "+row.j);
-        if(row.status==="different"){
+        if(row.n===51)assert.equal(row.replayStatus ?? row.status,"equal","Desk step "+row.j);
+        if((row.replayStatus ?? row.status)==="different"){
           assert.deepEqual(row.geometry.moved,[],"Shared control layout "+row.n+"-"+row.j);
         }
       }
@@ -980,6 +990,25 @@ async function run(){
     await app.reload();
     await app.getByRole("button",{name:"Studio",exact:true}).click();
     await live.getByRole("searchbox",{name:"Pretraži sve alate"}).waitFor();
+    await go(live,9,actions[8]);
+    await review.locator('[data-do="src-edit"]').first().click();
+    const draftCaption="Privatni opis bez potvrde";
+    await review.locator("#src-caption").fill(draftCaption);
+    await review.locator("#src-kind").selectOption("graph");
+    const [anchor]=await review.locator("#src-anchor").selectOption({index:1});
+    await review.locator('[data-do="src-edit"]').first().click();
+    await expect(review.locator("#src-caption")).toHaveValue(draftCaption);
+    await review.locator("#src-number").selectOption("chapter");
+    await review.locator("#src-filter").selectOption("table");
+    await expect(review.locator("#src-caption")).toHaveValue(draftCaption);
+    await expect(review.locator("#src-kind")).toHaveValue("graph");
+    await expect(review.locator("#src-anchor")).toHaveValue(anchor);
+    await review.locator('[data-do="src-stop"]').click();
+    await review.locator("#src-filter").selectOption("all");
+    await review.locator('[data-do="src-edit"]').first().click();
+    await expect(review.locator("#src-caption")).toHaveValue(scenarios[9][0]["src-caption"]);
+    await review.locator('[data-do="src-stop"]').click();
+    assert(!state().state.includes(draftCaption));
     await go(live,24,actions[23]);
     await checkSavedHypothesis();
     await go(live,13,actions[12]);
@@ -987,6 +1016,33 @@ async function run(){
     await expect(blindEntry).toHaveCount(1);
     await expect(blindEntry).toContainText("Nacrt");
     await expect(review.locator("#as-blind-note")).toHaveValue("");
+    await go(live,19,actions[18]);
+    const newExample=review.locator('[data-do=as-std-form][data-id=example]');
+    await newExample.click();
+    await review.locator("#as-example-kind").selectOption("problem");
+    await review.locator("#as-example-text").fill("Nezavršeni primjer za doradu");
+    await go(live,13,actions[12]);
+    await go(live,19,actions[18]);
+    await expect(review.locator("#as-example-kind")).toHaveValue("problem");
+    await expect(review.locator("#as-example-text")).toHaveValue("Nezavršeni primjer za doradu");
+    await review.locator("[data-do=as-std-cancel]").click();
+    await newExample.click();
+    await expect(review.locator("#as-example-text")).toHaveValue("");
+    await review.locator("[data-do=as-std-cancel]").click();
+    await go(live,29,actions[28]);
+    await review.locator("#dcBody").fill("Nespremljena dorada kartice");
+    await review.locator("[data-do=newCard]").click();
+    await expect(review.locator("#dcBody")).toHaveValue("");
+    await review.locator("#dcTitle").fill("Privremena kartica");
+    await go(live,17,actions[16]);
+    await review.locator("[data-tool=pin]").click();
+    await review.locator("#dcPinText").fill("Privremena oznaka");
+    await go(live,29,actions[28]);
+    await expect(review.locator("#dcTitle")).toHaveValue("Privremena kartica");
+    await review.locator("#dcCardPicker").selectOption({index:1});
+    await expect(review.locator("#dcBody")).toHaveValue("Nespremljena dorada kartice");
+    await go(live,17,actions[16]);
+    await expect(review.locator("#dcPinText")).toHaveValue("Privremena oznaka");
     await go(live,58,actions[57]);
     await live.locator("[data-do=cm-edit]").click();
     assert.deepEqual(await slideDraft(live),slideEffects[2]);
@@ -1024,6 +1080,27 @@ async function run(){
     for (const action of actions) {
       await Promise.all([go(zip,action.n,action),go(live,action.n,action)]);
       assert.equal(await live.locator("[data-sys=release]").count(),0);
+      if (action.n===60) {
+        // Count synchronous frame messages before the parent can debounce or discard duplicates.
+        const saves=await live.locator("body").evaluate(root=>{
+          const host=D30.host;
+          let writes=0;
+          D30.host={...host,save:()=>{writes++}};
+          try {
+            const filter=index=>{
+              const select=root.querySelector("#wt-phase");
+              select.selectedIndex=index;
+              select.dispatchEvent(new Event("change",{bubbles:true}));
+            };
+            filter(1);
+            filter(0);
+            root.querySelector(".wt-band [data-do=add]").click();
+            root.querySelector(".wt-stage [data-do=cancel]").click();
+            return writes;
+          } finally { D30.host=host; }
+        });
+        assert.equal(saves,0,"Filtering or cancelling a passport entry must not save notes");
+      }
       const [ref,actual] = await Promise.all([inventory(zip),inventory(live)]);
       const steps = [];
       const readState=()=>live.locator(".d-content").evaluate(el=>({

@@ -374,6 +374,9 @@ function mount(c){
   const file=Q(c,'file');
   // Trial entries and unapplied filters belong to this review, never the saved source.
   if(review(c)){
+    if(u.entry&&Q(c,'decision')){
+      D.tableDraft(u.entryDraft??={},['kind','decision','why','alternative','block','dataset'].map(id=>Q(c,id)));
+    }
     if(u.trial&&Q(c,'in0'))D.tableDraft(u.trial.inputDraft??={},[0,1,2,3].map(i=>Q(c,'in'+i)));
     if(u.trial&&Q(c,'answer'))D.tableDraft(u.trial.answerDraft??={},[Q(c,'answer')]);
     if(u.chart&&Q(c,'filter'))D.tableDraft(u.chart,[Q(c,'filter'),Q(c,'min')]);
@@ -444,7 +447,12 @@ function action(c,cmd,el,event){
     if(x.preview)return c.go('reproduce');
     const importing=u.importing,cell=u.table&&u.cell;
     if(Q(c,'raw'))delete u.tableDraft;
-    Object.assign(u,{entry:null,importing:false,remove:false,table:false});
+    if(review(c)&&!Q(c,'decision')){
+      Object.assign(u,{importing:false,remove:false,table:false});
+    }else{
+      delete u.entryDraft;
+      Object.assign(u,{entry:null,importing:false,remove:false,table:false});
+    }
     if(importing)return refreshAt('[data-do=sc-import]');
     refresh();
     if(keyboard&&cell){
@@ -468,7 +476,7 @@ function action(c,cmd,el,event){
     return c.go(k==='table'?'evidence':'values');
   }
   if(k==='calculate'||k==='chart'||k==='protocol'){
-    Object.assign(u,{table:false,importing:false,entry:null});
+    Object.assign(u,{table:false,importing:false,entry:review(c)?u.entry:null});
     return c.go(k==='chart'?'charts':k==='protocol'?'reproduce':'calculations');
   }
   if(k==='save'){
@@ -513,6 +521,7 @@ function action(c,cmd,el,event){
     if(!label||!why)return warn('Dodaj odluku i obrazloženje.');
     const prev=u.entry==='new'?'':u.entry;
     st.notes.unshift({id:c.uid(),actor:role(c),when:c.now(),label,why,alt:val(c,'alternative'),pid,sid,kind,prev});
+    delete u.entryDraft;
     Object.assign(u,{entry:null,actor:'',kind:''});
     record(prev?'Dopunjena istraživačka odluka':'Zabilježena istraživačka odluka',kind,pid);
     return refresh('Zapis je dodan u dnevnik.');
