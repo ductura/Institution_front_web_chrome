@@ -7,10 +7,12 @@ const devices = {
   samsung: ['Samsung Galaxy S23', '13.0', 'Chrome'],
 };
 const phone = process.argv[2];
+const replayOnly = process.env.REPLAY_ONLY === 'true';
+if (replayOnly && phone !== 'iphone') throw new Error('Replay requires iphone');
 if (!Object.hasOwn(devices, phone)) throw new Error('Expected iphone or samsung');
 const [deviceName, osVersion, browserName] = devices[phone];
 const { STAGING_URL, BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = process.env;
-if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL))
+if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || (!replayOnly && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL)))
   throw new Error('Configure BrowserStack and the staging origin');
 const auth = Buffer.from(BROWSERSTACK_USERNAME + ':' + BROWSERSTACK_ACCESS_KEY).toString('base64');
 const endpoint = 'https://hub-cloud.browserstack.com/wd/hub/session';
@@ -229,18 +231,28 @@ try {
     ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
-      projectName: 'Ductura', buildName: 'Staging ' + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
-      sessionName: 'Sample work ' + phone, video: true,
+      projectName: 'Ductura', buildName: (replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
+      sessionName: replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
     },
   } } });
   if (!result.sessionId) throw new Error('Missing session');
   session = '/' + encodeURIComponent(result.sessionId);
-  stage = 'open sample';
-  await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
-  await exercise(actions);
+  if (replayOnly) {
+    // Bootstrap a secure, non-Ductura browser context for Web Crypto.
+    // Send no test data to this static HTTPS page.
+    stage = 'prepare secure context';
+    await command('/url', { url: 'https://example.com/' });
+    if (!await execute("return location.origin === 'https://example.com' && isSecureContext"))
+      throw new Error('Unexpected origin');
+  } else {
+    stage = 'open sample';
+    await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
+    await exercise(actions);
+  }
   if (phone === 'iphone') {
     stage = 'open blank document for replay';
-    await execute("location.replace('about:blank')");
+    await execute("setTimeout(() => location.replace('about:blank'), 50)");
+    await sleep(500);
     await until(() => execute("return location.href === 'about:blank' && document.readyState === 'complete'"));
     stage = 'load session player';
     await loadReplay(execute);
@@ -260,7 +272,7 @@ try {
     try {
       await execute('browserstack_executor: ' + JSON.stringify({
         action: 'setSessionStatus',
-        arguments: { status: passed ? 'passed' : 'failed', reason: passed ? 'Sample work passed' : stage },
+        arguments: { status: passed ? 'passed' : 'failed', reason: passed ? 'Device checks passed' : stage },
       }));
     } catch { console.error('Could not report result'); process.exitCode = 1; }
     try { await command('', undefined, 'DELETE'); }
