@@ -3,8 +3,8 @@
 .video {
   --rp-paste-line: #d19a2a;
   --rp-paste-big: #d0473a;
-  --rp-del-mark: #5b8fd0;
-  --rp-del-line: #7aa3d6;
+  --rp-del-mark: #c55147;
+  --rp-del-line: #e68a7e;
   /* The ground under the bar and the marks' ring: the page's own dark. */
   --rp-ground: #242422;
   --rp-ui: var(--font-ui-latin, "Ductura UI"), var(--ff-ui);
@@ -1022,8 +1022,8 @@
   --rp-paste: #f6e3b8;
   --rp-paste-ink: #6b4a06;
   --rp-paste-line: #d19a2a;
-  --rp-del: #e3ecf7;
-  --rp-del-ink: #1f4f86;
+  --rp-del: #fce6e1;
+  --rp-del-ink: #8b3029;
 }
 
 /* Daniel 10. 12.: the text exactly as in the editor. Its serif (editor-fonts.css, loaded by the page), the sheet's 16.5 px
@@ -1089,6 +1089,16 @@
 }
 
 /* What the change typed is plain text with the caret after it, as in the prototype. */
+.pop[data-tint="on"] .typed, .replaced {
+  background: #d7f0de;
+  color: #155336;
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.play { touch-action: manipulation; user-select: none; }
+.play svg { pointer-events: none; }
+
 .typed {
   background: none;
   color: inherit;

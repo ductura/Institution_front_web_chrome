@@ -65,6 +65,12 @@ describe("N09Player: how the window is shown", () => {
     const dialog = win(host).querySelector<HTMLElement>("#rp-look")!;
     expect(dialog.getAttribute("role")).toBe("dialog");
     expect(dialog.textContent).toContain(dm.lookTitle);
+    expect(win(host).dataset.tint).toBeUndefined();
+    act(() => byText(dialog, dm.tint).click());
+    expect(win(host).dataset.tint).toBe("on");
+    expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!).tint).toBe(true);
+    act(() => byText(dialog, dm.tint).click());
+    expect(win(host).dataset.tint).toBeUndefined();
     expect(dialog.textContent).not.toContain("·");
     expect(win(host).dataset.frame).toBe("dark");
     act(() => byText(dialog, dm.lookFrameLight).click());

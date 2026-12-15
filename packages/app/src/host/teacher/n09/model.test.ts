@@ -5,9 +5,9 @@ import {
 } from "./model";
 
 describe("N-09 model", () => {
-  it("plays key by key at 120 / speed ms and supports all seven replay speeds (2× by default)", () => {
-    expect(SPEEDS).toEqual([0.5, 1, 2, 4, 8, 32, 128]);
-    expect(SPEEDS.map((s) => stepDelay(s))).toEqual([240, 120, 60, 30, 15, 3.75, 0.9375]);
+  it("plays key by key at 120 / speed ms and supports all nine replay speeds (2× by default)", () => {
+    expect(SPEEDS).toEqual([0.5, 1, 2, 4, 8, 16, 32, 64, 128]);
+    expect(SPEEDS.map((s) => stepDelay(s))).toEqual([240, 120, 60, 30, 15, 7.5, 3.75, 1.875, 0.9375]);
     expect(parseSpeed("8")).toBe(8);
     expect(parseSpeed("1")).toBe(1);
     expect(parseSpeed("5")).toBe(DEFAULT_SPEED);
