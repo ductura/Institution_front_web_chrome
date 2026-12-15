@@ -261,6 +261,14 @@ test.describe("Writing across the phone dock breakpoint", () => {
       const stage = field.closest("[data-work-scroll]")!.getBoundingClientRect();
       return caret.height > 0 && caret.top >= Math.max(133, stage.top) && caret.bottom <= Math.min(301, stage.bottom);
     })).toBe(true);
+    // iPhone 15 after rotation: Safari also shrinks innerHeight (210 - 168 = 42).
+    await page.evaluate(() => {
+      Object.defineProperty(window, "innerHeight", { configurable: true, value: 210 });
+      window.dispatchEvent(new Event("resize"));
+      return new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    });
+    await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
+    await reachable(133, 301);
     await dismiss.tap();
     await expect(editor).not.toBeFocused();
     await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);

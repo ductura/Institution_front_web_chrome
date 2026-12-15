@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkEditor } from '../../scripts/ci/browserstack-editor.mjs';
+import { checkEditor, keyboardGeometry } from '../../scripts/ci/browserstack-editor.mjs';
 
 function device(failure) {
   let phase;
@@ -10,7 +10,7 @@ function device(failure) {
     stage(label) { phase = label; },
     async execute(script) {
       if (script.startsWith('return document.activeElement ===')) return true;
-      if (phase === failure && script.includes('keyboard hit test')) return 'keyboard hit test';
+      if (phase === failure && script.includes('button.contains(hit)')) return 'keyboard hit test';
       return phase !== failure;
     },
     async until(check) { if (!await check()) throw Error(phase); },
@@ -36,3 +36,19 @@ for (const label of ['verify style h2', 'verify style p', 'show source option', 
     await assert.rejects(checkEditor(device(label)), { message: label });
   });
 }
+
+test('the button must fit the visible client rectangle and receive the hit', () => {
+  const ios = {
+    box: { left: 739, right: 783, top: 92, bottom: 136, width: 44, height: 44 },
+    origin: { top: -183, left: 0 },
+    view: { pageTop: 183, pageLeft: 0, height: 168, width: 844, scale: 1 },
+    frameTop: -183, innerHeight: 210, hit: true,
+  };
+  assert.equal(keyboardGeometry(ios), true);
+  assert.equal(keyboardGeometry({ ...ios, hit: false }), 'keyboard hit test');
+  assert.equal(keyboardGeometry({ ...ios, box: { ...ios.box, height: 43 } }), 'keyboard target size');
+  const layout = { ...ios, origin: { top: -50, left: 0 } };
+  assert.match(keyboardGeometry(layout), /outside viewport/);
+  assert.equal(keyboardGeometry({ ...layout, box: { ...ios.box, top: 133, bottom: 177 } }), true);
+  assert.match(keyboardGeometry({ ...ios, box: { ...ios.box, top: 126, bottom: 170 } }), /outside viewport/);
+});
