@@ -99,7 +99,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
       shared.getByText('Pošalji izmjenu na pregled').click(),
     ]);
     expect(response.status()).toBe(201);
-    await expect(shared).toContainText('Čeka pregled (1)');
+    await expect(shared.getByRole('button', { name: /^1\s*Čeka pregled$/ })).toBeEnabled();
     await expect(shared).toContainText('0 od 1 riješeno');
     await student.keyboard.press('Escape');
     await student.setViewportSize({ width: 1280, height: 900 });
