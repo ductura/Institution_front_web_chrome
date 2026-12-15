@@ -6,7 +6,7 @@ import { EditorState } from "@tiptap/pm/state";
 import { EditorView } from "@tiptap/pm/view";
 
 import { GAP_CLASS, gapElement, PAGED_KEY, pagedPlugin } from "./paged-plugin";
-import { keepPaged, readPaged, watchPaged } from "./paged";
+import { keepPageView, readPageView, watchPageView } from "./paged";
 
 const schema = new Schema({
   nodes: {
@@ -28,7 +28,7 @@ function viewOf() {
 describe("page gaps", () => {
   it("draws a gap with the number of the page that ends, hidden from readers", () => {
     const gap = gapElement(3, "right");
-    expect(gap.className).toBe(GAP_CLASS);
+    expect(gap.classList.contains(GAP_CLASS)).toBe(true);
     expect(gap.getAttribute("aria-hidden")).toBe("true");
     expect(gap.contentEditable).toBe("false");
     expect(gap.dataset.align).toBe("right");
@@ -71,6 +71,21 @@ describe("page gaps", () => {
     view.destroy();
   });
 
+  it("updates the last page, label and alignment without writing numbers into the document", () => {
+    const view = viewOf();
+    const before = view.state.doc.toJSON();
+    const pos = view.state.doc.child(0).nodeSize;
+    for (const [align, labels, fill] of [["center", ["I", 1], 16], ["right", [null, 1], 25], ["center", [1, 2], 0]] as const) {
+      view.dispatch(view.state.tr.setMeta(PAGED_KEY, { breaks: [{ pos, page: 2, fill }], pages: 2, align, labels }));
+      const gaps = [...view.dom.querySelectorAll<HTMLElement>("." + GAP_CLASS)];
+      expect(gaps.map((gap) => gap.textContent)).toEqual(labels.map((label) => String(label ?? "")));
+      expect(gaps[1]?.dataset.align).toBe(align);
+      expect(gaps[0]?.style.paddingTop).toBe(fill ? fill + "px" : "");
+    }
+    expect(view.state.doc.toJSON()).toEqual(before);
+    view.destroy();
+  });
+
   it("draws nothing before the sheet is measured", () => {
     const view = viewOf();
     expect(view.dom.querySelectorAll(`.${GAP_CLASS}`)).toHaveLength(0);
@@ -79,26 +94,26 @@ describe("page gaps", () => {
 });
 
 describe("the choice", () => {
-  it("opens a continuous manuscript by default and respects a saved A4 choice", () => {
+  it("opens separated sheets by default and respects explicit A4 and continuous choices", () => {
     window.localStorage.removeItem("ductura:editor:paged");
-    expect(readPaged()).toBe(false);
+    expect(readPageView()).toBe("paper");
     window.localStorage.setItem("ductura:editor:paged", "1");
-    expect(readPaged()).toBe(true);
-    keepPaged(false);
-    expect(readPaged()).toBe(false);
+    expect(readPageView()).toBe("a4");
+    keepPageView("continuous");
+    expect(readPageView()).toBe("continuous");
     window.localStorage.removeItem("ductura:editor:paged");
   });
 
   it("is kept in this browser and heard by whoever follows it", () => {
-    const heard: boolean[] = [];
-    const stop = watchPaged((on) => heard.push(on));
-    keepPaged(true);
-    expect(readPaged()).toBe(true);
-    keepPaged(false);
+    const heard: string[] = [];
+    const stop = watchPageView((on) => heard.push(on));
+    keepPageView("a4");
+    expect(readPageView()).toBe("a4");
+    keepPageView("continuous");
     stop();
-    keepPaged(true);
-    expect(heard).toEqual([true, false]);
-    expect(readPaged()).toBe(true);
-    keepPaged(false);
+    keepPageView("a4");
+    expect(heard).toEqual(["a4", "continuous"]);
+    expect(readPageView()).toBe("a4");
+    keepPageView("continuous");
   });
 });

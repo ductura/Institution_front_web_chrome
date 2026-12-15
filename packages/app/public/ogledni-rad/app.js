@@ -277,7 +277,10 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&saveDue)pe
 window.addEventListener('storage',e=>{
  if(e.key===KEY){conflict=memoryOnly=true;statusLabel();toast('Dokument se promijenio u drugoj kartici. Prije nastavka spremi kopiju i osvježi prikaz.')}
 });
-if(window.ResizeObserver)new ResizeObserver(schedulePins).observe($('#paper'));
+if(window.ResizeObserver){
+ const resize=new ResizeObserver(schedulePages);
+ resize.observe($('#paper'));resize.observe(ed)
+}
 try{document.execCommand('defaultParagraphSeparator',false,'p')}catch{}
 matchMedia('(max-width:'+experience.breakpoints.grid+'px)').addEventListener('change',()=>{if(!mentor){tab=panelLayout().right[0];hide();renderLeft();renderRight()}});
 
@@ -285,4 +288,4 @@ tab=panelLayout().right[0];refresh(true);work.html=ed.innerHTML;
 if(work.today!==iso()){work.startWords=totalWords();work.today=iso();progress()}
 try{if(!sessionStorage.getItem(KEY))save()}catch{memoryOnly=true}
 statusLabel(undefined,true)
-fitView();document.fonts.ready.then(schedulePins);window.speechSynthesis?.getVoices();
+fitView();document.fonts.ready.then(schedulePages);window.speechSynthesis?.getVoices();

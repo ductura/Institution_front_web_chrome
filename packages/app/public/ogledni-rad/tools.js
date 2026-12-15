@@ -22,7 +22,7 @@ function settings(){
  show('Prikaz i čitanje','<div class="grid2">'+select('themeUI','Sučelje',{dark:'Grafit',light:'Bjelokost'},prefs.theme)+select('paperUI','Papir',{light:'Svijetli',dark:'Tamni'},prefs.paper)+select('fontUI','Pismo za čitanje',['Newsreader','Georgia','Times New Roman','Instrument','Arial'].map(x=>opt(x,x,prefs.font)).join(''))+select('lineUI','Prored na zaslonu',[1.35,1.5,1.67,1.85,2].map(n=>opt(n,num(n),prefs.line)).join(''))+'</div>'+
  '<label class="field"><span>Veličina teksta · <b id="scaleValue">'+prefs.scale+' %</b></span><input id="scaleUI" type="range" min="85" max="170" step="5" value="'+prefs.scale+'"></label>'+
  select('layoutUI','Gustoća panela',{full:'Prostrano',compact:'Zbijeno'},prefs.layout)+
- Object.entries({spell:'Provjera pravopisa preglednika',gutter:'Brojevi komentara uz rub',marks:'Istakni komentirana mjesta',chapterCount:'Broj riječi po poglavlju',typewriter:'Zadrži redak pisanja u sredini',smooth:'Postupno pomicanje',pages:'Označi približne granice stranica',pilcrow:'Prikaži znakove odlomaka'}).map(([k,t])=>checkbox('set'+k,t,prefs[k])).join('')+
+ Object.entries({spell:'Provjera pravopisa preglednika',gutter:'Brojevi komentara uz rub',marks:'Istakni komentirana mjesta',chapterCount:'Broj riječi po poglavlju',typewriter:'Zadrži redak pisanja u sredini',smooth:'Postupno pomicanje',pages:'Prikaži odvojene stranice',pilcrow:'Prikaži znakove odlomaka'}).map(([k,t])=>checkbox('set'+k,t,prefs[k])).join('')+
  note('Ove su postavke za čitanje na zaslonu. Za Word i PDF koristi oblik stranice.')+'<div class="flex wrap">'+soft('custom','Prilagodi alate','LayoutGrid')+(!mentor?soft('panels','Prilagodi panele','PanelRight')+soft('rowParts','Sadržaj i komentari','ListTree'):'')+'</div>'+footer('storeSettings','Primijeni','Check'),'wide')
 }
 function pageForm(){
@@ -183,7 +183,7 @@ function editAction(a,id,offset){
  case 'order':ordering();break;
  case 'reorder':reorder(+id,+offset);break;
  case 'cover':show('Naslovnica',infoBox(school(profile()).n,work.author+'\n'+work.name+'\n'+work.mentor)+field('placeYear','Mjesto i godina',work.fields.place)+checkbox('includeCover','Uključi naslovnicu pri izvozu',work.fields.cover)+footer('applyCover','Spremi','Check'));break;
- case 'applyCover':work.fields.cover=$('#includeCover').checked;work.fields.place=val('placeYear');save();closeModal();break;
+ case 'applyCover':work.fields.cover=$('#includeCover').checked;work.fields.place=val('placeYear');save();closeModal();layoutPages();schedulePins();break;
  case 'toc':{
   let h=displayHeads.find(x=>x.key==='toc');
   if(!h){beforeAction();ed.insertAdjacentHTML('afterbegin','<h2>Sadržaj</h2>');changed('Dodan sadržaj',true)}
@@ -217,7 +217,7 @@ function editAction(a,id,offset){
   if(id==='hole')insertHTML('<span data-hole="1">⟦'+text+'⟧</span> ');break}
  case 'fill':simpleDialog('Dopuni mjesto',$$('[data-hole]',ed)[+id].textContent,'putFill:'+id);break;
  case 'putFill':if(!value)return warn('Upiši sadržaj.');beforeAction();$$('[data-hole]',ed)[+id].replaceWith(document.createTextNode(value));closeModal();changed('Dopunjeno mjesto',true);break;
- case 'pageBreak':insertBlock('<p data-page="1">Prijelom stranice</p>');break;
+ case 'pageBreak':insertBlock('<p data-page="1" contenteditable="false"></p><p><br></p>');break;
  case 'importDoc':$('#importDoc').click();break;
  case 'confirmImport':insertBlock(importedText.split(/\r?\n/).map(x=>'<p>'+(esc(x)||'<br>')+'</p>').join(''),'Uvezen vanjski tekst');trace('Uvoz dokumenta',importedText.length);importedText='';break;
  case 'transform':if(!picked())return toast('Prvo odaberi tekst.');show('Promijeni odabir',entry('case:up','Type','VELIKA SLOVA')+entry('case:low','Type','mala slova')+entry('case:first','Type','Početno veliko slovo'));break;

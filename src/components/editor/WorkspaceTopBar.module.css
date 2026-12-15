@@ -192,7 +192,7 @@
   .one .wordmark { font-size: 21px; }
   .one .acts .pri > svg { display: none; }
 }
-@media (max-width: 339px) { .one .wordmark { display: none; } }
+
 /* 640 px and below: Fokus goes into "Više" (the row's own Fokus tool, ToolbarBehaviour) so the title and deadline keep room. */
 @media (max-width: 640px) {
   .bar.one { --center-floor: 138px; column-gap: 6px; }
@@ -230,8 +230,8 @@
 /* STUD-3: the package's top bar (editor.css `#head`, `.logoArea`, `.brand`, `nav.tabs`, `.headActions`): logo, the three
    modes, then our title with its deadline, then Spremljeno, a rule, Fokus, Mentor and the gold submit button. */
 .brand { gap: 8px; font: 500 30px / 1 var(--ff-display); letter-spacing: -.048em; }
-.brandWord { padding-top: 5px; }
-.brand .markIcon { width: 28px; height: 28px; }
+.brandWord { padding-top: 4px; }
+@media (min-width: 641px) and (max-width: 1050px) { .one .brand .wordmark > span { display: none; } }
 .tabs { display: none; }
 .bar.one:has(> .center:empty) { grid-template-columns: max-content max-content minmax(0, 1fr) max-content; grid-template-areas: "lead tabs center group"; column-gap: 30px; }
 .bar.one:has(> .center:empty) > .tabs { display: flex; grid-area: tabs; align-self: stretch; align-items: stretch; gap: 30px; height: 100%; }
@@ -270,7 +270,7 @@
   .one .acts { gap: 7px; }
 }
 @media (max-width: 1050px) {
-  .brandWord { display: none; }
+  .one .brand .brandWord { font-size: 23px; }
   .savedChip { display: none; }
 }
 @media (max-width: 760px) {
@@ -288,13 +288,12 @@
   .one .group, .one .acts { gap: 5px; }
 }
 @media (max-width: 430px) {
-  .one:has([data-student-replay="work"]) .brand .wordmark { display: none; }
+  .one:has([data-student-replay="work"]) .brand .wordmark > span { display: none; }
 }
 @media (max-width: 359px) {
-  .one .brand .wordmark { display: none; }
+  .one .brand .wordmark > span { display: none; }
 }
 
-.one .brand .markIcon { width: 36px; height: 32px; flex: none; }
 .one .tab { border-radius: 0; }
 .bar.one:has(> .center:empty) .acts > .submit::before { display: none; }
 .one .acts .pri { border: 0; border-radius: 8px; line-height: 1.28; }
@@ -309,7 +308,6 @@
   }
 }
 @media (max-width: 760px) {
-  .one .brand .markIcon { width: 27px; height: 29px; }
   .one .acts .pri { padding: 8px 11px; font-size: .86rem; }
 }
 @media (max-width: 640px) {
@@ -320,7 +318,7 @@
 @media screen and (max-width: 920px) and (max-height: 540px) {
   .bar.one:has(> .center:empty) { grid-template-rows: minmax(44px, auto); }
   .bar.one:has(> .center:empty) > .tabs { gap: 15px; }
-  .one .brand .wordmark, .one .tab svg { display: none; }
+  .one .brand .wordmark > span, .one .tab svg { display: none; }
 }
 
 /* Keep the sync state visible beside the mentor shortcut, even on a short landscape screen. */
