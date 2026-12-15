@@ -91,7 +91,7 @@
   .filters > button[aria-pressed="true"] { text-decoration: underline; }
 }
 /* "Po roku ⌄": a quiet text button that opens a small menu of the orders. */
-.order { position: relative; flex: none; }
+.order { position: relative; flex: none; margin-inline-start: auto; }
 .orderBtn { display: inline-flex; align-items: center; gap: 6px; min-block-size: 40px; padding: 0 4px 0 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 500 14px/1 var(--ff-ui); cursor: pointer; }
 .orderBtn:hover { color: var(--ink); background: var(--hover); }
 .orderBtn:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
@@ -191,6 +191,13 @@ label.title { cursor: pointer; }
 /* The pin at the row's 36 px step. */
 .actions > :not(.more, .open) { inline-size: 36px; min-inline-size: 36px; block-size: 36px; }
 .actions > :not(.more, .open) svg { inline-size: 18px; block-size: 18px; }
+/* Match the pin to this row's surface, keeping the cap and needle solid. */
+.actions button [data-art="pin"] { color: var(--ink-3); filter: none; opacity: 1; }
+.actions button:hover [data-art="pin"] { color: var(--ink); opacity: 1; }
+.actions button[aria-pressed="true"] [data-art="pin"] { color: var(--error); }
+.actions [data-art="pin"] [fill] { fill: currentColor; }
+.actions [data-art="pin"] path[fill] { fill-opacity: 0.88; }
+.actions [data-art="pin"] [stroke]:not([stroke-opacity]) { stroke: currentColor; }
 /* "Upute ›": a quiet text button that opens the instructions in place. */
 .more { display: inline-flex; align-items: center; gap: 2px; block-size: 39px; flex: none; padding: 0 6px 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); cursor: pointer; }
 .more:hover { color: var(--ink); background: var(--hover); }
@@ -307,8 +314,8 @@ label.title { cursor: pointer; }
 .item[data-lead] .ctime { font: 400 50px/1 var(--ff-display); letter-spacing: -1.6px; color: var(--ink); }
 .time { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/1.2 var(--ff-ui); color: var(--tag, var(--gold)); font-variant-numeric: tabular-nums; }
 
-/* With five tasks or more the rows are a little denser; the focus card keeps its size. */
-.desk[data-dense] .item:not([data-lead]) { padding-block: 13px; }
+/* Compact and Focus keep their own row spacing even with five or more tasks. */
+.desk:where([data-dense]) .item:not([data-lead]) { padding-block: 13px; }
 
 @media (prefers-reduced-motion: reduce) {
   .num, .item, .tab, .tab::after, .gchev, .orderBtn .icon, .chev, .open { transition: none; }

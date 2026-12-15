@@ -80,10 +80,10 @@ function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefine
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
+function DetailsPanel({ id, toggleId, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; toggleId: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
   const details = useDetails(assignmentId, true);
   return (
-    <div className={styles.details} id={id} role="region" aria-live="polite" aria-busy={details.kind === "loading"}>
+    <div className={styles.details} id={id} role="region" aria-labelledby={toggleId} aria-live="polite" aria-busy={details.kind === "loading"}>
       {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
         : details.kind === "unavailable" ? <p className={styles.dnote}>{t.detailsUnavailable}</p>
         : <>
@@ -114,7 +114,9 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
 export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
   const { label } = rowAction(row.kind, row.unknown === true);
-  const clock = rowClock(row.dueAt, now);
+  // A submitted row must never present the deadline as the time of submission.
+  const displayAt = row.kind === "predano" ? row.submitted?.submittedAt ?? "" : row.dueAt;
+  const clock = rowClock(displayAt, now);
   const near = row.kind === "predano" ? null : nearTag(row.dueAt, now);
   const deadline = deadlineTag(row, now);
   // The deadline is said once: a near one as its phrase with the short date and time, a passed one as its own phrase with the day.
@@ -140,7 +142,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
     <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
-      {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={tone} /></span>}
+      {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={displayAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
         {lead ? (
@@ -193,7 +195,10 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
         {row.kind === "obavijest" ? null : (
           <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={panelId}
-            aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => setOpen((was) => !was)}>
+            aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => {
+              setFocusPlan(0);
+              setOpen((was) => !was);
+            }}>
             <span aria-hidden="true">{t.details}</span>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg>
           </button>
@@ -201,7 +206,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
+      {open ? <DetailsPanel id={panelId} toggleId={toggleId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }
@@ -293,7 +298,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
   const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
   const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
-  const stats = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course, stat])), [rows]);
+  const statesKnown = onRetryStates === undefined;
+  const stats = useMemo(() => new Map(courseStats(statesKnown ? rows : []).map((stat) => [stat.course, stat])), [rows, statesKnown]);
   const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.

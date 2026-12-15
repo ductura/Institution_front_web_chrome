@@ -96,6 +96,20 @@ test("appearance and navigation keep the same pinned task in two tabs", async ({
   await expect(page.getByRole("main").getByRole("button", { name: label!, exact: true }).first()).toBeVisible();
 });
 
+test("the task sorting menu stays inside the page when its button wraps below the filters", async ({ page }) => {
+  await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
+  const toggle = page.getByRole("button", { name: /^Poredak:/ });
+  const menu = page.getByRole("group", { name: "Poredak", exact: true });
+  for (const width of [320, 390, 640, 641, 720, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await toggle.click();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(toggle).toBeFocused();
+  }
+});
+
 test("the selected task filter stays aligned after search and phone rotation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
