@@ -149,6 +149,24 @@ async function tapEditor(selector, action) {
   if (!tapped) await actions.tap(selector);
 }
 
+// A WebDriver element click can leave the contenteditable focused without
+// bringing back the IME after the citation dialog. Send a touch on the text.
+async function tapAndroidEditor(selector) {
+  if (!selector.endsWith(' p')) return actions.tap(selector);
+  stage = 'touch Android paragraph';
+  const origin = await until(() => execute(`
+    const paragraph = document.querySelector(arguments[0]);
+    return paragraph?.getClientRects().length ? paragraph : null;
+  `, selector));
+  await command('/actions', { actions: [{ type: 'pointer', id: 'finger',
+    parameters: { pointerType: 'touch' }, actions: [
+      { type: 'pointerMove', duration: 0, origin, x: 0, y: 0 },
+      { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 },
+      { type: 'pointerUp', button: 0 },
+    ],
+  }] });
+}
+
 // Chrome opens the HTML select in Android's native picker.
 async function pickAndroidStyle(selector, label) {
   await actions.tap(selector);
@@ -329,17 +347,26 @@ try {
     await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
     if (editorOnly) {
       await checkEditor({ ...actions, execute, until, stage: mark, choose: phone === 'iphone' ? pickOption : pickAndroidStyle,
-        keyboardVisible: async shown => {
+        keyboardVisible: async (shown, phase = shown ? 'initial typing' : 'dismissal') => {
           if (phone === 'samsung') {
-            mark(shown ? 'show Android keyboard' : 'hide Android keyboard');
-            await until(async () => (await command('/appium/device/is_keyboard_shown', undefined, 'GET')) === shown, 10000);
+            mark('Android keyboard ' + phase);
+            let visible;
+            try {
+              await until(async () => {
+                visible = await command('/appium/device/is_keyboard_shown', undefined, 'GET');
+                return visible === shown;
+              }, 10000);
+            } finally {
+              const bounds = await execute('return [innerWidth, innerHeight, visualViewport.height, visualViewport.offsetTop]');
+              console.log('Android keyboard', phase, visible === true ? 'shown' : visible === false ? 'hidden' : 'unknown', bounds);
+            }
             return;
           }
           mark(shown ? 'show iOS keyboard' : 'hide iOS keyboard');
           await nativeControls(({ visible }) => until(async () =>
             Boolean(await visible('type == "XCUIElementTypeKeyboard"')) === shown, 10000));
         },
-        tap: phone === 'iphone' ? tapEditor : actions.tap,
+        tap: phone === 'iphone' ? tapEditor : tapAndroidEditor,
       });
     } else {
       stage = 'render replay';

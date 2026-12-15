@@ -67,21 +67,31 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       root.style.removeProperty("--writing-height");
       root.removeAttribute("data-writing-viewport");
     };
+    let followInput = false;
     const fit = () => {
+      const typed = followInput;
+      followInput = false;
       pending = 0;
       const field = document.activeElement;
       // In landscape Safari may shrink innerHeight too. The pan still puts
       // part of the layout above the visible area even at normal zoom.
       const obscured = Math.max(viewport.offsetTop, window.innerHeight - viewport.height);
       if (!phone.matches || !field?.matches('.ProseMirror[contenteditable="true"]') || !scroll.contains(field)
-          || viewport.scale > 1.05 || viewport.height <= 0 || obscured < 80) {
+          || viewport.scale > 1.05 || viewport.height <= 0) {
         reset();
         return;
       }
-      if (paper && !root.hasAttribute("data-writing-viewport")) observer?.observe(paper);
-      root.style.setProperty("--writing-top", Math.max(0, viewport.offsetTop) + "px");
-      root.style.setProperty("--writing-height", viewport.height + "px");
-      root.setAttribute("data-writing-viewport", viewport.height < 260 ? "short" : "normal");
+      if (obscured < 80) {
+        if (root.hasAttribute("data-writing-viewport")) reset();
+        // Follow edits with a hardware keyboard too, without pinning the
+        // text during ordinary reading or changing the viewport layout.
+        if (!typed) return;
+      } else {
+        if (paper && !root.hasAttribute("data-writing-viewport")) observer?.observe(paper);
+        root.style.setProperty("--writing-top", Math.max(0, viewport.offsetTop) + "px");
+        root.style.setProperty("--writing-height", viewport.height + "px");
+        root.setAttribute("data-writing-viewport", viewport.height < 260 ? "short" : "normal");
+      }
       const selection = window.getSelection();
       if (!selection?.rangeCount || !selection.isCollapsed || !field.contains(selection.anchorNode)) return;
       const range = selection.getRangeAt(0);
@@ -99,6 +109,11 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       if (delta) scroll.scrollBy({ top: delta, behavior: "instant" });
     };
     const schedule = () => { if (!pending && (phone.matches || root.hasAttribute("data-writing-viewport"))) pending = requestAnimationFrame(fit); };
+    const input = () => {
+      if (!phone.matches || root.hasAttribute("data-writing-viewport")) return;
+      followInput = true;
+      schedule();
+    };
     // A keyboard pan can finish after the final resize event during rotation.
     // Re-read the viewport after the animation, without polling while typing.
     let settled: number | undefined;
@@ -114,6 +129,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     viewport.addEventListener("scroll", schedule);
     window.addEventListener("resize", resize);
     window.addEventListener("orientationchange", resize);
+    scroll.addEventListener("input", input, true);
     root.addEventListener("focusin", schedule);
     root.addEventListener("focusout", schedule);
     return () => {
@@ -123,6 +139,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       viewport.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", resize);
       window.removeEventListener("orientationchange", resize);
+      scroll.removeEventListener("input", input, true);
       root.removeEventListener("focusin", schedule);
       root.removeEventListener("focusout", schedule);
       reset();

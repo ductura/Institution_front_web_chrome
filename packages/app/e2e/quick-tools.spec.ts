@@ -234,10 +234,12 @@ test.describe("Writing across the phone dock breakpoint", () => {
       Object.defineProperty(visualViewport!, "height", { configurable: true, value });
       visualViewport!.dispatchEvent(new Event("resize"));
     }, height);
-    await visibleHeight(456);
     await page.keyboard.type("Zakljucak");
     const end = editor.locator("strong, b").filter({ hasText: "Zakljucak" });
-    await expect(end).toBeInViewport();
+    await expect(end).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);
+    await visibleHeight(456);
+    await expect.poll(() => end.evaluate(el => el.getBoundingClientRect().bottom <= visualViewport!.height)).toBe(true);
     await page.setViewportSize({ width: 780, height: 360 });
     await visibleHeight(172);
     await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
