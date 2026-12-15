@@ -335,7 +335,28 @@
 .chip:hover { background: var(--rp-hover); }
 .chip:focus-within,
 .settings button:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 1px; }
-.settings { display: none; }
+
+.settings { display: flex; }
+.settings button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--rp-mid);
+  cursor: pointer;
+}
+.settings button:hover { background: var(--rp-hover); }
+/* In the compact deck both pause preferences share the settings control. */
+@media (max-width: 1030px) {
+  .right:has(.settings) .switch { display: none; }
+}
+@media (min-width: 1031px) and (max-width: 1340px) {
+  .right:has(.settings) .divider, .right:has(.settings) .switch > span:last-child { display: none; }
+}
 .label { font-family: var(--rp-ui); }
 .count b { min-width: 1ch; }
 .switch input { clip-path: inset(50%); }
@@ -360,20 +381,6 @@
 
 @media (min-width: 320px) and (max-width: 639px) {
   .right .restart, .right .switch { display: none; }
-  .settings { display: flex; }
-  .settings button {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 0;
-    border-radius: 9px;
-    background: transparent;
-    color: var(--rp-mid);
-    cursor: pointer;
-  }
-  .settings button:hover { background: var(--rp-hover); }
   .chip { min-height: 44px; max-width: 52%; }
   .count { font-size: .79rem; }
 }

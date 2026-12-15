@@ -56,7 +56,13 @@ test("whole work crosses all sessions unless the reader opts in to a pause", asy
   await play.click();
   await expect(slider).toHaveValue("5", { timeout: 15000 });
   await expect(play).toHaveAttribute("aria-pressed", "false");
-  await player.getByRole("button", { name: "Postavke reprodukcije" }).click();
+  const settings = player.getByRole("button", { name: "Postavke reprodukcije" });
+  for (const width of [1440, 1024, 844, 768, 390]) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
+    await expect(settings).toBeVisible();
+    await expect.poll(() => player.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  }
+  await settings.click();
   const pause = page.getByLabel("Zastani između sesija");
   await expect(pause).not.toBeChecked();
   await pause.check();

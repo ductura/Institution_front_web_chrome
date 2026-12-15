@@ -2,9 +2,9 @@ export const versionText = {
   play: "Reproduciraj revizije",
   pause: "Pauziraj reprodukciju",
   label: "Odaberi reviziju",
-  saved: "Spremljene revizije",
+  saved: "Povijest revizija",
   loading: "Učitavanje revizije…",
-  unavailable: "Spremljene revizije trenutačno nisu dostupne.",
+  unavailable: "Povijest revizija trenutačno nije dostupna.",
   partial: "Prikazane su samo najnovije revizije.",
   retry: "Pokušaj ponovno",
 } as const;
