@@ -167,3 +167,27 @@ describe("long chapter placeholders", () => {
     expect(longChapterKey.getState(editor.state)!.viewport).toEqual({ lo: 170, hi: 170 });
   });
 });
+
+it("preserves rendered content across the 199→200→199 threshold", () => {
+  const editor = editorOf(199);
+  const original = editor.state.doc;
+  viewportIs(editor, { lo: 0, hi: 3 });
+  expect(placeholders(editor)).toHaveLength(0);
+  const end = original.content.size;
+  const last = editor.schema.nodes.paragraph!.create({ nodeId: ID(200) }, editor.schema.text("Još jedan odlomak."));
+  editor.view.dispatch(editor.state.tr.insert(end, last));
+  expect(placeholders(editor)).toHaveLength(195);
+  viewportIs(editor, { lo: 0, hi: 3 });
+  expect(editor.state.doc.childCount).toBe(200);
+  expect(placeholders(editor)).toHaveLength(195);
+  editor.view.dispatch(editor.state.tr.delete(end, editor.state.doc.content.size));
+  expect(placeholders(editor)).toHaveLength(0);
+  viewportIs(editor, { lo: 0, hi: 3 });
+  expect(editor.state.doc.eq(original)).toBe(true);
+  expect(placeholders(editor)).toHaveLength(0);
+  expect(editor.view.dom.querySelectorAll("p")).toHaveLength(199);
+  expect(topBlock(editor, 100).textContent).toBe("Izmišljeni odlomak broj 100.");
+  editor.view.dispatch(editor.state.tr.insert(end, last));
+  editor.view.dispatch(editor.state.tr.delete(end, editor.state.doc.content.size));
+  expect(placeholders(editor)).toHaveLength(0);
+});
