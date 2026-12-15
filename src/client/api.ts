@@ -425,6 +425,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     for (const [name, value] of Object.entries(wire.query as Record<string, string>)) url.searchParams.set(name, value);
   }
   const headers: Record<string, string> = {
+    ...(id === "work.revision-plans.get" ? { prefer: "include-plan-sources" } : {}),
     ...(requestBody === undefined ? {} : { "content-type": "application/json" }),
     ...(protocol === undefined ? {} : { "ductus-protocol": protocol }),
   };

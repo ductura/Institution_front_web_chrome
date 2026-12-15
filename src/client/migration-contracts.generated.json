@@ -111000,6 +111000,10 @@
                 "plans"
               ],
               "properties": {
+                "linked": {
+                  "const": true,
+                  "type": "boolean"
+                },
                 "plans": {
                   "maxItems": 100,
                   "type": "array",
@@ -111064,6 +111068,10 @@
                                   "type": "null"
                                 }
                               ]
+                            },
+                            "threadId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+                              "type": "string"
                             },
                             "steps": {
                               "maxItems": 200,
@@ -111210,6 +111218,10 @@
                 "pattern": "^(?=[\\s\\S]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,1000}(?![\\s\\S])",
                 "type": "string"
               },
+              "threadId": {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+                "type": "string"
+              },
               "nodeId": {
                 "anyOf": [
                   {
@@ -111292,6 +111304,10 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "threadId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
                       },
                       "steps": {
                         "maxItems": 200,

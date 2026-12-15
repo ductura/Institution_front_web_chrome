@@ -862,6 +862,7 @@ test("shared plan publishes edited instructions in order and counts only accepte
   await dialog.getByText("Zajednički plan dorade").click();
   const shared = dialog.getByRole("region", { name: "Zajednički plan" });
   await expect(shared).toContainText("0 od 2 riješeno");
+  await expect(shared.locator("details").first()).toContainText("Provjeri navod.");
   await shared.locator("summary").first().click();
   await expect(shared.getByText("Vrati na doradu", { exact: true })).toBeDisabled();
   await checkPhonePlan(page, shared, "Dopuni navod na stranici 7.");
@@ -1510,6 +1511,94 @@ for (const width of [400, 1440]) {
     expect(seen).not.toContain("/api/v1/comments/create");
   });
 }
+
+test("published plan connects the edited instruction to its teacher comment and actual change", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeServer(page);
+  const old = JSON.parse(snapshot);
+  const quote = "Izmišljeni odlomak o školskim vrtovima.";
+  old.nodes[0].children[0].text = quote;
+  const threadId = "00000000-0000-4000-8000-000000000001";
+  const common = { threadId, revision: 1, state: "answered", createdWindow: "2026-11-20T12:00:00.000Z", deletedWindow: null };
+  const reply = "Dodala sam vrstu vrta.";
+  const anchor = { nodeId: old.nodes[0].id, quote, startHint: 0, endHint: quote.length, prefix: "", suffix: "" };
+  await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [
+    { ...common, anchor, position: 1, commentId: threadId, authorRole: "teacher", isOwn: true, body: "Preciziraj vrstu vrta." },
+    { ...common, anchor: null, position: 2, commentId: "00000000-0000-4000-8000-000000000002",
+      authorRole: "student", isOwn: false, body: reply },
+  ] } }));
+  await page.route("**/api/v1/live/*", route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  }));
+  await page.route("**/api/v1/works/*/versions", route => route.fulfill({ json: {
+    versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
+    nextBeforeRevision: null,
+  } }));
+  let reads = 0;
+  await page.route("**/api/v1/works/*/versions/1", route => {
+    reads++;
+    return route.fulfill({ json: { revision: 1, document: canonicalizeJcs(old) } });
+  });
+  const createdAt = "2026-12-05T11:20:00.000Z";
+  const item = { id: "00000000-0000-4000-8000-00000000e402", position: 1,
+    text: "Navedi koje vrtove istražuješ.", nodeId: anchor.nodeId, threadId, steps: [] };
+  const plan = { id: "00000000-0000-4000-8000-00000000e401", revision: 7, createdAt, items: [item] };
+  let saved = false;
+  let historical = false;
+  await page.route("**/api/v1/works/*/revision-plans", route => {
+    if (route.request().method() === "GET") expect(route.request().headers().prefer).toBe("include-plan-sources");
+    if (route.request().method() === "GET") return route.fulfill({ json: { linked: true, plans: saved ? [{ ...plan, items:
+      [{ ...item, ...(historical ? { threadId: undefined } : {}), steps: [{ seq: 1, kind: "response", state: "revised", text: "Istražujem gradske vrtove.", createdAt }] }] }] : [] } });
+    expect(route.request().postDataJSON()).toEqual({ revision: 7, items: [{ text: item.text, nodeId: item.nodeId, threadId }] });
+    saved = true;
+    return route.fulfill({ status: 201, json: plan });
+  });
+  await page.goto(work);
+  await page.getByRole("button", { name: /^Plan.*1/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Uputa 1").fill(item.text);
+  await dialog.getByRole("button", { name: "Pregled za studenta" }).click();
+  await dialog.getByText("Provjeri plan prije objave").click();
+  expect(saved).toBe(false);
+  await dialog.getByText("Objavi plan studentu").click();
+  await expect(dialog.getByText("Ove su stavke već objavljene.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Uredi", exact: true }).click();
+  await dialog.getByText("Zajednički plan dorade").click();
+  const shared = dialog.getByRole("region", { name: "Zajednički plan" });
+  await expect(shared).toContainText("0 od 1 riješeno");
+  await shared.locator("summary").first().click();
+  await expect(shared).toContainText("Preciziraj vrstu vrta.");
+  await expect(shared).toContainText("Istražujem gradske vrtove.");
+  await expect(shared).not.toContainText(reply);
+  expect(reads).toBe(0);
+  await shared.getByRole("button", { name: "Usporedi odlomak" }).click();
+  await expect(shared.locator("ins")).toContainText("gradskim");
+  await expect(shared.locator("del")).toContainText("školskim");
+  for (const [width, height] of [[320, 640], [390, 844], [1440, 1000]] as const) {
+    await page.setViewportSize({ width, height });
+    await shared.locator("details").first().evaluate(el => el.scrollIntoView({ block: "start" }));
+    await expect(shared.locator("ins")).toBeInViewport();
+    expect(await shared.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(dialog.getByRole("button", { name: "Zatvori", exact: true })).toBeInViewport();
+  }
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.reload();
+  await page.getByRole("button", { name: /^Plan.*1/ }).click();
+  await dialog.getByText("Zajednički plan dorade").click();
+  await shared.locator("summary").first().click();
+  await expect(shared.getByRole("button", { name: /Izvorni komentar/ })).toBeVisible();
+  await shared.getByRole("button", { name: "Usporedi odlomak" }).click();
+  await expect(shared.locator("ins")).toContainText("gradskim");
+  historical = true;
+  await shared.getByRole("button", { name: "Osvježi plan" }).click();
+  await expect(shared.getByText(/Izvorni komentar/)).toHaveCount(0);
+  await expect(shared.getByRole("button", { name: "Usporedi odlomak" })).toHaveCount(0);
+  await shared.getByLabel("Komentari uz isti odlomak").selectOption(threadId);
+  await expect(shared.getByRole("button", { name: /Odabrani komentar/ })).toBeVisible();
+  await checkPhonePlan(page, shared, "Dodaj izvor.");
+  await shared.getByRole("button", { name: /Odabrani komentar/ }).click();
+  await expect(dialog).toHaveCount(0);
+});
 
 test("mobile revision plan compares the original paragraph and keeps the reply out of student instructions", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
