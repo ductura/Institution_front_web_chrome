@@ -263,13 +263,13 @@
   // A refresh replaces the entire practice panel, including the focused button.
   function refreshPractice(c,el,target,message){
     const keyboard=live(c)&&el.matches?.(':focus-visible');
-    c.refresh(message);
+    if(live(c)&&message===undefined)c.redraw();else c.refresh(message);
     if(keyboard)(c.root.querySelector(target)||c.root.querySelector('.cc-choice[aria-pressed=true]'))?.focus();
   }
   // Refresh replaces both switches. Keep keyboard navigation on the selected option.
   function refreshSwitch(c,el){
     const focused=el.matches(':focus-visible');
-    c.refresh();
+    if(live(c))c.redraw();else c.refresh();
     if(focused)c.root.querySelector('.cc-pills button[aria-pressed=true]')?.focus();
   }
   function defenseAction(c,cmd,id,el){
@@ -473,6 +473,22 @@
     }
     return !!restore;
   }
+  // Public replies reuse the same field IDs. Keep unsaved private decisions
+  // in the current review UI only, separate from both replies and saved notes.
+  const decisionKey=(c,item)=>JSON.stringify([c.version,item?.id,item?.pid,item?.text]);
+  function keepDecision(c,name,item){
+    const field=element(c,name);
+    if(!field||field.closest('[data-cc-response],[data-cc-thread]'))return;
+    const cache=ui(c).decisions??=new Map(),key=decisionKey(c,item);
+    let active=cache.get(key);
+    if(active)restoreDraft(field,active);
+    const save=()=>{
+      active=captureDraft(field);
+      cache.set(key,active);
+    };
+    field.addEventListener('input',save);
+    field.addEventListener('blur',()=>{if(active&&cache.get(key)===active)save()});
+  }
   function redrawDiscussion(c){
     // Preserve unfinished forms. Never move a private draft into a public reply.
     const fields=[...c.root.querySelectorAll('input[id^=cc-],textarea[id^=cc-],select[id^=cc-]')].map(el=>({
@@ -593,11 +609,17 @@
   }
   registerScreen('readiness',renderReady,(c,cmd,id)=>{
     const m=model(c),u=ui(c),r=pick(m.ready,u.ready);
-    if(cmd==='ready-item'){u.ready=id;u.addReady=false;focusBlock(c,pick(m.ready,id)?.pid);return c.refresh()}
-    if(cmd==='ready-add'||cmd==='ready-cancel'){u.addReady=cmd==='ready-add'&&c.teacher;return c.refresh()}
+    if(cmd==='ready-item'){u.ready=id;u.addReady=false;focusBlock(c,pick(m.ready,id)?.pid);return live(c)?c.redraw():c.refresh()}
+    if(cmd==='ready-add'||cmd==='ready-cancel'){
+      if(cmd==='ready-cancel')delete u.readyForm;
+      u.addReady=cmd==='ready-add'&&c.teacher;
+      return live(c)?c.redraw():c.refresh()
+    }
     if(cmd==='practice'){choose(c,id);u.mapMissing=false;return c.go('defense')}
     if(live(c)){
       const item=whole(c);
+      if(id&&['read-ok','read-again','ready-ok','ready-again'].includes(cmd)&&
+        !exchange(c,'readiness',cmd.startsWith('read-')?item:r)?.topic)return c.redraw();
       if(cmd==='read-invite'||((cmd==='read-ok'||cmd==='read-again')&&exchange(c,'readiness',item).topic))
         return sendShared(c,item,'read',cmd,id);
       if(r&&['ready-invite','ready-ok','ready-again'].includes(cmd)&&exchange(c,'readiness',r).stale)return c.redraw();
@@ -614,6 +636,7 @@
       const message=read(c,'read-note');
       if(!message&&cmd==='read-again')return msg(c,'Napiši što još treba doraditi.','read-note');
       const request=m.reading?.version===c.version?m.reading.request:'';
+      u.decisions?.delete(decisionKey(c));
       m.reading={request,message,status:cmd==='read-ok'?'ready':'practice',version:c.version,date:time(c)};
       return c.refresh((live(c)?'Odluka je privatno zabilježena uz ':'Odluka je zabilježena uz ')+c.version+'.')
     }
@@ -622,6 +645,7 @@
       if(!pid||!focus)return msg(c,'Odaberi odlomak i dodaj cilj.','focus');
       const p=practice(c.uid(),pid,focus,'practice');
       if(live(c))Object.assign(p,{text:paragraph(c,pid)?.text,version:c.version});
+      delete u.readyForm;
       m.ready.unshift(p);u.ready=p.id;u.addReady=false;
       return c.refresh('Dodana je nova točka pripreme.')
     }
@@ -634,11 +658,18 @@
     if(c.teacher&&(cmd==='ready-ok'||cmd==='ready-again')){
       const comment=read(c,'comment');
       if(cmd==='ready-again'&&!comment)return msg(c,'Napiši što još treba uvježbati.','comment');
+      u.decisions?.delete(decisionKey(c,r));
       Object.assign(r,{comment,status:cmd==='ready-ok'?'ready':'practice',updated:time(c)});
       c.refresh(live(c)?'Odluka je spremljena privatno.':cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
     }
   },c=>{
     const d=exchange(c,'readiness',whole(c));
+    if(live(c)){
+      keepForm(c,'readyForm',['focus']);
+      keepDecision(c,'read-note');
+      const point=pick(model(c).ready,ui(c).ready);
+      if(point)keepDecision(c,'comment',point);
+    }
     if(d?.submitted&&!d.topic)privateGuidance(c,'read-note','Odluka se sprema privatno. '+d.locked);
     if(d?.submitted&&element(c,'comment')){
       const item=pick(model(c).ready,ui(c).ready);
