@@ -96,17 +96,30 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       if (delta) scroll.scrollBy({ top: delta, behavior: "instant" });
     };
     const schedule = () => { if (!pending && (phone.matches || root.hasAttribute("data-writing-viewport"))) pending = requestAnimationFrame(fit); };
+    // A keyboard pan can finish after the final resize event during rotation.
+    // Re-read the viewport after the animation, without polling while typing.
+    let settled: number | undefined;
+    const resize = () => {
+      schedule();
+      window.clearTimeout(settled);
+      if (phone.matches && scroll.contains(document.activeElement)) {
+        settled = window.setTimeout(schedule, 800);
+      }
+    };
     schedule();
-    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("resize", resize);
     viewport.addEventListener("scroll", schedule);
-    window.addEventListener("resize", schedule);
+    window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", resize);
     root.addEventListener("focusin", schedule);
     root.addEventListener("focusout", schedule);
     return () => {
       cancelAnimationFrame(pending);
-      viewport.removeEventListener("resize", schedule);
+      window.clearTimeout(settled);
+      viewport.removeEventListener("resize", resize);
       viewport.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("orientationchange", resize);
       root.removeEventListener("focusin", schedule);
       root.removeEventListener("focusout", schedule);
       reset();

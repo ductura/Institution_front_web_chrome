@@ -48,6 +48,12 @@ U lokalnoj simulaciji prikaza 390 × 844 px vidljivi je dio nakon otvaranja tipk
 
 U izoliranoj lokalnoj provjeri pretraga je imala tekst od 14,5 px, a polja za stranicu i posredni izvor 13,5 px. Obrazac sada na dodirnim zaslonima koristi najmanje 16 px. Ručno zumiranje i provjera položaja gumba ostaju nepromijenjeni.
 
+## Pomak tipkovnice nakon rotacije
+
+[Na iPhoneu 15 nakon #2278](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49608229435) prošli su unos, promjena stila, umetanje navoda i povratak pisanju. U vodoravnom prikazu mjerilo je bilo 1. Test je prijavio gumb od 92 do 136 px i vidljivi prostor od 133 do 301 px. Navod i fokus ostali su sačuvani.
+
+U lokalnoj simulaciji problem se ponavlja ako se vrh vidljivog prostora pomakne s 92 na 133 px bez dodatne obavijesti preglednika. Editor zato još jednom očita položaj nakon rotacije ili promjene veličine. [Test](../../packages/app/e2e/quick-tools.spec.ts) provjerava cijeli gumb, dodir središta, položaj kursora i očuvanje teksta.
+
 ## Sljedeća provjera
 
-Ponoviti iphone-editor na fizičkom uređaju. Provjeriti mjerilo nakon umetanja navoda, položaj gumba i oba smjera rotacije.
+Na fizičkom uređaju potvrditi spuštanje tipkovnice u vodoravnom prikazu i povratak navigacije u uspravnom prikazu uz sačuvan navod.
