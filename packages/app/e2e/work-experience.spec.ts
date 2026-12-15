@@ -304,9 +304,11 @@ test("numbered paper keeps the introduction and its first paragraph together on 
     await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
     await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
     // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
-    await expect.poll(() => gap.evaluate((el) => Math.abs(
-      el.getBoundingClientRect().width - el.closest("article")!.getBoundingClientRect().width,
-    ))).toBeLessThan(2);
+    await expect.poll(() => gap.evaluate((el) => {
+      // Reflow can replace the selected band between Playwright's lookup and evaluation.
+      const sheet = el.closest("article");
+      return sheet ? Math.abs(el.getBoundingClientRect().width - sheet.getBoundingClientRect().width) : Infinity;
+    })).toBeLessThan(2);
     if (width !== 320) {
       await expect(page.locator("[data-one-bar] a[aria-label^='Ductura'] svg").first()).toBeVisible();
       if (width === 1440) await page.locator('[data-status-act="lekta"]').click();
