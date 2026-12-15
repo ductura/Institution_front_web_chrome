@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { replayEntry } from "./entry";
+import { commentReturn, replayEntry } from "./entry";
 import { n09Messages as m } from "./messages.hr";
 
 function subscribe(notify: () => void) {
@@ -20,5 +20,5 @@ export function useReplayEntry(workHref: string, role: "student" | "teacher") {
   const pins = new URLSearchParams(search ?? "").getAll("predano");
   const submittedRevision = search === null ? -1 : pins.length === 0 ? undefined
     : pins.length === 1 && /^(0|[1-9]\d{0,14})$/.test(pins[0]!) ? Number(pins[0]) : -1;
-  return { ...entry, submittedRevision, label: m.back[entry.from] };
+  return { ...entry, submittedRevision, label: commentReturn(search ?? "") ? m.back.comment : m.back[entry.from] };
 }

@@ -23,7 +23,7 @@ export function LookDialog({ tint, onTint, palette, onPalette, frame, onFrame, s
     <DisplayDialog id="rp-look" title={d.lookTitle} onClose={onClose}>
       <div role="group" aria-labelledby="rp-look-palette">
         <h3 id="rp-look-palette" className={styles.groupTitle}>{d.lookPalette}</h3>
-        <div className={styles.menu}>
+        <div className={styles.paletteMenu}>
           {PALETTES.map((p) => <Choice key={p} on={palette === p} onClick={() => onPalette(p)}>{d.palette[p]}</Choice>)}
         </div>
       </div>

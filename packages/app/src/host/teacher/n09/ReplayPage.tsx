@@ -3,15 +3,19 @@
 import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
+import { positionScope, useReplayPosition } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { displayMessages as dm } from "./display.messages.hr";
 import { changeKindOf, useReplayDisplay } from "./display";
 import { LookDialog } from "./Look";
+import { Explore } from "./Explore";
+import exploreCss from "./Explore.module.css";
+import { sessionColors } from "../session-colors";
 import { Tracks } from "./Tracks";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
@@ -61,8 +65,6 @@ import { useTaskCrumb } from "../n06/task-context";
 
 const t = messagesHr.replay;
 const sw = messagesHr.workspace;
-/** Each session's region colour, in turn (as GarageBand's regions); none is the marks' amber, blue or red. */
-const LANE_HUES = ["#6f9f86", "#8b7fd0", "#4a9db0", "#b07a9c"];
 /** The letters a mark is shown on in the key: a type specimen, not a word (hidden from assistive technology). */
 const LEGEND_SAMPLE = "Abc";
 type Player = Extract<ReplayPlayer, { ok: true }>;
@@ -88,8 +90,8 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player, sessions = [], target = null, intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
-  player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
+export function N09Player({ player, positionKey = null, sessions = [], target = null, intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
+  positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
   onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
   const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
@@ -108,7 +110,9 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(start !== null);
+  const saved = useReplayPosition(positionKey, player.total, popOpen, n);
   const openRef = useRef<HTMLButtonElement>(null);
+  const jumpOrigin = useRef<{ button: HTMLElement; top: number } | null>(null);
   const fromRef = useRef<HTMLElement | null>(null);
   // What a move made on the page with the window closed is said as; the open window says its own moves.
   const [said, setSaid] = useState("");
@@ -171,34 +175,31 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // summary's own line (more characters at once than the faculty's threshold); with no threshold read nothing is set apart.
   const bigPaste = useMemo(() => bigPastes(marks, pasteAbove), [marks, pasteAbove]);
 
-  // The sessions' words run on one line each, like karaoke: the line slides by itself so the change shown stays in view
-  // (a session passed shows its end, one ahead its start). The teacher can still slide a line by hand; it has no scrollbar.
+  // Each session reveals only its recorded changes through the current step.
+  const lanePlaying = useRef(false);
+  useLayoutEffect(() => { lanePlaying.current = playing && !popOpen; }, [playing, popOpen]);
   const lanesRef = useRef<HTMLOListElement>(null);
-  // Which ends of a line have words out of view, so only those edges fade.
-  // The empty run before and after a line's words: it lets the first and the last word reach the playhead's place.
-  const laneEnds = (line: HTMLElement) => {
-    const lead = line.querySelector<HTMLElement>("[data-lead]")?.offsetWidth ?? 0;
-    const tail = line.querySelector<HTMLElement>("[data-tail]")?.offsetWidth ?? 0;
-    // The words' start at the line's left edge, and their end at its right one (a short line just stays at its start).
-    return { lead, start: lead, end: Math.max(lead, line.scrollWidth - line.clientWidth - tail) };
-  };
   const markEdges = (line: HTMLElement) => {
-    const { start, end } = laneEnds(line);
-    const atStart = line.scrollLeft <= start + 1;
-    const atEnd = line.scrollLeft >= end - 1;
-    line.dataset.edge = atStart && atEnd ? "none" : atStart ? "start" : atEnd ? "end" : "middle";
+    const tail = line.querySelector<HTMLElement>("[data-tail]")?.offsetWidth ?? 0;
+    const atEnd = line.scrollLeft >= line.scrollWidth - line.clientWidth - tail - 1;
+    line.dataset.edge = line.scrollLeft < 1 ? atEnd ? "none" : "start" : atEnd ? "end" : "middle";
   };
-  // A line slid by hand no longer follows the replay, so its playhead goes back into the words, where the change shown is.
+  const glide = useRef<{ frame: number; cancel?: () => void }>({ frame: 0 });
   const lineScrolled = (line: HTMLElement) => {
     markEdges(line);
-    if (!glide.current.aims.has(line) && Math.abs(line.scrollLeft - Number(line.dataset.aim ?? line.scrollLeft)) > 2) delete line.closest("li")?.dataset.follow;
+    if (Math.abs(line.scrollLeft - Number(line.dataset.aim ?? line.scrollLeft)) > 2) glide.current.cancel?.();
   };
-  // The playhead stands still and the words run through it: each line eases toward where the change shown sits under the
-  // playhead's place, frame by frame, so a new step only moves the aim (a smooth scroll started anew each step would stutter).
-  const glide = useRef<{ aims: Map<HTMLElement, number>; frame: number }>({ aims: new Map(), frame: 0 });
-  // The lines are aimed again when the window's width changes, since the playhead's place is a share of the line's width.
+  // Recalculate the line after rotation or resizing.
   // The end of a drag under way, so a drag the browser cancels or the page leaves still lets go of the window.
   const dragStop = useRef<(() => void) | null>(null);
+  const [cursor, setCursor] = useState<{ index: number } | null>(null);
+  const [positioned, setPositioned] = useState(start !== null);
+  const revealStep = (index: number) => {
+    setPositioned(true);
+    if (expanded && index > 0) setCursor({ index });
+  };
+  const [exploreAt, setExploreAt] = useState(n);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [expanded, setExpanded] = useState(start?.paragraph != null);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
@@ -206,52 +207,63 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     window.addEventListener("resize", resized);
     return () => window.removeEventListener("resize", resized);
   }, []);
-  useEffect(() => {
+  useEffect(() => () => { dragStop.current?.(); }, []);
+  // Follow the actual end of the written prefix. Short lines start at the left
+  // margin, then the paper travels left under the caret as the record grows.
+  useLayoutEffect(() => {
+    const line = lanesRef.current?.querySelector<HTMLElement>("[data-lane]");
+    const head = line?.querySelector<HTMLElement>("[data-here]");
+    const written = line?.querySelector<HTMLElement>("[data-written]");
+    if (!line || !head || !written) return;
     const g = glide.current;
-    return () => { if (g.frame !== 0) cancelAnimationFrame(g.frame); g.frame = 0; g.aims.clear(); dragStop.current?.(); };
-  }, []);
-  useEffect(() => {
-    const list = lanesRef.current;
-    if (list === null) return;
-    const g = glide.current;
-    const eased = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && !reducedMotion() && typeof requestAnimationFrame === "function";
-    const step = () => {
-      for (const [line, aim] of g.aims) {
-        // A row taken off the page (another session is shown now) never reaches its aim: it is let go of.
-        if (!line.isConnected) { g.aims.delete(line); continue; }
-        const d = aim - line.scrollLeft;
-        if (Math.abs(d) <= 1) { line.scrollLeft = aim; g.aims.delete(line); }
-        else line.scrollLeft += Math.sign(d) * Math.max(1, Math.abs(d) * 0.2);
-        markEdges(line);
-      }
-      g.frame = g.aims.size > 0 ? requestAnimationFrame(step) : 0;
-    };
-    for (const line of list.querySelectorAll<HTMLElement>("[data-lane]")) {
-      const first = Number(line.dataset.first);
-      const last = Number(line.dataset.last);
-      const here = line.querySelector<HTMLElement>("[data-here]");
-      const { lead, start, end } = laneEnds(line);
-      // How far the playhead is into the line's own words; slid by that much, it stands where the words began.
-      const into = here === null ? 0 : here.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft - lead
-        - (Number.parseFloat(getComputedStyle(line).paddingLeft) || 0);
-      let left = n < first ? start : n > last || here === null ? end : into;
-      left = Math.max(0, Math.min(left, line.scrollWidth - line.clientWidth));
-      // While a line follows the replay its playhead is drawn standing still over it (data-follow), not in the moving words.
+    const bounds = line.getBoundingClientRect();
+    const scale = line.clientWidth && bounds.width ? bounds.width / line.clientWidth : 1;
+    const padding = Number.parseFloat(getComputedStyle(line).paddingLeft) || 0;
+    const width = Math.max(0, (head.getBoundingClientRect().left - bounds.left) / scale + line.scrollLeft - padding);
+    const previous = Number(line.dataset.width ?? 0);
+    const sequential = Number(line.dataset.step) === n - 1;
+    line.dataset.width = String(width);
+    line.dataset.step = String(n);
+    const limit = Math.max(0, line.clientWidth - padding * 2) * 0.58;
+    const show = (x: number) => {
+      const remaining = Math.max(0, width - x);
+      written.style.clipPath = remaining > 0 ? `inset(-8px ${remaining}px -8px 0)` : "";
+      head.style.transform = remaining > 0 ? `translateX(-${remaining}px)` : "";
+      const left = Math.max(0, Math.min(x - limit, line.scrollWidth - line.clientWidth));
       line.dataset.aim = String(left);
-      const lane = line.closest("li");
-      if (lane !== null) lane.dataset.follow = "";
-      if (eased) g.aims.set(line, left);
-      else { line.scrollLeft = left; markEdges(line); }
-    }
-    if (eased && g.frame === 0 && g.aims.size > 0) g.frame = requestAnimationFrame(step);
-  }, [n, laneWords, laneWidth, expanded]);
+      line.scrollLeft = left;
+      line.closest("li")?.style.setProperty("--rp-needle", (padding + x - line.scrollLeft) + "px");
+      markEdges(line);
+    };
+    const stop = () => {
+      if (g.frame) cancelAnimationFrame(g.frame);
+      g.frame = 0;
+      written.style.clipPath = "";
+      head.style.transform = "";
+    };
+    g.cancel = stop;
+    const smooth = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && !reducedMotion()
+      && typeof requestAnimationFrame === "function";
+    const animate = smooth && lanePlaying.current && sequential && width > previous &&
+      !written.querySelector("mark[data-new],del[data-new]") && width - previous < Math.max(700, line.clientWidth);
+    const started = performance.now();
+    const draw = (time: number) => {
+      if (!line.isConnected) return;
+      const progress = animate ? Math.min(1, Math.max(0, time - started) / 295) : 1;
+      show(previous + (width - previous) * progress);
+      g.frame = progress < 1 ? requestAnimationFrame(draw) : 0;
+    };
+    show(animate ? previous : width);
+    if (smooth && (animate || !line.clientWidth)) g.frame = requestAnimationFrame(draw);
+    return () => { stop(); g.cancel = undefined; };
+  }, [n, laneWords, laneWidth, expanded, detailsOpen, held, popOpen]);
   // Dragging a line slides it by hand; the next step of the replay brings the change shown back into view.
   const dragLine = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     const line = e.currentTarget;
     const x = e.clientX;
     const left = line.scrollLeft;
-    glide.current.aims.delete(line);
+    glide.current.cancel?.();
     const move = (ev: PointerEvent) => { line.scrollLeft = left - (ev.clientX - x); };
     const stop = () => {
       window.removeEventListener("pointermove", move);
@@ -284,22 +296,28 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     if (playNext === null) { setPlaying(false); setOnly(null); return; }
     // Batch changes faster than a frame, stopping at the first required mark or repeat boundary. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
-    const delay = stepDelay(speed) / (mode === "brief" ? 6 : 1);
+    const delay = popOpen ? stepDelay(speed) / (mode === "brief" ? 6 : 1) : 320;
     // Before the first step of what plays (the empty sheet, or the work as the session found it) the replay holds a beat.
     const hold = playFrom(playSteps, n) < 0;
     const frame = Math.max(16, delay);
-    const tick = hold ? 900 : mode === "smart" && !pauseAtMarks && markAt.has(n) ? Math.max(frame, 420) : frame;
+    const tick = hold ? (popOpen ? 900 : 200) : mode === "smart" && !pauseAtMarks && markAt.has(n) ? Math.max(frame, 420) : frame;
     const boundaries = pauseAtMarks || mode !== "steady" ? markAt : null;
     const timer = setTimeout(() => {
       const candidate = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(frame / delay), boundaries)]!;
       const to = repeatEnd !== null && repeatEnd >= n ? Math.min(candidate, repeatEnd) : candidate;
       setN(to);
       if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
-      if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
+      if (popOpen && pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, playNext, mode, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
+  }, [playing, popOpen, playNext, mode, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
+  useEffect(() => {
+    if (!playing || popOpen) return;
+    const pause = () => { if (document.hidden) setPlaying(false); };
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, [playing, popOpen]);
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
   // The card goes with the mark once playback moves on, so "Nastavi" hands the focus to the play button and the keys keep working.
@@ -399,6 +417,20 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     [player],
   );
 
+  // Opening the paragraph scope also expands the disclosures. Only an explicit
+  // explorer move may drive the session preview, never a change in the full player.
+  const lastPreview = useRef<number | null>(null);
+  const followSelection = useCallback((step: number) => {
+    const nextPreview = detailsOpen ? step : null;
+    if (lastPreview.current === nextPreview) return;
+    lastPreview.current = nextPreview;
+    if (nextPreview === null || nextPreview < 1 || popOpen || scoped !== null) return;
+    setOnly(null);
+    setPlaying(false);
+    setPositioned(true);
+    setN(nextPreview);
+  }, [detailsOpen, popOpen, scoped]);
+
   const searchIndex = useMemo(() => buildSearchIndex(histories, player.total), [histories, player.total]);
   useEffect(() => {
     if (start !== null) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
@@ -484,6 +516,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     const span = spans.find((s) => s.number === number);
     if (span === undefined) return;
     jumpTo(number);
+    revealStep(span.first);
     setSaid(`${m.markerLabel(number)}, ${m.sliderValue(span.first, player.total)}`);
   };
   // A session's own play button (Daniel 10. 12.): that session alone, from its start; pressed again it stops and goes on.
@@ -537,12 +570,18 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     setPopOpen(true);
     focusPop();
   };
+  const openSession = (button: HTMLElement, number: number) => {
+    jumpOrigin.current = { button, top: button.getBoundingClientRect().top };
+    showPop(button);
+    jumpTo(number);
+    setOnly(number);
+  };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest("[data-tracks]")) return;
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
     const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
-    if (line !== null && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { glide.current.aims.delete(line); return; }
+    if (line !== null && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { glide.current.cancel?.(); return; }
     const act = keyAction(e.key, e.target as Element, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, shift: e.shiftKey });
     if (act === null) return;
     // The keys that open a dialog or ask the page for something do not move the replay, so they do not open its window.
@@ -613,9 +652,30 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   };
   // Closing gives focus back to the button that opened the window; a session's button may be gone by then.
   const closePop = () => {
+    setOnly(null);
+    revealStep(held && onlySpan ? onlySpan.first : n || spans[0]?.first || 1);
     setPlaying(false); setLegendOpen(false); setDrawerOpen(false); setPopOpen(false);
     const from = fromRef.current;
     fromRef.current = null;
+    const origin = jumpOrigin.current;
+    jumpOrigin.current = null;
+    if (origin && origin.button.isConnected) {
+      const { button, top } = origin;
+      button.focus({ preventScroll: true });
+      // The history above the list can change height when a different session is selected.
+      const restore = () => {
+        if (!button.isConnected || document.activeElement !== button) return;
+        for (let box = button.parentElement; box; box = box.parentElement) {
+          if (box === document.scrollingElement || /auto|scroll/.test(getComputedStyle(box).overflowY)) {
+            const delta = button.getBoundingClientRect().top - top;
+            if (Math.abs(delta) < 1) break;
+            box.scrollTop += delta;
+          }
+        }
+      };
+      requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
+      return;
+    }
     // A button that opened the window may be gone or disabled by now (the last "Sljedeća promjena").
     (from?.isConnected && !from.matches(":disabled") ? from : openRef.current)?.focus();
   };
@@ -665,22 +725,22 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
               {spans.length > 1 && (
                 <div className={styles.tabs} role="group" aria-label={m.sideSessionsTitle}>
                   {spans.map((s) => (
-                    <button key={s.number} type="button" className={styles.tab} aria-current={s.number === shownLane ? "true" : undefined} onClick={() => tabTo(s.number)}>
+                    <button key={s.number} type="button" className={styles.tab} style={{ "--tone": sessionColors[(s.number - 1) % sessionColors.length] } as CSSProperties} aria-current={s.number === shownLane ? "true" : undefined} onClick={() => tabTo(s.number)}>
                       {m.markerLabel(s.number)}
                     </button>
                   ))}
                 </div>
               )}
-              {keysBlock}
             </div>
             {/* The marks' motion is for a change the eye can follow: off at the speeds where a change lasts less than it. */}
             <ol ref={lanesRef} className={styles.laneList} data-motion={!playing || stepDelay(speed) >= 120 ? "full" : "fast"} data-playing={playing ? "true" : "false"}>{spans.filter((s) => s.number === shownLane).map((s) => {
+              const pieces = laneWords.get(s.number) ?? [];
               const share = sessionShare(s.first, s.last, n);
               return (
               <li key={s.number} className={styles.lane} data-here={hereSession?.number === s.number ? "" : undefined}
-                style={{ "--lane-hue": LANE_HUES[(s.number - 1) % LANE_HUES.length] } as CSSProperties}>
+                style={{ "--lane-hue": sessionColors[(s.number - 1) % sessionColors.length] } as CSSProperties}>
                 <div className={styles.laneTop}>
-                <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={(e) => { showPop(e.currentTarget); jumpTo(s.number); }}>
+                <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={() => tabTo(s.number)}>
                   {/* How far the replay is through the session, as a ring round its number. */}
                   <span className={styles.laneRing} aria-hidden="true">
                     <svg viewBox="0 0 34 34" focusable="false">
@@ -700,11 +760,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
                   const on = playing && only === s.number;
                   const label = on ? m.laneStop(s.number) : m.lanePlay(s.number);
                   return (
-                    <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={(e) => {
-                      // The session plays in the window, where the sheet and the mark's card with "Nastavi" are.
-                      playSession(s.number);
-                      if (!popOpen) { fromRef.current = e.currentTarget; setPopOpen(true); focusPop(); }
-                    }}>
+                    <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={() => playSession(s.number)}>
                       <svg aria-hidden="true" viewBox="0 0 256 256" width="16" height="16" fill="currentColor"><path d={on ? PAUSE_PATH : PLAY_PATH} /></svg>
                     </button>
                   );
@@ -714,13 +770,14 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
                     sideways wheel or, after Tab, by the arrow keys. */}
                 <div className={styles.laneText} role="group" aria-label={m.laneWords(s.number)} tabIndex={0}
                   data-lane="" data-first={s.first} data-last={s.last} onPointerDown={dragLine} onScroll={(e) => lineScrolled(e.currentTarget)}>
-                  <span className={styles.laneLead} data-lead="" aria-hidden="true" />
-                  {(laneWords.get(s.number) ?? []).map((p) => {
-                    const lead = p.apart ? " " : "";
+                  <span className={styles.written} data-written="">
+                  {pieces.map((p, index) => {
+                    const prior = pieces[index - 1];
+                    const lead = p.apart || (prior && prior.kind !== p.kind) ? " " : "";
                     if (p.kind === "gap") {
-                      return <span key={`g${p.first}`}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}</span>{" "}</span>;
+                      return <span key={`g${p.first}`} hidden={p.first > n}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}</span>{" "}</span>;
                     }
-                    // Read along like karaoke: the words passed full, the change shown lit with the caret after it, the rest faint.
+                    // The prefix ends at the recorded step, including a deletion or a paste as one edit.
                     const c = cutAt(p, n);
                     const Tag = p.kind === "delete" ? "del" : p.kind === "paste" ? "mark" : "span";
                     const big = p.kind === "paste" && bigPiece(p.ends, bigPaste);
@@ -728,18 +785,34 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
                       : p.kind === "paste" ? (big ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
                     const cls = (extra?: string) => [kind, extra].filter(Boolean).join(" ") || undefined;
                     return (
-                      <span key={`${p.kind}${p.first}`} data-big={big ? "" : undefined}>{lead}
+                      <span key={`${p.kind}${p.first}`} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
                         {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
-                        {c.now !== "" && <><Tag key={n} className={cls(styles.pieceNow)}>{c.now}</Tag><span className={styles.playhead} aria-hidden="true" data-here="" /></>}
-                        {c.ahead !== "" && <Tag className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
+                        {c.now !== "" && <Tag data-new="" className={cls(styles.pieceNow)}>{c.now}</Tag>}
+                        {c.ahead !== "" && <Tag hidden className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
                       </span>
                     );
                   })}
+                  {!pieces.length && <span className={styles.noWords}>U ovoj sesiji nema promjena teksta.</span>}
+                  </span>
+                  <span className={styles.playhead} aria-hidden="true" data-here="" />
                   <span className={styles.laneTail} data-tail="" aria-hidden="true" />
                 </div>
               </li>
               );
             })}</ol>
+            {hereSession && <div className={styles.sessionScrub}>
+              <span>{held ? "Početak" : `Promjena ${n}`}</span>
+              <span className={styles.bounds}>{hereSession.first}–{hereSession.last}</span>
+              <input aria-label="Promjena u sesiji" type="range" min={hereSession.first} max={hereSession.last} value={held ? hereSession.first : n}
+                disabled={hereSession.first === hereSession.last} onChange={(e) => {
+                  setOnly(null);
+                  setScoped(null);
+                  revealStep(Number(e.currentTarget.value));
+                  seek(Number(e.currentTarget.value));
+                }} />
+
+            </div>}
+            {keysBlock}
           </section>
         </div>
   );
@@ -756,20 +829,25 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         <div>
           <h2 id="rp-pop-open" className={styles.sideTitle}>{m.popTitle}</h2>
           <p className={styles.lanesNote}>{m.popNote}</p>
+          {saved !== null && <button type="button" className={styles.resumePosition} onClick={(event) => {
+            showPop(event.currentTarget);
+            setScoped(null);
+            setOnly(null);
+            seek(saved);
+          }}>{m.resumePosition(saved)}</button>}
         </div>
         {/* The sheet is only in the window, so the window opens even when there is nothing to play. */}
         <button ref={openRef} type="button" className="btn"
           onClick={() => {
             setPopOpen(true);
-            // The button names the whole work, so a chosen paragraph is let go and the whole work's steps are played.
-            const narrowed = scoped !== null;
-            if (narrowed) setScoped(null);
-            if (!playing && wholeSteps.length > 0) {
-              setStoppedAt(null);
-              setOnly(null);
-              if (narrowed || followingStep(wholeSteps, n) === null) setN(0);
-              setPlaying(true);
-            }
+            // Resume has its own action. Full playback always starts before the first change.
+            setScoped(null);
+            setOnly(null);
+            setPeekAt(null);
+            setStoppedAt(null);
+            setRepeatEnd(null);
+            setN(0);
+            setPlaying(wholeSteps.length > 0);
             requestAnimationFrame(() => (wholeSteps.length > 0 ? playRef : closeRef).current?.focus());
           }}>
           {m.popOpen}
@@ -931,18 +1009,68 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         <span className="visually-hidden"> {spoken}</span>
       </p>
       </div>
-      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={n} session={shownLane} blocked={popOpen || dialog !== null}
-        expanded={expanded} onExpand={() => setExpanded(!expanded)}
+      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={positioned ? n : 0} session={positioned ? shownLane : spans[0]!.number}
+        onPick={revealStep} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
+        expanded={expanded} onExpand={() => {
+          const first = spans[0]?.first ?? 0;
+          setPlaying(false);
+          setOnly(null);
+          setScoped(null);
+          lastPreview.current = null;
+          setCursor(null);
+          setExploreAt(first);
+          setDetailsOpen(false);
+          setExpanded(!expanded);
+          if (!expanded) requestAnimationFrame(() => {
+            const heading = document.getElementById("rp-explore-title");
+            heading?.focus({ preventScroll: true });
+            heading?.scrollIntoView?.({ block: "start" });
+          });
+        }}
         onOpen={(from, number, change) => {
           showPop(from);
           if (change === undefined) playSession(number);
           else { setScoped(null); setOnly(null); seek(change); }
         }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
+      {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} onSelection={followSelection}
+        onClose={() => {
+          setPlaying(false);
+          setExpanded(false);
+          document.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.focus();
+        }}
+        onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
+      <details className={`${exploreCss.more} ${styles.journal}`} open={spans.length === 0 || scoped !== null || detailsOpen}
+        onToggle={(e) => { if (e.target !== e.currentTarget) return;
+          setDetailsOpen(e.currentTarget.open);
+          if (!e.currentTarget.open && !popOpen) setPlaying(false); }}>
+      <summary>Detalji sesija i povijest odlomaka</summary>
       {sessionsCard}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
       <div className={styles.folds}>
+      {shownId !== null && !held && (
+        // A paragraph the reader chose asks for its history, so the card comes open; otherwise it stays closed.
+        <Fold id="replay-history" open={scoped !== null || detailsOpen} title={shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}>
+          {rows.length === 0 ? <p className={replayStyles.meta}>{t.historyNone}</p> : (
+            <ol className={styles.versions} aria-labelledby="replay-history">
+              {rows.map((row, i) => row.row === "gap"
+                ? <li key={i} className={styles.breakNote}>{row.text}</li>
+                : <li key={i}>
+                  <div className={styles.stamp}>
+                    <strong>{row.label}</strong>
+                    <span><span className="visually-hidden">{t.historyOrigin} </span>{row.source}</span>
+                  </div>
+                  <div>
+                    <p>{row.text}</p>
+                    <small>{row.replacedBy === t.historyNotYet || row.replacedBy === t.historyInGap ? row.replacedBy : <>Zamjenjuje je {row.replacedBy}</>}</small>
+                  </div>
+                </li>)}
+            </ol>
+          )}
+          <p className={replayStyles.meta}>{t.historyNote}</p>
+        </Fold>
+      )}
       <Fold id="rp-more" title={m.moreTitle}>
       <div className={stack.stack}>
       <div className={styles.ctl}>
@@ -954,7 +1082,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
               <option value="">{m.jumpUnavailable}</option>
             </select>
           ) : (
-            <select className="input" value="" onChange={(e) => { if (e.currentTarget.value !== "") { showPop(e.currentTarget); jumpTo(Number(e.currentTarget.value)); } }}>
+            <select className="input" value="" onChange={(e) => { if (e.currentTarget.value !== "") { openSession(e.currentTarget, Number(e.currentTarget.value)); } }}>
               <option value="">{m.jumpChoose}</option>
               {spans.map((s) => <option key={s.number} value={s.number}>{m.jumpOption(s.number, sessionDate(s.startedAt))}</option>)}
             </select>
@@ -967,23 +1095,6 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       </div>
       </Fold>
 
-      {shownId !== null && (
-        // A paragraph the reader chose asks for its history, so the card comes open; otherwise it stays closed.
-        <Fold id="replay-history" open={scoped !== null} title={shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}>
-          {rows.length === 0 ? <p className={replayStyles.meta}>{t.historyNone}</p> : (
-            // Scrolls sideways on a narrow screen, so it takes keyboard focus (WCAG 2.1.1).
-            <div className={replayStyles.tableWrap} tabIndex={0} role="region" aria-labelledby="replay-history">
-              <table className={replayStyles.table}>
-                <thead><tr><th scope="col">{t.historyVersion}</th><th scope="col">{t.historyReplaced}</th><th scope="col">{t.historyOrigin}</th></tr></thead>
-                <tbody>{rows.map((row, i) => row.row === "gap"
-                  ? <tr key={i}><td colSpan={3} className={replayStyles.gapRow}>{row.text}</td></tr>
-                  : <tr key={i}><td>{`${row.label}: ${row.text}`}</td><td>{row.replacedBy}</td><td><span className={replayStyles.srcTag}>{row.source}</span></td></tr>)}</tbody>
-              </table>
-            </div>
-          )}
-          <p className={replayStyles.meta}>{t.historyNote}</p>
-        </Fold>
-      )}
       <Fold id="replay-scope" title={t.scopeTitle}>
         <div className={replayStyles.row}>
           <SegmentedControl slide label={t.scopeTitle} value={scoped === null ? "whole" : "one"}
@@ -1004,9 +1115,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           <ul className={replayStyles.gapList}>{spans.map((s) => (
             <li key={s.number}>
               <span>{m.sessionRow(s.number, sessionDate(s.startedAt), `${m.sessionLength(sessionMinutes(s))}, ${m.sessionChanges(s.first, s.last)}`)}</span>
-              {hereSession?.number === s.number
-                ? <span className={replayStyles.meta}>{m.sessionNow}</span>
-                : <button type="button" className={"btn secondary"} onClick={(e) => { showPop(e.currentTarget); jumpTo(s.number); }}>{m.sessionGo(s.number)}</button>}
+              <button type="button" className="btn secondary" aria-current={hereSession?.number === s.number ? "true" : undefined}
+                onClick={(e) => openSession(e.currentTarget, s.number)}>{m.sessionGo(s.number)}</button>
             </li>
           ))}</ul>
           <p className={replayStyles.meta}>{m.timeNote}</p>
@@ -1027,6 +1137,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         </Fold>
       )}
       </div>
+      </details>
       </div>
     </div>
   );
@@ -1035,6 +1146,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
   const entry = useReplayEntry(workHref, "teacher");
+  const scope = positionScope(session?.tag, "teacher", documentId, entry.submittedRevision);
   const { outcome, retry, current } = useReplay(documentId, session, entry.submittedRevision === undefined
     ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
@@ -1048,7 +1160,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       ? <PageState kind="empty" text={m.empty} />
       : (
         <>
-          <N09Player key={JSON.stringify([documentId, entry.target])} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
+          <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
             pasteAbove={pasteAbove} />
           <p className="meta">{m.foot}</p>
         </>
