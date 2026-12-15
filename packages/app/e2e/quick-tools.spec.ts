@@ -230,14 +230,17 @@ test.describe("Writing across the phone dock breakpoint", () => {
     const dock = page.locator('[data-student-dock=""]');
     const bold = dock.getByRole("button", { name: "Podebljano", exact: true });
     await bold.tap();
+    const visibleHeight = (height: number) => page.evaluate(value => {
+      Object.defineProperty(visualViewport!, "height", { configurable: true, value });
+      visualViewport!.dispatchEvent(new Event("resize"));
+    }, height);
+    await visibleHeight(456);
     await page.keyboard.type("Zakljucak");
     const end = editor.locator("strong, b").filter({ hasText: "Zakljucak" });
     await expect(end).toBeInViewport();
     await page.setViewportSize({ width: 780, height: 360 });
-    await page.evaluate(() => {
-      Object.defineProperty(visualViewport!, "height", { configurable: true, value: 172 });
-      visualViewport!.dispatchEvent(new Event("resize"));
-    });
+    await visibleHeight(172);
+    await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
     const dismiss = page.getByRole("button", { name: "Spusti tipkovnicu" });
     await expect(editor).toBeFocused();
     await page.keyboard.type(" rada");
@@ -260,7 +263,17 @@ test.describe("Writing across the phone dock breakpoint", () => {
     await dock.locator('[data-dock="write"]').tap();
     await expect(editor).toBeFocused();
     await expect(end).toHaveText("Zakljucak rada");
-    expect(await editor.evaluate(field => field.textContent)).toContain(paragraphs.join(""));
+    // Off-screen paragraphs can be placeholders. Copy the full selection
+    // through the editor without sharing the system clipboard with other tests.
+    await page.keyboard.press("Control+A");
+    const copied = await editor.evaluate(field => {
+      const data = new DataTransfer();
+      field.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: data }));
+      return data.getData("text/plain");
+    });
+    const lines = copied.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    expect(lines.at(-1)).toBe("Zakljucak rada");
+    expect(lines.slice(-501, -1)).toEqual(paragraphs);
   });
 
   test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ page }) => {
