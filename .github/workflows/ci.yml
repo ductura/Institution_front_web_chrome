@@ -248,7 +248,9 @@ jobs:
         run: |
           echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
           echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "setup-start=$(date +%s)" >> "$GITHUB_OUTPUT"
       - name: Browser cache
+        id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -263,6 +265,7 @@ jobs:
           key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
           restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
       - name: System packages from the cache
+        id: apt-unpack
         run: |
           set -euo pipefail
           echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
@@ -270,6 +273,7 @@ jobs:
           n=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)
           find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' -exec sudo cp -t /var/cache/apt/archives/ {} +
           echo "apt cache: $n package file(s)"
+          echo "count=$n" >> "$GITHUB_OUTPUT"
       # e2e matrica (DAN-755): svi preglednici matrice; chrome i msedge su
       # pravi Google Chrome i Microsoft Edge, obvezni u CI-ju. Na pull
       # requestu chromium, firefox i webkit (PM2-R13, plan M0.3); chrome, edge i
@@ -293,6 +297,37 @@ jobs:
         with:
           path: ~/.cache/apt-debs
           key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+      # A fallback is not a full root-cache hit. Keep cache I/O in the measured
+      # interval; the browser action's post-job save is reported separately.
+      - name: Browser cache evidence
+        continue-on-error: true
+        shell: bash
+        env:
+          CI_EVENT: ${{ github.event_name }}
+          CI_REF: ${{ github.ref }}
+          RUNNER_IMAGE: ${{ steps.pw.outputs.image }}
+          RUNNER_ARCH: ${{ runner.arch }}
+          PLAYWRIGHT_VERSION: ${{ steps.pw.outputs.version }}
+          SETUP_STARTED: ${{ steps.pw.outputs.setup-start }}
+          BROWSER_CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+          APT_CACHE_HIT: ${{ steps.apt-cache.outputs.cache-hit }}
+          APT_MATCHED_KEY: ${{ steps.apt-cache.outputs.cache-matched-key }}
+          APT_RESTORED_PACKAGES: ${{ steps.apt-unpack.outputs.count }}
+        run: |
+          elapsed=$(( $(date +%s) - SETUP_STARTED ))
+          apt_state=miss
+          if [ "$APT_CACHE_HIT" = true ]; then apt_state=exact
+          elif [ -n "$APT_MATCHED_KEY" ]; then apt_state=partial; fi
+          {
+            echo '### Browser cache evidence'
+            printf -- '- Event/ref: `%s` / `%s`\n' "$CI_EVENT" "$CI_REF"
+            printf -- '- Runner / Playwright: `%s` / `%s` / `%s`\n' "$RUNNER_IMAGE" "$RUNNER_ARCH" "$PLAYWRIGHT_VERSION"
+            printf -- '- Browser binaries exact hit: `%s`\n' "${BROWSER_CACHE_HIT:-false}"
+            printf -- '- APT cache: `%s`; restored packages: `%s`\n' "$apt_state" "$APT_RESTORED_PACKAGES"
+            printf -- '- Restored APT key: `%s`\n' "${APT_MATCHED_KEY:-none}"
+            printf -- '- Setup before tests: %s s (restores + install + APT save).\n' "$elapsed"
+            echo 'Installation time is shown in its step. Add Post Browser cache separately for the full cache cost.'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
