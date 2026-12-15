@@ -1,6 +1,6 @@
 # Ductura na fizičkim mobitelima
 
-GitHub Actions → **BrowserStack mobile** otvara samo ogledni rad na stagingu. Za rad je potreban [BrowserStack Automate s mobilnim uređajima](https://www.browserstack.com/docs/automate/selenium/select-browsers-and-devices). Testovi troše minute na tom računu. Pokreću se jedan po jedan na iPhoneu 15 (iOS 17, Safari) i Samsungu Galaxy S23 (Android 13, Chrome).
+GitHub Actions → **BrowserStack mobile** prvo otvara ogledni rad na stagingu. Za rad je potreban [BrowserStack Automate s mobilnim uređajima](https://www.browserstack.com/docs/automate/selenium/select-browsers-and-devices). Testovi troše minute na tom računu. Pokreću se jedan po jedan na iPhoneu 15 (iOS 17, Safari) i Samsungu Galaxy S23 (Android 13, Chrome).
 
 ## Prvo pokretanje
 
@@ -22,3 +22,9 @@ U **Settings → Secrets and variables → Actions → Variables** postavi varij
 - Širina stranice u šest kontrolnih točaka. Uspjeh sam po sebi ne dokazuje vizualnu jednakost ni prikaz softverske tipkovnice. Zasebni testovi `packages/app/e2e/replay-roles.spec.ts` pokrivaju pojedinačne promjene uz simulirani API.
 
 Ako odabrani uređaj nije dostupan, provjeri plan i kombinaciju uređaja i sustava u BrowserStacku. Uređaji se biraju u `scripts/ci/browserstack.mjs`. Ako okretanje nije podržano, test pada. Ne zamjenjuje ga simulirana promjena širine.
+
+## Sesije u Safariju
+
+Nakon oglednog rada iPhone otvara prazan dokument u istom pregledniku. GitHub Actions iz odabrane revizije gradi komponentu N09Player i prenosi je na uređaj kroz WebDriver. Četiri izmišljene sesije nastaju u pregledniku. Dodatna stranica ne objavljuje se na stagingu. Ovaj korak ne provjerava prijavu ni dohvat zapisa iz API-ja.
+
+U zapisniku potraži `session-1`, `session-2`, `pause`, `resume-pause`, `session-landscape`, `session-portrait` i `session-return`. Test koristi lijevi birač u Safariju. Provjerava napredovanje i mirovanje nakon dodira iste tipke, položaj nakon okretanja i povratak na početak prve sesije. Za pregled snimke u BrowserStacku odaberi Ductura i izgradnju `Staging <broj pokretanja>-<pokušaj>`. Dodatni koraci produljuju iPhone sesiju i mogu povećati potrošnju minuta. Samsung zadržava postojeći scenarij.
