@@ -142,8 +142,11 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     await openPlan.click();
     await dialog.getByText('Zajednički plan dorade').click();
     await dialog.getByRole('button', { name: 'Pregledaj odgovore (1)' }).click();
-    await expect(dialog.getByText(text, { exact: true })).toBeVisible();
-    await expect(dialog.locator('ins:visible').first()).toBeVisible();
+    const item = dialog.getByRole('region', { name: 'Zajednički plan' }).locator('details[open]:visible');
+    await expect(item.locator('p').filter({ hasText: 'Odgovor studenta' })).toContainText(text);
+    const change = item.locator('[data-comment-change]');
+    await expect(change).toContainText('Voda dotječe s krova.');
+    await expect(change.locator('ins').first()).toBeVisible();
     const [accepted] = await Promise.all([
       teacher.waitForResponse(r => r.url() === webOrigin + steps && r.request().method() === 'POST'),
       dialog.getByRole('button', { name: 'Prihvati stavku' }).click(),
