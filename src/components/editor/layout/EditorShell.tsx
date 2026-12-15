@@ -67,6 +67,54 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       root.style.removeProperty("--writing-height");
       root.removeAttribute("data-writing-viewport");
     };
+    // Chrome on a Galaxy S23 can hide the IME during rotation while the
+    // same paragraph stays focused. Never refocus or move the selection.
+    let portraitWriter: Element | null = null;
+    let portraitWidth = 0;
+    let reopen: number | undefined;
+    let release: (() => void) | undefined;
+    const cancelReopen = () => {
+      portraitWriter = null;
+      window.clearTimeout(reopen);
+      release?.();
+    };
+    const trackKeyboard = (field: Element, obscured: number) => {
+      const keyboard = (navigator as Navigator & { virtualKeyboard?: { show(): void } }).virtualKeyboard;
+      if (!keyboard || typeof keyboard.show !== "function") return;
+      if (window.innerWidth < window.innerHeight) {
+        cancelReopen();
+        if (obscured >= 80) {
+          portraitWriter = field;
+          portraitWidth = window.innerWidth;
+        }
+        return;
+      }
+      if (obscured >= 80) {
+        cancelReopen();
+        return;
+      }
+      if (portraitWriter !== field || window.innerWidth <= portraitWidth) return;
+      portraitWriter = null;
+      reopen = window.setTimeout(() => {
+        if (document.activeElement !== field || !phone.matches || !scroll.contains(field)
+            || window.innerWidth <= window.innerHeight || viewport.scale > 1.05
+            || window.innerHeight - viewport.height >= 80 || viewport.offsetTop >= 80
+            || field.getAttribute("inputmode") === "none" || !field.matches('[contenteditable="true"]')) return;
+        const previous = field.getAttribute("virtualkeyboardpolicy");
+        field.setAttribute("virtualkeyboardpolicy", "manual");
+        release = () => {
+          release = undefined;
+          if (previous === null) field.removeAttribute("virtualkeyboardpolicy");
+          else field.setAttribute("virtualkeyboardpolicy", previous);
+        };
+        try {
+          keyboard.show();
+          reopen = window.setTimeout(cancelReopen, 500);
+        } catch {
+          cancelReopen();
+        }
+      }, 350);
+    };
     let followInput = false;
     const fit = () => {
       const typed = followInput;
@@ -78,9 +126,11 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       const obscured = Math.max(viewport.offsetTop, window.innerHeight - viewport.height);
       if (!phone.matches || !field?.matches('.ProseMirror[contenteditable="true"]') || !scroll.contains(field)
           || viewport.scale > 1.05 || viewport.height <= 0) {
+        cancelReopen();
         reset();
         return;
       }
+      trackKeyboard(field, obscured);
       if (obscured < 80) {
         if (root.hasAttribute("data-writing-viewport")) reset();
         // Follow edits with a hardware keyboard too, without pinning the
@@ -132,6 +182,8 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     scroll.addEventListener("input", input, true);
     root.addEventListener("focusin", schedule);
     root.addEventListener("focusout", schedule);
+    root.addEventListener("focusout", cancelReopen);
+    root.addEventListener("pointerdown", cancelReopen, true);
     return () => {
       cancelAnimationFrame(pending);
       window.clearTimeout(settled);
@@ -142,6 +194,9 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       scroll.removeEventListener("input", input, true);
       root.removeEventListener("focusin", schedule);
       root.removeEventListener("focusout", schedule);
+      root.removeEventListener("focusout", cancelReopen);
+      root.removeEventListener("pointerdown", cancelReopen, true);
+      cancelReopen();
       reset();
     };
   }, [experience]);

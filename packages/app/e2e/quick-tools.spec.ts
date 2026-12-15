@@ -215,6 +215,46 @@ test.describe("Touch controls while writing a real student work", () => {
 
 test.describe("Writing across the phone dock breakpoint", () => {
   test.use({ hasTouch: true, isMobile: true });
+  for (const dismiss of [false, true]) {
+    test(`Galaxy S23 rotation: ${dismiss ? "respect dismissal" : "restore the open keyboard once"}`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 649 });
+      const editor = await openEditor(page);
+      await page.keyboard.type("Vrtovi");
+      await page.evaluate(() => {
+        const view = visualViewport!;
+        const height = (value: number) => {
+          Object.defineProperty(view, "height", { configurable: true, value });
+          view.dispatchEvent(new Event("resize"));
+        };
+        Object.defineProperty(navigator, "virtualKeyboard", { configurable: true, value: {
+          show() {
+            const field = document.activeElement!;
+            if (field.getAttribute("virtualkeyboardpolicy") !== "manual") throw Error("automatic policy");
+            field.setAttribute("data-show-count", String(Number(field.getAttribute("data-show-count")) + 1));
+            height(150);
+          },
+        } });
+        height(355);
+      });
+      await expect(page.locator("[data-writing-viewport]")).toHaveCount(1);
+      await page.setViewportSize({ width: 705, height: 280 });
+      await page.evaluate(() => {
+        Reflect.deleteProperty(visualViewport!, "height");
+        visualViewport!.dispatchEvent(new Event("resize"));
+      });
+      if (dismiss) await editor.blur();
+      else {
+        await expect(editor).toHaveAttribute("data-show-count", "1");
+        await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
+        await expect(editor).toBeFocused();
+      }
+      await page.waitForTimeout(950);
+      expect(await editor.getAttribute("data-show-count")).toBe(dismiss ? null : "1");
+      await expect(editor).not.toHaveAttribute("virtualkeyboardpolicy", "manual");
+      await expect(editor).toContainText("Vrtovi");
+    });
+  }
+
   test("Android-sized screen: edit the end of a 15,000-word work across rotation", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 780 });
     const editor = await openEditor(page);
