@@ -126,7 +126,7 @@
   function registerScreen(key,render,action,after,firstText){
     register(key,{
       render(c){return '<div class="cc-wrap">'+render(c)+'</div>'},
-      action(c,cmd,el){
+      action(c,cmd,el,event){
         const id=el.dataset.ccid||'';
         switch(cmd){
           case 'cc-recover':{
@@ -144,7 +144,7 @@
           case 'cc-defense':focusBlock(c,id);return c.go('defense',id?{block:id,practice:!c.teacher}:{});
           case 'cc-ready':return c.go('readiness');
           case 'cc-portfolio':return c.go('portfolio',{block:id});
-          default:if(cmd.startsWith('cc-'))return action(c,cmd.slice(3),id,el)
+          default:if(cmd.startsWith('cc-'))return action(c,cmd.slice(3),id,el,event)
         }
       },
       firstText, mount(c){return after?.(c)}
@@ -607,13 +607,34 @@
       (r.reflection&&(c.teacher||r.status!=='practice')?conversation(c.author||'Student',r.reflection,r.asked):'')+comment)+
       ((practiceLink||c.teacher)?card(smallTitle('Pitanja uz isti odlomak')+practiceLink+(c.teacher?row(go('defense','Dodaj pitanje','Plus',r.pid)) : '')):''),board)
   }
-  registerScreen('readiness',renderReady,(c,cmd,id)=>{
+  // A redraw replaces the activated control. Keep keyboard users at the
+  // equivalent control, but reveal the stacked detail without focusing inputs on taps.
+  function refreshReady(c,event,target,message){
+    if(!live(c))return c.refresh(message);
+    if(message)c.refresh(message);else c.redraw();
+    if(event?.detail===0){
+      const next=target==='summary'?element(c,'read-note')?.closest('details')?.querySelector('summary'):
+        c.root.querySelector(target);
+      (next||c.root.querySelector('[data-do=cc-ready-add]'))?.focus();
+    }else if(event&&!message&&window.matchMedia('(max-width:820px)').matches){
+      const card=c.root.querySelector('.cc-columns > .d-stack:first-child > .d-card');
+      const scroll=c.root.closest('.d-scroll');
+      if(card&&scroll){
+        const offset=card.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+        if(offset<0)scroll.scrollTop+=offset;
+      }
+    }
+  }
+  registerScreen('readiness',renderReady,(c,cmd,id,el,event)=>{
     const m=model(c),u=ui(c),r=pick(m.ready,u.ready);
-    if(cmd==='ready-item'){u.ready=id;u.addReady=false;focusBlock(c,pick(m.ready,id)?.pid);return live(c)?c.redraw():c.refresh()}
+    if(cmd==='ready-item'){
+      u.ready=id;u.addReady=false;focusBlock(c,pick(m.ready,id)?.pid);
+      return refreshReady(c,event,el.matches('.cc-slice')?'.cc-slice[aria-pressed=true]':'.cc-choice[aria-pressed=true]')
+    }
     if(cmd==='ready-add'||cmd==='ready-cancel'){
       if(cmd==='ready-cancel')delete u.readyForm;
       u.addReady=cmd==='ready-add'&&c.teacher;
-      return live(c)?c.redraw():c.refresh()
+      return refreshReady(c,event,u.addReady?'#cc-anchor':'[data-do=cc-ready-add]')
     }
     if(cmd==='practice'){choose(c,id);u.mapMissing=false;return c.go('defense')}
     if(live(c)){
@@ -638,7 +659,7 @@
       const request=m.reading?.version===c.version?m.reading.request:'';
       u.decisions?.delete(decisionKey(c));
       m.reading={request,message,status:cmd==='read-ok'?'ready':'practice',version:c.version,date:time(c)};
-      return c.refresh((live(c)?'Odluka je privatno zabilježena uz ':'Odluka je zabilježena uz ')+c.version+'.')
+      return refreshReady(c,event,'summary',(live(c)?'Odluka je privatno zabilježena uz ':'Odluka je zabilježena uz ')+c.version+'.')
     }
     if(cmd==='ready-save'&&c.teacher){
       const pid=read(c,'anchor'),focus=read(c,'focus');
@@ -647,7 +668,7 @@
       if(live(c))Object.assign(p,{text:paragraph(c,pid)?.text,version:c.version});
       delete u.readyForm;
       m.ready.unshift(p);u.ready=p.id;u.addReady=false;
-      return c.refresh('Dodana je nova točka pripreme.')
+      return refreshReady(c,event,'#cc-comment','Dodana je nova točka pripreme.')
     }
     if(!r)return;
     if(cmd==='ready-ask'&&!c.teacher&&r.status==='practice'){
@@ -660,7 +681,7 @@
       if(cmd==='ready-again'&&!comment)return msg(c,'Napiši što još treba uvježbati.','comment');
       u.decisions?.delete(decisionKey(c,r));
       Object.assign(r,{comment,status:cmd==='ready-ok'?'ready':'practice',updated:time(c)});
-      c.refresh(live(c)?'Odluka je spremljena privatno.':cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
+      refreshReady(c,event,'[data-do=cc-'+cmd+']',live(c)?'Odluka je spremljena privatno.':cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
     }
   },c=>{
     const d=exchange(c,'readiness',whole(c));
