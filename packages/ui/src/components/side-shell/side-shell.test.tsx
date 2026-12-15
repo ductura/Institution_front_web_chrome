@@ -166,6 +166,22 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(accountButton().getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("dismisses the account menu when rotating into or out of the phone drawer", () => {
+    const { menu } = mount({ title: "Moji zadaci", person: { name: "Ana Ivić", role: "Student" } });
+    act(() => menu.click());
+    for (const nextWide of [true, false]) {
+      act(() => accountButton().click());
+      expect(accountButton().getAttribute("aria-expanded")).toBe("true");
+      const panel = document.getElementById(accountButton().getAttribute("aria-controls")!)!;
+      act(() => panel.querySelector<HTMLElement>("a[href], button")!.focus());
+      wide = nextWide;
+      act(() => listeners.forEach((fn) => fn()));
+      expect(document.activeElement).toBe(nextWide ? accountButton() : menu);
+      expect(menu.getAttribute("aria-expanded")).toBe("false");
+      expect(accountButton().getAttribute("aria-expanded")).toBe("false");
+    }
+  });
+
   it("following a link closes it, and so does a window that grows to 641 px", () => {
     const { side, menu } = mount();
     act(() => menu.click());

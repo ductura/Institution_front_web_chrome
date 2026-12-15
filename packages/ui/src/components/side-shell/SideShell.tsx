@@ -241,6 +241,15 @@ export function SideShell({
     const tablet = window.matchMedia("(min-width: 641px)");
     const read = () => {
       const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
+      // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.
+      if ((next === "mobile") !== (modeRef.current === "mobile")) {
+        const active = document.activeElement;
+        if (active && avatarRef.current?.contains(active) && !active.closest('dialog, [role="dialog"]')) {
+          const hiddenAvatar = next === "mobile" && active.closest('aside[data-here="true"]');
+          (hiddenAvatar ? menu : avatarButton).current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+      }
       if (next !== modeRef.current || !ready) {
         modeRef.current = next;
         setMode(next);

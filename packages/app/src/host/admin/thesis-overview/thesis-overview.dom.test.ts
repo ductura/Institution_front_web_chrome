@@ -57,6 +57,21 @@ describe("Završni i diplomski radovi", () => {
     expect([...host!.querySelectorAll("th")].map((h) => h.textContent).join("|")).not.toMatch(/ocjen/i);
   });
 
+  it("iz prazne faze vraća sve radove i fokus na odabir faze", async () => {
+    const calls = stub(({ url }) => Response.json({ works: url.searchParams.has("stage") ? [] : [work("a")], next: null }));
+    await mount();
+    const select = host!.querySelector("select") as HTMLSelectElement;
+    await act(async () => { select.value = "defended"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await settle();
+    button("Prikaži sve radove").focus();
+    await click("Prikaži sve radove");
+    expect(overview(calls).map((c) => c.url.searchParams.get("stage"))).toEqual([null, "defended", null]);
+    expect(select.value).toBe("");
+    expect(document.activeElement).toBe(select);
+    expect(rowsCount()).toBe(1);
+    expect(button("Prikaži sve radove")).toBeUndefined();
+  });
+
   it("filtar šalje samo dopuštenu fazu", async () => {
     const calls = stub(() => Response.json({ works: [], next: null }));
     await mount();
@@ -109,6 +124,7 @@ describe("Završni i diplomski radovi", () => {
   it("prazan popis ustanove je zasebno stanje", async () => {
     stub(() => Response.json({ works: [], next: null }));
     await mount();
+    expect(button("Prikaži sve radove")).toBeUndefined();
     expect(text()).toContain("Ustanova još nema završnih ni diplomskih radova");
   });
 
