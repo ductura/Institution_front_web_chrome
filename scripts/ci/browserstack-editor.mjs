@@ -1,0 +1,58 @@
+// Device assertions use only rendered controls and the document, never editor commands.
+const field = '.ProseMirror[contenteditable="true"]';
+const keyboard = 'button[aria-label="Spusti tipkovnicu"]';
+const marker = '72941386';
+const citation = '[data-citation][data-source-id="726663aa-bf43-472c-8477-23e4e6d206a5"]';
+
+export async function checkEditor({ execute, until, tap, type, rotate, snapshot, stage, choose, keyboardVisible }) {
+  const expect = (label, script, ...args) => {
+    stage(label);
+    return until(() => execute(script, ...args));
+  };
+  const writing = (label, cited) => expect(label, `
+    const [field, key, marker, citation, cited] = arguments;
+    const editor = document.querySelector(field);
+    const buttons = Array.from(document.querySelectorAll(key)).filter(b => b.getClientRects().length);
+    if (!editor || document.activeElement !== editor || !editor.textContent.includes(marker)
+        || buttons.length !== 1 || (cited && editor.querySelectorAll(citation).length !== 1)) return false;
+    const button = buttons[0], box = button.getBoundingClientRect(), vv = visualViewport;
+    const hit = document.elementFromPoint(box.x + box.width/2, box.y + box.height/2);
+    return box.width >= 44 && box.height >= 44 && button.contains(hit)
+      && box.left >= vv.offsetLeft - 1 && box.right <= vv.offsetLeft + vv.width + 1
+      && box.top >= vv.offsetTop - 1 && box.bottom <= vv.offsetTop + vv.height + 1;
+  `, field, keyboard, marker, citation, cited);
+
+  await expect('render editor', 'return !!document.querySelector(arguments[0])', field + ' p');
+  await tap(field + ' p');
+  await type(field, marker);
+  await keyboardVisible(true);
+  await writing('typing in portrait', false);
+  await snapshot('editor-portrait');
+  const style = '[data-student-dock] select[aria-label="Stil odlomka"]';
+  for (const [label, tag] of [['Poglavlje', 'h2'], ['Tekst', 'p']]) {
+    await choose(style, label);
+    await expect('verify style ' + tag, 'return document.querySelector(arguments[0])?.textContent.includes(arguments[1])',
+      field + ' ' + tag, marker);
+    if (!await execute('return document.activeElement === document.querySelector(arguments[0])', field)) await tap(field + ' ' + tag);
+  }
+  await tap('[data-student-dock] button[aria-label="Umetni navod"]');
+  await tap('[role="listbox"] [role="option"]');
+  await tap('form button[type="submit"]');
+  await expect('insert citation', 'return document.querySelectorAll(arguments[0]).length === 1', field + ' ' + citation);
+  await tap(field + ' p');
+  await writing('return to writing', true);
+  await rotate('LANDSCAPE');
+  await keyboardVisible(true);
+  await writing('landscape keyboard', true);
+  await snapshot('editor-landscape');
+  await tap(keyboard);
+  await expect('dismiss keyboard', 'return document.activeElement !== document.querySelector(arguments[0])', field);
+  await keyboardVisible(false);
+  await rotate('PORTRAIT');
+  await expect('restore navigation', `
+    const editor = document.querySelector(arguments[0]);
+    return !!document.querySelector('[data-student-dock] [data-dock="write"]')?.getClientRects().length
+      && editor?.textContent.includes(arguments[1]) && editor.querySelectorAll(arguments[2]).length === 1;
+  `, field, marker, citation);
+  await snapshot('editor-return');
+}

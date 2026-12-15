@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { checkReplay, loadReplay } from './browserstack-replay.mjs';
+import { checkEditor } from './browserstack-editor.mjs';
 import { exercise } from './browserstack-scenario.mjs';
 
 const devices = {
@@ -8,11 +9,14 @@ const devices = {
 };
 const phone = process.argv[2];
 const replayOnly = process.env.REPLAY_ONLY === 'true';
+const editorOnly = process.env.EDITOR_ONLY === 'true';
+const offline = replayOnly || editorOnly;
+if (editorOnly && (replayOnly || phone !== 'iphone')) throw new Error('Editor requires a dedicated iPhone run');
 if (replayOnly && phone !== 'iphone') throw new Error('Replay requires iphone');
 if (!Object.hasOwn(devices, phone)) throw new Error('Expected iphone or samsung');
 const [deviceName, osVersion, browserName] = devices[phone];
 const { STAGING_URL, BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = process.env;
-if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || (!replayOnly && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL)))
+if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || (!offline && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL)))
   throw new Error('Configure BrowserStack and the staging origin');
 const auth = Buffer.from(BROWSERSTACK_USERNAME + ':' + BROWSERSTACK_ACCESS_KEY).toString('base64');
 const endpoint = 'https://hub-cloud.browserstack.com/wd/hub/session';
@@ -112,18 +116,18 @@ async function nativeControls(run) {
   }
 }
 
-async function tapReplay(selector) {
-  stage = 'locate replay control';
+async function tapAccessible(selector) {
+  stage = 'locate accessible control';
   const label = await execute('return document.querySelector(arguments[0]).getAttribute("aria-label")', selector);
   const tapped = await nativeControls(async ({ named, click }) => {
     const id = label && await named(label);
     if (!id) return false;
-    stage = 'native replay tap';
+    stage = 'native control tap';
     await click(id);
     return true;
   });
   if (!tapped) await actions.tap(selector);
-  console.log('Replay tap', tapped ? 'native' : 'web');
+  console.log('Control tap', tapped ? 'native' : 'web');
 }
 
 async function chooseSession(selector, number) {
@@ -131,10 +135,21 @@ async function chooseSession(selector, number) {
   const label = await execute(
     'return Array.from(document.querySelector(arguments[0]).options).find(o => Number(o.value) === arguments[1]).textContent',
     selector, number);
-  await tapReplay(selector);
-  stage = 'native session ' + number;
+  await pickOption(selector, label, number);
+  stage = 'confirm session ' + number;
+}
+
+async function pickOption(selector, label, number) {
+  await tapAccessible(selector);
+  stage = number ? 'native session ' + number : 'native paragraph style';
   await nativeControls(async ({ find, click, named, visible }) => {
     const match = async () => {
+      if (!number) {
+        const item = await named(label);
+        if (item) return { item };
+        const wheel = await find('class name', 'XCUIElementTypePickerWheel');
+        return wheel && { wheel };
+      }
       const prefix = 'Sesija ' + number + ',';
       const item = await named(label) || await visible(
         `label BEGINSWITH "${prefix}" OR name BEGINSWITH "${prefix}" OR value BEGINSWITH "${prefix}"`);
@@ -161,7 +176,6 @@ async function chooseSession(selector, number) {
       if (done) await click(done);
     }
   });
-  stage = 'confirm session ' + number;
 }
 
 const actions = {
@@ -182,7 +196,7 @@ const actions = {
       await sleep(600);
       if (!await focused()) {
         console.log(phone, 'paragraph not focused, trying the writing control');
-        await actions.tap('#dock [data-act="startWriting"]');
+        await actions.tap(editorOnly ? '[data-student-dock] [data-dock="write"]' : '#dock [data-act="startWriting"]');
         stage = 'editor focus after writing control';
       }
     }
@@ -267,13 +281,13 @@ try {
     ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
-      projectName: 'Ductura', buildName: (replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
-      sessionName: replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
+      projectName: 'Ductura', buildName: (editorOnly ? 'Editor ' : replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
+      sessionName: editorOnly ? 'Student editor iPhone' : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
     },
   } } });
   if (!result.sessionId) throw new Error('Missing session');
   session = '/' + encodeURIComponent(result.sessionId);
-  if (!replayOnly) {
+  if (!offline) {
     stage = 'open sample';
     await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
     await exercise(actions);
@@ -281,9 +295,21 @@ try {
   if (phone === 'iphone') {
     stage = 'prepare secure context';
     await command('/url', { url: 'https://example.com/' });
-    await loadReplay(execute, step => { stage = step; });
-    stage = 'render replay';
-    await checkReplay({ ...actions, execute, until, tap: tapReplay, choose: chooseSession });
+    const mark = step => { stage = step; };
+    await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
+    if (editorOnly) {
+      await checkEditor({ ...actions, execute, until, stage: mark, choose: pickOption,
+        keyboardVisible: async shown => {
+          mark(shown ? 'show iOS keyboard' : 'hide iOS keyboard');
+          await nativeControls(({ visible }) => until(async () =>
+            Boolean(await visible('type == "XCUIElementTypeKeyboard"')) === shown, 10000));
+        },
+        tap: selector => selector.includes('aria-label') ? tapAccessible(selector) : actions.tap(selector),
+      });
+    } else {
+      stage = 'render replay';
+      await checkReplay({ ...actions, execute, until, tap: tapAccessible, choose: chooseSession });
+    }
   }
   passed = true;
 } catch (error) {
