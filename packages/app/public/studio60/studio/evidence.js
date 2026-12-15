@@ -432,5 +432,5 @@
   window.D30.research = ctx => ctx.data.research ??= init(ctx);
   window.D30.parseTable = parseCSV;
   window.D30.tableDraft = tableDraft;
-  for(const [key,render] of Object.entries({evidence,values,glossary,audit}))register(key,{render,mount,action,firstText});
+  for(const [key,render] of Object.entries({evidence,values,glossary,audit}))register(key,{render,mount,action,firstText:key==='audit'?()=>true:firstText});
 })();

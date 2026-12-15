@@ -351,6 +351,10 @@
     }
     ctx.refresh();
   }
+  function bindPdfLinks(ctx,u){
+    on(ctx,'src-block',id=>{u.block=id;u.quote='';u.quoteAt=undefined;u.mark='';ctx.pick(id);ctx.refresh();});
+    on(ctx,'src-ref',id=>{u.source=id;});
+  }
   function mountPdf(ctx){
     let alive=true, pdf=null,task=null;
     const u=ctx.args?.preview||ctx.ui.srcPdf, file=u.original||getDoc(ctx,u.file);
@@ -359,8 +363,7 @@
     }
     if(ctx.args?.preview)ctx.root.addEventListener('keydown',back);
     on(ctx,'src-file',id=>{chooseMark(u,null);u.file=id;u.removing=false;ctx.refresh();});
-    on(ctx,'src-block',id=>{u.block=id;u.quote='';u.quoteAt=undefined;u.mark='';ctx.pick(id);ctx.refresh();});
-    on(ctx,'src-ref',id=>{u.source=id;});
+    bindPdfLinks(ctx,u);
     on(ctx,'src-page',page=>gotoPage(ctx,page));
     q(ctx,'#src-page')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
     const upload=q(ctx,'#src-upload');
@@ -378,8 +381,8 @@
       await addFile(ctx,e.target.files[0],()=>alive,file);
       if(confirmFile&&alive())confirmFile.disabled=false;
     });
-    const excerpt=q(ctx,'.src-excerpt'), use=q(ctx,'[data-do="src-selection"]');
     function captureSelection(){
+      const excerpt=q(ctx,'.src-excerpt'), use=q(ctx,'[data-do="src-selection"]');
       const s=window.getSelection();
       if(!alive || !s || !s.rangeCount || !excerpt || !use || s.isCollapsed)return;
       if(!excerpt.contains(s.anchorNode) || !excerpt.contains(s.focusNode))return;
@@ -442,7 +445,21 @@
       task?.cancel();pdf?.close().catch(()=>{});
     };
   }
-  register('pdf',{render:renderPdf,action:pdfAction,mount:mountPdf});
+  register('pdf',{render:renderPdf,action:pdfAction,mount:mountPdf,firstText(ctx,next){
+    // Leave the active file picker, page render and annotation canvas mounted.
+    const links=q(ctx,'.src-links');
+    if(!links)return false;
+    const u=ctx.ui.srcPdf;
+    Object.assign(ctx,next);
+    if(!u.block&&!u.mark)u.block=ctx.blocks[0].id;
+    const refFocused=document.activeElement===q(ctx,'#src-ref');
+    const template=document.createElement('template');
+    template.innerHTML=renderPdf(ctx);
+    links.replaceWith(template.content.querySelector('.src-links'));
+    bindPdfLinks(ctx,u);
+    if(refFocused)q(ctx,'#src-ref')?.focus({preventScroll:true});
+    return false;
+  }});
 
   // Two independent reading positions can also be synchronised by progress.
   function readState(ctx){
@@ -487,7 +504,26 @@
       </article>
     </section>`;
   }
+  // A work can already have headings or captions before its first paragraph.
+  // Refresh only the tool so the teacher menu and the active search stay open.
+  function firstText(ctx,next){
+    const active=document.activeElement;
+    const id=ctx.root.contains(active)&&active.id;
+    const search=q(ctx,'#src-search')?.value;
+    const range=id&&active.selectionStart!=null?[active.selectionStart,active.selectionEnd]:null;
+    Object.assign(ctx,next);
+    ctx.root.innerHTML=this.render(ctx);
+    this.mount(ctx);
+    if(search!==undefined)q(ctx,'#src-search').value=search;
+    const field=id&&document.getElementById(id);
+    if(field){
+      field.focus({preventScroll:true});
+      if(range)field.setSelectionRange(...range);
+    }
+    return false;
+  }
   register('split',{
+    firstText,
     render(ctx){
       if(!ctx.chapters.length)return `<p class="d-empty">${ctx.privateReview&&ctx.teacher&&!ctx.imported?'Usporedno čitanje bit će dostupno kad student započne prvo poglavlje.':'Dodaj poglavlje u rad za usporedno čitanje.'}</p>`;
       const u=readState(ctx);
@@ -692,7 +728,7 @@
     }
   }
   register('indexes',{
-    render:renderIndexes,
+    render:renderIndexes, firstText,
     action(ctx,cmd,el){
       const {cfg,u,all,lines}=collect(ctx);
       const e=all.find(v=>v.id===u.edit);

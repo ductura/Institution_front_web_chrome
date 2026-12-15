@@ -120,7 +120,7 @@
     <span class="cc-pos ${done?'cc-ok':''}">${done?icon('Check',16):two(num)}</span>
     <span class="cc-text"><b>${h(label)}</b><small>${h(sub)}</small></span>${icon('ChevronRight',15)}</button>`
   }
-  function registerScreen(key,render,action,after){
+  function registerScreen(key,render,action,after,firstText){
     register(key,{
       render(c){return '<div class="cc-wrap">'+render(c)+'</div>'},
       action(c,cmd,el){
@@ -144,7 +144,7 @@
           default:if(cmd.startsWith('cc-'))return action(c,cmd.slice(3),id,el)
         }
       },
-      mount(c){return after?.(c)}
+      firstText, mount(c){return after?.(c)}
     })
   }
   function trail(c,list){
@@ -459,6 +459,21 @@
     }
     return !!restore;
   }
+  function redrawDiscussion(c){
+    // Preserve unfinished forms. Never move a private draft into a public reply.
+    const fields=[...c.root.querySelectorAll('input[id^=cc-],textarea[id^=cc-],select[id^=cc-]')].map(el=>({
+      id:el.id,draft:captureDraft(el),label:el.closest('label')?.querySelector('span')?.textContent,
+      response:el.closest('[data-cc-response]')?.dataset.ccResponse,focused:document.activeElement===el
+    }));
+    c.redraw();
+    for(const field of fields){
+      const el=c.root.querySelector('#'+field.id);
+      if(!el||field.label!==el.closest('label')?.querySelector('span')?.textContent)continue;
+      if(field.response!==el.closest('[data-cc-response]')?.dataset.ccResponse)continue;
+      if(field.focused)el.focus({preventScroll:true});
+      restoreDraft(el,field.draft);
+    }
+  }
   function listen(c,kind){
     if(!live(c))return;
     const snapshot=()=>{
@@ -478,19 +493,7 @@
     }
     const update=()=>{
       if(previous===snapshot())return;
-      // Preserve unfinished forms. Never move a private draft into a public reply.
-      const fields=[...c.root.querySelectorAll('input[id^=cc-],textarea[id^=cc-],select[id^=cc-]')].map(el=>({
-        id:el.id,draft:captureDraft(el),label:el.closest('label')?.querySelector('span')?.textContent,
-        response:el.closest('[data-cc-response]')?.dataset.ccResponse,focused:document.activeElement===el
-      }));
-      c.refresh();
-      for(const field of fields){
-        const el=c.root.querySelector('#'+field.id);
-        if(!el||field.label!==el.closest('label')?.querySelector('span')?.textContent)continue;
-        if(field.response!==el.closest('[data-cc-response]')?.dataset.ccResponse)continue;
-        if(field.focused)el.focus({preventScroll:true});
-        restoreDraft(el,field.draft);
-      }
+      redrawDiscussion(c);
     };
     window.addEventListener('studio-discussion',update);
     return ()=>window.removeEventListener('studio-discussion',update);
@@ -623,6 +626,9 @@
       privateGuidance(c,'comment',d.locked+' Odluka ostaje privatna.',!!item?.updated);
     }
     return listen(c,'readiness');
+  },c=>{
+    // A private decision can already be in progress on an empty work.
+    return ()=>redrawDiscussion(c);
   });
 
   // Progressive prompts are written by the mentor. A different target is required for transfer.
