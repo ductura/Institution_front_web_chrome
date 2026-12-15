@@ -42,6 +42,12 @@ U lokalnoj simulaciji prikaza 390 × 844 px vidljivi je dio nakon otvaranja tipk
 - [Vidljivost navoda pri naknadnoj promjeni sadržaja](../../packages/app/e2e/quick-source-lookup.spec.ts)
 - [Provjera na fizičkom uređaju](../BROWSERSTACK.md)
 
+## Uvećanje prikaza nakon odabira izvora
+
+[Nakon spajanja #2269](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49604546107) na iPhoneu 15 prošli su unos, promjena stila, odabir izvora i umetanje navoda. Fokus i navod ostali su u editoru. Pri povratku pisanju Safari je prijavio mjerilo 1,1043 i vidljivu visinu 394,5 px uz pomak 62,28 px. Gumb je zauzimao raspon od 468 do 512 px i cijeli je ostao ispod vidljivog prostora. Test je stao prije rotacije.
+
+U izoliranoj lokalnoj provjeri pretraga je imala tekst od 14,5 px, a polja za stranicu i posredni izvor 13,5 px. Obrazac sada na dodirnim zaslonima koristi najmanje 16 px. Ručno zumiranje i provjera položaja gumba ostaju nepromijenjeni.
+
 ## Sljedeća provjera
 
-Ponoviti iphone-editor na fizičkom uređaju nakon spajanja. Uz rezultat zabilježiti do koje je faze uređaj stigao i je li nakon povratka u uspravni položaj očuvan navod.
+Ponoviti iphone-editor na fizičkom uređaju. Provjeriti mjerilo nakon umetanja navoda, položaj gumba i oba smjera rotacije.
