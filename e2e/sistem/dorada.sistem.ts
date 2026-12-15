@@ -82,7 +82,13 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     });
     const form = teacher.getByRole('form', { name: 'Novi komentar', exact: true });
     await form.getByRole('textbox', { name: 'Novi komentar', exact: true }).fill(comment);
-    await form.getByRole('button', { name: 'Dodaj komentar', exact: true }).click();
+    const [created] = await Promise.all([
+      teacher.waitForResponse(r => r.url() === webOrigin + '/api/v1/comments/create' && r.request().method() === 'POST'),
+      form.getByRole('button', { name: 'Dodaj komentar', exact: true }).click(),
+    ]);
+    expect(created.status()).toBe(200);
+    const { id: threadId } = await created.json();
+    expect(threadId).toEqual(expect.any(String));
     const openPlan = teacher.getByRole('button', { name: /^Plan.*1/ }).first();
     await openPlan.click();
     const dialog = teacher.getByRole('dialog', { name: 'Plan dorade' });
@@ -144,6 +150,14 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     await dialog.getByRole('button', { name: 'Pregledaj odgovore (1)' }).click();
     const item = dialog.getByRole('region', { name: 'Zajednički plan' }).locator('details[open]:visible');
     await expect(item.locator('p').filter({ hasText: 'Odgovor studenta' })).toContainText(text);
+    // The pinned server predates persisted sources. Choose the exact thread in the UI for such plans.
+    if (!plan.items[0].threadId) {
+      await item.getByLabel('Komentari uz isti odlomak').selectOption(threadId);
+      await expect(item.getByRole('button', { name: /Odabrani komentar/ })).toBeVisible();
+    } else {
+      expect(plan.items[0].threadId).toBe(threadId);
+      await expect(item.getByRole('button', { name: /Izvorni komentar/ })).toBeVisible();
+    }
     const change = item.locator('[data-comment-change]');
     await expect(change).toContainText('Voda dotječe s krova.');
     await expect(change.locator('ins').first()).toBeVisible();
