@@ -57,13 +57,27 @@ export default function MiniSessions({ rows, replayHref, replayOrigin, reviewTab
   const [picked, setPicked] = useState<number | null>(null);
   const initial = Math.floor(selected / size);
   useEffect(() => setPicked(null), [initial, replayHref]);
+  const strip = useRef<HTMLDivElement>(null);
+  const restored = useRef<string | null>(null);
+  useEffect(() => {
+    if ((replayOrigin !== "work" && replayOrigin !== "review") || !rows.length ||
+        restored.current === replayHref || window.location.hash !== "#traka-sesije") return;
+    const requested = new URLSearchParams(window.location.search).getAll("sesija");
+    const matches = rows.filter(row => row.from === requested[0]);
+    if (requested.length !== 1 || matches.length !== 1) return;
+    const index = matches[0]!.index;
+    const group = Math.floor(index / size);
+    if ((picked ?? initial) !== group) { setPicked(group); return; }
+    restored.current = replayHref;
+    strip.current?.querySelector<HTMLAnchorElement>(`a[data-session="${index}"]`)?.focus();
+  }, [rows, replayHref, replayOrigin, initial, picked]);
   if (rows.length === 0) return null;
   const count = Math.ceil(rows.length / size);
   const group = Math.min(count - 1, picked ?? initial);
   const visible = rows.slice(group * size, (group + 1) * size);
   const total = visible.reduce((n, r) => n + r.minutes, 0);
   return (
-    <div className={styles.mini} role="group" aria-label={m.stripTitle}>
+    <div ref={strip} className={styles.mini} role="group" aria-label={m.stripTitle}>
       <div className={styles.bar}>
         <strong>{m.stripTitle}</strong>
         {count > 1 && <select aria-label={m.stripRange} value={group} onChange={(e) => setPicked(Number(e.target.value))}>
@@ -72,7 +86,7 @@ export default function MiniSessions({ rows, replayHref, replayOrigin, reviewTab
         </select>}
       </div>
       {visible.map((row, i) => (
-        <a key={row.index} className={styles.lane} title={row.day + " " + row.time}
+        <a key={row.index} data-session={row.index} className={styles.lane} title={row.day + " " + row.time}
           href={replayLink(replayHref, replayOrigin, { kind: "session", at: row.from }, reviewTab)}>
           <span>{m.sessionTitle(row.index + 1)}<small>{duration(row.minutes)}</small></span>
           <Clip index={row.index} offset={visible.slice(0, i).reduce((n, r) => n + r.minutes, 0)}

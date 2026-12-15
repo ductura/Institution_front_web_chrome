@@ -339,7 +339,7 @@ export default function StudioWorkspace(props: Props) {
       setRecording(null);
     }} />}
     {visible && defence.dialog}
-    {visible && exchange?.lane === "replay" && <StudioReplay workHref={props.workHref}
+    {visible && exchange?.lane === "replay" && <StudioReplay workHref={props.workHref} revision={props.version}
       initial={exchange.nodeId} blocks={manuscriptBlocks(props)} back={resume} />}
     {visible && exchange?.lane === "audio" && <TeacherAudio documentId={props.documentId}
       initial={exchange.initial} verify={verify} current={current} onClose={resume} />}

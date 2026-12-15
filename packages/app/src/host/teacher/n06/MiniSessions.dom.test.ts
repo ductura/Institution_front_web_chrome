@@ -45,3 +45,26 @@ it("renders one four-row group at a time and targets each recorded minute even a
     await act(async () => root.unmount());
   }
 });
+
+for (const replayOrigin of ["work", "review"] as const) {
+  it("restores the selected group and focuses the sixth session on return to " + replayOrigin, async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const previous = location.href;
+    const rows = sessionRows(Array.from({ length: 9 }, (_, i) => ({
+      from: new Date(Date.UTC(2026, 0, i + 1, 10)).toISOString(),
+      to: new Date(Date.UTC(2026, 0, i + 1, 14)).toISOString(),
+    })), []);
+    try {
+      const search = "?sesija=" + encodeURIComponent(rows[5]!.from) + (replayOrigin === "review" ? "&iz=review&kartica=tekst" : "");
+      history.replaceState(null, "", replayEntry(search, "/rad", "teacher").backHref);
+      await act(async () => root.render(h(MiniSessions, { rows, replayHref: "/rad/reprodukcija", replayOrigin })));
+      expect(host.querySelector("select")!.value).toBe("1");
+      expect(document.activeElement).toBe(host.querySelectorAll("a")[1]);
+    } finally {
+      history.replaceState(null, "", previous);
+      await act(async () => root.unmount());
+      host.remove();
+    }
+  });
+}

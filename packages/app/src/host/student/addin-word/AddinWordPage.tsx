@@ -9,6 +9,7 @@ import { browserTransport, createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
+import { SnapshotReplay } from "./SnapshotReplay";
 import styles from "./AddinWordPage.module.css";
 import { addinWordText as t } from "./messages.hr";
 import { addinWordPath, charactersOf, groupCode, kindOf, sourceOf, stateLine, timeOf } from "./model";
@@ -422,6 +423,9 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         </ul>
       </Card>
       <Card level={2} title={t.recordsTitle}>
+        {pairedId && !opened && !confirming && !busy && !refreshFailed && (
+          <SnapshotReplay linkId={pairedId} assignmentId={assignmentId} here={here} records={records} call={call} />
+        )}
         <DataTable caption={t.recordsTitle} columns={columns} rows={records} rowKey={(r) => r.recordId} empty={t.recordsEmpty} />
         {recordCount > records.length && <p>{t.recordsMore.replace("{shown}", String(records.length)).replace("{all}", String(recordCount))}</p>}
         {opened !== null && (

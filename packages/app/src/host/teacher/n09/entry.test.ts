@@ -27,7 +27,7 @@ describe("context passed to replay", () => {
 
   it("returns a session to a single valid work review tab", () => {
     const search = query(replayLink("/r", "review", selected, "sazetak"));
-    expect(replayEntry(search, work, "teacher")).toEqual({ from: "review", target: selected, backHref: work + "/pregled?kartica=sazetak" });
+    expect(replayEntry(search, work, "teacher")).toEqual({ from: "review", target: selected, backHref: work + "/pregled?kartica=sazetak&sesija=" + encodeURIComponent(first) + "#traka-sesije" });
     for (const invalid of [search + "&kartica=tekst", "?iz=review&kartica=//example.org"]) {
       expect(replayEntry(invalid, work, "teacher").backHref).toBe(work + "/pregled?kartica=reprodukcija");
     }

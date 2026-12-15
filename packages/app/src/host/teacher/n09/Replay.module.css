@@ -384,12 +384,13 @@
   }
 }
 
-.written { display:inline-block; white-space:pre; }
+/* Hidden future words leave no baseline. Reserve the same row before the first
+   character, including a session that starts with a paste or deletion. */
+.written { display:inline-block; vertical-align:middle; height:2em; line-height:2em; white-space:pre; }
 .laneTail { display:inline-block; width:42%; height:1px; }
 .laneText .playhead { margin-inline:0; }
 
 .laneText [hidden] { display:none; }
-.laneText .written:empty { min-height:1em; }
 .laneText .noWords { color:var(--ink-2); font:400 15px var(--rp-ui); }
 /* A session's head: its name (the jump to its start) and, at the right, its own play button. */
 .laneTop {

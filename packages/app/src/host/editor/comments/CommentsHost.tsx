@@ -269,7 +269,7 @@ function SessionComments({ feed, replayHref, editor, documentId, session, submit
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
       <div className={styles.actions}>
         <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
-        <StudentPortfolio documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
+        <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
       </div>
       <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} />
     </>
