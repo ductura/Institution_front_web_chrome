@@ -21,12 +21,13 @@ export function SheetOrWork({ documentId, path, fallback, below, read = readShee
   documentId: string; path: string; fallback: ReactNode; below?: ReactNode; read?: (documentId: string) => Promise<SheetRead>;
 }) {
   const { base } = useHost();
-  const [answer, setAnswer] = useState<SheetRead | null>(null);
+  const [loaded, setAnswer] = useState<{ documentId: string; value: SheetRead } | null>(null);
+  const answer = loaded?.documentId === documentId ? loaded.value : null;
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     setAnswer(null);
-    void read(documentId).then((value) => { if (live) setAnswer(value); });
+    void read(documentId).then((value) => { if (live) setAnswer({documentId, value}); });
     return () => { live = false; };
   }, [documentId, read, attempt]);
   const kind = answer?.kind;

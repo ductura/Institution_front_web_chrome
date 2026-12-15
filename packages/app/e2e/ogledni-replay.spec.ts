@@ -20,6 +20,11 @@ for (const width of [390, 1440]) {
     await expect(play).toHaveText("Nastavi");
     await play.click();
     await expect(play).toHaveText("Pauza");
+    await page.evaluate(() => { window.dispatchEvent(new Event("pagehide")); });
+    await expect(play).toHaveText("Nastavi");
+    await expect(frame).toContainText("V2");
+    await play.click();
+    await expect(play).toHaveText("Pauza");
     await modal.locator('[data-act="previous"]').click();
     await expect(frame).toContainText("V1");
     await expect(play).toHaveText("Pokreni");

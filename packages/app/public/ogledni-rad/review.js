@@ -1,6 +1,9 @@
 "use strict";
 let pendingAnchors=[],pendingComment=0,replayVersions=[],frame=0;
 function stopPlayback(){clearInterval(playing);playing=null}
+function pauseReplay(){if(playing){stopPlayback();replayLabel()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseReplay()});
+window.addEventListener('pagehide',pauseReplay);
 function showThread(id,i=0,reveal=false){
  const c=thread(id);if(!c)return;
  selected=c.id;const a=c.anchors[i];closeModal(false);hide();
@@ -181,7 +184,7 @@ function reviewAction(a,id,more){
    frame++;
    if(frame===replayVersions.length-1)stopPlayback();
    drawFrame();replayLabel()
-  },1900);replayLabel();break;
+  },2000);replayLabel();break;
  case 'submit':case 'rehearsal':submit(a==='rehearsal');break;
  case 'receipt':receipt();break;
  case 'deliver':{
