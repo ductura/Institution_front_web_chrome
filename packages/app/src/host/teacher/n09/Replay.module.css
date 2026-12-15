@@ -1793,3 +1793,33 @@
   .journal .keys { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 6px; }
   .sessionScrub { gap:8px; }
 }
+
+/* In comparison mode removals live on the earlier sheet. */
+.pop[data-compare="on"] .gone { display: none; }
+.pop[data-compare="on"] :is(.typed, .replaced) { background: transparent; color: inherit; }
+.pop[data-compare="on"] [data-diff] {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.pop[data-compare="on"] [data-diff="added"] {
+  background: #d7ecdf;
+  color: #15563c;
+  text-decoration: underline;
+  text-decoration-color: #428268;
+  text-underline-offset: 0.16em;
+}
+.pop[data-compare="on"] [data-diff="removed"] {
+  background: #f5dfda;
+  color: #883a31;
+  text-decoration: line-through;
+}
+.pop[data-compare="on"] :global(.sheet[data-sheet-theme="dark"]) [data-diff="added"] {
+  background: #234b3d;
+  color: #ccf8df;
+  text-decoration-color: #83cba3;
+}
+.pop[data-compare="on"] :global(.sheet[data-sheet-theme="dark"]) [data-diff="removed"] {
+  background: #582e2c;
+  color: #ffd2c9;
+}
