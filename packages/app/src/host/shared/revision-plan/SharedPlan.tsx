@@ -48,7 +48,7 @@ function ItemReview({ draftKey, owner, item, role, busy, readOnly, context, save
     <summary><strong>{item.position}. {item.text}</strong><span>{status}</span></summary>
     {context}
     {item.steps.map(step => <p key={step.seq}>
-      <b>{role === "teacher" && step.kind === "response" && "Odgovor studenta · "}{step.state === "returned" ? "Vraćeno na doradu" : labels[step.state]}</b>
+      <b>{role === "teacher" && step.kind === "response" && "Odgovor studenta, "}{step.state === "returned" ? "Vraćeno na doradu" : labels[step.state]}</b>
       {step.text && <><br />{step.text}</>}
     </p>)}
     {canAct ? <>

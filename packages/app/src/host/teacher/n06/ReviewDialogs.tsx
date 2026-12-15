@@ -219,7 +219,7 @@ function PlanComment({ linked, candidates, instruction, follow }: {
     </label>}
     {thread && <>
       <button type="button" onClick={() => follow(thread.number)}>
-        <span>{linked ? "Izvorni komentar" : "Odabrani komentar"} {thread.number}{thread.revision !== null && " · V" + thread.revision}</span>
+        <span>{linked ? "Izvorni komentar" : "Odabrani komentar"} {thread.number}{thread.revision !== null && ", V" + thread.revision}</span>
         <Icon name="file" size={16} />
       </button>
       {body?.trim().normalize("NFC") !== instruction && <div>{body}</div>}
