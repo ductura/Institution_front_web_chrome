@@ -271,7 +271,8 @@ test.describe("Writing across the phone dock breakpoint", () => {
       field.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: data }));
       return data.getData("text/plain");
     });
-    const lines = copied.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    // Chromium can preserve a typed space as NBSP in contenteditable text.
+    const lines = copied.replace(/\u00a0/g, " ").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     expect(lines.at(-1)).toBe("Zakljucak rada");
     expect(lines.slice(-501, -1)).toEqual(paragraphs);
   });
