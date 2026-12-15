@@ -329,6 +329,10 @@
       return;
     }
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
+    if (input?.type === 'studio-passage-changed') {
+      D30.toast('Odlomak se promijenio. Ponovno otvori Studio i provjeri tekst.');
+      return;
+    }
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
       ++summaryTicket;

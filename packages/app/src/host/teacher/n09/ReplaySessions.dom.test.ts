@@ -285,8 +285,8 @@ describe("N09Player sessions", () => {
       expect(lane(host, 2)).toBeUndefined();
       expect(pop(host).hidden).toBe(true);
       act(() => lane(host, 1).click());
-      // The session plays in the replay's window, where the sheet and the mark's card are: its button opens it.
-      expect(pop(host).hidden).toBe(false);
+      // Session details have their own inline playback.
+      expect(pop(host).hidden).toBe(true);
       // Session 1 alone, from the sheet before its first change (ED-REPRODUKCIJA-RED); its button now pauses, and the
       // slider still covers all three changes.
       expect(shown(host)).toBe(m.sliderValue(0, 3));
@@ -351,17 +351,19 @@ describe("N09Player sessions", () => {
     }
   });
 
-  it("gives focus back to the session's button when the window it opened is closed", async () => {
+  it("keeps the session and its pause control on the page", async () => {
     const host = await mount(SESSIONS);
-    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.click());
+    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')!.click());
+    act(() => host.querySelector<HTMLElement>("#rp-details > details > summary")!.click());
     show(host, 1);
     const from = lane(host, 1);
+    from.focus();
     act(() => from.click());
-    expect(pop(host).hidden).toBe(false);
-    const close = [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!;
-    act(() => close.click());
     expect(pop(host).hidden).toBe(true);
     expect(document.activeElement).toBe(from);
+    expect(from.getAttribute("aria-label")).toBe(m.laneStop(1));
+    act(() => from.click());
+    expect(from.getAttribute("aria-label")).toBe(m.lanePlay(1));
   });
 
   it("says on the page the move a session's tab makes with the window closed", async () => {
@@ -383,7 +385,7 @@ describe("N09Player sessions", () => {
     expect(said().textContent).toBe("");
   });
 
-  it("opens the window from the session's own heading, which moves the replay to that session's start", async () => {
+  it("moves to the start from the session heading without opening the window", async () => {
     const host = await mount(SESSIONS);
     act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.click());
     const head = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(m.laneJump) === true)!;
@@ -395,14 +397,12 @@ describe("N09Player sessions", () => {
     const from = head();
     expect(from.closest("[role=dialog]")).toBeNull();
     expect(from.textContent).toContain(m.markerLabel(1));
+    from.focus();
     act(() => from.click());
-    expect(pop(host).hidden).toBe(false);
+    expect(pop(host).hidden).toBe(true);
     expect(shown(host)).toBe(m.sliderValue(1, 3));
-    expect(pop(host).contains(host.querySelector("[role=status]"))).toBe(true);
-    // Closing gives the focus back to the heading.
-    act(() => [...pop(host).querySelectorAll("button")].find((b) => b.textContent === m.popClose)!.click());
     expect(document.activeElement).toBe(head());
-  });
+    });
 
   it("shows the totals in the bar and keeps the cards under the sessions closed until opened", async () => {
     const host = await mount(SESSIONS);

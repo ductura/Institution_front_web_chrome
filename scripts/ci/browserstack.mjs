@@ -11,7 +11,7 @@ const phone = process.argv[2];
 const replayOnly = process.env.REPLAY_ONLY === 'true';
 const editorOnly = process.env.EDITOR_ONLY === 'true';
 const offline = replayOnly || editorOnly;
-if (editorOnly && (replayOnly || phone !== 'iphone')) throw new Error('Editor requires a dedicated iPhone run');
+if (editorOnly && replayOnly) throw new Error('Editor requires a dedicated run');
 if (replayOnly && phone !== 'iphone') throw new Error('Replay requires iphone');
 if (!Object.hasOwn(devices, phone)) throw new Error('Expected iphone or samsung');
 const [deviceName, osVersion, browserName] = devices[phone];
@@ -89,7 +89,7 @@ async function reportLoad() {
 // Ask iOS to locate and tap the same accessible button on the device.
 async function tapKeyboardInSafari() {
   const web = await command('/context', undefined, 'GET');
-  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
+  if (!web || web === 'NATIVE_APP') throw new Error('Missing browser context');
   await command('/context', { name: 'NATIVE_APP' });
   try {
     const control = await command('/element', { using: 'accessibility id', value: 'Spusti tipkovnicu' });
@@ -147,6 +147,35 @@ async function tapEditor(selector, action) {
   });
   console.log('Citation', action, tapped ? 'native' : 'web');
   if (!tapped) await actions.tap(selector);
+}
+
+// A WebDriver element click can leave the contenteditable focused without
+// bringing back the IME after the citation dialog. Send a touch on the text.
+async function tapAndroidEditor(selector) {
+  if (!selector.endsWith(' p')) return actions.tap(selector);
+  stage = 'touch Android paragraph';
+  const origin = await until(() => execute(`
+    const paragraph = document.querySelector(arguments[0]);
+    return paragraph?.getClientRects().length ? paragraph : null;
+  `, selector));
+  await command('/actions', { actions: [{ type: 'pointer', id: 'finger',
+    parameters: { pointerType: 'touch' }, actions: [
+      { type: 'pointerMove', duration: 0, origin, x: 0, y: 0 },
+      { type: 'pointerDown', button: 0 }, { type: 'pause', duration: 80 },
+      { type: 'pointerUp', button: 0 },
+    ],
+  }] });
+}
+
+// Chrome opens the HTML select in Android's native picker.
+async function pickAndroidStyle(selector, label) {
+  await actions.tap(selector);
+  stage = 'Android paragraph style';
+  await nativeControls(async ({ find, click }) => {
+    const item = await until(() => find('-android uiautomator',
+      'new UiSelector().text(' + JSON.stringify(label) + ')'), 12000);
+    await click(item);
+  });
 }
 
 async function chooseSession(selector, number) {
@@ -301,7 +330,7 @@ try {
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
       projectName: 'Ductura', buildName: (editorOnly ? 'Editor ' : replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
-      sessionName: editorOnly ? 'Student editor iPhone' : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
+      sessionName: editorOnly ? 'Student editor ' + deviceName : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
     },
   } } });
   if (!result.sessionId) throw new Error('Missing session');
@@ -311,19 +340,49 @@ try {
     await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
     await exercise(actions);
   }
-  if (phone === 'iphone') {
+  if (phone === 'iphone' || editorOnly) {
     stage = 'prepare secure context';
     await command('/url', { url: 'https://example.com/' });
     const mark = step => { stage = step; };
     await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
     if (editorOnly) {
-      await checkEditor({ ...actions, execute, until, stage: mark, choose: pickOption,
-        keyboardVisible: async shown => {
+      if (phone === 'samsung') await execute(`
+        const trace = window.__imeTrace = [];
+        const record = kind => {
+          if (trace.length >= 60) trace.shift();
+          trace.push([kind, Math.round(performance.now()), innerWidth, innerHeight,
+            visualViewport.height, !!document.activeElement?.matches('.ProseMirror'),
+            !!document.querySelector('[data-writing-viewport]')]);
+        };
+        record(navigator.virtualKeyboard?.show ? 'supported' : 'unsupported');
+        for (const name of ['orientationchange', 'resize', 'focusout', 'focusin', 'pointerdown'])
+          window.addEventListener(name, () => record(name), true);
+        visualViewport.addEventListener('resize', () => record('visual'));
+        new MutationObserver(() => record(document.querySelector('[virtualkeyboardpolicy="manual"]')
+          ? 'request' : 'reset')).observe(document.body, { subtree: true, attributes: true,
+            attributeFilter: ['virtualkeyboardpolicy'] });
+      `);
+      await checkEditor({ ...actions, execute, until, stage: mark, choose: phone === 'iphone' ? pickOption : pickAndroidStyle,
+        keyboardVisible: async (shown, phase = shown ? 'initial typing' : 'dismissal') => {
+          if (phone === 'samsung') {
+            mark('Android keyboard ' + phase);
+            let visible;
+            try {
+              await until(async () => {
+                visible = await command('/appium/device/is_keyboard_shown', undefined, 'GET');
+                return visible === shown;
+              }, 10000);
+            } finally {
+              const bounds = await execute('return [innerWidth, innerHeight, visualViewport.height, visualViewport.offsetTop]');
+              console.log('Android keyboard', phase, visible === true ? 'shown' : visible === false ? 'hidden' : 'unknown', bounds);
+            }
+            return;
+          }
           mark(shown ? 'show iOS keyboard' : 'hide iOS keyboard');
           await nativeControls(({ visible }) => until(async () =>
             Boolean(await visible('type == "XCUIElementTypeKeyboard"')) === shown, 10000));
         },
-        tap: tapEditor,
+        tap: phone === 'iphone' ? tapEditor : tapAndroidEditor,
       });
     } else {
       stage = 'render replay';
@@ -340,6 +399,7 @@ try {
   if (session) {
     await reportLoad();
     try {
+      if (editorOnly && phone === 'samsung') console.log('Keyboard events', await execute('return window.__imeTrace || []'));
       if (editorOnly) console.log('Editor state', await execute(`
         const visible = s => !!document.querySelector(s)?.getClientRects().length;
         return { list: visible('[role="listbox"]'), source: visible('[role="option"]'),

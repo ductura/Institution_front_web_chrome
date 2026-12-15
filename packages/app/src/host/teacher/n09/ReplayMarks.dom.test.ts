@@ -65,6 +65,7 @@ describe("N09Player marks", () => {
 
   it("stops playback on the paste, and plays past it when pausing is off", async () => {
     const host = await mount();
+    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
     // The frame waited for moves the focus into the window.
     await act(async () => {
       [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();

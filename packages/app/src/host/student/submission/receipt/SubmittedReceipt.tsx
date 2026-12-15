@@ -122,7 +122,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
         <ReceiptScreen {...screen} given={given} code={code} summary={<>
           {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
           <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
-          <SummaryPanel replayHref={replayLink(replay, "receipt")} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
+          <SummaryPanel replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
             online={online} workHref={screen.workHref} onRetry={() => setAttempt((n) => n + 1)}
             assignmentId={assignmentId} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }}
             onAddNote={async () => ({ kind: "nepoznato" })} onNoteAdded={() => undefined} />

@@ -20,6 +20,7 @@ import { COMMENT_CARD_EVENT, cardFits, cardPosition, commentAt } from "./comment
 import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
 import { abilities, type Comment } from "./model";
+import { feedKey, type StudentFeed } from "./student-feed";
 import { commentsPort } from "./port";
 
 /** The open comments placed in the text, in the order of the text. */
@@ -73,16 +74,17 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
 }
 
 /** Mounted beside the marks host, inside the work's editor: highlights and the card. */
-type CardProps = { documentId: string; session: SessionMark | null };
+type CardProps = { feed?: StudentFeed; documentId: string; session: SessionMark | null };
 
 export function CommentCardHost(props: CardProps) {
   if (useLocalSignedOut()) return null;
-  return <SessionCard key={JSON.stringify([props.documentId, props.session?.tag, props.session?.at])} {...props} />;
+  return <SessionCard key={feedKey(props.documentId, props.session)} {...props} />;
 }
 
-function SessionCard({ documentId, session }: CardProps) {
+function SessionCard({ feed, documentId, session }: CardProps) {
   const editor = useLocalEditor();
-  const [sourceComments, setSourceComments] = useState<readonly Comment[]>([]);
+  const key = feedKey(documentId, session);
+  const [source, setSource] = useState<{ comments: readonly Comment[]; anchorOf: ReturnType<typeof commentsPort>["anchorOf"] } | null>(null);
   // Once typing pauses: the lit places follow the text by themselves (the plugin maps them), and lighting them again
   // after every letter sent one more transaction per letter (Daniel 7. 12.: letters lagged).
   const doc = useSettledDoc(editor);
@@ -92,7 +94,7 @@ function SessionCard({ documentId, session }: CardProps) {
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
-  const clear = useCallback(() => { setSourceComments([]); setActiveId(null); }, []);
+  const clear = useCallback(() => { setSource(null); setActiveId(null); }, []);
   useLayoutEffect(() => {
     const watch = watchSessionEnd(tag === null ? null : { tag, at }, clear);
     watchRef.current = watch;
@@ -102,29 +104,41 @@ function SessionCard({ documentId, session }: CardProps) {
   const port = useMemo(() => commentsPort({ current }), [current]);
   // The port remembers anchors by their original place object. Project new places without replacing those keys.
   const comments = useMemo(() => {
-    if (!doc) return sourceComments;
-    return sourceComments.map((comment) => {
-      const anchor = port.anchorOf(comment.place);
+    if (!source || !doc) return [];
+    return source.comments.map((comment) => {
+      const anchor = source.anchorOf(comment.place);
       const range = anchor && anchorRange(doc, anchor);
-      return range ? { ...comment, place: { ...comment.place, ...range, lost: false } } : comment;
+      return range ? { ...comment, place: { ...comment.place, ...range, lost: false } } : { ...comment, place: { ...comment.place, lost: true } };
     });
-  }, [doc, port, sourceComments]);
+  }, [doc, source]);
 
   const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    const subscription = watchReviewUpdates({
-      current,
-      intervalMs: 15_000,
-      read: () => port.read(documentId),
-      receive: (result) => {
-        if (result.kind === "ready") setSourceComments(result.comments);
-        else if (result.kind !== "unavailable") clear();
-      },
-    });
-    updates.current = subscription;
-    return () => { subscription.stop(); updates.current = null; };
-  }, [editor, port, documentId, current, clear]);
+    const sync = () => {
+      if (!current()) return;
+      const panel = feed?.snapshot();
+      if (panel?.key === key) {
+        updates.current?.stop();
+        updates.current = null;
+        if (panel.load.kind === "ready") setSource({ comments: panel.load.comments, anchorOf: panel.anchorOf });
+        else if (panel.load.kind === "forbidden" || panel.load.kind === "signedOut") clear();
+        return;
+      }
+      updates.current ??= watchReviewUpdates({
+        current,
+        intervalMs: 15_000,
+        read: () => port.read(documentId),
+        receive: (result) => {
+          if (result.kind === "ready") setSource({ comments: result.comments, anchorOf: port.anchorOf });
+          else if (result.kind !== "unavailable") clear();
+        },
+      });
+    };
+    const unsubscribe = feed?.subscribe(sync);
+    sync();
+    return () => { unsubscribe?.(); updates.current?.stop(); updates.current = null; };
+  }, [editor, port, documentId, current, clear, feed, key]);
 
   // The places of the open comments, lit in the text (the same decoration the marks host reads).
   useEffect(() => {
@@ -183,6 +197,8 @@ function SessionCard({ documentId, session }: CardProps) {
     try {
       const result = await port.setResolved(documentId, active.id, resolved);
       if (result.kind === "signedOut") {
+        const panel = feed?.snapshot();
+        if (panel?.key === key) panel.onSessionEnd();
         updates.current?.stop();
         clear();
         return;
@@ -190,7 +206,9 @@ function SessionCard({ documentId, session }: CardProps) {
     } catch { /* the list read next says what holds */ }
     if (!current()) return;
     setBusy(false);
-    await updates.current?.refresh();
+    const panel = feed?.snapshot();
+    if (panel?.key === key) panel.refresh();
+    else await updates.current?.refresh();
   };
   return <CommentCard comment={active} comments={comments} submitted={!editor.isEditable} busy={busy}
     onClose={close} onStep={step} onReply={reply} onResolve={(r) => void resolve(r)} />;

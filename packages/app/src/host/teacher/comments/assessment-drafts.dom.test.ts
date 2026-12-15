@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 type Screen = {
   firstText(context: object, next?: object): boolean;
@@ -32,7 +32,8 @@ function review(name = "rubric") {
   const c = {
     host: "mentor", key: "test-work", teacher: true, privateReview: true, title: "Test", version: "",
     uid: () => String(++id), data: {}, ui: {}, blocks: [] as object[], selected: "", root,
-    refresh() {
+    refresh: vi.fn(() => c.redraw()),
+    redraw() {
       cleanup?.();
       root.innerHTML = screen.render(c);
       cleanup = screen.mount(c);
@@ -151,6 +152,7 @@ it("finds the paragraph from a blind draft across chapters and preserves the oth
   c.refresh();
   field("blind-note").value = "Prvi osvrt";
   click("blind-draft");
+  c.refresh.mockClear();
   click("after");
   field("blind-note").value = "Drugi osvrt";
   field("blind-note").dispatchEvent(new Event("input"));
@@ -161,6 +163,7 @@ it("finds the paragraph from a blind draft across chapters and preserves the oth
   expect(c.selected).toBe("p1");
   click("after");
   expect(field("blind-note").value).toBe("Drugi osvrt");
+  expect(c.refresh).not.toHaveBeenCalled();
 });
 
 it("keeps keyboard navigation on the newest private blind draft after saving", () => {
@@ -213,4 +216,49 @@ it("keeps keyboard focus on the chosen criterion and moves to the first rating o
   click("round", next);
   expect(document.activeElement).toBe(c.root.querySelector("input[name=as-rating]"));
   expect(c.root.querySelector("input[name=as-rating]:checked")).toBeNull();
+});
+
+it("keeps unsaved rubric edits separate from a new criterion across desktop and mobile navigation", () => {
+  const { c, field, click } = review();
+  const pick = (index: number) => click("pick", c.root.querySelectorAll<HTMLElement>(".as-nav").item(index));
+  const select = (index: number) => {
+    const chooser = c.root.querySelector<HTMLSelectElement>("#as-choose")!;
+    chooser.selectedIndex = index;
+    chooser.dispatchEvent(new Event("change"));
+  };
+  const draft = (text: string) => {
+    field("title").value = text;
+    field("desc").value = text + " – opis";
+    field("desc").dispatchEvent(new Event("input"));
+  };
+  c.refresh.mockClear();
+  click("edit");
+  draft("Prvi nacrt");
+  pick(1);
+  click("edit");
+  expect(field("title").value).toBe("Istraživačko pitanje");
+  draft("Drugi nacrt");
+  click("new");
+  expect(field("title").value).toBe("");
+  draft("Novi nacrt");
+  select(0);
+  click("edit");
+  expect(field("title").value).toBe("Prvi nacrt");
+  expect(field("desc").value).toBe("Prvi nacrt – opis");
+  click("cancel");
+  click("edit");
+  expect(field("title").value).toBe("Metoda i uzorak");
+  select(1);
+  click("edit");
+  expect(field("title").value).toBe("Drugi nacrt");
+  expect(c.refresh).not.toHaveBeenCalled();
+  expect(JSON.stringify(c.data)).not.toContain("nacrt");
+  click("save-criterion");
+  expect(JSON.stringify(c.data)).toContain("Drugi nacrt");
+  expect(JSON.stringify(c.data)).not.toContain("Novi nacrt");
+  click("new");
+  expect(field("desc").value).toBe("Novi nacrt – opis");
+  click("save-criterion");
+  click("new");
+  expect(field("title").value).toBe("");
 });

@@ -128,7 +128,7 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
         </div>
       </>}
       <nav className={s.tools} aria-label="Alati predanog rada">
-        <a href={replayLink(replayHref, origin)}>{t.linkReplay} rada</a>
+        <a href={replayLink(replayHref, origin)}>{t.linkReplay} aktualnog rada</a>
         {children}
       </nav>
     </section>

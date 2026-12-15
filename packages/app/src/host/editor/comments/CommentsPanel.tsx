@@ -5,7 +5,7 @@
 // saved comments. A write shows success only from the server's answer (B-6); a failed write keeps
 // what was typed. The collaborator only reads and comments (INVENTAR §7 t. 5).
 import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchReviewUpdates } from "@/components/review-updates";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
@@ -58,11 +58,12 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
   anchorView?: () => AnchorView | null;
+  onLoad?: (load: Load, refresh: () => void) => void;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
   /** The text at a comment's place in the document as it is now; null when it cannot be read. */
   currentText?: (place: Place) => string | null;
@@ -180,6 +181,7 @@ export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted
   const [stale, setStale] = useState(false);
   const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
   const read = () => updates.current?.refresh();
+  useLayoutEffect(() => onLoad?.(load, () => { void updates.current?.refresh(); }), [onLoad, load]);
   useEffect(() => {
     setLoad({ kind: "loading" });
     if (!port) { setLoad({ kind: "unavailable" }); return; }

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
-import ShellNotifications, { removeLegacyKeys } from "./ShellNotifications";
+import ShellNotifications, { POLL_MS, removeLegacyKeys } from "./ShellNotifications";
 import type { InboxAnswer, InboxTransport } from "./inbox";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -58,6 +58,66 @@ function gate() {
   return { held, release };
 }
 const VERSION_ROW = { ...row, id: "00000000-0000-4000-8000-000000002002", kind: "assignment_version" };
+
+describe("ShellNotifications refresh batches", () => {
+  it("reads each route once during mount replay and overlapping visibility and timer events", async () => {
+    const delay = gate();
+    const { transport } = server(204);
+    const page = async (): Promise<InboxAnswer> => ({ ok: true, body: { notifications: [], nextBefore: null } });
+    const routes = {
+      list: vi.fn(transport.list).mockImplementationOnce(transport.list).mockImplementationOnce(async () => {
+        await delay.held;
+        return transport.list();
+      }),
+      listQuestionnaires: vi.fn(page), listMentorship: vi.fn(page), listWorkEvents: vi.fn(page),
+      listAnnouncements: vi.fn(page), mutedKinds: vi.fn(transport.mutedKinds!),
+    };
+    const batches = (count: number) => {
+      for (const route of Object.values(routes)) expect(route).toHaveBeenCalledTimes(count);
+    };
+    vi.useFakeTimers();
+    try {
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await act(async () => root!.render(createElement(StrictMode, null, createElement(ShellNotifications, {
+        base: "/aplikacija", transport: { ...transport, ...routes },
+      }))));
+      batches(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(POLL_MS - 100);
+        document.dispatchEvent(new Event("visibilitychange"));
+        document.dispatchEvent(new Event("visibilitychange"));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      batches(2);
+      await act(async () => delay.release());
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+      batches(3);
+    } finally {
+      act(() => root?.unmount());
+      root = null;
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts a separate read for a new owner and ignores the former owner's late answer", async () => {
+    const delay = gate();
+    const { transport } = server(204);
+    const list = vi.fn(transport.list).mockImplementationOnce(async () => {
+      await delay.held;
+      return transport.list();
+    }).mockResolvedValue({ ok: true, body: { notifications: [], nextBefore: null } });
+    const inbox = { ...transport, list };
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    const render = (owner: string) => act(async () => root!.render(createElement(ShellNotifications, {
+      base: "/aplikacija", transport: inbox, owner,
+    })));
+    await render("p1");
+    await render("p2");
+    expect(list).toHaveBeenCalledTimes(2);
+    await act(async () => delay.release());
+    expect(document.querySelector('[aria-label="Obavijesti, nepročitanih: 1"]')).toBeNull();
+  });
+});
 
 describe("ShellNotifications over the server's archive", () => {
   it("finishes an archive while hidden and verifies the change exactly once upon return", async () => {
@@ -258,10 +318,12 @@ describe("ShellNotifications over the server's archive", () => {
   it("does not bring an archived line back when a refresh started before the archive lands after it", async () => {
     let archivedAt: string | null = null;
     let hold: Promise<void> | null = null;
+    let reads = 0;
     const { transport } = server(204);
     await mount({
       ...transport,
       list: async () => {
+        reads++;
         const seen = { ...row, archivedAt };
         const wait = hold;
         hold = null;
@@ -277,6 +339,7 @@ describe("ShellNotifications over the server's archive", () => {
     act(() => button("Arhiviraj").click());
     await flush();
     expect(views()[4]).toBe("Arhivirano (1)");
+    expect(reads).toBe(3); // mount, held poll, independent archive confirmation
     stale.release();
     await flush();
     expect(views()[4]).toBe("Arhivirano (1)");

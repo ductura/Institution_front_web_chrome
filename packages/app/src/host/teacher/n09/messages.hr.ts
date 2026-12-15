@@ -21,7 +21,7 @@ export const n09Messages = {
     submitted: "Natrag na predani rad",
     submission: "Natrag na pregled prije predaje",
     history: "Natrag na povijest rada",
-    mentor: null,
+    mentor: "Natrag na usporedbu",
   },
   targetMissing: "Odabrano mjesto nije dostupno u ovom zapisu. Možete pregledati cijeli rad.",
   sessionApproximation: "Prikazan je početak sesije. Točna promjena nije zabilježena uz ovo mjesto.",
@@ -74,6 +74,7 @@ export const n09Messages = {
   legendDelete: "veće brisanje",
   legendSession: "početak sesije",
   pauseAtMarks: "Zastani na oznakama",
+  pauseBetweenSessions: "Zastani između sesija",
   // The deck of the replay (REP-1): the transport, the count of changes and the one restart.
   panelTitle: "Tijek pisanja",
   transportLabel: "Kretanje kroz reprodukciju",
@@ -123,6 +124,7 @@ export const n09Messages = {
   moreTitle: "Kontrole i napomene",
   /** ED-REPRODUKCIJA-RED (Daniel 11. 12.): the replay opens in its own window over the whole screen. */
   popTitle: "Reprodukcija cijelog rada",
+  resumePosition: (n: number) => `Nastavi od promjene ${n}`,
   popNote: "Rad se otvara preko cijelog zaslona i piše se pred vama, promjenu po promjenu.",
   popOpen: "Reproduciraj cijeli rad",
   popClose: "Zatvori",

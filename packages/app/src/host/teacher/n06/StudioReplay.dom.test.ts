@@ -57,3 +57,10 @@ it("never substitutes a neighbour for a missing paragraph and restores the origi
     host.remove();
   }
 });
+
+it("pins the whole work and each valid paragraph to the edition displayed in Studio", () => {
+  const links = replayOptions(workHref, [...blocks, { id: "../d2", text: "Drugi rad" }], 8);
+  expect(links.full).toBe(workHref + "/reprodukcija?iz=studio&predano=8");
+  expect(links.paragraphs.map(p => p.href)).toEqual(["p1", "p2%3A3"].map(id =>
+    workHref + "/reprodukcija?iz=studio&odlomak=" + id + "&predano=8"));
+});

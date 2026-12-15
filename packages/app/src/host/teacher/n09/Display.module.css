@@ -110,6 +110,12 @@
   gap: 6px;
 }
 
+.paletteMenu {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 6px;
+}
+
 .choice {
   flex: 1;
   min-height: 44px;
@@ -424,3 +430,71 @@
 @media (max-width: 380px) {
   .mobileChange > svg:first-child { display: none; }
 }
+
+.single { display: contents; }
+.pair {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(10px, 1.4vw, 22px);
+}
+.version {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.versionBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rp-mid);
+  font: 500 0.86rem/1.2 var(--rp-ui);
+  font-variant-numeric: tabular-nums;
+}
+.versionBar strong { color: var(--rp-accent); font-weight: 600; }
+.versionBar button {
+  min-height: 40px;
+  padding-inline: 8px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--rp-ink);
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+.versionBar button:hover, .versionBar button[aria-pressed="true"] { background: var(--rp-surface); }
+.versionBar button:focus-visible { outline: 2px solid var(--rp-accent); }
+.pair .version :global(.sheet) { padding: clamp(14px, 2.4vw, 38px); }
+@media (max-width: 730px) and (orientation: portrait) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+}
+@media (max-width: 730px), (max-height: 500px) {
+  .versionBar { min-height: 32px; font-size: 0.78rem; }
+  .versionBar button { min-height: 36px; }
+}
+
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 0.75rem/1.35 var(--rp-ui);
+  color: var(--rp-mid);
+  white-space: nowrap;
+}
+.key [data-diff] { padding: 2px 6px; }
+@media (max-width: 1050px) {
+  .key { gap: 5px; font-size: 0.7rem; }
+  .key [data-diff] { padding: 2px 4px; }
+}
+
+/* Let the shorter reference page scroll far enough to align the final paragraph. */
+.pair > section.version :global(.sheet) { padding-block-end: 35%; }

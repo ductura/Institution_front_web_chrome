@@ -75,3 +75,11 @@ describe("blockPieces", () => {
     expect(pieces[2]).toEqual([{ kind: "plain", text: "c", pasted: false }, { kind: "inserted", text: "d", pasted: true }, { kind: "caret" }]);
   });
 });
+
+it("keeps the edges of a large paste without passing each character as an argument", () => {
+  const block = "ž😀".repeat(90000);
+  const origins = originsAt([change(1, "paste", "ab", "a" + block + "b")], 1, "a" + block + "b");
+  expect(origins?.length).toBe(180002);
+  expect(origins?.slice(0, 2)).toEqual([T, P]);
+  expect(origins?.slice(-2)).toEqual([P, T]);
+});

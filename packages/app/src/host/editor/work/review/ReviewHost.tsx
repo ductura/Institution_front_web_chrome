@@ -14,6 +14,7 @@ import SendRevisionDialog from "../../../../../../../src/components/editor/revis
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
 import { MyChanges, readMyChanges } from "../../comments/my-changes.tsx";
+import { comparisonHr } from "../../../../../../../src/components/editor/diff/messages.hr.ts";
 import { VersionComparison } from "../../../../../../../src/components/editor/diff/VersionComparison.tsx";
 import { readSubmittedVersions, type ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
 
@@ -91,7 +92,7 @@ function CompareVersions({ documentId }: { documentId: string }) {
   if (state === "error") {
     return <div><p role="alert" className={styles.alert}>{t.compareUnavailable}</p><Button tone="secondary" size="dense" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>;
   }
-  return <VersionComparison client={client} documentId={documentId} replayHref="" mode="with" />;
+  return <VersionComparison client={client} documentId={documentId} mode="with" />;
 }
 
 /**
@@ -99,8 +100,8 @@ function CompareVersions({ documentId }: { documentId: string }) {
  * "Pošalji doradu" for the student, "Vrati na doradu" for the teacher, and the
  * comparison. An action the port does not carry says it is unavailable.
  */
-export function RevisionActionsHost({ documentId, role, today, port = LIVE_PORT }: {
-  documentId: string; role: "student" | "teacher"; today: string; port?: RevisionPort;
+export function RevisionActionsHost({ documentId, role, today, replayHref, port = LIVE_PORT }: {
+  documentId: string; role: "student" | "teacher"; today: string; replayHref?: string | undefined; port?: RevisionPort;
 }) {
   const view = useRound(documentId);
   const [dialog, setDialog] = useState<"send" | "return" | "compare" | null>(null);
@@ -135,6 +136,7 @@ export function RevisionActionsHost({ documentId, role, today, port = LIVE_PORT 
       <Dialog open={dialog === "compare"} title={t.compareTitle} onClose={close}
         actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
         {dialog === "compare" && <Compare documentId={documentId} />}
+        {replayHref && <a href={replayHref}>{comparisonHr.replay}</a>}
       </Dialog>
     </section>
   );

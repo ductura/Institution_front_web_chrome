@@ -83,6 +83,22 @@ const fillTitle = (title: string) => act(async () => {
 });
 
 describe("portfolio exchange", () => {
+  it("only offers the current editor replay and never attaches it to another title", async () => {
+    const replayHref = "/aplikacija/student/radni-prostor/task/reprodukcija";
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select, replayHref })));
+    await click("Portfelj napretka");
+    await click("Novi osvrt");
+    const link = () => host.querySelector("a[data-student-replay=work]");
+    expect(link()?.getAttribute("href")).toBe(replayHref + "?promjena=0");
+    expect(link()?.getAttribute("target")).toBe("_blank");
+    await changeWork("custom");
+    expect(link()).toBeNull();
+    await changeWork("current");
+    expect(link()).not.toBeNull();
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    expect(link()).toBeNull();
+  });
+
   it("reuses another work by title and requires fresh consent for the new selection", async () => {
     rows = [example];
     await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
@@ -227,6 +243,39 @@ describe("portfolio exchange", () => {
     expect(host.textContent).toContain("Zabilježi prvi osvrt o radu.");
   });
 
+  it("counts a manual refresh toward the next poll and still catches withdrawal within five seconds", async () => {
+    await mountTeacher();
+    await click("Ostavi komentar");
+    await fill("Pitanje.");
+    await act(async () => { await vi.advanceTimersByTimeAsync(4900); });
+    await click("Osvježi");
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(host.querySelector("textarea")?.value).toBe("Pitanje.");
+    rows = [];
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(4900); });
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(host.querySelector("textarea")).toBeNull();
+    expect(host.textContent).not.toContain(example.text);
+  });
+
+  it("rereads both student lists after a save without immediately polling them again", async () => {
+    await act(async () => root.render(h(StudentPortfolio, { ...props, selection: select })));
+    await click("Portfelj napretka");
+    await click("Novi osvrt");
+    await fill(personal.text);
+    await act(async () => { await vi.advanceTimersByTimeAsync(4900); });
+    read.mockClear();
+    await click("Spremi osvrt");
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls.map(call => call[1])).toEqual(["portfolio", "private"]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(read).toHaveBeenCalledTimes(2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(4900); });
+    expect(read).toHaveBeenCalledTimes(4);
+  });
+
   it("never reads the private lane in a teacher panel", async () => {
     privateRows = [personal];
     await mountTeacher();
@@ -333,6 +382,19 @@ describe("portfolio exchange", () => {
     const original = location.href;
     beforeEach(() => { dom.reconfigure({ url: "https://ductura-staging.vercel.app" }); });
     afterEach(() => { dom.reconfigure({ url: original }); });
+
+    it("resets the next poll after a refresh without extending idle access", async () => {
+      await mountTeacher();
+      await act(async () => { await vi.advanceTimersByTimeAsync(299_900); });
+      read.mockClear();
+      await click("Osvježi");
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(host.textContent).toContain(example.text);
+      await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(host.textContent).not.toContain(example.text);
+      await tick();
+      expect(read).toHaveBeenCalledTimes(1);
+    });
 
     async function idleStudent() {
       privateRows = [personal];

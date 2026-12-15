@@ -861,8 +861,14 @@ function proxyError(status: number, error: string): Response {
  * The request's own x-ductura-client-ip* headers never go on; `stamp`
  * (server.ts) may add the signed ones for the path the server will see.
  */
-export async function forwardToServer(request: Request, server: string, transport: typeof fetch = (input, init) => fetch(input, init), stamp?: ClientIpStamp): Promise<Response> {
-  const incoming = new URL(request.url);
+export async function forwardToServer(
+  request: Request,
+  server: string,
+  transport: typeof fetch = (input, init) => fetch(input, init),
+  stamp?: ClientIpStamp,
+  hostRequest?: { url: URL; body: ArrayBuffer | undefined },
+): Promise<Response> {
+  const incoming = hostRequest?.url ?? new URL(request.url);
   if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
   const target = new URL(incoming.pathname + incoming.search, server);
   const headers = new Headers();
@@ -878,7 +884,7 @@ export async function forwardToServer(request: Request, server: string, transpor
     res = await transport(target, {
       method: request.method,
       headers,
-      body: withBody ? await request.arrayBuffer() : undefined,
+      body: withBody ? hostRequest?.body ?? await request.arrayBuffer() : undefined,
       redirect: "manual",
       cache: "no-store",
     });

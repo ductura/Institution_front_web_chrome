@@ -208,15 +208,18 @@ describe("N09Player: the replay's own window", () => {
 
     // The session's row in the fold of sessions.
     host = await mount();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')!.click());
+    act(() => host.querySelector<HTMLElement>("#rp-details > details > summary")!.click());
+    act(() => host.querySelector<HTMLElement>("#replay-sessions")!.click());
     const row = byText(host, m.sessionGo(1));
     row.focus();
     act(() => row.click());
     expect(win(host).hidden).toBe(false);
     expect(said(host)).toBe(m.sliderValue(1, 2));
-    // The session the replay stands in has no such button: the one pressed is gone, so the focus goes to the page's main button.
+    // The session row stays mounted for an exact return.
     act(() => byText(win(host), m.popClose).click());
-    expect(row.isConnected).toBe(false);
-    expect(document.activeElement).toBe(byText(host, m.popOpen));
+    expect(row.isConnected).toBe(true);
+    expect(document.activeElement).toBe(row);
     act(() => root?.unmount());
     document.body.innerHTML = "";
 

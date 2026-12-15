@@ -67,8 +67,13 @@ export function sentenceTrail(history: readonly ParagraphHistoryEntry[], at: num
     if (end <= from && !(start === from && end === from)) { from += delta; to += delta; continue; }
     if (start >= to) continue;
     const currentText = after.slice(from, to);
-    if (start < from || end > to || (start === from && end === from && /[.!?…]/u.test(entry.removed))) { partial = true; break; }
-    to += delta;
+    // The editor trims sentence ranges. A final append such as ". " adds
+    // punctuation and its separator together. Only the separator lies outside
+    // the selected range, and the prior text stops at the insertion.
+    const finalSeparator = entry.removed === "" && start === before.length && end === after.length &&
+      end > to && /[.!?…]/u.test(after[to - 1]!) && after.slice(to).trim() === "";
+    if (start < from || (end > to && !finalSeparator) || (start === from && end === from && /[.!?…]/u.test(entry.removed))) { partial = true; break; }
+    to = finalSeparator ? start : to + delta;
     const priorText = before.slice(from, to);
     steps.push({ entry, before: priorText, after: currentText });
     if (priorText.trim() === "") break;
