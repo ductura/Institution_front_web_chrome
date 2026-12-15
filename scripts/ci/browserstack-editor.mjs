@@ -82,8 +82,9 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
   await expect('insert citation', 'return document.querySelectorAll(arguments[0]).length === 1', field + ' ' + citation);
   await tap(field + ' p');
   await writing('return to writing', true);
+  await keyboardVisible(true, 'after citation');
   await rotate('LANDSCAPE');
-  await keyboardVisible(true);
+  await keyboardVisible(true, 'after rotation');
   await writing('landscape keyboard', true);
   await snapshot('editor-landscape');
   await tap(keyboard);
