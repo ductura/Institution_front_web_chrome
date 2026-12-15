@@ -59,7 +59,12 @@ const HISTORY_LIMIT = 5;
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
-export default function ShellNotifications({ base, transport, owner, historyCall }: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+export default function ShellNotifications(props: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+  // Drop both pending reads and displayed data when the signed-in person changes.
+  return <OwnerNotifications key={props.owner} {...props} />;
+}
+
+function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
@@ -88,16 +93,23 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   // reads. Invalidate it on pause, even if it arrives after the next wake.
   const pollVersion = useRef(0);
   const visibleVersion = useRef(0);
+  const active = useRef<{ ticket: number; started: number } | null>(null);
   const refresh = useCallback(async (background = false) => {
     // A visible user action still gets its confirmation during idle.
     // Hidden tabs defer both kinds of reads to the next visibility event.
-    if (stagingHost() && document.hidden) return;
+    if (!alive.current || (stagingHost() && document.hidden)) return;
+    // A poll or visibility event can use the current batch, including a post-write
+    // confirmation. Never delay a confirmation or let a stuck batch block the next minute.
+    const started = performance.now();
+    if (background && active.current && started - active.current.started < POLL_MS) return;
     const source = background ? pollVersion : visibleVersion;
     const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
+    active.current = { ticket: start.ticket, started };
     const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
       readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
     ]);
+    if (active.current?.ticket === start.ticket) active.current = null;
     if (!alive.current || version !== source.current || (stagingHost() && document.hidden)) return;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
     update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
@@ -110,15 +122,19 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   useEffect(() => {
     alive.current = true;
     const resume = () => { void refresh(true); };
-    resume();
+    // Strict Mode may tear down this effect and immediately mount it again.
+    const initial = pollVersion.current;
+    void Promise.resolve().then(() => { if (initial === pollVersion.current) resume(); });
     const stop = backgroundPoll(resume, POLL_MS, () => {
+      active.current = null;
       if (document.hidden) visibleVersion.current++;
       pollVersion.current++;
     });
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    const onVisible = () => { if (document.visibilityState === "visible") resume(); };
     if (!stagingHost()) document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive.current = false;
+      active.current = null;
       visibleVersion.current++;
       pollVersion.current++;
       stop();
