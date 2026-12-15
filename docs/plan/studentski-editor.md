@@ -54,6 +54,12 @@ U izoliranoj lokalnoj provjeri pretraga je imala tekst od 14,5 px, a polja za st
 
 U lokalnoj simulaciji problem se ponavlja ako se vrh vidljivog prostora pomakne s 92 na 133 px bez dodatne obavijesti preglednika. Editor zato još jednom očita položaj nakon rotacije ili promjene veličine. [Test](../../packages/app/e2e/quick-tools.spec.ts) provjerava cijeli gumb, dodir središta, položaj kursora i očuvanje teksta.
 
+## Visina prozora i položaj dokumenta u Safariju
+
+[Na iPhoneu nakon #2281](https://github.com/ductura/Institution_front_web_chrome/actions/runs/49612630367) unutarnja visina prozora bila je 210 px, vidljiva visina 168 px, a pomak 133 px. Razlika visina od 42 px sama ne doseže prag od 80 px. Editor zato uzima u obzir i zaklonjeni gornji dio prikaza, uz zadržanu zaštitu ručnog zumiranja.
+
+U istom je mjerenju vrh dokumenta bio na −183 px, a vidljivi je dio stranice počinjao na 183 px unutar dokumenta. U koordinatama gumba to daje početak na 0 px. Iz starog rezultata nije moguće potvrditi da je gumb bio zaklonjen na fizičkom uređaju. Test sada računa granice u istim koordinatama kao i gumb te i dalje zahtijeva cijelu površinu od najmanje 44 × 44 px, pogodak u sredini, stvarno zatvaranje tipkovnice i očuvanje navoda.
+
 ## Sljedeća provjera
 
-Na fizičkom uređaju potvrditi spuštanje tipkovnice u vodoravnom prikazu i povratak navigacije u uspravnom prikazu uz sačuvan navod.
+Ponoviti iphone-editor na fizičkom uređaju i provjeriti dovršetak oba smjera rotacije.

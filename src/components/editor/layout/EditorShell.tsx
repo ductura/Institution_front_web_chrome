@@ -70,8 +70,11 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     const fit = () => {
       pending = 0;
       const field = document.activeElement;
+      // In landscape Safari may shrink innerHeight too. The pan still puts
+      // part of the layout above the visible area even at normal zoom.
+      const obscured = Math.max(viewport.offsetTop, window.innerHeight - viewport.height);
       if (!phone.matches || !field?.matches('.ProseMirror[contenteditable="true"]') || !scroll.contains(field)
-          || viewport.scale > 1.05 || viewport.height <= 0 || window.innerHeight - viewport.height < 80) {
+          || viewport.scale > 1.05 || viewport.height <= 0 || obscured < 80) {
         reset();
         return;
       }
