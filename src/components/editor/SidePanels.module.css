@@ -338,7 +338,7 @@
 /* Layout B (prototype `.rbdet`): the active chapter's details stand under its own row. */
 .rowDetails { list-style: none; margin: 0 0 6px; padding: 4px 8px 6px 26px; }
 
-/* Keep all eight keys, including keyboard dismissal, on screen even at 320 px. */
+/* Selecting text adds a ninth control. Keep the keyboard action reachable in both layouts. */
 .typingDock {
   min-height: 50px;
   padding: 3px 4px calc(3px + env(safe-area-inset-bottom, 0px));
@@ -353,7 +353,14 @@
 .typingDock > button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
 .typingDock > button:disabled { opacity: .48; }
 .typingStyle { position: relative; display: grid; place-items: center; }
-.typingStyle select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.typingDock > button:last-child { min-width: 44px; }
+@media (max-width: 419px) {
+  .typingDock:has(> :nth-child(9)) { gap: 0; padding-inline: 0; }
+}
+@media (max-width: 373px) {
+  .typingDock { gap: 0; padding-inline: 0; }
+}
+.typingStyle select { appearance: none; padding: 0; border: 0; min-width: 0; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .typingStyle:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 .workspace .landscapeKeyboard { display: none; }

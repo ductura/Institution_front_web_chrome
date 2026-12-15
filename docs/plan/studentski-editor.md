@@ -20,6 +20,18 @@ U započetom radu na dodirnom zaslonu od 390 × 844 upiši rečenicu i označi j
 | Odgovori mentoru | [Razmjena poruka](https://github.com/ductura/Institution_front_web_chrome/pull/2254) | [Simulirani poslužitelj](../../packages/app/e2e/teacher-student-sync.spec.ts) |
 | Oporavak nacrta | [Gubitak veze, istek prijave i više kartica](../../packages/app/e2e/editor-otpornost.spec.ts) | Potrebna je zasebna potvrda na stvarnom poslužitelju. |
 
+## Donja traka pri označavanju teksta
+
+[PR #2263](https://github.com/ductura/Institution_front_web_chrome/pull/2263) pokriva i uspravni položaj. Kad se pojavi deveti alat, izbornik stila odlomka zahvaćao je dio gumba za navod. Sada je ograničen na vlastitu površinu. Traka koristi slobodni prostor između alata za veće dodirne površine.
+
+| Širina zaslona | „Spusti tipkovnicu” prije | Nakon izmjene | Širina preostalih alata |
+| --- | --- | --- | --- |
+| 320 px | 32,9 px | 44 px | 34,5 px |
+| 360 px | 37,3 px | 44 px | 39,5 px |
+| 390 px | 40,7 px | 44 px | 43,3 px |
+
+Mjerenja u tablici odnose se na označeni tekst. Visina je 44 px. U Chromiumu svih šest parova snimaka donje trake neposredno nakon pokretanja novog rada i u započetom radu jednako je do piksela (tri širine, sa i bez odabira). Usporedba obuhvaća samo traku. Trajni test u quick-tools provjerava da se površine ne preklapaju i da svi alati stanu u jedan red.
+
 ## Sljedeća provjera
 
-Na 320, 360 i 390 px usporediti širinu dodirnih površina prije i nakon označavanja teksta u novom i započetom radu. Provjeriti da se „Mentor”, „Pitanje mentoru” i „Spusti tipkovnicu” mogu zasebno dodirnuti bez pomicanja trake. Uz rezultat zabilježiti stanje rada, veličinu zaslona, test i poveznicu na izmjenu.
+Na fizičkom mobitelu otvoriti izbornik stila, umetnuti navod i vratiti se pisanju. Provjeriti da tipkovnica ne prekriva odabrani odlomak ni traku nakon promjene orijentacije.
