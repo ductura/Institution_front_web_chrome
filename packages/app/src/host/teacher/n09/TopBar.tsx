@@ -11,7 +11,8 @@ import styles from "./TopBar.module.css";
 
 const svg = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false } as const;
 
-export function TopBar({ note, onSearch, onLook, onHelp, onTextOnly, textOnly = false, theme, closeRef, onClose }: {
+export function TopBar({ compare, onCompare, note, onSearch, onLook, onHelp, onTextOnly, textOnly = false, theme, closeRef, onClose }: {
+  compare?: boolean; onCompare?: () => void;
   note?: string | null;
   onSearch?: () => void; onLook?: () => void; onHelp?: () => void; onTextOnly?: () => void; textOnly?: boolean;
   /** A switch of the sheet theme; the replay window keeps it in "Aa" (REP-5) and gives none. */
@@ -31,6 +32,11 @@ export function TopBar({ note, onSearch, onLook, onHelp, onTextOnly, textOnly = 
         </span>
         <h2 className={styles.title}>{m.barTitle}</h2>
         <div className={styles.tools} role="toolbar" aria-label={m.barTools}>
+          {onCompare && <button type="button" className={`${styles.btn} ${styles.compare}`} aria-label="Usporedi verzije" title="Usporedi verzije"
+            aria-pressed={compare} onClick={onCompare}>
+            <svg {...svg}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M12 4v16" /></svg>
+            <span className={styles.text}>Usporedi</span>
+          </button>}
           <button type="button" className={`${styles.btn} ${styles.search}`} aria-label={m.barSearch} onClick={onSearch}>
             <svg {...svg}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
             <span className={styles.text}>{m.barSearch}</span>

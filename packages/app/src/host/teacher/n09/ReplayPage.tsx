@@ -24,7 +24,7 @@ import palettes from "./Palette.module.css";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  annotationLabel, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
+  annotationLabel, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
@@ -34,6 +34,8 @@ import { replayStart } from "./start";
 import type { ReplayTarget } from "./entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
+import { SelectionReplay } from "./SelectionReplay";
+import { chaptersOf, type Portion } from "./portions";
 import { n09Messages as m } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
 
@@ -110,7 +112,9 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
   const [start] = useState(() => replayStart(target, allChanges, spans));
   const [n, setN] = useState(start?.index ?? player.total);
-  const [scoped, setScoped] = useState<string | null>(start?.paragraph ?? null);
+  const [portion, setPortion] = useState<Portion | null>(null);
+  const setScoped = (id: string | null) => { setPortion(null); setParagraphScope(id); };
+  const [scoped, setParagraphScope] = useState<string | null>(start?.paragraph ?? null);
   const [playing, setPlaying] = useState(false);
   const [mode, setMode] = useState<PlaybackMode>("smart");
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
@@ -154,25 +158,29 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const deleted = useMemo(() => deletedParagraphs(
     allChanges, new Set(finalNodes.map((node) => node.id)),
   ), [allChanges, finalNodes]);
+  const chapters = useMemo(() => chaptersOf(finalNodes), [finalNodes]);
   const scopeOptions = useMemo(() => (
     <>
       <option value="">{m.scopeChipWhole}</option>
+      {chapters.length > 0 && <optgroup label="Poglavlja">
+        {chapters.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+      </optgroup>}
       {spans.map((s) => <option key={s.number} value={`s:${s.number}`}>{m.lanePlay(s.number)}</option>)}
       {finalNodes.map((node, i) => <option key={`p:${node.id}`} value={`p:${node.id}`}>{paragraphOption(i + 1, node)}</option>)}
       {deleted.map((id) => <option key={`p:${id}`} value={`p:${id}`}>{deletedOption(player.paragraphHistory(id))}</option>)}
     </>
-  ), [spans, finalNodes, deleted, player]);
+  ), [chapters, spans, finalNodes, deleted, player]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
   const wholeSteps = useMemo(() => playable(stepsOf(player.total, null)), [player]);
   const steps = useMemo(
-    () => (scoped === null ? wholeSteps : playable(stepsOf(player.total, player.paragraphHistory(scoped)))),
-    [player, scoped, wholeSteps],
+    () => portion?.steps ?? (scoped === null ? wholeSteps : playable(stepsOf(player.total, player.paragraphHistory(scoped)))),
+    [portion, player, scoped, wholeSteps],
   );
   const playSteps = useMemo(() => stepsIn(steps, onlySpan), [steps, onlySpan]);
   // A session played alone waits one step before its first change. For a later session that step is the last change of
   // the session before it: the sheet is then shown as that session found it, with no change marked on it and none said,
   // so a change of the session before is never shown as the session's own.
-  const held = onlySpan !== null && n === onlySpan.first - 1;
+  const held = portion?.baseline === n || (onlySpan !== null && n === onlySpan.first - 1);
   // The cards name that session already, not the one before it.
   const hereSession = held ? onlySpan : sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
@@ -314,9 +322,9 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   // Only the whole work can pause between sessions. A gap isn't a session:
   // show the checkpoint even in a fast batch, then keep playing.
   const sessionStops = useMemo(() => {
-    if (!pauseBetweenSessions || !popOpen || scoped !== null || onlySpan || repeatEnd !== null) return null;
+    if (portion || !pauseBetweenSessions || !popOpen || scoped !== null || onlySpan || repeatEnd !== null) return null;
     return new Set(spans.slice(0, -1).map(s => s.last));
-  }, [pauseBetweenSessions, popOpen, scoped, onlySpan, repeatEnd, spans]);
+  }, [portion, pauseBetweenSessions, popOpen, scoped, onlySpan, repeatEnd, spans]);
   const boundaries = useMemo(() => {
     const indices = new Set(gaps.map(g => g.beforeIndex));
     if (pauseAtMarks || mode !== "steady") for (const index of markAt) indices.add(index);
@@ -370,6 +378,11 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   }, [stoppedAt, n]);
   // The window's sheet follows the writing by itself (Daniel 11. 12.). The sheet's own region is the only thing
   // that scrolls; it moves only when the place written at leaves a calm band, so the page does not twitch at every key.
+  const [compare, setCompare] = useState(false);
+  const [pinned, setPinned] = useState<{
+    label: string; document: typeof priorDocument; blocks: typeof priorNodes;
+  } | null>(null);
+  const beforeRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const legendRef = useRef<HTMLButtonElement>(null);
@@ -437,7 +450,28 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     if (playing && at >= box.height * 0.65) { stage.scrollTop += at - box.height * 0.58; return; }
     const calm = playing || reducedMotion();
     stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: calm ? "auto" : "smooth" });
-  }, [popOpen, n, playing, follow]);
+  }, [popOpen, n, playing, follow, compare]);
+
+  // Align by block identity rather than by a percentage of two different page lengths.
+  useEffect(() => {
+    const before = beforeRef.current;
+    const after = stageRef.current;
+    if (!compare || !before || !after || !follow) return;
+    const align = () => {
+      const active = after.querySelector<HTMLElement>('[data-focus="on"]') ?? before.querySelector<HTMLElement>('[data-focus="on"]');
+      if (!active) { if (n === 0) before.scrollTop = 0; return; }
+      const selector = '[data-node-id="' + CSS.escape(active.dataset.nodeId!) + '"]';
+      const target = before.querySelector<HTMLElement>(selector);
+      if (!target) { before.scrollTop = after.scrollTop; return; }
+      const box = before.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      const offset = after.contains(active) ? active.getBoundingClientRect().top - after.getBoundingClientRect().top : box.height * 0.3;
+      before.scrollTop += rect.top - box.top - Math.max(-rect.height + 24, Math.min(box.height * 0.65, offset));
+    };
+    align();
+    after.addEventListener("scroll", align);
+    return () => after.removeEventListener("scroll", align);
+  }, [compare, n, pinned, follow, zoom, peeking]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
@@ -481,6 +515,26 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
 
   const ordinal = (id: string) => ordinalIn(nodes, id) ?? ordinalIn(priorNodes, id);
   const peek = peekAt === n;
+  // The single-page replay groups consecutive typing. Here the two pages are
+  // one verified step apart, so highlight only that step, even inside a run.
+  const sheetEdits = () => {
+    if (n === 0 || held || peek) return new Map<string, ParagraphEdit>();
+    if (!compare) return paragraphEdits(touchedHistories, n, nodes);
+    const edits = new Map<string, ParagraphEdit>();
+    const touched = new Set(change?.blockIds);
+    const prior = new Map(priorNodes?.map(node => [node.id, node]));
+    for (const node of nodes) {
+      if (!touched.has(node.id)) continue;
+      const before = prior.get(node.id);
+      const text = nodeText(node);
+      const edit = editOf(before ? nodeText(before) : null, text, text);
+      if (edit) edits.set(node.id, edit);
+    }
+    return edits;
+  };
+  const referenceLabel = pinned?.label ?? (n === 0 || held ? "Početno stanje" : "Prije promjene " + n);
+  const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : priorNodes;
+  const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : priorDocument;
   // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
   const repeatChange = (g: ChangeGroup) => {
     seek(g.first);
@@ -533,6 +587,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     setRepeatEnd(null);
     setStoppedAt(null);
     if (to === null) return;
+    if (portion && !steps.includes(to)) setPortion(null);
     if (onlySpan !== null && (to < onlySpan.first || to > onlySpan.last)) setOnly(null);
     setN(to);
   };
@@ -590,7 +645,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     setRepeatEnd(null);
     setOnly(null);
     // From the end the work plays again from the empty sheet, before the first change.
-    if (next === null && steps[0] !== undefined) setN(scoped === null ? 0 : steps[0]);
+    if (next === null && steps[0] !== undefined) setN(!portion && scoped === null ? 0 : steps[0]);
     setPlaying(true);
   };
   const prev = precedingStep(steps, n);
@@ -600,7 +655,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     setStoppedAt(null);
     setRepeatEnd(null);
     setOnly(null);
-    setN(scoped === null ? 0 : steps[0] ?? 0);
+    setN(!portion && scoped === null ? 0 : steps[0] ?? 0);
     setPlaying(steps.length > 0);
   };
   // A control on the page that moves the replay opens the window, where the sheet and the status line are: a move is
@@ -692,6 +747,9 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   };
   // Closing gives focus back to the button that opened the window; a session's button may be gone by then.
   const closePop = () => {
+    setCompare(false);
+    setPinned(null);
+    setPortion(null);
     setOnly(null);
     revealStep(held && onlySpan ? onlySpan.first : n || spans[0]?.first || 1);
     setPlaying(false); setLegendOpen(false); setDrawerOpen(false); setPopOpen(false);
@@ -719,7 +777,19 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     move(value);
     if (drawerOpen) closeDrawer();
   };
-  const scopeChip = onlySpan ? m.markerLabel(onlySpan.number) : scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
+  const beginPortion = (value: string, label: string, indices: number[]) => {
+    const first = indices[0];
+    const baseline = first === undefined || gaps.some(g => g.gap === "resumed" && g.beforeIndex === first) ? null : first - 1;
+    seek(null);
+    setOnly(null);
+    setParagraphScope(null);
+    setPortion({ value, label, baseline, steps: baseline === null ? indices : [baseline, ...indices] });
+    setN(baseline ?? first ?? player.total);
+    setPlaying(first !== undefined);
+    setSaid(first === undefined ? "Nema zabilježenih izmjena poglavlja" : label);
+    playRef.current?.focus({ preventScroll: true });
+  };
+  const scopeChip = portion ? portion.label : onlySpan ? m.markerLabel(onlySpan.number) : scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
   const previousMark = precedingStep(markList, n);
   const nextMark = followingStep(markList, n);
   // documentBefore is the verified starting state of this step, including a resume checkpoint.
@@ -886,7 +956,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           {m.popOpen}
         </button>
       </section>
-      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window="" data-tint={tint ? "on" : undefined}
+      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
         data-text-only={textOnly ? "on" : undefined} data-frame={frame} data-palette={palette}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
@@ -904,19 +974,45 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           else if (textOnly) setTextOnly(false);
           else closePop();
         }}>
-        <TopBar note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
+        <TopBar compare={compare} onCompare={() => {
+          setCompare(!compare);
+          setPinned(null);
+          setPeekAt(null);
+          setPlaying(false);
+        }} note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
           closeRef={closeRef} onClose={closePop} textOnly={textOnly} onTextOnly={toggleTextOnly}
           onSearch={() => openSearch()} onHelp={openHelp}
           onLook={() => { lookFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setLookOpen(true); }} />
       <div className={`${panelStyles.main} ${display.main}`}>
-      <div className={display.stageWrap}>
+      <div className={compare ? display.pair : display.stageWrap}>
+      {compare && <section className={display.version} aria-label="Referentna verzija">
+        <div className={display.versionBar}>
+          <span>{referenceLabel}</span>
+          <button type="button" aria-pressed={pinned !== null} disabled={!referenceNodes}
+            onClick={() => {
+              setPinned(pinned ? null : { label: referenceLabel, document: referenceDocument, blocks: referenceNodes });
+              setPlaying(false);
+            }}>
+            {pinned === null ? "Zadrži ovu verziju" : "Otpusti verziju"}
+          </button>
+        </div>
+        <Stage stageRef={beforeRef} style={{ "--tz": zoom } as CSSProperties}>
+          {referenceNodes ? <Text nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
+            sources={replaySources(referenceDocument)} notesAtFoot origins={new Map()} pasteNow={false} edits={new Map()} />
+            : <p role="status">{t.unavailable}</p>}
+        </Stage>
+      </section>}
+      <div className={compare ? display.version : display.single}>
+      {compare && <div className={display.versionBar}><strong>{peeking ? "Pregled prije promjene " + n : n === 0 || held ? "Početno stanje" : "Nakon promjene " + n}</strong></div>}
       <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
           <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
-            edits={n > 0 && !held && !peek ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
+            edits={sheetEdits()} />
       </Stage>
+      {popOpen && !peek && <SelectionReplay key={n} stage={stageRef} nodes={nodes} histories={histories} at={n} pause={setPlaying}
+        play={(indices, partial) => beginPortion("selection", partial ? "Odabir (djelomično)" : "Označeni tekst", indices)} />}
       {popOpen && playing && !follow && (
         <button type="button" className={display.follow} onClick={() => setFollow(true)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
@@ -925,6 +1021,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
           {dm.follow}
         </button>
       )}
+      </div>
       </div>
       <MobileRow buttonRef={drawerButton} annotation={annotation} kind={rowKind} ordinal={shownOrdinal} before={rowBefore}
         peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
@@ -942,13 +1039,19 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
       <Deck scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
         scopePicker={(
           <select aria-label={m.scopeChoice} data-rp-scope=""
-            value={onlySpan ? `s:${onlySpan.number}` : scoped === null ? "" : `p:${scoped}`}
+            value={portion ? portion.value : onlySpan ? `s:${onlySpan.number}` : scoped === null ? "" : `p:${scoped}`}
             onChange={(e) => {
               const value = e.currentTarget.value;
+              const chapter = chapters.find(c => c.value === value);
+              if (chapter) {
+                beginPortion(value, chapter.label, allChanges.filter(c => c.blockIds.some(id => chapter.ids.has(id))).map(c => c.index));
+                return;
+              }
               if (value.startsWith("s:")) { playSession(Number(value.slice(2))); return; }
               seek(null);
               choose(value === "" ? null : value.slice(2));
             }}>
+            {portion?.value === "selection" && <option value="selection">{portion.label}</option>}
             {scopeOptions}
           </select>
         )}
@@ -964,9 +1067,9 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
         onRestart={restart} mode={mode} onMode={setMode} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
-        rail={<V5Timeline pause={() => setPlaying(false)} spans={scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
+        rail={<V5Timeline pause={() => setPlaying(false)} spans={!portion && scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
           total={player.total} session={hereSession?.number ?? null} seek={seek}>
-          <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
+          <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
           session={hereSession?.number ?? null} onSeek={seek} />
         </V5Timeline>}
         foot={(

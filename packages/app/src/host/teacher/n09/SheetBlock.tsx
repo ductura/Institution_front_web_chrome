@@ -57,7 +57,7 @@ export function SheetBlock({ node, figure = 0, numberLabel, focus, edit, origins
       <span key={i}>{(all[i] ?? []).map((p, k) => {
         if (p.kind === "caret") return <span key={k} aria-hidden="true" className={styles.caret} />;
         const Tag = pieceTag(p, pasteNow);
-        return <Tag key={k} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.text)}</Tag>;
+        return <Tag key={k} data-replay-text={p.kind === "removed" ? undefined : ""} className={pieceClass(p, pasteNow, replacement)} data-origin={p.pasted ? "pasted" : undefined}>{wrap(p.text)}</Tag>;
       })}</span>
     );
   });

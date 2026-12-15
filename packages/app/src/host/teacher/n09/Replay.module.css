@@ -1793,3 +1793,10 @@
   .journal .keys { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 6px; }
   .sessionScrub { gap:8px; }
 }
+
+/* In comparison mode removals live on the earlier sheet. */
+.pop[data-compare="on"] .gone { display: none; }
+.pop[data-compare="on"]:not([data-tint]) .typed {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 2px;
+}
