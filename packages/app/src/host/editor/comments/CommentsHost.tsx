@@ -21,7 +21,7 @@ import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop
 import { canonicalizeJcs } from "../../../../../editor-core/src/document/forensics/jcs.ts";
 import type { HostSectionContext } from "../../../../../../src/components/editor/EditorPageWork.tsx";
 import { useLocalIsolatedEditIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import type { IsolatedEdit } from "../../../../../../src/components/editor/isolated-edit.ts";
+import type { IsolatedEdit, IsolatedEditContext } from "../../../../../../src/components/editor/isolated-edit.ts";
 
 import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAcceptance, type ActionOutcome, type Decision, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
@@ -67,7 +67,7 @@ export async function decideSuggestion(
     let accepted = false;
     let applied = false;
     const attempt: { current?: { doc: PmNode; boundary: string; expected: AcceptedProposal;
-      response: ReturnType<typeof acceptProposal> } } = {};
+      response: ReturnType<typeof acceptProposal>; resume: IsolatedEditContext["resume"] } } = {};
     // Keep an edit followed by Undo distinct from an untouched document. The original
     // isolation's deadline still releases the editor and permanently cancels its context.
     let edited = false;
@@ -90,7 +90,7 @@ export async function decideSuggestion(
         if (!expected || !context.current()) return "conflict";
         const boundary = canonicalizeJcs(context.before);
         const response = acceptProposal(s.id);
-        attempt.current = { doc, boundary, expected, response };
+        attempt.current = { doc, boundary, expected, response, resume: context.resume };
         const out = await response;
         if (out.kind !== "ok") return out.kind;
         accepted = true;
@@ -113,7 +113,7 @@ export async function decideSuggestion(
         else if (answer.kind !== "ok") lateOutcome = answer.kind;
         else if (edited || editorRef.current !== editor || editor.isDestroyed || editor.state.doc !== original.doc ||
             !matchesAcceptance(answer.accepted, original.expected)) lateOutcome = "conflict";
-        else result = await isolated.run<ActionOutcome>(async (context) => {
+        else result = await original.resume<ActionOutcome>(async (context) => {
           if (!current()) return "signedOut";
           if (!context.current() || edited || context.editor !== editor || editorRef.current !== editor ||
               context.editor.state.doc !== original.doc || canonicalizeJcs(context.before) !== original.boundary) return "conflict";
@@ -128,7 +128,7 @@ export async function decideSuggestion(
               !matchesAcceptance(answer.accepted, expected)) return "conflict";
           applied = context.apply(tr);
           return applied ? "ok" : "conflict";
-        });
+        }, () => current() && !edited && editorRef.current === editor && !editor.isDestroyed);
       }
       const out: ActionOutcome = lateOutcome ?? (result.kind === "confirmed" || result.kind === "unchanged" ? result.value
         : result.kind === "pending" ? "pending"

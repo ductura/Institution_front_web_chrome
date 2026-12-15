@@ -60,6 +60,8 @@ export function isolatedSuggestionEdit(editorValue: unknown, options: { pending?
       const current = () => !editor.isDestroyed && editor.state.doc === doc;
       const context: IsolatedEditContext = {
         editor: editor as never, before, current,
+        // This synchronous fixture has no retained writer lifetime; real recovery uses the v4 journal tests.
+        resume: async () => ({ kind: "unavailable", applied }),
         project: (tr) => { const result = tiptapToCanonical(tr.doc.toJSON()); return result.ok ? result.doc : null; },
         apply: (tr) => {
           if (applied || !current()) return false;

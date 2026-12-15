@@ -708,11 +708,10 @@ export class AtomicDexieJournal {
     return this.whileUsable(() => this.db.transaction(
       "r", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.timings, this.db.restoreIntents],
       async () => {
-        const [fence, snapshot, prior, rows, intents, timings] = await Promise.all([
+        const [fence, snapshot, prior, rows, intents] = await Promise.all([
           this.db.control.get("logout"), this.db.snapshots.get(documentId), this.db.meta.get(documentId),
           this.db.pending.where("documentId").equals(documentId).toArray(),
           this.db.restoreIntents.where("documentId").equals(documentId).toArray(),
-          this.db.timings.where("documentId").equals(documentId).toArray(),
         ]);
         if (fence) throw new JournalError("logout_in_progress");
         assertConsistent(documentId, prior, snapshot, rows);
@@ -733,9 +732,14 @@ export class AtomicDexieJournal {
         if (!checked.ok) throw new JournalError("incomplete_store");
         for (const intent of intents) {
           if (!wellFormedRestore(documentId, intent)) throw new JournalError("incomplete_store");
+        }
+        // Ordinary writes retry annotations too; their unrelated timing history is not needed here.
+        const timings = await this.db.timings.bulkGet(intents.map((intent) => intent.segmentHash));
+        for (const [index, intent] of intents.entries()) {
           const matching = rows.filter((row) => row.tx.kind === "EVIDENCE_SEGMENT" && row.tx.segmentHash === intent.segmentHash);
-          const timing = timings.find((item) => item.segmentHash === intent.segmentHash);
-          if (!timing || !validSeq(timing.sequenceFrom, 1) || !Array.isArray(timing.events) || timing.events.length === 0 ||
+          const timing = timings[index];
+          if (!timing || timing.documentId !== documentId || timing.segmentHash !== intent.segmentHash ||
+              !validSeq(timing.sequenceFrom, 1) || !Array.isArray(timing.events) || timing.events.length === 0 ||
               timing.events.some((event, index) => event?.sequence !== timing.sequenceFrom + index ||
                 !Array.isArray(event.stepOffsetsMs) || !event.stepOffsetsMs.every((ms) => Number.isSafeInteger(ms)))) {
             throw new JournalError("incomplete_store");

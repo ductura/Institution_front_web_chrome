@@ -20,6 +20,9 @@ export type IsolatedEditContext = {
   project(transaction: Transaction): SheetDocument | null;
   /** One normal recorded transaction; other document changes are held until its boundary is saved. */
   apply(transaction: Transaction): boolean;
+  /** After this run ends without applying: reacquire once on the same boundary and writer lifetime.
+   * The operation may be retried after a temporary hold, so it must not repeat a remote decision. */
+  resume<T>(operation: (context: IsolatedEditContext) => Promise<T>, stillValid: () => boolean): Promise<IsolatedEditResult<T>>;
 };
 
 export type IsolatedEditResult<T> =
@@ -75,10 +78,17 @@ export function createIsolatedEdit(deps: {
     return null;
   };
 
-  return {
-    async run<T>(operation: (context: IsolatedEditContext) => Promise<T>, options: { publishBefore?: boolean; restoreFromRevision?: number } = {}) {
-      const run = deps.read();
+  const executor = {
+    async run<T>(operation: (context: IsolatedEditContext) => Promise<T>,
+      options: { publishBefore?: boolean; restoreFromRevision?: number } = {}, onTemporaryHold?: () => void): Promise<IsolatedEditResult<T>> {
+      const owner = deps.read();
+      const run = owner && { ...owner, current: () => {
+        const current = owner.current();
+        if (!current && owner.canResumeEditing?.()) onTemporaryHold?.();
+        return current;
+      } };
       if (!run || !run.current() || !run.editor.isEditable || heldEditors.has(run.editor)) {
+        if (run && heldEditors.has(run.editor) && (run.canResumeEditing?.() ?? run.current())) onTemporaryHold?.();
         return { kind: run?.signedOut() ? "signedOut" : "unavailable", applied: false };
       }
       const { editor, evidence } = run;
@@ -89,6 +99,9 @@ export function createIsolatedEdit(deps: {
       let canApply = true;
       let targetDocument: SheetDocument | null = null;
       let keepReceipt = false;
+      let finished = false;
+      let resumed = false;
+      let resumedApplied = false;
       let off: () => void = () => {};
       const failure = () => ({ kind: run.signedOut() ? "signedOut" : "unavailable", applied } as const);
       const flushApplied = async () => {
@@ -113,6 +126,7 @@ export function createIsolatedEdit(deps: {
         const before = await wait(run, () => evidence.boundary());
         if (!before || !run.current()) return failure();
         const initial = editor.state.doc;
+        const beforeBytes = canonicalizeJcs(before);
         const shown = deps.project(editor.state.tr);
         if (!shown || canonicalizeJcs(shown) !== canonicalizeJcs(before.document)) return failure();
         if (options.publishBefore) {
@@ -131,6 +145,51 @@ export function createIsolatedEdit(deps: {
         });
         const context: IsolatedEditContext = {
           editor, before, current: () => !cancelled && run.current(),
+          async resume(operation, stillValid) {
+            const stale = () => ({ kind: run.signedOut() ? "signedOut" : "conflict", applied: applied || resumedApplied } as const);
+            if (!finished || resumed || applied) return stale();
+            resumed = true;
+            let invalid = false;
+            const valid = () => {
+              const next = deps.read();
+              invalid ||= !stillValid() || !(run.canResumeEditing?.() ?? run.current()) ||
+                !next || next.editor !== editor || next.evidence !== evidence || editor.state.doc !== initial;
+              return !invalid;
+            };
+            while (valid()) {
+              // Only another isolation or this writer's preview is temporary. Do not retry
+              // journal failures, read-only work, a new writer or generic unavailable results.
+              while (valid() && (heldEditors.has(editor) || !run.current())) {
+                await new Promise<void>((resolve) => setTimeout(resolve, poll));
+              }
+              if (!valid()) return stale();
+              let held = false;
+              const result = await executor.run(async (fresh) => {
+                if (!valid() || canonicalizeJcs(fresh.before) !== beforeBytes) {
+                  invalid = true;
+                  throw new Error("isolated boundary changed");
+                }
+                let attempted = false;
+                const current = () => (attempted || valid()) && fresh.current();
+                return operation({ ...fresh, current,
+                  project: (transaction) => current() ? fresh.project(transaction) : null,
+                  apply: (transaction) => {
+                    if (attempted || !current()) return false;
+                    attempted = true;
+                    return fresh.apply(transaction);
+                  },
+                });
+              }, {}, () => { held = true; });
+              // apply() can return false after an appended transaction was actually recorded.
+              // The run's applied flag, not the callback's return value, forbids a second dispatch.
+              const changed = result.kind === "confirmed" || result.kind === "pending" ||
+                (result.kind !== "unchanged" && result.applied);
+              if (changed) { resumedApplied = true; return result; }
+              if (!valid()) return stale();
+              if (!held) return result;
+            }
+            return stale();
+          },
           project: (transaction) => canApply && !cancelled && !applied && transaction.before.eq(initial) ? deps.project(transaction) : null,
           apply(transaction) {
             if (!canApply || cancelled || applied || !run.current() || !editor.state.doc.eq(initial) || !transaction.before.eq(initial) ||
@@ -217,7 +276,9 @@ export function createIsolatedEdit(deps: {
           editor.unregisterPlugin(key);
           if (run.canResumeEditing?.() ?? run.current()) editor.setEditable(true, false);
         }
+        finished = true;
       }
     },
   };
+  return { run: executor.run };
 }

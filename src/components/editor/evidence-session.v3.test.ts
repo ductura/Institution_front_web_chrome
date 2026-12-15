@@ -13,14 +13,14 @@ import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
 import { createBrowserEditStepsV1Replayer } from "@/domain/forensics/replay/edit-steps-v1-browser-replayer";
 import { createBrowserAcademicReplayer } from "@/domain/forensics/replay/edit-steps-versioned-browser-replayer";
 import { verifyWorkOpening } from "@/domain/serverSync/work-opening";
-import type { QueuedTransaction } from "@/domain/sync/journal-types";
+import type { EvidenceTiming, QueuedTransaction } from "@/domain/sync/journal-types";
 import {
   canonicalToTiptap, canonicalToTiptapV3, createEditorExtensions, createEditorExtensionsV3, sheetSchemaVersion, tiptapToCanonical,
 } from "@/editor";
 import type { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
-import { DOC, DOMAIN, journalKit, PROFILE, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
+import { DOC, DOMAIN, journalKit, PROFILE, raw, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
 
 import {
   answerComputeRequest, computeInThread, replayerFor, workerCompute, type ComputeWorker,
@@ -149,6 +149,46 @@ describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
 });
 
 describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
+  it("ordinary signed typing checks restore intents without reading unrelated timing history", async () => {
+    const journal = openJournal();
+    const recordRestore = vi.fn(async () => true);
+    const session = sessionFor(journal, 3, revisionZero(3), {
+      network: { online: () => true, onOnline: () => () => {} }, recordRestore,
+    });
+    let committedRevision: number | null = null;
+    const off = session.onCommitted(({ revision }) => { committedRevision = revision; });
+    const completedReads = new Set<number>();
+    const read = journal.readRestoreIntents.bind(journal);
+    const readRestores = vi.spyOn(journal, "readRestoreIntents").mockImplementation(async (id, work) => {
+      const revision = committedRevision;
+      const intents = await read(id, work);
+      if (revision !== null) completedReads.add(revision);
+      return intents;
+    });
+    const timings = raw(journal).table<EvidenceTiming, string>("timings");
+    const timingRows: EvidenceTiming[] = [];
+    const observe = (row: EvidenceTiming | undefined) => { if (row !== undefined) timingRows.push(row); return row; };
+    timings.hook("reading", observe);
+    try {
+      const sheet = sheetFor(session, 3, await ready(session));
+      for (let revision = 1; revision <= 3; revision += 1) {
+        sheet.type(` obična promjena ${revision}`);
+        await sheet.save();
+        // settled() does not await restoreFlight: observe the completed read started after this receipt.
+        await expect.poll(() => completedReads.has(revision)).toBe(true);
+        expect(session.snapshot()).toMatchObject({ state: "SYNCED", receiptVerified: true, stopped: false, failure: null });
+        expect(timingRows).toEqual([]);
+      }
+      expect(await timings.count()).toBe(3);
+      expect(recordRestore).not.toHaveBeenCalled();
+    } finally {
+      session.close();
+      off();
+      timings.hook("reading").unsubscribe(observe);
+      readRestores.mockRestore();
+    }
+  });
+
   it("(1) a work with a footnote is saved and loads again without TIPTAP_UNKNOWN_NODE_TYPE", async () => {
     const journal = openJournal();
     const session = sessionFor(journal, 3, revisionZero(3));

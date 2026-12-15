@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { expect, test, type APIResponse, type Page, type Response, type Route } from '@playwright/test';
+import { expect, test, type APIResponse, type Page, type Request as NetworkRequest, type Response, type Route } from '@playwright/test';
 
 import { commentsHr } from '../../packages/app/src/host/editor/comments/messages.hr';
 import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
 import { railMessages } from '../../packages/app/src/host/teacher/n09/rail.messages.hr';
 import { createTextAnchor } from '../../packages/editor-core/src/document/collaboration/anchor';
 import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
+import { editorSuggestionsHr } from '../../src/components/editor/suggestions/messages.hr';
 import { app, demoTeacherHome, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
 import { createFreshAssignment, enrolAndStartWork, postFromPage } from './svjez-zadatak';
@@ -27,6 +28,44 @@ function waitForCommit(page: Page, text: string, documentId?: string) {
     return (documentId === undefined || body.documentId === documentId) && typeof body.document === 'string'
       && Buffer.from(body.document, 'base64').toString('utf8').includes(text);
   }, { timeout: 30_000 });
+}
+
+async function observeAcceptanceConsumption(page: Page, suggestionId: string) {
+  let consumed = false;
+  await page.exposeFunction('__replayAcceptanceConsumed', () => { consumed = true; });
+  await page.evaluate((suggestionId) => {
+    const observed = window as typeof window & {
+      __replayAcceptanceConsumed(): Promise<void>;
+      __restoreReplayFetch?: () => void;
+    };
+    const original = window.fetch;
+    window.fetch = async (input, init) => {
+      const response = await original(input, init);
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url, location.href).pathname !== '/api/v1/suggestions/accept'
+        || init?.method !== 'POST' || typeof init.body !== 'string'
+        || JSON.parse(init.body).suggestionId !== suggestionId) return response;
+      let notified = false;
+      const afterBody = () => {
+        if (notified) return;
+        notified = true;
+        // Observe the client's real body read, preserving the response and its exact bytes. The
+        // next task runs after createApi/acceptProposal and the late continuation's promise
+        // reactions. Merely awaiting route.fulfill() could release B before A tries to resume.
+        setTimeout(() => { void observed.__replayAcceptanceConsumed(); }, 0);
+      };
+      const arrayBuffer = response.arrayBuffer.bind(response);
+      response.arrayBuffer = async () => { const bytes = await arrayBuffer(); afterBody(); return bytes; };
+      const json = response.json.bind(response);
+      response.json = async () => { const body = await json(); afterBody(); return body; };
+      return response;
+    };
+    observed.__restoreReplayFetch = () => { window.fetch = original; delete observed.__restoreReplayFetch; };
+  }, suggestionId);
+  return {
+    consumed: () => consumed,
+    restore: () => page.evaluate(() => (window as typeof window & { __restoreReplayFetch?: () => void }).__restoreReplayFetch?.()),
+  };
 }
 
 async function committed(response: Response) {
@@ -128,6 +167,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
   const run = randomUUID().slice(0, 8);
   const before = `U izmišljenom vrtu raste stablo (${run}).`;
   const replacement = `U izmišljenom vrtu raste jabuka (${run}).`;
+  const secondReplacement = `U izmišljenom vrtu raste kruška (${run}).`;
   const later = ' Student zasebno dodaje opažanje.';
   const comment = `Predložena izmjena za sintetički rad ${run}.`;
   const teacherContext = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 1000 } });
@@ -186,28 +226,69 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       return { id: row.suggestion.suggestionId as string, threadId: created.body.id as string, anchor };
     });
 
-    const accepted = await test.step('Student prihvaća prijedlog na kartici komentara, u zasebnom potvrđenom segmentu', async () => {
+    const secondProposal = await test.step('Nastavnik stvara drugi stvarni prijedlog za istu početnu verziju', async () => {
+      // The comments panel has one busy state. A standalone proposal has its existing separate
+      // card, while both cards use the same production host and isolated editor.
+      const created = await postFromPage(teacher, '/api/v1/suggestions', {
+        documentId, anchor: proposal.anchor, text: secondReplacement,
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(200);
+      expect(created.body).toEqual({ suggestionId: expect.any(String), baseHash: original.documentHash });
+      expect(created.body.suggestionId).not.toBe(proposal.id);
+      return { id: created.body.suggestionId as string };
+    });
+
+    const accepted = await test.step('Kasni prihvat A čeka zauzetu karticu B i nakon njezine mrežne pogreške dobiva točan potpisani segment', async () => {
       await student.reload();
       await expect(editorOf(student)).toBeEditable({ timeout: 30_000 });
       await dismissGuide(student);
       const card = student.locator('[data-comments-root] [data-cid]').filter({ hasText: comment });
       await expect(card).toHaveAttribute('data-cid', proposal.threadId);
+      const secondCard = student.getByRole('region', { name: editorSuggestionsHr.title, exact: true })
+        .getByRole('article').filter({ hasText: secondReplacement });
+      await expect(secondCard).toHaveAttribute('data-state', 'pending');
       const acceptUrl = `${webOrigin}/api/v1/suggestions/accept`;
-      let acceptRequests = 0;
+      const acceptRequests = new Map<string, number>();
+      const commitRequests: NetworkRequest[] = [];
+      const countCommit = (request: NetworkRequest) => {
+        if (request.method() === 'POST' && ['/api/v1/evidence/commit', '/api/v1/evidence/commit/v4']
+          .some((path) => request.url() === `${webOrigin}${path}`) && request.postDataJSON().documentId === documentId) commitRequests.push(request);
+      };
+      student.on('request', countCommit);
+      const observed = await observeAcceptanceConsumption(student, proposal.id);
       let delivered = false;
+      let secondAborted = false;
       let held: { route: Route; response: APIResponse } | undefined;
+      let heldSecond: Route | undefined;
       let hold!: (value: { route: Route; response: APIResponse }) => void;
       let refuse!: (error: unknown) => void;
       const serverAccepted = new Promise<{ route: Route; response: APIResponse }>((resolve, reject) => { hold = resolve; refuse = reject; });
+      let holdSecond!: (route: Route) => void;
+      let refuseSecond!: (error: unknown) => void;
+      const secondRequested = new Promise<Route>((resolve, reject) => { holdSecond = resolve; refuseSecond = reject; });
       await student.route(acceptUrl, async (route) => {
-        acceptRequests += 1;
         try {
           expect(route.request().method()).toBe('POST');
-          expect(route.request().postDataJSON()).toEqual({ suggestionId: proposal.id });
-          // This is the real authenticated server transaction. Only delivery of its exact
-          // response is held; no accepted result, document or evidence is manufactured.
-          hold({ route, response: await route.fetch() });
-        } catch (error) { refuse(error); await route.abort(); }
+          const body = route.request().postDataJSON();
+          expect([proposal.id, secondProposal.id]).toContain(body.suggestionId);
+          expect(body).toEqual({ suggestionId: body.suggestionId });
+          acceptRequests.set(body.suggestionId, (acceptRequests.get(body.suggestionId) ?? 0) + 1);
+          expect(acceptRequests.get(body.suggestionId)).toBe(1);
+          if (body.suggestionId === secondProposal.id) {
+            // Hold B before the server. Its eventual transport failure cannot create a second
+            // accepted server decision against A's original base.
+            heldSecond = route;
+            holdSecond(route);
+          } else {
+            // A is the real authenticated server transaction. Only delivery of its exact
+            // response is held; no accepted result, document or evidence is manufactured.
+            held = { route, response: await route.fetch() };
+            hold(held);
+          }
+        } catch (error) {
+          if (held) refuseSecond(error); else refuse(error);
+          await route.abort();
+        }
       });
       let answer: Response, response: Response;
       try {
@@ -215,19 +296,45 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
         await expect(editorOf(student)).not.toBeEditable();
         held = await serverAccepted;
         expect(held.response.status(), await held.response.text()).toBe(200);
-        // The existing 20 s isolation deadline releases the editor while the one server
-        // response is still withheld. The late continuation must reacquire a fresh lock.
+        // The existing 20 s deadline releases A's editor without delivering A's response.
+        // B can then acquire the same editor through its independently actionable card.
         await expect.poll(() => editorOf(student).isEditable(), { timeout: 25_000 }).toBe(true);
         await expect(editorOf(student)).toHaveText(before);
-        [answer, response] = await Promise.all([
-          student.waitForResponse((value) => isPost(value, '/api/v1/suggestions/accept')),
-          waitForCommit(student, replacement, documentId),
+        await secondCard.getByRole('button', { name: editorSuggestionsHr.accept, exact: true }).click();
+        heldSecond = await secondRequested;
+        await expect(editorOf(student)).not.toBeEditable();
+        [answer] = await Promise.all([
+          student.waitForResponse((value) => isPost(value, '/api/v1/suggestions/accept')
+            && value.request().postDataJSON().suggestionId === proposal.id),
           held.route.fulfill({ response: held.response }).then(() => { delivered = true; }),
         ]);
-        expect(acceptRequests).toBe(1);
+        expect(await answer.finished()).toBeNull();
+        await expect.poll(observed.consumed).toBe(true);
+        await expect(editorOf(student)).not.toBeEditable();
+        await expect(editorOf(student)).toHaveText(before);
+        await expect(secondCard.getByRole('button', { name: editorSuggestionsHr.sending, exact: true })).toHaveCount(2);
+        expect(commitRequests).toHaveLength(0);
+        // A's real response has reached its continuation while B still holds isolation. Only
+        // now does B fail; A must survive that contention and resume without another accept POST.
+        [response] = await Promise.all([
+          waitForCommit(student, replacement, documentId),
+          student.waitForEvent('requestfailed', { predicate: (request) => request.url() === acceptUrl
+            && request.method() === 'POST' && request.postDataJSON().suggestionId === secondProposal.id }),
+          heldSecond.abort('connectionreset').then(() => { secondAborted = true; }),
+        ]);
+        await expect(secondCard.getByRole('alert')).toHaveText(editorSuggestionsHr.errors.unavailable);
+        await expect(secondCard).toHaveAttribute('data-state', 'pending');
+        expect(acceptRequests).toEqual(new Map([[proposal.id, 1], [secondProposal.id, 1]]));
+        // Protocol negotiation or a pending signature may resend the same envelope. Every
+        // send must still carry this one transaction, base, document and evidence segment.
+        expect(commitRequests.length).toBeGreaterThan(0);
+        for (const request of commitRequests) expect(request.postDataJSON()).toEqual(response.request().postDataJSON());
       } finally {
         if (held && !delivered) await held.route.abort().catch(() => {});
+        if (heldSecond && !secondAborted) await heldSecond.abort().catch(() => {});
         await student.unroute(acceptUrl);
+        student.off('request', countCommit);
+        await observed.restore();
       }
       expect(answer.status(), await answer.text()).toBe(200);
       const applied = await answer.json();
@@ -247,6 +354,12 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await saved(student);
       await expect(editorOf(student)).toHaveText(replacement);
       await expect(card).toContainText(commentsHr.suggestion.accepted);
+      const listed = await postFromPage(teacher, '/api/v1/suggestions/list', { documentId });
+      expect(listed.status).toBe(200);
+      expect(listed.body.suggestions).toEqual(expect.arrayContaining([
+        expect.objectContaining({ suggestionId: proposal.id, state: 'accepted', baseHash: original.documentHash }),
+        expect.objectContaining({ suggestionId: secondProposal.id, state: 'pending', baseHash: original.documentHash, decidedWindow: null }),
+      ]));
       return result;
     });
 

@@ -15,7 +15,7 @@ import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
 import { DOC, DOMAIN, PROFILE, journalKit, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
 import { EvidenceSession } from "./evidence-session";
-import { createIsolatedEdit } from "./isolated-edit";
+import { createIsolatedEdit, type IsolatedEditContext } from "./isolated-edit";
 import { sheetCandidate } from "./LocalDocument";
 import { appChange } from "./origin/origin-tracker";
 import { createTextAnchor } from "../../../packages/editor-core/src/document/collaboration";
@@ -32,6 +32,22 @@ afterEach(async () => {
   await cleanup();
 });
 
+/** Expire only a held decision. Journal IO, crypto and every later receipt keep the real clock. */
+function nextDecisionDeadline() {
+  const schedule = globalThis.setTimeout;
+  let expire: (() => void) | null = null;
+  const clock = vi.spyOn(globalThis, "setTimeout").mockImplementation((callback, ms, ...args) => {
+    const timer = schedule(callback, ms, ...args);
+    if (ms === 20_000 && expire === null) expire = () => { clearTimeout(timer); callback(...args); };
+    return timer;
+  });
+  return async () => {
+    await expect.poll(() => expire !== null).toBe(true);
+    clock.mockRestore();
+    expire!();
+  };
+}
+
 async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: number, revision: number) => Promise<boolean>) {
   const journal = openJournal();
   const work: OpenedWork = {
@@ -41,6 +57,8 @@ async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: nu
   };
   let active = true;
   let held = false;
+  let writable = true;
+  let writerGeneration = 0;
   let online = true;
   let onOnline = () => {};
   const evidence = new EvidenceSession({
@@ -54,6 +72,7 @@ async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: nu
     network: { online: () => online, onOnline: (listener) => { onOnline = listener; return () => {}; } },
   });
   sessions.push(evidence);
+  let currentEvidence = evidence;
   const loaded = await evidence.load();
   if (loaded.kind !== "ready" || loaded.document.schemaVersion !== 4) throw Error("v4 opening refused");
   const editor = new Editor({ element: null, extensions: createEditorExtensionsV4(), content: canonicalToTiptapV4(loaded.document) });
@@ -76,8 +95,13 @@ async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: nu
   };
   let publisher: LivePublisher | null = null;
   const isolated = createIsolatedEdit({
-    read: () => ({ editor, evidence, publisher, current: () => active && !held && !editor.isDestroyed,
-      canResumeEditing: () => active && !editor.isDestroyed, signedOut: () => !active }),
+    read: () => {
+      if (!writable) return null;
+      const owner = currentEvidence, generation = writerGeneration;
+      const available = () => active && writable && generation === writerGeneration && currentEvidence === owner && !editor.isDestroyed;
+      return { editor, evidence: owner, publisher, current: () => available() && !held,
+        canResumeEditing: available, signedOut: () => !active };
+    },
     flush,
     project: (tr) => sheetCandidate({ state: { doc: tr.doc }, getJSON: () => tr.doc.toJSON() }, 4)?.doc ?? null,
     withinMs, pollMs: 1,
@@ -91,6 +115,9 @@ async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: nu
   return {
     isolated, editor, evidence, flush, type, replace, net, journal, work,
     end: () => { active = false; },
+    retire: () => { writable = false; },
+    renewWriter: () => { writerGeneration += 1; writable = true; editor.setEditable(true, false); },
+    useEvidence: (next: EvidenceSession) => { currentEvidence = next; },
     hold: (value: boolean) => { held = value; },
     network: (value: boolean) => { online = value; if (online) onOnline(); },
     publisher: (value: LivePublisher) => { publisher = value; },
@@ -101,7 +128,7 @@ const segment = (body: { segments: string[] }) => JSON.parse(Buffer.from(body.se
 
 /** The server has made its one decision, but delivery of that same response is held. */
 async function delayedAcceptance(net = server(0)) {
-  const s = await setup(net, 20);
+  const s = await setup(net, 20_000);
   s.type("Prije"); await s.flush(); await s.evidence.settled();
   const before = (await s.evidence.boundary())!;
   const suggestionId = "cccccccc-0000-4000-8000-000000000001";
@@ -120,10 +147,22 @@ async function delayedAcceptance(net = server(0)) {
   const delivered = new Promise<AcceptedProposal>((resolve, reject) => {
     release = (answer = accepted) => { if (answer instanceof Error) reject(answer); else resolve(answer); };
   });
+  const secondId = "cccccccc-0000-4000-8000-000000000002";
+  const secondAccepted: AcceptedProposal = { ...accepted, suggestionId: secondId,
+    text: canonicalizeJcs({ ...after, nodes: [{ ...after.nodes[0], children: [{ type: "text", text: "Drugi", marks: [] }] }] }),
+    change: { ...accepted.change, suggestionId: secondId, inserted: "Drugi" } };
+  let finishSecond!: (response?: AcceptedProposal | Error | 409) => void;
+  const secondDelivered = new Promise<AcceptedProposal | 409>((resolve, reject) => {
+    finishSecond = (answer = secondAccepted) => { if (answer instanceof Error) reject(answer); else resolve(answer); };
+  });
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     expect(String(input)).toMatch(/\/suggestions\/accept$/);
-    expect(JSON.parse(String(init?.body))).toEqual({ suggestionId });
-    return new Response(JSON.stringify(await delivered), { status: 200, headers: { "content-type": "application/json" } });
+    const body = JSON.parse(String(init?.body));
+    expect([suggestionId, secondId]).toContain(body.suggestionId);
+    expect(Object.keys(body)).toEqual(["suggestionId"]);
+    const answer = await (body.suggestionId === suggestionId ? delivered : secondDelivered);
+    return new Response(JSON.stringify(answer === 409 ? { error: "conflict" } : answer),
+      { status: answer === 409 ? 409 : 200, headers: { "content-type": "application/json" } });
   });
   s.publisher({
     offer: () => {}, confirmed: () => true,
@@ -132,11 +171,17 @@ async function delayedAcceptance(net = server(0)) {
   const ref = { current: s.editor };
   let active = true;
   const changed = vi.fn();
+  const watch = vi.spyOn(s.editor, "on"), unwatch = vi.spyOn(s.editor, "off");
+  const expireDecision = nextDecisionDeadline();
   const outcome = decideSuggestion(ref, suggestion, "accept", false, () => active, changed, s.isolated);
   await expect.poll(() => fetch.mock.calls.length).toBe(1);
   // The actual IsolatedEdit deadline expires; its old apply capability must remain invalid.
+  await expireDecision();
   await expect.poll(() => s.editor.isEditable).toBe(true);
-  return { ...s, ref, before, accepted, outcome, fetch, release, changed,
+  const observer = watch.mock.calls.find(([event]) => event === "transaction")![1];
+  const beginSecond = () => decideSuggestion(ref, { ...suggestion, id: secondId, replacement: "Drugi" },
+    "accept", false, () => active, () => {}, s.isolated);
+  return { ...s, ref, before, accepted, outcome, fetch, release, changed, beginSecond, finishSecond, observer, unwatch,
     signOut: () => { active = false; s.end(); } };
 }
 
@@ -160,6 +205,223 @@ describe("a late acceptance through the real host, isolated editor and evidence 
     expect(boundary.segmentHash).not.toBe(s.before.segmentHash);
     expect(s.evidence.snapshot()).toMatchObject({ receiptVerified: true, stopped: false, failure: null });
   });
+
+  it.each(["conflict", "transport"] as const)("keeps A's valid answer while B holds the editor and then ends with %s", async (failure) => {
+    const s = await delayedAcceptance();
+    const second = s.beginSecond();
+    await expect.poll(() => s.fetch.mock.calls.length).toBe(2);
+    expect(s.editor.isEditable).toBe(false);
+    s.release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    s.finishSecond(failure === "conflict" ? 409 : new TypeError("B response lost"));
+    expect(await second).toBe(failure === "conflict" ? "conflict" : "unavailable");
+    expect(await s.outcome).toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Prihvaćeno");
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+    expect(s.net.calls).toHaveLength(2);
+    expect(segment(s.net.calls[1]!.body).events).toHaveLength(1);
+    expect(s.net.calls[1]!.body.baseRevision).toBe(s.before.revision);
+    expect(Buffer.from(s.net.calls[1]!.body.document, "base64").toString("utf8")).toBe(s.accepted.text);
+    expect((await s.evidence.boundary())?.revision).toBe(s.before.revision + 1);
+    expect(s.evidence.snapshot().receiptVerified).toBe(true);
+    expect(s.changed).toHaveBeenCalledOnce();
+  });
+
+  it.each([false, true])("cancels A after B changes the document, including a following Undo (%s)", async (undo) => {
+    const s = await delayedAcceptance();
+    const second = s.beginSecond();
+    await expect.poll(() => s.fetch.mock.calls.length).toBe(2);
+    s.release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    s.finishSecond();
+    expect(await second).toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Drugi");
+    if (undo) {
+      expect(s.editor.commands.undo()).toBe(true);
+      expect(s.editor.state.doc.textContent).toBe("Prije");
+      await s.flush(); await s.evidence.settled();
+    }
+    expect(await s.outcome).toBe("conflict");
+    expect(s.editor.state.doc.textContent).toBe(undo ? "Prije" : "Drugi");
+    expect(s.net.calls).toHaveLength(undo ? 3 : 2);
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("resumes A after B times out and never applies B's later answer over A", async () => {
+    const s = await delayedAcceptance();
+    const expireSecond = nextDecisionDeadline();
+    const second = s.beginSecond();
+    await expect.poll(() => s.fetch.mock.calls.length).toBe(2);
+    s.release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    await expireSecond();
+    expect(await s.outcome).toBe("ok");
+    s.finishSecond();
+    expect(await second).toBe("conflict");
+    expect(s.editor.state.doc.textContent).toBe("Prihvaćeno");
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+    expect(s.net.calls).toHaveLength(2);
+    expect((await s.evidence.boundary())?.revision).toBe(s.before.revision + 1);
+  });
+
+  it("retains a valid answer through a preview without locking the editor, and ignores selection-only moves", async () => {
+    const s = await delayedAcceptance();
+    s.hold(true);
+    let finished = false;
+    void s.outcome.then(() => { finished = true; });
+    s.release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    s.editor.commands.setTextSelection(1);
+    expect(s.editor.isEditable).toBe(true);
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(finished).toBe(false);
+    s.hold(false);
+    expect(await s.outcome).toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Prihvaćeno");
+    expect(s.fetch).toHaveBeenCalledOnce();
+    expect(s.net.calls).toHaveLength(2);
+  });
+
+  it("retries only the fresh validation when a preview begins during its asynchronous hash", async () => {
+    const s = await delayedAcceptance();
+    const digest = globalThis.crypto.subtle.digest.bind(globalThis.crypto.subtle);
+    let reached = false, finish!: () => void;
+    const held = new Promise<void>((resolve) => { finish = resolve; });
+    vi.spyOn(globalThis.crypto.subtle, "digest").mockImplementation(async (algorithm, bytes) => {
+      const answer = await digest(algorithm, bytes);
+      if (!reached && new TextDecoder().decode(bytes) === canonicalizeJcs(s.before.document)) {
+        reached = true;
+        await held;
+      }
+      return answer;
+    });
+    s.release();
+    await expect.poll(() => reached).toBe(true);
+    expect(s.editor.isEditable).toBe(false);
+    s.hold(true);
+    finish();
+    await expect.poll(() => s.editor.isEditable).toBe(true);
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    s.hold(false);
+    expect(await s.outcome).toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Prihvaćeno");
+    expect(s.fetch).toHaveBeenCalledOnce();
+    expect(s.net.calls).toHaveLength(2);
+  });
+
+  it.each(["sign-out", "unmount", "writer", "evidence", "editor"] as const)("cancels waiting A and removes its observer after %s invalidates ownership", async (change) => {
+    const s = await delayedAcceptance();
+    const second = s.beginSecond();
+    await expect.poll(() => s.fetch.mock.calls.length).toBe(2);
+    s.release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    if (change === "sign-out") s.signOut();
+    else if (change === "unmount") s.retire();
+    else if (change === "writer") { s.retire(); s.renewWriter(); }
+    else if (change === "evidence") s.useEvidence((await setup()).evidence);
+    else s.ref.current = (await setup()).editor;
+    expect(await s.outcome).toBe(change === "sign-out" ? "signedOut" : "conflict");
+    expect(s.unwatch).toHaveBeenCalledWith("transaction", s.observer);
+    s.finishSecond(409);
+    expect(await second).not.toBe("ok");
+    s.renewWriter();
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("never retries an accepted transaction that dispatched but returned false after an appended change", async () => {
+    const s = await delayedAcceptance();
+    let applied = 0;
+    s.editor.registerPlugin(new Plugin({
+      appendTransaction: (transactions, _before, state) => {
+        if (!transactions.some((tr) => tr.getMeta("ductura:suggestion-accept"))) return null;
+        applied += 1;
+        s.hold(true);
+        return state.tr.insertText(" dodatak", state.doc.content.size - 1);
+      },
+    }));
+    s.release();
+    expect(await s.outcome).toBe("pending");
+    await s.evidence.settled();
+    s.hold(false);
+    expect(s.editor.state.doc.textContent).toBe("Prihvaćeno dodatak");
+    expect(applied).toBe(1);
+    expect(s.fetch).toHaveBeenCalledOnce();
+    expect(s.net.calls).toHaveLength(2);
+  });
+
+  it("allows an unrelated editor to finish while A awaits B's release", async () => {
+    const s = await delayedAcceptance();
+    const other = await setup();
+    const second = s.beginSecond();
+    await expect.poll(() => s.fetch.mock.calls.length).toBe(2);
+    s.release();
+    expect((await other.isolated.run(async (context) => context.apply(other.replace("Drugi rad")))).kind).toBe("confirmed");
+    expect(other.editor.state.doc.textContent).toBe("Drugi rad");
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    s.finishSecond(409);
+    expect(await second).toBe("conflict");
+    expect(await s.outcome).toBe("ok");
+    expect(s.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates an already retained answer after an appended edit and Undo while previewing", async () => {
+    const s = await delayedAcceptance();
+    s.hold(true);
+    s.release();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    s.editor.registerPlugin(new Plugin({
+      appendTransaction: (transactions, _before, state) => transactions.some((tr) => tr.getMeta("preview-test-edit"))
+        ? state.tr.insertText(" dodatak", state.doc.content.size - 1) : null,
+    }));
+    s.editor.view.dispatch(closeHistory(s.editor.state.tr).setMeta("preview-test-edit", true));
+    expect(s.editor.state.doc.textContent).toBe("Prije dodatak");
+    expect(s.editor.commands.undo()).toBe(true);
+    expect(canonicalizeJcs(sheetCandidate(s.editor, 4)!.doc)).toBe(canonicalizeJcs(s.before.document));
+    await s.flush(); await s.evidence.settled();
+    const commits = s.net.calls.length;
+    expect(await s.outcome).toBe("conflict");
+    s.hold(false);
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(commits);
+    expect(s.fetch).toHaveBeenCalledOnce();
+    expect(s.unwatch).toHaveBeenCalledWith("transaction", s.observer);
+  });
+
+  it("does not retry unknown read-only state as though it were a temporary isolation", async () => {
+    const s = await delayedAcceptance();
+    s.editor.setEditable(false, false);
+    s.release();
+    expect(await s.outcome).toBe("unavailable");
+    expect(s.unwatch).toHaveBeenCalledWith("transaction", s.observer);
+    s.editor.setEditable(true, false);
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    expect(s.fetch).toHaveBeenCalledOnce();
+  });
+
+  it("keeps an offline recovered edit pending and later verifies only its own receipt without another accept POST", async () => {
+    const s = await delayedAcceptance();
+    s.network(false);
+    s.release();
+    await expect.poll(() => s.editor.state.doc.textContent).toBe("Prihvaćeno");
+    expect(await s.outcome).toBe("pending");
+    expect(s.net.calls).toHaveLength(1);
+    expect(await s.evidence.boundary()).toBeNull();
+    s.network(true);
+    await s.evidence.settled();
+    expect(s.fetch).toHaveBeenCalledOnce();
+    expect(s.net.calls).toHaveLength(2);
+    expect(segment(s.net.calls[1]!.body).events).toHaveLength(1);
+    expect(Buffer.from(s.net.calls[1]!.body.document, "base64").toString("utf8")).toBe(s.accepted.text);
+    const boundary = (await s.evidence.boundary())!;
+    expect(boundary.revision).toBe(s.before.revision + 1);
+    expect(boundary.segmentHash).toBe(s.net.calls[1]!.body.segments.map((value) => sha256(Buffer.from(value, "base64")))[0]);
+    expect(s.evidence.snapshot().receiptVerified).toBe(true);
+  }, 30_000);
 
   it.each(["typing", "undo"] as const)("never applies after intervening %s, even when the text returns", async (change) => {
     const s = await delayedAcceptance();
@@ -235,6 +497,21 @@ describe("a late acceptance through the real host, isolated editor and evidence 
 });
 
 describe("isolated special edits through real v4 evidence and signed receipts", () => {
+  it("consumes a retained continuation once even when callers request it concurrently and again after confirmation", async () => {
+    const s = await setup();
+    let resume!: IsolatedEditContext["resume"];
+    expect((await s.isolated.run(async (context) => { resume = context.resume; return true; })).kind).toBe("unchanged");
+    const apply = vi.fn(async (context: IsolatedEditContext) => context.apply(s.replace("Samo jednom")));
+    const first = resume(apply, () => true);
+    const duplicate = resume(apply, () => true);
+    expect((await first).kind).toBe("confirmed");
+    expect((await duplicate).kind).toBe("conflict");
+    expect(await resume(apply, () => true)).toEqual({ kind: "conflict", applied: true });
+    expect(apply).toHaveBeenCalledOnce();
+    expect(s.editor.state.doc.textContent).toBe("Samo jednom");
+    expect(s.net.calls).toHaveLength(1);
+  });
+
   it("separates preceding typing, the application and following typing into three exact revisions", async () => {
     const s = await setup();
     s.type("Prije");

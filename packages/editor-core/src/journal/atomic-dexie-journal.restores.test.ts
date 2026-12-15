@@ -3,7 +3,7 @@
 import Dexie from "dexie";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import type { EvidenceSegmentInput, RestoreIntent } from "../sync/journal-types";
+import type { EvidenceSegmentInput, EvidenceTiming, RestoreIntent } from "../sync/journal-types";
 import {
   answer, capture, committed, DOC, deps, journalKit, openedAfter, R0, raw, receiptKey, save, UTC, type Chain,
 } from "../sync/runner/evidence-test-kit";
@@ -13,7 +13,7 @@ import { AtomicDexieJournal } from "./atomic-dexie-journal";
 const kit = journalKit("9");
 const OTHER = "33333333-3333-4333-8333-333333333333";
 let chain: Chain;
-beforeAll(async () => { chain = await capture(3); }, 60_000);
+beforeAll(async () => { chain = await capture(16); }, 60_000);
 afterEach(kit.cleanup);
 
 const scopeOf = (journal: AtomicDexieJournal) => raw(journal).name.slice("ductus-journal-v1-".length);
@@ -41,6 +41,16 @@ async function contents(journal: AtomicDexieJournal) {
   };
 }
 
+/** Count actual rows returned from the table, leaving its reads and values unchanged. */
+async function withTimingReads(journal: AtomicDexieJournal, check: (rows: EvidenceTiming[]) => Promise<void>) {
+  const timings = raw(journal).table<EvidenceTiming, string>("timings");
+  const rows: EvidenceTiming[] = [];
+  const observe = (row: EvidenceTiming | undefined) => { if (row !== undefined) rows.push(row); return row; };
+  timings.hook("reading", observe);
+  try { await check(rows); }
+  finally { timings.hook("reading").unsubscribe(observe); }
+}
+
 describe("durable restore intent", () => {
   it("saves only exact segment/source metadata atomically and waits for that segment's verified receipt across a reload", async () => {
     const journal = await started();
@@ -61,11 +71,107 @@ describe("durable restore intent", () => {
     expect(await kit.open(scope).readRestoreIntents(DOC)).toEqual([intentFor(0, R0 + 1)]);
   });
 
-  it("ordinary typing has no restore intent", async () => {
+  it("ordinary typing reads no timing history when it has no restore intent", async () => {
     const journal = await started();
-    await save(journal, chain.segments[0]!);
+    for (let index = 0; index < chain.segments.length; index += 1) {
+      await save(journal, chain.segments[index]!);
+      await answer(journal, committed(R0 + index + 1));
+      await withTimingReads(journal, async (rows) => {
+        expect(await journal.readRestoreIntents(DOC)).toEqual([]);
+        expect(rows).toEqual([]);
+      });
+    }
+    expect(await raw(journal).table("timings").count()).toBe(chain.segments.length);
+  });
+
+  it("reads only one old restore's timing as unrelated confirmed history grows", async () => {
+    const journal = await started();
+    await restore(journal);
     await answer(journal, committed(R0 + 1));
-    expect(await journal.readRestoreIntents(DOC)).toEqual([]);
+    for (let index = 1; index < chain.segments.length; index += 1) {
+      await save(journal, chain.segments[index]!);
+      await answer(journal, committed(R0 + index + 1));
+    }
+    await withTimingReads(journal, async (rows) => {
+      expect(await journal.readRestoreIntents(DOC)).toEqual([intentFor(0, R0 + 1)]);
+      expect(rows.map((row) => row.segmentHash)).toEqual([intentFor().segmentHash]);
+    });
+    expect((await journal.readEvidence(DOC)).snapshot?.revision).toBe(R0 + chain.segments.length);
+    expect(await raw(journal).table("timings").count()).toBe(chain.segments.length);
+  });
+
+  it("reads each outstanding restore's own timing and preserves confirmed-before-pending order", async () => {
+    const journal = await started();
+    await restore(journal);
+    await answer(journal, committed(R0 + 1));
+    await save(journal, chain.segments[1]!);
+    await answer(journal, committed(R0 + 2));
+    await restore(journal, 2);
+    await withTimingReads(journal, async (rows) => {
+      expect(await journal.readRestoreIntents(DOC)).toEqual([intentFor(0, R0 + 1), intentFor(2)]);
+      expect(rows.map((row) => row.segmentHash).sort()).toEqual([intentFor().segmentHash, intentFor(2).segmentHash].sort());
+    });
+  });
+
+  it("validates every restore intent before reading any timing record", async () => {
+    const journal = await started();
+    await restore(journal);
+    await table(journal).add({ ...intentFor(), segmentHash: "not-a-segment-hash" });
+    await withTimingReads(journal, async (rows) => {
+      await expect(journal.readRestoreIntents(DOC)).rejects.toMatchObject({ code: "incomplete_store" });
+      expect(rows).toEqual([]);
+    });
+    expect(await table(journal).count()).toBe(2);
+  });
+
+  it.each(["logout", "snapshot", "meta", "pending", "schema"] as const)(
+    "still checks %s when there are no restore intents", async (damage) => {
+      const journal = await started();
+      const saved = await save(journal, chain.segments[0]!);
+      await answer(journal, committed(R0 + 1));
+      if (damage === "logout") await raw(journal).table("control").put({ key: "logout", state: "closing" });
+      else if (damage === "snapshot") await raw(journal).table("snapshots").delete(DOC);
+      else if (damage === "meta") await raw(journal).table("meta").delete(DOC);
+      else if (damage === "pending") await raw(journal).table("pending").put({ ...saved.pending, localSeq: saved.localSeq + 1 });
+      else await raw(journal).table("snapshots").update(DOC, { "document.schemaVersion": 4 });
+      expect(await table(journal).count()).toBe(0);
+      await expect(journal.readRestoreIntents(DOC)).rejects.toMatchObject({
+        code: damage === "logout" ? "logout_in_progress" : damage === "schema" ? "invalid_input" : "incomplete_store",
+      });
+    },
+  );
+
+  it.each([false, true])("rejects timing from another document, confirmed=%s", async (confirmed) => {
+    const journal = await started();
+    await restore(journal);
+    if (confirmed) await answer(journal, committed(R0 + 1));
+    await raw(journal).table("timings").update(intentFor().segmentHash, { documentId: OTHER });
+    await expect(journal.readRestoreIntents(DOC)).rejects.toMatchObject({ code: "incomplete_store" });
+    expect(await table(journal).toArray()).toEqual([intentFor(0, confirmed ? R0 + 1 : null)]);
+  });
+
+  it.each([
+    { sequenceFrom: 0 },
+    { events: [] },
+    { events: [{ sequence: 2, stepOffsetsMs: [0] }] },
+    { events: [{ sequence: 1, stepOffsetsMs: [0.5] }] },
+  ])("rejects a damaged timing without releasing its restore: %j", async (damage) => {
+    const journal = await started();
+    await restore(journal);
+    await raw(journal).table("timings").update(intentFor().segmentHash, damage);
+    await expect(journal.readRestoreIntents(DOC)).rejects.toMatchObject({ code: "incomplete_store" });
+    expect(await table(journal).toArray()).toEqual([intentFor()]);
+  });
+
+  it("keeps a confirmed restore when its own timing is missing among unrelated records", async () => {
+    const journal = await started();
+    await restore(journal);
+    await answer(journal, committed(R0 + 1));
+    await save(journal, chain.segments[1]!);
+    await answer(journal, committed(R0 + 2));
+    await raw(journal).table("timings").delete(intentFor().segmentHash);
+    await expect(journal.readRestoreIntents(DOC)).rejects.toMatchObject({ code: "incomplete_store" });
+    expect(await table(journal).toArray()).toEqual([intentFor(0, R0 + 1)]);
   });
 
   it.each([0, -1, R0 + 1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1, null, "1"])(

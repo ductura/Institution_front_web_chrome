@@ -434,6 +434,8 @@ export function LocalDocumentProvider({
   const [composition] = useState(() => new CompositionWatch());
   const editorRef = useRef<Editor | null>(null);
   const readyRef = useRef(false);
+  // A renewed writer (including "Ostani" after quiesce) cannot inherit an old remote decision.
+  const writerGeneration = useRef(0);
   const dirtyRef = useRef(false);
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
@@ -478,8 +480,9 @@ export function LocalDocumentProvider({
     read: () => {
       const currentEditor = editorRef.current;
       const evidence = evidenceRef.current;
+      const generation = writerGeneration.current;
       if (!currentEditor || !evidence || !readyRef.current) return null;
-      const available = () => readyRef.current && editorRef.current === currentEditor &&
+      const available = () => generation === writerGeneration.current && readyRef.current && editorRef.current === currentEditor &&
         evidenceRef.current === evidence && saverRef.current === evidence && !currentEditor.isDestroyed;
       return {
         editor: currentEditor, evidence, publisher: publisherRef.current,
@@ -780,6 +783,7 @@ export function LocalDocumentProvider({
           return;
         }
         if (!writingClosed(saver.snapshot())) {
+          writerGeneration.current += 1;
           readyRef.current = true;
           editor.setEditable(true, false);
         }
@@ -847,6 +851,7 @@ export function LocalDocumentProvider({
             if (disposed) return;
             evidence?.resume();
             if (!writingClosed(saver.snapshot())) {
+              writerGeneration.current += 1;
               readyRef.current = true;
               editor.setEditable(true, false);
             }

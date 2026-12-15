@@ -2,7 +2,9 @@
 
 Vlasnik je 14. prosinca 2026. odobrio spajanje pripremljene reprodukcije i dovršavanje preostalog puta spremanja. Ovaj nastavak povezuje stvarne postupke u editoru s oznakama koje zajednički reproduktor već provjerava i prikazuje. Tri palete i kontrole reprodukcije ostaju zajedničke studentu i nastavniku.
 
-Vlasnik je 15. prosinca izričito zadržao izgled koji su druge sesije dovršile u mainu: „E, vizualno nemoj ništa mijenajti, njihov vizual mi je top.” Za provjeru očuvanja izgleda koristi se main `439f42819ed820e77ea8044d84d80ed6b1e60035`, s već spojenim #2240 i #2242. Ispravak zakašnjelog prihvata ne mijenja CSS, raspored, palete, prikaze reprodukcije ni tekst sučelja. Prikaz se provjerava na stvarnoj kompoziciji PR-a s tim mainom; stara samostalna grana nije zamjena za novi zajednički reproduktor. Staging ostaje pauziran.
+Vlasnik je 15. prosinca izričito zadržao izgled koji su druge sesije dovršile u mainu: „E, vizualno nemoj ništa mijenajti, njihov vizual mi je top.” Početna referenca bila je main `439f42819ed820e77ea8044d84d80ed6b1e60035`; druge su sesije potom spojile i reprodukciju 6.8 kroz #2268. Aktualni izgled i njihove novije promjene ostaju referenca. Ispravak zakašnjelog prihvata ne mijenja CSS, raspored, palete, prikaze reprodukcije ni tekst sučelja. Nova provjera mora navesti stvarno izvršenu kompoziciju; ranije snimke i CI nisu dokaz kasnijeg maina. Staging ostaje pauziran.
+
+Nakon drugog stvarnog neovisnog pregleda vlasnik je 15. prosinca odobrio [novi ugovor i treći frontend krug](replay-producers-third-round.md). On precizira nastavak već primljenog odgovora dok drugi prijedlog ili pretpregled privremeno koristi isti editor, ciljano čitanje namjera vraćanja i deterministički test kašnjenja. Prethodni FAIL/BLOCK izvještaji ostaju sačuvani. Treći krug nije završen samom pripremom ugovora.
 
 ## Stanje serverske ovisnosti
 
