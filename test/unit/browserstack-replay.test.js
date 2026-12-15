@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkReplay } from '../../scripts/ci/browserstack-replay.mjs';
+import { checkReplay, preparePage } from '../../scripts/ci/browserstack-replay.mjs';
 
 function device(fault) {
   const state = { ready: true, session: 1, n: 1, playing: false };
@@ -39,3 +39,15 @@ for (const fault of ['stuck', 'drift', 'rotation']) {
     await assert.rejects(checkReplay(device(fault)), /Unmet device condition|Playback moved while paused/);
   });
 }
+
+test('requires a clean HTTPS context with Web Crypto before transferring the bundle', async () => {
+  await assert.rejects(preparePage(async () => false), /secure test context/);
+  await preparePage(async script => {
+    assert.match(script, /window\.crypto/);
+    assert.match(script, /https:\/\/example\.com/);
+    assert.match(script, /replaceChildren/);
+    assert.match(script, /default-src 'none'/);
+    assert.doesNotMatch(script, /about:blank|STAGING_URL/);
+    return true;
+  });
+});

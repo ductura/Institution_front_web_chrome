@@ -6,7 +6,7 @@ GitHub Actions → **BrowserStack mobile** u načinima `both`, `iphone` i `samsu
 
 U **Actions → BrowserStack mobile → Run workflow** odaberi granu `main` i uređaj `iphone-replay`. Prazno polje `replay_pr` testira trenutni main. Za provjeru prije spajanja upiši broj otvorenog PR-a iz ovog repozitorija. Odaberi samo pregledani kod. U zapisniku posla `gate` provjeri SHA odabrane revizije. Vanjski forkovi i zatvoreni PR-ovi nisu dopušteni.
 
-Izgradnja u poslu `player` nema pristup okruženju browserstack. Posao `mobile` koristi upravljačku skriptu s maina i preuzima samo paket reproduktora za preglednik. Test otvara `https://example.com/` radi sigurnog HTTPS konteksta za Web Crypto pa prelazi na prazan dokument. WebDriver prenosi testni paket tek u taj dokument. Ne učitava se ogledni rad, adresa staginga ostaje prazna i ne pokreće se tunel. Postojeće automatske provjere nakon objave ne pokreću ovaj način.
+Izgradnja u poslu `player` nema pristup okruženju browserstack. Posao `mobile` koristi upravljačku skriptu s maina i preuzima samo paket reproduktora za preglednik. Test otvara `https://example.com/` radi sigurnog HTTPS konteksta za Web Crypto pa unutar iste kartice zamjenjuje sadržaj praznim dokumentom i ograničava mrežne zahtjeve. WebDriver prenosi testni paket tek u taj dokument. Ne učitava se ogledni rad, adresa staginga ostaje prazna i ne pokreće se tunel. Postojeće automatske provjere nakon objave ne pokreću ovaj način.
 
 U BrowserStacku pogledaj projekt Ductura i snimku `Replay <broj pokretanja>-<pokušaj>`. Pokretanje troši minute GitHub Actionsa i BrowserStacka. Ne potvrđuje dohvat stvarnih zapisa, prijavu ni rad poslužitelja.
 
@@ -33,6 +33,6 @@ Ako odabrani uređaj nije dostupan, provjeri plan i kombinaciju uređaja i susta
 
 ## Sesije u Safariju
 
-U testu sesija iPhone otvara prazan dokument u istom pregledniku. GitHub Actions iz odabrane revizije gradi komponentu N09Player i prenosi je na uređaj kroz WebDriver. Četiri izmišljene sesije nastaju u pregledniku. Dodatna stranica ne objavljuje se na stagingu. Ovaj korak ne provjerava prijavu ni dohvat zapisa iz API-ja.
+Za provjeru sesija iPhone u istom pregledniku priprema praznu stranicu na HTTPS adresi navedenoj iznad. GitHub Actions iz odabrane revizije gradi komponentu N09Player i prenosi je na uređaj kroz WebDriver. Četiri izmišljene sesije nastaju u pregledniku. Dodatna stranica ne objavljuje se na stagingu. Ovaj korak ne provjerava prijavu ni dohvat zapisa iz API-ja.
 
 U zapisniku potraži `session-1`, `session-2`, `pause`, `resume-pause`, `session-landscape`, `session-portrait` i `session-return`. Test koristi lijevi birač u Safariju. Provjerava napredovanje i mirovanje nakon dodira iste tipke, položaj nakon okretanja i povratak na početak prve sesije. Za pregled snimke u BrowserStacku odaberi Ductura i izgradnju `Staging <broj pokretanja>-<pokušaj>`. Dodatni koraci produljuju iPhone sesiju i mogu povećati potrošnju minuta. Samsung zadržava postojeći scenarij.
