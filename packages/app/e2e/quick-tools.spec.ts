@@ -244,8 +244,23 @@ test.describe("Writing across the phone dock breakpoint", () => {
     await viewport(350, 50, 1.5);
     await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);
     await page.setViewportSize({ width: 844, height: 390 });
-    await viewport(168, 38);
-    await reachable(38, 206);
+    await viewport(168, 92);
+    await reachable(92, 260);
+    await page.evaluate(async () => {
+      for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
+    });
+    // The final keyboard pan can arrive after the last resize/scroll event.
+    await page.evaluate(() => {
+      Object.defineProperty(window.visualViewport!, "offsetTop", { configurable: true, value: 133 });
+    });
+    await reachable(133, 301);
+    await expect.poll(() => editor.evaluate(field => {
+      const selection = getSelection();
+      if (!selection?.rangeCount || !field.contains(selection.anchorNode)) return false;
+      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      const stage = field.closest("[data-work-scroll]")!.getBoundingClientRect();
+      return caret.height > 0 && caret.top >= Math.max(133, stage.top) && caret.bottom <= Math.min(301, stage.bottom);
+    })).toBe(true);
     await dismiss.tap();
     await expect(editor).not.toBeFocused();
     await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);

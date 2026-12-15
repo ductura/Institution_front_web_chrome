@@ -26,7 +26,9 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
         if (box.width < 44 || box.height < 44) return 'keyboard target size';
         if (box.left < vv.offsetLeft - 1 || box.right > vv.offsetLeft + vv.width + 1
             || box.top < vv.offsetTop - 1 || box.bottom > vv.offsetTop + vv.height + 1)
-          return 'outside viewport ' + [box.top, box.bottom, vv.offsetTop, vv.height, vv.scale].join('/');
+          return 'outside viewport ' + [box.top, box.bottom, vv.offsetTop, vv.height, vv.scale].join('/')
+            + ' frame/document/page/inner ' + [button.closest('[data-work-experience]')?.getBoundingClientRect().top,
+              document.documentElement.getBoundingClientRect().top, vv.pageTop, innerHeight].join('/');
         return button.contains(hit) || 'keyboard hit test';
       `, field, keyboard, marker, citation, cited);
       // Only fixed reasons and geometry, never document text.
