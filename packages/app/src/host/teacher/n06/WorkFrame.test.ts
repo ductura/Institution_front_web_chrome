@@ -135,5 +135,8 @@ it.each([3, 2, "live"] as const)("shows submitted tools only on the receipt edit
   const view = await show(null, "predano", null, undefined, edition);
   const overview = view.querySelector('[aria-label="Pregled predanog rada"]');
   expect(!!overview).toBe(edition === 3);
+  const replay = view.querySelector(`nav[aria-label="${text.linksLabel}"] a[href*="/reprodukcija"]`);
+  expect(replay?.getAttribute("href")).toBe("/nastavnik/rad/d1/reprodukcija" +
+    (edition === "live" ? "" : "?predano=" + edition));
   if (edition === 3) expect(overview?.querySelector('a[href$="/reprodukcija?iz=submitted"]')).not.toBeNull();
 });

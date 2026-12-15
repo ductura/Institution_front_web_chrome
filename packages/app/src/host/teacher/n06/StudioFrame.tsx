@@ -71,6 +71,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const receipt = submitted ? facts.receipt : null;
   const studioAvailable = studioEdition !== null && (readable ||
     (emptyDraft && studioEdition === "live" && facts.state === "nije_predano" && !facts.receipt));
+  // The reader can open a live draft while a receipt for an earlier submission still exists.
+  const replayRevision = studioEdition === "live" ? undefined : studioEdition ?? receipt?.version;
   const separate = receipt && typeof studioEdition === "number" && studioEdition !== receipt.version;
   const open = placed.filter(({ thread }) => thread.state !== "resolved" && thread.comments[0]?.body?.trim());
   // A finished defence stays readable as a discussion. Include it only by explicit choice.
@@ -203,7 +205,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <nav className={s.tabs} aria-label={t.linksLabel}>
           <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />Pregled</button>
           {submitted && <a aria-label={t.linkCompare} href={workHref + "/usporedba"}><Icon name="compare" />Usporedba</a>}
-          <a className={s.playAction} href={pinReplay(workHref + "/reprodukcija", typeof studioEdition === "number" ? studioEdition : receipt?.version)}><Icon name="play" />{t.linkReplay}</a>
+          <a className={s.playAction} href={pinReplay(workHref + "/reprodukcija", replayRevision)}><Icon name="play" />{t.linkReplay}</a>
         </nav>
         <div className={s.actions}>
           <button className={s.studio} onClick={() => reveal("studio")}><Icon name="studio" />Studio</button>
@@ -299,10 +301,10 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
       {studioAvailable && <StudioWorkspace workHref={workHref} replayParagraph={replayParagraph} documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}
         wheelEnabled={!!readable && !preview && !selection && !drawer && !dialog} onWheel={() => reveal("studio")}
-        manuscript={manuscript} title={context?.title} version={studioEdition === "live" ? undefined : studioEdition} sources={sources} versions={versions}
+        manuscript={manuscript} title={context?.title} version={replayRevision} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }} />}
       {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
-        version={receipt?.version} onClose={close} onTool={reveal} />}
+        version={replayRevision} onClose={close} onTool={reveal} />}
     </div>
     </ReviewTextProvider>
   );
