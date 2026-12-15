@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { Editor } from "@tiptap/core";
 import { Plugin } from "@tiptap/pm/state";
+import { closeHistory } from "@tiptap/pm/history";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { drainJournalFor } from "@/client/evidence-session-deps";
 import type { OpenedWork } from "@/client/evidence-ingest";
@@ -17,6 +18,9 @@ import { EvidenceSession } from "./evidence-session";
 import { createIsolatedEdit } from "./isolated-edit";
 import { sheetCandidate } from "./LocalDocument";
 import { appChange } from "./origin/origin-tracker";
+import { createTextAnchor } from "../../../packages/editor-core/src/document/collaboration";
+import { decideSuggestion } from "../../../packages/app/src/host/editor/comments/CommentsHost";
+import type { AcceptedProposal } from "../../../packages/app/src/host/editor/comments/suggestions-port";
 
 const { open: openJournal, cleanup } = journalKit("8");
 const sessions: EvidenceSession[] = [];
@@ -94,6 +98,138 @@ async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: nu
 }
 
 const segment = (body: { segments: string[] }) => JSON.parse(Buffer.from(body.segments[0]!, "base64").toString("utf8"));
+
+/** The server has made its one decision, but delivery of that same response is held. */
+async function delayedAcceptance(net = server(0)) {
+  const s = await setup(net, 20);
+  s.type("Prije"); await s.flush(); await s.evidence.settled();
+  const before = (await s.evidence.boundary())!;
+  const suggestionId = "cccccccc-0000-4000-8000-000000000001";
+  const nodeId = s.editor.state.doc.firstChild!.attrs.nodeId;
+  const replacement = "Prihvaćeno";
+  const after = { schemaVersion: 4, sources: [], nodes: [{ type: "paragraph", id: nodeId,
+    children: [{ type: "text", text: replacement, marks: [] }] }] };
+  const accepted: AcceptedProposal = {
+    suggestionId, state: "accepted", baseHash: sha256(new TextEncoder().encode(canonicalizeJcs(before.document))),
+    text: canonicalizeJcs(after), change: { source: "teacher-suggestion", suggestionId, nodeId,
+      start: 0, end: 5, removed: "Prije", inserted: replacement },
+  };
+  const suggestion = { id: suggestionId, replacement,
+    anchor: createTextAnchor({ nodeId, nodeText: "Prije", start: 0, end: 5 }) };
+  let release!: (response?: AcceptedProposal | Error) => void;
+  const delivered = new Promise<AcceptedProposal>((resolve, reject) => {
+    release = (answer = accepted) => { if (answer instanceof Error) reject(answer); else resolve(answer); };
+  });
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    expect(String(input)).toMatch(/\/suggestions\/accept$/);
+    expect(JSON.parse(String(init?.body))).toEqual({ suggestionId });
+    return new Response(JSON.stringify(await delivered), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  s.publisher({ offer: () => {}, confirmed: () => true } as LivePublisher);
+  const ref = { current: s.editor };
+  let active = true;
+  const changed = vi.fn();
+  const outcome = decideSuggestion(ref, suggestion, "accept", false, () => active, changed, s.isolated);
+  await expect.poll(() => fetch.mock.calls.length).toBe(1);
+  // The actual IsolatedEdit deadline expires; its old apply capability must remain invalid.
+  await expect.poll(() => s.editor.isEditable).toBe(true);
+  return { ...s, ref, before, accepted, outcome, fetch, release, changed,
+    signOut: () => { active = false; s.end(); } };
+}
+
+describe("a late acceptance through the real host, isolated editor and evidence journal", () => {
+  it("recovers the one valid late response on its unchanged boundary and verifies exactly its new receipt", async () => {
+    const s = await delayedAcceptance();
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    s.release();
+    expect(await s.outcome).toBe("ok");
+    expect(s.fetch).toHaveBeenCalledOnce();
+    expect(s.changed).toHaveBeenCalledOnce();
+    expect(s.editor.state.doc.textContent).toBe("Prihvaćeno");
+    expect(s.editor.isEditable).toBe(true);
+    expect(s.net.calls).toHaveLength(2);
+    expect(s.net.calls[1]!.body.baseRevision).toBe(s.before.revision);
+    expect(Buffer.from(s.net.calls[1]!.body.document, "base64").toString("utf8")).toBe(s.accepted.text);
+    expect(segment(s.net.calls[1]!.body).events).toHaveLength(1);
+    const boundary = (await s.evidence.boundary())!;
+    expect(boundary.revision).toBe(s.before.revision + 1);
+    expect(boundary.segmentHash).not.toBe(s.before.segmentHash);
+    expect(s.evidence.snapshot()).toMatchObject({ receiptVerified: true, stopped: false, failure: null });
+  });
+
+  it.each(["typing", "undo"] as const)("never applies after intervening %s, even when the text returns", async (change) => {
+    const s = await delayedAcceptance();
+    s.editor.view.dispatch(closeHistory(s.editor.state.tr));
+    s.type(" kasnije");
+    if (change === "undo") {
+      expect(s.editor.commands.undo()).toBe(true);
+      expect(canonicalizeJcs(sheetCandidate(s.editor, 4)!.doc)).toBe(canonicalizeJcs(s.before.document));
+    }
+    await s.flush(); await s.evidence.settled();
+    const text = s.editor.state.doc.textContent, commits = s.net.calls.length;
+    s.release();
+    expect(await s.outcome).not.toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe(text);
+    expect(s.net.calls).toHaveLength(commits);
+    expect(s.fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each(["revision", "segmentHash", "localSeq"] as const)("does not reuse the original bytes with a different %s boundary", async (field) => {
+    const s = await delayedAcceptance();
+    const boundary = s.evidence.boundary.bind(s.evidence);
+    vi.spyOn(s.evidence, "boundary").mockImplementation(async () => {
+      const read = await boundary();
+      return read && { ...read, [field]: field === "segmentHash" ? "f".repeat(64) : Number(read[field]) + 1 };
+    });
+    s.release();
+    expect(await s.outcome).not.toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    expect(s.fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each(["sign-out", "replacement"] as const)("does not apply after editor/session %s", async (change) => {
+    const s = await delayedAcceptance();
+    if (change === "sign-out") s.signOut();
+    else s.ref.current = (await setup()).editor;
+    s.release();
+    expect(await s.outcome).not.toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    expect(s.fetch).toHaveBeenCalledOnce();
+  });
+
+  it.each(["base", "suggestion", "bytes"] as const)("refuses a late response with different %s", async (field) => {
+    const s = await delayedAcceptance();
+    s.release(field === "base" ? { ...s.accepted, baseHash: "f".repeat(64) }
+      : field === "suggestion" ? { ...s.accepted, suggestionId: "cccccccc-0000-4000-8000-000000000002" }
+      : { ...s.accepted, text: ` ${s.accepted.text}` });
+    expect(await s.outcome).not.toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    expect(s.fetch).toHaveBeenCalledOnce();
+  });
+
+  it("does not claim confirmation if the recovered edit receives a receipt for another segment", async () => {
+    const s = await delayedAcceptance(server(0, (body, accept) => accept(body), (body, accept) => accept(body, { segmentHash: "a".repeat(64) })));
+    s.release();
+    expect(await s.outcome).toBe("pending");
+    expect(s.editor.state.doc.textContent).toBe("Prihvaćeno");
+    expect(s.evidence.snapshot().receiptVerified).toBe(false);
+    expect(await s.evidence.boundary()).toBeNull();
+    expect(s.fetch).toHaveBeenCalledOnce();
+  });
+
+  it("never infers acceptance or resends its POST when the response is lost", async () => {
+    const s = await delayedAcceptance();
+    s.release(new TypeError("response lost"));
+    expect(await s.outcome).not.toBe("ok");
+    expect(s.editor.state.doc.textContent).toBe("Prije");
+    expect(s.net.calls).toHaveLength(1);
+    expect(s.fetch).toHaveBeenCalledOnce();
+  });
+});
 
 describe("isolated special edits through real v4 evidence and signed receipts", () => {
   it("separates preceding typing, the application and following typing into three exact revisions", async () => {

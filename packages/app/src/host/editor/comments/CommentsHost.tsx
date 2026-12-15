@@ -7,6 +7,7 @@
 // session ends, here or in another tab, no thread or typed reply stays on screen (F-093). A
 // submitted work is read only. Without an editor (the submitted view) no place is claimed.
 import type { Node as PmNode } from "@tiptap/pm/model";
+import type { EditorEvents } from "@tiptap/core";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { StudentPortfolio } from "../../student/portfolio/PortfolioReflections";
@@ -17,6 +18,7 @@ import type { SessionMark } from "@/client/session-marks";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, type TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
 import { anchorRange } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
+import { canonicalizeJcs } from "../../../../../editor-core/src/document/forensics/jcs.ts";
 import type { HostSectionContext } from "../../../../../../src/components/editor/EditorPageWork.tsx";
 import { useLocalIsolatedEditIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import type { IsolatedEdit } from "../../../../../../src/components/editor/isolated-edit.ts";
@@ -31,7 +33,7 @@ import { commentsHr as t } from "./messages.hr";
 import type { Comment, Place, Selection } from "./model";
 import { readMyChanges } from "./my-changes";
 import { commentsPort } from "./port";
-import { acceptProposal, rejectProposal, readProposals, type ProposalsRead } from "./suggestions-port";
+import { acceptProposal, rejectProposal, readProposals, type AcceptedProposal, type ProposalsRead } from "./suggestions-port";
 import { expectedAcceptance, matchesAcceptance } from "./suggestion-acceptance";
 import { browserSeenStorage, readSeen, writeSeen } from "./seen-store";
 
@@ -64,8 +66,17 @@ export async function decideSuggestion(
     if (!isolated) return "unavailable";
     let accepted = false;
     let applied = false;
+    const attempt: { current?: { doc: PmNode; boundary: string; expected: AcceptedProposal;
+      response: ReturnType<typeof acceptProposal> } } = {};
+    // Keep an edit followed by Undo distinct from an untouched document. The original
+    // isolation's deadline still releases the editor and permanently cancels its context.
+    let edited = false;
+    const observe = ({ transaction, appendedTransactions }: EditorEvents["transaction"]) => {
+      if (attempt.current && [transaction, ...appendedTransactions].some((tr) => tr.docChanged)) edited = true;
+    };
+    editor.on("transaction", observe);
     try {
-      const result = await isolated.run<ActionOutcome>(async (context) => {
+      let result = await isolated.run<ActionOutcome>(async (context) => {
         if (!current()) return "signedOut";
         if (!context.current() || context.editor !== editorRef.current) return "conflict";
         const doc = context.editor.state.doc;
@@ -77,7 +88,10 @@ export async function decideSuggestion(
         const expected = await expectedAcceptance(context.before.document, after, doc, exactPlan, { id: s.id, anchor, replacement });
         if (!current()) return "signedOut";
         if (!expected || !context.current()) return "conflict";
-        const out = await acceptProposal(s.id);
+        const boundary = canonicalizeJcs(context.before);
+        const response = acceptProposal(s.id);
+        attempt.current = { doc, boundary, expected, response };
+        const out = await response;
         if (out.kind !== "ok") return out.kind;
         accepted = true;
         if (!current()) return "signedOut";
@@ -88,15 +102,43 @@ export async function decideSuggestion(
         applied = context.apply(tr);
         return applied ? "ok" : "conflict";
       }, { publishBefore: true });
-      const out: ActionOutcome = result.kind === "confirmed" || result.kind === "unchanged" ? result.value
+      let lateOutcome: ActionOutcome | null = null;
+      const original = attempt.current;
+      if (result.kind === "unavailable" && !result.applied && original) {
+        // The server may have committed its one decision before the response was delayed.
+        // Await that same response, never another POST or an inference from the list state.
+        const answer = await original.response;
+        if (answer.kind === "ok") accepted = true;
+        if (!current()) lateOutcome = "signedOut";
+        else if (answer.kind !== "ok") lateOutcome = answer.kind;
+        else if (edited || editorRef.current !== editor || editor.isDestroyed || editor.state.doc !== original.doc ||
+            !matchesAcceptance(answer.accepted, original.expected)) lateOutcome = "conflict";
+        else result = await isolated.run<ActionOutcome>(async (context) => {
+          if (!current()) return "signedOut";
+          if (!context.current() || edited || context.editor !== editor || editorRef.current !== editor ||
+              context.editor.state.doc !== original.doc || canonicalizeJcs(context.before) !== original.boundary) return "conflict";
+          const exactPlan = planAcceptance(context.editor.state.doc, { anchor, replacement });
+          if (!exactPlan) return "invalid";
+          const tr = acceptanceTransaction(context.editor.state, exactPlan, s.id);
+          const after = context.project(tr);
+          if (!after) return "invalid";
+          const expected = await expectedAcceptance(context.before.document, after, context.editor.state.doc, exactPlan, { id: s.id, anchor, replacement });
+          if (!current()) return "signedOut";
+          if (!context.current() || edited || editorRef.current !== editor || !expected ||
+              !matchesAcceptance(answer.accepted, expected)) return "conflict";
+          applied = context.apply(tr);
+          return applied ? "ok" : "conflict";
+        });
+      }
+      const out: ActionOutcome = lateOutcome ?? (result.kind === "confirmed" || result.kind === "unchanged" ? result.value
         : result.kind === "pending" ? "pending"
-        : result.kind === "signedOut" ? "signedOut" : result.applied ? "pending" : result.kind;
+        : result.kind === "signedOut" ? "signedOut" : result.applied ? "pending" : result.kind);
       if (accepted || out === "conflict") changed();
       return out;
     } catch {
       if (accepted) changed();
       return applied ? "pending" : "unavailable";
-    }
+    } finally { editor.off("transaction", observe); }
   }
   const out = await rejectProposal(s.id);
   if (out === "ok" || out === "conflict") changed();

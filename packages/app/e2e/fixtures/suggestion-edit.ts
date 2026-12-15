@@ -28,6 +28,26 @@ export function acceptedSuggestion(text = SUGGESTION_BEFORE): AcceptedProposal {
 /** Projects the real PM transaction; a changed document during the request invalidates the boundary. */
 export function isolatedSuggestionEdit(editorValue: unknown, options: { pending?: boolean; refused?: boolean; calls?: string[] } = {}): IsolatedEdit {
   const editor = editorValue as { state: EditorState; isDestroyed: boolean; view: { dispatch(tr: Transaction): void } };
+  // The host observes all document transactions, including an edit followed by Undo.
+  // Its small PM-only test editors expose the same event surface as the real editor.
+  if (!("on" in editor)) {
+    type Listener = (event: { editor: typeof editor; transaction: Transaction; appendedTransactions: Transaction[] }) => void;
+    const listeners = new Map<string, Set<Listener>>();
+    Object.assign(editor, {
+      on(name: string, listener: Listener) {
+        const group = listeners.get(name) ?? new Set<Listener>();
+        group.add(listener); listeners.set(name, group); return editor;
+      },
+      off(name: string, listener: Listener) { listeners.get(name)?.delete(listener); return editor; },
+    });
+    const dispatch = editor.view.dispatch;
+    editor.view.dispatch = (transaction) => {
+      dispatch(transaction);
+      const event = { editor, transaction, appendedTransactions: [] };
+      listeners.get("transaction")?.forEach((listener) => listener(event));
+      if (transaction.docChanged) listeners.get("update")?.forEach((listener) => listener(event));
+    };
+  }
   return {
     async run(operation, flags) {
       options.calls?.push(flags?.publishBefore ? "confirmed-live-before" : "evidence-before");

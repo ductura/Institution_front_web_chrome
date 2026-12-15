@@ -2,6 +2,8 @@
 
 Vlasnik je 14. prosinca 2026. odobrio spajanje pripremljene reprodukcije i dovršavanje preostalog puta spremanja. Ovaj nastavak povezuje stvarne postupke u editoru s oznakama koje zajednički reproduktor već provjerava i prikazuje. Tri palete i kontrole reprodukcije ostaju zajedničke studentu i nastavniku.
 
+Vlasnik je 15. prosinca izričito zadržao izgled koji su druge sesije dovršile u mainu: „E, vizualno nemoj ništa mijenajti, njihov vizual mi je top.” Za provjeru očuvanja izgleda koristi se main `439f42819ed820e77ea8044d84d80ed6b1e60035`, s već spojenim #2240 i #2242. Ispravak zakašnjelog prihvata ne mijenja CSS, raspored, palete, prikaze reprodukcije ni tekst sučelja. Prikaz se provjerava na stvarnoj kompoziciji PR-a s tim mainom; stara samostalna grana nije zamjena za novi zajednički reproduktor. Staging ostaje pauziran.
+
 ## Stanje serverske ovisnosti
 
 [Serverski PR #1677](https://github.com/ductura/Institution_server/pull/1677) spojen je 14. prosinca 2026. kao `38a8af352d326dee5c6f17d45ec4de049cf6e64e`; njegov [main CI](https://github.com/ductura/Institution_server/actions/runs/49390383362) prolazi. `e2e/sistem/pins.json` upućuje na taj stvarni spojeni commit. Stablo je jednako neovisno pregledanom i testiranom `fe25fc45…`; serverski neovisni review i QA ne zamjenjuju zasebne frontend provjere.
@@ -17,6 +19,26 @@ Ako server kasni, čekanje ostaje vezano uz hash i reviziju te konkretne promjen
 Granica se zatvara sinkrono u recorderu, prije prvog asinkronog čitanja journala. Zato privremeni prekid lokalnog čitanja ili zapisivanja ne može spojiti posebnu promjenu s kasnijim tipkanjem. Postojeće ograničenje veličine i broja događaja, slijed, izvori i hashovi ostaju isti; obične promjene bez te granice nastavljaju se grupirati kao prije.
 
 Čekanje odluke ograničeno je na 20 sekundi. Nakon isteka editor se oslobađa, a kontekst odluke odbija zakašnjeli pokušaj primjene. Privremeni pretpregled čuva slušač točne potvrde i ne predstavlja odjavu; nakon povratka u isti rad može se nastaviti pisati.
+
+Kartica prijedloga čuva isti već poslani zahtjev dok njegov odgovor još putuje. Valjani zakašnjeli odgovor može pokrenuti novu izolaciju samo u istom editoru i prijavi, bez ijedne promjene dokumenta u međuvremenu, uz istovjetne kanonske bajtove, reviziju, hash segmenta i lokalni slijed. Pisanje pa poništavanje također onemogućuje tu primjenu. Novi kontekst ponovno gradi transakciju i provjerava cijeli odgovor prema izvornoj i ponovno izračunatoj zamjeni. Stari kontekst ostaje poništen, a drugi zahtjev prihvaćanja ne šalje se.
+
+Time se ispravlja [važan nalaz prvog neovisnog pregleda](https://github.com/ductura/Institution_front_web_chrome/pull/2199#issuecomment-7735516918): poslužitelj može prihvatiti prijedlog prije nego što klijentu dostavi odgovor. Granica je zakašnjeli, stvarno primljeni odgovor. Trajno izgubljeni odgovor ili ponovno učitavanje prije njegova primitka nisu riješeni ovim nastavkom: postojeći server ne daje izvorni odgovor na ponovljeni prihvat. Samo stanje `accepted` iz popisa nije dokaz točne primjene i ne koristi se za rekonstruiranje odgovora.
+
+### Regresije zakašnjelog prihvata
+
+Plan proizlazi iz stvarnog neovisnog nalaza; novi review i zasebni QA ocjenjuju novi head. Izvorni [QA BLOCK](https://github.com/ductura/Institution_front_web_chrome/pull/2199#issuecomment-7735545101) zbog nedostajućeg vizualnog dokaza ostaje sačuvan.
+
+| Slučaj | Očekivanje i test |
+| --- | --- |
+| Odgovor stigne nakon isteka izolacije, bez drugog pisanja | Jedan HTTP zahtjev, nova izolacija, jedna stvarna v4 promjena i točna provjerena potvrda; `isolated-edit.test.ts`. |
+| Pisanje, pa i pisanje uz Undo | Nema primjene stare odluke; `isolated-edit.test.ts`. |
+| Jednaki bajtovi uz drugi broj revizije, hash segmenta ili lokalni slijed | Nema nastavka stare odluke; `isolated-edit.test.ts`. |
+| Odjava ili zamijenjeni editor | Nema primjene u drugom kontekstu; `isolated-edit.test.ts`. |
+| Izmijenjeni kasni odgovor ili pogrešna potvrda | Ne prikazuje se potvrđen uspjeh; `isolated-edit.test.ts`. |
+| Transport ne vrati uspješan odgovor | Nema zaključivanja iz stanja prijedloga ni ponovnog POST-a; `isolated-edit.test.ts`. |
+| Stvarna serverska transakcija već završila, odgovor još zadržan | `REPLAY-PRODUCERS` preko `route.fetch()` dovrši stvarni upis, pričeka oslobađanje editora postojećim rokom, isporuči isti odgovor i provjeri potpisanu promjenu, vraćanje i jednake točne oznake u obje uloge. |
+
+Prije ispravka dva nova testa padaju na starom kodu. Nakon ispravka cijela datoteka izoliranog uređivanja prolazi 30 testova, uključujući 17 postojećih; dodatna tri postojeća skupa prijedloga prolaze 43 testa. Puni sistemski rezultat novog heada prati se zasebno u CI-ju. Raniji brojevi provjera u nastavku ovog dokumenta odnose se na njihove navedene povijesne revizije.
 
 ## Prihvaćeni prijedlozi
 

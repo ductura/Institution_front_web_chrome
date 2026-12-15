@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 
-import { expect, test, type Page, type Response } from '@playwright/test';
+import { expect, test, type APIResponse, type Page, type Response, type Route } from '@playwright/test';
 
 import { commentsHr } from '../../packages/app/src/host/editor/comments/messages.hr';
 import { n09Messages as replayText } from '../../packages/app/src/host/teacher/n09/messages.hr';
@@ -188,11 +188,43 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await dismissGuide(student);
       const card = student.locator('[data-comments-root] [data-cid]').filter({ hasText: comment });
       await expect(card).toHaveAttribute('data-cid', proposal.threadId);
-      const [answer, response] = await Promise.all([
-        student.waitForResponse((response) => isPost(response, '/api/v1/suggestions/accept')),
-        waitForCommit(student, replacement, documentId),
-        card.getByRole('button', { name: commentsHr.suggestion.accept, exact: true }).click(),
-      ]);
+      const acceptUrl = `${webOrigin}/api/v1/suggestions/accept`;
+      let acceptRequests = 0;
+      let delivered = false;
+      let held: { route: Route; response: APIResponse } | undefined;
+      let hold!: (value: { route: Route; response: APIResponse }) => void;
+      let refuse!: (error: unknown) => void;
+      const serverAccepted = new Promise<{ route: Route; response: APIResponse }>((resolve, reject) => { hold = resolve; refuse = reject; });
+      await student.route(acceptUrl, async (route) => {
+        acceptRequests += 1;
+        try {
+          expect(route.request().method()).toBe('POST');
+          expect(route.request().postDataJSON()).toEqual({ suggestionId: proposal.id });
+          // This is the real authenticated server transaction. Only delivery of its exact
+          // response is held; no accepted result, document or evidence is manufactured.
+          hold({ route, response: await route.fetch() });
+        } catch (error) { refuse(error); await route.abort(); }
+      });
+      let answer: Response, response: Response;
+      try {
+        await card.getByRole('button', { name: commentsHr.suggestion.accept, exact: true }).click();
+        await expect(editorOf(student)).not.toBeEditable();
+        held = await serverAccepted;
+        expect(held.response.status(), await held.response.text()).toBe(200);
+        // The existing 20 s isolation deadline releases the editor while the one server
+        // response is still withheld. The late continuation must reacquire a fresh lock.
+        await expect.poll(() => editorOf(student).isEditable(), { timeout: 25_000 }).toBe(true);
+        await expect(editorOf(student)).toHaveText(before);
+        [answer, response] = await Promise.all([
+          student.waitForResponse((value) => isPost(value, '/api/v1/suggestions/accept')),
+          waitForCommit(student, replacement, documentId),
+          held.route.fulfill({ response: held.response }).then(() => { delivered = true; }),
+        ]);
+        expect(acceptRequests).toBe(1);
+      } finally {
+        if (held && !delivered) await held.route.abort().catch(() => {});
+        await student.unroute(acceptUrl);
+      }
       expect(answer.status(), await answer.text()).toBe(200);
       const applied = await answer.json();
       expect(applied).toMatchObject({
