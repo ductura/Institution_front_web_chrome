@@ -37,6 +37,7 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
+  const stageField = useRef<HTMLDivElement>(null);
   const ticket = useRef(0);
   const committeeBox = useRef<HTMLDivElement | null>(null);
   const openers = useRef(new Map<string, HTMLButtonElement>());
@@ -130,11 +131,13 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   return (
     <PageFrame title={title} lede={t.lead}>
       <Card level={2} title={t.caption}>
-        <Select
-          label={t.filterLabel} name="stage" value={filter} placeholder={t.filterAll}
-          onChange={(e) => setFilter(asStageFilter(e.target.value))}
-          options={STAGES.map((s) => ({ value: s, label: t.stages[s] }))}
-        />
+        <div ref={stageField}>
+          <Select
+            label={t.filterLabel} name="stage" value={filter} placeholder={t.filterAll}
+            onChange={(e) => setFilter(asStageFilter(e.target.value))}
+            options={STAGES.map((s) => ({ value: s, label: t.stages[s] }))}
+          />
+        </div>
         {status === "loading" && <p role="status">{t.loading}</p>}
         {status === "unavailable" && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />}
         {status === "ready" && (
@@ -149,6 +152,12 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
               empty={filter === "" ? t.emptyAll : t.empty}
             />}
             </Grouped>
+            {rows.length === 0 && next === null && filter !== "" && (
+              <Button tone="secondary" onClick={() => {
+                setFilter("");
+                queueMicrotask(() => stageField.current?.querySelector("select")?.focus());
+              }}>{t.showAll}</Button>
+            )}
             {/* No link: "Učitaj još" below asks again. */}
             {more === "failed" && <LoadAlert body={t.moreUnavailable} />}
             {next !== null && <Button tone="secondary" busy={more === "busy"} onClick={() => void loadMore()}>{more === "busy" ? t.loadingMore : t.loadMore}</Button>}

@@ -52,6 +52,18 @@ test("appearance and profile keep disabled animations after changing contrast on
   const open = main.getByRole("button", { name: "Postavke izgleda" });
   await open.click();
   const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
+  await expect(panel).toBeVisible();
+  for (const [width, height] of [[320, 740], [740, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => panel.evaluate(root =>
+      root.scrollWidth <= root.clientWidth &&
+      Array.from(root.querySelectorAll("button, select")).every(control => {
+        const rect = control.getBoundingClientRect();
+        return rect.width >= 44 && rect.height >= 44;
+      }),
+    )).toBe(true);
+  }
+  await page.setViewportSize({ width: 320, height: 740 });
   await panel.getByRole("combobox", { name: "Animacije" }).selectOption("off");
   await page.keyboard.press("Escape");
   await expect(open).toBeFocused();
