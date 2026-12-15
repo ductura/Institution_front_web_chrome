@@ -18,9 +18,13 @@ const replyId = "00000000-0000-4000-8000-0000000000a2";
 const question = "Možete li navesti primjer na kraju odlomka?";
 const answer = "Dodat ću primjer gradskog vrta.";
 
-function institution() {
+const studentQuestion = "Trebam li ovdje dodati primjer?";
+const mentorAnswer = "Da, navedite jedan primjer.";
+
+function institution(author: "teacher" | "student" = "teacher") {
+  const responder = author === "teacher" ? "student" : "teacher";
   const server = generatedServer("puno");
-  let posted: { body: string; anchor: unknown; revision: number } | undefined;
+  let posted: { body: string; anchor: unknown; revision?: number } | undefined;
   let reply: { body: string } | undefined;
 
   return async (page: Page, role: "teacher" | "student") => {
@@ -29,22 +33,26 @@ function institution() {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (req.method() === "POST" && path === "/api/v1/comments/create") {
-        expect(role).toBe("teacher");
+        expect(role).toBe(author);
         expect(posted).toBeUndefined();
         const input = req.postDataJSON();
         expect(input).toMatchObject({
-          documentId: DOKUMENT_T1, revision: REVIZIJA_T1, body: question,
+          documentId: DOKUMENT_T1, body: author === "teacher" ? question : studentQuestion,
           anchor: { nodeId: paragraph.id, quote },
         });
+        // Only the teacher posts against a named revision. Student questions
+        // refer to the current text and carry their anchor without a revision.
+        if (author === "teacher") expect(input.revision).toBe(REVIZIJA_T1);
+        else expect(input).not.toHaveProperty("revision");
         posted = input;
         return route.fulfill({ json: { id: threadId } });
       }
       if (req.method() === "POST" && path === "/api/v1/comments/reply") {
-        expect(role).toBe("student");
+        expect(role).toBe(responder);
         expect(posted).toBeDefined();
         expect(reply).toBeUndefined();
         const input = req.postDataJSON();
-        expect(input).toMatchObject({ threadId, body: answer });
+        expect(input).toMatchObject({ threadId, body: responder === "student" ? answer : mentorAnswer });
         reply = input;
         return route.fulfill({ json: { id: replyId } });
       }
@@ -53,11 +61,11 @@ function institution() {
         if (!posted) return route.fulfill({ json: { comments: [] } });
         const common = { threadId, state: reply ? "answered" : "open", revision: posted.revision, deletedWindow: null };
         const comments = [{
-          ...common, position: 1, commentId: threadId, authorRole: "teacher", isOwn: role === "teacher",
+          ...common, position: 1, commentId: threadId, authorRole: author, isOwn: role === author,
           body: posted.body, anchor: posted.anchor, createdWindow: "2026-11-04T10:00:00.000Z",
         }];
         if (reply) comments.push({
-          ...common, position: 2, commentId: replyId, authorRole: "student", isOwn: role === "student",
+          ...common, position: 2, commentId: replyId, authorRole: responder, isOwn: role === responder,
           body: reply.body, anchor: null, createdWindow: "2026-11-04T10:05:00.000Z",
         });
         return route.fulfill({ json: { comments } });
@@ -139,3 +147,60 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
   }
 });
 }
+
+test.describe("A student's question on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("rotation preserves the selected passage and draft, and the teacher can answer the same thread", async ({
+    page: student, browser, baseURL,
+  }) => {
+    test.setTimeout(60_000);
+    const connect = institution("student");
+    const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, ...BLOCK_SHELL_WORKER });
+    try {
+      const teacher = await context.newPage();
+      await connect(teacher, "teacher");
+      await teacher.goto(`/aplikacija/nastavnik/rad/${DOKUMENT_T1}`);
+      await expect(teacher.getByText(teacherText.empty)).toBeVisible();
+
+      await student.bringToFront();
+      await connect(student, "student");
+      await student.goto(`/aplikacija/student/radni-prostor/${T1}`);
+      await skipGuide(student);
+      const editor = student.locator('.ProseMirror[contenteditable="true"]').first();
+      await expect(editor).toContainText(quote);
+      await editor.focus();
+      await student.keyboard.press("Control+Home");
+      await student.keyboard.press("Control+Shift+End");
+      const dock = student.locator('[data-student-dock=""]');
+      await dock.getByRole("button", { name: "Pitanje mentoru", exact: true }).tap();
+      const form = student.getByRole("dialog", { name: studentText.newTitle });
+      const field = form.getByRole("textbox", { name: studentText.newText });
+      await expect(form).toContainText(quote);
+      await field.fill(studentQuestion);
+      await student.setViewportSize({ width: 568, height: 320 });
+      await expect(field).toHaveValue(studentQuestion);
+      await expect(form).toContainText(quote);
+      await form.getByRole("button", { name: studentText.publish, exact: true }).tap();
+      await expect(form).toBeHidden();
+      const card = student.locator("[data-comments-root] [data-cid]").filter({ hasText: studentQuestion });
+      await expect(card).toHaveCount(1);
+
+      await teacher.bringToFront();
+      const thread = teacher.locator('[data-thread-number="1"]');
+      await expect(thread).toContainText(studentQuestion, { timeout: 20_000 });
+      await expect(thread).toContainText(quote);
+      await thread.getByRole("button", { name: teacherText.reply, exact: true }).click();
+      await thread.getByRole("textbox", { name: teacherText.replyLabel, exact: true }).fill(mentorAnswer);
+      await thread.getByRole("button", { name: teacherText.reply, exact: true }).click();
+
+      await student.bringToFront();
+      await student.setViewportSize({ width: 390, height: 844 });
+      await expect(card).toContainText(mentorAnswer, { timeout: 20_000 });
+      await expect(card).toContainText(quote);
+      await expect(editor).toHaveText(quote);
+    } finally {
+      await context.close();
+    }
+  });
+});

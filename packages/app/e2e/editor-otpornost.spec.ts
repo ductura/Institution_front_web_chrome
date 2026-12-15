@@ -323,3 +323,47 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   for (const sentence of [IN_FIRST, MORE]) expect((await again.innerText()).split(sentence)).toHaveLength(2);
   expect(server.commits.some((d) => textOf(d).includes("koja se ne smije spremiti"))).toBe(false);
 });
+
+test.describe("Mobile recovery after a closed tab", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("a local edit survives closing offline and receives a single confirmed copy after reconnecting", async ({ page, context }) => {
+    const server = newServer();
+    const marker = "Izmišljena bilješka na mobitelu poslije prekida veze.";
+    const copies = () => server.commits.filter(document => textOf(document).includes(marker));
+    await serve(page, server);
+    const editor = await open(page);
+    await context.setOffline(true);
+    await expect(chip(page)).toContainText("Izvan mreže");
+    await editor.locator("p").first().tap();
+    await expect(editor).toBeFocused();
+    await page.keyboard.insertText(marker);
+    await expect(editor).toContainText(marker);
+    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: [1-9]\d* izmjen/, { timeout: 15_000 });
+    await expect(chip(page)).not.toContainText("poslužitelj");
+
+    // Close before reconnecting so only the new tab can send the local edit.
+    await page.close();
+    expect(copies()).toHaveLength(0);
+    expect(textOf(server.stored.document)).not.toContain(marker);
+    await context.setOffline(false);
+    const next = await context.newPage();
+    await serve(next, server);
+    const restored = await open(next);
+    await expect(restored).toContainText(marker, { timeout: 15_000 });
+    await expect.poll(received(server, marker), { timeout: 30_000 }).toBe(true);
+    await expect(chip(next)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    expect((await restored.innerText()).split(marker)).toHaveLength(2);
+
+    // Check what a reader with no local journal actually receives.
+    const { fresh, page: reader } = await freshBrowser(context, server);
+    try {
+      const confirmed = await open(reader);
+      await expect(confirmed).toContainText(marker);
+      expect((await confirmed.innerText()).split(marker)).toHaveLength(2);
+      expect(copies()).toHaveLength(1);
+    } finally {
+      await fresh.close();
+    }
+  });
+});
