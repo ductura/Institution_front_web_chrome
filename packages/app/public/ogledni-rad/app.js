@@ -283,5 +283,6 @@ matchMedia('(max-width:'+experience.breakpoints.grid+'px)').addEventListener('ch
 
 tab=panelLayout().right[0];refresh(true);work.html=ed.innerHTML;
 if(work.today!==iso()){work.startWords=totalWords();work.today=iso();progress()}
-try{if(!sessionStorage.getItem(KEY))save();statusLabel()}catch{memoryOnly=true}
+try{if(!sessionStorage.getItem(KEY))save()}catch{memoryOnly=true}
+statusLabel(undefined,true)
 fitView();document.fonts.ready.then(schedulePins);window.speechSynthesis?.getVoices();

@@ -1,7 +1,11 @@
 "use strict";
 let back=[],ahead=[],forced=false,composing=false,manual=false,lastEdit=0,pinFrame,selectedRange,findings=[],hit=0,searchTerm='',lastBlock,saveDue=false;
-function statusLabel(s){
+function statusLabel(s,updateIcon=false){
  let e=$('#saveLabel');if(e)e.textContent=s||(conflict?'Druga kartica':memoryOnly?'U memoriji':'Spremljeno')
+ if(updateIcon&&e){
+  const icon=e.parentElement.querySelector('svg');
+  if(icon)icon.outerHTML=svg(memoryOnly?'CircleAlert':'CloudCheck')
+ }
 }
 function persist(){
  clearTimeout(saveTimer);saveDue=false;work.saved=now();save();statusLabel();

@@ -650,10 +650,10 @@ register('passport',{render:passport,firstText(c,next){
    const next=e.target.value;
    // Reclassify the open draft unless another draft already exists there.
    if(!u.entryDrafts?.[next]){u.stage=next;return}
-   switchEntry(u,next);c.refresh();q(c,'#wt-stage')?.focus({preventScroll:true})
+   switchEntry(u,next);c.redraw();q(c,'#wt-stage')?.focus({preventScroll:true})
   });
  }
- q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.refresh();if(c.privateReview)q(c,'#wt-phase')?.focus()});
+ q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.redraw();if(c.privateReview)q(c,'#wt-phase')?.focus()});
  if(canPrepare(c))return mountPassportActions(c)
 },action(c,cmd,el){
  const u=state(c);
@@ -662,11 +662,11 @@ register('passport',{render:passport,firstText(c,next){
    u.entryOrigin=el.dataset.id||'';
    switchEntry(u,u.entryOrigin||u.stage||'idea')
   }else u.stage=el.dataset.id||'idea';
-  c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});
+  c.redraw();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});
   return q(c,'#wt-entry')?.focus({preventScroll:true})
  }
  if(cmd==='cancel'){
-  clearEntry(u);c.refresh();
+  clearEntry(u);c.redraw();
   if(c.privateReview){
    const origin=u.entryOrigin&&q(c,`[data-do="add"][data-id="${u.entryOrigin}"]`);
    (origin||q(c,'.wt-band [data-do="add"]'))?.focus()

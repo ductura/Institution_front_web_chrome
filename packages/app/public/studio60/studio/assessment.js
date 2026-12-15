@@ -528,7 +528,7 @@
   }
   function saveSets(c){
     const u=ui(c);
-    u.stdForm='';u.sampleFilter='';u.example=null;
+    delete u.stdDraft;u.stdForm='';u.sampleFilter='';u.example=null;
     if(c.privateReview)return c.refresh(realReview(c)?'Zbirka je spremljena u privatne bilješke.':undefined);
     try{window.localStorage.setItem(SETS,JSON.stringify(sets(c)));c.refresh('Zbirka je spremljena u ovom pregledniku.')}
     catch{c.refresh('Zbirka je dostupna samo dok je otvorena ova stranica.')}
@@ -583,7 +583,7 @@
     if(cmd==='as-to-rubric')return c.go('rubric');
     if(cmd==='as-std-filter'){u.sampleFilter=id;return c.refresh()}
     if(!c.teacher)return;
-    if(cmd==='as-std-form'||cmd==='as-std-cancel'){u.stdForm=id||'';return c.refresh()}
+    if(cmd==='as-std-form'||cmd==='as-std-cancel'){delete u.stdDraft;u.stdForm=id||'';return c.refresh()}
     if(cmd==='as-std-use'){
       if(!s.items.length)return;
       const conflicts=s.items.find(item=>a.criteria.some(x=>x.title.toLowerCase()===item.title.toLowerCase()&&x.desc!==item.desc));
@@ -613,6 +613,17 @@
     }else return;
     saveSets(c)
   },mount(c){c.root.querySelector('#as-set')?.addEventListener('change',e=>{ui(c).setId=e.target.value;ui(c).sampleFilter='';ui(c).example=null;c.refresh()});
+    const u=ui(c);
+    // Retain the unfinished form only in the signed review's view state.
+    if(realReview(c)&&u.stdForm){
+      const values=u.stdDraft??=new Map();
+      for(const field of c.root.querySelectorAll('input[id^=as-],textarea[id^=as-],select[id^=as-]')){
+        if(values.has(field.id))field.value=values.get(field.id);
+        const remember=()=>values.set(field.id,field.value);
+        field.addEventListener('input',remember);
+        field.addEventListener('change',remember);
+      }
+    }
     return listen(c,'standards');
   }});
 

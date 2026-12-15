@@ -1254,6 +1254,12 @@ test("a private note survives phone rotation and reload on a proxy-compressed li
   await openNotes();
   const field = studio.locator("#mn-lens-text");
   const save = studio.locator("[data-do=mn-lens-save]");
+  await expect(studio.locator("[data-do=mn-lens]").first()).toHaveCSS("min-height", "64px");
+  await save.scrollIntoViewIfNeeded();
+  expect(await save.evaluate(el => {
+    const { x, y, width, bottom } = el.getBoundingClientRect();
+    return [y - 0.5, bottom + 0.5].every(py => document.elementFromPoint(x + width / 2, py) === el);
+  })).toBe(true);
   await save.click();
   await expect(field).toBeFocused();
   const note = "Privatna priprema za razgovor o vrtovima.";
@@ -1467,8 +1473,16 @@ for (const width of [400, 1440]) {
       await studio.getByRole("button", { name: "Vježba na kopiji predaje" }).click();
       await expect(page.getByText(/Ništa se ne šalje ni trajno sprema/)).toBeVisible();
     };
-    await studio.getByRole("searchbox").fill("13");
-    await studio.getByRole("searchbox").press("Enter");
+    const directory = studio.getByRole("searchbox", { name: "Pretraži sve alate" });
+    await directory.fill("60");
+    await directory.press("Enter");
+    await studio.locator("#wt-phase").selectOption({ index: 1 });
+    await studio.locator(".wt-band [data-do=add]").click();
+    await studio.locator("#wt-entry").fill("Odbačen nacrt");
+    await studio.locator(".wt-stage [data-do=cancel]").click();
+    await studio.locator("button.d-logo").click();
+    await directory.fill("13");
+    await directory.press("Enter");
     const note = studio.locator("#as-blind-note");
     await note.fill("Samo nastavniku");
     await launch();

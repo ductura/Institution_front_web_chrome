@@ -75,6 +75,20 @@ test("mentor replay opens from the mobile header and returns focus without losin
   await page.evaluate(() => window.dispatchEvent(new Event("test-first-text")));
   await expect(replay).toBeEnabled();
   await expect(replay).toBeInViewport();
+  for (const width of [375, 1440, 400]) {
+    await page.setViewportSize({ width, height: 750 });
+    await expect(replay).toBeInViewport();
+    expect((await replay.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const shift = await replay.evaluate(button => {
+      const header = button.closest(".d-head")!;
+      const height = header.getBoundingClientRect().height;
+      button.style.display = "none";
+      try { return header.getBoundingClientRect().height - height; }
+      finally { button.style.removeProperty("display"); }
+    });
+    expect(shift).toBe(0);
+  }
+  await page.setViewportSize({ width: 375, height: 750 });
   await replay.click();
   await expect(page.locator("body")).toHaveAttribute("data-action", "studio-replay");
   await expect(page.locator("body")).toHaveAttribute("data-target", "2");
@@ -832,4 +846,146 @@ test("a separate analytical copy keeps its own trace, chart selection and saved 
   await click("ev-cancel");
   await expect(frame.locator("#ev-set option")).toHaveCount(2);
   await expect(page.locator("body")).not.toHaveAttribute("data-action", /.+/);
+});
+
+test("teacher research drafts survive tool changes and clear on cancel or save", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  await go(46);
+  await click("sc-add");
+  const decision = frame.locator("#sc-decision");
+  await decision.fill("Privatni plan");
+  await frame.locator("#sc-kind").selectOption("Uzorak");
+  await go(34);
+  await click("sc-import");
+  await click("sc-cancel");
+  await go(47);
+  await click("sc-calculate");
+  await go(43);
+  await click("lit-row-add");
+  const title = frame.locator("#lit-title");
+  await title.fill("Izvor za usporedbu");
+  await go(46);
+  await expect(decision).toHaveValue("Privatni plan");
+  await expect(frame.locator("#sc-kind")).toHaveValue("Uzorak");
+  await go(43);
+  await expect(title).toHaveValue("Izvor za usporedbu");
+  await click("lit-row-save");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Privatni plan/);
+  await click("lit-row-add");
+  await expect(title).toHaveValue("");
+  await click("lit-row-cancel");
+  await go(44);
+  await click("lit-rel-add");
+  const reason = frame.locator("#lit-reason");
+  await reason.fill("Ista metoda");
+  await go(45);
+  const quote = frame.locator("#lit-quote");
+  await quote.fill("Citat iz izvora");
+  await go(44);
+  await expect(reason).toHaveValue("Ista metoda");
+  await click("lit-rel-stop");
+  await click("lit-rel-add");
+  await expect(reason).toHaveValue("");
+  await go(45);
+  await expect(quote).toHaveValue("Citat iz izvora");
+  await click("lit-cite-save");
+  const comment = frame.locator("#lit-comment");
+  await comment.fill("Privatna procjena prvog izvora");
+  await frame.locator("#lit-status").selectOption("qualify");
+  await click("lit-cite-add");
+  await expect(quote).toHaveValue("");
+  await quote.fill("Još jedan citat");
+  await click("lit-cite-save");
+  await expect(comment).toHaveValue("");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Privatna procjena prvog izvora/);
+  await frame.locator("#lit-excerpt").selectOption({ index: 1 });
+  await expect(comment).toHaveValue("Privatna procjena prvog izvora");
+  await expect(frame.locator("#lit-status")).toHaveValue("qualify");
+  await click("lit-review-cite");
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Privatna procjena prvog izvora/);
+  await go(46);
+  await click("sc-cancel");
+  await click("sc-add");
+  await expect(decision).toHaveValue("");
+});
+
+test("choosing another source pair never applies the previous pair's draft", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  await go(43);
+  for (const title of ["Prvi izvor", "Drugi izvor"]) {
+    await click("lit-row-add");
+    await frame.locator("#lit-title").fill(title);
+    await click("lit-row-save");
+  }
+  await go(44);
+  await click("lit-rel-add");
+  const reason = frame.locator("#lit-reason");
+  await reason.fill("Samo za prvi par");
+  await go(43);
+  const rows = frame.locator("[data-lit-row]");
+  await rows.nth(1).check();
+  await rows.nth(2).check();
+  await click("lit-row-pair");
+  await expect(reason).toHaveValue("");
+  await expect(frame.locator("#lit-first option:checked")).toContainText("Prvi izvor");
+});
+
+test("an explicit citation link cannot receive a draft from a different paragraph", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  await go(33);
+  await click("lit-citation");
+  const quote = frame.locator("#lit-quote");
+  const anchor = frame.locator("#lit-cite-anchor");
+  await quote.fill("Samo za prvi odlomak");
+  const original = await anchor.inputValue();
+  await go(33);
+  await click("lit-link-add");
+  await frame.locator("#lit-anchor").selectOption({ index: 1 });
+  await click("lit-link-save");
+  await click("lit-citation");
+  await expect(anchor).not.toHaveValue(original);
+  await expect(quote).toHaveValue("");
+});
+
+test("an explicit matrix pair wins over a manually changed second source", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  await go(43);
+  for (const title of ["Izvor B", "Izvor A"]) {
+    await click("lit-row-add");
+    await frame.locator("#lit-title").fill(title);
+    await click("lit-row-save");
+  }
+  await go(44);
+  await click("lit-rel-add");
+  const second = frame.locator("#lit-second");
+  const original = await second.inputValue();
+  await second.selectOption({ index: 2 });
+  const reason = frame.locator("#lit-reason");
+  await reason.fill("Samo za A i C");
+  await go(43);
+  const rows = frame.locator("[data-lit-row]");
+  await rows.nth(0).check();
+  await rows.nth(1).check();
+  await click("lit-row-pair");
+  await expect(second).toHaveValue(original);
+  await expect(reason).toHaveValue("");
+});
+
+test("a direct link to the manually selected citation source keeps the draft", async ({ page }) => {
+  const { frame, click, go } = await openReview(page);
+  await go(43);
+  await click("lit-row-add");
+  await frame.locator("#lit-title").fill("Dodatni izvor");
+  await click("lit-row-save");
+  await go(45);
+  const source = frame.locator("#lit-cite-ref");
+  const [selected] = await source.selectOption({ index: 1 });
+  await frame.locator("#lit-cite-anchor").selectOption({ index: 1 });
+  const quote = frame.locator("#lit-quote");
+  await quote.fill("Navod iz odabranog izvora");
+  await go(33);
+  await frame.locator("#lit-source").selectOption(selected!);
+  await click("lit-citation");
+  await expect(source).toHaveValue(selected!);
+  await expect(quote).toHaveValue("Navod iz odabranog izvora");
 });
