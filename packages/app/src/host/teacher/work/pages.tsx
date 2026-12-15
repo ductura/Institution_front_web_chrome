@@ -189,8 +189,9 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
-  return <SummaryPage port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
+  const replayHref = `${workHref}${VIEWS.replay.suffix}`;
+  return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
     after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 

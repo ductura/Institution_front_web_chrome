@@ -176,7 +176,7 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     expect(!!overview.querySelector("select")).toBe(matches);
     if (matches) {
       act(() => overview.querySelector("button")!.click());
-      expect(link("Pokreni sesiju").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&sesija=2026-11-01T08%3A00%3A00.000Z");
+      expect(link("Pokreni sesiju").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&sesija=2026-11-01T08%3A00%3A00.000Z&predano=3");
     }
   });
 

@@ -3,6 +3,11 @@ import { pluralHr } from "@/lib/i18n/hr";
 
 export const n09Messages = {
   title: "Reprodukcija rada",
+  mode: "Način reprodukcije",
+  modes: { smart: "Pametno", steady: "Ravnomjerno", brief: "Sažeto" },
+  timing: "Pametno usporava na oznakama. Sažeto ubrzava dijelove između oznaka. Ravnomjerno prikazuje promjene stalnom brzinom. Razmaci ne prikazuju stvarno vrijeme pisanja.",
+  replacement: "Zamjena",
+  replacementNote: " Novi dio zamjene označen je zeleno. Zalijepljeni tekst ostaje žut.",
   backToWork: "Natrag na rad",
   back: {
     work: null,

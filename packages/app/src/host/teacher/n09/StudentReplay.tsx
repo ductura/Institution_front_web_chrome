@@ -15,8 +15,8 @@ import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-export default function StudentReplay({ documentId, session, target = null }: { documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
-  const { outcome, retry, current } = useReplay(documentId, session);
+export default function StudentReplay({ documentId, session, target = null, submitted }: { submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null }) {
+  const { outcome, retry, current } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   let body: ReactNode;
   if (outcome.kind === "loading") body = <PageState kind="loading" label={t.loading} />;

@@ -11,7 +11,7 @@ export type Palette = (typeof PALETTES)[number];
 export const ZOOMS = [0.9, 1, 1.15, 1.3] as const;
 export type Zoom = (typeof ZOOMS)[number];
 export const DISPLAY_KEY = "ductura.replay.display";
-export type Display = { frame: Frame; zoom: Zoom; palette: Palette };
+export type Display = { frame: Frame; zoom: Zoom; palette: Palette; tint?: boolean };
 export const DISPLAY_DEFAULT: Display = { frame: "dark", zoom: 1, palette: "graphite" };
 
 /** Anything unknown is the default, so a stale or hand-edited value never breaks the window. */
@@ -23,6 +23,7 @@ export function parseDisplay(raw: unknown): Display {
   if (typeof value !== "object" || value === null) return DISPLAY_DEFAULT;
   const { frame, zoom, palette } = value as { frame?: unknown; zoom?: unknown; palette?: unknown };
   return {
+    ...("tint" in value && value.tint === true ? { tint: true } : {}),
     frame: frame === "light" ? "light" : "dark",
     zoom: ZOOMS.find((z) => z === zoom) ?? 1,
     palette: PALETTES.find((p) => p === palette) ?? "graphite",
@@ -49,7 +50,7 @@ export function useReplayDisplay() {
     setDisplay((prev) => { const next = { ...prev, ...patch }; writeDisplay(next); return next; });
   }, []);
   const toggleTextOnly = useCallback(() => setTextOnly((v) => !v), []);
-  return { frame: display.frame, zoom: display.zoom, palette: display.palette,
+  return { tint: !!display.tint, setTint: (tint: boolean) => change({ tint }), frame: display.frame, zoom: display.zoom, palette: display.palette,
     setFrame: (frame: Frame) => change({ frame }), setZoom: (zoom: Zoom) => change({ zoom }), setPalette: (palette: Palette) => change({ palette }),
     textOnly, setTextOnly, toggleTextOnly };
 }

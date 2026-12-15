@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { checkReplay, loadReplay } from './browserstack-replay.mjs';
 import { exercise } from './browserstack-scenario.mjs';
 
 const devices = {
@@ -6,10 +7,12 @@ const devices = {
   samsung: ['Samsung Galaxy S23', '13.0', 'Chrome'],
 };
 const phone = process.argv[2];
+const replayOnly = process.env.REPLAY_ONLY === 'true';
+if (replayOnly && phone !== 'iphone') throw new Error('Replay requires iphone');
 if (!Object.hasOwn(devices, phone)) throw new Error('Expected iphone or samsung');
 const [deviceName, osVersion, browserName] = devices[phone];
 const { STAGING_URL, BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = process.env;
-if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL))
+if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || (!replayOnly && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL)))
   throw new Error('Configure BrowserStack and the staging origin');
 const auth = Buffer.from(BROWSERSTACK_USERNAME + ':' + BROWSERSTACK_ACCESS_KEY).toString('base64');
 const endpoint = 'https://hub-cloud.browserstack.com/wd/hub/session';
@@ -92,6 +95,75 @@ async function tapKeyboardInSafari() {
     await command('/context', { name: web });
   }
 }
+// Use native accessibility targets first. Safari's toolbar can offset web
+// coordinates, and the menu can format dates differently from the HTML option.
+async function nativeControls(run) {
+  const web = await command('/context', undefined, 'GET');
+  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
+  await command('/context', { name: 'NATIVE_APP' });
+  try {
+    const find = async (using, value) => (await command('/elements', { using, value }))[0]?.[elementKey];
+    const click = id => command('/element/' + encodeURIComponent(id) + '/click', {});
+    const named = label => find('accessibility id', label);
+    const visible = predicate => find('-ios predicate string', 'visible == 1 AND (' + predicate + ')');
+    return await run({ find, click, named, visible });
+  } finally {
+    await command('/context', { name: web });
+  }
+}
+
+async function tapReplay(selector) {
+  stage = 'locate replay control';
+  const label = await execute('return document.querySelector(arguments[0]).getAttribute("aria-label")', selector);
+  const tapped = await nativeControls(async ({ named, click }) => {
+    const id = label && await named(label);
+    if (!id) return false;
+    stage = 'native replay tap';
+    await click(id);
+    return true;
+  });
+  if (!tapped) await actions.tap(selector);
+  console.log('Replay tap', tapped ? 'native' : 'web');
+}
+
+async function chooseSession(selector, number) {
+  stage = 'session choice ' + number;
+  const label = await execute(
+    'return Array.from(document.querySelector(arguments[0]).options).find(o => Number(o.value) === arguments[1]).textContent',
+    selector, number);
+  await tapReplay(selector);
+  stage = 'native session ' + number;
+  await nativeControls(async ({ find, click, named, visible }) => {
+    const match = async () => {
+      const prefix = 'Sesija ' + number + ',';
+      const item = await named(label) || await visible(
+        `label BEGINSWITH "${prefix}" OR name BEGINSWITH "${prefix}" OR value BEGINSWITH "${prefix}"`);
+      if (item) return { item };
+      const short = await visible(
+        `type IN {"XCUIElementTypeButton","XCUIElementTypeMenuItem","XCUIElementTypeCell"} AND label == "Sesija ${number}"`);
+      if (short) return { item: short };
+      const wheel = await find('class name', 'XCUIElementTypePickerWheel');
+      return wheel && { wheel };
+    };
+    const choice = await until(match, 12000).catch(async error => {
+      // Only report control counts. Never dump a device's accessibility tree.
+      for (const type of ['MenuItem', 'PickerWheel', 'PopUpButton', 'Cell', 'Button']) {
+        const elements = await command('/elements', { using: 'class name', value: 'XCUIElementType' + type });
+        console.log('Picker', type, elements.length);
+      }
+      throw error;
+    });
+    if (choice.item) {
+      await click(choice.item);
+    } else {
+      await command('/element/' + encodeURIComponent(choice.wheel) + '/value', { text: label, value: [label] });
+      const done = await named('Done') || await named('Gotovo');
+      if (done) await click(done);
+    }
+  });
+  stage = 'confirm session ' + number;
+}
+
 const actions = {
   async wait(selector, text = '', limit) {
     stage = 'wait ' + selector;
@@ -195,15 +267,24 @@ try {
     ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
-      projectName: 'Ductura', buildName: 'Staging ' + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
-      sessionName: 'Sample work ' + phone, video: true,
+      projectName: 'Ductura', buildName: (replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
+      sessionName: replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
     },
   } } });
   if (!result.sessionId) throw new Error('Missing session');
   session = '/' + encodeURIComponent(result.sessionId);
-  stage = 'open sample';
-  await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
-  await exercise(actions);
+  if (!replayOnly) {
+    stage = 'open sample';
+    await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
+    await exercise(actions);
+  }
+  if (phone === 'iphone') {
+    stage = 'prepare secure context';
+    await command('/url', { url: 'https://example.com/' });
+    await loadReplay(execute, step => { stage = step; });
+    stage = 'render replay';
+    await checkReplay({ ...actions, execute, until, tap: tapReplay, choose: chooseSession });
+  }
   passed = true;
 } catch (error) {
   let reason = 'driver error';
@@ -211,14 +292,28 @@ try {
   else if (error.name === 'TimeoutError') reason = 'command timeout';
   else if (error.message === 'Timeout') reason = 'condition timeout';
   console.error('BrowserStack failed:', stage, reason);
-  if (session) await reportLoad();
+  if (session) {
+    await reportLoad();
+    try {
+      console.log('Replay state', await execute(`
+        return {
+          secure: window.isSecureContext, crypto: !!window.crypto?.subtle,
+          styles: !!document.adoptedStyleSheets?.length,
+          fixtureError: !!document.body?.dataset.error,
+          mounted: !!document.querySelector('[data-rp-window]'),
+          pickerFocused: !!document.activeElement?.matches('[data-rp-v5] select'),
+          second: document.querySelector('[data-rp-v5] select')?.value === '2',
+          playing: !!document.querySelector('[data-play][aria-pressed=true]')
+        };`));
+    } catch { console.log('Replay metrics unavailable'); }
+  }
   process.exitCode = 1;
 } finally {
   if (session) {
     try {
       await execute('browserstack_executor: ' + JSON.stringify({
         action: 'setSessionStatus',
-        arguments: { status: passed ? 'passed' : 'failed', reason: passed ? 'Sample work passed' : stage },
+        arguments: { status: passed ? 'passed' : 'failed', reason: passed ? 'Device checks passed' : stage },
       }));
     } catch { console.error('Could not report result'); process.exitCode = 1; }
     try { await command('', undefined, 'DELETE'); }

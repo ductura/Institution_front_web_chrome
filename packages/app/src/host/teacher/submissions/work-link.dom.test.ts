@@ -33,6 +33,19 @@ describe("link from a submission to the work (ED-PREDAJE-PRIKAZ)", () => {
     expect(host.querySelectorAll("button[aria-label^='Otvori verziju']").length).toBe(2);
   });
 
+  it("offers a revision-checked replay above the paper only when the submission has a document", async () => {
+    const host = await mount(true);
+    const cards = host.querySelectorAll<HTMLButtonElement>("button[aria-label^='Otvori verziju']");
+    await act(async () => cards[0]!.click());
+    const panel = host.querySelector("[data-readonly]")!;
+    const trigger = [...panel.querySelectorAll("button")].find(b => b.textContent === "Reprodukcija predane verzije")!;
+    expect(trigger.compareDocumentPosition(panel.querySelector("article")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(panel.querySelector("a")).toBeNull();
+    await act(async () => cards[1]!.click());
+    expect(host.querySelector("[data-readonly]")?.textContent).toContain("Revizija 7");
+    expect(host.querySelector("[data-readonly]")?.textContent).not.toContain("Reprodukcija");
+  });
+
   it("shows no link when the screen is not given where works are", async () => {
     expect((await mount(false)).querySelectorAll("a").length).toBe(0);
   });

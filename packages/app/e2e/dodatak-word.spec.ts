@@ -58,13 +58,14 @@ async function install(page: Page, state: State) {
       return route.fulfill({ status: 201, json: { code: CODE.replace("-", ""), link: state.link } });
     }
     if (method === "DELETE") {
-      if (state.link === null) return route.fulfill({ status: 404, json: { code: "not_found" } });
+      if (state.link === null || route.request().headers()["ductura-expected-link-id"] !== state.link.linkId)
+        return route.fulfill({ status: 404, json: { code: "not_found" } });
       const ended = { ...state.link, state: "revoked", revokedAt: "2026-12-13T11:00:00.000Z" };
       state.link = null;
       return route.fulfill({ json: { link: ended } });
     }
     const records = state.records.map(({ text: _, ...rest }) => rest);
-    return route.fulfill({ json: { link: state.link, records, recordCount: records.length } });
+    return route.fulfill({ headers: { "Ductura-Link-Guard": "1" }, json: { link: state.link, records, recordCount: records.length } });
   });
   await page.route(`**/api/v1/student/assignments/${ID}/addin-records/*`, (route) => {
     const id = new URL(route.request().url()).pathname.split("/").pop();

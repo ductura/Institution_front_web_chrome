@@ -34,7 +34,7 @@ import { n09Messages as m } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
 
 import {
-  DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
+  type PlaybackMode, DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
   PARAGRAPH_SELECTOR,
 } from "./model";
@@ -45,6 +45,7 @@ import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf,
 import { originsAt, originsBefore } from "./sheet";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
+import { V5Timeline } from "./V5Timeline";
 import { Rail } from "./Rail";
 import { Panel } from "./Panel";
 import { TopBar } from "./TopBar";
@@ -98,6 +99,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const [n, setN] = useState(start?.index ?? player.total);
   const [scoped, setScoped] = useState<string | null>(start?.paragraph ?? null);
   const [playing, setPlaying] = useState(false);
+  const [mode, setMode] = useState<PlaybackMode>("smart");
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
   const [pauseAtMarks, setPauseAtMarks] = useState(true);
   // The number of the one session that plays alone, from its own row, or null. The slider and the bar are always the whole
@@ -197,6 +199,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // The lines are aimed again when the window's width changes, since the playhead's place is a share of the line's width.
   // The end of a drag under way, so a drag the browser cancels or the page leaves still lets go of the window.
   const dragStop = useRef<(() => void) | null>(null);
+  const [expanded, setExpanded] = useState(start?.paragraph != null);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
     const resized = () => setLaneWidth(window.innerWidth);
@@ -241,7 +244,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       else { line.scrollLeft = left; markEdges(line); }
     }
     if (eased && g.frame === 0 && g.aims.size > 0) g.frame = requestAnimationFrame(step);
-  }, [n, laneWords, laneWidth]);
+  }, [n, laneWords, laneWidth, expanded]);
   // Dragging a line slides it by hand; the next step of the replay brings the change shown back into view.
   const dragLine = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
@@ -279,20 +282,23 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     if (!playing) return;
     // A session that ran out lets go of its bound, so "Nastavi" and the large button play on through the whole work.
     if (playNext === null) { setPlaying(false); setOnly(null); return; }
-    // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. A tick moves on from the step at or
+    // Batch changes faster than a frame, stopping at the first required mark or repeat boundary. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
-    const delay = stepDelay(speed);
+    const delay = stepDelay(speed) / (mode === "brief" ? 6 : 1);
     // Before the first step of what plays (the empty sheet, or the work as the session found it) the replay holds a beat.
     const hold = playFrom(playSteps, n) < 0;
-    const tick = hold ? 900 : Math.max(16, delay);
+    const frame = Math.max(16, delay);
+    const tick = hold ? 900 : mode === "smart" && !pauseAtMarks && markAt.has(n) ? Math.max(frame, 420) : frame;
+    const boundaries = pauseAtMarks || mode !== "steady" ? markAt : null;
     const timer = setTimeout(() => {
-      const to = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      const candidate = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(frame / delay), boundaries)]!;
+      const to = repeatEnd !== null && repeatEnd >= n ? Math.min(candidate, repeatEnd) : candidate;
       setN(to);
       if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
       if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, playNext, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
+  }, [playing, playNext, mode, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
@@ -318,7 +324,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const legendRef = useRef<HTMLButtonElement>(null);
   const [popEl, setPopEl] = useState<HTMLDivElement | null>(null);
   // How the window is shown (REP-5): frame and text size are kept in this browser; the sheet's paper is the shared sheet theme.
-  const { frame, zoom, palette, setFrame, setZoom, setPalette, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
+  const { tint, setTint, frame, zoom, palette, setFrame, setZoom, setPalette, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [lookOpen, setLookOpen] = useState(false);
   const [paragraphId, setParagraphId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -432,6 +438,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const choose = (id: string | null) => {
     setOnly(null);
     setPeekAt(null);
+    if (id !== null) setExpanded(true);
     setScoped(id);
     if (id === null) return;
     const own = playable(stepsOf(player.total, player.paragraphHistory(id)));
@@ -627,7 +634,6 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     setPlaying(false);
     setPeekAt(on && canPeek ? n : null);
   };
-  const [expanded, setExpanded] = useState(false);
   const shownLane = hereSession?.number ?? spans[0]?.number ?? null;
   const keysBlock = (
           <p className={styles.keys}>
@@ -769,7 +775,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           {m.popOpen}
         </button>
       </section>
-      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window=""
+      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window="" data-tint={tint ? "on" : undefined}
         data-text-only={textOnly ? "on" : undefined} data-frame={frame} data-palette={palette}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
@@ -846,9 +852,12 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         )}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
-        onRestart={restart} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
-        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
-          session={hereSession?.number ?? null} onSeek={seek} />}
+        onRestart={restart} mode={mode} onMode={setMode} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
+        rail={<V5Timeline pause={() => setPlaying(false)} spans={scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
+          total={player.total} session={hereSession?.number ?? null} seek={seek}>
+          <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
+          session={hereSession?.number ?? null} onSeek={seek} />
+        </V5Timeline>}
         foot={(
         <div className={styles.legend}>
           {/* The work's totals sit in the deck with the rail (Daniel 10. 12.). No count of characters by origin (D-127,
@@ -887,7 +896,9 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
             {spans.length > 0 && (
               <p>{spans.length} {m.totalsSessions(spans.length)}, {player.total} {m.totalsChanges(player.total)}</p>
             )}
+            <p>{m.timing}</p>
             <dl className={styles.legendList}>
+              <div><dt><ins className={`${styles.keySample} ${styles.replaced}`} aria-hidden="true">{LEGEND_SAMPLE}</ins></dt><dd><b>{m.replacement}</b>{m.replacementNote}</dd></div>
               <div><dt><i aria-hidden="true" className={styles.keyPaste} /></dt><dd><b>{m.popKeyPaste}</b>{m.popKeyPasteNote}</dd></div>
               <div><dt><i aria-hidden="true" className={styles.keyDelete} /></dt><dd><b>{m.popKeyDelete}</b>{m.popKeyDeleteNote}</dd></div>
               <div><dt><i aria-hidden="true" className={styles.keySession} /></dt><dd><b>{m.popKeySession}</b>{m.popKeySessionNote}</dd></div>
@@ -902,7 +913,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           popEl,
         )}
         {lookOpen && popEl !== null && createPortal(
-          <LookDialog palette={palette} onPalette={setPalette} frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
+          <LookDialog tint={tint} onTint={setTint} palette={palette} onPalette={setPalette} frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
           popEl,
         )}
         {paragraphId !== null && popEl !== null && createPortal(
@@ -910,7 +921,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
             trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "" }}
             isScoped={scoped === paragraphId} narrowed={scoped !== null}
             onOnly={() => { choose(paragraphId); closeParagraph(); }} onWhole={() => { choose(null); closeParagraph(); }}
-            onJump={(index) => { setPeekAt(null); setScoped(paragraphId); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
+            onJump={(index) => { setPeekAt(null); setScoped(paragraphId); setExpanded(true); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
           popEl,
         )}
       <p aria-live="polite" role="status" className={styles.status}>
@@ -920,19 +931,18 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         <span className="visually-hidden"> {spoken}</span>
       </p>
       </div>
-      {spans.length > 0 && <Tracks lanes={laneWords} initial={shownLane} blocked={popOpen || dialog !== null}
+      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={n} session={shownLane} blocked={popOpen || dialog !== null}
         expanded={expanded} onExpand={() => setExpanded(!expanded)}
         onOpen={(from, number, change) => {
           showPop(from);
           if (change === undefined) playSession(number);
-          else { setScoped(null); seek(change); setOnly(number); }
+          else { setScoped(null); setOnly(null); seek(change); }
         }} />}
       <div id="rp-details" hidden={spans.length > 0 && !expanded}>
       {sessionsCard}
-      </div>
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
-      <div className={styles.folds} hidden={spans.length > 0 && !expanded && scoped === null}>
+      <div className={styles.folds}>
       <Fold id="rp-more" title={m.moreTitle}>
       <div className={stack.stack}>
       <div className={styles.ctl}>
@@ -1017,14 +1027,16 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         </Fold>
       )}
       </div>
+      </div>
     </div>
   );
 }
 
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
-  const { outcome, retry, current } = useReplay(documentId, session);
   const entry = useReplayEntry(workHref, "teacher");
+  const { outcome, retry, current } = useReplay(documentId, session, entry.submittedRevision === undefined
+    ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);

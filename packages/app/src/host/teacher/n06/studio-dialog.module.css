@@ -197,6 +197,10 @@
   padding-inline: 8px; border: 1px solid var(--stroke); border-radius: 8px; text-decoration: none;
   background: color-mix(in srgb,var(--active) 7%,var(--surface)); font-weight: 600;
 }
+.sample[data-studio-replay] a:first-of-type {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); border-radius: 8px;
+}
+.sample[data-studio-replay] a:first-of-type:hover { background: var(--accent-hover); color: var(--accent-ink); }
 .sample[data-studio-replay] a:hover { background: var(--cta); color: var(--on-cta); }
 .sample[data-studio-replay] svg { flex-shrink: 0; }
 @media (max-height: 495px) {
@@ -213,7 +217,7 @@
 .sample[data-practice] :is(a,button) { box-sizing: border-box; min-height: 44px; }
 .sample[data-practice] a {
   display: flex; align-items: center; padding: 8px 14px; border: 1px solid var(--stroke);
-  border-radius: 9px; background: var(--surface); font-weight: 550; text-decoration: none;
+  border-radius: 8px; background: var(--surface); font-weight: 550; text-decoration: none;
 }
 .sample[data-practice] a:is(:first-of-type,:hover) { background: var(--cta); color: var(--on-cta); }
 .sample[data-practice] div { margin-block-start: 6px; }

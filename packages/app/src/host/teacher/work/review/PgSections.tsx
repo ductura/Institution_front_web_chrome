@@ -3,8 +3,13 @@
 import { Button, Card, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { createPortal } from "react-dom";
+import MiniSessions from "../../n06/MiniSessions";
+import { sessionRows } from "../../n06/timeline-model";
+
 import type { ListOutcome } from "../../../../../../../src/client/comments";
 import type { DisputeListOutcome } from "../../../../../../../src/client/event-disputes";
+import type { TabId } from "./tabs";
 import { replayLink } from "../../n09/entry";
 import type { DraftsRead } from "../../comment-bank/model";
 import type { OriginRead } from "../../provenance/origin";
@@ -125,7 +130,9 @@ const PLACE_COLUMNS = (jumpHref: string): readonly DataTableColumn<Place>[] => [
 ];
 
 /** „Važna mjesta”: no automatic playback, no live region; a place can locate the containing session only. */
-export function Places({ documentId, reads, replayHref }: { documentId: string; reads: ReviewReads; replayHref: string }) {
+export function Places({ documentId, reads, replayHref, timelineSlot, reviewTab }: {
+  documentId: string; reads: ReviewReads; replayHref: string; timelineSlot?: HTMLDivElement | null; reviewTab?: TabId;
+}) {
   const [summary, retrySummary] = useRead(() => reads.summary(documentId), `pg5s:${documentId}`, { kind: "unavailable" });
   const [details, retryDetails] = useRead(() => reads.details(documentId), `pg5d:${documentId}`, { kind: "unavailable" });
   const section = useRef<HTMLDivElement>(null);
@@ -156,6 +163,10 @@ export function Places({ documentId, reads, replayHref }: { documentId: string; 
   } else body = null;
   return (
     <div ref={section} data-nf5="PG-5" data-state={summary === null || details === null ? "loading" : summary.kind}>
+      {/* All tabs stay mounted. Reuse this read in the review header without fetching a second copy. */}
+      {timelineSlot && summary?.kind === "ok" && details !== null && details.kind !== "signedOut" && summary.value.sessions.items.length > 0 &&
+        createPortal(<MiniSessions rows={sessionRows(summary.value.sessions.items, summary.value.pastes.listed)}
+          replayHref={replayHref} replayOrigin="review" reviewTab={reviewTab} />, timelineSlot)}
       <Card level={2} title={t.placesHeading}>
         <div className={stack.stack}>
           <p className="note">{t.placesIntro}</p>

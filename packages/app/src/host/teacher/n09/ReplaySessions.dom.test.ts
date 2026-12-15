@@ -81,10 +81,34 @@ describe("N09Player mobile and desktop controls", () => {
 
   it("draws the recorded changes without inventing a session when sessions are absent", async () => {
     const host = await mount([], { kind: "step", index: 2 });
+    expect(pop(host).querySelector("[data-rp-v5]")).toBeNull();
     expect(pop(host).querySelectorAll("#rl-paper rect")).toHaveLength(1);
     expect(pop(host).querySelector("#rl-words")?.getAttribute("d")).toMatch(/^M/);
     expect(pop(host).querySelector("#rp-marks")).toBeNull();
     expect(pop(host).querySelector("option[value='s:1']")).toBeNull();
+  });
+
+  it("seeks across V5 session lanes, zooms and switches back to the original marks", async () => {
+    const host = await mount(SESSIONS, { kind: "step", index: 1 });
+    const deck = pop(host);
+    const levels = deck.querySelector<HTMLSelectElement>('[aria-label="Razina prikaza"]')!;
+    const bars = () => deck.querySelectorAll<HTMLButtonElement>("[data-rp-v5] button[title]");
+    expect(bars()).toHaveLength(2);
+    for (const bar of bars()) expect(bar.getAttribute("aria-label")).toContain(bar.textContent);
+    act(() => bars()[1]!.click());
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    expect(levels.value).toBe("1");
+    choose(deck.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!, "1");
+    choose(levels, "3");
+    expect(bars()).toHaveLength(2);
+    for (const bar of bars()) expect(bar.getAttribute("aria-label")).toContain(bar.textContent);
+    act(() => bars()[1]!.click());
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    choose(levels, "4");
+    expect(deck.querySelector("[data-rp-v5]")).toBeNull();
+    expect(deck.querySelector("#rl-paper")!.closest("[hidden]")).toBeNull();
+    choose(levels, "0");
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
   });
 
   it("keeps a single-step last session reachable and changes the scope in the open window", async () => {
@@ -403,11 +427,90 @@ describe("N09Player sessions", () => {
   });
 });
 
+it("pauses and resumes on the same touch button despite compatibility clicks", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 1 });
+  const button = pop(host).querySelector<HTMLButtonElement>("[data-play]")!;
+  const tap = () => {
+    for (const type of ["pointerdown", "pointerup"]) {
+      act(() => { button.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), {
+        pointerType: "touch", isPrimary: true, pointerId: 1, clientX: 0, clientY: 0,
+      })); });
+    }
+    act(() => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+  };
+  vi.useFakeTimers();
+  try {
+    tap();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    act(() => { vi.advanceTimersByTime(65); });
+    tap();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    const at = shown(host);
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(shown(host)).toBe(at);
+    tap();
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    act(() => { vi.advanceTimersByTime(65); });
+    expect(shown(host)).not.toBe(at);
+  } finally { vi.useRealTimers(); }
+});
+
+it("changes playback pace without seeking or restarting", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 1 });
+  const mode = pop(host).querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!;
+  expect(mode.value).toBe("smart");
+  vi.useFakeTimers();
+  try {
+    choose(mode, "steady");
+    act(() => pop(host).querySelector<HTMLButtonElement>("[data-play]")!.click());
+    act(() => { vi.advanceTimersByTime(20); });
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    choose(mode, "brief");
+    expect(shown(host)).toBe(m.sliderValue(1, 3));
+    act(() => { vi.advanceTimersByTime(20); });
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+  } finally { vi.useRealTimers(); }
+});
+
+it("pauses while the session picker is open and seeks from session one to two and back", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 1 });
+  const deck = pop(host);
+  const picker = deck.querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
+  const play = deck.querySelector<HTMLButtonElement>("[data-play]")!;
+  expect(picker.value).toBe("1");
+  act(() => play.click());
+  expect(play.getAttribute("aria-pressed")).toBe("true");
+  act(() => { picker.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+  expect(play.getAttribute("aria-pressed")).toBe("false");
+  choose(picker, "2");
+  expect(picker.value).toBe("2");
+  expect(shown(host)).toBe(m.sliderValue(3, 3));
+  choose(picker, "1");
+  expect(shown(host)).toBe(m.sliderValue(1, 3));
+});
+
+it("labels the only session without offering a choice", async () => {
+  const host = await mount([{ ...SESSIONS[0]!, lastIndex: 2 }], { kind: "step", index: 1 });
+  const picker = pop(host).querySelector<HTMLSelectElement>('[aria-label="Prijeđi na sesiju"]')!;
+  expect(picker.disabled).toBe(true);
+  expect(picker.textContent).toBe("Jedina sesija");
+});
+
+it("reveals the current lane after rotating to a short viewport", async () => {
+  const host = await mount(SESSIONS, { kind: "step", index: 3 });
+  const active = pop(host).querySelector<HTMLElement>('[data-rp-v5] button[aria-current="step"]')!;
+  const grid = active.parentElement!.parentElement!;
+  Object.defineProperties(grid, { scrollHeight: { value: 48 }, clientHeight: { value: 24 } });
+  vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 320, 24));
+  vi.spyOn(active, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 124, 80, 24));
+  act(() => { window.dispatchEvent(new Event("resize")); });
+  expect(grid.scrollTop).toBe(24);
+});
 describe("session reading tracks", () => {
   it("shows all sessions together, pauses on seek and opens the selected recorded change", async () => {
     const host = await mount(SESSIONS);
     const tracks = host.querySelector<HTMLElement>("[data-tracks]")!;
-    const runs = tracks.querySelectorAll<HTMLButtonElement>("button[aria-pressed]");
+    const runs = tracks.querySelectorAll<HTMLButtonElement>(":scope > div > section button[aria-pressed]");
     expect(runs).toHaveLength(2);
     act(() => runs[0]!.click());
     expect(pop(host).hidden).toBe(true);

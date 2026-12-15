@@ -1,0 +1,57 @@
+/* The same entry action for the signed receipt, locked workspace and opened revision. */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  justify-content: space-between;
+  align-items: center;
+  margin-block: 0 18px;
+  padding-block: 16px;
+  border-block: 1px solid var(--paper-rule, var(--rule-2, #dfded6));
+  font: 400 .875rem/1.5 var(--ff-ui, system-ui);
+  overflow-wrap: anywhere;
+}
+.version {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--paper-ink, var(--ink));
+  font-weight: 600;
+}
+.strip time { display: block; margin-top: 4px; color: var(--paper-note, var(--ink-2)); }
+.strip .play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 11px 16px;
+  min-height: 44px;
+  max-width: 100%;
+  box-sizing: border-box;
+  font: 500 .875rem/1.4 var(--ff-ui, system-ui);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.strip .play svg, .version svg { flex: none; }
+.strip .play:hover { background: var(--accent-hover); }
+.strip .play:focus-visible { outline: 2px solid var(--paper-ink, var(--ink)); outline-offset: 3px; }
+.player { flex: 1 0 100%; min-width: 0; }
+.sheet {
+  border-radius: 4px;
+  background: var(--paper-bg, var(--sheet));
+  border: 1px solid var(--paper-rule, var(--rule-2, #dfded6));
+  padding: clamp(16px, 4vw, 64px);
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+.sheet > article { max-width: 74ch; margin-inline: auto; font: 400 1.125rem/1.74 var(--ff-reading, Georgia, serif); }
+@media (max-width: 520px) {
+  .strip .play { width: 100%; }
+  .sheet > article { font-size: 1.0625rem; }
+}

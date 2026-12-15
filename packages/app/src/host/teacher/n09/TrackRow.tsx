@@ -1,39 +1,40 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
-import { pluralHr } from "@/lib/i18n/hr";
+import { sessionDate } from "./model";
+import { sessionColors } from "../session-colors";
 import { n09Messages as m } from "./messages.hr";
 import type { TrackWord } from "./trackWords";
 import styles from "./Tracks.module.css";
 
 type Props = {
-  number: number; words: readonly TrackWord[]; active: boolean; index: number; progress: number; playing: boolean;
+  number: number; date: string; order: number; words: readonly TrackWord[]; active: boolean; index: number; motion: React.RefObject<((value: number) => void) | null>; playing: boolean;
   onToggle: () => void; onSeek: (index: number) => void;
 };
 
-export function TrackRow({ number, words, active, index, progress, playing, onToggle, onSeek }: Props) {
+export function TrackRow({ number, date, order, words, active, index, motion, playing, onToggle, onSeek }: Props) {
   const lane = useRef<HTMLDivElement>(null);
   const tape = useRef<HTMLDivElement>(null);
   const needle = useRef<HTMLSpanElement>(null);
   const drag = useRef<{ id: number; x: number; start: number; moved: boolean } | null>(null);
   const focusWord = useRef(false);
-  const fraction = useRef(progress);
+  const fraction = useRef(0);
   const draw = useRef<() => void>(() => {});
-  const count = useMemo(() => words.findLast((w) => !w.gap)?.sentence ?? 0, [words]);
+  const label = m.markerLabel(number) + " " + sessionDate(date);
 
   // Keep the DOM bounded even for a whole chapter. The offsets are local to the visible window.
   const first = Math.max(0, index - 48);
   const buttons = useMemo(() => words.slice(first, index + 97).map((w, j) => {
     const i = first + j;
     if (w.gap) return <span key={i} className={styles.word} data-gap="">{m.sourceGap}</span>;
-    const gap = i > 0 && w.sentence !== words[i - 1]?.sentence;
+    const gap = i > 0 && w.source !== words[i - 1]?.source;
     return (
       <button key={i} type="button" className={gap ? `${styles.word} ${styles.break10}` : styles.word}
-        data-i={i} data-paste={w.paste || undefined} aria-current={i === index || undefined} tabIndex={i === index ? 0 : -1}>
+        data-i={i} aria-current={active && i === index ? "step" : undefined} tabIndex={i === index ? 0 : -1}>
         {w.text}
       </button>
     );
-  }), [first, index, words]);
+  }), [first, index, words, active]);
 
   useLayoutEffect(() => {
     const view = lane.current!, strip = tape.current!, head = needle.current!;
@@ -47,12 +48,14 @@ export function TrackRow({ number, words, active, index, progress, playing, onTo
       const base = strip.getBoundingClientRect().left;
       const start = ((word.previousElementSibling?.getBoundingClientRect().right ?? base) - base) / scale;
       const end = (word.getBoundingClientRect().right - base) / scale;
+      const overflow = Math.max(0, strip.offsetWidth - width);
+      const margin = Math.min(Math.max(0, width - strip.offsetWidth), order * width * .099);
       draw.current = () => {
         const x = start + (end - start) * fraction.current;
-        const anchor = Math.min(width * .42, Math.min(22, width * .05) + x);
-        strip.style.transform = `translate3d(${anchor - x}px,0,0)`;
-        head.style.transform = `translateX(${anchor}px)`;
-        if (styles.panned) view.classList.toggle(styles.panned, x > anchor);
+        const shift = Math.min(overflow, Math.max(0, x - width * .55));
+        strip.style.transform = `translate3d(${margin - shift}px,0,0)`;
+        head.style.left = Math.max(4, Math.min(width - 4, margin + x - shift)) + "px";
+        view.dataset.edge = !overflow ? "full" : shift < 1 ? "right" : shift >= overflow - 1 ? "left" : "both";
       };
       draw.current();
     };
@@ -62,12 +65,15 @@ export function TrackRow({ number, words, active, index, progress, playing, onTo
     observer.observe(view);
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [buttons, first, index]);
+  }, [buttons, first, index, order]);
 
   useLayoutEffect(() => {
-    fraction.current = progress;
+    if (!active) return;
+    motion.current = (value) => { fraction.current = value; draw.current(); };
+    fraction.current = 0;
     draw.current();
-  }, [progress]);
+    return () => { motion.current = null; };
+  }, [active, motion]);
 
   function move(e: PointerEvent<HTMLDivElement>) {
     const d = drag.current;
@@ -113,11 +119,11 @@ export function TrackRow({ number, words, active, index, progress, playing, onTo
   }
 
   return (
-    <section className={active ? `${styles.trackrow} ${styles.active}` : styles.trackrow} aria-label={m.markerLabel(number)}>
+    <section className={active ? `${styles.trackrow} ${styles.active}` : styles.trackrow} aria-label={m.markerLabel(number)} style={{ "--tone": sessionColors[order % sessionColors.length] } as React.CSSProperties}>
       <button type="button" className={styles.run} disabled={!words.length} aria-pressed={playing} onClick={onToggle}
-        aria-label={`${playing ? "Pauziraj" : "Pokreni"} sesiju ${number}`}>
+        aria-label={`${label}, ${playing ? "Pauziraj" : "Pokreni"}`}>
         <i aria-hidden="true" />
-        <span><b>{m.markerLabel(number)}</b><small>{count} {pluralHr(count, "rečenica", "rečenice", "rečenica")}</small></span>
+        <span><b>{m.markerLabel(number)}</b>{" "}<small>{sessionDate(date)}</small></span>
       </button>
       <div ref={lane} className={styles.lane} onKeyDown={keys}
         onPointerDown={(e) => {
