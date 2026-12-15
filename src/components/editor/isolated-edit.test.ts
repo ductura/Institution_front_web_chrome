@@ -125,7 +125,10 @@ async function delayedAcceptance(net = server(0)) {
     expect(JSON.parse(String(init?.body))).toEqual({ suggestionId });
     return new Response(JSON.stringify(await delivered), { status: 200, headers: { "content-type": "application/json" } });
   });
-  s.publisher({ offer: () => {}, confirmed: () => true } as LivePublisher);
+  s.publisher({
+    offer: () => {}, confirmed: () => true,
+    start: () => {}, stop: () => {}, halted: () => null, rejected: () => false,
+  });
   const ref = { current: s.editor };
   let active = true;
   const changed = vi.fn();

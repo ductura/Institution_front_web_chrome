@@ -82,6 +82,9 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
   await open.click();
   const player = page.getByRole('dialog', { name: replayText.popTitle, exact: true });
   await expect(player.getByRole('group', { name: replayText.controlsLabel, exact: true })).toBeVisible();
+  // The shared timeline starts with the session overview. Its existing display-level control
+  // opens the annotated rail without changing the replay or its underlying evidence.
+  await player.getByRole('combobox', { name: 'Razina prikaza', exact: true }).selectOption({ label: 'Oznake i legenda' });
 
   // The legend seeks the annotated event through the same controls for both roles. The picker
   // also works when adjacent marks have been packed together on a narrow rail.
@@ -129,6 +132,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
   const comment = `Predložena izmjena za sintetički rad ${run}.`;
   const teacherContext = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 1000 } });
   const studentContext = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 1000 } });
+  let completed = false;
 
   try {
     const teacher = await teacherContext.newPage();
@@ -318,7 +322,13 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
       await inspectReplay(student, 'student', `${workPath}/reprodukcija`, before, replacement, later, restoreLabel);
       await inspectReplay(teacher, 'teacher', app(`/nastavnik/rad/${encodeURIComponent(documentId)}/reprodukcija`), before, replacement, later, restoreLabel);
     });
+    completed = true;
   } finally {
-    await Promise.all([teacherContext.close(), studentContext.close()]);
+    const closed = await Promise.allSettled([teacherContext.close(), studentContext.close()]);
+    // Keep an assertion or timeout as the primary failure; cleanup still fails an otherwise successful run.
+    if (completed) {
+      const failed = closed.find((result) => result.status === 'rejected');
+      if (failed?.status === 'rejected') throw failed.reason;
+    }
   }
 });
