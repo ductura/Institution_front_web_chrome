@@ -68,3 +68,17 @@ input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,selec
 #modal details{margin-block:14px}#modal summary{color:var(--gold);line-height:1.55}.settingLine .ib{width:26px}
 @media(max-width:760px){.settingLine .ib{width:33px}#modal .modalBody .foot>.primary{max-width:100%}#panelConfig.grid2{grid-template-columns:1fr}}
 
+
+/* A rotated phone can be wider than the portrait dock breakpoint. Use the
+   existing keyboard action beside the toolbar while the writer has focus. */
+@media screen and (max-width:760px){
+  .typing #dock .ib{height:44px}
+  .typing #dock [data-act="keyboard"]{min-width:44px}
+}
+@media screen and (min-width:761px) and (max-width:920px) and (max-height:540px) and (any-pointer:coarse){
+  .typing #app{position:fixed;inset:auto 0 auto;top:var(--vvTop,0px);height:var(--vvh,100dvh);padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  .typing #tools{padding-right:48px}
+  .typing #dock{display:flex!important;position:absolute;top:0;right:calc(var(--work-stage-padding) + env(safe-area-inset-right));z-index:2}
+  .typing #dock .ib:not([data-act="keyboard"]){display:none}
+  .typing #dock [data-act="keyboard"]{width:44px;height:44px}
+}

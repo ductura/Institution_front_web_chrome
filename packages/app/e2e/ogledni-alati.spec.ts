@@ -61,6 +61,32 @@ test("ogledni rad · preuzimanje bez čekanja na prvu skriptu", async ({ page })
 test.describe("Mobilna tipkovnica", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+  test("spuštanje tipkovnice nakon rotacije čuva tekst i vraća zaglavlje", async ({ page }) => {
+    await page.goto("/aplikacija/ogledni-rad");
+    const editor = page.locator("#writing");
+    await editor.locator("p").first().tap();
+    await expect(editor).toBeFocused();
+    await page.keyboard.type("72941386");
+    const close = page.locator('#dock [data-act="keyboard"]');
+    for (const [width, height] of [[390, 844], [780, 360], [844, 390]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(editor).toBeFocused();
+      await expect(close).toBeInViewport({ ratio: .99 });
+      await expect.poll(() => close.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return Math.min(box.width, box.height);
+      })).toBeGreaterThanOrEqual(44);
+    }
+    await close.tap();
+    await expect(editor).not.toBeFocused();
+    await expect(page.locator("#head")).toBeVisible();
+    await expect(editor).toContainText("72941386");
+    await expect(page.locator("#modal")).not.toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator("#dock .mob").first()).toBeVisible();
+  });
+
+
   test("dodir gumba vraća traku bez gubitka teksta", async ({ page }) => {
     await page.goto("/aplikacija/ogledni-rad");
     const editor = page.locator("#writing");
@@ -95,4 +121,35 @@ test("ogledni rad · papir zadržava vlastitu boju teksta uz svijetlo sučelje",
     await expect(modal.locator(".structRow input").first()).toHaveCSS("accent-color", "rgb(128, 91, 32)");
     await modal.locator('header [data-act="close"]').click();
   }
+});
+
+test("ogledni rad · puna pohrana ne prikazuje spremljene bilješke", async ({ page }) => {
+  await page.goto("/aplikacija/ogledni-rad");
+  const status = page.locator("#saveLabel");
+  await expect(status).toHaveText("Spremljeno");
+  const save = async (value: string) => {
+    await page.keyboard.press("Control+k");
+    await page.locator('#modal [data-act="notes"]').click();
+    await page.locator("#notepad").fill(value);
+    await page.locator('#modal [data-act="storeNotes"]').click();
+  };
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === sessionStorage && key === "ductura.ogledni-rad.v1" && !document.body.hasAttribute("data-test-recovered")) {
+        throw new DOMException("Full", "QuotaExceededError");
+      }
+      set.call(this, key, value);
+    };
+  });
+  await save("Prva bilješka");
+  await expect(status).toHaveText("U memoriji");
+  await page.evaluate(() => document.body.setAttribute("data-test-recovered", ""));
+  await save("Druga bilješka");
+  await expect(status).toHaveText("Spremljeno");
+  await page.reload();
+  await expect(status).toHaveText("Spremljeno");
+  await page.keyboard.press("Control+k");
+  await page.locator('#modal [data-act="notes"]').click();
+  await expect(page.locator("#notepad")).toHaveValue("Druga bilješka");
 });
