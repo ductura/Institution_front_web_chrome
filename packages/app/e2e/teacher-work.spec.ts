@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { axe } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
+import { checkPhonePlan } from "./fixtures/phone-plan";
 
 import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
@@ -863,6 +864,10 @@ test("shared plan publishes edited instructions in order and counts only accepte
   await expect(shared).toContainText("0 od 2 riješeno");
   await shared.locator("summary").first().click();
   await expect(shared.getByText("Vrati na doradu", { exact: true })).toBeDisabled();
+  await checkPhonePlan(page, shared, "Dopuni navod na stranici 7.");
+  await expect(shared.getByText("Prihvati stavku", { exact: true })).toBeDisabled();
+  await expect(shared.getByText("Vrati na doradu", { exact: true })).toBeEnabled();
+  await shared.getByRole("textbox").first().fill("");
   await shared.getByText("Prihvati stavku").click();
   await expect(shared).toContainText("1 od 2 riješeno");
   expect(await shared.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

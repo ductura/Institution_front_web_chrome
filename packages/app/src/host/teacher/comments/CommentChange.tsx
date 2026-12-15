@@ -58,7 +58,7 @@ function Disclosure({ review, revision, anchor }: { review: ReviewText; revision
       <p>Uz komentar „{anchor.quote}”</p>
       {!block ? <p role="status">U prikazanom tekstu nema odlomka s istom oznakom.</p> :
         loading ? <p role="status">Učitavam odlomak…</p> :
-        result?.kind === "found" ? <Changes before={result.before + result.quote + result.after} after={blockText(block)} /> :
+        result?.kind === "found" ? <Passage original={result} current={blockText(block)} /> :
         <>
           <p role="status">{result?.kind === "notInVersion" ? "Navod nije pronađen u ranijoj verziji." :
             "Ranija verzija nije dostupna za usporedbu."}</p>
@@ -66,6 +66,30 @@ function Disclosure({ review, revision, anchor }: { review: ReviewText; revision
         </>}
     </div>}
   </div>;
+}
+
+// Only narrow the diff when both sides of the original selection are intact.
+// The student's reply is free text and is never used to locate the passage.
+function Passage({ original, current }: { original: Extract<EarlierPlace, { kind: "found" }>; current: string }) {
+  const [whole, setWhole] = useState(false);
+  const { before, quote, after } = original;
+  const paragraph = before + quote + after;
+  if (paragraph === current || (!before && !after)) return <Changes before={paragraph} after={current} />;
+
+  const end = current.length - after.length;
+  if (end < before.length || !current.startsWith(before) || !current.endsWith(after)) {
+    return <>
+      <p>{current.includes(quote) ? "Izvorni navod postoji u odlomku. Prikazane su sve izmjene odlomka." :
+        "Granice navoda nisu jasne. Prikazane su sve izmjene odlomka."}</p>
+      <Changes before={paragraph} after={current} />
+    </>;
+  }
+  const replacement = current.slice(before.length, end);
+  return <>
+    <strong>{whole ? "Cijeli odlomak" : replacement ? "Na mjestu navoda" : "Navod je uklonjen"}</strong>
+    <Changes before={whole ? paragraph : quote} after={whole ? current : replacement} />
+    <button type="button" onClick={() => setWhole(!whole)}>{whole ? "Prikaži samo izmjenu" : "Prikaži cijeli odlomak"}</button>
+  </>;
 }
 
 function Changes({ before, after }: { before: string; after: string }) {

@@ -6,7 +6,8 @@ import { SharedPlan } from "./SharedPlan";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const api = vi.hoisted(() => vi.fn());
-vi.mock("@/client/api", () => ({ createApi: () => api }));
+vi.mock("@/client/api", () => ({ createApi: () => (operation: string, input: unknown) => operation === "profile.me.get"
+  ? Promise.resolve({ ok: true, body: { sessionTag: "test-session-plan" } }) : api(operation, input) }));
 
 it("requires a reason to return a specific item, preserves it on conflict and waits for a refresh", async () => {
   const item = { id: "i", position: 1, text: "Provjeri izvor.", steps: [{ seq: 1, kind: "response", state: "kept" }] };
@@ -52,5 +53,29 @@ it("shows a submitted student's plan without response actions", async () => {
   await act(async () => host.querySelector("button")!.click());
   expect(host.textContent).toContain("0 od 1 riješeno");
   expect(host.querySelector("details textarea, details button")).toBeNull();
+  act(() => root.unmount());
+});
+
+it("reloads an open plan on reconnection but never overwrites a draft or polls a closed panel", async () => {
+  api.mockReset();
+  const item = { id: "i", position: 1, text: "Provjeri izvor.", steps: [] };
+  api.mockResolvedValue({ ok: true, body: { plans: [{ id: "p", revision: 3, items: [item] }] } });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const reconnect = () => act(async () => { window.dispatchEvent(new Event("online")); });
+  await act(async () => root.render(h(SharedPlan, { documentId: "d", role: "student" })));
+  await reconnect();
+  expect(api).not.toHaveBeenCalled();
+  await act(async () => host.querySelector("button")!.click());
+  await reconnect();
+  expect(api).toHaveBeenCalledTimes(2);
+  const field = host.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Opis izmjene");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await reconnect();
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(field.value).toBe("Opis izmjene");
   act(() => root.unmount());
 });

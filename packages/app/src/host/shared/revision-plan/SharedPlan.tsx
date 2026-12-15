@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { createApi, type Input } from "@/client/api";
 import type { RevisionPlanOperations } from "@/client/revision-plan-types.generated";
+import { noteDraft } from "./pending-note";
 import s from "./plan.module.css";
 
 type Draft = Input<"work.revision-plans.post">["body"];
@@ -20,19 +21,25 @@ export function progress(items: readonly Item[]) {
   return { accepted, waiting, remaining: items.length - accepted - waiting };
 }
 
-function ItemReview({ item, role, busy, readOnly, save }: {
-  item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
+function ItemReview({ draftKey, owner, item, role, busy, readOnly, save }: {
+  draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
 }) {
-  const [note, setNote] = useState("");
   const last = item.steps.at(-1);
   const waiting = last?.kind === "response";
   const accepted = last?.state === "accepted";
   const canAct = !readOnly && !accepted && (waiting ? role === "teacher" : role === "student");
+  const [storage] = useState(() => noteDraft(draftKey, owner));
+  const [note, setNote] = useState(() => canAct ? storage.read() : "");
+  const [localOnly, setLocalOnly] = useState(false);
+  function change(text: string) {
+    setNote(text);
+    setLocalOnly(!storage.write(text));
+  }
   const status = accepted ? "Prihvaćeno" : waiting ? "Čeka pregled" : last ? "Vraćeno na doradu" : "Za doradu";
   async function submit(state: Step["state"]) {
     const text = note.trim().normalize("NFC");
     if (busy || !canAct || (state === "returned" && !text) || (state === "accepted" && text)) return;
-    if (await save({ kind: waiting ? "decision" : "response", state, ...(text ? { text } : {}) })) setNote("");
+    if (await save({ kind: waiting ? "decision" : "response", state, ...(text ? { text } : {}) })) change("");
   }
   return <details className={s.item}>
     <summary><strong>{item.position}. {item.text}</strong><span>{status}</span></summary>
@@ -42,8 +49,9 @@ function ItemReview({ item, role, busy, readOnly, save }: {
     </p>)}
     {canAct ? <>
       <label>{waiting ? "Razlog za vraćanje na doradu" : "Opis izmjene ili obrazloženje"}
-        <textarea value={note} rows={2} maxLength={2000} disabled={busy} onChange={e => setNote(e.target.value)} />
+        <textarea value={note} rows={2} maxLength={2000} disabled={busy} onChange={e => change(e.target.value)} />
       </label>
+      {note && localOnly && <p role="status">Nacrt je dostupan samo dok je ovaj prikaz otvoren.</p>}
       <div className={s.actions}>
         {waiting ? <>
           <button type="button" data-bare="" disabled={busy || !!note.trim()} onClick={() => void submit("accepted")}>Prihvati stavku</button>
@@ -61,12 +69,14 @@ const unknown = "Nema potvrde spremanja. Osvježi plan prije novog pokušaja.";
 const unavailable = "Plan trenutačno nije dostupan. Pokušaj ponovno.";
 export function SharedPlan({ documentId, role, draft, readOnly = false }: Props) {
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [owner, setOwner] = useState<string | null>(null);
   const [selected, setSelected] = useState("");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const lock = useRef(false);
+  const panel = useRef<HTMLElement>(null);
   const latest = plans.at(-1);
   const plan = plans.find(p => p.id === selected) ?? latest;
   const counts = progress(plan?.items ?? []);
@@ -101,10 +111,39 @@ export function SharedPlan({ documentId, role, draft, readOnly = false }: Props)
         if (result.status > 0 && result.status < 500) setPlans([]);
         return unavailable;
       }
+      // A teacher can open this dialog without ever mounting the student editor.
+      // Only restore notes after the work and the signed-in session are known.
+      if (!draft && !readOnly && result.body.plans.length) {
+        const profile = await createApi()("profile.me.get", { params: undefined, query: undefined, body: undefined }).catch(() => null);
+        const tag = profile?.ok ? profile.body.sessionTag : null;
+        if (owner && tag !== owner) {
+          if (tag || profile?.status === 401) { setPlans([]); setOwner(null); }
+          return unavailable;
+        }
+        setOwner(tag || null);
+      }
       setPlans(result.body.plans);
       return "";
     }, true);
   }
+  // Recheck on return from another app or after reconnecting, never on a timer.
+  // Leave an in-progress edit alone, including its cursor and mobile keyboard.
+  const resume = useEffectEvent(() => {
+    if (!panel.current || document.hidden || !navigator.onLine || lock.current) return;
+    if (Array.from(panel.current.querySelectorAll("textarea")).some(el => el.value || el === document.activeElement)) return;
+    refresh();
+  });
+  useEffect(() => {
+    if (!open || draft) return;
+    const onReturn = () => resume();
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("online", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("online", onReturn);
+    };
+  }, [open, draft]);
+
   function publish() {
     if (!draft || invalid || duplicate) return;
     void run(async () => {
@@ -132,7 +171,7 @@ export function SharedPlan({ documentId, role, draft, readOnly = false }: Props)
     });
   }
 
-  return <section className={s.root} aria-label="Zajednički plan">
+  return <section ref={panel} className={s.root} aria-label="Zajednički plan">
     <button data-bare="" type="button" aria-expanded={open} disabled={busy} onClick={() => {
       if (!open) refresh();
       setOpen(!open);
@@ -158,8 +197,11 @@ export function SharedPlan({ documentId, role, draft, readOnly = false }: Props)
         <p><b>V{plan.revision}, {counts.accepted} od {plan.items.length} riješeno</b></p>
         <progress aria-label="Prihvaćene stavke" value={counts.accepted} max={plan.items.length} />
         <p>Čeka pregled ({counts.waiting}), za doradu ({counts.remaining})</p>
-        {plan.items.map(item => <ItemReview key={item.id + ":" + item.steps.length} role={role} item={item} readOnly={readOnly || !!draft}
-          busy={busy || !!error} save={body => save(item, body)} />)}
+        {plan.items.map(item => {
+          const key = JSON.stringify([documentId, role, plan.id, item.id, item.steps.length]);
+          return <ItemReview key={key} draftKey={key} owner={owner} role={role} item={item} readOnly={readOnly || !!draft}
+            busy={busy || !!error} save={body => save(item, body)} />;
+        })}
       </>}
     </div>
   </section>;

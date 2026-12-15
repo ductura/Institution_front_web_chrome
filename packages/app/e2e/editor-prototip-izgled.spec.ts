@@ -5,6 +5,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { checkPhonePlan } from "./fixtures/phone-plan";
 import { skipGuide } from "./fixtures/guide";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -17,7 +18,8 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function open(page: Page, workState: "not_started" | "in_progress" = "in_progress") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: "izmisljena-oznaka-prijave-0201" },
+    json: { roles: ["student"], displayName: null, institution: { slug: "demo", displayName: "Izmišljeni fakultet" },
+      journalScope: SCOPE, sessionTag: "e".repeat(64) },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
     json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
@@ -737,7 +739,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const id = "00000000-0000-4000-8000-00000000e401";
       const itemId = "00000000-0000-4000-8000-00000000e411";
       await page.route("**/api/v1/works/*/revision-plans", route => route.fulfill({ json: { plans: [
-        { id, createdAt, revision: 1, items: [{ id: itemId, position: 1, text: "Dopuni uvod.", nodeId: null, steps: [
+        { id, createdAt, revision: 1, items: [{ id: itemId, position: 1, text: "Dopuni uvod. " + "DugNazivIzvora".repeat(7), nodeId: null, steps: [
           { seq: 1, kind: "response", state: "kept", text: null, createdAt },
           { seq: 2, kind: "decision", state: "returned", text: "Navedi izvor.", createdAt },
         ] }] },
@@ -755,7 +757,15 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await shared.getByText("Zajednički plan dorade").tap();
       await shared.locator("summary").tap();
       await expect(shared).toContainText("Navedi izvor.");
-      await shared.getByRole("textbox").fill("Dodala sam izvor.");
+      await checkPhonePlan(page, shared, "Dodala sam izvor.");
+      await page.reload();
+      await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
+      await skipGuide(page);
+      await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
+      await sheet.locator(".mentor-tab__plan").tap();
+      await shared.getByText("Zajednički plan dorade").tap();
+      await shared.locator("summary").tap();
+      await expect(shared.getByRole("textbox")).toHaveValue("Dodala sam izvor.");
       const send = shared.getByText("Pošalji izmjenu na pregled");
       await send.scrollIntoViewIfNeeded();
       expect((await send.boundingBox())!.height).toBeGreaterThanOrEqual(44);
