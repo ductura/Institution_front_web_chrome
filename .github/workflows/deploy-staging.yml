@@ -70,7 +70,7 @@ jobs:
           fi
           head="$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')"
           if [ "$head" != "$SHA" ]; then
-            echo "::notice::$SHA is no longer the head of main ($head): the newer head deploys on its own"
+            echo "::notice::$SHA is no longer the head of main ($head): run Deploy staging manually after ci-ok succeeds on the new head"
             exit 0
           fi
           echo "deploy=true" >> "$GITHUB_OUTPUT"
@@ -191,7 +191,7 @@ jobs:
             fail "Vercel built another commit than $SHA"
           fi
 
-          # A newer head of main deploys on its own; an older build must not
+          # A newer head needs a new manual dispatch. An older build must not
           # take the staging host from it.
           head="$(gh api "repos/$REPO/git/ref/heads/main" --jq '.object.sha')"
           if [ "$head" != "$SHA" ]; then
