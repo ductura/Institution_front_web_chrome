@@ -166,9 +166,9 @@ async function view(page: Page, info: TestInfo, state: string, theme: Theme, siz
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await expect(paper).toHaveAttribute("data-sheet-theme", theme);
   await expect(paper.locator("[data-work-title]")).toHaveCount(1);
+  await expect(paper.locator('[data-work-ornament], svg[viewBox="0 0 405 165"]')).toHaveCount(0);
   if (isSample) {
     await expect(paper).toHaveCSS("overflow", "hidden");
-    await expect(paper.locator("[data-work-ornament]")).toHaveCSS("border-start-end-radius", "0px");
   }
   if (size.width > 920) {
     await expect(page.locator(isSample ? "#right" : 'aside[aria-label="Bočni panel"]')).toBeVisible();
@@ -260,3 +260,56 @@ for (const theme of ["dark", "light"] as const) {
     expect(await page.evaluate(() => localStorage.getItem("ductus.sheetTheme"))).toBe(theme);
   });
 }
+
+test("numbered paper keeps the introduction and its first paragraph together on desktop and phone", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await institution(page, "in_progress");
+  await page.addInitScript(() => {
+    localStorage.setItem("ductura.theme", "dark");
+    localStorage.setItem("ductus.sheetTheme", "light");
+  });
+  const doc = JSON.stringify({ nodes: ["Sažetak", PARAGRAPH, "Uvod", PARAGRAPH, ...Array<string>(8).fill(PARAGRAPH)].map((text, i) => ({
+    children: [{ marks: [], text, type: "text" }],
+    id: "bb3bcdef-1145-4efa-b315-" + String(i).padStart(12, "0"),
+    ...(i === 0 || i === 2 ? { level: 2, type: "heading" } : { type: "paragraph" }),
+  })), schemaVersion: 1 });
+  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: {
+    ...OPENED, document: Buffer.from(doc).toString("base64"), documentHash: createHash("sha256").update(doc).digest("hex"),
+  } }));
+  await page.route(`**/api/v1/student/assignments/${ID}/format-rules`, (route) => route.fulfill({ json: {
+    wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg",
+    font: null, size: null, spacing: null,
+    facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{
+      ruleId: "primjer--section-surgery-rules", category: "layout", label: "Numeriranje", status: "verified",
+      value: { frontMatter: { numbering: "roman" }, mainMatter: { numbering: "decimal", startAt: 1 } },
+    }] },
+  } }));
+  await page.setViewportSize(VIEWS[0]);
+  await page.goto(PATH);
+  const editor = page.locator('.editor-surface .ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toContainText("Sažetak");
+  await skipGuide(page);
+  const feet = page.locator(".editor-surface .ductura-page-gap__f");
+  await expect(editor.locator("[data-end]")).toHaveCount(0);
+  await expect(page.locator(".editor-surface .ProseMirror + [data-end]")).toHaveCount(1);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    // The generated table of contents occupies I, the summary II, the introduction 1.
+    await expect(page.locator("[data-sheet-toc] + .ductura-page-gap .ductura-page-gap__f")).toHaveText("I");
+    await expect(page.locator("[data-sheet-toc] li button").first()).toHaveText(/Sažetak\s*II$/);
+    await expect(page.locator("[data-sheet-toc] li button").nth(1)).toHaveText(/Uvod\s*1$/);
+    await expect(feet.first()).toHaveText("II");
+    await expect(feet.nth(1)).toHaveText("1");
+    const gap = editor.locator(".ductura-page-gap__g").first();
+    await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
+    await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
+    // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
+    await expect.poll(() => gap.evaluate((el) => Math.abs(
+      el.getBoundingClientRect().width - el.closest("article")!.getBoundingClientRect().width,
+    ))).toBeLessThan(2);
+    await gap.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await settle(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`introduction-${width}.jpg`), quality: 90, caret: "hide" });
+  }
+});

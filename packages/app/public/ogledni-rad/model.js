@@ -117,6 +117,8 @@ function readState(){
  return initial()
 }
 const state=readState(),prefs=state.prefs;
+// Keep an explicit continuous-view choice, including in an existing tab.
+prefs.pages??=true;
 let work=state.works.find(w=>w.id===state.id),mentor=false,focusMode=false,tab='mentor',leftTab='contents',filter='open',selected=1,active=0,mode='write';
 const profile=()=>byProfile(work.profile),setup=()=>state.templates[work.profile+'|'+work.kind]||{};
 const form=()=>formatFor(profile(),work.styles);

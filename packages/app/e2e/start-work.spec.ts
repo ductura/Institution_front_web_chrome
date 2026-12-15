@@ -79,7 +79,7 @@ test("a new text assignment already shows its own cover and waits for Start on a
   await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   const paper = page.locator("main > article.sheet");
   await expect(paper.locator(":scope > h1")).toHaveText(TITLE);
-  await expect(paper.locator('svg[viewBox="0 0 405 165"]')).toBeVisible();
+  await expect(paper.locator('svg[viewBox="0 0 405 165"]')).toHaveCount(0);
   await expect(paper).toContainText("Izmišljeni fakultet");
   await expect(startButton(page)).toBeVisible();
   await expect(paper.locator('[contenteditable="true"]')).toHaveCount(0);

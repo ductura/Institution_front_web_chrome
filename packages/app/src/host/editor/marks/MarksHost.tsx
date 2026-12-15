@@ -25,6 +25,7 @@ import { cssZoomOf } from "@ductura/ui";
 import { reportAlert } from "../../../../../../src/components/editor/layout-prefs/context-alerts.ts";
 import { GHOST_KEY, ghostPlugin } from "./ghost";
 import { readGutter, watchGutter } from "./gutter-pref";
+import { PAGED_KEY } from "../paged/paged-plugin";
 import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate";
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
 import { askSourceInstead, holeNeedsSource, holeSourceGroups, linkHoleToSource, sourcesOf } from "./hole-source";
@@ -304,8 +305,14 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
   const [, setTick] = useState(0);
   useEffect(() => {
-    if (!editor || editor.isDestroyed || !pagesOn) return;
-    const bump = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) setTick((n) => n + 1); };
+    if (!editor || editor.isDestroyed) return;
+    const bump = ({ transaction }: { transaction: Transaction }) => {
+      // Gutter dots depend on the final positions after pagination. Do not mix
+      // the continuous view's word-count estimate with measured page numbers.
+      if (transaction.getMeta(PAGED_KEY) || (pagesOn && transaction.docChanged && !PAGED_KEY.getState(editor.state)?.pages)) {
+        setTick((n) => n + 1);
+      }
+    };
     editor.on("transaction", bump);
     return () => { editor.off("transaction", bump); };
   }, [editor, pagesOn]);
@@ -428,7 +435,7 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
     try { return (editor.view.coordsAtPos(pos).top - base!.top) / cssZoomOf(host!); } catch { return null; }
   };
   const dots = !host || !base || !gutterOn || !showGutter(width) ? [] : gutterDots(places, topOf);
-  const pageMarks = !pagesOn || !host || !base || !gutterOn || !showGutter(width) ? []
+  const pageMarks = !pagesOn || PAGED_KEY.getState(editor.state)?.pages || !host || !base || !gutterOn || !showGutter(width) ? []
     : pageStarts(editor.state.doc).map((p) => ({ ...p, y: topOf(p.pos) })).filter((p) => p.y !== null);
 
   // ED-60 (Ductus#2058 c.7187555639): no counter bar under the editor, as in the prototype, whose

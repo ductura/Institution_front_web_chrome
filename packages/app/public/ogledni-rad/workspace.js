@@ -79,7 +79,7 @@ function renderTop(){
  const reviewing=mode==='write'&&tab==='check'&&!focusMode&&(shortside()?overlay==='right':!prefs.hideRight);
  const activeMode=mentor?mode:experience.activeMode(mode==='read'||(work.frozen&&!reviewing),reviewing);
  const currentTab=activeMode==='check'?'review':activeMode;
- const mark='<img src="./ogledni-rad/swallow.svg" width="36" height="32" alt=""><span>Ductura</span>';
+ const mark='<span>D<span>uctura</span></span>';
  let actions=mentor?[['write','FileText','Pregled'],['compare','Columns2','Usporedba'],['replay','CirclePlay','Reprodukcija']]:experience.modes.map(({id,sampleIcon,label})=>[id==='check'?'review':id,sampleIcon,label]);
  $('#head').innerHTML='<div class="logoArea">'+icon('left','Menu','Sadržaj i alati','headMenu')+btn('about',mark,'','brand','Ductura · o oglednom radu i povratak na Moje radove')+'</div><nav class="tabs" aria-label="Način rada">'+actions.map(([key,i,t])=>btn('mode:'+key,'<span>'+t+'</span>',i,currentTab===key?'current':'',t,currentTab===key?'aria-current="page"':'')).join('')+'</nav><div class="headActions">'+btn('saveState','<span id="saveLabel">'+(memoryOnly?'U memoriji':'Spremljeno')+'</span>',memoryOnly?'CircleAlert':'CloudCheck','saved','Stanje lokalne pohrane')+'<i class="rule"></i>'+btn('role','<span>'+(mentor?'Student':'Mentor')+'</span>','Eye','role',mentor?'Povratak studentu':'Prikaz mentora')+primary(mentor?'plan':work.frozen?'receipt':'submit',mentor?'Plan dorade':work.frozen?'Predano':'Predaj rad',mentor?'ClipboardCheck':work.frozen?'CircleCheck':'Send')+'</div>';
 }
@@ -110,7 +110,7 @@ function dock(){
 function renderMast(){
  const p=profile(),s=school(p);
  const m=window.ducturaWorkExperience.manuscript;
- $('#mast').innerHTML='<div class="'+m.mast+'">'+lineArt(m.engraving)+'<span class="'+m.kind+'">'+esc(types[work.kind])+'</span></div><h1 id="paperTitle" data-work-title>'+esc(work.name)+'</h1><div class="'+m.byline+'"><span>'+esc(work.author)+'</span><span>'+esc(s.n)+'</span></div>';
+ $('#mast').innerHTML='<div class="'+m.mast+'"><span class="'+m.kind+'">'+esc(types[work.kind])+'</span></div><h1 id="paperTitle" data-work-title>'+esc(work.name)+'</h1><div class="'+m.byline+'"><span>'+esc(work.author)+'</span><span>'+esc(s.n)+'</span></div>';
  if(editable())$('#paperTitle').setAttribute('title','Dvoklik za uređivanje naslova');
  $('#tail').innerHTML=editable()?btn('chapter','Dodaj poglavlje','Plus','paperAction'):'<span>Kraj rada</span>'
 }
@@ -227,7 +227,7 @@ function assistPane(){
 function refresh(reset=false){
  hide();looks();renderTop();renderTools();renderMast();
  if(reset){ed.innerHTML=work.html;drawExerciseImages(ed);selection=null}
- indexDoc();renderLeft();renderRight();bottom();schedulePins();if(reset)scrollBox.scrollTop=0
+ indexDoc();renderLeft();renderRight();bottom();layoutPages();schedulePins();if(reset)scrollBox.scrollTop=0
 }
 function setActive(i){
  if(i<0||i===active)return;active=i;

@@ -156,10 +156,8 @@ export function WorkspaceTopBarView({
     return (
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
         <span className={styles.lead}>
-          {/* STUD-3 (package `.logoArea` + `.brand`): the swallow and the word "Ductura" in the serif face; the link keeps its name. */}
           <a className={`${styles.mark} ${styles.brand}`} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-            <svg aria-hidden="true" className={styles.markIcon} viewBox="0 0 52 46"><path fill="#f3d9a1" d="M1 4C13 6 24 11 32 19L38 15Q42 11 46 14L52 15L46 17Q44 21 38 24L28 30L8 45L17 29L4 33L22 22Z"/><path fill="#cdab69" d="M1 4L32 19L22 22Z M22 22L39 19L17 29L4 33Z"/><path fill="#ac8647" d="M17 29L27 27L8 45Z"/><path fill="#e1be7a" d="M21 13L15 0Q31 10 34 17L32 18Z"/></svg>
-            <span className={`${styles.brandWord} ${styles.wordmark}`} aria-hidden="true">Ductura</span>
+            <span className={`${styles.brandWord} ${styles.wordmark}`} aria-hidden="true">D<span>uctura</span></span>
           </a>
           <span className={styles.named}>
             <span className={styles.titleRow}>

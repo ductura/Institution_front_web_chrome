@@ -15,7 +15,7 @@ const profile = {
 
 it("falls back to general values without a profile", () => {
   const format = derivePageFormat();
-  expect(format).toMatchObject({ font: "Times New Roman", size: 12, spacing: 1.5, numberPosition: "center", numberStart: "intro" });
+  expect(format).toMatchObject({ font: "Times New Roman", size: 12, spacing: 1.5, numberPosition: "center", numberStart: "all" });
   expect(format.margins).toEqual({ top: 2.5, right: 2.5, bottom: 2.5, left: 2.5 });
   expect(Object.values(format.known).some(Boolean)).toBe(false);
 });
@@ -37,7 +37,8 @@ it("reads the two other margin forms and rejects values outside 1 to 5 cm", () =
 });
 
 it("detects numbering on every page", () => {
-  expect(derivePageFormat({ facts: ["Sve stranice se numeriraju"] }).numberStart).toBe("all");
+  expect(derivePageFormat({ facts: ["Sve stranice se numeriraju"] })).toMatchObject({ numberStart: "all", known: { numbering: true } });
+  expect(derivePageFormat({ facts: ["Brojevi stranica dolje desno"] })).toMatchObject({ numberPosition: "right", known: { numbering: false } });
 });
 
 it("builds the cover with fallbacks and the current month", () => {
@@ -66,7 +67,7 @@ it("renders the cover in the prototype's order: faculty, student, title, kind, m
 it("shows page format values with their origin and the rules", () => {
   const html = renderToStaticMarkup(<PageFormatDialog format={derivePageFormat(profile)} onClose={() => {}} />);
   expect(html).toContain("lijevo 3 cm, desno 2 cm, gore 2 cm, dolje 2 cm");
-  expect(html).toContain("dolje desno, od prve stranice teksta");
+  expect(html).toContain("dolje desno, od Uvoda, počevši od 1");
   expect(html).toContain("iz pravila fakulteta");
 });
 

@@ -52,8 +52,8 @@ i.rule,#bottom>i{height:17px;width:1px;background:var(--line2);display:block;fle
 #app{height:100vh;height:100dvh;display:grid;grid-template-rows:var(--bar) minmax(0,1fr) auto}
 #head{background:var(--panel);border-bottom:1px solid var(--line);padding-right:var(--pad);z-index:5}
 .logoArea{width:calc(var(--left) + var(--pad));padding-left:calc(var(--pad) + 6px)}
-.brand{font:500 30px/1 var(--serif);letter-spacing:-.048em;gap:8px}
-.brand span{padding-top:5px}.brand:hover{background:none!important}
+.brand{min-width:32px;min-height:36px;font:500 30px/1 var(--serif);letter-spacing:-.048em;gap:8px}
+.brand>span{padding-top:4px}.brand:hover{background:none!important}
 .tabs{gap:30px;height:100%}.tabs button,.rightTabs button:not(.closePanel){position:relative;height:100%;border-radius:0;color:var(--sub);font-weight:520;font-size:.935rem;gap:8px}
 .tabs button:hover,.rightTabs button:hover{background:none;color:var(--text)}
 .tabs .current,.rightTabs .current:not(.closePanel){color:var(--gold)!important}
@@ -104,8 +104,6 @@ i.rule,#bottom>i{height:17px;width:1px;background:var(--line2);display:block;fle
 #scroller{overflow:auto;min-height:0;position:relative;overscroll-behavior:contain;scrollbar-width:none;container:sheet / inline-size;border-radius:7px 7px 0 0;scroll-padding-block:60px 115px}
 /* Manuscript geometry, masthead and type come from StudentManuscript.module.css.
    These rules belong to the standalone editor's content and interaction model. */
-/* The paper already clips the artwork. A second rounded SVG edge softens the corner twice. */
-#paper [data-work-ornament]{border-start-end-radius:0}
 #paper{overflow:hidden;--pp:var(--edge);box-shadow:var(--shadow);--ring:var(--etched)}
 #mast{display:contents}
 #writing{outline:none;font-weight:400;white-space:pre-wrap}
@@ -217,7 +215,13 @@ details{margin:12px 0;border-top:1px solid var(--line);padding-top:10px}summary{
 #writing :is(p,h2,h3)[data-outline=toc]+p:has(br:only-child)::before{content:'Sadržaj će se izraditi pri izvozu.';color:var(--ink2);pointer-events:none;font:italic .92em var(--serif)}
 #writing[contenteditable=true] p:has(>br:only-child):not([data-ref])::before{content:'Počni pisati…';color:var(--ink2);font-style:italic;opacity:.63;pointer-events:none;position:absolute;user-select:none}
 .compact .chapter{min-height:32px;padding-block:4px}.compact .thread{padding:10px 12px}.compact .threads{gap:7px}
-.pages #paper{background-image:repeating-linear-gradient(transparent 0,transparent calc(1150px * var(--scale) - 1px),var(--linepaper) calc(1150px * var(--scale) - 1px),var(--linepaper) calc(1150px * var(--scale)))}
+.pages #writing{display:flow-root}
+#writing [data-page]:empty::before{content:'Prijelom stranice'}
+.pages #writing [data-page]:empty{display:none}
+#paper>[data-page-band]{position:absolute;inset-inline:0;color:var(--ink2);pointer-events:none;user-select:none;text-align:center;font:500 13px var(--ui);font-variant-numeric:tabular-nums}
+#paper>[data-page-band][data-align=right]{text-align:right;text-indent:0}
+#paper [data-page-number]{display:block;height:var(--page-margin);padding-inline:var(--pp);line-height:var(--page-margin)}
+#paper [data-page-gap]{display:block;height:var(--page-gap);background:var(--bg)}
 .typewriter #writing{padding-bottom:38vh}.pilcrow #writing>p:after{content:' ¶';color:var(--ink2);opacity:.5}
 #app.focus .sideL,#app.focus .sideR{display:none}.previewReply,.feedback{overflow-wrap:anywhere}
 #writing>p:has(>br:only-child){position:relative}

@@ -500,7 +500,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect([topPad, bottomPad]).toEqual([0, 110]);
     expect(rightPad).toBeCloseTo(edge, 0);
     expect(leftPad).toBeCloseTo(edge, 0);
-    await expect(sheet.locator('svg[viewBox="0 0 405 165"]')).toBeVisible();
+    await expect(sheet.locator('svg[viewBox="0 0 405 165"]')).toHaveCount(0);
     expect(paper.radius).not.toBe("0px");
     expect(paper.shadow).not.toBe("none");
     // The paper is the sheet's own colour (`--sheet`), the ink its own (`--ink`): never the page's.
@@ -584,7 +584,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(paper.width).toBeGreaterThanOrEqual(380);
     const headingSize = await sheet.locator(":scope > h1").evaluate((h) => parseFloat(getComputedStyle(h).fontSize));
     expect(headingSize).toBeCloseTo(paper.width * .075, 0);
-    await expect(sheet.locator('svg[viewBox="0 0 405 165"]')).toBeVisible();
+    await expect(sheet.locator('svg[viewBox="0 0 405 165"]')).toHaveCount(0);
     const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Izmišljen tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
     expect(para).toEqual({ align: "left", hyphens: "manual" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
