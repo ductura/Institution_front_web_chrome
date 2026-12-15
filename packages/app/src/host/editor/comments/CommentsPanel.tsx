@@ -5,7 +5,7 @@
 // saved comments. A write shows success only from the server's answer (B-6); a failed write keeps
 // what was typed. The collaborator only reads and comments (INVENTAR §7 t. 5).
 import { Button, Chip, Dialog, PillTag } from "@ductura/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 
 import { watchReviewUpdates } from "@/components/review-updates";
 import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
@@ -24,6 +24,7 @@ import { cssZoomOf } from "@ductura/ui";
 import { commentTop, type AnchorView } from "../marks/comment-anchors";
 import { MyChanges, type ReadMyChanges } from "./my-changes";
 import { commentsHr as t } from "./messages.hr";
+import { StudentPlan } from "./StudentPlan";
 import { CommentsWalk, type WalkState } from "./walk";
 import { StudentResponse, hintRequest, initialResponse, studentBody, studentTopic, type ExamplePosition, type ResponseDraft } from "./StudentResponse";
 import {
@@ -57,11 +58,12 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted = false, port, selection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
   anchorView?: () => AnchorView | null;
+  onLoad?: (load: Load, refresh: () => void) => void;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
   /** The text at a comment's place in the document as it is now; null when it cannot be read. */
   currentText?: (place: Place) => string | null;
@@ -71,6 +73,7 @@ export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted
   paragraphOf?: (place: Place) => string | null;
   /** The last selection in the text, kept by the editor (buttons here must not lose it). */
   examplePosition?: (selected: Place, source: Place) => ExamplePosition | null;
+  matchesSelection?: (place: Place) => boolean;
   selection: () => Selection | null; docSize: () => number; activeId?: string | null; seen?: number;
   onJump: (place: Place) => void; onSessionEnd?: () => void; onSeen?: () => void; now?: () => number;
   /** ED-42: the student's own changes since the last review; absent, the menu has no such item. */
@@ -178,6 +181,7 @@ export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted
   const [stale, setStale] = useState(false);
   const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
   const read = () => updates.current?.refresh();
+  useLayoutEffect(() => onLoad?.(load, () => { void updates.current?.refresh(); }), [onLoad, load]);
   useEffect(() => {
     setLoad({ kind: "loading" });
     if (!port) { setLoad({ kind: "unavailable" }); return; }
@@ -442,6 +446,16 @@ export function CommentsPanel({ replayHref, paragraphOf, workId, role, submitted
       {/* The prototype's order (right.js, comments2.js): the state of the work, "Riješi redom", "Više", "Uz tekst", the scope, the cards.
           What the prototype has no place for (new and general comment, the explanation of the card) is in the closed "Više". */}
       <h3 className="visually-hidden">{t.title} ({live.length})</h3>
+      {role === "student" && !submitted && matchesSelection && (
+        <StudentPlan key={workId} comments={live} stale={stale} busy={busy || stale} onJump={onJump} matches={matchesSelection}
+          selected={() => usableSelection(selection(), now(), docSize())}
+          send={async (c, body) => {
+            if (writing.current || stale) return t.stale;
+            const answer = await run(() => port!.reply(workId, c.id, body), t.saved,
+              x => x.id === c.id && x.replies.some(r => r.role === "student" && r.text === body && !c.replies.some(old => old.id === r.id)));
+            return answer?.kind === "ok" ? null : messageFor(answer?.kind ?? "unknown", t.saved);
+          }} />
+      )}
       <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
       {stale && <p role="status" className={styles.muted}>{t.stale}</p>}
       {walk === null && toWalk.length > 0 && (

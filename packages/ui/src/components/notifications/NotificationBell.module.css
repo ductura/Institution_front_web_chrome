@@ -668,25 +668,30 @@
   border-radius: 20px;
 }
 
-/* Narrow: three views on the first row, two on the second, each row filling the width evenly (a six-column grid;
-   the sliding pad is out of flow and reads the button's own place, so it follows). */
+/* Four filters use two equal rows. With five, give the short “Sve” less room than “Nepročitane”. */
 @media (max-width: 480px) {
   .views.views {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 
   .views.views > button {
-    grid-column: span 2;
+    grid-column: span 4;
+    min-height: 44px;
+    overflow-wrap: anywhere;
     justify-content: center;
-    padding: 4px 6px;
+    padding: 4px;
     font-size: 13px;
     text-align: center;
     /* "Nepročitane (3)" may take two lines on the narrowest screens rather than be cut. */
     white-space: normal;
   }
 
-  .views.views > button:nth-child(n + 5) {
+  .views.views:has(> button:nth-of-type(5)) > button:first-of-type {
+    grid-column: span 2;
+  }
+
+  .views.views:has(> button:nth-of-type(5)) > button:nth-of-type(n + 2):nth-of-type(-n + 3) {
     grid-column: span 3;
   }
 }
@@ -728,6 +733,8 @@
   width: 16px;
   height: 16px;
 }
+
+.empty .markAll { margin-inline: auto; min-height: 44px; }
 
 .markAll:hover {
   background: color-mix(in oklch, var(--ink) 7%, transparent);
@@ -956,6 +963,15 @@
   .label {
     display: none;
   }
+}
+
+@media (max-width: 640.98px) and (min-height: 480px) {
+  .iconButton, .more, .tab { min-width: 44px; }
+  .iconButton, .more, .tab, .rowAction, .menuItem, .rest, .markAll { min-height: 44px; }
+  .menu { top: 46px; }
+  .rest { margin-top: 0; }
+  .meta { flex-wrap: wrap; gap: 2px 8px; }
+  .foot { white-space: normal; overflow-wrap: anywhere; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

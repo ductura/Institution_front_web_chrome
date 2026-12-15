@@ -25,6 +25,15 @@ export function addDays(day: string, n: number): string {
   return fromUtc(at);
 }
 
+/** Same day next or previous month, clamped to its last day. */
+export function adjacentMonth(day: string, direction: -1 | 1): string {
+  const at = toUtc(day);
+  const number = at.getUTCDate();
+  at.setUTCMonth(at.getUTCMonth() + direction + 1, 0);
+  at.setUTCDate(Math.min(number, at.getUTCDate()));
+  return fromUtc(at);
+}
+
 /** Monday of the week the day is in (a week runs Monday to Sunday). */
 export function weekStart(day: string): string {
   const weekday = (toUtc(day).getUTCDay() + 6) % 7; // Monday 0 .. Sunday 6

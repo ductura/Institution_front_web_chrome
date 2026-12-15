@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { ExerciseScripts } from "./ExerciseScripts";
 import { BASE_PATH } from "../../src/bases";
+import manuscript from "../../../../src/components/editor/layout-prefs/StudentManuscript.module.css";
+import "../../../../src/components/editor/experience/work-experience.css";
 
 // Like the host, render per request so Next can attach the middleware nonce
 // to the bootstrap scripts. A prerendered document cannot start under strict CSP.
@@ -23,17 +25,17 @@ export default function ThesisExercise() {
     <>
       {["theme", "editor", "mobile"].map((name) =>
         <link key={name} rel="stylesheet" precedence="exercise" href={`${assets}/${name}.css`} />)}
-      <div id="app">
+      <div id="app" data-work-experience="">
         <header id="head"></header>
         <div id="desk">
           <aside id="left" aria-label="Sadržaj i alati rada"></aside>
-          <main id="stage">
+          <main id="stage" className={manuscript.frame}>
             <div id="tools" role="toolbar" aria-label="Alati za pisanje"></div>
-            <div id="scroller" tabIndex={-1}>
-              <article id="paper">
+            <div id="scroller" data-work-scroll tabIndex={-1}>
+              <article id="paper" className={manuscript.paper}>
                 <div id="sadrzaj" tabIndex={-1} />
                 <div id="mast"></div>
-                <div id="writing" role="textbox" aria-multiline="true" aria-label="Tekst rada" contentEditable={false} inputMode="text" spellCheck={true} autoCapitalize="sentences"></div>
+                <div id="writing" className={manuscript.writing} role="textbox" aria-multiline="true" aria-label="Tekst rada" contentEditable={false} inputMode="text" spellCheck={true} autoCapitalize="sentences"></div>
                 <div id="pins"></div>
                 <div id="tail"></div>
               </article>

@@ -1,6 +1,4 @@
-import { getSchema } from "@tiptap/core";
-import type { Node as PmNode, Schema } from "@tiptap/pm/model";
-import { EditorState, type Transaction } from "@tiptap/pm/state";
+import { getSchema, type PmNode, type Schema, EditorState, type Transaction } from "../../../packages/editor-core/src/editor/replay-state.fixture";
 
 import { REVISION_ZERO_V4_JCS, revisionZeroDocumentV4 } from "../../../packages/editor-core/src/document/document/revision-zero";
 import { EvidenceRecorder, changeOf } from "../../../packages/editor-core/src/editor/capture";

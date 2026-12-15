@@ -27,9 +27,9 @@ beforeEach(() => {
 });
 afterEach(() => { editors.forEach((e) => e.destroy()); editors = []; vi.unstubAllGlobals(); });
 
-function editorOf(blocks: number): Editor {
+function editorOf(blocks: number, attached = true): Editor {
   const element = document.createElement("div");
-  document.body.append(element);
+  if (attached) document.body.append(element);
   const editor = new Editor({
     element,
     extensions: [...createEditorExtensions(), LongChapterWindow.configure({ placeholderLabel: LABEL })],
@@ -56,6 +56,25 @@ function caretIn(editor: Editor, index: number): void {
 }
 
 describe("long chapter placeholders", () => {
+  it("shares one pending observer start across all paragraphs of a detached editor", () => {
+    vi.useFakeTimers();
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    try {
+      const editor = editorOf(500, false);
+      const retries = timers.mock.calls.filter(([, ms]) => ms === 50);
+      expect(retries).toHaveLength(1);
+      expect(FakeObserver.all).toHaveLength(0);
+      // A detached editor may be mounted by React after several retries.
+      vi.advanceTimersByTime(250);
+      document.body.append(editor.view.dom);
+      vi.advanceTimersByTime(50);
+      expect(FakeObserver.all).toHaveLength(1);
+    } finally {
+      timers.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("draws a short document with real paragraphs only", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS - 1);
     viewportIs(editor, { lo: 0, hi: 0 });
@@ -147,4 +166,28 @@ describe("long chapter placeholders", () => {
     observer.callback([{ target: topBlock(editor, 170), isIntersecting: true } as unknown as IntersectionObserverEntry], observer as unknown as IntersectionObserver);
     expect(longChapterKey.getState(editor.state)!.viewport).toEqual({ lo: 170, hi: 170 });
   });
+});
+
+it("preserves rendered content across the 199→200→199 threshold", () => {
+  const editor = editorOf(199);
+  const original = editor.state.doc;
+  viewportIs(editor, { lo: 0, hi: 3 });
+  expect(placeholders(editor)).toHaveLength(0);
+  const end = original.content.size;
+  const last = editor.schema.nodes.paragraph!.create({ nodeId: ID(200) }, editor.schema.text("Još jedan odlomak."));
+  editor.view.dispatch(editor.state.tr.insert(end, last));
+  expect(placeholders(editor)).toHaveLength(195);
+  viewportIs(editor, { lo: 0, hi: 3 });
+  expect(editor.state.doc.childCount).toBe(200);
+  expect(placeholders(editor)).toHaveLength(195);
+  editor.view.dispatch(editor.state.tr.delete(end, editor.state.doc.content.size));
+  expect(placeholders(editor)).toHaveLength(0);
+  viewportIs(editor, { lo: 0, hi: 3 });
+  expect(editor.state.doc.eq(original)).toBe(true);
+  expect(placeholders(editor)).toHaveLength(0);
+  expect(editor.view.dom.querySelectorAll("p")).toHaveLength(199);
+  expect(topBlock(editor, 100).textContent).toBe("Izmišljeni odlomak broj 100.");
+  editor.view.dispatch(editor.state.tr.insert(end, last));
+  editor.view.dispatch(editor.state.tr.delete(end, editor.state.doc.content.size));
+  expect(placeholders(editor)).toHaveLength(0);
 });

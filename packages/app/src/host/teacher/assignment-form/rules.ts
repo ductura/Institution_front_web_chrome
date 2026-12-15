@@ -97,13 +97,13 @@ export async function setLateSubmission(call: Call, assignmentId: string, allowe
   }
 }
 
-/** The switches of a new assignment that differ from the defaults, set one by one; returns the ones that failed. */
+/** The switches of a new assignment, set one by one; returns the ones that failed. */
 export async function applyRules(call: Call, assignmentId: string, choices: RuleChoices): Promise<RuleName[]> {
   const failed: RuleName[] = [];
   if (choices.lateAllowed !== defaultChoices.lateAllowed && (await setLateSubmission(call, assignmentId, choices.lateAllowed)) !== "set") failed.push("late");
   if (choices.withdrawal !== defaultChoices.withdrawal && (await setWithdrawal(call, assignmentId, choices.withdrawal)) !== "set") failed.push("withdrawal");
-  if (choices.declarationRequired !== defaultChoices.declarationRequired &&
-      (await setDeclarationRequired(call, assignmentId, choices.declarationRequired)) !== "set") failed.push("declaration");
+  // The form defaults to required, but the server defaults to optional. Persist either choice.
+  if ((await setDeclarationRequired(call, assignmentId, choices.declarationRequired)) !== "set") failed.push("declaration");
   return failed;
 }
 

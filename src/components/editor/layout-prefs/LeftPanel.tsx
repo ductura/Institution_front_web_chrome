@@ -2,6 +2,7 @@
 
 import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
+import { useEditorState } from "@tiptap/react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
@@ -19,9 +20,9 @@ import { useChapterTargets } from "../../../../packages/app/src/host/editor/chap
 import { progressRatio } from "../../../../packages/app/src/host/editor/left/left-model";
 import leftStyles from "../../../../packages/app/src/host/editor/left/Left.module.css";
 import { leftHr } from "../../../../packages/app/src/host/editor/left/messages.hr";
-import { useWorkSnapshot } from "../../../../packages/app/src/host/editor/left/use-left";
-import { requestDialog, useDialogOffered } from "../commands/dialog-request";
-import { useLocalEditor } from "../LocalDocument";
+import { useWorkSnapshotOf } from "../../../../packages/app/src/host/editor/left/use-left";
+import { requestDialog, useDialogOffered, useDialogRequest } from "../commands/dialog-request";
+import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
 import { layoutPrefsHr as prefsHr } from "./messages.hr";
@@ -84,6 +85,32 @@ function NewChapter({ editor, headings, onClose, onAdded }: {
           ? [{ value: heading.id, label: m.before(headingLabel(heading)) }] : [])]} />
     </div>
   </Dialog>;
+}
+
+/** The sheet stays mounted when the outline closes on a phone. Its dialog is
+ * also the target of Insert and the command palette. Resolve headings on open. */
+export function SheetChapterAction() {
+  const editor = useWorkspaceEditor();
+  const editable = useEditorState({ editor, selector: ({ editor: current }) => !!current?.isEditable });
+  const [adding, setAdding] = useState(false);
+  const enabled = !!editor && !editor.isDestroyed && !!editable;
+  const open = () => {
+    if (editor && !editor.isDestroyed && editor.isEditable && editor.view.editable) setAdding(true);
+  };
+  useDialogRequest("chapter", open, enabled);
+  if (!editor || !enabled) return null;
+  return <div className={leftStyles.chapterTail} data-chapter-tail="">
+    <Button tone="quiet" aria-haspopup="dialog" onClick={open}>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M5 12h14M12 5v14" />
+      </svg>
+      {leftHr.addChapter.title}
+    </Button>
+    {adding && <NewChapter editor={editor} headings={numberedHeadings(editor.state.doc)} onClose={() => setAdding(false)} onAdded={() => {
+      setAdding(false);
+      requestAnimationFrame(() => { if (!editor.isDestroyed && editor.isEditable) editor.chain().focus().scrollIntoView().run(); });
+    }} />}
+  </div>;
 }
 
 /** `footer` (ED-37) stands under the sections in every layout, as the prototype's rail footer. */
@@ -266,7 +293,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   settings: ReactNode;
   onJump: () => void;
 }) {
-  const editor = useLocalEditor();
+  const editor = useWorkspaceEditor();
   const data = useEditorRead(editor, outlineOf, NO_OUTLINE);
   const targets = useChapterTargets(editor !== null);
   // STUD-2: the find row and the (?) only where a host can open them (not in a read-only view).
@@ -320,7 +347,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const [subPage, setSubPage] = useState<string | null>(null);
   const keys: (keyof typeof t.leftSections)[] = ["requirements", ...shownParts, ...(sections.history !== undefined ? ["history" as const] : [])];
   // ED-CIJELI: "Prikazi i fusnote (n)" carries the number of tables, figures and footnotes, as the prototype's accordion does.
-  const figureCount = useWorkSnapshot().figures.length;
+  const figureCount = useWorkSnapshotOf(editor).figures.length;
   const stashed = sections.stashCount?.() ?? 0;
   const content = keys.map((key) => ({
     id: key, ...(key === "stash" && layout === "b" ? { count: { value: stashed, label: t.stashCount(stashed) } } : {}),
@@ -346,7 +373,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   // ED-PROTOTIP-USKLADI: the prototype's "…" on a chapter row. The cursor goes to the chapter (the editor keeps its
   // focus where it is) and the chapter sheet below the list opens its "Više radnji" menu for it.
   const openActions = (heading: NumberedHeading, anchor: HTMLElement) => {
-    if (!editor || editor.isDestroyed) return;
+    if (!editor || editor.isDestroyed || !editor.isEditable) return;
     const pos = heading.id ? blockPosition(editor.state.doc, heading.id) : heading.pos;
     if (pos === null) return;
     editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
@@ -362,10 +389,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     if (from === null) return;
     addSubheading(editor, from, heading.level);
   };
-  const more = (heading: NumberedHeading) => <Button tone="quiet" className="outline__more rmore" aria-haspopup="dialog"
+  const more = (heading: NumberedHeading) => editor?.isEditable ? <Button tone="quiet" className="outline__more rmore" aria-haspopup="dialog"
     aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
     <span aria-hidden="true">⋯</span>
-  </Button>;
+  </Button> : null;
   // ED-CIJELI §2.1 (layout C, prototype `.rcm` and `.rbar` in `.rcc`): a chapter card says its words against the goal, and draws the bar.
   const cardMeta = (heading: NumberedHeading) => {
     if (heading.level !== 2) return null;

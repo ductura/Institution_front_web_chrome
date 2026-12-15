@@ -21,6 +21,7 @@ export type Comment = {
   readonly general?: boolean;
   readonly also: readonly Place[];
   readonly resolved: boolean;
+  readonly answered?: boolean;
   /** Mentor confirmation of a resolved "must" comment; null while none was given. */
   readonly confirmed: boolean | null;
   readonly round: number;

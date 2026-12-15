@@ -5,12 +5,15 @@
   gap: 5px;
   min-height: 32px;
   max-width: 100%;
-  color: inherit;
+  padding-inline: 5px;
+  color: var(--active, inherit);
+  text-decoration: none;
   font-size: .875rem;
   font-weight: 500;
   overflow-wrap: anywhere;
   text-underline-offset: .2em;
 }
+.link:hover { text-decoration: underline; }
 .link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (pointer: coarse), (max-width: 760px) {
   .link { min-height: 44px; }

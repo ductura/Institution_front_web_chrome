@@ -401,6 +401,17 @@ describe("annotations in both replay views", () => {
     }
   });
 
+  it("starts a fresh run after a gap even for consecutive indices from the same source", () => {
+    const history: ParagraphHistoryEntry[] = [
+      change(1, "A"),
+      { entry: "gap", gap: "resumed", beforeIndex: 2 },
+      change(2, "XY", "editor", "X"),
+      change(3, "XYZ", "editor", "XY"),
+    ];
+    expect(runEditOf(history, 2, "XY")).toEqual({ start: 1, removed: "", inserted: "Y" });
+    expect(runEditOf(history, 3, "XYZ")).toEqual({ start: 1, removed: "", inserted: "YZ" });
+  });
+
   it("does not highlight adjacent typing as a suggestion or a suggestion as typing", () => {
     const history = [typed, approved, following];
     expect(runEditOf(history, 2, "AB")).toMatchObject({ inserted: "B" });

@@ -1,5 +1,7 @@
 "use client";
 
+import { resettableBackgroundPoll, stagingHost } from "@/client/staging-poll";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 import { readExchange, writeExchange, type ExchangeCommand, type PortfolioItem, type PrivateItem } from "@/client/studio-exchange";
@@ -26,6 +28,9 @@ const workOf = ({ text }: Reflection) => {
   return title.length <= 180 && !/[\r\n]/.test(title) ? title : "";
 };
 const workNames = (cards: readonly Reflection[]) => new Set(cards.map(workOf));
+const CREATE_READ_TIMEOUT_MS = 12_000;
+const repeatAction = "Popis je osvježen. Ponovno odaberi željenu radnju ako je još dostupna.";
+const interruptedSave = "Osvrt nije spremljen jer je provjera prekinuta. Provjeri nacrt pa ponovno odaberi „Spremi osvrt”.";
 const unavailable = "Osvrte trenutačno nije moguće učitati.";
 const failure = {
   signedOut: "Sesija je završila.", denied: "Pristup portfelju više nije dostupan.",
@@ -37,17 +42,48 @@ const failure = {
 // Read only while the user is looking at this portfolio. Never keep displaying
 // a stale teacher copy after a failed refresh or restore from a background tab.
 function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boolean, student = false) {
-  const [cards, setCards] = useState<Cards | null>(null);
+  const [cards, replaceCards] = useState<Cards | null>(null);
+  const focused = useRef<HTMLTextAreaElement | null>(null);
+  const [held, setHeld] = useState<string | null>(null);
+  const resuming = useRef(false);
+  const [canCreate, setCanCreate] = useState(false);
+  const queuedCreate = useRef<{ submit: (snapshot: Cards) => void; timer: number } | null>(null);
+  const takeCreate = useCallback(() => {
+    const pending = queuedCreate.current;
+    queuedCreate.current = null;
+    if (pending) window.clearTimeout(pending.timer);
+    return pending?.submit;
+  }, []);
+  const [busy, setBusy] = useState(false);
+  const setCards = useCallback((value: Cards | null, visibleIdle = false) => {
+    resuming.current = false;
+    if (!visibleIdle) setCanCreate(value !== null);
+    if (!value && takeCreate()) setBusy(false);
+    setHeld(null);
+    replaceCards(value);
+  }, [takeCreate]);
+  const [paused, setPaused] = useState(false);
+  const sleeping = useRef(false);
+  const wokeAt = useRef(-Infinity);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const version = useRef(0);
   const reading = useRef(false);
-  const refresh = useCallback(async () => {
+  const resetPoll = useRef<(() => void) | null>(null);
+  const refresh = useCallback(async (source?: "manual" | "poll") => {
+    const manual = source === "manual";
     if (!current()) { setCards(null); return; }
-    if (!open || document.hidden || lock.current || reading.current) return;
+    // A pointer-down or keydown on Refresh may already have woken the list,
+    // even completing the wake read before the click arrives.
+    if (manual && performance.now() - wokeAt.current < 1000) return;
+    // A deliberate refresh supersedes a stuck wake read. Its generation
+    // invalidates any late answer without replacing a pending save check.
+    if (!open || document.hidden || lock.current || (reading.current && (!manual || queuedCreate.current))) return;
+    sleeping.current = false;
+    setPaused(false);
     reading.current = true;
+    if (source !== "poll") resetPoll.current?.();
     const generation = ++version.current;
     const [feed, own] = await Promise.all([
       readExchange(documentId, "portfolio", current),
@@ -64,33 +100,83 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
       const newer = new Map<string, number>();
       for (const card of [...shared, ...personal]) newer.set(card.id, Math.max(card.revision, newer.get(card.id) ?? 0));
       const latest = (card: PortfolioItem | PrivateItem) => newer.get(card.id) === card.revision;
-      setCards({ shared: shared.filter(latest), personal: personal.filter(latest) });
+      const snapshot = { shared: shared.filter(latest), personal: personal.filter(latest) };
+      setCards(snapshot);
       setError("");
+      takeCreate()?.(snapshot);
     } else {
       setCards(null);
       const kinds = [feed.kind, own?.kind];
       setError(kinds.includes("signedOut") ? failure.signedOut : kinds.includes("denied") ? failure.denied : unavailable);
       if (kinds.includes("signedOut")) onSessionEnd?.();
     }
-  }, [documentId, current, onSessionEnd, open, student]);
+  }, [documentId, current, onSessionEnd, open, student, setCards, takeCreate]);
 
   useEffect(() => {
-    if (!open) { setCards(null); setError(""); setNotice(""); return; }
-    const invalidate = () => { version.current++; reading.current = false; setCards(null); };
+    if (!open) { setCards(null); setPaused(false); setError(""); setNotice(""); return; }
+    const invalidate = (visibleIdle = false) => { version.current++; reading.current = false; setCards(null, visibleIdle); };
     const visibility = () => { if (document.hidden) invalidate(); else void refresh(); };
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, 5000);
-    document.addEventListener("visibilitychange", visibility);
+    const poll = resettableBackgroundPoll(() => {
+      if (sleeping.current) {
+        sleeping.current = false;
+        wokeAt.current = performance.now();
+      }
+      void refresh("poll");
+    }, 5000, event => {
+      sleeping.current = true;
+      // A shared card can be withdrawn during a visible idle pause too.
+      // Record the interrupted action here, before React can unmount its target.
+      const activating = event?.type === "pointerdown" ||
+        (event instanceof KeyboardEvent && (event.key === "Enter" || event.key === " "));
+      const target = activating && event?.target instanceof Element ? event.target.closest("button") : null;
+      if (target?.closest("[data-portfolio-card]") && !target.hasAttribute("data-discard-draft")) setNotice(repeatAction);
+      else if (document.hidden && queuedCreate.current) setNotice(interruptedSave);
+      else setNotice(previous => previous === repeatAction ? "" : previous);
+      invalidate(student && !document.hidden && current());
+      resuming.current = !document.hidden;
+      // Keep just the focused local input mounted until the new read settles.
+      // Hide the student record and write controls, including when editing existing feedback.
+      const field = focused.current;
+      if (!student && !document.hidden && current() && field && field === document.activeElement) {
+        setHeld(field.dataset.localDraft ?? null);
+      }
+      setPaused(true);
+    });
+    resetPoll.current = poll.reset;
+    if (!stagingHost()) document.addEventListener("visibilitychange", visibility);
     return () => {
+      sleeping.current = true;
+      wokeAt.current = -Infinity;
       version.current++;
       reading.current = false;
-      window.clearInterval(timer);
+      if (takeCreate()) setBusy(false);
+      resetPoll.current = null;
+      poll.stop();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [open, refresh]);
+  }, [open, refresh, setCards, current, student, takeCreate]);
 
-  async function send(command: Command, message: string, done: () => void) {
-    if (!open || lock.current || document.hidden || !current() || !cards) return;
+  async function send(command: Command, message: string, done: () => void, snapshot = cards) {
+    if (!open || lock.current || queuedCreate.current || document.hidden || !current()) return;
+    if (!snapshot) {
+      // Pointer-down may already have started the wake read. Only an explicit
+      // save of a new reflection can join it, never a change to an old card.
+      if (!student || !canCreate || command.op !== "create") return;
+      // Bound the preflight only. Once the write starts, never suggest retrying it on a timer.
+      const timer = window.setTimeout(() => {
+        if (queuedCreate.current?.timer !== timer) return;
+        version.current++;
+        reading.current = false;
+        setCards(null);
+        setNotice("Provjera traje predugo. Osvrt nije poslan. Osvježi popis i pokušaj ponovno.");
+      }, CREATE_READ_TIMEOUT_MS);
+      queuedCreate.current = { timer, submit: fresh => { void send(command, message, done, fresh); } };
+      setNotice("");
+      setBusy(true);
+      void refresh();
+      return;
+    }
     lock.current = true;
     setBusy(true);
     version.current++;
@@ -106,18 +192,40 @@ function usePortfolio({ documentId, current, onSessionEnd }: Access, open: boole
     } else {
       const destination = command.op === "create" ? command.lane :
         command.op === "share" ? "portfolio" : command.op === "withdraw" ? "private" : null;
-      const limit = destination === "private" && cards.personal.length >= 100
+      const limit = destination === "private" && snapshot.personal.length >= 100
         ? "Već imaš 100 privatnih osvrta. Prvo izbriši jedan od njih."
-        : destination === "portfolio" && cards.shared.length >= 100
+        : destination === "portfolio" && snapshot.shared.length >= 100
           ? "Već imaš 100 podijeljenih osvrta. Prvo opozovi dijeljenje jednog od njih." : "";
       setNotice(outcome === "conflict" && limit ? limit : failure[outcome]);
       if (outcome === "signedOut") onSessionEnd?.();
     }
     if (outcome === "denied" || outcome === "signedOut") { setCards(null); setError(failure[outcome]); return; }
+    // A confirmed save can finish during idle. Keep its confirmation, but
+    // let the next user interaction revalidate the list before showing it.
+    if (sleeping.current) return;
     if (student && outcome !== "invalid") setCards(null);
     await refresh();
   }
-  return { items: cards?.shared ?? null, personal: cards?.personal ?? [], error, busy, notice, setNotice, refresh, send };
+  // The document-level wake handler may have retired the card between
+  // pointer-down and click. Never replay a command against an old revision.
+  function retiredAction(event: React.SyntheticEvent<HTMLElement>) {
+    if (!resuming.current || !(event.target instanceof Element) || !event.target.closest("button") || event.target.closest("[data-discard-draft]")) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    setNotice(repeatAction);
+    return true;
+  }
+  const cardEvents = {
+    "data-portfolio-card": "",
+    onPointerDownCapture: retiredAction,
+    onKeyDownCapture(event: React.KeyboardEvent<HTMLElement>) {
+      if (event.key === "Enter" || event.key === " ") retiredAction(event);
+    },
+    onClickCapture(event: React.MouseEvent<HTMLElement>) {
+      if (!retiredAction(event)) setNotice(previous => previous === repeatAction ? "" : previous);
+    },
+  };
+  return { cardEvents, focused, held, canCreate, items: cards?.shared ?? null, personal: cards?.personal ?? [], paused, error, busy, notice, setNotice, refresh, send };
 }
 
 function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { feedback?: string }; currentTitle?: string }) {
@@ -133,8 +241,10 @@ function RecordText({ card, currentTitle = "Ovaj rad" }: { card: Reflection & { 
 type AccessState = ReturnType<typeof usePortfolio>;
 function Status({ data }: { data: AccessState }) {
   return <>
-    {data.notice && <p role="status">{data.notice}</p>}
-    {data.error ? <p role="alert">{data.error}</p> : !data.items && <p role="status">Učitavam osvrte…</p>}
+    {data.notice && (data.notice !== repeatAction || data.items) && <p role="status">{data.notice}</p>}
+    {data.error ? <p role="alert">{data.error}</p> : !data.items && <p role="status">
+      {data.paused ? "Osvježavanje osvrta je pauzirano. Za nastavak odaberi Osvježi." : "Učitavam osvrte… Ako čekaš dulje od sekunde, ponovno odaberi Osvježi."}
+    </p>}
   </>;
 }
 
@@ -195,8 +305,8 @@ function StudentWork(props: StudentProps) {
       <div className={styles.stack}>
         <div className={styles.row}>
           <h3>Moji osvrti</h3>
-          <strong>Radova · {works.size}</strong>
-          <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh()}>Osvježi</Button>
+          {data.items && <strong>Radova · {works.size}</strong>}
+          <Button size="dense" tone="quiet" disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</Button>
           {!adding && <Button disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</Button>}
         </div>
         <p>Privatni osvrt sprema se uz rad i vidiš ga samo ti. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</p>
@@ -219,13 +329,13 @@ function StudentWork(props: StudentProps) {
           {share && otherTitle && <p>Naslov uz osvrt · {otherTitle}</p>}
           <Checkbox label="Prikaži i mentoru" checked={share} disabled={data.busy} onChange={e => setShare(e.target.checked)} />
           <div className={styles.row}>
-            <Button tone="quiet" disabled={data.busy} onClick={() => { setAdding(false); setShare(false); }}>Odustani</Button>
-            <Button busy={data.busy} disabled={!data.items} onClick={save}>Spremi osvrt</Button>
+            <Button tone="quiet" disabled={data.busy} onClick={() => { setAdding(false); setShare(false); data.setNotice(""); }}>Odustani</Button>
+            <Button busy={data.busy} disabled={!data.canCreate} onClick={save}>Spremi osvrt</Button>
           </div>
         </section>}
         <Select label="Osvrti po vještini" options={[{ value: "", label: "Sve vještine" }, ...choices]} value={filter}
           onChange={e => { setFilter(e.target.value); setConfirm(null); }} />
-        {personal.map(card => <article key={card.id} className={styles.card}>
+        {personal.map(card => <article key={card.id} className={styles.card} {...data.cardEvents}>
           <RecordText card={card} />
           <small>Samo u studentskom prikazu</small>
           {confirm === confirmation(card, "share") ? <div className={styles.row}>
@@ -245,7 +355,7 @@ function StudentWork(props: StudentProps) {
             <Button tone="quiet" disabled={data.busy} onClick={() => setConfirm(confirmation(card, "revoke"))}>Izbriši osvrt</Button>
           </div>}
         </article>)}
-        {shared.map(card => <article key={card.id} className={styles.card}>
+        {shared.map(card => <article key={card.id} className={styles.card} {...data.cardEvents}>
           <RecordText card={card} />
           <small>Prikazano mentoru</small>
           {privateFull && confirm === confirmation(card, "revoke") ? <>
@@ -278,31 +388,35 @@ function StudentWork(props: StudentProps) {
 }
 
 type FeedbackDraft = { text: string; revision: number };
-function MentorCard({ card, data, drafts, title }: {
-  card: PortfolioItem; data: AccessState; drafts: Map<string, FeedbackDraft>; title: string;
+function MentorCard({ id, card, data, drafts, title }: {
+  id: string; card: PortfolioItem | null; data: AccessState; drafts: Map<string, FeedbackDraft>; title: string;
 }) {
-  const [draft, edit] = useState<FeedbackDraft | null>(() => drafts.get(card.id) ?? null);
+  const [draft, edit] = useState<FeedbackDraft | null>(() => drafts.get(id) ?? null);
   const setDraft = (value: FeedbackDraft | null) => {
-    if (value) drafts.set(card.id, value);
-    else drafts.delete(card.id);
+    if (value) drafts.set(id, value);
+    else drafts.delete(id);
     edit(value);
   };
-  const stale = draft !== null && draft.revision !== card.revision;
-  return <article className={styles.card}>
-    <RecordText card={card} currentTitle={title} />
+  const stale = card !== null && draft !== null && draft.revision !== card.revision;
+  return <article className={styles.card} {...data.cardEvents}>
+    {card && <RecordText card={card} currentTitle={title} />}
     {draft ? <>
-      <TextArea autoFocus label="Komentar mentora" maxLength={1800} busy={data.busy}
+      {/* Only an explicit edit should take focus. Restored sibling drafts must not. */}
+      <TextArea autoFocus={!drafts.has(id)} label="Komentar mentora" maxLength={1800} busy={data.busy}
+        onFocus={event => { data.focused.current = event.currentTarget; }}
+        onBlur={() => { data.focused.current = null; }}
+        data-local-draft={id}
         placeholder="Koji sljedeći korak predlažeš?" value={draft.text}
         onChange={event => setDraft({ ...draft, text: event.target.value })} />
       {stale && <p role="alert">Osvrt je promijenjen. Prije nastavka usporedi nacrt s novim komentarom.</p>}
       <div className={styles.row}>
-        <Button tone="quiet" disabled={data.busy} onClick={() => setDraft(null)}>Odustani</Button>
-        {stale ? <Button onClick={() => setDraft({ ...draft, revision: card.revision })}>Zadrži moj nacrt</Button> :
+        <Button data-discard-draft="" tone="quiet" disabled={data.busy} onClick={() => setDraft(null)}>Odustani</Button>
+        {card && (stale ? <Button onClick={() => setDraft({ ...draft, revision: card.revision })}>Zadrži moj nacrt</Button> :
           <Button busy={data.busy} disabled={!draft.text.trim()} onClick={() => void data.send({
-            lane: "portfolio", op: "feedback", id: card.id, revision: draft.revision, text: draft.text.trim().normalize("NFC"),
-          }, "Komentar je dostupan studentu.", () => setDraft(null))}>Spremi komentar</Button>}
+            lane: "portfolio", op: "feedback", id, revision: draft.revision, text: draft.text.trim().normalize("NFC"),
+          }, "Komentar je dostupan studentu.", () => setDraft(null))}>Spremi komentar</Button>)}
       </div>
-    </> : <Button tone="secondary" disabled={data.busy}
+    </> : card && <Button tone="secondary" disabled={data.busy}
       onClick={() => edit({ text: card.feedback, revision: card.revision })}>
       {card.feedback ? "Uredi komentar" : "Ostavi komentar"}
     </Button>}
@@ -325,13 +439,14 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
   }, [data.items, data.error, drafts]);
   const items = data.items ?? [];
   const [skill, setSkill] = useState("");
+  const slots = data.held ? [{ id: data.held, card: null }] : items.map(card => ({ id: card.id, card }));
   const names = Array.from(new Set(items.map(item => item.skill)));
   const selected = names.includes(skill) ? skill : "";
   return <section className={styles.teacher} aria-label="Portfelj napretka">
     <header className={styles.row}>
       <Button tone="quiet" autoFocus onClick={onClose}>Natrag u Studio</Button>
       <span>{title}</span>
-      <Button tone="secondary" disabled={data.busy} onClick={() => void data.refresh()}>Osvježi</Button>
+      <Button tone="secondary" disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</Button>
     </header>
     <div className={styles.wrap}>
       <h2>Portfelj napretka</h2>
@@ -341,8 +456,8 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
           <h3>Podijeljeni osvrti</h3>
           {data.items && !items.length && <p>Nema podijeljenih osvrta.</p>}
           <div className={styles.timeline}>
-            {items.map(item => <div key={item.id} hidden={!!selected && selected !== item.skill}>
-              <MentorCard card={item} data={data} drafts={drafts} title={title} />
+            {slots.map(({ id, card }) => <div key={id} hidden={!!selected && selected !== card?.skill}>
+              <MentorCard id={id} card={card} data={data} drafts={drafts} title={title} />
             </div>)}
           </div>
         </div>

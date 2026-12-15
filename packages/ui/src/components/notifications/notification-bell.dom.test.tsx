@@ -49,6 +49,16 @@ const button = (name: string | RegExp) => {
 const views = () => [...document.querySelectorAll('[aria-label="Prikaz obavijesti"] button')].map((b) => b.textContent);
 
 describe("NotificationBell archive", () => {
+  it("returns from a filtered empty view to the inbox and focuses its heading", () => {
+    mount();
+    act(() => button(labels.filterRead).click());
+    expect(document.body.textContent).toContain(labels.noneRead);
+    act(() => button("Sve obavijesti").click());
+    expect(document.activeElement).toBe(document.querySelector('[role="dialog"] h2'));
+    expect(document.body.textContent).toContain("Novi komentar na radu");
+    expect(document.body.textContent).not.toContain(labels.noneRead);
+  });
+
   it("moves a line to its own view and takes it back with Poništi", () => {
     mount();
     act(() => button(labels.hideOne).click());

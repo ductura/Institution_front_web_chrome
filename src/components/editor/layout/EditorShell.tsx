@@ -39,13 +39,79 @@ export type EditorShellProps = {
   closeLabel: string;
 };
 
-export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, dock, children, controls, className, style, focus }: {
+export function EditorShellFrame({ header, headerNote, tools, rail, panel, status, dock, children, controls, className, style, focus, experience }: {
   header: ReactNode; headerNote?: ReactNode; tools?: ReactNode; rail?: ReactNode; panel?: ReactNode; status: ReactNode;
   /** STUD-1: the phone's bottom dock, a grid row of its own under the status bar. */
   dock?: ReactNode;
   children: ReactNode; controls?: ReactNode; className?: string; style?: CSSProperties; focus?: boolean;
+  /** Shared sample/native continuous text workspace. */
+  experience?: boolean;
 }) {
   const stage = useRef<HTMLElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  // Safari can move and shrink only the visual viewport while the keyboard is open.
+  // Leave native pinch zoom and the layout of other editors alone.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const root = frame.current;
+    const scroll = stage.current;
+    if (!experience || !viewport || !root || !scroll) return;
+    const phone = window.matchMedia("(any-pointer: coarse) and (max-width: 920px)");
+    let pending = 0;
+    // A notice or a late citation label can move the line after the keyboard has settled.
+    const paper = scroll.querySelector("article");
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => schedule());
+    const reset = () => {
+      observer?.disconnect();
+      root.style.removeProperty("--writing-top");
+      root.style.removeProperty("--writing-height");
+      root.removeAttribute("data-writing-viewport");
+    };
+    const fit = () => {
+      pending = 0;
+      const field = document.activeElement;
+      if (!phone.matches || !field?.matches('.ProseMirror[contenteditable="true"]') || !scroll.contains(field)
+          || viewport.scale > 1.05 || viewport.height <= 0 || window.innerHeight - viewport.height < 80) {
+        reset();
+        return;
+      }
+      if (paper && !root.hasAttribute("data-writing-viewport")) observer?.observe(paper);
+      root.style.setProperty("--writing-top", Math.max(0, viewport.offsetTop) + "px");
+      root.style.setProperty("--writing-height", viewport.height + "px");
+      root.setAttribute("data-writing-viewport", viewport.height < 260 ? "short" : "normal");
+      const selection = window.getSelection();
+      if (!selection?.rangeCount || !selection.isCollapsed || !field.contains(selection.anchorNode)) return;
+      const range = selection.getRangeAt(0);
+      const caret = range.getBoundingClientRect();
+      // The trailing space after an inline citation can have an empty caret rectangle.
+      const node = range.startContainer;
+      const adjacent = node.nodeType === Node.TEXT_NODE
+        ? node.previousSibling : node.childNodes[range.startOffset - 1];
+      const line = caret.height ? caret : (adjacent instanceof Element ? adjacent :
+        node instanceof Element ? node : node.parentElement)?.getBoundingClientRect();
+      if (!line?.height) return;
+      const area = scroll.getBoundingClientRect();
+      const delta = line.bottom > area.bottom - 8 ? line.bottom - area.bottom + 8
+        : line.top < area.top + 8 ? line.top - area.top - 8 : 0;
+      if (delta) scroll.scrollBy({ top: delta, behavior: "instant" });
+    };
+    const schedule = () => { if (!pending && (phone.matches || root.hasAttribute("data-writing-viewport"))) pending = requestAnimationFrame(fit); };
+    schedule();
+    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("scroll", schedule);
+    window.addEventListener("resize", schedule);
+    root.addEventListener("focusin", schedule);
+    root.addEventListener("focusout", schedule);
+    return () => {
+      cancelAnimationFrame(pending);
+      viewport.removeEventListener("resize", schedule);
+      viewport.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      root.removeEventListener("focusin", schedule);
+      root.removeEventListener("focusout", schedule);
+      reset();
+    };
+  }, [experience]);
   // STUD-3: the sheet keeps its true width (794 px) when the stage has room; a narrower stage draws it scaled down to fit,
   // like "page width" in Word. Only the view changes, not the document. A phone reflows the text instead.
   useEffect(() => {
@@ -64,14 +130,14 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
   }, []);
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).
-  return <div className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus}>
+  return <div ref={frame} className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus} data-work-experience={experience ? "" : undefined}>
     {/* ED-CIJELI: the one skip link of the page is the root layout's (src/app/layout.tsx, first in tab order); it leads to this main. */}
     <div className={styles.top} data-editor-chrome>{header}</div>
     {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}
     {tools != null && <div className={styles.tools} data-editor-chrome>{tools}</div>}
     <div className={styles.body}>
       {rail}
-      <main id="sadrzaj" ref={stage} tabIndex={-1} className={styles.stage}>{children}</main>
+      <main id="sadrzaj" ref={stage} tabIndex={-1} className={styles.stage} data-work-scroll>{children}</main>
       {panel}
     </div>
     <div className={styles.status}>{status}</div>

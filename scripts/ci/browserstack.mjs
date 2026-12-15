@@ -1,4 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { checkReplay, loadReplay } from './browserstack-replay.mjs';
+import { checkEditor } from './browserstack-editor.mjs';
 import { exercise } from './browserstack-scenario.mjs';
 
 const devices = {
@@ -6,10 +8,15 @@ const devices = {
   samsung: ['Samsung Galaxy S23', '13.0', 'Chrome'],
 };
 const phone = process.argv[2];
+const replayOnly = process.env.REPLAY_ONLY === 'true';
+const editorOnly = process.env.EDITOR_ONLY === 'true';
+const offline = replayOnly || editorOnly;
+if (editorOnly && (replayOnly || phone !== 'iphone')) throw new Error('Editor requires a dedicated iPhone run');
+if (replayOnly && phone !== 'iphone') throw new Error('Replay requires iphone');
 if (!Object.hasOwn(devices, phone)) throw new Error('Expected iphone or samsung');
 const [deviceName, osVersion, browserName] = devices[phone];
 const { STAGING_URL, BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } = process.env;
-if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL))
+if (!BROWSERSTACK_USERNAME || !BROWSERSTACK_ACCESS_KEY || (!offline && !/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(STAGING_URL)))
   throw new Error('Configure BrowserStack and the staging origin');
 const auth = Buffer.from(BROWSERSTACK_USERNAME + ':' + BROWSERSTACK_ACCESS_KEY).toString('base64');
 const endpoint = 'https://hub-cloud.browserstack.com/wd/hub/session';
@@ -78,6 +85,118 @@ async function reportLoad() {
     console.log(phone, 'load', JSON.stringify(metrics));
   } catch { console.log(phone, 'load metrics unavailable'); }
 }
+// Safari's web coordinates can shift when the software keyboard opens.
+// Ask iOS to locate and tap the same accessible button on the device.
+async function tapKeyboardInSafari() {
+  const web = await command('/context', undefined, 'GET');
+  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
+  await command('/context', { name: 'NATIVE_APP' });
+  try {
+    const control = await command('/element', { using: 'accessibility id', value: 'Spusti tipkovnicu' });
+    if (!control?.[elementKey]) throw new Error('Missing native control');
+    await command('/element/' + encodeURIComponent(control[elementKey]) + '/click', {});
+  } finally {
+    await command('/context', { name: web });
+  }
+}
+// Use native accessibility targets first. Safari's toolbar can offset web
+// coordinates, and the menu can format dates differently from the HTML option.
+async function nativeControls(run) {
+  const web = await command('/context', undefined, 'GET');
+  if (!web || web === 'NATIVE_APP') throw new Error('Missing Safari context');
+  await command('/context', { name: 'NATIVE_APP' });
+  try {
+    const find = async (using, value) => (await command('/elements', { using, value }))[0]?.[elementKey];
+    const click = id => command('/element/' + encodeURIComponent(id) + '/click', {});
+    const named = label => find('accessibility id', label);
+    const visible = predicate => find('-ios predicate string', 'visible == 1 AND (' + predicate + ')');
+    return await run({ find, click, named, visible });
+  } finally {
+    await command('/context', { name: web });
+  }
+}
+
+async function tapAccessible(selector) {
+  stage = 'locate accessible control';
+  const label = await execute('return document.querySelector(arguments[0]).getAttribute("aria-label")', selector);
+  const tapped = await nativeControls(async ({ named, click }) => {
+    const id = label && await named(label);
+    if (!id) return false;
+    stage = 'native control tap';
+    await click(id);
+    return true;
+  });
+  if (!tapped) await actions.tap(selector);
+  console.log('Control tap', tapped ? 'native' : 'web');
+}
+
+// A focused search field moves the visual viewport in Safari. Address the
+// synthetic source and the actual form button by their visible iOS labels.
+async function tapEditor(selector, action) {
+  if (!action) return selector.includes('aria-label') ? tapAccessible(selector) : actions.tap(selector);
+  stage = 'native citation ' + action;
+  const predicate = action === 'source'
+    ? 'label BEGINSWITH "Vrtlar (2022)" OR name BEGINSWITH "Vrtlar (2022)"'
+    : 'type == "XCUIElementTypeButton" AND (label == "Umetni" OR name == "Umetni")';
+  await sleep(500);
+  const tapped = await nativeControls(async ({ visible, click }) => {
+    const id = await visible(predicate);
+    if (!id) return false;
+    await click(id);
+    return true;
+  });
+  console.log('Citation', action, tapped ? 'native' : 'web');
+  if (!tapped) await actions.tap(selector);
+}
+
+async function chooseSession(selector, number) {
+  stage = 'session choice ' + number;
+  const label = await execute(
+    'return Array.from(document.querySelector(arguments[0]).options).find(o => Number(o.value) === arguments[1]).textContent',
+    selector, number);
+  await pickOption(selector, label, number);
+  stage = 'confirm session ' + number;
+}
+
+async function pickOption(selector, label, number) {
+  await tapAccessible(selector);
+  stage = number ? 'native session ' + number : 'native paragraph style';
+  await nativeControls(async ({ find, click, named, visible }) => {
+    const match = async () => {
+      if (!number) {
+        const item = await named(label);
+        if (item) return { item };
+        const wheel = await find('class name', 'XCUIElementTypePickerWheel');
+        return wheel && { wheel };
+      }
+      const prefix = 'Sesija ' + number + ',';
+      const item = await named(label) || await visible(
+        `label BEGINSWITH "${prefix}" OR name BEGINSWITH "${prefix}" OR value BEGINSWITH "${prefix}"`);
+      if (item) return { item };
+      const short = await visible(
+        `type IN {"XCUIElementTypeButton","XCUIElementTypeMenuItem","XCUIElementTypeCell"} AND label == "Sesija ${number}"`);
+      if (short) return { item: short };
+      const wheel = await find('class name', 'XCUIElementTypePickerWheel');
+      return wheel && { wheel };
+    };
+    const choice = await until(match, 12000).catch(async error => {
+      // Only report control counts. Never dump a device's accessibility tree.
+      for (const type of ['MenuItem', 'PickerWheel', 'PopUpButton', 'Cell', 'Button']) {
+        const elements = await command('/elements', { using: 'class name', value: 'XCUIElementType' + type });
+        console.log('Picker', type, elements.length);
+      }
+      throw error;
+    });
+    if (choice.item) {
+      await click(choice.item);
+    } else {
+      await command('/element/' + encodeURIComponent(choice.wheel) + '/value', { text: label, value: [label] });
+      const done = await named('Done') || await named('Gotovo');
+      if (done) await click(done);
+    }
+  });
+}
+
 const actions = {
   async wait(selector, text = '', limit) {
     stage = 'wait ' + selector;
@@ -90,8 +209,18 @@ const actions = {
     await command(await element(selector) + '/click', {});
   },
   async type(selector, text) {
+    stage = 'editor focus';
+    const focused = () => execute('return document.activeElement === document.querySelector(arguments[0])', selector);
+    if (phone === 'iphone') {
+      await sleep(600);
+      if (!await focused()) {
+        console.log(phone, 'paragraph not focused, trying the writing control');
+        await actions.tap(editorOnly ? '[data-student-dock] [data-dock="write"]' : '#dock [data-act="startWriting"]');
+        stage = 'editor focus after writing control';
+      }
+    }
+    await until(focused);
     stage = 'text input';
-    await until(() => execute('return document.activeElement === document.querySelector(arguments[0])', selector));
     const length = () => execute('return document.querySelector(arguments[0]).textContent.length', selector);
     const before = await length();
     await command(await element(selector) + '/value', { text, value: [...text] });
@@ -109,9 +238,47 @@ const actions = {
   async dismissKeyboard() {
     stage = 'dismiss keyboard';
     const button = '#dock [data-act="keyboard"]';
-    if (await execute('return !!document.querySelector(arguments[0])?.getClientRects().length', button))
+    const closed = () => execute(`
+      return window.__keyboardButtonHit === true &&
+        !document.body.classList.contains('typing') &&
+        document.activeElement !== document.querySelector('#writing') &&
+        !!document.querySelector('#dock .mob')?.getClientRects().length;
+    `);
+    // Wait for the software keyboard animation before locating the dock.
+    await sleep(600);
+    await execute(`
+      const control = document.querySelector(arguments[0]);
+      window.__keyboardButtonHit = false;
+      for (const event of ['touchend', 'click']) {
+        control.addEventListener(event, () => { window.__keyboardButtonHit = true; }, { once: true });
+      }
+    `, button);
+    if (phone === 'iphone') {
+      stage = 'iOS keyboard button';
+      const geometry = await execute(`
+        const r = document.querySelector(arguments[0]).getBoundingClientRect();
+        const v = window.visualViewport;
+        return [r.top, r.bottom, v.offsetTop, v.height, v.scale].map(n => Math.round(n * 100) / 100);
+      `, button);
+      console.log(phone, 'button top/bottom, viewport offset/height/scale', geometry);
+      try {
+        await tapKeyboardInSafari();
+        console.log(phone, 'native keyboard tap sent');
+      } catch {
+        console.log(phone, 'native tap unavailable');
+        if (!await closed()) await actions.tap(button);
+      }
+    } else {
       await actions.tap(button);
-    await until(() => execute("return !document.body.classList.contains('typing')"));
+    }
+    stage = 'wait for keyboard dismissal';
+    try {
+      await until(closed, 6000);
+    } catch (error) {
+      console.log(phone, 'keyboard hit', await execute('return window.__keyboardButtonHit === true'));
+      throw error;
+    }
+    console.log(phone, 'keyboard control OK');
     await sleep(450);
   },
   async rotate(orientation) {
@@ -129,17 +296,40 @@ const actions = {
 try {
   const result = await command('', { capabilities: { alwaysMatch: {
     browserName,
+    // A JS click on an iOS paragraph can leave the keyboard closed.
+    ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
-      projectName: 'Ductura', buildName: 'Staging ' + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
-      sessionName: 'Sample work ' + phone, video: true,
+      projectName: 'Ductura', buildName: (editorOnly ? 'Editor ' : replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
+      sessionName: editorOnly ? 'Student editor iPhone' : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
     },
   } } });
   if (!result.sessionId) throw new Error('Missing session');
   session = '/' + encodeURIComponent(result.sessionId);
-  stage = 'open sample';
-  await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
-  await exercise(actions);
+  if (!offline) {
+    stage = 'open sample';
+    await command('/url', { url: STAGING_URL + '/aplikacija/ogledni-rad' });
+    await exercise(actions);
+  }
+  if (phone === 'iphone') {
+    stage = 'prepare secure context';
+    await command('/url', { url: 'https://example.com/' });
+    const mark = step => { stage = step; };
+    await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
+    if (editorOnly) {
+      await checkEditor({ ...actions, execute, until, stage: mark, choose: pickOption,
+        keyboardVisible: async shown => {
+          mark(shown ? 'show iOS keyboard' : 'hide iOS keyboard');
+          await nativeControls(({ visible }) => until(async () =>
+            Boolean(await visible('type == "XCUIElementTypeKeyboard"')) === shown, 10000));
+        },
+        tap: tapEditor,
+      });
+    } else {
+      stage = 'render replay';
+      await checkReplay({ ...actions, execute, until, tap: tapAccessible, choose: chooseSession });
+    }
+  }
   passed = true;
 } catch (error) {
   let reason = 'driver error';
@@ -147,14 +337,34 @@ try {
   else if (error.name === 'TimeoutError') reason = 'command timeout';
   else if (error.message === 'Timeout') reason = 'condition timeout';
   console.error('BrowserStack failed:', stage, reason);
-  if (session) await reportLoad();
+  if (session) {
+    await reportLoad();
+    try {
+      if (editorOnly) console.log('Editor state', await execute(`
+        const visible = s => !!document.querySelector(s)?.getClientRects().length;
+        return { list: visible('[role="listbox"]'), source: visible('[role="option"]'),
+          submit: visible('form button[type="submit"]'), citation: visible('[data-citation]'),
+          focused: document.activeElement?.matches('.ProseMirror'), landscape: innerWidth > innerHeight };
+      `));
+      else console.log('Replay state', await execute(`
+        return {
+          secure: window.isSecureContext, crypto: !!window.crypto?.subtle,
+          styles: !!document.adoptedStyleSheets?.length,
+          fixtureError: !!document.body?.dataset.error,
+          mounted: !!document.querySelector('[data-rp-window]'),
+          pickerFocused: !!document.activeElement?.matches('[data-rp-v5] select'),
+          second: document.querySelector('[data-rp-v5] select')?.value === '2',
+          playing: !!document.querySelector('[data-play][aria-pressed=true]')
+        };`));
+    } catch { console.log('Replay metrics unavailable'); }
+  }
   process.exitCode = 1;
 } finally {
   if (session) {
     try {
       await execute('browserstack_executor: ' + JSON.stringify({
         action: 'setSessionStatus',
-        arguments: { status: passed ? 'passed' : 'failed', reason: passed ? 'Sample work passed' : stage },
+        arguments: { status: passed ? 'passed' : 'failed', reason: passed ? 'Device checks passed' : stage },
       }));
     } catch { console.error('Could not report result'); process.exitCode = 1; }
     try { await command('', undefined, 'DELETE'); }

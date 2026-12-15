@@ -10,6 +10,8 @@ import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
+import { StudentReplayLink } from "../StudentReplayLink";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
@@ -21,14 +23,14 @@ import { TextMenu } from "./TextMenu";
 import styles from "./SelectionBubble.module.css";
 
 type Shown = { readonly actions: BubbleAction[]; readonly box: Box };
-type Props = { editor: Editor; workId: string; version: number | undefined; delay?: number };
+type Props = { replayHref?: string | undefined; editor: Editor; workId: string; version: number | undefined; delay?: number };
 
-export function SelectionBubbleHost({ workId, confirmedWorkSchemaVersion }: { workId: string; confirmedWorkSchemaVersion?: number }) {
+export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion }: { replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number }) {
   const editor = useLocalEditor();
   if (!editor) return null;
   return (
     <>
-      <SelectionBubble editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
+      <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
       <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
     </>
   );
@@ -48,7 +50,7 @@ function selectionBox(editor: Editor, from: number, to: number): Box {
   }
 }
 
-export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: Props) {
+export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS }: Props) {
   const [shown, setShown] = useState<Shown | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const run = useSelectionActions(editor, workId, version);
@@ -114,13 +116,19 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
     if (value === null) chain.unsetHighlight().run(); else chain.setHighlight(value).run();
   };
 
-  if (!shown) return null;
+  if (!shown || editor.isDestroyed) return null;
+  const { $from, $to, empty } = editor.state.selection;
+  const paragraph = !empty && $from.sameParent($to) && $from.parent.type.name === "paragraph"
+    ? $from.parent.attrs[NODE_ID_ATTRIBUTE] : null;
   return createPortal(
     <div ref={box} className={styles.bubble} role="toolbar" aria-label={t.label} data-selection-bubble=""
       onMouseDown={(event) => event.preventDefault()}>
       {shown.actions.map((a) => (
         <button key={a} type="button" data-act={a} onClick={() => { setShown(null); run(a); }}>{t.actions[a]}</button>
       ))}
+      {replayHref && typeof paragraph === "string" && (
+        <StudentReplayLink href={replayHref} paragraph={paragraph} />
+      )}
       {canMark && (
         <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
       )}

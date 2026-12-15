@@ -189,8 +189,9 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
-  return <SummaryPage port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
+  const replayHref = `${workHref}${VIEWS.replay.suffix}`;
+  return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
     after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 
@@ -204,6 +205,13 @@ function KindWorkReview({ documentId, current }: { documentId: string; current: 
   </>;
 }
 
+// A 204 confirms this live work exists before its first publication. Keep the
+// same private workspace through a tab pause and the arrival of the first text.
+export function emptyStudioDraft(view: ReturnType<typeof useLiveView>["view"]): boolean {
+  return view.empty && view.document === null && view.hash === null && !liveStopped(view)
+    && view.connection !== "loading" && !view.submitted && !view.awaitingPublication;
+}
+
 function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {
   const rubricCall = useMemo(() => createApi(), []);
   const { view, current, resumeReturnedWork } = useLiveView(documentId, session);
@@ -213,10 +221,11 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const comments = useComments(documentId, current, !stopped);
   const textRef = useRef<HTMLDivElement>(null);
   // WEB-2153: use the older text-elements route only when the live reader has not shown text.
-  const elementsState = useTextElements(documentId, !stopped && view.document === null && view.connection === "retrying", current);
+  const fallback = !stopped && view.document === null && !view.empty && view.connection === "retrying";
+  const elementsState = useTextElements(documentId, fallback, current);
   // NAS-R19: a v3 text with citations or footnotes is drawn as elements whenever the shared reader holds it.
   const liveElements = useMemo(() => (stopped ? null : elementsOfLive(view.document)), [stopped, view.document]);
-  const shownElements = liveElements ?? elementsState.elements;
+  const shownElements = liveElements ?? (fallback ? elementsState.elements : null);
   const [draft, setDraft] = useState<TextAnchor | null>(null);
   // WEB-V17-BANK-INSERT: a bank text on its way into the new comment.
   const [insertion, setInsertion] = useState<BankInsertion | null>(null);
@@ -254,9 +263,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
     <MobileReview>
       <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
-        sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
+        emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
-        placed={placed} selection={draft}
+        reviewDocument={stopped || comments.outcome?.stale || revision === null ? null : view.document} placed={placed} selection={draft}
         onStudioComment={(id, quote, body, startHint) => {
           if (stopped || !current() || !view.document || comments.outcome?.kind !== "ok") return false;
           // Recheck the passage against the verified work. Never retarget an open draft
@@ -272,6 +281,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           if (body.trim()) setChecked({ n: 1, text: body });
           return true;
         }}
+        planRevision={comments.outcome?.stale ? null : revision}
         changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
           triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
         connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
@@ -294,7 +304,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
             </>
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
-              {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
+              {fallback && elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
               <LiveText view={view} pendingReturnNote={view.awaitingPublication ? workText.awaitingPublication : undefined} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
                 renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />

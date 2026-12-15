@@ -7,13 +7,15 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, use
 import { currentHeading, numberedHeadings } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
-import { useLocalEditor } from "../LocalDocument";
+import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import styles from "../SidePanels.module.css";
+import { WORK_PANEL_ORDER } from "../experience/work-experience";
 import { useContextAlerts } from "./context-alerts";
 import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 import { PANEL_ICONS } from "./panel-icons";
+import { PlanTarget } from "../../../../packages/app/src/host/editor/comments/PlanTarget";
 import { StudentPanelIcon } from "../../../../packages/app/src/host/editor/right/StudentPanelIcon";
 import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
 
@@ -38,18 +40,20 @@ function PanelView({ title, children }: { title: string; children: ReactNode }) 
   </div>;
 }
 
-const TAB_ORDER: readonly PanelGroup[] = ["comments", "sources", "review", "work", "assistant"];
+const TAB_ORDER = WORK_PANEL_ORDER;
 
 export type { PanelGroup };
 /** `footer` (ED-77): the host's row at the foot of the panel, as the prototype's `#pfoot`; not in the icon strip (c). */
 export type RightSections = Partial<Record<PanelGroup, ReactNode>> & {
+  /** Before Start there is no document to attach a comment to. */
+  commentsAvailable?: boolean;
   footer?: ReactNode;
   /** ED-CIJELI D38 (prototype right.js vContext): the host's notes of the chapter under the cursor, "Za pogledati u tekstu". */
   hints?: ReactNode;
 };
 
 function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: (group: PanelGroup) => void; comments?: ReactNode; hints?: ReactNode; fresh?: number }) {
-  const editor = useLocalEditor();
+  const editor = useWorkspaceEditor();
   const chapter = useEditorState({ editor, selector: ({ editor: instance }) => {
     if (!instance || instance.isDestroyed) return null;
     const { doc, selection } = instance.state;
@@ -119,14 +123,22 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       : group === "work" && fresh > 0 ? { value: fresh, label: freshLabel(fresh) }
         : group === "review" && blocking > 0 ? { value: blocking, label: blockingLabel(blocking) } : undefined;
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
-  const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
+  // Both tabs stay mounted. Share the existing comment session with the work tab.
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const tabbed = (layout === "a" || (layout === "c" && sheet)) && groups.includes("work") && sections.work != null;
+  const content = (group: PanelGroup) => {
+    const node = sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
+    if (group === "work" && tabbed) return <><div ref={setTarget} />{node}</>;
+    if (group === "comments") return <PlanTarget.Provider value={tabbed ? target : "inline"}>{node}</PlanTarget.Provider>;
+    return node;
+  };
   const shown = selection ?? (drawer ? groups[0] : null);
   // STUD-4 (student package `renderRight`): the five tabs always stand in the package's order, whatever order the person keeps.
   const tabOrder = TAB_ORDER.filter((id) => groups.includes(id)).concat(groups.filter((id) => !TAB_ORDER.includes(id)));
   const [picked, setPicked] = useState<PanelGroup | null>(null);
   const openTab = tabOrder.includes(selection ?? picked ?? tabOrder[0]!) ? (selection ?? picked ?? tabOrder[0]!) : tabOrder[0]!;
   const chooseTab = (id: PanelGroup) => { setPicked(id); onSelect(id); };
-  const openPlan = tabOrder.includes("work") ? () => {
+  const openPlan = tabOrder.includes("work") && sections.work != null ? () => {
     chooseTab("work");
     document.getElementById("right-tab-work")?.focus();
   } : undefined;
@@ -142,7 +154,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   };
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
   const view = (group: PanelGroup) => <PanelView title={label(group)}>{content(group)}</PanelView>;
-  return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>
+  return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout} data-drawer={drawer}>
     <div className={styles.rightScroll} data-panel-scroll="">
     {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); it stands in the Mentor tab's "⋯" menu. */}
     {((layout !== "a" && !sheet) || !groups.includes("comments")) && <div className={styles.rightSettings}>{settings}</div>}
@@ -157,7 +169,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
       {tabOrder.map((id) => <div key={id} role="tabpanel" id={`right-panel-${id}`} aria-labelledby={`right-tab-${id}`} className="panel-tabs__panel right-tabs__panel" hidden={id !== openTab}>
-        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan}>{content(id)}</MentorTab> : content(id)}
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(id)}</MentorTab> : content(id)}
       </div>)}
     </div>}
     {layout === "b" && <>
@@ -187,7 +199,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {tabOrder.map((id) => <div key={id} id={`right-panel-${id}`} role="tabpanel" aria-labelledby={`right-tab-${id}`}
         hidden={id !== openTab} data-panel-content="" className={styles.rightContent}>
-        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan}>{content(id)}</MentorTab> : view(id)}
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(id)}</MentorTab> : view(id)}
       </div>)}
     </>}
     {layout === "c" && !sheet && <>

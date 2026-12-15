@@ -34,6 +34,7 @@ async function fillAndReview(page: Page) {
 
 test("confirmed publish: loading text, then back to /nastavnik with a toast that leaves after 3200 ms", async ({ page }, info) => {
   await teacherWithCourses(page);
+  await page.route(`**/api/v1/teacher/assignments/12345678-0000-4000-8000-000000000013/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   let confirm!: () => void;
   const confirmed = new Promise<void>((resolve) => { confirm = resolve; });
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, async (route) => {

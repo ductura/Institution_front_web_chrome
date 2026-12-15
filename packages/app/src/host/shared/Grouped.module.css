@@ -17,17 +17,18 @@
   margin-bottom: 12px;
 }
 .search {
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
   margin-bottom: 12px;
-  border: 1px solid var(--rule-2);
-  background: var(--field);
-  border-radius: 11px;
-  padding: 0 12px;
-  color: inherit;
-  font: inherit;
-  min-height: 44px;
+}
+.empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 8px;
+}
+.empty p {
+  margin: 0;
+  color: var(--ink-2);
 }
 .controls select,
 .controls button,
@@ -98,8 +99,8 @@
   min-width: 44px;
 }
 @container (max-width:540px) {
-  .search {
-    font-size: 16px;
+  .root .search {
+    --sf-fs: 16px;
   }
   .controls {
     justify-content: space-between;
@@ -131,4 +132,13 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* The group button already displays this status. Keep the card's accessible name. */
+.root[data-group-scope="admin-roles"] .group > div > section > h2:first-child {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

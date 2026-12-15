@@ -242,14 +242,14 @@ export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList"]
  */
 function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: readonly EditorToolbarGroup[], prefs: ToolbarPrefs, foldRow: boolean, context = "", keep: readonly string[] = [], always = false): string[] {
   const [folded, setFolded] = useState<string[]>([]);
-  const [width, setWidth] = useState(0);
+  const [, setWidth] = useState(0);
   const [refits, setRefits] = useState(0);
   // ED-DIZ (alatna traka): the counters fill in after the fold, so the row can grow a line at the same width. A new
   // height only looks again (not in the key): starting over would change the height again and never settle.
   const [, setHeight] = useState(0);
   const onBar = customisableIds(groups).filter((id) => !prefs.off.includes(id));
-  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${width}|${refits}|${foldRow}|${context}|${keep.join(",")}`;
-  const last = useRef(key);
+  const key = `${onBar.join(",")}|${prefs.look}|${prefs.order.join(",")}|${refits}|${foldRow}|${context}|${keep.join(",")}`;
+  const last = useRef("");
   useLayoutEffect(() => {
     if (!on) return;
     const row = wrap.current?.closest<HTMLElement>("[data-student-tools]");
@@ -258,8 +258,11 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     const rowTools = row ? [...row.querySelectorAll<HTMLElement>(ROW_TOOLS)] : [];
     for (const tool of rowTools) tool.toggleAttribute("data-folded", foldRow && (folded.includes(rowToolKey(tool)) || (always && ALWAYS_MORE_ROW(rowToolKey(tool)))));
     if (row && wrap.current) hideLoneSeparators(row, wrap.current);
-    if (last.current !== key) {
-      last.current = key;
+    // Use the width already laid out on the first pass. The initial resize
+    // notification then checks the result without unfolding every tool.
+    const fitKey = key + "|" + Math.round((row ?? wrap.current)?.getBoundingClientRect().width ?? 0);
+    if (last.current !== fitKey) {
+      last.current = fitKey;
       if (folded.length > 0) { setFolded([]); return; }
     }
     const bar = wrap.current?.querySelector<HTMLElement>('[role="toolbar"]');
@@ -312,7 +315,8 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     if (observer && row) observer.observe(row);
     window.addEventListener("resize", measure);
     document.fonts?.addEventListener?.("loadingdone", refit);
-    void document.fonts?.ready.then(refit);
+    // Fonts already available at mount were included in the first measurement.
+    // loadingdone covers both pending and subsequent loads.
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", measure);

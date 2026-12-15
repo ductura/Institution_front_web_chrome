@@ -9,6 +9,7 @@ import { sessionRows, totals } from "../teacher/n06/timeline-model";
 import { duration } from "../teacher/n10/model";
 import { replayLink } from "../teacher/n09/entry";
 import s from "./overview.module.css";
+import replay from "./replay.module.css";
 
 type Props = {
   revision: number;
@@ -33,6 +34,8 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
   const sum = totals(rows);
   const [chosen, choose] = useState<string | null>(null);
   const current = rows.find(row => row.from === chosen) ?? rows.at(-1);
+  const previous = current && rows[current.index - 1];
+  const next = current && rows[current.index + 1];
   const origin = role === "student" ? "receipt" : "submitted";
   const restored = useRef(false);
   useEffect(() => {
@@ -60,12 +63,12 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
   return (
     <section className={s.overview} aria-label="Pregled predanog rada" data-role-view={role}>
       {heading}
-      <div className={s.row}>
-        <div><strong className={s.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
-          <time className={s.time} dateTime={submittedAt}>{formatDateTimeHr(submittedAt)}</time>
+      <div className={replay.strip}>
+        <div><strong className={replay.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
+          <time dateTime={submittedAt}>{formatDateTimeHr(submittedAt)}</time>
         </div>
-        <a className={s.play} href={replayLink(replayHref, origin)}>
-          <Icon name="play" />{t.linkReplay}
+        <a className={replay.play} href={replayLink(replayHref, origin, { kind: "step", index: 0 }) + "&predano=" + revision}>
+          <Icon name="play" />Reprodukcija predane verzije
         </a>
       </div>
       {sum && current && <>
@@ -90,8 +93,9 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
                 onClick={() => choose(rows[i]!.from)} />)}
             {points.length > 6 && <span aria-hidden="true" className={s.point} data-marker=""
               style={{ left: points[current.index]!.x + "%", insetBlockStart: points[current.index]!.y + "%" }} />}
-            {points.length > 6 && <input className={s.range} type="range" min={0} max={rows.length - 1}
-              aria-label="Odaberi sesiju na grafikonu" value={current.index} onChange={event => choose(rows[Number(event.target.value)]!.from)} />}
+            {points.length > 6 && <input className={s.range} type="range" min={1} max={rows.length}
+              aria-label="Odaberi sesiju na grafikonu" aria-valuetext={t.sessionOf(current.index + 1, rows.length) + " · " + current.day}
+              value={current.index + 1} onChange={event => choose(rows[event.target.valueAsNumber - 1]!.from)} />}
           </div>
           <figcaption>
             <span>{rows[0]!.day}</span>
@@ -101,18 +105,32 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
         </figure>}
         <div className={s.session}>
           <div>
-            <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" aria-describedby={gradient + "-time"}
-              value={current.from} onChange={event => choose(event.target.value)}>
-              {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day}</option>)}
-            </select>
-            <span id={gradient + "-time"} className={s.time} aria-live="polite">{current.time} · {duration(current.minutes)}</span>
+            <div className={s.picker}>
+              {rows.length > 1 && <button type="button" aria-label={t.prevSession} disabled={!previous}
+                onClick={() => previous && choose(previous.from)}><Icon name="right" /></button>}
+              <div className={s.choice}>
+                <span aria-hidden="true">{t.sessionOf(current.index + 1, rows.length)}<Icon name="down" /></span>
+                <select id="odabrana-sesija" ref={picker} aria-label="Sesija pisanja" aria-describedby={gradient + "-time"}
+                  value={current.from} onChange={event => choose(event.target.value)}>
+                  {rows.map(r => <option key={r.index} value={r.from}>{t.sessionOf(r.index + 1, rows.length)} · {r.day} · {r.time}</option>)}
+                </select>
+              </div>
+              {rows.length > 1 && <button type="button" aria-label={t.nextSession} disabled={!next}
+                onClick={() => next && choose(next.from)}><Icon name="right" /></button>}
+            </div>
+            <span id={gradient + "-time"} className={s.time} aria-live="polite" aria-atomic="true">
+              {current.day} · {current.time} · {duration(current.minutes)}
+            </span>
           </div>
-          <a href={replayLink(replayHref, origin, { kind: "session", at: current.from })}>
+          <a href={replayLink(replayHref, origin, { kind: "session", at: current.from }) + "&predano=" + revision}>
             <Icon name="play" />Pokreni sesiju
           </a>
         </div>
       </>}
-      <nav className={s.tools} aria-label="Alati predanog rada">{children}</nav>
+      <nav className={s.tools} aria-label="Alati predanog rada">
+        <a href={replayLink(replayHref, origin)}>{t.linkReplay} rada</a>
+        {children}
+      </nav>
     </section>
   );
 }

@@ -21,7 +21,8 @@ export function TextArea({ label, hint, error, busy = false, invalid = false, cl
       <label htmlFor={id} className={styles.label}>{label}</label>
       <textarea {...rest} id={id} rows={rows} className={`${styles.input} ${styles.area}`}
         readOnly={busy || rest.readOnly} aria-busy={busy || undefined}
-        aria-invalid={error || invalid ? true : undefined} aria-describedby={note ? `${id}-note` : undefined} />
+        aria-invalid={error || invalid ? true : rest["aria-invalid"]}
+        aria-describedby={[note && `${id}-note`, rest["aria-describedby"]].filter(Boolean).join(" ") || undefined} />
       {note && <p id={`${id}-note`} className={styles.note} data-error={error ? "" : undefined}>{note}</p>}
     </div>
   );

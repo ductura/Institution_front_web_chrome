@@ -2,10 +2,10 @@
 
 // The deck of the replay (REP-1, after the prototype): what is shown and where, the transport, the restart, the speed and
 // the one switch; the rail and the key come in as slots, so each can be worked on apart. Gold is for the play button only.
-import type { ReactNode, Ref } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 
 import { n09Messages as m } from "./messages.hr";
-import { SPEEDS, parseSpeed, type Speed } from "./model";
+import { MODES, type PlaybackMode, SPEEDS, parseSpeed, type Speed } from "./model";
 import { Glyph, PAUSE_PATH, PLAY_PATH, RESTART_PATH, SKIP_BACK_PATH, STEP_BACK_PATH } from "./icons";
 import styles from "./Replay.module.css";
 import deck from "./Deck.module.css";
@@ -19,6 +19,7 @@ export type DeckProps = {
   onToggle: () => void;
   atFirst: boolean; atLast: boolean; canStepBack: boolean; canStepForward: boolean;
   onFirst: () => void; onBack: () => void; onForward: () => void; onLast: () => void; onRestart: () => void;
+  mode: PlaybackMode; onMode: (mode: PlaybackMode) => void;
   speed: Speed; onSpeed: (speed: Speed) => void;
   pauseAtMarks: boolean; onPauseAtMarks: (on: boolean) => void;
   /** The notes above the controls and the rail under them. */
@@ -26,6 +27,8 @@ export type DeckProps = {
 };
 
 export function Deck(p: DeckProps) {
+  const touch = useRef<{ id: number; playing: boolean } | null>(null);
+  const released = useRef(-Infinity);
   return (
     <div className={styles.bar} role="group" aria-label={m.controlsLabel}>
       {p.above}
@@ -49,7 +52,26 @@ export function Deck(p: DeckProps) {
             <Glyph path={STEP_BACK_PATH} />
           </button>
           <button ref={p.playRef} type="button" className={styles.play} data-play aria-pressed={p.playing} aria-label={p.playing ? m.stop : m.play}
-            disabled={p.noSteps} onClick={p.onToggle}>
+            disabled={p.noSteps}
+            onPointerDown={(e) => {
+              if (e.pointerType !== "touch" || !e.isPrimary) return;
+              touch.current = { id: e.pointerId, playing: p.playing };
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+            }}
+            onPointerCancel={() => { touch.current = null; }}
+            onPointerUp={(e) => {
+              const start = touch.current;
+              if (!start || start.id !== e.pointerId) return;
+              touch.current = null;
+              released.current = performance.now();
+              const b = e.currentTarget.getBoundingClientRect();
+              if (e.clientX < b.left - 8 || e.clientX > b.right + 8 || e.clientY < b.top - 8 || e.clientY > b.bottom + 8) return;
+              if (start.playing === p.playing) p.onToggle();
+            }}
+            onClick={(e) => {
+              // Ignore the compatibility click after touch, preserving keyboard activation.
+              if (!e.detail || performance.now() - released.current >= 700) p.onToggle();
+            }}>
             <Glyph path={p.playing ? PAUSE_PATH : PLAY_PATH} size={22} />
           </button>
           <button type="button" className={deck.step} aria-label={m.stepForward} title={m.stepForward} disabled={!p.canStepForward} onClick={p.onForward}>
@@ -63,9 +85,15 @@ export function Deck(p: DeckProps) {
           <button type="button" className={`${deck.step} ${p.settings ? deck.restart : ""}`} aria-label={m.restart} title={m.restart} disabled={p.noSteps} onClick={p.onRestart}>
             <Glyph path={RESTART_PATH} />
           </button>
+          <span className={deck.pace}>
+          <select className={deck.mode} aria-label={m.mode} title={m.timing} value={p.mode}
+            onChange={(e) => p.onMode(MODES.find((v) => v === e.currentTarget.value) ?? "smart")}>
+            {MODES.map((v) => <option key={v} value={v}>{m.modes[v]}</option>)}
+          </select>
           <select className={styles.speed} aria-label={m.speed} value={p.speed} onChange={(e) => p.onSpeed(parseSpeed(e.currentTarget.value))}>
             {SPEEDS.map((s) => <option key={s} value={s}>{`${s}x`}</option>)}
           </select>
+          </span>
           {p.settings && <span className={deck.settings}>{p.settings}</span>}
           <span className={deck.divider} aria-hidden="true" />
           <label className={deck.switch}>
@@ -75,8 +103,7 @@ export function Deck(p: DeckProps) {
           </label>
         </div>
       </div>
-      {p.rail}
-      {p.foot}
+      <div className={deck.timeline}>{p.rail}{p.foot}</div>
     </div>
   );
 }

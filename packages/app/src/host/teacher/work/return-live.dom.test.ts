@@ -6,6 +6,7 @@ import type { LiveReaderOptions, LiveView } from "@/client/live-reader";
 import LiveText, { useLiveView } from "@/components/teacher/LiveText";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { teacherWorkMessages as t } from "./messages.hr";
+import { emptyStudioDraft } from "./pages";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const readers: LiveReaderOptions[] = [];
@@ -27,6 +28,21 @@ function Teacher() {
       renderText: () => view.hash === submitted.hash ? "Prva verzija" : "Dorađena verzija" }),
     view.document && h("textarea", { defaultValue: "Nacrt" }));
 }
+
+it("distinguishes confirmed empty live drafts from loading, returned, published or inaccessible work", () => {
+  expect(emptyStudioDraft({ ...empty, connection: "loading", empty: false })).toBe(false);
+  expect(emptyStudioDraft({ ...empty, connection: "retrying", empty: false })).toBe(false);
+  expect(emptyStudioDraft(empty)).toBe(true);
+  expect(emptyStudioDraft({ ...empty, connection: "paused" })).toBe(true);
+  expect(emptyStudioDraft({ ...empty, connection: "retrying" })).toBe(true);
+  expect(emptyStudioDraft({ ...submitted, submitted: false })).toBe(false);
+  expect(emptyStudioDraft({ ...empty, submitted: true })).toBe(false);
+  expect(emptyStudioDraft({ ...empty, awaitingPublication: true })).toBe(false);
+  for (const connection of ["signedOut", "notFound"] as const) {
+    expect(emptyStudioDraft({ ...empty, connection })).toBe(false);
+    expect(emptyStudioDraft({ ...submitted, connection })).toBe(false);
+  }
+});
 
 it("starts a fresh reader once per return, retaining verified text and drafts until publication or denial", async () => {
   const host = document.body.appendChild(document.createElement("div"));

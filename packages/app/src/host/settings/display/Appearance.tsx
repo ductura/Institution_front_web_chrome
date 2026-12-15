@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useContext, createContext, useRef, type ReactNode } from "react";
 import { browserStorage, readDisplay, saveDisplay, onDisplayChange } from "@ductura/ui";
-export const looks = ["Original", "Minimal", "Focus", "Compact", "Glass"] as const;
+export const looks = ["Original", "Minimal", "Compact", "Glass", "Focus"] as const;
 export const faces = [
   "Ductura",
   "Newsreader",
@@ -17,9 +17,9 @@ export const faces = [
 const symbols = [
   "M4 5h16M4 12h3m4 0h9M4 19h3m4 0h9",
   "M4 8h16M4 16h10",
-  "M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 12h6",
   "M4 5h16M4 10h16M4 15h16M4 20h16",
   "M4 4h12v12H4zM9 16v4h11V9h-4",
+  "M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M9 12h6",
 ];
 function Icon({ d }: { d: string }) {
   return (
@@ -65,6 +65,25 @@ export function parseAppearance(raw: string | null, previousTheme: string | null
   return out;
 }
 const Appearance = createContext(defaults);
+const SetAppearance = createContext<((prefs: Preferences) => void) | null>(null);
+export function ProfileAppearance() {
+  const prefs = useAppearance();
+  const set = useContext(SetAppearance);
+  if (!set) return null;
+  return (
+    <div className="profileAppearance">
+      <div className="modes" role="group" aria-label="Stil prikaza">
+        {looks.map((name, i) => <button type="button" key={name} onClick={() => set({ ...prefs, look: name })}
+          aria-pressed={prefs.look === name}><Icon d={symbols[i]!} />{name}</button>)}
+      </div>
+      <label>Font
+        <select value={prefs.face} onChange={event => set({ ...prefs, face: event.target.value })}>
+          {faces.map(face => <option key={face}>{face}</option>)}
+        </select>
+      </label>
+    </div>
+  );
+}
 export function useAppearance() {
   return useContext(Appearance);
 }
@@ -155,14 +174,16 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         set((old) => ({
           ...old,
           size: display.textSize === "100" ? old.size : 1,
-          motion: display.motion === "reduce" ? "less" : old.motion === "less" ? "normal" : old.motion,
+          // Both "less" and "off" map to the profile's reduced motion.
+          // An unrelated contrast or spacing edit must preserve the stronger choice.
+          motion: display.motion === "system" ? "normal" : old.motion === "off" ? "off" : "less",
         })),
       ),
     [],
   );
   return (
     <Appearance.Provider value={prefs}>
-      {children}
+      <SetAppearance.Provider value={set}>{children}</SetAppearance.Provider>
       {open && <Panel prefs={prefs} set={set} close={close} />}
     </Appearance.Provider>
   );
@@ -174,14 +195,24 @@ function Panel({ prefs, set, close }: { prefs: Preferences; set: (p: Preferences
     const root = document.documentElement;
     root.dataset.appearanceOpen = "true";
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog[open]")) close();
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector("dialog[open]")) return;
+      // The shell also handles Escape on window. Leave its drawer open.
+      event.preventDefault();
+      close();
     };
     document.addEventListener("keydown", escape);
     panel.current?.querySelector("button")?.focus({ preventScroll: true });
     return () => {
       delete root.dataset.appearanceOpen;
       document.removeEventListener("keydown", escape);
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+      if (!(previous instanceof HTMLElement) || !previous.isConnected) return;
+      // A pointer press inside the panel closes the account menu behind it.
+      const menu = previous.closest("[inert]");
+      const target = menu
+        ? Array.from(document.querySelectorAll<HTMLButtonElement>("button[aria-controls]"))
+            .find(button => button.getAttribute("aria-controls") === menu.id)
+        : previous;
+      target?.focus({ preventScroll: true });
     };
   }, []);
   function change(patch: Partial<Preferences>) {

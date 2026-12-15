@@ -180,7 +180,7 @@ describe("N09Player: the edges of the replay's window", () => {
     // The v3 fixture writes no break: the gap the record goes on after is added before the second session's first change.
     const host = show({ ...built, entries: [...built.entries, { entry: "gap" as const, gap: "resumed" as const, beforeIndex: 3 }] }, SESSIONS);
     act(() => lane(host, 2).click());
-    expect(win(host).hidden).toBe(false);
+    expect(win(host).hidden).toBe(true);
     expect(shown(host)).toBe(m.sliderValue(3, 3));
     expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapTitle);
   });

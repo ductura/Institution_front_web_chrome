@@ -3,8 +3,48 @@
 (() => {
   'use strict';
   if (window.parent === window.self) return;
-  const origin = new URL(document.baseURI).origin;
+  const { origin, searchParams } = new URL(document.baseURI);
   if (origin === 'null') return;
+
+  // The rehearsal is a fresh, opaque iframe. It never opens the review
+  // channel, receives private notes or installs server callbacks.
+  if (searchParams.has('rehearsal')) {
+    const copy = new MessageChannel();
+    const port = copy.port1;
+    port.onmessage = ({ data: { work, anchor, tool, theme, paper, student } }) => {
+      port.onmessage = null;
+      let teacher = student !== true;
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.dataset.paper = paper;
+      document.title = 'Vježba na kopiji predaje';
+      D30.host = Object.freeze({
+        rehearsal: true, teacher: () => teacher, toggleRole: () => { teacher = !teacher; },
+        scope: () => work.key, prepare: () => ({ ...anchor }),
+        read: () => ({ ...work, teacher, frozen: true, canEdit: false, demo: false }),
+        editor: () => document.getElementById('paper'), contextBlock: () => null,
+        jump: () => {}, goToWord: () => false, replace: () => false, reorder: () => false,
+        canWrite: () => false, typing: () => false, resume: () => false,
+      });
+      D30.boot();
+      D30.installWriting?.();
+      D30.onExit = () => parent.postMessage({ type: 'rehearsal-close' }, origin);
+      D30.open(tool);
+    };
+    parent.postMessage({ type: 'rehearsal-ready' }, origin, [copy.port2]);
+    return;
+  }
+
+  function practice(tool, selected) {
+    if (!visible || !model.blocks.length) return;
+    const { theme, paper } = document.documentElement.dataset;
+    const start = selected && selected !== anchor.id ? { id: selected, offset: 0, quote: '' } : anchor;
+    return { work: model, anchor: start, tool, theme, paper };
+  }
+
+  function rehearse(tool, selected) {
+    const input = practice(tool, selected);
+    if (input) post('studio-rehearse', input);
+  }
 
   const channel = new MessageChannel();
   const post = (type, extra = {}) => channel.port1.postMessage({ type, ...extra });
@@ -36,6 +76,11 @@
     'Prva procjena je spremljena. Rezultati su sada vidljivi.', 'Privatna bilješka je spremljena.',
     'Nacrt je spremljen u nastavničkom prikazu.', 'Odnos je spremljen.', 'Izvadak je spremljen za provjeru.',
     'Zapis je dodan u dnevnik.', 'Kartica je na vrhu stola.', 'Raspored je spremljen.',
+    'Prijedlog redoslijeda spremljen je privatno.', 'Zbirka je spremljena u privatne bilješke.',
+    'Pitanje je dostupno za vježbu.', 'Prijedlog za drugog mentora spremljen je privatno.',
+    'Odgovor je spremljen i skriven drugoj strani.', 'Uputa je spremljena u privatnom primjeru.',
+    'Prijedlozi su spremljeni privatno. Prije slanja potvrdi komentar.', 'Prijedlog dogovora je spremljen privatno.',
+    'Slajd je spremljen.', 'Komentar je dodan uz odlomak.', 'Komentar je uklonjen.',
     'Mjesto i podsjetnik su spremljeni.', 'Zapis je dodan u privatnu putovnicu.',
   ]);
   function status() {
@@ -65,6 +110,7 @@
 
   let model, anchor, visible = false, exitPending = false;
   const targets = new Map();
+  const indexTargets = new Map();
   let defence = { rounds: [] };
   let discussion = { available: false, submitted: false, topics: [] };
   function acceptDefence(feed) {
@@ -83,7 +129,7 @@
   function snapshot(input) {
     const title = text(input.title).trim() || 'Rad';
     const version = revision(input.version);
-    const chapters = [], blocks = [], seen = new Set();
+    const chapters = [], seen = new Set();
     let chapter;
     targets.clear();
     for (const item of input.blocks) {
@@ -97,35 +143,41 @@
         chapters.push(chapter);
         if (heading) continue;
       }
-      const block = Object.freeze({ id, chapter: chapter.id, heading: chapter.title, text: value, caption: '', kind: 'p' });
-      chapter.blocks.push(block);
-      blocks.push(block);
+      chapter.blocks.push({ id, text: value });
       targets.set(id, original);
     }
-    for (const section of chapters) {
-      Object.freeze(section.blocks);
-      Object.freeze(section);
-    }
+    indexTargets.clear();
+    const sections = new Map(chapters.map(section => [section.id, section]));
+    const indexItems = Array.isArray(input.indexItems) ? input.indexItems.flatMap(item => {
+      if (!text(item?.id) || !['figure','table','formula'].includes(item.kind)) return [];
+      const id = 'index-' + alias(item.id);
+      if (indexTargets.has(id)) return [];
+      indexTargets.set(id, item.id);
+      const section = item.section ? sections.get('s' + alias(text(item.section))) :
+        (chapters[0]?.blocks[0]?.id && chapters[0].id === 's' + chapters[0].blocks[0].id ? chapters[0] : undefined);
+      return [Object.freeze({ id, kind: item.kind, caption: text(item.caption), after: item.after,
+        chapter: section?.id, heading: section?.title || title })];
+    }) : [];
     const sources = Array.isArray(input.sources) ? input.sources.flatMap(item => {
       if (!text(item?.id) || !text(item.name)) return [];
       const cited = Array.isArray(item.blocks) ? item.blocks.map(id => alias(text(id))).filter(id => targets.has(id)) : [];
       return [Object.freeze({ id: 'ref' + alias(item.id), name: text(item.name), who: text(item.who),
         year: text(item.year), blocks: Object.freeze(cited) })];
     }) : [];
+    const history = Array.isArray(input.history) ? input.history.flatMap(item => {
+      const label = revision(item?.version);
+      return label ? [Object.freeze({ version: label, title, when: text(item.when) })] : [];
+    }) : [];
+    const work = D30.mentorModel({
+      key: 'review.' + (version || 'live'), title, version, history, chapters, indexItems, sources,
+    });
+    const { blocks } = work;
     const selected = blocks.find(b => targets.get(b.id) === input.selected);
     const offset = Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= (selected?.text.length ?? 0)
       ? input.offset : 0;
     const quote = text(input.quote);
     anchor = { id: selected?.id || blocks[0]?.id || '', offset, quote: selected?.text.startsWith(quote, offset) ? quote : '' };
-    const history = Array.isArray(input.history) ? input.history.flatMap(item => {
-      const label = revision(item?.version);
-      return label ? [Object.freeze({ version: label, title, when: text(item.when) })] : [];
-    }) : [];
-    return Object.freeze({
-      host: 'mentor', key: 'review.' + (version || 'live'), teacher: true, canEdit: false, frozen: true, demo: false,
-      title, version, history: Object.freeze(history), chapters: Object.freeze(chapters), blocks: Object.freeze(blocks),
-      author: '', mentor: '', sources: Object.freeze(sources), rules: Object.freeze([]), workTitles: Object.freeze([title]),
-    });
+    return work;
   }
 
   function exit(type, extra) {
@@ -156,11 +208,12 @@
       post('studio-microphone', { ticket: ++micTicket });
       return () => { if (onRecording === done) onRecording = null; };
     },
-    replay: id => post('studio-replay', { nodeId: targets.get(id) }),
+    replay: (id, trigger) => { source = trigger; post('studio-replay', { nodeId: targets.get(id) }); },
     peerReview: () => post('studio-peer'),
     portfolioSummary: () => summary,
     requestPortfolioSummary,
-    portfolio: () => { source = document.activeElement; post('studio-portfolio'); },
+    // Pointer activation need not focus the button. Return to the actual opener.
+    portfolio: trigger => { source = trigger; post('studio-portfolio'); },
     mentors: id => post('studio-mentors', { nodeId: targets.get(id) }),
     audio: (id, quote, note, audio) => {
       if(id===undefined)return post('studio-audio');
@@ -175,7 +228,7 @@
     defence: () => defence,
     previewDefence: (number, count, op, question, review) =>
       post('studio-defence-preview', { number, count, op, question, review }),
-    status, comment, retry: () => post('studio-retry'),
+    rehearse, status, comment, retry: () => post('studio-retry'),
     save: (state, message, current) => {
       // Preserve the local copy, including temporary media, across retries and conflicts.
       hydrated = true;
@@ -184,10 +237,15 @@
     },
     scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
     teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
+    jumpIndex: id => indexTargets.has(id) && exit('studio-index-jump', { id: indexTargets.get(id) }),
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
     nativeTools: () => exit('studio-tools'),
-    example: tool => { source = document.activeElement; post('studio-example', { tool }); },
+    example: (tool, trigger, selected) => {
+      source = trigger;
+      const input = selected && tool !== 'peer' && practice(tool, selected);
+      post('studio-example', { tool, practice: input ? { ...input, student: true } : null });
+    },
     toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
   });
 
@@ -220,6 +278,12 @@
       D30.toast(input.invalid ? 'Provjeri poruku. Dopušteno je najviše 2000 znakova.' : 'Provjeri posljednji odgovor i pokušaj ponovno.');
       return;
     }
+    if (input?.type === 'studio-first-text') {
+      if (!visible || model.version || model.blocks.length || input.version !== undefined || !Array.isArray(input.blocks)) return;
+      model = snapshot(input);
+      if (model.blocks.length) D30.firstText();
+      return;
+    }
     if (input?.type === 'studio-status') {
       saved = input.status;
       status();
@@ -241,8 +305,12 @@
       return;
     }
     if (input?.type === 'studio-resume') {
+      if (input.from === 'rehearsal') {
+        document.querySelector('[data-sys=teacher]')?.focus();
+        return;
+      }
       if (input.from === 'portfolio') requestPortfolioSummary();
-      if (['portfolio','preview','example'].includes(input.from)) {
+      if (['portfolio','preview','example','replay'].includes(input.from)) {
         const previous = source;
         source = null;
         if (previous?.isConnected && previous.getClientRects().length) {
@@ -261,6 +329,10 @@
       return;
     }
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
+    if (input?.type === 'studio-passage-changed') {
+      D30.toast('Odlomak se promijenio. Ponovno otvori Studio i provjeri tekst.');
+      return;
+    }
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
       ++summaryTicket;
@@ -287,6 +359,14 @@
     const block = paragraph && alias(paragraph);
     const focus = block && targets.has(block) && D30.entries.some(entry => entry.id === 'writing');
     D30.open(focus ? 'writing' : 'home', focus ? { block } : {});
+    if (input.wheel) {
+      const { id, word, start, x, y } = input.wheel;
+      const item = model.blocks.find(b => targets.get(b.id) === id);
+      if (!item || !text(word).trim() || !Number.isSafeInteger(start) || start < 0 ||
+          !item.text.startsWith(word, start) || !Number.isFinite(x) || !Number.isFinite(y) ||
+          !D30.reviewWheel(item.id, word, x, y, () => post('studio-wheel-end'))) D30.close();
+      return;
+    }
     if (paragraph && !focus) D30.toast('Ovaj odlomak više nije dostupan.');
   };
   window.parent.postMessage({ type: 'studio-ready' }, origin, [channel.port2]);

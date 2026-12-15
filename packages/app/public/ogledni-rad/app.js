@@ -10,7 +10,7 @@ function run(a,id,more){
  case 'close':closeModal();break;
  case 'hide':hide();break;
  case 'left':closeModal(false);if(focusMode){focusMode=false;looks()}toggleLeft();break;
- case 'right':closeModal(false);if(id||shortside())openRight(id);else{prefs.hideRight=!prefs.hideRight;looks();save()}break;
+ case 'right':closeModal(false);if(id||shortside())openRight(id);else{prefs.hideRight=!prefs.hideRight;looks();renderTop();save()}break;
  case 'go':jump(id);break;
  case 'resume':jump(work.lastPlace,true);break;
  case 'role':toggleRole();break;
@@ -19,8 +19,8 @@ function run(a,id,more){
  case 'mode':{
   closeModal(false);if(id==='compare')return compare();if(id==='replay')return replay();
   if(id==='review'){mode='write';refresh();openRight('check');break}
-  if(id==='write'&&tab==='check')tab='mentor';mode=id;ed.blur();refresh();break}
- case 'focus':closeModal(false);hide();focusMode=!focusMode;looks();renderTools();schedulePins();if(editable()&&selection)restoreRange();break;
+  if((id==='write'||work.frozen&&id==='read')&&tab==='check'){const next=experience.writingPanel(panelLayout().right.map(panelId).filter(Boolean));if(next)tab=samplePanelId(next);else prefs.hideRight=true;}mode=work.frozen&&id==='write'?'read':id;ed.blur();refresh();break}
+ case 'focus':closeModal(false);hide();focusMode=!focusMode;looks();renderTop();renderTools();schedulePins();if(editable()&&selection)restoreRange();break;
  case 'zoom':prefs.scale=+id?clamp(prefs.scale+(+id),85,170):100;looks();renderTools();bottom();save();schedulePins();break;
  case 'theme':prefs.theme=prefs.theme==='dark'?'light':'dark';looks();save();break;
  case 'commands':case 'addons':palette();break;
@@ -129,8 +129,17 @@ function startVoice(){
 document.addEventListener('pointerdown',e=>{
  const button=e.target.closest('button');
  if(!modal.open&&button)captureRange();
- if(button&&button.closest('#tools,#bubble,#dock')&&document.activeElement===ed&&button.dataset.act!=='keyboard')e.preventDefault()
+ if(button&&button.closest('#tools,#bubble,#dock')&&document.activeElement===ed)e.preventDefault()
 });
+// Finish a deliberate tap before iOS synthesizes a click on the rebuilt dock.
+$('#dock').addEventListener('touchend',e=>{
+ const button=e.target.closest('#dock [data-act="keyboard"]');
+ if(!button||!e.cancelable||e.touches.length||e.changedTouches.length!==1)return;
+ const {clientX,clientY}=e.changedTouches[0];
+ if(!button.contains(document.elementFromPoint(clientX,clientY)))return;
+ e.preventDefault();
+ run('keyboard')
+},{passive:false});
 document.addEventListener('click',e=>{
  if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)closeModal();return}
  const b=e.target.closest('[data-act]');if(!b||ed.contains(b))return;
@@ -270,9 +279,10 @@ window.addEventListener('storage',e=>{
 });
 if(window.ResizeObserver)new ResizeObserver(schedulePins).observe($('#paper'));
 try{document.execCommand('defaultParagraphSeparator',false,'p')}catch{}
-matchMedia('(max-width:760px)').addEventListener('change',()=>{if(!mentor){tab=panelLayout().right[0];hide();renderLeft();renderRight()}});
+matchMedia('(max-width:'+experience.breakpoints.grid+'px)').addEventListener('change',()=>{if(!mentor){tab=panelLayout().right[0];hide();renderLeft();renderRight()}});
 
 tab=panelLayout().right[0];refresh(true);work.html=ed.innerHTML;
 if(work.today!==iso()){work.startWords=totalWords();work.today=iso();progress()}
-try{if(!sessionStorage.getItem(KEY))save();statusLabel()}catch{memoryOnly=true}
+try{if(!sessionStorage.getItem(KEY))save()}catch{memoryOnly=true}
+statusLabel(undefined,true)
 fitView();document.fonts.ready.then(schedulePins);window.speechSynthesis?.getVoices();

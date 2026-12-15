@@ -1,12 +1,17 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, Select, type DataTableColumn } from "@ductura/ui";
+import { useTableVisit } from "../../shared/useTableVisit";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
+import { useAppearance } from "../../settings/display/Appearance";
+import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { COVERAGE_ROWS } from "./data";
 import { coverageMessages as t } from "./messages.hr";
 import { readFacultyRequests, sendFacultyRequest, type FacultyRequest, type ListOutcome, type SendOutcome } from "./requests";
 import { COVERAGES, asCoverageFilter, filterRows, summarize, type CoverageFilter, type UnitRow } from "./model";
+
+const normalize = (value: string) => value.toLocaleLowerCase("hr").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 
 const fill = (text: string, values: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(values[k] ?? ""));
 
@@ -37,23 +42,43 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
     setSending({ unitId, name, state: out.kind });
     if (out.kind === "sent") setAttempt((n) => n + 1);
   };
-  const [filter, setFilter] = useState<CoverageFilter>("");
+  const [filter, setFilter] = useReturnState<CoverageFilter>("coverage.filter", "");
+  const tableVisit = useTableVisit("coverage");
   const [open, setOpen] = useState<string | null>(null);
-  const shown = filterRows(rows, filter);
-  const opened = rows.find((r) => r.unitId === open) ?? null;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open !== null) {
+      detail.current?.focus({ preventScroll: true });
+      detail.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [open]);
+  useReturnScroll();
+  const [query, setQuery] = useReturnState("coverage.query", "");
+  const pageSize = useAppearance().look === "Focus" ? 1 : 20;
+  const [page, setPage] = useReturnState("coverage.page", 0);
+  const term = normalize(query.trim());
+  const matches = filterRows(rows, filter).filter((row) => normalize(row.name + " " + row.university).includes(term));
+  const pages = Math.ceil(matches.length / pageSize);
+  const index = Math.min(page, Math.max(0, pages - 1));
+  const go = (next: number) => { setOpen(null); setPage(next); };
+  const opened = matches.find((r) => r.unitId === open) ?? null;
   const summary = summarize(rows);
 
   const columns: DataTableColumn<UnitRow>[] = [
-    { id: "unit", header: t.colUnit, cell: (r) => r.name, rowHeader: true },
-    { id: "university", header: t.colUniversity, cell: (r) => r.university },
-    { id: "status", header: t.colStatus, cell: (r) => t.status[r.status] },
-    { id: "studies", header: t.colStudies, cell: (r) => fill(t.studiesCount, { covered: r.coveredStudies, total: r.studies.length }) },
+    { id: "unit", sortValue: (r) => r.name, header: t.colUnit, cell: (r) => r.name, rowHeader: true },
+    { id: "university", sortValue: (r) => r.university, header: t.colUniversity, cell: (r) => r.university },
+    { id: "status", sortValue: (r) => t.status[r.status], header: t.colStatus, cell: (r) => t.status[r.status] },
+    { id: "studies", sortValue: (r) => r.coveredStudies, header: t.colStudies, cell: (r) => fill(t.studiesCount, { covered: r.coveredStudies, total: r.studies.length }) },
     {
       id: "action", header: t.colAction,
       cell: (r) => r.status === "none"
         ? <Button tone="secondary" disabled={sending?.state === "sending"} aria-label={fill(t.requestFor, { name: r.name })} onClick={() => void request(r.unitId, r.name)}>{t.request}</Button>
         : (
-          <Button tone="secondary" aria-expanded={open === r.unitId} aria-label={fill(open === r.unitId ? t.hide : t.showFor, { name: r.name })} onClick={() => setOpen(open === r.unitId ? null : r.unitId)}>
+          <Button tone="secondary" aria-expanded={open === r.unitId} aria-label={fill(open === r.unitId ? t.hide : t.showFor, { name: r.name })} onClick={(event) => {
+            trigger.current = event.currentTarget;
+            setOpen(open === r.unitId ? null : r.unitId);
+          }}>
             {open === r.unitId ? t.hide : t.show}
           </Button>
         ),
@@ -61,16 +86,26 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
   ];
 
   return (
-    <PageFrame title={title} lede={t.lead}>
+    <PageFrame align="start" title={title} lede={t.lead}>
       <Card level={2} title={t.summaryCaption}>
         <p>{fill(t.summary, { covered: summary.covered, total: summary.total, verified: summary.verifiedStudies })}</p>
+        <TextField name="institution" label={t.search} value={query} onChange={(e) => { setQuery(e.target.value); go(0); }} />
         <Select
           label={t.filterLabel} name="coverage" value={filter} placeholder={t.filterAll}
-          onChange={(e) => { setFilter(asCoverageFilter(e.target.value)); setOpen(null); }}
+          onChange={(e) => { setFilter(asCoverageFilter(e.target.value)); go(0); }}
           options={COVERAGES.map((c) => ({ value: c, label: t.status[c] }))}
         />
-        <DataTable caption={t.tableCaption} columns={columns} rows={shown} rowKey={(r) => r.unitId} empty={t.empty} />
-        {shown.some((r) => r.status === "none") && <p role="note">{t.requestHint}</p>}
+        <p role="status">{fill(t.results, { total: matches.length })}</p>
+        {pages > 1 && (
+          <nav className="acts" aria-label={t.pagination}>
+            <Button tone="secondary" disabled={index === 0} onClick={() => go(index - 1)}>{t.previous}</Button>
+            <span aria-live="polite">{fill(t.page, { current: index + 1, pages })}</span>
+            <Button tone="secondary" disabled={index + 1 === pages} onClick={() => go(index + 1)}>{t.next}</Button>
+          </nav>
+        )}
+        <DataTable {...tableVisit} columnPicker={{ scope: "coverage", optional: ["university", "studies"] }}
+          caption={t.tableCaption} columns={columns} summaryColumn="status" rows={matches} range={{ start: index * pageSize, end: (index + 1) * pageSize }} rowKey={(r) => r.unitId} empty={t.empty} />
+        {matches.some((r) => r.status === "none") && <p role="note">{t.requestHint}</p>}
         {sending !== null && (
           <p role="status">
             {sending.state === "sending" ? fill(t.requestSending, { name: sending.name })
@@ -82,16 +117,22 @@ export default function CoveragePage({ title = t.title, rows = COVERAGE_ROWS, se
         )}
       </Card>
       {opened !== null && (
-        <Card level={2} title={fill(t.detailHeading, { name: opened.name })}>
-          <DataTable
-            caption={fill(t.detailCaption, { name: opened.name })}
-            columns={[
-              { id: "study", header: t.colStudy, cell: (s) => s.name, rowHeader: true },
-              { id: "status", header: t.colStudyStatus, cell: (s) => (s.status === "none" ? t.studyNone : t.status[s.status]) },
-            ]}
-            rows={opened.studies} rowKey={(s) => s.name} empty={t.noStudies}
-          />
-        </Card>
+        <div ref={detail} tabIndex={-1} role="region" aria-label={fill(t.detailHeading, { name: opened.name })}>
+          <Card level={2} title={fill(t.detailHeading, { name: opened.name })}>
+            <Button tone="secondary" onClick={() => {
+              setOpen(null);
+              trigger.current?.focus();
+            }}>{t.back}</Button>
+            <DataTable
+              caption={fill(t.detailCaption, { name: opened.name })}
+              columns={[
+                { id: "study", header: t.colStudy, cell: (s) => s.name, rowHeader: true },
+                { id: "status", header: t.colStudyStatus, cell: (s) => (s.status === "none" ? t.studyNone : t.status[s.status]) },
+              ]}
+              rows={opened.studies} rowKey={(s) => s.name} empty={t.noStudies}
+            />
+          </Card>
+        </div>
       )}
       <Card level={2} title={t.requestsTitle}>
         {list === "loading" && <p role="status">{t.requestsLoading}</p>}

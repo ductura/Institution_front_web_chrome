@@ -32,6 +32,7 @@ import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
 import type { Comment, Place, Selection } from "./model";
 import { readMyChanges } from "./my-changes";
+import { feedKey, type StudentFeed, type PanelSnapshot } from "./student-feed";
 import { commentsPort } from "./port";
 import { acceptProposal, rejectProposal, readProposals, type AcceptedProposal, type ProposalsRead } from "./suggestions-port";
 import { expectedAcceptance, matchesAcceptance } from "./suggestion-acceptance";
@@ -207,12 +208,12 @@ export function anchorAt(doc: PmNode, place: Place): TextAnchor | null {
 
 const liveOf = (ref: { readonly current: Editor | null }): Editor | null => (ref.current && !ref.current.isDestroyed ? ref.current : null);
 
-export function CommentsHost(props: { replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
-  return <SessionComments key={JSON.stringify([props.documentId, props.session?.tag, props.session?.at])} {...props} />;
+export function CommentsHost(props: { feed?: StudentFeed; replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
+  return <SessionComments key={feedKey(props.documentId, props.session)} {...props} />;
 }
 
-function SessionComments({ replayHref, editor, documentId, session, submitted, signedOut = false }: {
-  replayHref?: string;
+function SessionComments({ feed, replayHref, editor, documentId, session, submitted, signedOut = false }: {
+  feed?: StudentFeed; replayHref?: string;
   editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
 }) {
   const isolated = useLocalIsolatedEditIfAny();
@@ -240,6 +241,16 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
     anchorFor: (place) => { const e = live(); return e ? anchorAt(e.state.doc, place) : null; },
   }), [current]);
 
+  const key = feedKey(documentId, session);
+  const publish = useCallback((load: PanelSnapshot["load"], refresh: () => void) => {
+    feed?.publish({ key, load, refresh, anchorOf: port.anchorOf, onSessionEnd: () => setEnded(true) });
+  }, [feed, key, port]);
+  useLayoutEffect(() => {
+    if (!feed) return;
+    if (stopped) publish({ kind: "signedOut" }, () => {});
+    return () => feed.publish(null);
+  }, [feed, publish, stopped]);
+
   // Read again once typing pauses: every comment is placed against the whole work (Daniel 7. 12.: letters lagged).
   const doc = useSettledDoc(editor);
   const projectPlace = useMemo(() => {
@@ -247,6 +258,11 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
     return (place: Place) => port.projectPlace(place, locate);
   }, [doc, port]);
 
+  const matchesSelection = useCallback((place: Place) => {
+    const current = liveOf(editorRef)?.state.doc;
+    return !!current && place.from >= 0 && place.to <= current.content.size &&
+      current.textBetween(place.from, place.to, " ") === place.quote;
+  }, []);
   const selection = useCallback((): Selection | null => {
     const e = liveOf(editorRef);
     if (!e || submitted) return null;
@@ -320,7 +336,7 @@ function SessionComments({ replayHref, editor, documentId, session, submitted, s
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
+      <CommentsPanel onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />

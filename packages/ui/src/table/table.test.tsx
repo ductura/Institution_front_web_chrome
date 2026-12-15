@@ -34,6 +34,14 @@ describe("DataTable markup (WEB-29)", () => {
     expect(m).toMatch(/<button type="button"[^>]*>Student<span aria-hidden="true"/);
   });
 
+  it("sorts the whole set before taking a page and exposes mobile details", () => {
+    const m = table({ initialSort: { column: "name", direction: "ascending" }, range: { start: 0, end: 1 }, summaryColumn: "at" });
+    expect(m).toContain("Anić (demo)");
+    expect(m).not.toContain("Šimić (demo)");
+    expect(m).toContain('data-fold="closed"');
+    expect(m).toContain('aria-label="Sortiraj po"');
+  });
+
   it("keeps caption and headers for an empty and a loading table", () => {
     const e = table({ rows: [] });
     expect(e).toMatch(/<td colSpan="2"[^>]*>Nema predaja.<\/td>/);

@@ -1,0 +1,118 @@
+.root {
+  font: 400 .94rem/1.5 var(--ff-ui, sans-serif);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-block: 12px;
+}
+.root p { margin-block: 8px; white-space: pre-wrap; }
+.root progress { width: 100%; height: 10px; accent-color: var(--gold, var(--accent)); }
+.root .item {
+  border: 1px solid var(--line2, var(--rule));
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-block: 10px;
+}
+.root label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block-start: 12px; }
+.root .item[open] { border-color: var(--gold, var(--accent)); }
+.item > p { padding: 8px 10px; border-radius: 8px; background: var(--field, transparent); }
+.root.root button[data-bare], .root.root select, .root.root textarea {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  scroll-margin-block: 12px;
+  block-size: auto;
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  background: var(--field, transparent);
+  border: 1px solid var(--line2, var(--rule));
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+.root.root select, .root.root textarea { font-size: max(1rem, 16px); }
+.root.root textarea { white-space: pre-wrap; display: block; resize: vertical; min-height: 5.5em; }
+.root.root > button[aria-expanded="true"] { border-color: var(--gold, var(--accent)); }
+.root.root button { font-weight: 600; cursor: pointer; }
+.root.root > button { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
+.root .actions button { flex: 1 1 180px; }
+.root button:disabled { opacity: .55; cursor: default; }
+.root :focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; }
+
+.item[data-review] { scroll-margin-block: 8px; }
+.item[data-review] > p { color: var(--text); }
+.item[data-review] > p b { color: var(--sub); font-size: .88rem; }
+.root .item[data-review] .actions button[data-bare]:enabled {
+  background: var(--btn);
+  color: var(--btn-text);
+  border-color: var(--btn);
+  font-weight: 650;
+}
+.root .item[data-review] .actions button[data-bare]:enabled:hover { background: var(--btn-hover); }
+@media (max-width: 520px) {
+  .root .item[data-review] textarea { min-height: 3.5em; padding-block: 4px; }
+  .item[data-review] .actions { margin-bottom: 0; }
+  .item[data-review] .actions button[data-bare] { flex: 1 1 136px; font-size: .875rem; padding-inline: 5px; }
+}
+
+.root {
+  --tone: var(--gold, var(--accent));
+  --edge: var(--line2, var(--rule-2));
+  --soft: color-mix(in srgb, var(--tone) 9%, transparent);
+  --secondary: var(--sub, var(--ink-2));
+  container-type: inline-size;
+}
+.root .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.root .head strong { font-size: .9rem; }
+.root .head button[data-bare] { width: auto; padding: 0 3px; border: 0; background: transparent; color: var(--tone); font-size: .86rem; }
+.root progress { display: block; appearance: none; background: var(--edge); border: none; border-radius: 6px; height: 5px; overflow: hidden; }
+.root progress::-webkit-progress-bar { background: var(--edge); }
+.root progress::-webkit-progress-value { background: var(--tone); border-radius: 6px; }
+.root progress::-moz-progress-bar { background: var(--tone); }
+.filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-block: 10px; gap: 3px; }
+.root .filters button[data-bare] {
+  display: flex; flex-direction: column; justify-content: start; gap: 4px; align-items: center;
+  font-size: .83rem; line-height: 1.25; padding: 8px 1px; border: 1px solid transparent;
+  background: transparent; color: var(--secondary); opacity: 1; text-align: center;
+}
+.filters b { color: var(--tone); font-size: 1.3rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.root .filters button[aria-pressed=true], .root .filters button:enabled:hover,
+.root.root button.jump { color: var(--tone); background: var(--soft); border-color: var(--edge); }
+.root .filters button[aria-pressed=true] { border-color: var(--tone); }
+.root.root button.jump { margin-top: 6px; font-weight: 600; }
+.root .item { border-color: var(--edge); scroll-margin-top: 12px; }
+.item summary { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; }
+.item summary::-webkit-details-marker { display: none; }
+.item summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--secondary); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 7px 4px; }
+.item[open] summary::after { transform: rotate(225deg); margin-top: 11px; }
+.number { display: grid; place-items: center; border-radius: 50%; background: var(--soft); color: var(--tone); flex: none; width: 26px; height: 26px; font-size: .87rem; font-weight: 650; }
+.instruction { flex: 1; min-width: 0; white-space: pre-wrap; line-height: 1.4; }
+.instruction small { display: block; color: var(--tone); font-size: .85rem; margin-top: 3px; }
+.item[data-state=accepted] .instruction small { color: var(--secondary); }
+.item[data-state=accepted] .instruction small::before { content: "✓ "; }
+.root[data-role=student] .actions button[data-bare]:first-child {
+  background: var(--tone); color: var(--btn-text, var(--accent-ink)); font-weight: 600;
+}
+.root[data-role=student] .item > p { background: var(--soft); }
+@container (max-width: 320px) {
+  .item summary { gap: 7px; }
+  .root .item { padding-inline: 9px; }
+  .root .filters button[data-bare] { font-size: .8rem; }
+}
+
+/* The editor's sticky tabs cover the first 65px of its scrolling panel. */
+:global([data-panel-scroll]) .root[data-role=student],
+:global([data-panel-scroll]) .root[data-role=student] .item { scroll-margin-block-start: 78px; }
+:global(:root[data-editor-look] [data-panel-scroll]) .root[data-role=student] details.item {
+  border: 1px solid var(--edge); border-radius: 12px; padding-inline: 10px;
+}
+:global(:root[data-editor-look] [data-panel-scroll]) .root[data-role=student] details.item[open] { border-color: var(--tone); }
+:global(:root[data-editor-look] [data-panel-scroll]) .root[data-role=student] details.item > summary {
+  font: inherit; letter-spacing: normal; color: inherit; text-transform: none; padding: 0; align-items: flex-start;
+}
+:global(:root[data-editor-look] [data-panel-scroll]) .root[data-role=student] details.item > summary::before { content: none; }
+:global(:root[data-editor-look] [data-panel-scroll]) .root[data-role=student] .item textarea { font-size: 16px; }
+:global(dialog[data-drawer-side]) .root[data-role=student],
+:global(dialog[data-drawer-side]) .root[data-role=student] .item { scroll-margin-block-start: 10px; }

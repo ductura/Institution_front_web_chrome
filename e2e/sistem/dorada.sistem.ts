@@ -1,0 +1,138 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+
+import { webOrigin } from './stog';
+import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
+import { createFreshAssignment, enrolAndStartWork, postFromPage } from './svjez-zadatak';
+
+describePageOnFailure();
+
+async function save(page: Page, addition: string) {
+  const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
+  await expect(editor).toBeEditable({ timeout: 30_000 });
+  await dismissGuide(page);
+  await editor.click();
+  await page.keyboard.press('Control+End');
+  const [commit] = await Promise.all([
+    page.waitForResponse(response => {
+      if (response.url() !== webOrigin + '/api/v1/evidence/commit' || response.request().method() !== 'POST'
+        || [202, 426].includes(response.status())) return false;
+      const snapshot = response.request().postDataJSON()?.document;
+      return typeof snapshot === 'string' && Buffer.from(snapshot, 'base64').toString('utf8').includes(addition.trim());
+    }, { timeout: 30_000 }),
+    page.keyboard.insertText(addition),
+  ]);
+  expect(commit.status()).toBe(200);
+  const { documentId, document } = commit.request().postDataJSON();
+  const { revision } = await commit.json();
+  expect(revision).toBeGreaterThan(0);
+  await expect(page.locator('footer[aria-label="Stanje rada"] [data-tone]').first())
+    .toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
+  return { documentId: documentId as string, revision: revision as number,
+    artifactSha256: createHash('sha256').update(Buffer.from(document, 'base64')).digest('hex') };
+}
+
+async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnType<typeof save>>) {
+  await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: /^Predaj rad/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
+  await expect(dialog.getByText('Ovaj zadatak ne traži izjavu.', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Potvrdi predaju' }).click();
+  const [submitted] = await Promise.all([
+    page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v2' && r.request().method() === 'POST'),
+    page.getByRole('dialog', { name: 'Predati rad?' }).getByRole('button', { name: 'Predaj rad', exact: true }).click(),
+  ]);
+  expect(submitted.status()).toBe(200);
+  const body = await submitted.json();
+  expect(body).toMatchObject({ status: 'submitted', receipt: { payload: { ...saved, assignmentId, submissionId: expect.any(String) } } });
+  await expect(page.getByRole('heading', { name: /^Predano / })).toBeVisible({ timeout: 30_000 });
+  return body.receipt.payload.submissionId as string;
+}
+
+// The return of a whole submission and a decision on its plan item are separate server operations.
+test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanje stavke plana', async ({ browser, page: student }) => {
+  test.setTimeout(150_000);
+  const teacherContext = await browser.newContext({ baseURL: webOrigin });
+  try {
+    const teacher = await teacherContext.newPage();
+    await signInThroughPreloader(teacher, 'demo-teacher');
+    await expectDemoSession(teacher, 'teacher');
+    const suffix = randomUUID().slice(0, 8);
+    const { assignmentId, code } = await createFreshAssignment(teacher, {
+      courseName: 'Izmišljeni seminar o vrtovima ' + suffix, title: 'Izmišljeni kišni vrt ' + suffix,
+    });
+    await signInDemoStudent(student, 'demo-student-2');
+    const path = await enrolAndStartWork(student, code, assignmentId);
+    const original = 'Kišni vrt kratko zadržava vodu.';
+    const first = await save(student, original);
+    const firstId = await submit(student, assignmentId, first);
+    const work = '/api/v1/works/' + encodeURIComponent(first.documentId);
+    const plans = work + '/revision-plans';
+    const comment = 'Odakle dolazi voda u vrt?';
+    const plan = await postFromPage(teacher, plans, { revision: first.revision, items: [{ text: comment }] });
+    expect(plan.status).toBe(201);
+    expect(plan.body.items).toMatchObject([{ text: comment, steps: [] }]);
+    const steps = plans + '/' + plan.body.id + '/items/' + plan.body.items[0].id + '/steps';
+    const returned = await postFromPage(teacher, work + '/return-for-revision', {
+      comment, revisionDueAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    });
+    expect(returned.status).toBe(200);
+    expect(returned.body).toMatchObject({ state: 'returned_for_revision', comment });
+
+    await student.goto(path);
+    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText(original, { timeout: 30_000 });
+    const second = await save(student, ' Voda dotječe s krova.');
+    expect(second.documentId).toBe(first.documentId);
+    expect(second.revision).toBeGreaterThan(first.revision);
+    expect(second.artifactSha256).not.toBe(first.artifactSha256);
+
+    await student.setViewportSize({ width: 360, height: 740 });
+    await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();
+    const sheet = student.locator('dialog[data-drawer-side="right"]');
+    await sheet.locator('.mentor-tab__plan').click();
+    const shared = sheet.getByRole('region', { name: 'Zajednički plan' });
+    await shared.getByText('Zajednički plan dorade').click();
+    await shared.locator('summary').filter({ hasText: comment }).click();
+    const text = 'Dodao sam primjer s krovom.';
+    await shared.getByRole('textbox').fill(text);
+    const [response] = await Promise.all([
+      student.waitForResponse(r => r.url() === webOrigin + steps && r.request().method() === 'POST'),
+      shared.getByText('Pošalji izmjenu na pregled').click(),
+    ]);
+    expect(response.status()).toBe(201);
+    await expect(shared.getByRole('button', { name: /^1\s*Čeka pregled$/ })).toBeEnabled();
+    await expect(shared).toContainText('0 od 1 riješeno');
+    await student.keyboard.press('Escape');
+    await student.setViewportSize({ width: 1280, height: 900 });
+    await student.goto(path);
+    await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText('Voda dotječe s krova.');
+    const secondId = await submit(student, assignmentId, second);
+    expect(secondId).not.toBe(firstId);
+
+    const accepted = await postFromPage(teacher, steps, { kind: 'decision', state: 'accepted' });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body).toMatchObject({ seq: 2, state: 'accepted' });
+    const readPlan = async (page: Page) => {
+      const result = await page.request.get(plans);
+      await expect(result).toBeOK();
+      return result.json();
+    };
+    const [mine, theirs] = await Promise.all([readPlan(student), readPlan(teacher)]);
+    expect(mine).toEqual(theirs);
+    expect(mine.plans).toMatchObject([{ revision: first.revision, items: [{ text: comment, steps: [
+      { seq: 1, kind: 'response', state: 'revised', text }, { seq: 2, kind: 'decision', state: 'accepted' },
+    ] }] }]);
+    const submission = '/api/v1/student/assignments/' + assignmentId + '/submission';
+    const [current, history] = await Promise.all([student.request.get(submission), student.request.get(submission + '/history')]);
+    await expect(current).toBeOK();
+    await expect(history).toBeOK();
+    expect((await current.json()).receipt.payload).toMatchObject({ ...second, submissionId: secondId });
+    const { events } = await history.json();
+    expect(events).toHaveLength(2);
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId }),
+      expect.objectContaining({ kind: 'submission', attempt: 2, revision: second.revision, submissionId: secondId }),
+    ]));
+  } finally {
+    await teacherContext.close();
+  }
+});

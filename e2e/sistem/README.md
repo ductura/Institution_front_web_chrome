@@ -21,7 +21,9 @@ Za INT-04 nakon redovnog seeda učitaj `e2e/sistem/seed-int04.sql` u lokalnu ili
 docker compose -f ../Institution_server/compose.yaml exec -T postgres-main psql -U ductus -d ductus < e2e/sistem/seed-int04.sql
 ```
 
-Redoslijed datoteka nije bitan (SKP-5). Demo rad iz seeda („Seminarski rad: kućno kompostiranje”) ostaje otvoren: u njega pišu VS-1, INT-13, INT-20 i test naslova, a nitko ga ne predaje. Nepovratnu predaju INT-03 radi na zadatku koji izradi u istom pokretanju (pomoćne funkcije u `svjez-zadatak.ts`, iste koje koristi PM2-R10). Zato se puni prolaz može ponoviti na istoj bazi bez novog seeda; svaki prolaz ostavi jedan izmišljeni kolegij INT-03 i jedan PM2-R10 do resetiranja baze. Za zaseban INT-04 koristi `pnpm test:sistem zlatni-put-2-mentor` nakon barem jednog INT-03 na istoj bazi.
+Redoslijed datoteka nije bitan (SKP-5). Demo rad iz seeda („Seminarski rad: kućno kompostiranje”) ostaje otvoren: u njega pišu VS-1, INT-13, INT-20 i test naslova, a nitko ga ne predaje. Nepovratnu predaju INT-03 radi na zadatku koji izradi u istom pokretanju (pomoćne funkcije u `svjez-zadatak.ts`, iste koje koristi PM2-R10). Zato se puni prolaz može ponoviti na istoj bazi bez novog seeda; svaki prolaz ostavi po jedan izmišljeni kolegij za INT-03, PM2-R10 i probu dorade do resetiranja baze. Za zaseban INT-04 koristi `pnpm test:sistem zlatni-put-2-mentor` nakon barem jednog INT-03 na istoj bazi.
+
+Za samostalnu probu dorade pokreni `pnpm test:sistem dorada.sistem.ts` na lokalnom stogu. Test prijavljuje nastavnika i studenta u odvojenim kontekstima. Student dvaput predaje iz uređivača bez obvezne izjave. Između predaja mijenja tekst i na širini 360 px šalje odgovor uz stavku plana. Nastavnik objavljuje plan, vraća rad i prihvaća stavku kroz lokalni API. Test provjerava oba otiska, redoslijed pokušaja, važeću potvrdu i isti plan za obje uloge. Prihvaćanje stavke plana i nova predaja rada zasebne su radnje. Za nastavničke kontrole u pregledniku služi `packages/app/e2e/teacher-work.spec.ts`.
 
 INT-04 koristi nastavničke ekrane iz `packages/app`. Komentar provjerava i kroz API i kroz obrazac na prikazu rada.
 

@@ -6,8 +6,9 @@ import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
-import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, matchesQuery, urgency, type DeskFilter } from "./desk";
+import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
 import RequestPanel from "../courses/extension-request/RequestPanel";
 import { useDetails } from "./details";
 import { heroDay, leafDate, protoDateTime, relativeDateTime, rowClock, shortDate, shortDateTime } from "./format";
@@ -128,7 +129,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   // The work to continue stands above the list as its own region named by the task; the list does not repeat it.
   const Item = lead ? "section" : "li";
   // A notice is read on its own page first, so only the other rows open in place.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useReturnState("tasks:instructions:" + row.id, false);
   // Opening the panel from the card's plan line puts the focus in the field for a new step.
   const [focusPlan, setFocusPlan] = useState(0);
   const toggleId = useId();
@@ -155,6 +156,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         )}
         {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
         {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {hasPlan && plan.temporary && !open ? <span className={styles.dnote} role="alert">{t.plan.temporary}</span> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
           {state === null || lead ? null : <span>{state}</span>}
@@ -204,19 +206,6 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   );
 }
 
-/** The empty view's drawing in the rail's teal and the accent: a clipboard of lines, its tick drawn in once. */
-function EmptyArt() {
-  return (
-    <svg className={styles.emptyArt} viewBox="0 0 120 96" aria-hidden="true" focusable="false">
-      <rect x="22" y="14" width="76" height="70" rx="10" fill="#3fb39a" fillOpacity=".25" />
-      <rect x="30" y="8" width="60" height="70" rx="8" fill="#3fb39a" />
-      <path d="M42 26h36M42 36h36M42 46h22" stroke="#1d7466" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="84" cy="70" r="16" fill="#e0a043" />
-      <path className={styles.emptyTick} d="m76 70 6 6 11-12" fill="none" stroke="#5a3410" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /**
  * Daniel 4. 12. (1): one sentence above the cards on what the week holds: how many deadlines and the
  * nearest, else the next one; passed deadlines said apart. Nothing when nothing is open.
@@ -237,25 +226,11 @@ export function weekSummary(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unk
   return parts.length === 0 ? null : parts.join(" ");
 }
 
-/** Daniel 4. 12. (3): the list while it loads, three cards' shapes; the status names it for assistive technology. */
-export function TasksSkeleton({ label }: { label: string }) {
-  return (
-    <div className={`${styles.desk} ${styles.skel}`} aria-busy="true" role="status">
-      <span className={styles.sr}>{label}</span>
-      {[0, 1, 2].map((key) => (
-        <div className={styles.skelItem} key={key} aria-hidden="true">
-          <span className={`${styles.skelBar} ${styles.skelDot}`} />
-          <span className={styles.skelLines}><span className={styles.skelBar} /><span className={styles.skelBar} /></span>
-          <span className={`${styles.skelBar} ${styles.skelAct}`} />
-        </div>
-      ))}
-    </div>
-  );
-}
+export { ListSkeleton as TasksSkeleton } from "../../states/ListSkeleton";
 
 /**
  * DIZ-ZADACI-SREDINA (DAN-1623): the order as a quiet button at the end of the bar that opens a small menu of
- * the two orders; Escape or a click outside closes it and gives the focus back.
+ * the two orders. Escape and selection restore focus. Moving outside keeps focus at its destination.
  */
 function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) => void }) {
   const [open, setOpen] = useState(false);
@@ -263,14 +238,22 @@ function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) =
   const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setOpen(false); toggle.current?.focus(); } };
+    const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
   }, [open]);
   return (
-    <div className={styles.order} ref={root}>
+    <div className={styles.order} ref={root} onKeyDown={event => {
+      if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      toggle.current?.focus();
+    }}>
       <button ref={toggle} type="button" className={styles.orderBtn} aria-expanded={open} aria-controls="po-poredak"
         aria-label={`${t.orderLabel}: ${t.orders[order]}`} onClick={() => setOpen((was) => !was)}>
         <span aria-hidden="true">{t.orders[order]}</span>
@@ -305,23 +288,24 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   /** DIZ-ZADACI-STATUS: given while the work states are not known; the notice above the list reads them again. */
   onRetryStates?: () => void;
 }) {
-  const [query, setQuery] = useState("");
+  useReturnScroll();
+  const [query, setQuery] = useReturnState("tasks:query", "");
+  const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
   const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
-  // Daniel 4. 12. (5): everything handed in is said once, with the tick drawn in.
   const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
   const stats = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course, stat])), [rows]);
-  const searched = useMemo(() => rows.filter((row) => matchesQuery(row, query)), [rows, query]);
+  const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
   const anyLate = useMemo(() => rows.some((row) => isLate(row, now)), [rows, now]);
   const shown = useMemo(() => searched.filter((row) => matchesFilter(row, filter, now)), [searched, filter, now]);
   // Every assignment, including the nearest one, belongs to exactly one group.
-  const groups: Group[] = order === "rok"
+  const groups = useMemo<Group[]>(() => order === "rok"
     ? sections(shown, now, "rok").map((section) => ({ key: section.key, heading: t.sections[section.key], slot: null, share: null, progress: null, rows: section.rows }))
-    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows }));
+    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows })), [shown, order, now, stats]);
   const focusMode = useAppearance().look === "Focus";
-  const [picked, pick] = useState("");
-  const sequence = groups.flatMap(group => group.rows);
+  const [picked, pick] = useReturnState("tasks:focus", "");
+  const sequence = useMemo(() => focusMode ? groups.flatMap(group => group.rows) : [], [focusMode, groups]);
   const index = Math.max(0, sequence.findIndex(row => row.id === picked));
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
@@ -333,21 +317,30 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
     ...(anyLate || filter === "late" ? [{ value: "late" as const, label: t.desk.filterLate, n: count.late }] : []),
     { value: "submitted", label: t.desk.filterSubmitted, n: count.submitted, disabled: rows.every((row) => row.kind !== "predano") },
   ];
-  const narrowed = query.trim() !== "" || filter !== "all";
-  const showAll = () => { setQuery(""); setFilter("all"); };
+  const searchField = useRef<HTMLInputElement>(null);
+  const filterBar = useRef<HTMLDivElement>(null);
+  const searching = query.trim() !== "";
+  const matchesElsewhere = searching && shown.length === 0 && searched.length > 0;
+  const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
+  const recover = () => {
+    if (!matchesElsewhere) setQuery("");
+    if (!clearQueryOnly) setFilter("all");
+    if (clearQueryOnly) searchField.current?.focus();
+    else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
+  };
   return (
     <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
       <h2 id="po-h" className={styles.sr}>{t.tasksHeading}</h2>
-      {allDone ? (
+      {allDone && shown.length > 0 ? (
         <div className={styles.done}>
-          <EmptyArt />
           <p>{t.desk.allDone}</p>
         </div>
       ) : null}
       {/* DAN-1623: the search stands at the top right, level with the title. */}
       <SearchField
         className={styles.search}
+        inputRef={searchField}
         label={t.desk.search}
         placeholder={t.desk.search}
         value={query}
@@ -360,7 +353,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
       {/* DAN-1623: the views as underlined tabs over a rule, each with its count; the order at the end. */}
-      <div className={styles.bar}>
+      <div ref={filterBar} className={styles.bar}>
         {/* Daniel 13. 12.: the views keep our sliding switch. */}
         <SegmentedControl
           slide
@@ -374,14 +367,22 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       </div>
       {shown.length === 0 ? (
         <div className={styles.empty}>
-          <EmptyArt />
-          <p>{t.desk.empty}</p>
-          {narrowed ? <Button tone="secondary" onClick={showAll}>{t.desk.showAll}</Button> : null}
+          <p role="status">{matchesElsewhere ? t.desk.outsideView
+            : searching ? t.desk.noMatches
+            : filter === "week" ? t.desk.noWeek
+            : filter === "late" && !onRetryStates ? t.desk.noLate
+            : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
+          {searching || filter !== "all" ? (
+            <Button tone="secondary" onClick={recover}>
+              {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
+            </Button>
+          ) : null}
         </div>
       ) : (
         <>
           {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
           {visible.map((group) => {
+            const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
             const head = (
               <>
                 <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
@@ -403,7 +404,13 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
             );
             // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
             return (
-              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined} open>
+              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined}
+                open={!folded.includes(foldKey)}
+                onToggle={event => {
+                  const closed = !event.currentTarget.open;
+                  setFolded(old => closed === old.includes(foldKey) ? old
+                    : closed ? [...old, foldKey] : old.filter(key => key !== foldKey));
+                }}>
                 <summary className={styles.gtop}>{head}</summary>
                 {list}
               </details>

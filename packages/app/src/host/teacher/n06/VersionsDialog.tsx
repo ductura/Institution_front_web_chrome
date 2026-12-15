@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DiffView } from "@ductura/ui";
+import { ComparisonReader } from "../n11/ComparisonReader";
 import { goToSignIn } from "@/client/api";
 import { countHr, formatDateHr, formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
 import { diffRows, loadComparison, submittedVersions, type N11Compare, type N11Version } from "../n11/model";
@@ -99,11 +99,9 @@ function EarlierText({ readPair, pair }: { readPair: ReadPair; pair: Pair }) {
     <p>{read.kind === "notFound" ? t.notFound : t.compareError}</p>
     <button onClick={() => { setRead(null); retry(attempt + 1); }}>{t.retry}</button>
   </div>;
+  if (pair.compare) return <ComparisonReader rows={diffRows(read.blocks)} from={pair.from} to={pair.to} paper={s.edition!} />;
   return <article className={s.edition}>
-    {pair.compare ? diffRows(read.blocks).map((row, i) => row.change === "unchanged"
-      ? <p key={i}>{row.text}</p>
-      : <DiffView key={i} parts={row.change === "changed" ? row.parts : [{ kind: row.change, text: row.text }]} />)
-      : read.blocks.filter(b => b.change !== "added").map((b, i) => b.kind === "heading"
+    {read.blocks.filter(b => b.change !== "added").map((b, i) => b.kind === "heading"
         ? <h3 key={i}>{b.text}</h3> : <p key={i}>{b.kind === "bulletItem" && "• "}{b.text}</p>)}
   </article>;
 }

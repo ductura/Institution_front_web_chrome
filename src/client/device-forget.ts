@@ -50,6 +50,7 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.display.v1",
   "ductura.appearance.v1",
   "ductura.group.",
+  "ductura.table.columns.v1.",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.reading.rate.v1",

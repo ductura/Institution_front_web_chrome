@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+import { ReturnContext } from "../../shared/return-state";
 import { WeekDesk } from "./WeekPage";
 import { loadSteps, planKey } from "./plan";
 import type { TaskRow } from "./model";
@@ -40,6 +41,138 @@ const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("b
 const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
 
 describe("Moj tjedan", () => {
+  it("previews a hovered date without changing the selection and ignores a passing touch", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = host.querySelector('button[aria-label*="17. prosinca"]')!;
+    const pointer = (kind: string, type: string) => act(() => {
+      date.dispatchEvent(Object.assign(new Event(kind, { bubbles: true }), { pointerType: type }));
+    });
+    pointer("pointerover", "touch");
+    expect(host.querySelector("ol")?.textContent).not.toContain("Probni esej");
+    pointer("pointerover", "mouse");
+    expect(host.querySelector("ol")?.textContent).toContain("Probni esej");
+    expect(date.getAttribute("aria-pressed")).toBe("false");
+    pointer("pointerout", "mouse");
+    expect(host.querySelector("ol")?.textContent).not.toContain("Probni esej");
+    await click(date);
+    pointer("pointerout", "mouse");
+    expect(date.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector("ol a")?.getAttribute("href")).toContain(A);
+  });
+
+  it("previews from the keyboard, marks both kinds of activity and retains a pinned selection", async () => {
+    window.localStorage.setItem(planKey(B), JSON.stringify([
+      { id: "s1", text: "Provjeriti izvore", done: false, day: "2026-12-17" },
+    ]));
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const today = host.querySelector<HTMLButtonElement>('button[aria-current="date"]')!;
+    const tomorrow = host.querySelector<HTMLButtonElement>('button[aria-label*="17. prosinca"]')!;
+    act(() => today.focus());
+    const key = (key: string) => act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    key("ArrowRight");
+    expect(document.activeElement).toBe(tomorrow);
+    expect(tomorrow.getAttribute("aria-label")).toContain("Rokovi: 1. Koraci plana: 1.");
+    expect(tomorrow.querySelector("[aria-hidden]")?.textContent).toBe("2");
+    expect(host.querySelector("ol")?.textContent).toContain("Provjeriti izvore");
+    key("Escape");
+    expect(host.querySelector("ol")?.textContent).not.toContain("Provjeriti izvore");
+    await click(tomorrow);
+    act(() => tomorrow.blur());
+    expect([...host.querySelectorAll("ol a")].map(a => a.getAttribute("href")?.split("/").pop())).toEqual([A, B]);
+    await click(host.querySelector('ol input[type="checkbox"]'));
+    expect(loadSteps(B)[0]?.done).toBe(true);
+  });
+
+  it("carries keyboard focus across year boundaries without committing a preview", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label*="${label}"]`)!;
+    const key = (key: string) => act(() => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    const last = date("31. prosinca 2026.");
+    await click(last);
+    act(() => last.focus());
+    key("ArrowRight");
+    expect(document.activeElement).toBe(date("1. siječnja 2027."));
+    expect(date("1. siječnja 2027.").getAttribute("aria-pressed")).toBe("false");
+    expect(host.querySelectorAll('button[aria-controls="month-agenda"][tabindex="0"]')).toHaveLength(1);
+    key("ArrowUp");
+    expect(document.activeElement).toBe(date("25. prosinca 2026."));
+    key("ArrowDown");
+    expect(document.activeElement).toBe(date("1. siječnja 2027."));
+    key("Escape");
+    expect(document.activeElement).toBe(date("31. prosinca 2026."));
+    expect(date("31. prosinca 2026.").getAttribute("aria-pressed")).toBe("true");
+    key("ArrowRight");
+    await click(date("1. siječnja 2027."));
+    key("ArrowLeft");
+    expect(document.activeElement).toBe(date("31. prosinca 2026."));
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(date("1. siječnja 2027.").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("previews month and week boundaries and keeps selection until confirmation", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label*="${label}"]`)!;
+    const move = (key: string, label: string) => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      act(() => { document.activeElement?.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(date(label));
+    };
+    const last = date("31. prosinca 2026.");
+    await click(last);
+    act(() => last.focus());
+    move("Home", "28. prosinca 2026.");
+    move("End", "3. siječnja 2027.");
+    move("Escape", "31. prosinca 2026.");
+    move("PageDown", "31. siječnja 2027.");
+    move("PageDown", "28. veljače 2027.");
+    move("PageUp", "28. siječnja 2027.");
+    expect(date("28. siječnja 2027.").getAttribute("aria-pressed")).toBe("false");
+    move("Escape", "31. prosinca 2026.");
+    expect(date("31. prosinca 2026.").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("restores only a chosen date, not the last preview, on returning to this visit", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const visits = new Map<string, Map<string, unknown>>();
+    const show = () => {
+      root = createRoot(host);
+      act(() => root?.render(h(ReturnContext.Provider, { value: visits },
+        h(WeekDesk, { rows, now: NOW, base: "/aplikacija" }))));
+    };
+    show();
+    await click(button(host, "Kalendar"));
+    await click(button(host, "Sljedeći mjesec"));
+    await click(host.querySelector('button[aria-label*="13. siječnja"]'));
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label*="14. siječnja"]')?.focus());
+    act(() => root?.unmount());
+    show();
+    expect(host.querySelector('button[aria-label*="13. siječnja"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector("ol")?.textContent).toContain("13. 1.");
+  });
+
+  it("keeps the selected deadline when switching from month to week and crosses the year boundary", async () => {
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    await click(host.querySelector('button[aria-label*="23. prosinca"]'));
+    expect(host.querySelector("ol")?.textContent).toContain("Druga zadaća");
+    await click(button(host, "Sljedeći mjesec"));
+    expect(host.querySelector('button[aria-label*="1. siječnja 2027."]')).not.toBeNull();
+    await click(button(host, "Prethodni mjesec"));
+    await click(host.querySelector('button[aria-label*="23. prosinca"]'));
+    await click(button(host, "Tjedan"));
+    expect(day(host, "Srijeda").textContent).toContain("Druga zadaća");
+  });
+
   it("shows seven days with the deadline on its own day and today marked in words", async () => {
     const host = await mount();
     expect(host.textContent).toContain("Tjedan 14. do 20. prosinca 2026.");
@@ -110,4 +243,45 @@ describe("Moj tjedan", () => {
     expect(day).toMatch(/border-block-end/);
     expect(day).not.toMatch(/background|border-radius|border:|border-left|border-inline-start/);
   });
+});
+it("warns when a weekly checkmark was kept only in memory", async () => {
+  window.localStorage.setItem(planKey(A), JSON.stringify([{ id: "s1", text: "Lektura", done: false, day: "2026-12-15" }]));
+  const host = await mount();
+  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
+  const box = day(host, "Utorak").querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  await click(box);
+  write.mockRestore();
+  expect(box.checked).toBe(true);
+  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice");
+  await click(box);
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("skips empty weeks to the earliest step, then the next Zagreb deadline", async () => {
+  localStorage.setItem(planKey(A), JSON.stringify([
+    { id: "s1", text: "Lektura", done: false, day: "2026-12-29" },
+    { id: "s2", text: "Bilješke", done: true, day: "2026-12-10" },
+  ]));
+  const host = await mount([
+    row(A, "Esej", "2027-01-17T23:30:00Z"),
+    row(B, "Drugi rad", "2027-03-11T12:00:00Z"),
+  ]);
+  const jump = () => [...host.querySelectorAll("button")].find(b => b.textContent?.startsWith("Preskoči na"));
+  expect(host.querySelectorAll("ol > li")).toHaveLength(7);
+  expect(jump()?.textContent).toContain("29. prosinca 2026.");
+  await click(jump());
+  expect(day(host, "Utorak").textContent).toContain("Lektura");
+  expect(jump()).toBeUndefined();
+  await click(button(host, "Sljedeći tjedan"));
+  expect(jump()?.textContent).toContain("18. siječnja 2027.");
+  await click(jump());
+  expect(day(host, "Ponedjeljak").textContent).toContain("Esej");
+  await click(button(host, "Kalendar"));
+  expect(host.querySelector('button[aria-pressed=true][aria-controls="month-agenda"]')?.getAttribute("aria-label")).toContain("18. siječnja");
+  expect(jump()).toBeUndefined();
+});
+
+it("does not offer a jump with only past or invalid dates", async () => {
+  const host = await mount([row(A, "Esej", "2026-12-03T10:00:00Z"), row(B, "Drugi rad", "invalid")]);
+  expect(host.textContent).not.toContain("Preskoči na");
 });

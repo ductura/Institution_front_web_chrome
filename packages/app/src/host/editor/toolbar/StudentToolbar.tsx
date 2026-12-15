@@ -39,6 +39,7 @@ import {
 } from "@/components/editor/toolbar-menu";
 import { askPrintPreview, askWordDownload } from "@/components/editor/print-export/print-event";
 import { insertSourceAction } from "../sources-mention/new-source-request";
+import { exportText } from "@/components/editor/EarlierDraft";
 import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
@@ -105,7 +106,8 @@ import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
 import type { BlockStyle, ToolbarCommands, ToolbarState } from "./toolbar-model";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type ToolbarPrefs } from "./toolbar-prefs";
-import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request";
+import { leftHr } from "../left/messages.hr";
+import { dialogOffered, requestDialog, useDialogOffered, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestImportText } from "../import-text/import-text-request";
 import { importHostHr } from "../import/messages.hr";
 import { marksHr } from "../marks/messages.hr";
@@ -150,12 +152,23 @@ async function copyWorkText(editor: Editor | null): Promise<boolean> {
 /** What the toast says after "Stavi tekst rada u međuspremnik" (prototype ACT.copy). */
 export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.copyDone : toolbarBehaviourHr.copyFailed;
 
-/** The "Izvezi" menu in the prototype's order (features.js menu-export): Word, the print preview, then the copy. */
+/** Read the current draft locally, including unsubmitted edits and numbered footnotes. */
+function downloadWorkText(editor: Editor | null): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  try {
+    exportText(textWithFootnotes(editor), "rad.txt");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function exportMenuItems(editor: Editor | null): { id: string; label: string; disabled?: boolean; hint?: string }[] {
   return [
     { id: "docx", label: t.toolbar.exportItems.docx, hint: toolbarBehaviourHr.exportDocxHint },
     { id: "print", label: t.toolbar.exportItems.print, hint: toolbarBehaviourHr.exportPrintHint },
     { id: "copy", label: toolbarBehaviourHr.exportCopy, disabled: !editor || editor.isDestroyed },
+    { id: "txt", label: toolbarBehaviourHr.exportTxt, disabled: !editor || editor.isDestroyed },
   ];
 }
 
@@ -277,7 +290,7 @@ const importTextLabel = "Uvoz postojećeg teksta";
 /** ED-44 (P2-16): the prototype's "Umetni" items the host cannot insert yet; shown, never hidden (Val 6). */
 export const PENDING_INSERTS = ["phrase", "variant"] as const;
 /** The prototype's "Umetni" (toolbar2.js menu-ins), in order; every other item of the host follows after a separator. */
-const INSERT_ORDER = ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "phrase", "variant", "characters"];
+const INSERT_ORDER = ["chapter", "cite", "newSource", "table", "image", "footnote", "xref", "hole", "phrase", "variant", "characters"];
 /** The prototype's words beside the items. A reason an item is off (`hint` already set) wins over these. */
 const INSERT_HINTS: Record<string, string> = {
   cite: "@", newSource: "dodaj i odmah citiraj", table: "s brojem i izvorom", image: "s brojem, naslovom i izvorom",
@@ -316,8 +329,13 @@ function Menu({ label, tool, items, onSelect }: {
       <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
-        // Folded into Više, the menu opens under Više (anchorBox).
-        onClick={(e) => { const b = anchorBox(e.currentTarget); e.currentTarget.focus({ preventScroll: true }); setAnchor({ x: b.left, y: b.bottom }); }}>{label}<span data-menu-caret="" aria-hidden="true"> ▾</span></Button>
+        // When the menu flips left, its opening animation still needs to overlap Više.
+        onClick={(e) => {
+          const b = anchorBox(e.currentTarget);
+          const folded = e.currentTarget.hasAttribute("data-folded");
+          e.currentTarget.focus({ preventScroll: true });
+          setAnchor({ x: folded ? b.left + b.width / 2 : b.left, y: b.bottom });
+        }}>{label}<span data-menu-caret="" aria-hidden="true"> ▾</span></Button>
       {layer ? createPortal(menu, layer) : menu}
     </>
   );
@@ -569,7 +587,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     return listenLinkKey(editor, () => startLink(editor));
   }, [writeOk, editor, startLink]);
 
+  const chapterOffered = useDialogOffered("chapter");
   const insert: MenuRow[] = withPendingInserts([
+    ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
     // ED-92: Navod opens the source list at the caret (as "@"), Novi izvor the quick source dialog (as "@ › Dodaj").
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk },
@@ -691,6 +711,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <Menu label={t.toolbar.insert} tool="insert"
         items={[{ kind: "heading", label: t.toolbar.insert }, ...insert]} onSelect={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
+        else if (id === "chapter" && writeOk) requestDialog("chapter");
         else if (id === "footnote") v3.openInsert?.("footnote");
         else if (id === "xref") v3.openInsert?.("crossReference");
         else if (id === "workParts" && writeOk) openWorkParts(null);
@@ -818,6 +839,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (id === "docx") askWordDownload();
           else if (id === "print") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
+          else if (id === "txt") toast(downloadWorkText(editor) ? toolbarBehaviourHr.txtStarted : toolbarBehaviourHr.txtFailed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");
         }} />

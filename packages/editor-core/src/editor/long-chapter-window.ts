@@ -38,7 +38,7 @@ export const longChapterKey = new PluginKey<LongChapterState>("longChapterWindow
 
 /** `viewport` is the range of block indexes near the screen; null until the observer has reported (everything is realized). */
 type Viewport = { readonly lo: number; readonly hi: number };
-type LongChapterState = { selected: number; count: number; viewport: Viewport | null; set: DecorationSet };
+type LongChapterState = { selected: number; count: number; viewport: Viewport | null; set: DecorationSet; refreshing?: boolean };
 type Meta = { viewport: Viewport | null };
 
 /** Index of the top-level block that holds the selection head. */
@@ -135,6 +135,7 @@ function controllerFor(view: EditorView): Controller | null {
   if (!supportsPlaceholders()) return null;
   const existing = controllers.get(view);
   if (existing) return existing;
+  let pending: ReturnType<typeof setTimeout> | undefined;
   const c: Controller = {
     elements: new Map(), visible: new Set(), observer: null, resizer: null, width: 0, attempts: 0, start: () => {},
     flush() {
@@ -151,6 +152,7 @@ function controllerFor(view: EditorView): Controller | null {
       if (hi >= 0) dispatchViewport(view, { lo, hi });
     },
     destroy() {
+      if (pending !== undefined) clearTimeout(pending);
       c.observer?.disconnect();
       c.resizer?.disconnect();
       window.removeEventListener("beforeprint", onBeforePrint);
@@ -166,7 +168,13 @@ function controllerFor(view: EditorView): Controller | null {
   c.start = () => {
     if (c.observer || view.isDestroyed) return;
     if (!view.dom.isConnected) {
-      if (c.attempts++ < 200) setTimeout(c.start, 50);
+      // All paragraphs arrive in one mount. Count retries per editor, not per paragraph.
+      if (pending === undefined && c.attempts++ < 200) {
+        pending = setTimeout(() => {
+          pending = undefined;
+          c.start();
+        }, 50);
+      }
       return;
     }
     c.observer = new IntersectionObserver((entries) => {
@@ -281,6 +289,9 @@ function paragraphView(label: string) {
     // undefined: ProseMirror draws the paragraph itself (nested paragraphs, no observer).
     const drawnByProseMirror = undefined as unknown as NodeView;
     if (!supportsPlaceholders()) return drawnByProseMirror;
+    // nearBlocks decorates only top-level blocks. On initial open every long chapter
+    // paragraph in that set can skip resolving its position through preceding siblings.
+    if (decorations.some(isRealizedDecoration)) return new RealBlockView(node, view, getPos);
     const pos = getPos();
     if (pos === undefined || pos > view.state.doc.content.size) return drawnByProseMirror;
     if (view.state.doc.resolve(pos).depth !== 0) return drawnByProseMirror;
@@ -311,11 +322,23 @@ export const LongChapterWindow = Extension.create<Options>({
             const meta = tr.getMeta(longChapterKey) as Meta | undefined;
             const viewport = meta ? meta.viewport : value.viewport;
             // Typing inside a block keeps its decorations (mapped); a moved caret, a changed number of blocks or window redraws them.
-            if (selected === value.selected && count === value.count && viewport === value.viewport) {
+            if (!value.refreshing && selected === value.selected && count === value.count && viewport === value.viewport) {
               return tr.docChanged ? { ...value, set: value.set.map(tr.mapping, tr.doc) } : value;
             }
             const clipped = viewport && count > 0 ? { lo: Math.min(viewport.lo, count - 1), hi: Math.min(viewport.hi, count - 1) } : viewport;
-            return { selected, count, viewport: clipped, set: nearBlocks(state.doc, selected, LONG_CHAPTER_NEAR, clipped) };
+            const set = nearBlocks(state.doc, selected, LONG_CHAPTER_NEAR, clipped);
+            // Far paragraphs and short documents both lack decorations. On crossing the
+            // threshold, force ProseMirror to update reused paragraph views once.
+            // Appended transactions run before the view receives the updated state.
+            const crossed = (count < LONG_CHAPTER_MIN_BLOCKS) !== (value.count < LONG_CHAPTER_MIN_BLOCKS);
+            if ((crossed || (value.refreshing && tr.getMeta("appendedTransaction"))) && supportsPlaceholders()) {
+              const refresh: Decoration[] = [];
+              state.doc.forEach((node, pos) => {
+                if (node.type.name === "paragraph") refresh.push(Decoration.node(pos, pos + node.nodeSize, {}, { refresh: count >= LONG_CHAPTER_MIN_BLOCKS }));
+              });
+              return { selected, count, viewport: clipped, set: set.add(state.doc, refresh), refreshing: true };
+            }
+            return { selected, count, viewport: clipped, set };
           },
         },
         props: {

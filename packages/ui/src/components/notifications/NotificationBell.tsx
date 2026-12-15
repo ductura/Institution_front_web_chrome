@@ -611,6 +611,16 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     : v === "unread" ? labels.filterUnread(visible.filter((e) => !e.read).length)
     : v === "read" ? labels.filterRead
     : v === "snoozed" ? (labels.filterSnoozed?.(snoozedOnes.length) ?? "") : labels.filterArchived(archivedOnes.length);
+  const showEntries = visible.length > 0 && groups.length === 0 ? (
+    <button type="button" className={styles.markAll} onClick={() => {
+      setKind(null);
+      setFilter("all");
+      heading.current?.focus();
+    }}>
+      <RailIcon name="back" className={styles.icon} />
+      {labels.filterAll} {labels.title.toLocaleLowerCase("hr")}
+    </button>
+  ) : null;
   let order = 0;
 
   const meta = (entry: NotificationEntry, group: NotificationGroup, read: boolean) => {
@@ -700,20 +710,26 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             <div className={styles.empty}>
               <RailIcon name="hourglass" className={styles.emptyIcon} />
               <p>{labels.noneSnoozed ?? ""}</p>
+              {showEntries}
             </div>
           ) : view === "archived" && shown.length === 0 ? (
             <div className={styles.empty}>
               <RailIcon name="archive" className={styles.emptyIcon} />
               <p>{labels.noneArchived}</p>
+              {showEntries}
             </div>
           ) : view === "all" && shown.length === 0 ? (
             <p className={styles.note}>{labels.hiddenCount(hiddenOnes.length)}</p>
           ) : groups.length === 0 && view === "read" ? (
-            <p className={styles.note}>{labels.noneRead}</p>
+            <div className={styles.empty}>
+              <p>{labels.noneRead}</p>
+              {showEntries}
+            </div>
           ) : groups.length === 0 ? (
             <div className={styles.empty}>
               <RailIcon name="checks" className={`${styles.emptyIcon} ${styles.readTicks}`} />
               <p>{labels.allRead}</p>
+              {showEntries}
             </div>
           ) : (
             groups.map((group) => (

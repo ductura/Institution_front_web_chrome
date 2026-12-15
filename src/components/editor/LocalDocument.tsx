@@ -570,6 +570,9 @@ export function LocalDocumentProvider({
       // Keep IME and AltGr input on the ordinary typing path.
       const command = event?.type === "keydown" && event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing;
       if (!deferred.has(args[0] as string) || !event || command || !typing.has(event.type)) return emit.apply(this, args);
+      // Retire the previous save claim with the first edit of a new batch.
+      // Otherwise closing the tab on that stale claim can beat the journal write.
+      if (args[0] === "update" && !dirtyRef.current) return emit.apply(this, args);
       let out!: ReturnType<typeof emit>;
       startTransition(() => { out = emit.apply(this, args); });
       return out;
@@ -717,7 +720,7 @@ export function LocalDocumentProvider({
         // Avoid a second render for intermediate notifications before it is attached.
         if (disposed || saverRef.current !== saver) return;
         // A command must retire the previous receipt as soon as its change appears.
-        // Ordinary typing already runs in deferredEmit's transition. Background
+        // Subsequent keystrokes run in deferredEmit's transition. Background
         // notifications can still yield to input (20 ms per letter).
         const publish = () => setSnapshot((old) => (sameSnapshot(old, next) ? old : next));
         if (next.state === "EDITING" || next.state === "SAVING_LOCAL") publish();

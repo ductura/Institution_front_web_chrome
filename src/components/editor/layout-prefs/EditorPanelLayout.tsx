@@ -8,11 +8,12 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
 import { useLocalSignedOutIfAny } from "../LocalDocument";
+import { availableWorkPanels, writingPanel, WORK_PANEL_ORDER, WORK_EXPERIENCE_BREAKPOINTS } from "../experience/work-experience";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
 import { BelowBarTarget } from "./below-bar";
 import { StudentMasthead } from "./StudentMasthead";
-import { ReadingSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
+import { ReadingSlot, ReviewSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, STORAGE_KEY,
 } from "../layout/layout-settings";
@@ -27,13 +28,14 @@ import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
-import { DOCK_GROUPS, StudentDock, type DockPart } from "./StudentDock";
+import { DOCK_GROUPS, LandscapeKeyboardButton, StudentDock, type DockPart } from "./StudentDock";
 
 const w = messagesHr.workspace;
 const serverSnapshot = () => false;
 
 const railQuery = atMost(BREAKPOINTS.rail);
-const panelQuery = atMost(BREAKPOINTS.panel);
+const genericPanelQuery = atMost(BREAKPOINTS.panel);
+const workPanelQuery = atMost(WORK_EXPERIENCE_BREAKPOINTS.panel);
 const phoneQuery = atMost(BREAKPOINTS.phone);
 const dockQuery = atMost(BREAKPOINTS.grid);
 
@@ -44,6 +46,8 @@ export type EditorPanelLayoutProps = {
   focusInTools?: boolean;
   /** ED-TRAKA-GORE: the header is the workspace's top bar, which puts the tools in its middle (no row of their own). */
   toolsInHeader?: boolean;
+  /** Keep navigation and the same paper around an immutable submitted document. */
+  readOnly?: boolean;
   status: ReactNode;
   title: string;
   /** ED-CIJELI (prototype `#toc` before the document's level-1 title): what stands on the sheet above the work's title. */
@@ -54,7 +58,10 @@ export type EditorPanelLayoutProps = {
   renderWork?: (closeDrawer: () => void) => ReactNode;
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+  const merged = toolsInHeader && tools != null;
+  const student = merged && leftSections?.workTitle != null;
+  const panelQuery = student ? workPanelQuery : genericPanelQuery;
   const theme = useSheetTheme();
   const reading = useContext(ReadingSlot);
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
@@ -79,6 +86,8 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
   // Undefined follows the layout's default. Null means the icon strip was explicitly closed.
   const [pickedGroup, setSelection] = useState<PanelGroup | null | undefined>(undefined);
+  // Explicitly opened hidden groups stay mounted for this visit, including unsent replies.
+  const [revealedGroups, setRevealedGroups] = useState<PanelGroup[]>([]);
   const [contextView, setContextView] = useState<PanelGroup | null>(null);
   const [focus, setFocus] = useState(false);
   const [belowBar, setBelowBar] = useState<HTMLDivElement | null>(null);
@@ -176,7 +185,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       document.removeEventListener("keydown", onKey);
       document.removeEventListener(STRUCTURE_RAIL_EVENT, toggle);
     };
-  }, [focus, drawer]);
+  }, [focus, drawer, panelQuery]);
 
   // ED-45: a mark's popover or the chapter sheet asks for a group ("Poveži u Literaturi" → Literatura).
   useEffect(() => {
@@ -190,7 +199,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     };
     document.addEventListener(OPEN_PANEL_EVENT, onRequest);
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
-  }, []);
+  }, [panelQuery]);
 
   // A request to reveal a section of the structure panel (e.g. "make a note from a proof") has no receiver while the panel is not
   // mounted (hidden rail, closed drawer, focus mode). Show the panel first, then repeat the request once it is there.
@@ -218,7 +227,17 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     const next = { ...prefs, [side]: value };
     writePreferences(next);
     setPrefs(next);
-    if (side === "right") { setSelection(undefined); setContextView(null); }
+    if (side === "right") {
+      const shown = visibleGroups(value);
+      const hiddenNow = visibleGroups(prefs.right).filter((group) => !shown.includes(group));
+      // Density, ordering and other settings do not discard an unfinished reply.
+      // Only an explicit change hiding this group removes its temporary reveal.
+      if (hiddenNow.length > 0) {
+        setRevealedGroups((groups) => groups.filter((group) => !hiddenNow.includes(group)));
+        if (pickedGroup && hiddenNow.includes(pickedGroup)) setSelection(undefined);
+        if (contextView && hiddenNow.includes(contextView)) setContextView(null);
+      }
+    }
   };
   const leftLayout = effectiveLayout(prefs.left, phone);
   // STUD-1: the phone's bottom sheet is the package's `#right`: the icon tabs on top, whatever layout the person chose.
@@ -246,22 +265,30 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       width={sizes.rail} onWidth={pickWidth("rail")} />} />);
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
   // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
-  const sheetOrder: readonly PanelGroup[] = ["comments", "sources", "review", "work", "assistant"];
-  const rightGroups = docked && narrowPanel ? [...visibleGroups(prefs.right)].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : visibleGroups(prefs.right);
-  const merged = toolsInHeader && tools != null;
-  const student = merged && leftSections?.workTitle != null;
+  const sheetOrder = WORK_PANEL_ORDER;
+  const shownGroups = visibleGroups(prefs.right);
   // Mentor is the first student tab on desktop and in the phone sheet. Direct panel requests take priority.
   const studentTabs = student && (rightLayout === "a" || (docked && narrowPanel));
-  const initialGroup = studentTabs && rightGroups.includes("comments") ? "comments" : "sources";
+  const initialGroup = studentTabs ? writingPanel(shownGroups) ?? shownGroups[0] ?? null
+    : shownGroups.includes("sources") ? "sources" : shownGroups[0] ?? null;
   const selection = pickedGroup === undefined ? initialGroup : pickedGroup;
+  const openGroup = rightLayout === "b" ? contextView : selection;
+  // An explicit check can temporarily reveal a hidden review without changing the saved panel preferences.
+  const reviewing = student && rightOpen && !focus && openGroup === "review";
+  const requestedGroup = rightLayout === "b" ? contextView : pickedGroup ?? null;
+  useEffect(() => {
+    if (requestedGroup === null || visibleGroups(prefs.right).includes(requestedGroup)) return;
+    setRevealedGroups((groups) => groups.includes(requestedGroup) ? groups : [...groups, requestedGroup]);
+  }, [requestedGroup, prefs.right]);
+  const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => !shownGroups.includes(group))];
+  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null);
+  const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
   const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
   // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.
-  const shownGroups = visibleGroups(prefs.right);
-  const openGroup = rightLayout === "b" ? contextView : selection;
   const dockActive: DockPart | null = drawer === "left" ? "contents"
     : drawer === "right" ? (Object.keys(DOCK_GROUPS) as DockPart[]).find((part) => DOCK_GROUPS[part] === openGroup) ?? null
     : reading?.active ? null : "write";
@@ -270,8 +297,15 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     if (part === "contents") { setDrawer("left"); return; }
     const group = DOCK_GROUPS[part];
     if (!group) {
-      if (reading?.active) reading.change(false);
-      const toText = () => document.querySelector<HTMLElement>('main [contenteditable="true"]')?.focus();
+      if (reading?.active && !readOnly) reading.change(false);
+      if (student && openGroup === "review") {
+        const next = writingPanel(shownGroups);
+        setSelection(next);
+        setContextView(null);
+      }
+      const toText = () => (readOnly
+        ? document.querySelector<HTMLElement>('main [aria-readonly="true"]') ?? document.querySelector<HTMLElement>('main [data-submitted-text][tabindex]')
+        : document.querySelector<HTMLElement>('main [contenteditable="true"]'))?.focus();
       // A closing sheet gives the focus back to what opened it, so from the sheet's dock the text takes it after that.
       if (drawer !== null || reading?.active) setTimeout(toText, 0); else toText();
       setDrawer(null);
@@ -281,7 +315,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setContextView(group);
     setDrawer("right");
   };
-  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} /> : null;
+  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} /> : null;
 
   // ED-PANEL-PREKIDAC: a mirrored pair, one per side, always there. On a wide window it shows or hides the column, on a
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
@@ -302,6 +336,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const toolRow = <>
     {merged && !phone && leftToggle}
     {tools}
+    {student && !readOnly && !docked && !focus && <LandscapeKeyboardButton />}
     {merged && rightToggle}
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
       onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
@@ -310,12 +345,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
   // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
   // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
-  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars}
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
     header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
       {(!merged || phone) && leftToggle}
-      {header}
+      <ReviewSlot.Provider value={student ? { active: reviewing, resume: () => pickDock("write") } : null}>{header}</ReviewSlot.Provider>
       <span className={shell.grow} />
       {!merged && rightToggle}
     </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}
@@ -331,13 +366,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
       <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
         {left}
-        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} inSheet />}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
       </Drawer>
     </div>}
     {narrowPanel && <div className={rightLayout === "c" || docked ? styles.bottomDrawer : undefined}>
       <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>
         {right}
-        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} inSheet />}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
       </Drawer>
     </div>}
     </>}>

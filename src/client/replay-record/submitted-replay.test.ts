@@ -3,7 +3,7 @@ import { canonicalizeJcs } from "@/domain/forensics/jcs";
 import vectors from "../migration-contract-vectors.generated.json" with { type: "json" };
 import { REPLAY_PAGE_FORMAT } from "../replay";
 import type { SubmissionReceipt } from "../submission";
-import { loadSubmittedReplay } from "./submitted-replay";
+import { loadSubmittedReplay, loadTeacherReceiptReplay, loadReceiptReplay } from "./submitted-replay";
 import { buildRecord, jcsOf, RECORD_DOCUMENT_ID, recordSchema, sha, startNode } from "./replay-record.fixture";
 
 beforeAll(() => { vi.stubGlobal("location", { origin: "http://localhost" }); });
@@ -67,5 +67,25 @@ describe("teacher playback of the opened submission", () => {
     const transport = replies();
     expect(await loadSubmittedReplay(target, () => transport.mock.calls.length < 2, transport)).toEqual({ kind: "signedOut" });
     expect(transport).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("dedicated revision links", () => {
+  it("uses the current teacher receipt and refuses a superseded revision", async () => {
+    expect((await loadTeacherReceiptReplay(target.documentId, target.revision, () => true, replies())).kind).toBe("ok");
+    const newer = replies({ ...payload, revision: payload.revision + 1 });
+    expect((await loadTeacherReceiptReplay(target.documentId, target.revision, () => true, newer)).kind).toBe("unavailable");
+    expect(newer).toHaveBeenCalledTimes(2);
+  });
+
+  it("accepts a student's matching receipt without any teacher reads or live fallback", async () => {
+    const signed = { ...receipt, payload, payloadDigestSha256: sha(canonicalizeJcs(payload)) };
+    const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(page));
+    expect((await loadReceiptReplay("other", target.revision, signed, () => true, transport)).kind).toBe("unavailable");
+    expect((await loadReceiptReplay(target.documentId, target.revision + 1, signed, () => true, transport)).kind).toBe("unavailable");
+    expect(transport).not.toHaveBeenCalled();
+    expect((await loadReceiptReplay(target.documentId, target.revision, signed, () => true, transport)).kind).toBe("ok");
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(String(transport.mock.calls[0]![0])).not.toContain("teacher");
   });
 });

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RightPanel } from "./RightPanel";
 
-vi.mock("../LocalDocument", () => ({ useLocalEditor: () => null }));
+vi.mock("../LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -94,5 +94,23 @@ describe("RightPanel tabs (STUD-4)", () => {
     view(<p>Samo tekst</p>);
     await act(() => Promise.resolve());
     expect(host.querySelector<HTMLElement>("[data-panel-title]")!.hidden).toBe(false);
+  });
+});
+
+
+describe("RightPanel icon-strip host", () => {
+  it("can collapse beside the manuscript and keeps the selected group open in a drawer", () => {
+    root = createRoot(host);
+    const pick = vi.fn();
+    const show = (drawer: boolean) => act(() => root!.render(<RightPanel layout="c" drawer={drawer} settings={null}
+      selection="review" onSelect={pick} groups={["comments", "review"]} sections={{ comments: cards, review: <p>Izmišljeni pregled</p> }} />));
+    show(false);
+    expect(host.querySelector('[data-layout="c"]')?.getAttribute("data-drawer")).toBe("false");
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!.click());
+    expect(pick).toHaveBeenLastCalledWith(null);
+    show(true);
+    expect(host.querySelector('[data-layout="c"]')?.getAttribute("data-drawer")).toBe("true");
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!.click());
+    expect(pick).toHaveBeenLastCalledWith("review");
   });
 });

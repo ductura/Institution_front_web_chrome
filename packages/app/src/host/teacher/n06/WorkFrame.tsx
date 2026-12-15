@@ -4,6 +4,7 @@ import { Skeleton, StateTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
+import { PlanWork } from "./ReviewDialogs";
 import StudioFrame, { type StudioSlots } from "./StudioFrame";
 import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
@@ -27,8 +28,8 @@ const ALWAYS = (): boolean => true;
  * N-06 frame around the work (WEB-2150): back link, heading, state line, "Slijed rada", links, previous/next work
  * and the banners. The text and the aside stay the page's (LiveText, comments, summary); nothing here writes.
  */
-export default function WorkFrame({ documentId, current = ALWAYS, liveSubmitted = false, liveEnded = false, resumeReturnedWork, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
-  documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
+export default function WorkFrame({ documentId, planRevision, current = ALWAYS, liveSubmitted = false, liveEnded = false, resumeReturnedWork, gaps, deadlinePassed: given = null, started = true, text: body, aside, below = null, summary = null, words = null, outline = [], ...slots }: StudioSlots & {
+  planRevision?: number | null; documentId: string; current?: () => boolean; gaps: readonly ProcessGap[]; deadlinePassed?: boolean | null; started?: boolean;
   text: ReactNode; aside: ReactNode;
   liveSubmitted?: boolean; liveEnded?: boolean; resumeReturnedWork?: (round: number) => void;
   /** The long explanatory cards (summary, origin map, record limits, sources): under the text on a wide screen, after the aside on a narrow one. */
@@ -140,21 +141,21 @@ export default function WorkFrame({ documentId, current = ALWAYS, liveSubmitted 
             {details}{banners}<p className="note">{text.notStarted}</p>{rev.dialog}
           </WorkPage>
         );
-        return <>
+        return <PlanWork.Provider value={{ documentId, revision: slots.readable ? planRevision : null }}>
           <StudioFrame documentId={documentId} prepareRevision={rev.prepare} {...slots} facts={facts} context={context} outline={outline} summary={summary}
             workHref={appHref(base, workPath)} backHref={backHref} details={details} banners={banners}
             aside={<div className={styles.aside}>{aside}</div>} below={below}
             status={<StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />}
             timeline={
             <div id="sazetak-procesa">
-              <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
+              <ProcessTimeline replayOrigin="work" documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
                 summaryHref={appHref(base, `${workPath}/sazetak`)} />
             </div>
             }>
             {body}
           </StudioFrame>
           {rev.dialog}
-        </>;
+        </PlanWork.Provider>;
       }}
     </RevisionSection>
   );
