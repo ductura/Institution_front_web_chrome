@@ -173,3 +173,77 @@ it.each(["defense", "hints"])("%s compares both texts and keeps outdated exercis
   expect(coaching.ready).toEqual([]);
   expect(context.comment).not.toHaveBeenCalled();
 });
+
+it("private readiness drafts stay with their own point even on the same paragraph", () => {
+  const { context, tool, field, fill } = review("readiness");
+  const point = { pid: "p1", text: "Pitanje za rad.", version: "V1", status: "practice" };
+  const first = { ...point, id: "a", focus: "Objasni uzorak.", comment: "Raniji osvrt." };
+  const second = { ...point, id: "b", focus: "Obrazloži metodu.", comment: "" };
+  context.data = { coaching: { questions: [], ready: [first, second] } };
+  const select = (id: string) => tool.action(context, "cc-ready-item",
+    context.root.querySelector<HTMLElement>(`[data-do="cc-ready-item"][data-ccid="${id}"]`)!);
+  context.redraw();
+  fill("comment", "Nacrt o uzorku.");
+  select("b");
+  expect(field("comment").value).toBe("");
+  fill("comment", "Nacrt o metodi.");
+  select("a");
+  expect(field("comment").value).toBe("Nacrt o uzorku.");
+  expect(first.comment).toBe("Raniji osvrt.");
+  expect(second.comment).toBe("");
+  tool.action(context, "cc-ready-ok", context.root);
+  expect(first.comment).toBe("Nacrt o uzorku.");
+  expect(first.status).toBe("ready");
+  select("b");
+  expect(field("comment").value).toBe("Nacrt o metodi.");
+  expect(JSON.stringify(context.data)).not.toContain("Nacrt o metodi.");
+  expect(context.comment).not.toHaveBeenCalled();
+});
+
+it("a private whole-work note and a point comment survive each other's decisions independently", () => {
+  const { context, tool, field, fill } = review("readiness");
+  const point = { id: "a", pid: "p1", text: "Pitanje za rad.", version: "V1", focus: "Uzorak.", status: "practice", comment: "" };
+  context.data = { coaching: { questions: [], ready: [point] } };
+  context.redraw();
+  fill("read-note", "Napomena o radu.");
+  fill("comment", "Dopuni uzorak.");
+  tool.action(context, "cc-ready-again", context.root);
+  expect(field("read-note").value).toBe("Napomena o radu.");
+  expect(JSON.stringify(context.data)).not.toContain("Napomena o radu.");
+  fill("comment", "Drugi nacrt.");
+  tool.action(context, "cc-read-ok", context.root);
+  expect(context.data).toMatchObject({ coaching: { reading: { message: "Napomena o radu." } } });
+  expect(field("read-note").value).toBe("");
+  expect(field("comment").value).toBe("Drugi nacrt.");
+  expect(point.comment).toBe("Dopuni uzorak.");
+  expect(context.comment).not.toHaveBeenCalled();
+});
+
+it("private decisions and a student reply never exchange text when the discussion changes", () => {
+  const { context, tool, field, fill, events, feed } = review("readiness");
+  const point = { id: "a", pid: "p1", text: "Pitanje za rad.", version: "V1", focus: "Uzorak.", status: "practice", comment: "" };
+  context.data = { coaching: { questions: [], ready: [point] } };
+  const topic = {
+    kind: "readiness", block: "p1", body: "Priprema za pregled\nKrug 1, V1\nUzorak.",
+    quote: point.text, start: 0, number: 7, count: 1, replies: [{ role: "student", body: "Odgovor." }],
+  };
+  const update = (visible: boolean) => {
+    Object.assign(feed, { topics: visible ? [topic] : [] });
+    events.dispatchEvent(new Event("studio-discussion"));
+  };
+  context.redraw();
+  fill("comment", "Privatno.");
+  update(true);
+  expect(field("comment").value).toBe("");
+  const oldDecision = context.root.querySelector<HTMLElement>("[data-do=cc-ready-ok]")!;
+  fill("comment", "Odgovor studentu.");
+  update(false);
+  expect(field("comment").value).toBe("Privatno.");
+  tool.action(context, "cc-ready-ok", oldDecision);
+  expect(point.comment).toBe("");
+  expect(point.status).toBe("practice");
+  update(true);
+  expect(field("comment").value).toBe("Odgovor studentu.");
+  expect(context.refresh).not.toHaveBeenCalled();
+  expect(context.comment).not.toHaveBeenCalled();
+});

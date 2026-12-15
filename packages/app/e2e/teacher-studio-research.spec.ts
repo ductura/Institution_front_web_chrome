@@ -1226,3 +1226,32 @@ test("defence readiness follows the saved paragraph through moves, revisions and
   await expect(confirm).toHaveCount(0);
   await expect(frame.getByText("Odlomak je uklonjen.")).toBeVisible();
 });
+
+test("readiness keeps private drafts separate across points and the whole work", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 0);
+  const focus = frame.locator("#cc-focus");
+  const comment = frame.locator("#cc-comment");
+  const note = frame.locator("#cc-read-note");
+  await go(20);
+  await focus.fill("Uzorak");
+  await click("cc-ready-save");
+  await click("cc-ready-add");
+  await focus.fill("Prosjek");
+  await click("cc-ready-save");
+  await note.fill("Nacrt o radu");
+  await comment.fill("Nacrt o prosjeku");
+  await frame.locator('.cc-slice[title="Uzorak"]').click();
+  await expect(comment).toHaveValue("");
+  await comment.fill("Nacrt o uzorku");
+  await click("cc-ready-add");
+  await focus.fill("Nacrt nove točke");
+  await frame.locator('.cc-slice[title="Prosjek"]').click();
+  await expect(comment).toHaveValue("Nacrt o prosjeku");
+  await frame.locator('.cc-slice[title="Uzorak"]').click();
+  await expect(comment).toHaveValue("Nacrt o uzorku");
+  await click("cc-ready-add");
+  await expect(focus).toHaveValue("Nacrt nove točke");
+  await expect(note).toHaveValue("Nacrt o radu");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nacrt/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-action", "studio-comment");
+});
