@@ -36,8 +36,19 @@ export async function checkEditor({ execute, until, tap, type, rotate, snapshot,
     if (!await execute('return document.activeElement === document.querySelector(arguments[0])', field)) await tap(field + ' ' + tag);
   }
   await tap('[data-student-dock] button[aria-label="Umetni navod"]');
-  await tap('[role="listbox"] [role="option"]');
-  await tap('form button[type="submit"]');
+  const option = '[role="listbox"] [role="option"]';
+  const submit = 'form button[type="submit"]';
+  await expect('show source option', `
+    const items = document.querySelectorAll(arguments[0]);
+    return items.length === 1 && items[0].textContent.includes('Vrtlar (2022)') && !!items[0].getClientRects().length;
+  `, option);
+  await tap(option, 'source');
+  await expect('confirm source selection', `
+    const button = document.querySelector(arguments[0]);
+    return !!button?.getClientRects().length && !button.disabled &&
+      button.form.querySelector('p')?.textContent.includes('Vrtlar (2022)');
+  `, submit);
+  await tap(submit, 'insert');
   await expect('insert citation', 'return document.querySelectorAll(arguments[0]).length === 1', field + ' ' + citation);
   await tap(field + ' p');
   await writing('return to writing', true);

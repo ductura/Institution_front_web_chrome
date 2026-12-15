@@ -130,6 +130,25 @@ async function tapAccessible(selector) {
   console.log('Control tap', tapped ? 'native' : 'web');
 }
 
+// A focused search field moves the visual viewport in Safari. Address the
+// synthetic source and the actual form button by their visible iOS labels.
+async function tapEditor(selector, action) {
+  if (!action) return selector.includes('aria-label') ? tapAccessible(selector) : actions.tap(selector);
+  stage = 'native citation ' + action;
+  const predicate = action === 'source'
+    ? 'label BEGINSWITH "Vrtlar (2022)" OR name BEGINSWITH "Vrtlar (2022)"'
+    : 'type == "XCUIElementTypeButton" AND (label == "Umetni" OR name == "Umetni")';
+  await sleep(500);
+  const tapped = await nativeControls(async ({ visible, click }) => {
+    const id = await visible(predicate);
+    if (!id) return false;
+    await click(id);
+    return true;
+  });
+  console.log('Citation', action, tapped ? 'native' : 'web');
+  if (!tapped) await actions.tap(selector);
+}
+
 async function chooseSession(selector, number) {
   stage = 'session choice ' + number;
   const label = await execute(
@@ -304,7 +323,7 @@ try {
           await nativeControls(({ visible }) => until(async () =>
             Boolean(await visible('type == "XCUIElementTypeKeyboard"')) === shown, 10000));
         },
-        tap: selector => selector.includes('aria-label') ? tapAccessible(selector) : actions.tap(selector),
+        tap: tapEditor,
       });
     } else {
       stage = 'render replay';
@@ -321,7 +340,13 @@ try {
   if (session) {
     await reportLoad();
     try {
-      console.log('Replay state', await execute(`
+      if (editorOnly) console.log('Editor state', await execute(`
+        const visible = s => !!document.querySelector(s)?.getClientRects().length;
+        return { list: visible('[role="listbox"]'), source: visible('[role="option"]'),
+          submit: visible('form button[type="submit"]'), citation: visible('[data-citation]'),
+          focused: document.activeElement?.matches('.ProseMirror'), landscape: innerWidth > innerHeight };
+      `));
+      else console.log('Replay state', await execute(`
         return {
           secure: window.isSecureContext, crypto: !!window.crypto?.subtle,
           styles: !!document.adoptedStyleSheets?.length,
