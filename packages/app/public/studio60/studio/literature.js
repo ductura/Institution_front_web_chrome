@@ -68,8 +68,11 @@
     const changed=firstReferences(c,next);
     const anchor=get(c,'cite-anchor');
     if(!anchor)return changed&&!get(c,'excerpt');
-    // Keep an unfinished quotation unlinked until the reader chooses a passage.
+    // Use the normal opening selection only for a pristine new form.
+    // Never infer a link for an existing excerpt or a draft already in progress.
+    const u=c.ui.lit60;
     for(const [id,title] of Object.entries(choices(next)))anchor.add(new Option(title,id));
+    if(!u.editCite&&!u.citeDraft?.tableDraft)anchor.value=next.blocks[0].id;
     if(changed){
       const source=get(c,'cite-ref');
       const labels=picklist(c.data.lit60);

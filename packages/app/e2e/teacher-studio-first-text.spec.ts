@@ -190,3 +190,22 @@ for (const width of [400, 1440]) {
     await expect(page.locator("body")).not.toHaveAttribute("data-notes");
   });
 }
+
+test("a pristine citation starts on the first paragraph without saving a link", async ({ page }) => {
+  const { frame, start } = await emptyReview(page, 45, true);
+  const target = frame.locator("#lit-cite-anchor");
+  await expect(target).toHaveValue("");
+  await start();
+  await expect(target).toHaveValue("p32");
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes");
+});
+
+test("a keyboard user keeps the preparation heading when the text arrives", async ({ page }) => {
+  const { frame, start } = await emptyReview(page, 20);
+  const heading = frame.locator("#d30-title");
+  await expect(heading).toBeFocused();
+  await start();
+  await expect(frame.locator("#cc-anchor option")).toHaveCount(2);
+  await expect(heading).toBeFocused();
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes");
+});

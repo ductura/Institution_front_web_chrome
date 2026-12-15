@@ -245,6 +245,7 @@ function redrawFirstText(view,refresh){
  // A tool that owns a draft can restore it and its caret across a redraw.
  if(typeof refresh==='function'){
   refresh();
+  if(heading)shell.querySelector('#d30-title')?.focus({preventScroll:true});
   if(teacher)head.querySelector('[data-sys=teacher]').focus({preventScroll:true});
   return;
  }
