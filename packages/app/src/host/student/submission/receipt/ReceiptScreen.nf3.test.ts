@@ -152,6 +152,7 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
 
   it("the version, the words of that version, the declaration and the notes", async () => {
     await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined }));
+    expect(host!.querySelector('a[href="#povijest-predaja"]')?.textContent).toBe("Moje predaje");
     expect(lines()).toEqual(["Verzija teksta: V3", "Riječi: 5", "Izjava: potvrđena 4. 11. 2026. u 11:00", "Napomene uz rad: 1"]);
   });
 

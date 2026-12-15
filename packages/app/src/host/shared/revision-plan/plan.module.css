@@ -12,10 +12,15 @@
   padding: 10px 12px;
   margin-block: 10px;
 }
+.root label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block-start: 12px; }
+.root .item[open] { border-color: var(--gold, var(--accent)); }
+.item > p { padding: 8px 10px; border-radius: 8px; background: var(--field, transparent); }
 .item summary { min-height: 44px; cursor: pointer; white-space: pre-wrap; }
 .item summary span { display: block; color: var(--gold, var(--accent)); font-weight: 600; }
 .root.root button[data-bare], .root.root select, .root.root textarea {
+  min-inline-size: 0;
   min-block-size: 44px;
+  scroll-margin-block: 12px;
   block-size: auto;
   width: 100%;
   box-sizing: border-box;
@@ -28,7 +33,9 @@
   border-radius: 9px;
   padding: 8px 10px;
 }
-.root.root textarea { white-space: pre-wrap; display: block; resize: vertical; font-size: 16px; }
+.root.root select, .root.root textarea { font-size: max(1rem, 16px); }
+.root.root textarea { white-space: pre-wrap; display: block; resize: vertical; min-height: 5.5em; }
+.root.root > button[aria-expanded="true"] { border-color: var(--gold, var(--accent)); }
 .root.root button { font-weight: 600; cursor: pointer; }
 .root.root > button { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
