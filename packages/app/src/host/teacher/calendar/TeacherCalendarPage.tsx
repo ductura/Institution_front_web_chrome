@@ -72,8 +72,8 @@ function Week({ items, anchor, today, selected, onSelect }: {
         <div role="group" aria-label={t.chooseDay} className={styles.dates}>
           {days.map(({ day, count, label, props }) => (
             <button type="button" key={day} {...props} aria-current={day === today ? "date" : undefined}>
-              <span>{label.slice(0, 2)}</span>
-              <time dateTime={day}>{Number(day.slice(-2))}</time>
+              <span>{label.slice(0, 2)}</span>{" "}
+              <time dateTime={day}>{Number(day.slice(-2))}</time>{" "}
               <small aria-hidden="true">{count || "–"}</small>
             </button>
           ))}
@@ -86,8 +86,9 @@ function Week({ items, anchor, today, selected, onSelect }: {
       <section className={styles.summary} aria-labelledby="calendar-summary">
         <div className={styles.head}><h2 id="calendar-summary">{t.summary}</h2></div>
         {days.map(({ day, count, label, props }) => (
-          <button type="button" key={day} {...props}>
-            {label}<span>{count}</span>
+          <button type="button" key={day} {...props}
+            aria-label={`${label} ${count}, ${dayText(day)} ${t.resultCount(count)}`}>
+            {label}{" "}<span>{count}</span>
           </button>
         ))}
       </section>
