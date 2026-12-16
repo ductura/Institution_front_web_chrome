@@ -171,6 +171,7 @@ for (const width of [390, 1280]) {
         return route.fulfill({ status: 503, json: { code: "unavailable" } });
       });
       await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+      await page.getByText("Pregled runde", { exact: true }).click();
       await setTheme(page, theme);
       const round = page.locator("[data-round-review]");
       await expect(round.getByRole("heading", { name: "Pregled runde: Iva Izmišljena" })).toBeVisible();

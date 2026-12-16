@@ -3,7 +3,7 @@
 import { PageFrame, PageState } from "@ductura/ui";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { todayLine } from "./student/home/format";
+import { NewAnnouncement } from "./teacher/assignment-card/TeacherDashboard";
 
 import {
   appHref, MentoredWorks, readMentoredWorks, readTeacherCourses, TeacherCourses,
@@ -16,7 +16,7 @@ import type { Base } from "../bases";
 import { internalRoute, routeOf } from "../routes";
 import { hostText } from "../text";
 import { useHost } from "./context";
-import { AssignmentCards, CourseListCards, NewCourseLink } from "./teacher/assignment-card/AssignmentCards";
+import { AssignmentCards, CourseListCards } from "./teacher/assignment-card/AssignmentCards";
 import { coursePagePath } from "./teacher/assignment-card/model";
 import { courseCopyMessages } from "./teacher/course-copy/messages.hr";
 import { courseCopyPath } from "./teacher/course-copy/model";
@@ -126,12 +126,11 @@ function useTeacherCourses(base: Base) {
 export function TeacherCoursesPage() {
   const { base } = useHost();
   const [read, retry] = useTeacherCourses(base);
-  // DIZ-MIRNO-KOLEGIJI: the calm header, the title with today's date; the date is set after mount so the server page and the first paint agree.
-  const [today, setToday] = useState("");
-  useEffect(() => { setToday(todayLine(Date.now())); }, []);
-  return <TeacherPage align="start" title={card.title} lead={today} loading={card.loading} read={read} retry={retry}
-    unavailable={card.unavailable} retryLabel={card.retry} notice={<><p className="meta">{card.lead}</p><InterruptedPublish onChecked={retry} /></>}
-    actions={(courses) => (courses.length > 0 ? <NewCourseLink /> : null)}
+  const years = read?.kind === "ready" ? new Set(read.value.map(course => course.academicYear)) : null;
+  const lead = years?.size === 1 ? `Akademska godina ${[...years][0]?.replace(/^(\d{4})\//, "$1./")}.` : "";
+  return <TeacherPage align="start" title={card.title} lead={lead} loading={card.loading} read={read} retry={retry}
+    unavailable={card.unavailable} retryLabel={card.retry} notice={<InterruptedPublish onChecked={retry} />}
+    actions={(courses) => (courses.length > 0 ? <NewAnnouncement courses={courses} /> : null)}
     ready={(courses) => <CourseListCards courses={courses} />} />;
 }
 
@@ -155,8 +154,8 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
         ? <section className="card"><p className="note" role="status">{card.courseMissing}</p></section>
         : <AssignmentCards courses={[course]} here={here} head={false}
           tasks={(c) => <CourseTasks course={c} />}
+          setting={(c) => <CourseRhythm courseId={c.id} name={c.name} />}
           extra={(c) => <>
-            <CourseRhythm courseId={c.id} name={c.name} />
             <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
               {courseRulesMessages.cardLink}
             </a></div>

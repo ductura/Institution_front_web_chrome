@@ -1,0 +1,128 @@
+.courses {
+  /* TaskCardLink normally inherits these from TaskCard. Here its parent is CalmRow. */
+  --gold-1: #d6b97e;
+  --gold-2: #c8aa6e;
+  --gold-ink: #242422;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --course-gold: #dec18a;
+  --course-selected: #e7e7e5;
+  min-width: 0;
+}
+:global(html[data-theme="light"]) .courses {
+  --course-gold: #76551e;
+  --course-selected: #242422;
+}
+
+.courses .views {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 10px;
+}
+.courses .views > button {
+  flex: 1 1 0;
+  justify-content: center;
+  font: 550 var(--fs-ui)/1.3 var(--ff-ui);
+  padding: 4px;
+  min-height: 44px;
+}
+.courses .views > button [aria-hidden] { display: none; }
+.courses .views > button[aria-pressed="true"] { color: var(--course-selected); }
+.courses .views > span[aria-hidden] {
+  background: linear-gradient(165deg, rgb(255 255 255 / 12%), transparent), rgb(231 231 229 / 13%);
+  box-shadow: inset 0 0 0 1px rgb(231 231 229 / 28%);
+}
+:global(html[data-theme="light"]) .courses .views > span[aria-hidden] {
+  background: #e7e7e5;
+  box-shadow: inset 0 0 0 1px rgb(32 32 32 / 18%);
+}
+
+.courses [data-appearance-card] > button[aria-expanded] > span {
+  color: var(--course-gold);
+  background: none;
+  border-radius: 0;
+  font-size: var(--fs-ui);
+  font-variant-numeric: tabular-nums;
+}
+/* The expanded group's label already names this course. Keep heading navigation. */
+.courses section[data-appearance-card] .row h2 {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.courses .row { overflow-wrap: anywhere; }
+.courses .row a { min-block-size: 44px; justify-content: center; }
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  list-style: none;
+  color: var(--ink-2);
+  cursor: pointer;
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+}
+.toggle::-webkit-details-marker { display: none; }
+.toggle::before {
+  content: "";
+  margin-inline: 5px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(-45deg);
+}
+details[open] > .toggle::before { transform: translateY(-2px) rotate(45deg); }
+.toggle span { color: var(--course-gold); font-variant-numeric: tabular-nums; }
+.toggle:is(:hover, :focus-visible) { color: var(--ink); }
+.task {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--rule-2);
+}
+.task small { display: block; color: var(--ink-2); margin-top: 4px; font-size: var(--fs-sm); }
+@container (max-width: 540px) {
+  .courses .row a { width: 100%; box-sizing: border-box; }
+  .task { grid-template-columns: minmax(0,1fr); gap: 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .toggle::before {
+    transition: transform 320ms ease;
+  }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .task {
+    animation: unfold 320ms ease-out;
+  }
+  @keyframes unfold { from { opacity: 0; transform: translateY(-4px); } }
+}
+
+.shortcuts {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
+.courses .shortcuts a {display:inline-flex;align-items:center;color:var(--course-gold);font-weight:500}
+.courses {container:courses / inline-size;--sage:#99c9b9;--remainder:#767971}
+:global(html[data-theme="light"]) .courses {--sage:#287764;--remainder:#989b96}
+.courses section[data-appearance-card] > button[aria-expanded] {
+  display:grid;grid-template-columns:minmax(0,1.4fr) minmax(130px,1fr) minmax(100px,.65fr) auto;
+  gap:10px 24px;padding:18px 0;border-radius:0;border-top:1px solid var(--rule-2);
+}
+.courses section[data-appearance-card] > button[aria-expanded]::after {content:none}
+.courses section[data-appearance-card] > button[aria-expanded] > svg {grid-column:4;grid-row:1}
+@container courses (max-width:720px) {
+  .courses section[data-appearance-card] > button[aria-expanded] {grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto;gap:10px}
+  .courses section[data-appearance-card] > button[aria-expanded] > svg {grid-column:3}
+}
+.manage {margin-top:24px;color:var(--ink-2)}
+.manage > summary {cursor:pointer;padding:12px 0;font-size:var(--fs-ui)}
+.manage > summary:hover {color:var(--course-gold)}
+
+.firstCourse {
+  padding-block: clamp(24px, 5vw, 56px);
+  border-top: 1px solid var(--rule-2);
+  overflow-wrap: anywhere;
+}
+.firstCourse h2 {margin:0;font:480 1.75rem/1.2 var(--ff-display);letter-spacing:-.025em}
+.firstCourse p {max-width:45ch;margin:12px 0 24px;color:var(--ink-2)}
+.firstCourse a {white-space:normal;max-width:100%;min-height:44px}

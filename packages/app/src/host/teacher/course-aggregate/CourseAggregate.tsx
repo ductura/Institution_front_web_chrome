@@ -7,6 +7,22 @@ import { loadAggregate, type AggregateView, type CourseAggregatePort, type Cours
 import { courseAggregateMessages as text } from "./messages.hr";
 import styles from "./course-aggregate.module.css";
 
+/** Use only disclosed counts. The SVG encodes exact proportions independently of rounded labels. */
+function Composition({ measures, students }: { measures: readonly MeasureView[]; students: number }) {
+  if (!measures.every(m => m.shown)) return null;
+  let start = 0;
+  return (
+    <svg viewBox={`0 0 ${students} 1`} preserveAspectRatio="none" className={styles.composition} aria-hidden="true">
+      {measures.map(m => {
+        if (!m.shown) return null;
+        const x = start;
+        start += m.count;
+        return <rect key={m.key} data-stage={m.key} x={x} width={m.count} height={1} />;
+      })}
+    </svg>
+  );
+}
+
 /** The hue of each measure's card (Daniel 8. 12.: the task cards of "Moji zadaci"); the title carries the meaning. */
 const SLOTS: Readonly<Record<MeasureKey, number>> = { submitted: 2, inProgress: 0, notStarted: 4 };
 
@@ -50,8 +66,8 @@ export default function CourseAggregate(
   const retry =<Button onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button>;
 
   return (
-    <section aria-label={text.title}>
-      <Card level={2} title={text.title}>
+    <section className={styles.overview} aria-label={text.title}>
+      <Card level={2} title={text.chartTitle}>
         {view === null ? <p role="status">{text.loading}</p> : null}
         {view?.kind === "empty" ? <p>{text.empty}</p> : null}
         {view?.kind === "practiceOnly" ? <p role="status">{text.practiceOnly}</p> : null}
@@ -65,9 +81,10 @@ export default function CourseAggregate(
         {view?.kind === "unavailable" ? <><p role="alert">{text.unavailable}</p>{retry}</> : null}
         {view?.kind === "ready" ? (
           <>
-            <p className={styles.note}>{text.note}</p>
+
             {view.practiceLeftOut > 0 ? <p className={styles.note}>{text.practiceLeftOut}</p> : null}
             <div data-chart="aggregate" aria-label={view.chartAlt} role="group" className={styles.table}>
+              <Composition measures={view.measures} students={view.students} />
               <TaskCardList label={text.chartTitle}>
                 {view.measures.map((m) => (
                   <TaskCard key={m.key} as="li" slot={SLOTS[m.key]} marks={{ "data-measure": m.key }} title={m.label}

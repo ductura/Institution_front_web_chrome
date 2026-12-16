@@ -79,6 +79,7 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
       [text.measureNotStarted, text.measureHidden, text.measureSuppressedNote],
     ]);
     expect(section(host).querySelector("progress")).toBeNull();
+    expect(section(host).querySelector("[data-stage]")).toBeNull();
     expect(host.querySelector("[data-chart]")?.getAttribute("aria-label")).not.toMatch(/\d/);
     expect(section(host).textContent).not.toMatch(/\d/);
   });
@@ -86,6 +87,8 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
   it("shows every share with its text alternative when every group reaches the threshold", async () => {
     const { host } = await mount([available(5, 5, 10)]);
     expect(rows(host)[0]).toEqual([text.measureSubmitted, "50 %", text.countOf(10, 20)]);
+    expect([...section(host).querySelectorAll("[data-stage]")].map(r => [r.getAttribute("x"), r.getAttribute("width")]))
+      .toEqual([["0", "10"], ["10", "5"], ["15", "5"]]);
     const bar = section(host).querySelector("progress");
     expect(bar?.getAttribute("value")).toBe("50");
     expect(bar?.getAttribute("aria-label")).toBe(text.chartPart(text.measureSubmitted, 50));

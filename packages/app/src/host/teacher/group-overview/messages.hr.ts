@@ -1,6 +1,8 @@
+export const groupTitle = (name: string): string => /^grupa(\s|$)/i.test(name) ? name : `Grupa ${name}`;
+
 // "Pregled grupe" (FUN-GRUPA-WEB): interface text of the teacher's page of one group.
 export const groupOverviewMessages = {
-  title: (group: string): string => `Grupa ${group}`,
+  title: groupTitle,
   titleFallback: "Pregled grupe",
   lead: "Studenti ove grupe, stanje rada po zadatku i tko još nije predao. Popis je poredan po prezimenu.",
   loading: "Učitavanje pregleda grupe…",

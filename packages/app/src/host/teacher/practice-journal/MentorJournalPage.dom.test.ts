@@ -99,6 +99,19 @@ describe("MentorJournalPage in the browser", () => {
     expect(text()).toContain(t.privateNote);
   });
 
+  it("counts only the latest hours of a corrected entry and retains both records", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [E1, { ...E2, correctsEntryId: E1.entryId }], signoffs: [] }),
+    });
+    await render(d.call);
+    await openFirst();
+    expect(text()).toContain("2 zapisa · 1,5 h");
+    expect(text()).toContain(t.hoursHint);
+    expect(host.querySelectorAll("details[data-testid=entry]")).toHaveLength(2);
+    expect(host.querySelectorAll("details[data-testid=entry][open]")).toHaveLength(1);
+  });
+
   it("says loading failure, no mentorships, and no practice as different things", async () => {
     let d = apiOf({ "practice.placements.get": () => fail(503, "unavailable") });
     await render(d.call);

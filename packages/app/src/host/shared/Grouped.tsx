@@ -17,6 +17,7 @@ type Props<T> = {
   initialQuery?: string;
   queryTrigger?: object;
   search?: (item: T) => string | readonly string[];
+  summary?: (items: readonly T[]) => ReactNode;
   count?: (items: readonly T[]) => number;
   children: (items: readonly T[], expanded?: boolean, term?: string) => ReactNode;
 };
@@ -33,6 +34,7 @@ export function Grouped<T>({
   queryTrigger,
   search,
   count,
+  summary,
   children,
 }: Props<T>) {
   const focus = useAppearance().look === "Focus";
@@ -188,7 +190,7 @@ export function Grouped<T>({
                   <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
                 </svg>
                 <strong>{group.label}</strong>
-                <span>{count ? count(group.items) : group.items.length}</span>
+                {summary ? summary(group.items) : <span>{count ? count(group.items) : group.items.length}</span>}
               </button>
               <div hidden={!open}>{children(group.items, open, term)}</div>
             </section>

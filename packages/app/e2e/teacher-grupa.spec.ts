@@ -60,7 +60,7 @@ test("the roster links to the chosen group's overview, with exact numbers and na
   await link.focus();
   await page.keyboard.press("Enter");
 
-  await expect(page.getByRole("heading", { level: 1, name: "Grupa Grupa 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Grupa 2" })).toBeVisible();
   await expect(page.getByTestId("grupa-student").locator(".title")).toHaveText(["Luka Babić", "Iva Horvat", "Ana Šarić"]);
   const counts = page.getByTestId("grupa-zadatak");
   await expect(counts).toHaveCount(2);
@@ -89,7 +89,7 @@ test("a group name with a percent sign opens its own overview", async ({ page })
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   await page.getByRole("combobox", { name: "Prikaz" }).selectOption("Grupa 50%");
   await page.getByTestId("n04-group-overview").click();
-  await expect(page.getByRole("heading", { level: 1, name: "Grupa Grupa 50%" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Grupa 50%" })).toBeVisible();
   await expect(page.getByTestId("grupa-student").locator(".title")).toHaveText(["Pero Postotak"]);
 });
 

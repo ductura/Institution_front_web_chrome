@@ -217,6 +217,7 @@ async function mentorPanel(page: Page, w: World, width = 1250) {
   w.role = "teacher";
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
   // Both mentored works read at once; the second one answers 404 and drops out, so wait until one card is left.
   await expect(page.getByRole("region", { name: tf.title })).toHaveCount(1);
   await expect(page.getByRole("region", { name: tf.title })).toBeVisible();

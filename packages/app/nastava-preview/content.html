@@ -1,0 +1,158 @@
+<!doctype html><html lang="hr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ductura · Nastava</title>
+<style>
+@font-face{font-family:I;font-weight:100 900;src:url(data:font/woff2;base64,{{InstrumentSans-latin-ext.woff2}});unicode-range:U+0100-024F,U+1E00-1EFF}@font-face{font-family:I;font-weight:100 900;src:url(data:font/woff2;base64,{{InstrumentSans-latin.woff2}});unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}@font-face{font-family:N;font-weight:100 900;src:url(data:font/woff2;base64,{{Newsreader-latin-ext.woff2}});unicode-range:U+0100-024F,U+1E00-1EFF}@font-face{font-family:N;font-weight:100 900;src:url(data:font/woff2;base64,{{Newsreader-latin.woff2}});unicode-range:U+0000-00FF,U+2000-206F,U+2190-21FF}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#141513;--rail:#10110f;--fg:#f4f3ee;--dim:#b1b2aa;--soft:#232522;--gold:#dec18a;--line:#ffffff20;--mint:#99c9b9;--ser:N,Georgia,serif}
+body{margin:0;color:var(--fg);background:var(--bg);font:15px/1.5 I,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,input,textarea,select{font:inherit;color:inherit;min-width:0}button,a{cursor:pointer;transition:background .23s,color .23s,opacity .23s}button{border:none;background:none;padding:0;text-align:left}a{text-decoration:none;color:inherit}button:hover,a:hover{color:var(--gold)}:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+svg{width:19px;height:19px;flex:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;fill:none;vertical-align:middle}
+aside{position:fixed;inset:0 auto 0 0;width:230px;padding:34px 18px 22px;display:flex;flex-direction:column;background:var(--rail);border-right:1px solid var(--line);overflow:auto;z-index:5}
+.brand{font:500 32px var(--ser);letter-spacing:-1.3px;display:flex;align-items:center;gap:12px;padding:0 12px 30px}
+.brand svg{height:30px;width:28px;color:var(--gold);stroke-width:1.3}
+nav a,.profile,.flex{display:flex;align-items:center;gap:12px}
+nav a{font-size:14px;min-height:43px;padding:9px 12px;color:#c1c3ba;margin-block:2px;border-radius:9px}
+nav a:hover,.ghost:hover{background:var(--soft)}
+nav a.sel{background:#ffffff10;color:var(--fg);font-weight:600}nav a.sel svg{color:var(--gold)}
+.eyebrow,nav small{display:block;font:600 11px/1.35 I,sans-serif;text-transform:uppercase;letter-spacing:1.7px;color:var(--dim)}
+nav small{padding:21px 12px 8px;color:#8e9188}aside footer{margin-top:auto;padding:30px 10px 0}.profile{border-top:1px solid var(--line);padding-top:22px;font-size:14px}.avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#c9d6c6;color:var(--rail);font-weight:600}
+main{margin-left:230px;padding:0 clamp(26px,5vw,95px) 60px;max-width:1670px}
+header,.between,.agenda,.row,.toolbar,.foot{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{height:83px;border-bottom:1px solid var(--line);color:var(--dim);font-size:14px}
+header .flex{gap:20px}.space{margin-top:42px}
+h1,h2,h3,p{margin:0}h1{font:430 clamp(46px,calc(4.6 * var(--vw,1vw)),76px)/1.07 var(--ser);letter-spacing:-.043em;text-wrap:balance}h2{font:480 28px/1.1 var(--ser);letter-spacing:-.025em}h3{font-size:17px;font-weight:550;line-height:1.4}strong{font-weight:590}small,.sub{font-size:13px;color:var(--dim)}.sub{display:block;margin-top:4px}em{color:var(--gold);font-style:normal}.between{margin-bottom:20px}
+.hero{margin:44px 0 37px;display:flex;justify-content:space-between;gap:20px;align-items:center}
+.hero p{color:var(--dim);margin-top:8px;font-size:16px}
+.gold,.ghost,.icon{border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:10px 16px;font-weight:550;font-size:14px}
+.gold{background:var(--gold);color:#1b1913}.gold:hover{color:black;background:#f3d9a8}.ghost{border:1px solid var(--line)}.icon{padding:6px;min-width:36px}
+.columns{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(270px,1fr);gap:clamp(28px,calc(4.6 * var(--vw,1vw)),75px)}
+.columns>section+section{padding-left:clamp(20px,calc(3 * var(--vw,1vw)),49px);border-left:1px solid var(--line)}
+.row{border-top:1px solid var(--line);width:100%;padding:20px 0;min-height:68px;overflow-wrap:anywhere}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row>div,.row>span{min-width:0}
+.row .grow{flex:1}
+.row svg,.arrow{color:var(--dim);transition:transform .28s,color .28s}
+.row:hover>.arrow,.row:hover>svg{transform:translateX(3px);color:var(--gold)}
+.ordinal{color:var(--gold);font:460 30px var(--ser);width:38px;flex:none}
+.chip{display:inline-flex;gap:4px;padding:4px;background:#ffffff0b;border:1px solid var(--line);border-radius:11px;max-width:100%}
+.chip button{color:var(--dim);border-radius:8px;padding:6px 12px;font-size:14px;text-align:center;min-height:34px}
+.chip .on{background:#e7e7e5;color:#181917;font-weight:600}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:18px 0 15px}
+.week button{display:grid;place-items:center;padding:8px 0 6px;line-height:1.5;border-radius:10px;font-size:16px}
+.week button small{font-size:11px;margin-bottom:4px}.week .today{color:var(--gold)}.week .on,.week button.on small{color:#181913;background:var(--gold)}
+.agenda{justify-content:flex-start;align-items:baseline;margin:15px 0}.agenda time{color:var(--gold);font-size:14px;min-width:42px}
+.course{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(135px,1fr) 92px 20px;gap:24px}
+.line{display:flex;gap:3px;height:6px;border-radius:5px;overflow:hidden}.line i{background:var(--mint)}.line i+i{background:var(--gold)}.line i+i+i{background:#43453f}
+.key{display:inline-flex;align-items:center;gap:6px;color:var(--dim);font-size:12px}.key:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--k)}
+.metre{display:grid;gap:9px}
+.foot{margin-top:42px;font-size:12px;color:#979b91}.stack{display:grid;gap:11px}
+input:not([type=checkbox]),textarea,select{background:var(--soft);border:1px solid var(--line);padding:11px 13px;border-radius:9px;width:100%}input[type=checkbox]{accent-color:var(--gold);width:20px;height:20px;flex:none}textarea{min-height:110px;resize:vertical}
+dialog{background:#1b1d1a;color:var(--fg);border:1px solid #ffffff30;border-radius:17px;padding:23px;width:min(470px,94vw);max-height:88dvh}dialog::backdrop{background:#000a}dialog .row{padding-block:12px}dialog h2{padding-top:6px}label{display:grid;gap:6px}form{display:grid;gap:18px}
+.paper{max-width:690px;margin:36px auto}.paper p{font:400 21px/1.68 var(--ser);margin:18px 0}.paper h2{font-size:38px;text-wrap:balance}.paper .eyebrow{color:var(--gold);margin-bottom:27px}
+#toast{position:fixed;max-width:92vw;bottom:24px;left:50%;transform:translateX(-50%);background:var(--fg);color:#161715;border-radius:10px;padding:12px 19px;z-index:8;width:max-content}#toast:empty{display:none}
+#screen{animation:appear .38s ease-out}@keyframes appear{from{transform:translateY(5px);opacity:0}}
+.mobile,#veil{display:none}
+@media(max-width:880px){aside{width:200px;padding-inline:10px}main{margin-left:200px;padding-inline:28px}.columns{grid-template-columns:minmax(0,1.35fr) minmax(252px,1fr);gap:22px}.columns>section+section{padding-left:22px}.row{gap:12px}.course{gap:15px}.hero{margin:35px 0}}
+@media(max-width:700px){aside{display:none;width:min(300px,85vw);padding:24px 18px}.menu aside{display:flex}.menu #veil{display:block;position:fixed;inset:0;background:#000a;z-index:4}.mobile{display:inline-flex}main{margin:0}header{height:65px}header .flex{gap:8px}}
+@media(max-width:680px){main{padding:0 19px 36px}.columns{display:block}.columns>section+section{border:0;padding:0;margin-top:36px}.hero{display:block;margin:30px 0}.hero .gold,.hero .ghost,.hero .chip{margin-top:16px}.hero h1{font-size:43px}.hero p{font-size:14px}.between{gap:8px;flex-wrap:wrap;margin-bottom:14px}h2{font-size:25px}h3{font-size:16px}.row{padding:17px 0;gap:9px}.ordinal{width:29px;font-size:24px}.course{grid-template-columns:minmax(0,1fr) auto 18px;gap:12px}.course .metre{grid-column:1/-1;grid-row:2}.metre .sub{display:none}.week{gap:6px}.toolbar{flex-wrap:wrap}.wide{display:none}.foot{flex-wrap:wrap}.paper p{font-size:19px}.chip button{font-size:13px;padding:7px 9px}.gold,.ghost{padding:9px 12px}header{font-size:13px}.space{margin-top:32px}.flex{gap:9px}.row .ghost{max-width:44%}.paper h2{font-size:31px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+main{margin:0 auto;padding-inline:var(--pad,5vw)}
+.mobile{display:none}
+@media(max-width:880px){main{padding-inline:28px}}
+@media(max-width:680px){main{padding-inline:19px}}
+@media(max-width:640px){:root[data-mobile=true] #head{display:none}}
+:root[data-theme=light]{--fg:#1f201f;--bg:#faf9f6;--gold:#805e27;--soft:#efefeb;--dim:#595d56;--line:#0002;--mint:#368574;color-scheme:light}
+:root[data-theme=light] .gold{color:white}
+:root[data-theme=light] dialog{background:white}
+:root[data-theme=light] .chip .on{background:#242522;color:white}
+</style><body><main><header id="head"></header><div id="view"></div><footer class="foot"><span>Ogledni podaci · 2026./2027.</span><span>Promjene vrijede dok je stranica otvorena.</span></footer></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const paths=['M4 3h6a9 9 0 010 18H4z M8 7h2a5 5 0 010 10H8z','M3 5h7v14H3z M14 5h7v6h-7z M14 15h7v4h-7z','M4 5q4-2 8 1 4-3 8-1v14q-4-2-8 1-4-3-8-1zM12 6v14','M15 13a5 5 0 115-5 5 5 0 01-5 5L7 21H3v-4l8-8M16 7h1','M9 12a4 4 0 100-8 4 4 0 100 8M2 21v-2a7 5 0 0114 0v2M16 5a4 4 0 010 7m2 3q4 1 4 6','M3 20V4m0 16h18M8 16v-4m5 4V6m5 10V9','M4 5h16v16H4z M4 10h16M8 3v4m8-4v4','M5 5h12v14H5z M9 9h5m-5 4h4m7-5v12','M4 5h16v14H4z M4 10h16M4 14h16M11 5v14','M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 8v8','M6 4h14v16H6zM4 8h4m-4 4h4m-4 4h4M11 9h5m-5 4h3','M5 12h14m-6-6 6 6-6 6','M4 7h16M4 12h16M4 17h16','M10 17a7 7 0 100-14 7 7 0 000 14m5-2 6 6','M12 4v16M4 12h16','M6 6l12 12M6 18L18 6']
+const ic=n=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>'
+const pages=['','Moji kolegiji','Kolegij','Kodovi za upis','Studenti','Stanje kolegija','Kalendar','Brz put','Zbirni pregled','Mentorstva','Dnevnik prakse']
+const courses=['Mediji i društvo','Akademsko pisanje','Metode istraživanja'],titles=['Lokalni mediji i izborna kampanja','Argument i potkrepa','Promatranje školskog dvorišta'],codes=['MED26','PIS26','IST26'],rhythm=[false,false,false]
+const names=['Ema Horvat','Luka Barić','Mia Grgić','Niko Jurić','Petra Marić','Roko Novak','Una Kovač','Dora Radić','Ivan Perić','Ana Babić','Vito Matić','Tara Pavić']
+const data=[[7,3,2],[5,4,1],[4,2,2]],total=i=>data[i].reduce((a,b)=>a+b),state=(i,j)=>j<data[i][0]?0:j<data[i][0]+data[i][1]?1:2,labels=['Predano','U pisanju','Nije započeto'],colors=['#99c9b9','#dec18a','#797c73']
+const texts=[['U tjednu prije izbora promatrali smo kako dva lokalna portala biraju teme. Jedan je svakodnevno prenosio izjave kandidata, a drugi je češće objavljivao pitanja čitatelja.','Kad su čitatelji postavljali pitanja, rasprava se s izbornih obećanja preusmjerila na konkretne probleme. Najviše se govorilo o javnom prijevozu, stanovanju i dostupnosti vrtića.'],['Tvrdnju je lako prepoznati kada stoji na početku odlomka. Teže je procijeniti jesu li podaci koji slijede dovoljni da bi je čitatelj prihvatio.','Usporedila sam dvije verzije istoga teksta. U drugoj sam uz svaki primjer obrazložila zašto je važan za glavni argument.'],['Na prvom je odmoru većina učenika sjedila u hladu. Na drugom su se okupili uz stol za stolni tenis, iako je bio na suncu.','Za sljedeće promatranje odabrali smo isti termin i bilježili koje su aktivnosti učenicima bile dostupne.']]
+let page=1,c=0,day=2,student=0,filter=-1,tab=0,checked=new Set(),posts=[],notes={},signed=false,request=true,toastTimer
+let events=[[2,'09:00','Konzultacije',9],[2,'13:30','Seminar',2],[2,'18:00','Rok za predaju',7],[3,'11:00','Mentorski sastanak',9],[4,'12:00','Pregled dnevnika',10],[0,'11:00','Predavanje',2],[1,'15:00','Vježbe',2]]
+const days=['Ponedjeljak','Utorak','Srijeda','Četvrtak','Petak','Subota','Nedjelja']
+function menu(open){if(open)parent.postMessage({menu:true},'*')}
+function go(p,i=c){if($("modal").open)closeModal();if(i!==c||p===4)filter=-1;c=i;student=0;page=p;tab=0;menu(false);draw();scrollTo(0,0)}
+function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',2600)}
+function modal(t,html){$('modal').innerHTML='<div class="between"><h2>'+t+'</h2><button class="icon" aria-label="Zatvori" onclick="closeModal()">'+ic(15)+'</button></div>'+html;$('modal').showModal()}
+function closeModal(){$('modal').close()}
+function search(){modal('Pronađi u Ducturi','<input type="search" autofocus placeholder="Kolegij, student ili stranica" aria-label="Traži" oninput="results(this.value)"><section id="results"></section>');results('')}
+function results(q){if(fresh){$('results').innerHTML=pages.slice(1).map((name,i)=>name.toLowerCase().includes(q.toLowerCase())?link(i+1,name,'row'):'').join('');return}$('results').innerHTML=[...courses.map((x,i)=>[x,'go(2,'+i+')']),...pages.slice(1).map((x,i)=>[x,'go('+(i+1)+')']),...names.map((x,i)=>[x,'go(4,0);info('+i+')'])].filter(([x])=>x.toLowerCase().includes(q.trim().toLowerCase())).map(([x,fn])=>'<button class="row" onclick="closeModal();'+fn+'">'+x+ic(11)+'</button>').join('')||'<p class="space">Nema rezultata.</p>'}
+function link(p,t,cls='ghost',i=c){return '<button class="'+cls+'" onclick="go('+p+','+i+')">'+t+'</button>'}
+function chip(arr,val,action){return '<div class="chip">'+arr.map((x,i)=>'<button aria-pressed="'+(i===val)+'" class="'+(i===val?'on':'')+'" onclick="'+action+'('+i+')">'+x+'</button>').join('')+'</div>'}
+function hero(title,sub='',btn=''){return '<div class="hero"><div><h1>'+title+'</h1><p>'+sub+'</p></div>'+btn+'</div>'}
+function selectCourse(){return '<select style="width:auto;max-width:100%" aria-label="Kolegij" onchange="go(page,+this.value)">'+courses.map((x,i)=>'<option value="'+i+'" '+(c===i?'selected':'')+'>'+x+'</option>').join('')+'</select>'}
+function week(){return '<div class="week">'+days.map((x,i)=>'<button class="'+(i===day?'on':i===2?'today':'')+'" aria-pressed="'+(i===day)+'" aria-label="'+x+' '+(14+i)+'. prosinca" onclick="day='+i+';draw()"><small>'+x.slice(0,2).toUpperCase()+'</small>'+(14+i)+'</button>').join('')+'</div>'+events.filter(e=>e[0]===day).sort((a,b)=>a[1].localeCompare(b[1])).map(e=>'<button class="agenda" onclick="go('+e[3]+',0)"><time>'+e[1]+'</time><span>'+esc(e[2])+'</span></button>').join('').replace(/^$/,'<p class="sub">Nema obveza za ovaj dan.</p>')}
+function bar(i){return '<div class="line" aria-label="'+data[i].map((n,j)=>labels[j]+' '+n).join(', ')+'">'+data[i].map(n=>'<i style="flex:'+n+'"></i>').join('')+'</div>'}
+const legend=()=>'<div class="flex" style="flex-wrap:wrap">'+labels.map((l,i)=>'<span class="key" style="--k:'+colors[i]+'">'+l+'</span>').join('')+'</div>'
+function coursesList(dest){return courses.map((x,i)=>'<button class="row course" onclick="go('+dest+','+i+')"><div><h3>'+x+'</h3><span class="sub">'+total(i)+' studenata</span></div><div class="metre">'+bar(i)+'<small class="sub">'+data[i][0]+' od '+total(i)+' predano</small></div><span>'+(16+2*i)+'. prosinca</span>'+ic(11)+'</button>').join('')}
+function todo(p,n,title,desc){return '<button class="row" onclick="go('+p+',0);if(page===9)setTab(1);if(page===7){student=names.findIndex((x,i)=>i<data[0][0]&&!checked.has(&quot;0-&quot;+i));draw()}"><span class="ordinal">'+String(n).padStart(2,'0')+'</span><span class="grow"><h3>'+title+'</h3><span class="sub">'+desc+'</span></span>'+ic(11)+'</button>'}
+function home(){let n=data[0][0]-[...checked].filter(x=>x.startsWith('0-')).length
+return hero('Moji kolegiji','Zimski semestar 2026./2027.','<button class="gold" onclick="post()">'+ic(14)+' Nova objava</button>')+'<div class="columns"><section><div class="between"><h2>Na redu</h2><small>Danas</small></div>'+(n?todo(7,n,'Pregled radova',titles[0]):'')+(request?todo(9,1,'Zahtjev za mentorstvo','Dora Radić · tema diplomskog rada'):'')+(!signed?todo(10,1,'Dnevnik za potpis','Mia Grgić · 7,5 sati'):'')+(!n&&!request&&signed?'Sve je riješeno za danas.':'')+'</section><section><div class="between"><h2>Prosinac</h2>'+link(6,'Kalendar '+ic(11),'')+'</div>'+week()+'</section></div><section class="space"><div class="between"><h2>Kolegiji <em>3</em></h2>'+legend()+'</div>'+coursesList(2)+'</section>'}
+function post(){modal('Nova objava','<form onsubmit="publish(event)"><label>Kolegij'+selectCourse().replace('onchange="go(page,+this.value)"','name="course"')+'</label><label>Naslov<input name="title" maxlength="90" required></label><label>Poruka<textarea name="msg" required></textarea></label><button class="gold">Objavi u primjeru</button></form>')}
+function publish(e){e.preventDefault();const f=new FormData(e.target);posts.unshift({course:+f.get('course'),title:f.get('title'),msg:f.get('msg')});closeModal();go(4,+f.get('course'));toast('Objava je dodana u lokalni pregled.')}
+function course(){return hero(courses[c],'Zimski semestar · '+total(c)+' studenata',selectCourse())+'<div class="columns"><section><div class="between"><h2>Zadatak</h2>'+link(7,'Brz put '+ic(11),'gold')+'</div><div class="row"><div class="grow stack"><h3>'+titles[c]+'</h3><span class="sub">Rok predaje · '+(16+c*2)+'. prosinca u 18:00</span>'+bar(c)+legend()+'</div></div>'+link(4,'Studenti i objave'+ic(11),'row')+link(5,'Stanje kolegija'+ic(11),'row')+'</section><section><div class="between"><h2>Postavke</h2></div>'+link(3,'Kod za upis'+ic(11),'row')+'<label class="row"><span>Bilježi ritam tipkanja<small class="sub">Samo ogledna postavka</small></span><input type="checkbox" '+(rhythm[c]?'checked':'')+' onchange="rhythm[c]=this.checked;toast(\'Postavka je promijenjena.\')"></label></section></div>'}
+function codePage(){return hero(pages[3],'Probni kodovi vrijede samo u ovom primjeru.')+courses.map((x,i)=>'<div class="row"><span class="grow">'+x+'</span><strong>'+codes[i]+'</strong><button class="ghost" onclick="renew('+i+')">Novi kod</button></div>').join('')}
+function renew(i){modal('Zamijeni kod?','<p>Dosadašnji kod '+codes[i]+' za kolegij '+courses[i]+' prestat će vrijediti u ovom primjeru.</p><button class="gold space" onclick="codes['+i+']=Math.random().toString(36).slice(2,8).toUpperCase();closeModal();draw()">Zamijeni kod</button>')}
+function info(j){modal(names[j],'<p>'+courses[c]+'</p><div class="row"><span>'+titles[c]+'</span><em>'+labels[state(c,j)]+'</em></div>'+(state(c,j)===0?'<button class="gold" onclick="closeModal();page=7;student='+j+';draw();scrollTo(0,0)">Pročitaj rad</button>':''))}
+function filterBy(j){filter=j-1;draw()}
+function roster(){return hero(pages[4],courses[c]+' · '+total(c)+' studenata','<button class="gold" onclick="post()">'+ic(14)+' Nova objava</button>')+posts.filter(p=>p.course===c).map(p=>'<details style="overflow-wrap:anywhere;margin-bottom:20px"><summary>'+esc(p.title)+'</summary>'+esc(p.msg)+'</details>').join('')+'<div class="between">'+chip(['Svi','Predano','U pisanju','Bez rada'],filter+1,'filterBy')+selectCourse()+'</div>'+names.slice(0,total(c)).map((x,i)=>filter>=0&&filter!==state(c,i)?'':'<button class="row" onclick="info('+i+')"><span class="grow">'+x+'</span><span style="color:'+colors[state(c,i)]+'">'+labels[state(c,i)]+'</span>'+ic(11)+'</button>').join('')}
+function statusPage(){return hero(pages[5],courses[c],selectCourse())+bar(c)+'<div class="space">'+labels.map((l,i)=>'<button class="row" onclick="page=4;filterBy('+(i+1)+')"><span class="grow">'+l+'</span><strong>'+data[c][i]+' od '+total(c)+'</strong><em>'+Math.round(data[c][i]*100/total(c))+' %</em>'+ic(11)+'</button>').join('')+'</div>'}
+function schedule(){return hero('Kalendar','14. – 20. prosinca 2026.','<button class="gold" onclick="addEvent()">'+ic(14)+' Dodaj termin</button>')+'<div class="columns"><section><h2>'+days[day]+', '+(day+14)+'.</h2>'+week()+'</section><section><h2>Ovaj tjedan</h2>'+days.map((d,i)=>'<button class="row" onclick="day='+i+';draw()">'+d+'<em>'+events.filter(e=>e[0]===i).length+'</em></button>').join('')+'</section></div>'}
+function addEvent(){modal(days[day]+', '+(day+14)+'. prosinca','<form onsubmit="event.preventDefault();events.push([day,this.when.value,this.what.value,6]);closeModal();draw()"><label>Naziv termina<input name="what" maxlength="60" required></label><label>Vrijeme<input name="when" type="time" required></label><button class="gold">Dodaj termin</button></form>')}
+function turn(d){student=(student+d+data[c][0])%data[c][0];draw()}
+function toggleRead(){const key=c+'-'+student;if(checked.has(key))checked.delete(key);else checked.add(key);draw()}
+function reader(){let key=c+'-'+student;return hero(pages[7],courses[c],selectCourse())+'<div class="toolbar"><div class="flex"><button aria-label="Prethodni rad" class="ghost" onclick="turn(-1)">‹</button><strong>'+names[student]+'</strong><small>'+(student+1)+' / '+data[c][0]+'</small><button aria-label="Sljedeći rad" class="ghost" onclick="turn(1)">›</button></div><button class="gold" onclick="toggleRead()">'+(checked.has(key)?'Pregledano':'Označi kao pregledano')+'</button></div><article class="paper"><div class="eyebrow">Ulomak rada · '+names[student]+'</div><h2>'+titles[c]+'</h2><p>'+texts[c][student%2]+'</p><p>'+texts[c][1-student%2]+'</p><label>Moja bilješka<textarea oninput="notes[\''+key+'\']=this.value" placeholder="Zapiši što želiš provjeriti…">'+esc(notes[key]||'')+'</textarea></label></article>'}
+function overview(){return hero('Zbirni pregled','Broj predanih radova po kolegiju.')+legend()+'<div class="space">'+coursesList(5)+'</div>'+courses.map((x,i)=>'<button class="row" onclick="go(5,'+i+')">'+x+'<strong>'+data[i][0]+' / '+total(i)+'</strong></button>').join('')}
+function setTab(i){tab=i;draw()}
+function mentors(){return hero('Mentorstva','Diplomski i završni radovi',link(10,'Dnevnik prakse '+ic(11)))+'<div class="between">'+chip(['Moji studenti','Zahtjevi'+(request?' · 1':'')],tab,'setTab')+'</div>'+(tab?(request?'<div class="row"><span class="grow"><h3>Dora Radić</h3><small>Prostor za učenje u javnim knjižnicama</small></span><button class="gold" onclick="request=false;setTab(0);toast(\'Mentorstvo je prihvaćeno.\')">Prihvati</button></div>':'Trenutačno nema novih zahtjeva.'):[0,1,2,...(request?[]:[7])].map((j,i)=>'<details><summary class="row" style="cursor:pointer"><span><h3>'+names[j]+'</h3><small>'+[...titles,'Prostor za učenje u javnim knjižnicama'][i]+'</small></span><em>Detalji</em></summary><p class="sub">Sljedeći korak · '+['Osvrt na uvod','Dogovor o istraživanju','Potpis dnevnika','Uvodni sastanak'][i]+'</p><div style="padding-block:15px">'+(j===2?link(10,'Dnevnik prakse'):link(6,'Dogovori termin'))+'</div></details>').join(''))}
+function journal(){return hero('Dnevnik prakse','Mia Grgić · OŠ Ivana Gorana Kovačića',link(9,'Mentorstva'))+'<div class="row"><strong>Tri zapisa · 20,5 sati</strong><em>'+(signed?'Sve je potpisano':'Jedan čeka potpis')+'</em></div>'+[16,15,14].map((d,i)=>'<details '+(!i?'open':'')+'><summary class="row" style="cursor:pointer"><span class="grow">'+d+'. prosinca</span><strong>'+['7,5','6','7'][i]+' h</strong><small>'+(i||signed?'Potpisano':'Na pregledu')+'</small></summary><div style="padding-block:14px"><p>'+['Pripremila sam materijale za rad u paru i provela vježbu čitanja s razumijevanjem.','Promatrala sam rad u skupinama i zapisala pitanja učenika.','Upoznala sam učiteljicu mentoricu i plan rada za tjedan.'][i]+'</p>'+(!i&&!signed?'<button class="gold" style="margin-top:16px" onclick="signed=true;draw();toast(\'Primjer potpisa je dodan.\')">Potpiši probni zapis</button>':'')+'</div></details>').join('')}
+const fresh=false
+let firstCourse=null
+function firstStep(){
+ modal('Novi kolegij i zadatak','<form onsubmit="createFirst(event)"><label>Naziv kolegija<input name="course" required maxlength="100" pattern=".*[^ ].*"></label><label>Naziv zadatka<input name="task" required maxlength="120" pattern=".*[^ ].*"></label><button class="gold">Dodaj u primjeru</button></form>')
+}
+function createFirst(event){
+ event.preventDefault()
+ const form=new FormData(event.target)
+ firstCourse={name:esc(form.get('course').trim()),task:esc(form.get('task').trim())}
+ closeModal();go(1)
+}
+function firstView(){
+ if(page===1){
+  const start='<section style="border-top:1px solid var(--line);padding:clamp(24px,5vw,56px) 0"><h2>Još nemate kolegija</h2><p class="sub" style="max-width:45ch;margin:12px 0 24px;font-size:16px">Dodajte prvi kolegij i zadatak. Zatim podijelite kod za upis sa studentima.</p><button class="gold" onclick="firstStep()">Novi kolegij i zadatak</button></section>'
+  return hero(pages[1])+(firstCourse?'<button class="row" onclick="go(2)"><div><h3>'+firstCourse.name+'</h3><span class="sub">0 studenata · 1 zadatak</span></div>'+ic(11)+'</button>':start)
+ }
+ if(page===2&&firstCourse)return hero(firstCourse.name,'0 studenata',link(1,pages[1]))+'<h2>Zadatak</h2><div class="row">'+firstCourse.task+link(3,'Kod za upis')+'</div>'
+ if(page===3&&firstCourse)return hero(pages[3],'Kod vrijedi samo u primjeru.',link(2,'Kolegij'))+'<div class="row">'+firstCourse.name+'<strong>PRVI26</strong></div>'
+ return hero(pages[page],({6:'Nema zakazanih termina.',7:'Još nema predanih radova.',8:'Još nema predaja.',9:'Još nema mentorstava.',10:'Još nema zapisa.'})[page]||'Još nema podataka.',link(1,pages[1]))
+}
+function draw(){
+parent.postMessage({screen:page,title:pages[page]},'*')
+$('head').innerHTML='<div class="flex"><button class="icon mobile" aria-label="Izbornik" onclick="menu(true)">'+ic(12)+'</button><span>Nastava</span>'+(page===1?'':'<span aria-hidden="true">/</span><span style="color:var(--fg)">'+pages[page]+'</span>')+'</div><div class="flex"><span class="wide">Srijeda, 16. prosinca</span><button class="icon" aria-label="Pretraži" onclick="search()">'+ic(13)+'</button></div>'
+$('view').innerHTML='<div id="screen">'+(fresh?firstView():[null,home,course,codePage,roster,statusPage,schedule,reader,overview,mentors,journal][page]())+'</div>'
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false);if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();search()}})
+
+addEventListener('message',e=>{
+ if(e.source!==parent)return
+ const {target,theme,pad,vw}=e.data||{}
+ if(theme)document.documentElement.dataset.theme=theme
+ if(vw){document.documentElement.style.setProperty('--vw',vw+'px');document.documentElement.dataset.mobile=String(vw<=6.4)}
+ if(pad)document.documentElement.style.setProperty('--pad',pad)
+ if(!target)return
+ closeModal()
+ if(Number.isInteger(target)&&target>=1&&target<=10){go(target);if(target===9&&e.data.request)setTab(1)}
+ if(target==='search')search()
+ if(target==='profile')modal('Ogledni profil','<p>Ovaj prikaz koristi ogledne podatke. Nema prijavljenog računa.</p>')
+})
+go(1)
+
+</script></body></html>

@@ -1,0 +1,4 @@
+#sadrzaj{padding:0;margin:0;width:100%;max-width:none;display:block}
+#sadrzaj iframe{display:block;width:100%;zoom:calc(1 / var(--shell-zoom,1));height:100dvh;border:0;background:#141513}
+@media(max-width:640.98px){#sadrzaj iframe{height:calc(100dvh - 56px)}}
+html[data-theme=light] svg[data-line]{filter:brightness(.63)}

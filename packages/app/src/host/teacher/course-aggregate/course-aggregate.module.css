@@ -6,11 +6,108 @@
 /* A <progress> carries the share without an inline width. The track is a quiet rim on the card's own glass,
    the fill the accent token (the same pair as the assistant budget bar), so it reads in both themes. */
 .track {
-  appearance: none; inline-size: 100%; block-size: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
+  appearance: none; inline-size: 100%; block-size: 7px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
   background: var(--accent-soft); color: var(--accent); overflow: hidden;
 }
 .track::-webkit-progress-bar { background: var(--accent-soft); }
 .track::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-sm); }
 .track::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-sm); }
-.value { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; }
+.value { font-variant-numeric: tabular-nums; color: var(--accent); min-width: 5ch; text-align: end; font-weight: 600; }
 .quiet { color: var(--ink-3); }
+.overview { min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.overview > section {
+  padding: 18px 0;
+  background: none;
+  border: none;
+
+  border-radius: 0;
+  box-shadow: none;
+}
+.overview > section::before, .overview > section::after { content: none; }
+.overview h2 { font: 500 1.75rem/1.2 var(--ff-display); letter-spacing: -.025em; }
+.back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink-2); }
+.back:hover { color: var(--accent); }
+.table li[data-measure] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  translate: none;
+}
+:global(html[data-look]:not([data-look="Glass"])) .table li[data-measure]:last-child { border-block-end: 0; }
+.table li[data-measure] > span {
+  width: 100%;
+  min-width: 0;
+  justify-items: stretch;
+  grid-column: auto;
+  margin: 0;
+}
+.table .quiet { text-align: end; color: var(--ink-2); font-size: var(--fs-ui); }
+@container (max-width: 460px) {
+  .table li[data-measure] { gap: 10px; }
+  .table .quiet { max-width: 13ch; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .back { transition: color 260ms ease; }
+}
+
+.table {
+  --stage-submitted: var(--teacher-mint, rgb(153 201 185));
+  --stage-writing: var(--teacher-gold, rgb(222 193 138));
+  --stage-waiting: var(--ink-3);
+}
+:global(html[data-theme="light"]) .table {
+  --stage-submitted: rgb(41 105 85);
+  --stage-writing: rgb(117 81 20);
+}
+.composition {
+  display: block;
+  inline-size: 100%;
+  block-size: 7px;
+  margin: 8px 0 24px;
+  border-radius: 6px;
+}
+.table :is([data-stage=submitted],[data-measure=submitted]) { --stage: var(--stage-submitted); }
+.table :is([data-stage=inProgress],[data-measure=inProgress]) { --stage: var(--stage-writing); }
+.table :is([data-stage=notStarted],[data-measure=notStarted]) { --stage: var(--stage-waiting); }
+.composition rect { fill: var(--stage); }
+.table .share { grid-template-columns: auto; }
+.table .track {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+}
+.overview .table li[data-measure] {
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--rule-2);
+  box-shadow: none;
+  background: none;
+  padding: 18px 0;
+  align-items: center;
+}
+.table li[data-measure]::before, .table li[data-measure]::after { content: none; }
+.table li[data-measure] > div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 4px 12px;
+}
+.table li[data-measure] > div > :first-child {
+  font: 550 1.06rem/1.4 var(--ff-ui);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.table:has(.composition) li[data-measure] > div > :first-child::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--stage);
+}
+.table li[data-measure] > div > :nth-child(2) { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.table .value { font: 550 1.05rem/1.4 var(--ff-ui); color: var(--ink); font-variant-numeric: tabular-nums; }
+@container (max-width: 460px) {
+  .table li[data-measure] > div { grid-template-columns: minmax(0,1fr); }
+  .table:has(.composition) li[data-measure] > div > :nth-child(2) { padding-inline-start: 20px; }
+}

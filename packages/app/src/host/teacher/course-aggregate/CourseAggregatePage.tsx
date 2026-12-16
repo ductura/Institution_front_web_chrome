@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { appHref } from "../../../../../../src/components/shell/nav";
+import { rosterPath } from "../n04/model";
+import { courseStudentsMessages } from "../n04/messages.hr";
+import styles from "./course-aggregate.module.css";
 
 import { useHost } from "../../context";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
@@ -38,8 +42,9 @@ export default function CourseAggregatePage({ courseId, client, readAssignment, 
 
   const title = read?.kind === "ready" ? text.courseTitle(read.value.courseName) : text.title;
   return (
-    <TeacherPage title={title} lead={text.lead} loading={text.loading} read={read} retry={() => setAttempt((n) => n + 1)}
+    <TeacherPage align="start" title={title} lead={text.lead} loading={text.loading} read={read} retry={() => setAttempt((n) => n + 1)}
       unavailable={text.unavailable} retryLabel={text.retry}
+      actions={() => <a className={styles.back} href={appHref(base, rosterPath(courseId))}><span aria-hidden="true">←</span> {courseStudentsMessages.link}</a>}
       ready={(course) => (
         <CourseAggregate courseId={courseId} assignments={course.assignments} port={port} onSignedOut={() => signInToAggregate(base, courseId, leave)} />
       )} />

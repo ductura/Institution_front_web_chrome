@@ -1,0 +1,75 @@
+.list {
+  --highlight: #dec18a;
+  --line: color-mix(in srgb, var(--ink) 15%, transparent);
+  container: codes / inline-size;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+:global(html[data-theme="light"]) .list { --highlight: #76551e; }
+:global(html[data-display-contrast="more"]) .list { --line: var(--ink-3); }
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 22px;
+  padding-block: 22px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.row:last-child { border-bottom: 1px solid var(--line); }
+.list .identity h2 {
+  margin: 0;
+  font: 550 1.125rem/1.35 var(--ff-ui);
+  text-wrap: balance;
+}
+.list .identity p {
+  margin: 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.identity p, .state span { color: var(--ink-2); font: 400 var(--fs-sm)/1.45 var(--ff-ui); }
+.identity p span + span::first-letter { text-transform: uppercase; }
+.state { display: grid; gap: 4px; }
+.state strong { font: 550 var(--fs-ui)/1.45 var(--ff-ui); }
+.state strong[data-valid] { color: var(--highlight); }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.list .actions a {
+  min-height: 44px;
+  border-radius: 10px;
+  white-space: normal;
+  padding: 8px 14px;
+  text-align: center;
+  box-sizing: border-box;
+}
+.list .actions a.students {
+  font: 500 var(--fs-ui)/1.4 var(--ff-ui);
+  text-decoration: none;
+  padding-inline: 0;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+}
+.list .actions a.students:is(:hover,:focus-visible) { color: var(--highlight); }
+@container codes (min-width: 33rem) {
+  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .actions { grid-column: 1 / -1; }
+}
+@container codes (min-width: 47rem) {
+  .row { grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) minmax(0, 18rem); }
+  .actions { grid-column: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"])) .list .actions a {
+    transition: color 230ms ease, background-color 240ms ease, scale 140ms ease;
+  }
+}

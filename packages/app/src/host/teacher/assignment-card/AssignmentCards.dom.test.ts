@@ -77,6 +77,24 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
   }
   const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
 
+  it("shows the course setting and related links without expanding the advanced controls", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(AssignmentCards, {
+        courses: [COURSE], here: "/aplikacija/nastavnik/moji-kolegiji/" + K1, head: false,
+        setting: (course) => h("input", { type: "checkbox", "aria-label": course.name }),
+      })));
+    });
+    const checkbox = host.querySelector(`input[aria-label="${COURSE.name}"]`);
+    expect(checkbox).not.toBeNull();
+    expect(checkbox?.closest("details")).toBeNull();
+    expect(host.querySelector('a[href="/aplikacija/nastavnik/kolegiji-i-kodovi"]')).not.toBeNull();
+    expect(host.querySelector(`a[href="/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata"]`)).not.toBeNull();
+    expect(host.querySelector(`a[aria-label="${t.fastPath}: Prikaz članka"]`)).not.toBeNull();
+  });
+
   it("SKP-9: a course the caller is not on says nothing about it, offers no writing entry and asks once", async () => {
     role.value = "forbidden";
     teamReads.count = 0;
@@ -259,14 +277,69 @@ describe("N-01 compact course list", () => {
     expect(host.textContent).toContain("2026/2027");
     expect(host.textContent).toContain("2 zadatka");
     expect(host.textContent).toContain("Kućno kompostiranje");
-    const open = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+    const open = [...host.querySelectorAll("li a")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(open).toEqual([[t.openCourse, `/aplikacija/nastavnik/moji-kolegiji/${K1}`]]);
-    const heading = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    const heading = host.querySelector<HTMLButtonElement>("section[data-appearance-card] > button[aria-expanded]")!;
     expect(heading.getAttribute("aria-expanded")).toBe("false");
-    expect(host.querySelector("a")?.closest("[hidden]")).not.toBeNull();
+    expect(host.querySelector("li a")?.closest("[hidden]")).not.toBeNull();
     await act(async () => heading.click());
-    expect(host.querySelector("a")?.closest("[hidden]")).toBeNull();
+    expect(host.querySelector("li a")?.closest("[hidden]")).toBeNull();
     expect(host.querySelector("li button")).toBeNull();
+  });
+
+  it("selects a day without navigation and links to the correct mentorship inbox", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE] })));
+    });
+    const days = [...host.querySelectorAll<HTMLButtonElement>('section[aria-label="Ovaj tjedan"] button[aria-pressed]')];
+    expect(days).toHaveLength(7);
+    const next = days.find(day => day.getAttribute("aria-pressed") === "false")!;
+    await act(async () => next.click());
+    expect(days.filter(day => day.getAttribute("aria-pressed") === "true")).toEqual([next]);
+    expect(host.querySelector('a[href$="/radovi-uz-mentora#zahtjevi"]')).not.toBeNull();
+    expect(host.querySelector('a[href$="/radovi-uz-mentora/dnevnik-prakse"]')).not.toBeNull();
+  });
+
+  it("offers a real first step without invented deadlines or counts when there are no courses", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [] })));
+    });
+    expect(host.querySelector("h2")?.textContent).toBe(t.empty);
+    expect(host.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/nastavnik/zadatak/novi");
+    expect(host.textContent).not.toContain("Na redu");
+    expect(host.textContent).not.toContain("Ogledni podaci");
+  });
+
+  it("links only future deadlines in chronological order and exposes shortcuts after opening a course", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const earlier = { ...COURSE, id: "c2", name: "Drugi kolegij", assignments: [
+      { ...COURSE.assignments[0]!, id: "task2", title: "Prva predaja", dueAt: "2099-01-03T11:00:00.000Z" },
+    ] };
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE, earlier] })));
+    });
+    const review = host.querySelector('section[aria-label="Na redu"] a');
+    expect(review?.textContent).toContain("Pregled radova");
+    expect(review?.getAttribute("href")).toBe("/aplikacija/nastavnik/brz-put?zadatak=task2");
+    const direct = host.querySelector('a[href$="/moji-kolegiji/c2"]');
+    expect(direct?.textContent).toContain(earlier.name);
+    expect(direct?.closest("details")).toBeNull();
+    const deadlines = [...host.querySelectorAll('section[aria-label="Najbliži rokovi"] time')];
+    expect(deadlines.map(node => node.closest("a")?.getAttribute("href"))).toEqual([
+      "/aplikacija/nastavnik/brz-put?zadatak=task2", `/aplikacija/nastavnik/brz-put?zadatak=${A1}`,
+    ]);
+    const heading = host.querySelector<HTMLButtonElement>("section[data-appearance-card] > button[aria-expanded]")!;
+    await act(async () => heading.click());
+    expect(host.querySelector('a[href$="/c2/popis-studenata"]')).not.toBeNull();
+    expect(host.querySelector('a[href$="/c2/zbirni-pregled"]')).not.toBeNull();
   });
 
   it("reads only the expanded course team and drops the previous count on reopening", async () => {
@@ -279,7 +352,7 @@ describe("N-01 compact course list", () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses })));
     });
     expect(teamReads.count).toBe(0);
-    const heading = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    const heading = host.querySelector<HTMLButtonElement>("section[data-appearance-card] > button[aria-expanded]")!;
     await act(async () => heading.click());
     expect(teamReads.count).toBe(1);
     expect(host.textContent).toContain(`0 ${t.students.many}`);

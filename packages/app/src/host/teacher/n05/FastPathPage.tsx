@@ -20,6 +20,8 @@ import { TeacherFrame } from "../shell/TeacherPage";
 import { fastPathHostText as t } from "./messages.hr";
 import { assignmentOf, detailLines, fastPathPath, fastPathRead, fastPathTasks, stateText, type FastPathAnswer } from "./model";
 
+import styles from "./fast.module.css";
+
 const fp = messagesHr.fastPath;
 
 /** N-05 "Brz put" (WEB-2142): the works of the assignment in `?zadatak=`, one after another, read only. */
@@ -55,13 +57,13 @@ function TaskChooser({ tasks, current }: { tasks: Tasks; current: string }) {
   }, [tasks, current]);
   if (tasks.length === 0) return null;
   return (
-    <form className="card" onSubmit={(event) => {
+    <form className={styles.chooser} onSubmit={(event) => {
       event.preventDefault();
       if (chosen !== "" && chosen !== current) router.push(nextPath(base, fastPathPath(chosen)));
     }}>
       <Select label={t.task} value={chosen} options={[...tasks]} placeholder={listed ? undefined : fp.pickAssignment}
         onChange={(event) => setChosen(event.target.value)} />
-      <div className="acts"><Button type="submit" tone="secondary">{t.open}</Button></div>
+      <div className="acts"><Button type="submit">{t.open}</Button></div>
     </form>
   );
 }
@@ -73,7 +75,7 @@ export default function FastPathPage({ read = readFastPath }: { read?: (assignme
   const assignmentId = asked ?? (tasks?.[0]?.value ?? null);
   if (assignmentId === null) {
     return (
-      <TeacherFrame title={t.title} lead={t.lead}>
+      <TeacherFrame align="start" title={t.title} lead={t.lead}>
         <section className="card"><p className="note" role="status">{tasks === null ? t.tasksLoading : fp.pickAssignment}</p></section>
       </TeacherFrame>
     );
@@ -95,7 +97,7 @@ function AssignmentFastPath({ assignmentId, read, chooser }: {
     retry();
   }, [assignmentId, retry]);
   return (
-    <TeacherPage title={t.title} lead={t.lead} read={answer} retry={retry} unavailable={t.unavailable} retryLabel={t.retry}
+    <TeacherPage align="start" title={t.title} lead={t.lead} read={answer} retry={retry} unavailable={t.unavailable} retryLabel={t.retry}
       notice={chooser} ready={(students) => <FastPathBody key={assignmentId} students={students} hrefOf={(path) => appHref(base, path)} />} />
   );
 }
@@ -104,6 +106,18 @@ function AssignmentFastPath({ assignmentId, read, chooser }: {
 export function FastPathBody({ students, hrefOf }: { students: readonly FastPathStudent[]; hrefOf: (path: string) => string }) {
   const sorted = bySurname(students);
   const [chosenId, setChosenId] = useState(sorted[0]?.id);
+  // A local reading aid, scoped to this assignment view, never an official review status.
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
+  const selected = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const link = selected.current;
+    const list = link?.parentElement;
+    if (!link || !list) return;
+    // Keep the selection visible without moving the page or stealing keyboard focus.
+    const top = link.offsetTop - list.scrollTop;
+    if (top < 0) list.scrollTop = link.offsetTop;
+    else if (top + link.offsetHeight > list.clientHeight) list.scrollTop += top + link.offsetHeight - list.clientHeight;
+  }, [chosenId, students]);
   if (sorted.length === 0) {
     return (
       <section className="card center" aria-labelledby="brz-put-prazno">
@@ -116,31 +130,48 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
   const index = Math.max(0, sorted.findIndex((s) => s.id === chosenId));
   const current = sorted[index]!;
   const work = liveWorkHref(current.documentId);
-  const step = (to: FastPathStudent | undefined, label: string) => (
-    <button type="button" className="btn secondary" aria-disabled={to === undefined ? "true" : undefined}
-      onClick={() => to && setChosenId(to.id)}>{label}</button>
+  const toggle = () => setMarked(previous => {
+    const next = new Set(previous);
+    if (!next.delete(current.id)) next.add(current.id);
+    return next;
+  });
+  const step = (to: FastPathStudent | undefined, label: string, direction: -1 | 1) => (
+    <button type="button" className={styles.step} aria-label={label} title={label} aria-disabled={to === undefined ? "true" : undefined}
+      onClick={() => to && setChosenId(to.id)}>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d={direction === -1 ? "M12 5l-5 5 5 5" : "M8 5l5 5-5 5"} />
+      </svg>
+    </button>
   );
   return (
-    <div className="fp">
-      <nav className="card fp-list" aria-label={fp.studentsLabel} style={{ padding: 12 }}>
+    <div className={styles.layout}>
+      <nav className={styles.roster} aria-label={fp.studentsLabel}>
         <p className="meta">{fp.studentsTitle}</p>
         {sorted.map((s) => (
-          <a key={s.id} href="#brz-put" aria-current={s.id === current.id ? "true" : undefined}
+          <a key={s.id} ref={s.id === current.id ? selected : undefined} href="#brz-put-student" aria-current={s.id === current.id ? "true" : undefined}
             onClick={(event) => { event.preventDefault(); setChosenId(s.id); }}>
-            {fullName(s)}<span data-work={s.work}>{stateText(s)}</span>
+            <strong>{fullName(s)}</strong><span data-work={s.work}>{marked.has(s.id) && <em aria-label={t.marked}>✓ </em>}{stateText(s)}</span>
           </a>
         ))}
         <p className="meta">{fp.orderNote}</p>
       </nav>
-      <section className="card" aria-labelledby="brz-put-student">
-        <h2 id="brz-put-student">{fullName(current)}</h2>
+      <section className={styles.reader} aria-labelledby="brz-put-student">
+        <div className={styles.toolbar}>
+          {step(sorted[index - 1], t.previous, -1)}
+          <div aria-live="polite" aria-atomic="true">
+            <h2 id="brz-put-student">{fullName(current)}</h2>
+            <span>{index + 1} / {sorted.length}</span>
+          </div>
+          {step(sorted[index + 1], t.next, 1)}
+          {current.record && <button className={styles.mark} type="button" aria-pressed={marked.has(current.id)}
+            onClick={toggle} aria-describedby="brz-put-note">
+            {marked.has(current.id) ? t.marked : t.mark}
+          </button>}
+        </div>
+        {current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
         {current.record ? <Work student={current} record={current.record} summaryHref={work && hrefOf(`${work}#${SUMMARY_ANCHOR}`)} />
           : <p className="note" role="status">{t.notStarted}</p>}
-        <div className="sb-acts">
-          {step(sorted[index - 1], t.previous)}
-          {step(sorted[index + 1], t.next)}
-          {work && <a className="btn" href={hrefOf(work)}>{fp.openWork}</a>}
-        </div>
+        {work && <div className={styles.actions}><a className="btn" href={hrefOf(work)}>{fp.openWork}</a></div>}
       </section>
     </div>
   );
@@ -148,7 +179,8 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
 
 function Work({ student, record, summaryHref }: { student: FastPathStudent; record: FastPathRecord; summaryHref: string | null }) {
   const text = (
-    <article className="sheet ed-sheet" data-sheet-theme="light" aria-label={fp.textLabel} style={{ padding: 24 }}>
+    <article className={styles.document} aria-label={fp.textLabel}>
+      <div className={styles.byline}>{fp.textLabel} · {fullName(student)}</div>
       {textRuns(record.blocks).map((run, i) => {
         if (run.kind === "heading") return <h3 key={i}>{run.texts[0]}</h3>;
         if (run.kind === "bulletItem") return <ul key={i}>{run.texts.map((s, j) => <li key={j}>{s}</li>)}</ul>;
@@ -166,9 +198,12 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
   );
   return (
     <>
-      {detailLines(student, record).map((line) => (
+      <details className={styles.facts}>
+        <summary>{stateText(student)} · {t.details}</summary>
+        {detailLines(student, record).map((line) => (
         <div key={line.key} className="sb-kv"><span>{line.label}</span><b data-line={line.key}>{line.value}</b></div>
-      ))}
+        ))}
+      </details>
       <PanelTabs label={fp.viewLabel} tabs={[
         { id: "text", label: fp.views.text, content: text },
         { id: "summary", label: fp.views.summary, content: summary },

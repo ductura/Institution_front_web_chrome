@@ -20,6 +20,7 @@ import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
 import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
 import SignOut, { SignOutHome } from "./SignOut";
+import { TeachingDesk } from "./teacher/shell/TeachingDesk";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
 import { NoRoleScreen } from "./signin/SignInScreen";
@@ -167,7 +168,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
         >
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
-          {role === "student" ? <StudentToasts>{body}</StudentToasts> : body}
+          {role === "student" ? <StudentToasts>{body}</StudentToasts>
+            : role === "teacher" && here ? <TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk> : body}
         </SideShell>
         )}</WithPins>
       </EditorSignOutSlot>
