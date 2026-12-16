@@ -155,6 +155,8 @@ for (const interruption of ["lost reply", "reload before reply"] as const) {
 
 for (const navigation of ["update query", "change recovery ID", "leave the page"] as const) {
   test("a delayed recovery check respects navigation: " + navigation, async ({ page }) => {
+    // Keep this sample open while testing navigation. The real timers for the delayed request still run.
+    await page.clock.setFixedTime(new Date("2026-11-06T12:00:00Z"));
     const recoveryId = "delayed-recovery";
     const assignment = { ...course.assignments[0], id: savedId, title, requestKey: otherKey };
     const storageKey = "ductura.nastavnik.prekinuta-objava." + JSON.stringify([
