@@ -35,7 +35,7 @@ export function NewAnnouncement({ courses }: Courses) {
     <Dialog sheet title="Nova objava" open={open} onClose={() => setOpen(false)}>
       {open && <div className={ui.compose}>
         <Select label="Kolegij" value={selected} onChange={event => select(event.target.value)}
-          options={courses.map(c => ({ value: c.id, label: c.name + " · " + c.academicYear }))} />
+          options={courses.map(c => ({ value: c.id, label: c.name + ", " + c.academicYear }))} />
         {selected && <CourseAnnouncements key={selected} courseId={selected} closeComposer={() => setOpen(false)} />}
       </div>}
     </Dialog>
@@ -91,11 +91,11 @@ export function UpcomingDeadlines({ courses, now }: Courses & { now: number }) {
   return <section aria-label="Najbliži rokovi">
     <details className={ui.due}>
       <summary className={ui.row}><b>{digits(due.length)}</b><span>Predstojeći rokovi
-        <small>{due[0] ? due[0].task.title + " · " + relativeDateTime(due[0].task.dueAt, now) : "Nema novih rokova"}</small></span>
+        <small>{due[0] ? due[0].task.title + ", " + relativeDateTime(due[0].task.dueAt, now) : "Nema novih rokova"}</small></span>
         <i aria-hidden="true">⌄</i>
       </summary>
       {due.slice(0,3).map(({course,task}) => <a className={ui.choice} key={task.id} href={appHref(base, taskPaths(task.id).fastPath)}>
-        {course.name} · {task.title} <time dateTime={task.dueAt}>{relativeDateTime(task.dueAt, now)}</time>
+        {course.name}, {task.title} <time dateTime={task.dueAt}>{relativeDateTime(task.dueAt, now)}</time>
       </a>)}
       <a className={ui.choice} href={appHref(base, calendar)}>Otvori kalendar</a>
     </details>
@@ -109,22 +109,22 @@ export function TeacherDashboard({ courses, now }: Courses & { now: number }) {
   const [counts, setCounts] = useState<Map<string, number> | null>(null);
   useEffect(() => {
     let live = true;
-    const api = createApi();
-    void readMentorshipRequests(api as unknown as MentorshipCall).then(r => {
+    const call = createApi();
+    void readMentorshipRequests(call as unknown as MentorshipCall).then(r => {
       if (live && r.kind === "ready") setRequests({ count: r.requests.length, name: r.requests[0]?.studentName ?? null });
     });
-    void readPlacements(api).then(async r => {
+    void readPlacements(call).then(async r => {
       if (!live || r.kind !== "ok") return;
       const candidate = r.placements.find(p => p.entryCount > 0 && !p.signedThrough)
         ?? r.placements.find(p => p.entryCount > 0);
       setJournal({ count: r.placements.length });
       if (!candidate) return;
-      const read = await readEntries(api, candidate.placementId);
+      const read = await readEntries(call, candidate.placementId);
       if (!live || read.kind !== "ok") return;
       const pending = waitingFor(read.entries, read.signoffs);
       const hours = pending.reduce((total, entry) => total + entry.hours, 0);
       if (pending.length) setJournal({ count: 1, id: candidate.placementId,
-        label: candidate.organisationName + " · " + hours.toLocaleString("hr-HR") + " h" });
+        label: candidate.organisationName + ", " + hours.toLocaleString("hr-HR") + " h" });
     });
     return () => { live = false; };
   }, []);

@@ -12,6 +12,9 @@ for (const [path, grouping] of [
     await page.setViewportSize({ width: 390, height: 844 });
     await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
     const main = page.getByRole("main");
+    if (path === "/nastavnik/moji-kolegiji") {
+      await main.getByText("Upravljanje kolegijima", { exact: true }).click();
+    }
     if (grouping) {
       await expect(main.getByLabel("Grupiranje", { exact: true }).locator("option:checked")).toHaveText(grouping);
       const groups = main.locator("section[data-appearance-card] > button[aria-expanded]");

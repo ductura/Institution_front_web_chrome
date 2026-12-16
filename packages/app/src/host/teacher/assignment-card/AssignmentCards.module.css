@@ -182,7 +182,7 @@
 }
 .columns > section { min-width: 0; }
 .assignments { container: course-tasks / inline-size; }
-.settings { border-inline-start: var(--detail-line); padding-inline-start: clamp(18px, 3cqi, 44px); }
+.settings { min-width: 0; }
 .settings > [data-rhythm-level] {
   display: grid;
   gap: 8px;

@@ -503,6 +503,7 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
 }
 
 function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
+  const [managing, setManaging] = useReturnState("teacher-courses:manage", false);
   const [chosenView, setView] = useReturnState<CoursesView>("teacher-courses:deadline", "all");
   const now = Date.now();
   const { counts, matches } = courseViews(courses, now);
@@ -511,7 +512,7 @@ function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
   return (
     <div className={list.courses}>
       <TeacherDashboard courses={courses} now={now} />
-      <details className={list.manage}>
+      <details className={list.manage} open={managing} onToggle={event => setManaging(event.currentTarget.open)}>
         <summary>Upravljanje kolegijima</summary>
         <NewCourseLink />
         <UpcomingDeadlines courses={courses} now={now} />

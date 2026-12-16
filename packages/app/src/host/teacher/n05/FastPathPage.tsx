@@ -114,9 +114,9 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
     const list = link?.parentElement;
     if (!link || !list) return;
     // Keep the selection visible without moving the page or stealing keyboard focus.
-    const top = link.offsetTop - list.scrollTop;
-    if (top < 0) list.scrollTop = link.offsetTop;
-    else if (top + link.offsetHeight > list.clientHeight) list.scrollTop += top + link.offsetHeight - list.clientHeight;
+    const offset = link.offsetTop - list.scrollTop;
+    if (offset < 0) list.scrollTop = link.offsetTop;
+    else if (offset + link.offsetHeight > list.clientHeight) list.scrollTop += offset + link.offsetHeight - list.clientHeight;
   }, [chosenId, students]);
   if (sorted.length === 0) {
     return (
@@ -180,7 +180,7 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
 function Work({ student, record, summaryHref }: { student: FastPathStudent; record: FastPathRecord; summaryHref: string | null }) {
   const text = (
     <article className={styles.document} aria-label={fp.textLabel}>
-      <div className={styles.byline}>{fp.textLabel} · {fullName(student)}</div>
+      <div className={styles.byline}>{fp.textLabel}, {fullName(student)}</div>
       {textRuns(record.blocks).map((run, i) => {
         if (run.kind === "heading") return <h3 key={i}>{run.texts[0]}</h3>;
         if (run.kind === "bulletItem") return <ul key={i}>{run.texts.map((s, j) => <li key={j}>{s}</li>)}</ul>;
@@ -199,7 +199,7 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
   return (
     <>
       <details className={styles.facts}>
-        <summary>{stateText(student)} · {t.details}</summary>
+        <summary>{stateText(student)}, {t.details}</summary>
         {detailLines(student, record).map((line) => (
         <div key={line.key} className="sb-kv"><span>{line.label}</span><b data-line={line.key}>{line.value}</b></div>
         ))}

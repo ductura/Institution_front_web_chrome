@@ -79,7 +79,7 @@ function Week({ items, anchor, today, selected, onSelect }: {
           ))}
         </div>
         <div aria-live="polite">
-          <p className={styles.count}>{selected ? weekdayText(selected) + " · " : ""}{t.resultCount(visible.length)}</p>
+          <p className={styles.count}>{selected ? weekdayText(selected) + ", " : ""}{t.resultCount(visible.length)}</p>
           {visible.length ? <Days items={visible} key={selected} /> : <p className={styles.empty}>{items.length ? t.emptyDay : t.empty}</p>}
         </div>
       </section>

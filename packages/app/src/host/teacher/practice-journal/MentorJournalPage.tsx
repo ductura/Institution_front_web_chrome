@@ -232,7 +232,7 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
         {entries.length === 0 ? <p>{t.noEntries}</p> : (
           <>
             <div className={placementStyles.totals}>
-              <strong>{countText(entries.length, t.entryCount)} · {t.hours.replace("{h}", hours.toLocaleString("hr-HR"))}</strong>
+              <strong>{countText(entries.length, t.entryCount)}, {t.hours.replace("{h}", hours.toLocaleString("hr-HR"))}</strong>
               <span className={styles.current}>{t.pendingSummary.replace("{n}", String(waiting.length))}</span>
             </div>
             {corrected.size > 0 && <p>{t.hoursHint}</p>}

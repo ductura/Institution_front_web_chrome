@@ -106,7 +106,7 @@ describe("MentorJournalPage in the browser", () => {
     });
     await render(d.call);
     await openFirst();
-    expect(text()).toContain("2 zapisa · 1,5 h");
+    expect(text()).toContain("2 zapisa, 1,5 h");
     expect(text()).toContain(t.hoursHint);
     expect(host.querySelectorAll("details[data-testid=entry]")).toHaveLength(2);
     expect(host.querySelectorAll("details[data-testid=entry][open]")).toHaveLength(1);

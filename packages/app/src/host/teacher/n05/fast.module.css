@@ -87,7 +87,7 @@
 .document ul { padding-inline-start: 1.25em; }
 .document li + li { margin-block-start: 0.4em; }
 .document blockquote {
-  border-inline-start: 2px solid var(--accent);
+  font-style: italic;
   padding-inline-start: 1em;
   color: var(--ink-2);
 }
