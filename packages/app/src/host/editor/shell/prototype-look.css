@@ -367,11 +367,11 @@
 /* A keyboard entry cue in the margin leaves the paper and the selection untouched.
    Returning the caret from a dialog, toolbar or citation must not frame the document. */
 :root[data-editor-look] .editor-surface .ProseMirror.manuscript:focus { outline: none; }
-:root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-keyboard-entry]:focus {
+:root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-manuscript-entry="keyboard"]:focus {
   box-shadow: -3px 0 currentColor;
 }
 @media (forced-colors: active) {
-  :root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-keyboard-entry]:focus {
+  :root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-manuscript-entry="keyboard"]:focus {
     outline: 2px solid Highlight;
   }
 }
