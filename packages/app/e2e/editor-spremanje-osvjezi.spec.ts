@@ -185,6 +185,9 @@ for (const width of [1440, 390]) {
     await expect(lekta).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-work-cover]")).toContainText("Izmišljeni Grad");
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await expect(editor).toHaveCSS("box-shadow", "none");
     await page.screenshot({ path: info.outputPath(`cover-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
     await expect.poll(() => commits.some((d) =>
       JSON.parse(Buffer.from(d, "base64").toString("utf8")).cover?.place === "Izmišljeni Grad"), { timeout: 30_000 }).toBe(true);
@@ -210,6 +213,9 @@ for (const width of [1440, 390]) {
     // The chip paints its author and year via CSS. The text node before it must keep the selection and a space.
     expect(await paragraph.locator("[data-citation]").evaluate((node) => node.previousSibling?.textContent)).toBe(sentence + " ");
     await expect(page.locator("#bib")).toContainText("Izmišljena knjiga o vrtovima");
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await expect(editor).toHaveCSS("box-shadow", "none");
     await page.screenshot({ path: info.outputPath(`cited-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
     await expect(page).toHaveURL(url);
   });

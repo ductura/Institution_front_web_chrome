@@ -66,6 +66,25 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await hiddenFocus(page)).toEqual([]);
   });
 
+  test("the manuscript has no frame on focus, click or input and marks only keyboard entry", async ({ page }) => {
+    const editor = await open(page);
+    await editor.focus();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await expect(editor).toHaveCSS("box-shadow", "none");
+    await page.keyboard.press("Shift+Tab");
+    await expect(editor).not.toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(editor).toBeFocused();
+    await expect(editor).not.toHaveCSS("box-shadow", "none");
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await page.keyboard.type("Riječ");
+    await expect(editor).toHaveCSS("box-shadow", "none");
+    await editor.locator("p").first().click();
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await expect(editor).toHaveCSS("box-shadow", "none");
+  });
+
   // STUD-0 (Daniel 13. 12., the student package's frame; replaces ED-TRAKA-GORE's one bar with the tools in it): two
   // rows, each always one row at every width. The top bar (the mark, the title, Fokus, Predaja rada, the side toggles)
   // is one line of at most the package's 68 px; the student's tools are one line of their own above the sheet. Every

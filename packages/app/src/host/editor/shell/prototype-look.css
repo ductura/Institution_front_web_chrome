@@ -364,8 +364,17 @@
 /* The comment gutter (MarksHost) is placed against the text's box, so the box is its containing block. */
 [data-editor-look] .editor-surface { position: relative; }
 [data-editor-look] .editor-surface .ProseMirror { min-height: calc(40vh / var(--editor-scale, 1)); }
-/* Daniel 12. 12.: no frame around the text while writing; the ring stays only for focus that arrived by Tab (LocalDocument). */
-[data-editor-look] .editor-surface .ProseMirror[data-writing]:focus-visible { outline: none; }
+/* A keyboard entry cue in the margin leaves the paper and the selection untouched.
+   Returning the caret from a dialog, toolbar or citation must not frame the document. */
+:root[data-editor-look] .editor-surface .ProseMirror.manuscript:focus { outline: none; }
+:root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-keyboard-entry]:focus {
+  box-shadow: -3px 0 currentColor;
+}
+@media (forced-colors: active) {
+  :root[data-editor-look] .editor-surface .ProseMirror.manuscript[data-keyboard-entry]:focus {
+    outline: 2px solid Highlight;
+  }
+}
 [data-editor-look] .editor-surface .ProseMirror ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 [data-editor-look] .editor-surface .ProseMirror p:not([data-block="bullet-item"], [data-block="quote"]) { margin: 0 0 0.9em; }
 /* ED-PIKSEL (editor.css 107-110). The levels are the prototype's: "Naslov rada" h1, "Poglavlje" h2, "Potpoglavlje" h3
@@ -936,8 +945,8 @@
   :root[data-editor-look] [data-rail-faculty] { min-block-size: 77px; }
 }
 
-/* Keep keyboard focus visible on scaled sheets. The editor clears data-writing on Tab. */
-:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror[data-writing]) {
+/* Keep keyboard focus visible on all other controls, including on scaled sheets. */
+:root[data-editor-look] .sheet :is(button, a, input, select, textarea, [tabindex], [contenteditable]):focus-visible:not(.ProseMirror.manuscript) {
   outline: max(2px, calc(2.5px / var(--sheet-fit, 1) / var(--editor-scale, 1))) solid var(--accent) !important;
   outline-offset: 2px;
 }

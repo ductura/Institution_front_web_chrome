@@ -343,7 +343,7 @@ test("Lekta and the Ductura mark stay inside the sample workspace", async ({ pag
     await expect(mark).toBeVisible();
     await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     if (width === 390) {
-      await page.locator('#tools [data-act="commands"]').click();
+      await page.locator(':is(#tools, #dock) [data-act="commands"]:visible').click();
       await page.locator('#allTools [data-act="lekta"]').click();
     } else await page.locator('#bottom [data-act="lekta"]').click();
     const modal = page.locator("#modal");
@@ -355,6 +355,10 @@ test("Lekta and the Ductura mark stay inside the sample workspace", async ({ pag
     await expect(modal.locator("#fontPrint")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(modal).not.toBeVisible();
+    await writing.focus();
+    await expect(writing).toBeFocused();
+    await expect(writing).toHaveCSS("outline-style", "none");
+    await expect(writing).toHaveCSS("box-shadow", "none");
     expect(await writing.innerText()).toBe(original);
   }
 });

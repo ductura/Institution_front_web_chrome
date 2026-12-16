@@ -508,22 +508,40 @@ export function LocalDocumentProvider({
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
-  // Daniel 12. 12.: writing shows no frame around the text. The focus ring stays while the text was only reached by
-  // Tab (keyboard users must see where focus went); the first click or key other than Tab marks the text as being
-  // written in, and the ring goes until focus leaves it (`data-writing`, editor/shell/prototype-look.css).
+  // Browsers also match :focus-visible after a click or focus() on a contenteditable.
+  // Show the keyboard cue only when tabbing into the manuscript or following the skip link.
   useEffect(() => {
     if (!editor) return;
-    const dom = editor.view.dom as HTMLElement;
-    const writing = () => { dom.dataset.writing = ""; };
-    const key = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
-    const left = () => { delete dom.dataset.writing; };
-    dom.addEventListener("pointerdown", writing);
-    dom.addEventListener("keydown", key);
-    dom.addEventListener("focusout", left);
+    const dom = editor.view.dom;
+    const owner = dom.ownerDocument;
+    let tabbing = false;
+    const clear = () => { dom.removeAttribute("data-keyboard-entry"); };
+    const reset = () => { tabbing = false; };
+    const key = (event: KeyboardEvent) => {
+      tabbing = event.key === "Tab";
+      if (event.target === dom && !tabbing && event.key !== "Shift") clear();
+    };
+    const enter = (event: FocusEvent) => {
+      if (tabbing || (event.relatedTarget instanceof Element && event.relatedTarget.matches('a[href="#tekst-rada"]'))) {
+        dom.setAttribute("data-keyboard-entry", "");
+      }
+      reset();
+    };
+    const pointer = () => { reset(); clear(); };
+    owner.addEventListener("keydown", key, true);
+    owner.addEventListener("keyup", reset, true);
+    owner.addEventListener("pointerdown", pointer, true);
+    dom.addEventListener("focus", enter);
+    dom.addEventListener("beforeinput", clear);
+    dom.addEventListener("blur", clear);
     return () => {
-      dom.removeEventListener("pointerdown", writing);
-      dom.removeEventListener("keydown", key);
-      dom.removeEventListener("focusout", left);
+      owner.removeEventListener("keydown", key, true);
+      owner.removeEventListener("keyup", reset, true);
+      owner.removeEventListener("pointerdown", pointer, true);
+      dom.removeEventListener("focus", enter);
+      dom.removeEventListener("beforeinput", clear);
+      dom.removeEventListener("blur", clear);
+      clear();
     };
   }, [editor]);
 
