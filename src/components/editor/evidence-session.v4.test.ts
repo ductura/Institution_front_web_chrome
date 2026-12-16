@@ -195,6 +195,49 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     expect(after.snapshot?.document).toMatchObject({ schemaVersion: 4 });
   });
 
+  it("a v4 session never opens on an answer that is not a confirmed v4 work, nor on a stored v3 opening", async () => {
+    const unconfirmed = [
+      revisionZeroV3(),
+      revisionZeroV4({ schemaVersion: 3 }),
+      revisionZeroV4({ schemaVersion: undefined }),
+      revisionZeroV4({ revisionZeroHash: undefined }),
+      revisionZeroV4({ revisionZeroHash: REVISION_ZERO_V3_SHA256 }),
+      revisionZeroV4({ documentHash: "d".repeat(64) }),
+    ];
+    for (const work of unconfirmed) {
+      const journal = openJournal();
+      const { session } = sessionFor(journal, 4, [opened(work)]);
+      expect(await session.load()).toEqual({ kind: "unavailable" });
+      expect(session.snapshot().failure).toBe("unavailable");
+      expect((await everything(journal)).meta).toEqual([]);
+    }
+    // A v3 work saved on this device is not opened by a v4 session without a network.
+    const journal = openJournal();
+    const v3 = sessionFor(journal, 3, [opened(revisionZeroV3())]).session;
+    await ready(v3);
+    v3.close();
+    const before = await everything(journal);
+    const { session } = sessionFor(journal, 4, [{ status: "unavailable" }]);
+    expect(await session.load()).toEqual({ kind: "unavailable" });
+    expect(await everything(journal)).toEqual(before);
+  });
+
+  it("a v3 session never opens on a confirmed v4 answer, nor on a stored v4 opening", async () => {
+    const journal = openJournal();
+    const { session } = sessionFor(journal, 3, [opened(revisionZeroV4())]);
+    expect(await session.load()).toEqual({ kind: "unavailable" });
+    expect((await everything(journal)).meta).toEqual([]);
+
+    const stored = openJournal();
+    const v4 = sessionFor(stored, 4, [opened(revisionZeroV4())]).session;
+    await typedV4(v4, "Izmišljeni tekst");
+    v4.close();
+    const before = await everything(stored);
+    const offlineV3 = sessionFor(stored, 3, [{ status: "unavailable" }]).session;
+    expect(await offlineV3.load()).toEqual({ kind: "unavailable" });
+    expect(await everything(stored)).toEqual(before);
+  });
+
   it.each(["initial load", "online load with a brief outage", "retry"] as const)("drains the restored v4 edit if the network returns during %s", async (phase) => {
     const journal = openJournal();
     const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
@@ -258,49 +301,6 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     expect(final.pending).toHaveLength(1);
     expect(final.snapshot?.document).toEqual(saved);
     session.close();
-  });
-
-  it("a v4 session never opens on an answer that is not a confirmed v4 work, nor on a stored v3 opening", async () => {
-    const unconfirmed = [
-      revisionZeroV3(),
-      revisionZeroV4({ schemaVersion: 3 }),
-      revisionZeroV4({ schemaVersion: undefined }),
-      revisionZeroV4({ revisionZeroHash: undefined }),
-      revisionZeroV4({ revisionZeroHash: REVISION_ZERO_V3_SHA256 }),
-      revisionZeroV4({ documentHash: "d".repeat(64) }),
-    ];
-    for (const work of unconfirmed) {
-      const journal = openJournal();
-      const { session } = sessionFor(journal, 4, [opened(work)]);
-      expect(await session.load()).toEqual({ kind: "unavailable" });
-      expect(session.snapshot().failure).toBe("unavailable");
-      expect((await everything(journal)).meta).toEqual([]);
-    }
-    // A v3 work saved on this device is not opened by a v4 session without a network.
-    const journal = openJournal();
-    const v3 = sessionFor(journal, 3, [opened(revisionZeroV3())]).session;
-    await ready(v3);
-    v3.close();
-    const before = await everything(journal);
-    const { session } = sessionFor(journal, 4, [{ status: "unavailable" }]);
-    expect(await session.load()).toEqual({ kind: "unavailable" });
-    expect(await everything(journal)).toEqual(before);
-  });
-
-  it("a v3 session never opens on a confirmed v4 answer, nor on a stored v4 opening", async () => {
-    const journal = openJournal();
-    const { session } = sessionFor(journal, 3, [opened(revisionZeroV4())]);
-    expect(await session.load()).toEqual({ kind: "unavailable" });
-    expect((await everything(journal)).meta).toEqual([]);
-
-    const stored = openJournal();
-    const v4 = sessionFor(stored, 4, [opened(revisionZeroV4())]).session;
-    await typedV4(v4, "Izmišljeni tekst");
-    v4.close();
-    const before = await everything(stored);
-    const offlineV3 = sessionFor(stored, 3, [{ status: "unavailable" }]).session;
-    expect(await offlineV3.load()).toEqual({ kind: "unavailable" });
-    expect(await everything(stored)).toEqual(before);
   });
 });
 
