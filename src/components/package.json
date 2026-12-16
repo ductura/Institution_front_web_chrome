@@ -11,9 +11,9 @@
   "dependencies": {
     "@ductura/lekta": "workspace:*",
     "@ductura/ui": "workspace:*",
-    "@tiptap/core": "3.35.1",
-    "@tiptap/pm": "3.35.1",
-    "@tiptap/react": "3.35.1",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/react": "3.35.2",
     "dexie": "4.4.7",
     "katex": "0.19.1",
     "pdfjs-dist": "6.5.438",
@@ -21,9 +21,9 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@fast-check/vitest": "0.6.1",
+    "@fast-check/vitest": "0.6.2",
     "@types/katex": "^0.16.8",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "fake-indexeddb": "6.2.9",
