@@ -112,3 +112,9 @@
 @media(min-width:681px) and (max-width:900px) {
   .date > span:last-child {font-size:0}
 }
+
+/* Reserve the top right for the keyboard skip link only while it has focus. */
+@media (min-width:681px) {
+  :global(body:has(.skip-link:focus)) .date {justify-content:flex-start;gap:16px;flex-wrap:wrap;padding-inline-end:clamp(210px,20vw,300px)}
+}
+.desk a[data-testid="poveznica-banka"] {display:inline-flex;align-items:center;min-height:44px}

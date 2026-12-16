@@ -42,6 +42,12 @@ function writesOf(page: Page) {
   const writes: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
+    // This batch lookup is read-only. Count any other payload or method as a write.
+    if (path === "/api/v1/teacher/assignment-submissions" && request.method() === "POST") {
+      const query = request.postDataJSON();
+      if (query && Object.keys(query).length === 1 && Array.isArray(query.assignmentIds) &&
+          query.assignmentIds.length > 0 && query.assignmentIds.every((id: unknown) => typeof id === "string")) return;
+    }
     if (path.startsWith("/api/v1/") && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method())) {
       writes.push(request.method() + " " + path);
     }

@@ -405,7 +405,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, setti
             <a className={styles.entry} href={link(rosterPath(course.id))}>
               <span>{t.studentList}<small>{unknown(team.done ? enrolledText(team.view) : null)}</small></span>
             </a>
-            <a className={styles.entry} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
+            <a className={styles.entry} aria-label={t.overview} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
           </section>
           <section className={styles.settings}>
             <div className={styles.between}><h2>Postavke</h2></div>

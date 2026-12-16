@@ -64,7 +64,7 @@ function Week({ today }: { today: string }) {
       <a href={fullDay}>Kalendar <span aria-hidden="true">→</span></a>
     </div>
     <div className={ui.days}>{days.map(d =>
-      <button key={d} type="button" onClick={() => select(d)} aria-label={weekdayText(d) + " " + dayText(d)}
+      <button key={d} type="button" onClick={() => select(d)} aria-label={weekdayText(d).slice(0, 2) + " " + Number(d.slice(-2)) + ", " + weekdayText(d) + " " + dayText(d)}
         aria-pressed={day === d} aria-current={d === today ? "date" : undefined}>
         <small>{weekdayText(d).slice(0, 2)}</small>{Number(d.slice(-2))}
       </button>)}</div>

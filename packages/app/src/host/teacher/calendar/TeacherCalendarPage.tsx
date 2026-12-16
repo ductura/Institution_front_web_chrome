@@ -56,7 +56,7 @@ function Week({ items, anchor, today, selected, onSelect }: {
     const count = counts.get(day) ?? 0;
     const label = weekdayText(day);
     return { day, count, label, props: {
-      "aria-label": `${label}, ${dayText(day)} ${t.resultCount(count)}`,
+      "aria-label": `${label.slice(0, 2)} ${Number(day.slice(-2))} ${count || "–"}, ${label}, ${dayText(day)} ${t.resultCount(count)}`,
       "aria-pressed": selected === day,
       onClick: () => onSelect(day === selected ? "" : day),
     } };
