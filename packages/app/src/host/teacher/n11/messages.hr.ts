@@ -11,6 +11,7 @@ export const n11Messages = {
   notFound: "Tražene verzije nisu dostupne.",
   retry: "Pokušaj ponovno",
   empty: "Postoji samo jedna poslana verzija ovog rada, pa usporedbe još nema. Međustanja se vide uživo i u reprodukciji.",
+  replayLatest: "Reproduciraj posljednju predanu verziju",
   emptyAction: "Otvori reprodukciju",
   pickTitle: "Odabir verzije",
   resultTitle: "Razlike među verzijama",

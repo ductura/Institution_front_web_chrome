@@ -14,6 +14,8 @@ import {
 import { submissionsMessages as text } from "./messages.hr";
 import type { HistoryCall } from "./history/contract";
 import { historyMountText } from "./history/messages.hr";
+import { Icon } from "../n06/StudioIcons";
+import replay from "../../submitted/replay.module.css";
 import SubmittedReplay from "./SubmittedReplay";
 import SubmissionHistory from "./history/SubmissionHistory";
 import WithdrawalSwitch from "./history/WithdrawalSwitch";
@@ -187,18 +189,23 @@ function SubmittedVersionView(
       ? <><p role="alert">{text.versionChanged}</p><Button tone="secondary" onClick={onRefresh}>{text.refresh}</Button></>
       : version.kind !== "ready"
         ? <p role="alert">{failureMessage(version)}</p>
-        : <DocumentText view={documentBlocks(version.version.document)} />;
+        : <div className={replay.sheet}><DocumentText view={documentBlocks(version.version.document)} /></div>;
   return (
     <Card level={2} title={`${text.versionTitle}: ${student}`}>
       <div data-readonly="true">
-        <p>{text.revision} {row.revision}</p>
+        <div className={replay.strip}>
+          <div>
+            <strong className={replay.version}>{typeof version !== "string" && version.kind === "ready" && <Icon name="check" size={16} />}{text.revision} {row.revision}</strong>
+            {row.requestedMinute !== null && <time dateTime={row.requestedMinute}>{submittedAt(row)}</time>}
+          </div>
+          {row.documentId !== null && typeof version !== "string" && version.kind === "ready" && (
+            <SubmittedReplay key={JSON.stringify([assignmentId, row.studentId, row.documentId, row.revision])}
+              target={{ assignmentId, studentId: row.studentId, documentId: row.documentId,
+                revision: row.revision, document: version.version.document }} />
+          )}
+        </div>
         <p>{text.versionNote}</p>
         {body}
-        {row.documentId !== null && typeof version !== "string" && version.kind === "ready" && (
-          <SubmittedReplay key={JSON.stringify([assignmentId, row.studentId, row.documentId, row.revision])}
-            target={{ assignmentId, studentId: row.studentId, documentId: row.documentId,
-              revision: row.revision, document: version.version.document }} />
-        )}
         <Button tone="quiet" onClick={onClose}>{text.close}</Button>
       </div>
     </Card>

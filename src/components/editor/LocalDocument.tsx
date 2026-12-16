@@ -508,22 +508,43 @@ export function LocalDocumentProvider({
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
-  // Daniel 12. 12.: writing shows no frame around the text. The focus ring stays while the text was only reached by
-  // Tab (keyboard users must see where focus went); the first click or key other than Tab marks the text as being
-  // written in, and the ring goes until focus leaves it (`data-writing`, editor/shell/prototype-look.css).
+  // A click and a programmatic return from a dialog also match :focus-visible.
+  // Reserve the margin cue for Tab and the keyboard skip link. Keep pointer handling
+  // on the text itself so focus changes elsewhere never disturb a selection.
   useEffect(() => {
     if (!editor) return;
-    const dom = editor.view.dom as HTMLElement;
-    const writing = () => { dom.dataset.writing = ""; };
-    const key = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
-    const left = () => { delete dom.dataset.writing; };
+    const dom = editor.view.dom;
+    const owner = dom.ownerDocument;
+    let tabbing = false;
+    const key = (event: KeyboardEvent) => { tabbing = event.key === "Tab"; };
+    const reset = () => { tabbing = false; };
+    const writing = () => { dom.dataset.manuscriptEntry = "writing"; };
+    const typing = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
+    const enter = (event: FocusEvent) => {
+      if (tabbing || (event.relatedTarget instanceof Element && event.relatedTarget.matches('a[href="#tekst-rada"]'))) {
+        dom.dataset.manuscriptEntry = "keyboard";
+      }
+      reset();
+    };
+    const left = () => { delete dom.dataset.manuscriptEntry; };
+    owner.addEventListener("keydown", key, true);
+    owner.addEventListener("keyup", reset, true);
+    owner.addEventListener("pointerdown", reset, true);
+    dom.addEventListener("focus", enter);
     dom.addEventListener("pointerdown", writing);
-    dom.addEventListener("keydown", key);
+    dom.addEventListener("keydown", typing);
+    dom.addEventListener("beforeinput", writing);
     dom.addEventListener("focusout", left);
     return () => {
+      owner.removeEventListener("keydown", key, true);
+      owner.removeEventListener("keyup", reset, true);
+      owner.removeEventListener("pointerdown", reset, true);
+      dom.removeEventListener("focus", enter);
       dom.removeEventListener("pointerdown", writing);
-      dom.removeEventListener("keydown", key);
+      dom.removeEventListener("keydown", typing);
+      dom.removeEventListener("beforeinput", writing);
       dom.removeEventListener("focusout", left);
+      left();
     };
   }, [editor]);
 
@@ -541,6 +562,9 @@ export function LocalDocumentProvider({
       // Keep IME and AltGr input on the ordinary typing path.
       const command = event?.type === "keydown" && event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing;
       if (!deferred.has(args[0] as string) || !event || command || !typing.has(event.type)) return emit.apply(this, args);
+      // Retire the previous save claim with the first edit of a new batch.
+      // Otherwise closing the tab on that stale claim can beat the journal write.
+      if (args[0] === "update" && !dirtyRef.current) return emit.apply(this, args);
       let out!: ReturnType<typeof emit>;
       startTransition(() => { out = emit.apply(this, args); });
       return out;
@@ -688,7 +712,7 @@ export function LocalDocumentProvider({
         // Avoid a second render for intermediate notifications before it is attached.
         if (disposed || saverRef.current !== saver) return;
         // A command must retire the previous receipt as soon as its change appears.
-        // Ordinary typing already runs in deferredEmit's transition. Background
+        // Subsequent keystrokes run in deferredEmit's transition. Background
         // notifications can still yield to input (20 ms per letter).
         const publish = () => setSnapshot((old) => (sameSnapshot(old, next) ? old : next));
         if (next.state === "EDITING" || next.state === "SAVING_LOCAL") publish();

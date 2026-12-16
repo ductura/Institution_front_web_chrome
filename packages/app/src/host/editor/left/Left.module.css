@@ -100,3 +100,21 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
 .history [data-version-history] li > button { inline-size: 100%; justify-content: flex-start; text-align: start; }
 .history [data-import] { display: flex; flex-direction: column; gap: 2px; padding-block: 6px; border-block-start: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); }
 .history [data-import] ul { gap: 2px; color: var(--ink-soft, var(--ink)); }
+.chapterTail {
+  margin-block-start: 2em;
+  border-block-start: 1px solid var(--linepaper, var(--rule, currentColor));
+  padding-block-start: 20px;
+  text-align: center;
+}
+
+.chapterTail > button {
+  color: inherit;
+  font-size: .85rem;
+  font-weight: 500;
+  padding: 10px;
+  gap: 6px;
+}
+
+@media print {
+  .chapterTail { display: none; }
+}

@@ -137,6 +137,7 @@
   padding: 0; margin: 0; border: 0; border-radius: 0; overflow: hidden;
   color: var(--fg); background: var(--stage);
 }
+.workspace[data-wheel], .workspace[data-wheel]::backdrop { background: transparent; }
 .workspace iframe:not([hidden]) {
   display: block; width: 100%; height: 100%; border: 0;
   /* Composite the visible workbook as one surface. Without this boundary,
@@ -196,8 +197,30 @@
   padding-inline: 8px; border: 1px solid var(--stroke); border-radius: 8px; text-decoration: none;
   background: color-mix(in srgb,var(--active) 7%,var(--surface)); font-weight: 600;
 }
+.sample[data-studio-replay] a:first-of-type {
+  background: var(--accent); color: var(--accent-ink); border-color: var(--accent); border-radius: 8px;
+}
+.sample[data-studio-replay] a:first-of-type:hover { background: var(--accent-hover); color: var(--accent-ink); }
 .sample[data-studio-replay] a:hover { background: var(--cta); color: var(--on-cta); }
 .sample[data-studio-replay] svg { flex-shrink: 0; }
 @media (max-height: 495px) {
   .sample[data-studio-replay] { margin-top: 0; max-height: 100dvh; gap: 8px; padding-block: 8px calc(8px + env(safe-area-inset-bottom)); }
+}
+
+.sample[data-practice] {
+  margin-block-start: min(8dvh, 60px); max-height: 92dvh; gap: 12px;
+  padding-bottom: calc(22px + env(safe-area-inset-bottom)); overscroll-behavior: contain;
+}
+.sample[data-practice] :is(h2,p) { margin: 0; }
+.sample[data-practice] h2 { font: 500 1.9rem/1.12 "Ductura Display", Georgia, serif; }
+.sample[data-practice] p { color: var(--subtle); line-height: 1.45; }
+.sample[data-practice] :is(a,button) { box-sizing: border-box; min-height: 44px; }
+.sample[data-practice] a {
+  display: flex; align-items: center; padding: 8px 14px; border: 1px solid var(--stroke);
+  border-radius: 8px; background: var(--surface); font-weight: 550; text-decoration: none;
+}
+.sample[data-practice] a:is(:first-of-type,:hover) { background: var(--cta); color: var(--on-cta); }
+.sample[data-practice] div { margin-block-start: 6px; }
+@media (max-height: 650px) {
+  .sample[data-practice] { margin-block-start: 0; max-height: 100dvh; gap: 8px; padding-top: 12px; }
 }

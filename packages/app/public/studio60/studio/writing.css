@@ -23,6 +23,9 @@
 .d30 .wr-preview>span:nth-child(8){color:var(--muted)}
 #wr-side,#wr-focus-tools,#wr-wheel{position:fixed;z-index:25;max-width:100%;font-family:var(--ui);color:var(--text);box-sizing:border-box}
 #wr-side[hidden],#wr-focus-tools[hidden],#wr-wheel[hidden],body.wr-orbit #float,body.wr-orbit #bubble,body.wr-focused #wr-side,body:has(dialog[open]) #wr-side{display:none!important}
+/* Keep the actual manuscript in view while the sandbox displays only the tapped word's tools. */
+:root.wr-paper-wheel, :root.wr-paper-wheel body {background:transparent;color-scheme:normal}
+:root.wr-paper-wheel :is(#app,.d30){visibility:hidden}
 #wr-wheel{inset:0;background:#10110f5c;z-index:2900;touch-action:none}
 #wr-buttons{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #e6ce9e4a;background:radial-gradient(circle,#3c392f 10%,#242624fa 43%,#1d1e1dfc 82%);box-shadow:0 12px 48px #0005,inset 0 0 0 5px #dfca9e0a;isolation:isolate}
 #wr-buttons:before{content:"";position:absolute;inset:17%;border:1px dashed #b3a58177;border-radius:50%;z-index:-1}

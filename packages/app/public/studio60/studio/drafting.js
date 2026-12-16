@@ -19,19 +19,9 @@ const status=(s,good=false)=>`<span class="d-tag ${good?'d-good':''}">${h(s)}</s
 const permit=c=>!c.teacher&&c.canEdit&&!c.frozen&&!c.imported;
 const student=c=>!c.teacher&&!c.imported;
 const record=(c,title,id='')=>c.record?.(title,c.version,id);
-const samples={
-  a:'Za mnoge mlade prvi susret s politikom odvija se na internetu. Objava prijatelja ili poziv na prosvjed mogu potaknuti razgovor o temi koja je do jučer djelovala daleko.',
-  b:'Pitanje je kada se takav razgovor pretvara u djelovanje. U ovom radu istražujem vezu između praćenja političkih sadržaja na internetu i sudjelovanja mladih u politici.',
-  j:'Studenti koji češće prate političke sadržaje u našem su uzorku češće naveli barem jednu aktivnost izvan mreže.',
-  n:'U promatranom su uzorku češće praćenje političkih sadržaja i sudjelovanje izvan mreže povezani.'
-};
 function init(c){
   const d={pairs:[],pledges:[],shelf:[],language:{hr:'',en:'',terms:[]}};
-  if(c.demo){
-    if(by(c,'b'))d.pledges.push({id:'goal1',name:'Povezanost praćenja objava i sudjelovanja',start:'b',finding:'j',end:'n',closed:!!(by(c,'j')&&by(c,'n'))});
-    if(by(c,'c'))d.pledges.push({id:'goal2',name:'Od čitanja objave do odluke o sudjelovanju',start:'c',finding:'k',end:'',closed:false});
-    d.language.terms=[['politička participacija','political participation'],['prigodni uzorak','convenience sample']];
-  }
+  if(c.demo)D30.reviewExamples.drafting(c,d,by);
   return d;
 }
 function state(c){
@@ -51,7 +41,7 @@ function current(c,u){
   return first(c,u.active);
 }
 function getPair(c,d,b){
-  return d.pairs.find(p=>p.id===b.id)||{id:b.id,base:b.text,A:b.text,B:c.demo&&Object.hasOwn(samples,b.id)?samples[b.id]:b.text,notes:[]};
+  return d.pairs.find(p=>p.id===b.id)||{id:b.id,base:b.text,A:b.text,B:c.demo?D30.reviewExamples.alternate(b):b.text,notes:[]};
 }
 function pair(c,d,u,b){
   const p=getPair(c,d,b),pending=student(c)&&u.buffer.get(b.id);
@@ -131,7 +121,7 @@ function alternatives(c){
 }
 function pledges(c){
   const [d,u]=state(c),b=current(c,u),can=student(c),selected=d.pledges.find(a=>a.id===u.edit?.id);
-  if(!b)return empty('Dodaj odlomak u uvod pa poveži najavu s nalazom.');
+  if(!b)return empty(c.privateReview&&c.teacher&&!c.imported?'Za usporedbu najave i nalaza potreban je tekst rada.':'Dodaj odlomak u uvod pa poveži najavu s nalazom.');
   const complete=p=>p.closed&&[p.start,p.finding,p.end].every(id=>by(c,id));
   const open=d.pledges.filter(p=>!complete(p)),list=u.onlyOpen?open:d.pledges;
   const refs=[['start','Najava u uvodu','Flag'],['finding','Nalaz','ChartNoAxesColumn'],['end','Zaključak','CheckCheck']];
@@ -248,7 +238,7 @@ function shelf(c){
   return `<div class="df-zone d-stack">
     <div class="d-between">${row(status('Na polici · '+active.length),d.shelf.length>active.length&&btn('past',u.past?'Na policu':'Povijest police','History','quiet'))}
       ${can&&b&&!u.past?btn('copy','Spremi kopiju','Copy','primary',b.id):''}</div>
-    <div class="df-desk">
+    <div class="df-desk"${!b&&!u.past&&c.privateReview?' data-await-first-text':''}>
       <aside class="df-rail d-stack" data-receive="source">
         <h2>${u.past?'Povijest':'Odloženo uz rad'}</h2>
         ${cards||empty(can&&!u.past?'Odaberi odlomak i spremi kopiju ili ga povuci ovamo.':'Ovdje još nema odlomaka.')}
@@ -298,7 +288,7 @@ function action(c,command,el){
   const item=d.shelf.find(x=>x.id===id);
   const confirm=(kind,key=id)=>u.confirm?.kind===kind&&u.confirm.id===key;
   const stop=msg=>c.toast(msg);
-  const redraw=(msg,seek)=>{delete u.confirm;u.seek=seek;c.refresh(msg)};
+  const redraw=(msg,seek)=>{delete u.confirm;u.seek=seek;if(c.privateReview&&!msg)return c.redraw();c.refresh(msg)};
   const request=(kind,extra={})=>{u.confirm={kind,id,...extra};u.seek='confirm';c.refresh()};
   switch(cmd){
     case 'jump':return c.jump(id);
@@ -448,7 +438,7 @@ function mount(c){
     if(f.id==='df-active'||f.id==='df-target'){
       if(f.id==='df-active'){u.active=f.value;c.pick(f.value)}
       else u.target=f.value;
-      delete u.confirm;c.refresh();return;
+      delete u.confirm;c.privateReview?c.redraw():c.refresh();return;
     }
     if(['df-start','df-finding','df-end'].includes(f.id)){
       const key=f.id.slice(3),hint=root.querySelector('[data-hint="'+key+'"]');
@@ -469,7 +459,7 @@ function mount(c){
       }
       if(c.teacher){
         const n=c.blocks.indexOf(b)+1;
-        u.review.set(id,{side:get(c,'side-'+n),text:get(c,'note-'+n)});
+        u.review.set(id,{side:get(c,'side-'+n),text:root.querySelector('#df-note-'+n).value});
       }
     }
     if(!student(c))return;

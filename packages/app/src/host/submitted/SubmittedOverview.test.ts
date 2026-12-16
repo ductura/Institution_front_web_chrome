@@ -86,3 +86,21 @@ it.each(["student", "teacher"] as const)("restores the %s replay choice and step
     history.replaceState(null, "", original);
   }
 });
+
+it.each(["student", "teacher"] as const)("keeps %s work navigation without attributing later sessions to the submitted version", role => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    act(() => root.render(createElement(SubmittedOverview, {
+      revision: 3, submittedAt: "2026-11-08T11:00:00.000Z", role, replayHref: "/reprodukcija", children: null,
+      sessions: [{ from: "2026-11-08T10:00:00.000Z", to: "2026-11-08T12:00:00.000Z" }],
+    })));
+    expect(host.textContent).toContain("Predana verzija V3");
+    expect(host.querySelector("select")).toBeNull();
+    const href = "/reprodukcija?iz=" + (role === "student" ? "receipt" : "submitted");
+    expect(host.querySelector("a")?.getAttribute("href")).toBe(href + "&promjena=0&predano=3");
+    expect(host.querySelector("nav a")?.getAttribute("href")).toBe(href);
+  } finally {
+    act(() => root.unmount());
+  }
+});

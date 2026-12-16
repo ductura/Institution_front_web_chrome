@@ -14,7 +14,7 @@
 .d30 .src-upload input {position:absolute;width:100%;height:100%;inset:0;opacity:0;cursor:pointer}
 .d30 .src-upload[aria-busy] {opacity:.55}
 .d30 .src-upload:hover,.d30 .src-upload:focus-within {border-color:var(--gold);color:var(--gold)}
-.d30 .src-original {min-width:33px;text-decoration:none}
+.d30 .src-pagebar .src-original {min-width:33px;padding:0;text-decoration:none}
 .d30 .src-original:hover {background:var(--hover)}
 .d30 .src-pagebar,.d30 .src-controls,.d30 .src-search,.d30 .src-save {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .d30 .src-pagebar {justify-content:space-between}

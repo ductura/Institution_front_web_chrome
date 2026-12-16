@@ -256,3 +256,32 @@ it("warns when a weekly checkmark was kept only in memory", async () => {
   await click(box);
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });
+
+it("skips empty weeks to the earliest step, then the next Zagreb deadline", async () => {
+  localStorage.setItem(planKey(A), JSON.stringify([
+    { id: "s1", text: "Lektura", done: false, day: "2026-12-29" },
+    { id: "s2", text: "Bilješke", done: true, day: "2026-12-10" },
+  ]));
+  const host = await mount([
+    row(A, "Esej", "2027-01-17T23:30:00Z"),
+    row(B, "Drugi rad", "2027-03-11T12:00:00Z"),
+  ]);
+  const jump = () => [...host.querySelectorAll("button")].find(b => b.textContent?.startsWith("Preskoči na"));
+  expect(host.querySelectorAll("ol > li")).toHaveLength(7);
+  expect(jump()?.textContent).toContain("29. prosinca 2026.");
+  await click(jump());
+  expect(day(host, "Utorak").textContent).toContain("Lektura");
+  expect(jump()).toBeUndefined();
+  await click(button(host, "Sljedeći tjedan"));
+  expect(jump()?.textContent).toContain("18. siječnja 2027.");
+  await click(jump());
+  expect(day(host, "Ponedjeljak").textContent).toContain("Esej");
+  await click(button(host, "Kalendar"));
+  expect(host.querySelector('button[aria-pressed=true][aria-controls="month-agenda"]')?.getAttribute("aria-label")).toContain("18. siječnja");
+  expect(jump()).toBeUndefined();
+});
+
+it("does not offer a jump with only past or invalid dates", async () => {
+  const host = await mount([row(A, "Esej", "2026-12-03T10:00:00Z"), row(B, "Drugi rad", "invalid")]);
+  expect(host.textContent).not.toContain("Preskoči na");
+});

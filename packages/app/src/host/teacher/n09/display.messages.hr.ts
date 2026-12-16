@@ -2,6 +2,7 @@
 import type { ChangeKind } from "./display";
 
 export const displayMessages = {
+  showOrigin: "Pokaži nastanak",
   sentenceTitle: "Nastanak rečenice",
   sentenceChoose: "Odaberite rečenicu iz prikazanog odlomka",
   sentenceBefore: "Prije",
@@ -10,9 +11,10 @@ export const displayMessages = {
   sentenceJump: (n: number) => `Prikaži promjenu ${n} u radu`,
   sentencePartial: "Raniji oblik ove rečenice nije moguće pouzdano povezati s prikazanim tekstom.",
   sentenceEmpty: "Do ovog koraka nema izdvojenih promjena za ovu rečenicu.",
+  tint: "Istakni tipkanje zelenom bojom",
   lookTitle: "Izgled prikaza",
   lookPalette: "Tema",
-  palette: { graphite: "Grafit i zlato", studio: "Studio I", "studio-ii": "Studio II" },
+  palette: { graphite: "Grafit i zlato", studio: "Studio I", "studio-ii": "Studio II", plum: "Šljiva i bakar", ice: "Tinta i led", linen: "Lan i maslina" },
   lookFrame: "Okvir",
   lookFrameDark: "Grafit",
   lookFrameLight: "Svijetli",

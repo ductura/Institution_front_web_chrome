@@ -1,6 +1,9 @@
 "use strict";
 let pendingAnchors=[],pendingComment=0,replayVersions=[],frame=0;
 function stopPlayback(){clearInterval(playing);playing=null}
+function pauseReplay(){if(playing){stopPlayback();replayLabel()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseReplay()});
+window.addEventListener('pagehide',pauseReplay);
 function showThread(id,i=0,reveal=false){
  const c=thread(id);if(!c)return;
  selected=c.id;const a=c.anchors[i];closeModal(false);hide();
@@ -93,7 +96,7 @@ function consultation(add=false){
  (mentor?primary('consult','Dodaj zapisnik','Plus'):soft('newComment','Pitaj za termin','MessageCircle'))+
  (work.minutes.map(n=>infoBox(n.date+(n.due?' · rok '+n.due:''),n.body)).join('')||empty('Još nema dogovorenih izmjena.'))+commandRow('plan'))
 }
-function history(){
+function showVersionHistory(){
  let list=work.versions.map((x,i)=>entry('version:'+i,'FileCheck2',x.label+' · '+x.kind,x.date)).reverse().join('');
  show('Povijest rada','<div class="flex wrap">'+soft('compare','Usporedi verzije','Columns2')+soft('replay','Reprodukcija','CirclePlay')+'</div><h3>Poslane verzije</h3>'+(list||empty('Nema poslanih verzija.'))+(mentor?'':'<h3>Osobne kopije</h3>'+field('snapName','Naziv kopije','','Primjerice, prije prerade uvoda')+soft('snapshot','Spremi kopiju','Save')+work.snapshots.map((x,i)=>entry('snapshotView:'+i,'FileClock',x.label,x.date)).join('')+note('Čuva se zadnjih 12 osobnih kopija u pregledniku. Oporavak vraća tekst dokumenta. Izvori i komentari ostaju sačuvani.')))
 }
@@ -113,7 +116,14 @@ function showDiff(){
  $('#diff').innerHTML=out||empty('Nema razlika u tekstu odlomaka.')
 }
 function replay(){
- replayVersions=work.versions;frame=0;show('Reprodukcija verzija',note('Slijed poslanih kopija. Nema pojedinačnih pritisaka tipki ili podataka o tempu pisanja.')+(replayVersions.length?'<div class="flex between">'+icon('previous','SkipBack','Prethodna verzija')+soft('play','Pokreni','Play')+icon('next','SkipForward','Sljedeća verzija')+'</div><div id="replayVersions"></div>':empty('Nema poslanih kopija.')),'wide');drawFrame()
+ replayVersions=work.versions;frame=0;
+ const controls=replayVersions.length>1?'<div class="flex between">'+icon('previous','SkipBack','Prethodna verzija')+soft('play','Pokreni','Play')+icon('next','SkipForward','Sljedeća verzija')+'</div>':'';
+ show('Reprodukcija verzija',note('Slijed poslanih kopija. Nema pojedinačnih pritisaka tipki ili podataka o tempu pisanja.')+(replayVersions.length?controls+'<div id="replayVersions"></div>':empty('Nema poslanih kopija.')),'wide');
+ drawFrame()
+}
+function replayLabel(){
+ const b=$('#modal [data-act=play]');
+ if(b)b.textContent=playing?'Pauza':frame===replayVersions.length-1?'Ponovi':frame===0?'Pokreni':'Nastavi'
 }
 function drawFrame(){if(!replayVersions.length)return;let v=replayVersions[frame];$('#replayVersions').innerHTML='<h3>'+esc(v.label+' · '+v.date)+'</h3><div class="preview">'+esc(asText(v.html))+'</div>'}
 function submit(rehearsal=false){
@@ -154,16 +164,27 @@ function reviewAction(a,id,more){
  case 'sharePlan':if(mentor){work.shared=work.plan.slice();work.teacherMsg=val('message');save();closeModal();renderRight();toast('Plan je vidljiv studentu.')}break;
  case 'consult':case 'minutes':consultation(mentor&&a==='consult');break;
  case 'saveMinutes':if(!val('meet'))return warn('Dodaj dogovor.');work.minutes.unshift({date:val('meetDate'),body:val('meet'),due:val('nextDate')});save();consultation();break;
- case 'history':history();break;
- case 'snapshot':saveSnapshot(val('snapName'));history();break;
+ case 'history':showVersionHistory();break;
+ case 'snapshot':saveSnapshot(val('snapName'));showVersionHistory();break;
  case 'version':case 'snapshotView':{
   const sent=a==='version',v=(sent?work.versions:work.snapshots)[+id];
   show(v.label+' · '+v.date,(v.msg?infoBox('Poruka',v.msg):'')+'<div class="preview">'+esc(asText(v.html))+'</div>'+(!sent&&editable()?footer('restore:'+id,'Vrati tekst','History','history','Natrag'):quiet('history','Sve verzije','History')),'wide');break}
  case 'restore':{if(!editable())return;const html=work.snapshots[+id].html;saveSnapshot('Prije obnove');closeModal(false);beforeAction();ed.innerHTML=html;selection=null;changed('Obnovljena osobna kopija',true);toast('Tekst je obnovljen.');break}
  case 'compare':compare();break;
  case 'replay':replay();break;
- case 'previous':case 'next':frame=(frame+(a==='next'?1:-1)+replayVersions.length)%replayVersions.length;drawFrame();break;
- case 'play':{let b=$('[data-act=play]');if(playing){stopPlayback();b.textContent='Nastavi'}else{if(frame===replayVersions.length-1)frame=0;drawFrame();b.textContent='Pauza';playing=setInterval(()=>{if(++frame>=replayVersions.length-1){frame=replayVersions.length-1;stopPlayback();b.textContent='Ponovi'}drawFrame()},1900)}break}
+ case 'previous':case 'next':
+  if(replayVersions.length<2)break;
+  stopPlayback();frame=(frame+(a==='next'?1:-1)+replayVersions.length)%replayVersions.length;
+  drawFrame();replayLabel();break;
+ case 'play':
+  if(replayVersions.length<2)break;
+  if(playing){stopPlayback();replayLabel();break}
+  if(frame===replayVersions.length-1)frame=0;
+  drawFrame();playing=setInterval(()=>{
+   frame++;
+   if(frame===replayVersions.length-1)stopPlayback();
+   drawFrame();replayLabel()
+  },2000);replayLabel();break;
  case 'submit':case 'rehearsal':submit(a==='rehearsal');break;
  case 'receipt':receipt();break;
  case 'deliver':{

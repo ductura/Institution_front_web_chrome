@@ -8,6 +8,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
 import { useLocalSignedOutIfAny } from "../LocalDocument";
+import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { availableWorkPanels, writingPanel, WORK_PANEL_ORDER, WORK_EXPERIENCE_BREAKPOINTS } from "../experience/work-experience";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
@@ -28,7 +29,7 @@ import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
-import { DOCK_GROUPS, StudentDock, type DockPart } from "./StudentDock";
+import { DOCK_GROUPS, LandscapeKeyboardButton, StudentDock, type DockPart } from "./StudentDock";
 
 const w = messagesHr.workspace;
 const serverSnapshot = () => false;
@@ -321,7 +322,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
   // one top bar the pair stands at the ends of the tool row (moved, not doubled); otherwise at the header's ends.
   const faculty = leftSections?.faculty;
-  const author = useLocalSignedOutIfAny() ? null : leftSections?.workAuthor?.trim();
+  const signedOut = useLocalSignedOutIfAny();
+  const author = signedOut ? null : leftSections?.workAuthor?.trim();
+  const editor = useWorkspaceEditor();
   const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
     aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
@@ -336,6 +339,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const toolRow = <>
     {merged && !phone && leftToggle}
     {tools}
+    {student && !readOnly && !docked && !focus && <LandscapeKeyboardButton />}
     {merged && rightToggle}
     {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
       onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
@@ -380,7 +384,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
           stays outside the editable document and print/export, including its session-only author. */}
       {student ? <>
         <StudentMasthead title={title} kind={leftSections?.workKind?.trim() || faculty?.kind} author={author}
-          institution={faculty?.title} course={faculty?.program} />
+          institution={faculty?.title} course={faculty?.program} editor={signedOut ? null : editor} />
         {aboveTitle}
       </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}

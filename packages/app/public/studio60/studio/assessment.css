@@ -2,9 +2,18 @@
 .d30 .as-rubric{display:grid;grid-template-columns:minmax(215px,.87fr) minmax(270px,1.35fr) minmax(240px,1fr);align-items:start;gap:16px}
 .d30 .as-rubric>*{min-width:0}
 .d30 #as-info{margin-bottom:16px}
-.d30 .as-rating-privacy,.d30 .as-blind-privacy{display:none}
-.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy,
-.d30 aside:is(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) .as-blind-privacy{display:block}
+/* Keep the explanation and submit button stable when the privacy notice appears. */
+.d30 #as-rating-info:has(.as-rating-privacy){display:grid}
+.d30 #as-rating-info:has(.as-rating-privacy)>span{grid-area:1/1}
+.d30 .as-rating-privacy{visibility:hidden}
+.d30 :is(.as-lock,#d-teacher) [data-do=as-round]{min-height:44px}
+.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))) .as-rating-privacy{visibility:visible}
+.d30 aside:is(:focus-within,:has(.as-choice input:checked,#as-explain:not(:placeholder-shown))):has(.as-rating-privacy) .as-rating-intro{visibility:hidden}
+/* Reserve the wider badge before focus so the textarea stays under the fingertip. */
+.d30 .as-signature{display:grid;justify-items:end;align-items:center}
+.d30 .as-signature>.as-badge{grid-area:1/1}
+.d30 .as-blind-start:not(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) #as-comment-info,
+.d30 .as-blind-start:is(:focus-within,:has(#as-blind-note:not(:placeholder-shown))) .as-badge:not(#as-comment-info){visibility:hidden}
 .d30 .as-rail{padding:16px 14px}
 .d30 .as-rail-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 .d30 .as-mobile-select{display:none}
@@ -62,4 +71,14 @@
   .d30 .as-read .as-blind-line,.d30 .as-peer-p{gap:9px;padding:12px 9px;font-size:1.1rem}
   .d30 .as-passage .as-citation{font-size:1.12rem}
   .d30 .as-rail>.d-row{gap:6px}
+}
+@media(max-width:359px){
+ .d30 .d-between:has(#as-comment-info){column-gap:5px}
+ .d30 .as-signature,.d30 .d-between>#as-comment-info{margin-inline-start:auto}
+ .d30 #as-comment-info{padding-inline:4px;gap:3px}
+}
+@media(max-width:335px){
+ /* Leave room for a three-digit paragraph number alongside the signature. */
+ .d30 .d-between:has(#as-comment-info) h3{font-size:.94rem;letter-spacing:-.02em}
+ .d30 #as-comment-info{font-size:.75rem;line-height:1.04rem;letter-spacing:-.01em;padding-inline:3px}
 }

@@ -17,6 +17,7 @@ export type CommandPaletteProps = {
   title?: string;
   /** The line shown when nothing matches the query. */
   emptyText?: string;
+  clearQueryLabel?: string;
   status?: string | undefined;
   rememberRecent?: boolean;
   onQueryChange?: (query: string) => void;
@@ -29,7 +30,7 @@ export type CommandPaletteProps = {
  * Command palette (Ctrl+K), on the shared Dialog: search field, listbox moved with
  * Up/Down/Enter, groups, disabled items shown. Recent commands are kept locally.
  */
-export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
+export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, clearQueryLabel, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -69,12 +70,28 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
     const viewport = window.visualViewport;
     if (!viewport) return;
     // Mobile keyboards often resize the visual viewport without changing dvh.
-    const element = list.current;
-    const resize = () => element.style.setProperty("--palette-height", `${viewport.height}px`);
+    const element = list.current.closest("dialog");
+    if (!element || document.documentElement.hasAttribute("data-editor-look")) return;
+    const resize = () => {
+      // The keyboard may also pan the viewport. Leave pinch zoom to the browser.
+      if (viewport.scale > 1 || !viewport.height) return;
+      element.style.setProperty("--palette-height", `${viewport.height}px`);
+      element.style.setProperty("--palette-top", `${viewport.offsetTop || 0}px`);
+    };
     resize();
     viewport.addEventListener("resize", resize);
-    return () => viewport.removeEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
   }, [open]);
+
+  const changeQuery = (value: string) => {
+    setSelectedId(null);
+    setQuery(value);
+    onQueryChange?.(value);
+  };
 
   const run = (command: Command | undefined) => {
     if (!command || command.disabled) return;
@@ -109,12 +126,21 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
             aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
             aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
             placeholder={placeholder} autoComplete="off" value={query}
-            onChange={(e) => { setSelectedId(null); setQuery(e.target.value); onQueryChange?.(e.target.value); }} />
+            onChange={(e) => changeQuery(e.target.value)} />
           <button type="button" className={styles.close} aria-label="Zatvori pretragu" onClick={onClose}>×</button>
         </div>
         {status && flat.length > 0 ? <p className={styles.empty} role="status">{status}</p> : null}
+        {flat.length === 0 && clearQueryLabel ? (
+          <div className={styles.recovery}>
+            <p className={styles.empty} role="status">{emptyText}</p>
+            {query.trim() && <button type="button" className={styles.reset} onClick={() => {
+              changeQuery("");
+              field.current?.focus();
+            }}>{clearQueryLabel}</button>}
+          </div>
+        ) : null}
         <div ref={list} id={listId} role="listbox" aria-label={title} className={styles.list}>
-          {flat.length === 0 ? <p className={styles.empty}>{emptyText}</p> : null}
+          {flat.length === 0 && !clearQueryLabel ? <p className={styles.empty}>{emptyText}</p> : null}
           {groups.map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>
               <div className={styles.group} aria-hidden="true">{g.title}</div>

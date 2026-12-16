@@ -48,6 +48,163 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
   experience?: boolean;
 }) {
   const stage = useRef<HTMLElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  // Safari can move and shrink only the visual viewport while the keyboard is open.
+  // Leave native pinch zoom and the layout of other editors alone.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const root = frame.current;
+    const scroll = stage.current;
+    if (!experience || !viewport || !root || !scroll) return;
+    const phone = window.matchMedia("(any-pointer: coarse) and (max-width: 920px)");
+    let pending = 0;
+    // A notice or a late citation label can move the line after the keyboard has settled.
+    const paper = scroll.querySelector("article");
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => schedule());
+    const reset = () => {
+      observer?.disconnect();
+      root.style.removeProperty("--writing-top");
+      root.style.removeProperty("--writing-height");
+      root.removeAttribute("data-writing-viewport");
+    };
+    // Chrome on a Galaxy S23 can hide the IME during rotation while the
+    // same paragraph stays focused. Never refocus or move the selection.
+    let portraitWriter: Element | null = null;
+    let portraitWidth = 0;
+    let expire: number | undefined;
+    let reopen: number | undefined;
+    let release: (() => void) | undefined;
+    const cancelReopen = () => {
+      portraitWriter = null;
+      window.clearTimeout(expire);
+      expire = undefined;
+      window.clearTimeout(reopen);
+      release?.();
+    };
+    const trackKeyboard = (field: Element, obscured: number) => {
+      const keyboard = (navigator as Navigator & { virtualKeyboard?: { show(): void } }).virtualKeyboard;
+      if (!keyboard || typeof keyboard.show !== "function") return;
+      const portrait = window.innerWidth < window.innerHeight;
+      if (portrait && obscured >= 80) {
+        cancelReopen();
+        portraitWriter = field;
+        portraitWidth = window.innerWidth;
+        return;
+      }
+      if (release && obscured >= 80) cancelReopen();
+      if (portraitWriter !== field) return;
+      // The IME resize and the orientation resize can arrive in either
+      // order. Keep the prior state briefly, never past a user interaction.
+      if (portrait || obscured >= 80 || window.innerWidth <= portraitWidth) {
+        if (expire === undefined) expire = window.setTimeout(cancelReopen, 750);
+        return;
+      }
+      cancelReopen();
+      reopen = window.setTimeout(() => {
+        if (document.activeElement !== field || !phone.matches || !scroll.contains(field)
+            || window.innerWidth <= window.innerHeight || viewport.scale > 1.05
+            || window.innerHeight - viewport.height >= 80 || viewport.offsetTop >= 80
+            || field.getAttribute("inputmode") === "none" || !field.matches('[contenteditable="true"]')) return;
+        const previous = field.getAttribute("virtualkeyboardpolicy");
+        field.setAttribute("virtualkeyboardpolicy", "manual");
+        release = () => {
+          release = undefined;
+          if (previous === null) field.removeAttribute("virtualkeyboardpolicy");
+          else field.setAttribute("virtualkeyboardpolicy", previous);
+        };
+        try {
+          keyboard.show();
+          reopen = window.setTimeout(cancelReopen, 500);
+        } catch {
+          cancelReopen();
+        }
+      }, 350);
+    };
+    let followInput = false;
+    const fit = () => {
+      const typed = followInput;
+      followInput = false;
+      pending = 0;
+      const field = document.activeElement;
+      // In landscape Safari may shrink innerHeight too. The pan still puts
+      // part of the layout above the visible area even at normal zoom.
+      const obscured = Math.max(viewport.offsetTop, window.innerHeight - viewport.height);
+      if (!phone.matches || !field?.matches('.ProseMirror[contenteditable="true"]') || !scroll.contains(field)
+          || viewport.scale > 1.05 || viewport.height <= 0) {
+        cancelReopen();
+        reset();
+        return;
+      }
+      trackKeyboard(field, obscured);
+      if (obscured < 80) {
+        if (root.hasAttribute("data-writing-viewport")) reset();
+        // Follow edits with a hardware keyboard too, without pinning the
+        // text during ordinary reading or changing the viewport layout.
+        if (!typed) return;
+      } else {
+        if (paper && !root.hasAttribute("data-writing-viewport")) observer?.observe(paper);
+        root.style.setProperty("--writing-top", Math.max(0, viewport.offsetTop) + "px");
+        root.style.setProperty("--writing-height", viewport.height + "px");
+        root.setAttribute("data-writing-viewport", viewport.height < 260 ? "short" : "normal");
+      }
+      const selection = window.getSelection();
+      if (!selection?.rangeCount || !selection.isCollapsed || !field.contains(selection.anchorNode)) return;
+      const range = selection.getRangeAt(0);
+      const caret = range.getBoundingClientRect();
+      // The trailing space after an inline citation can have an empty caret rectangle.
+      const node = range.startContainer;
+      const adjacent = node.nodeType === Node.TEXT_NODE
+        ? node.previousSibling : node.childNodes[range.startOffset - 1];
+      const line = caret.height ? caret : (adjacent instanceof Element ? adjacent :
+        node instanceof Element ? node : node.parentElement)?.getBoundingClientRect();
+      if (!line?.height) return;
+      const area = scroll.getBoundingClientRect();
+      const delta = line.bottom > area.bottom - 8 ? line.bottom - area.bottom + 8
+        : line.top < area.top + 8 ? line.top - area.top - 8 : 0;
+      if (delta) scroll.scrollBy({ top: delta, behavior: "instant" });
+    };
+    const schedule = () => { if (!pending && (phone.matches || root.hasAttribute("data-writing-viewport"))) pending = requestAnimationFrame(fit); };
+    const input = () => {
+      if (!phone.matches || root.hasAttribute("data-writing-viewport")) return;
+      followInput = true;
+      schedule();
+    };
+    // A keyboard pan can finish after the final resize event during rotation.
+    // Re-read the viewport after the animation, without polling while typing.
+    let settled: number | undefined;
+    const resize = () => {
+      schedule();
+      window.clearTimeout(settled);
+      if (phone.matches && scroll.contains(document.activeElement)) {
+        settled = window.setTimeout(schedule, 800);
+      }
+    };
+    schedule();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", schedule);
+    window.addEventListener("resize", resize);
+    window.addEventListener("orientationchange", resize);
+    scroll.addEventListener("input", input, true);
+    root.addEventListener("focusin", schedule);
+    root.addEventListener("focusout", schedule);
+    root.addEventListener("focusout", cancelReopen);
+    root.addEventListener("pointerdown", cancelReopen, true);
+    return () => {
+      cancelAnimationFrame(pending);
+      window.clearTimeout(settled);
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("orientationchange", resize);
+      scroll.removeEventListener("input", input, true);
+      root.removeEventListener("focusin", schedule);
+      root.removeEventListener("focusout", schedule);
+      root.removeEventListener("focusout", cancelReopen);
+      root.removeEventListener("pointerdown", cancelReopen, true);
+      cancelReopen();
+      reset();
+    };
+  }, [experience]);
   // STUD-3: the sheet keeps its true width (794 px) when the stage has room; a narrower stage draws it scaled down to fit,
   // like "page width" in Word. Only the view changes, not the document. A phone reflows the text instead.
   useEffect(() => {
@@ -66,7 +223,7 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
   }, []);
   // The framed grid is chosen by a class, not by `.app:has(> .tools)`: that selector made each keystroke re-match the
   // whole tree (30 000 words: ~100 ms a key).
-  return <div className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus} data-work-experience={experience ? "" : undefined}>
+  return <div ref={frame} className={[styles.app, tools != null && styles.framed, className].filter(Boolean).join(" ")} style={style} data-focus={focus} data-work-experience={experience ? "" : undefined}>
     {/* ED-CIJELI: the one skip link of the page is the root layout's (src/app/layout.tsx, first in tab order); it leads to this main. */}
     <div className={styles.top} data-editor-chrome>{header}</div>
     {headerNote != null && <div className={styles.headerNote} data-editor-chrome>{headerNote}</div>}

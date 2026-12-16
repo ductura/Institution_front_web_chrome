@@ -40,6 +40,7 @@ test("teacher selects a course and sees publication only after the API confirms 
   await teacherSession(page);
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: fixtures["teacher.courses.get"] }));
 
+  await page.route(`**/api/v1/teacher/assignments/12345678-0000-4000-8000-000000000001/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   let confirm!: () => void;
   const confirmed = new Promise<void>((resolve) => { confirm = resolve; });
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, async (route) => {

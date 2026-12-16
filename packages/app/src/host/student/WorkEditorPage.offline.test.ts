@@ -75,6 +75,7 @@ describe("WorkEditorPage offline", { timeout: 30000 }, () => {
     const el = await open();
     expect(el.textContent).toContain("TEKSTNI-UREDNIK");
     expect(el.textContent).toContain("Izmišljeni rad");
+    expect(el.querySelector("[data-student-replay]")).toBeNull();
     expect(el.querySelector("[data-live]")?.getAttribute("data-live")).toBe("false");
     expect(el.querySelector("[role='alert']")).toBeNull();
   });

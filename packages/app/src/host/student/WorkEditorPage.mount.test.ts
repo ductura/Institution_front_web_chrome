@@ -102,6 +102,7 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     writePreferences(prefs);
     const el = await open();
     expect(el.querySelector("main article")).not.toBeNull();
+    expect(el.querySelector("[data-student-replay]")).toBeNull();
     expect(el.querySelector("[data-student-tools] [role=toolbar]")).not.toBeNull();
     expect(el.querySelector(`aside[aria-label="${messagesHr.workspace.structureLabel}"]`)).not.toBeNull();
     expect(el.querySelector(`aside[aria-label="${messagesHr.workspace.panelTabs}"]`)).not.toBeNull();
@@ -173,6 +174,15 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     expect((await open()).textContent).toContain("TEKSTNI-UREDNIK");
     expect(mounted.noticeAcknowledged).toBe(false);
   });
+  it("opens the assignment's replay in a separate tab and keeps the editor mounted", async () => {
+    kinds.documentKind = "text";
+    const el = await open();
+    const link = el.querySelector('header a[data-student-replay="work"]');
+    expect(link?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${ID}/reprodukcija?promjena=0`);
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener");
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+  });
   it("text, and an answer without the field, keep the text editor", async () => {
     kinds.documentKind = "text";
     expect((await open()).textContent).toContain("TEKSTNI-UREDNIK");
@@ -235,5 +245,6 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     kinds.documentKind = "slides";
     const el = await open();
     expect(el.textContent).not.toContain("Samo naslovi");
+    expect(el.querySelector("[data-student-replay]")).toBeNull();
   });
 });

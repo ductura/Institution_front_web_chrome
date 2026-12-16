@@ -131,7 +131,7 @@ async function measure(page: Page): Promise<Measures> {
       return { size: parseFloat(s.fontSize), line: parseFloat(s.lineHeight), weight: Number(s.fontWeight), tracking: parseFloat(s.letterSpacing) };
     };
     return {
-      paper: { left: box.left, width: box.width, paddingLeft: parseFloat(p.paddingLeft), paddingRight: parseFloat(p.paddingRight),
+      paper: { top: box.top, left: box.left, width: box.width, paddingLeft: parseFloat(p.paddingLeft), paddingRight: parseFloat(p.paddingRight),
         radius: parseFloat(p.borderTopLeftRadius), headerHeight: head.getBoundingClientRect().height, toolsHeight: tools.getBoundingClientRect().height },
       // Text differs between the example and the assignment. Its wrapping and title height are intentionally unconstrained.
       title: { ...type(title), marginTop: parseFloat(t.marginTop), marginBottom: parseFloat(t.marginBottom) },
@@ -166,6 +166,10 @@ async function view(page: Page, info: TestInfo, state: string, theme: Theme, siz
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await expect(paper).toHaveAttribute("data-sheet-theme", theme);
   await expect(paper.locator("[data-work-title]")).toHaveCount(1);
+  await expect(paper.locator('[data-work-ornament], svg[viewBox="0 0 405 165"]')).toHaveCount(0);
+  if (isSample) {
+    await expect(paper).toHaveCSS("overflow", "hidden");
+  }
   if (size.width > 920) {
     await expect(page.locator(isSample ? "#right" : 'aside[aria-label="Bočni panel"]')).toBeVisible();
     if (!isSample) await expect(page.locator('aside[aria-label="Bočni panel"] #right-tab-comments')).toHaveAttribute("aria-selected", "true");
@@ -256,3 +260,105 @@ for (const theme of ["dark", "light"] as const) {
     expect(await page.evaluate(() => localStorage.getItem("ductus.sheetTheme"))).toBe(theme);
   });
 }
+
+test("numbered paper keeps the introduction and its first paragraph together on desktop and phone", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await institution(page, "in_progress");
+  await page.addInitScript(() => {
+    localStorage.setItem("ductura.theme", "dark");
+    localStorage.setItem("ductus.sheetTheme", "light");
+  });
+  const doc = JSON.stringify({ nodes: ["Sažetak", PARAGRAPH, "Uvod", PARAGRAPH, ...Array<string>(8).fill(PARAGRAPH)].map((text, i) => ({
+    children: [{ marks: [], text, type: "text" }],
+    id: "bb3bcdef-1145-4efa-b315-" + String(i).padStart(12, "0"),
+    ...(i === 0 || i === 2 ? { level: 2, type: "heading" } : { type: "paragraph" }),
+  })), schemaVersion: 1 });
+  await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: {
+    ...OPENED, document: Buffer.from(doc).toString("base64"), documentHash: createHash("sha256").update(doc).digest("hex"),
+  } }));
+  await page.route(`**/api/v1/student/assignments/${ID}/format-rules`, (route) => route.fulfill({ json: {
+    wordMin: null, wordMax: null, minSources: 0, requiredSections: ["Uvod"], citationStyle: "fpzg",
+    font: null, size: null, spacing: null,
+    facultyRules: { profileId: "primjer", packageVersion: "1.0.0", citationStyle: null, rules: [{
+      ruleId: "primjer--section-surgery-rules", category: "layout", label: "Numeriranje", status: "verified",
+      value: { frontMatter: { numbering: "roman" }, mainMatter: { numbering: "decimal", startAt: 1 } },
+    }] },
+  } }));
+  await page.setViewportSize(VIEWS[0]);
+  await page.goto(PATH);
+  const editor = page.locator('.editor-surface .ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toContainText("Sažetak");
+  await skipGuide(page);
+  const feet = page.locator(".editor-surface .ductura-page-gap__f");
+  await expect(editor.locator("[data-end]")).toHaveCount(0);
+  await expect(page.locator(".editor-surface .ProseMirror + [data-end]")).toHaveCount(1);
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    // The generated table of contents occupies I, the summary II, the introduction 1.
+    await expect(page.locator("[data-sheet-toc] + .ductura-page-gap .ductura-page-gap__f")).toHaveText("I");
+    await expect(page.locator("[data-sheet-toc] li button").first()).toHaveText(/Sažetak\s*II$/);
+    await expect(page.locator("[data-sheet-toc] li button").nth(1)).toHaveText(/Uvod\s*1$/);
+    await expect(feet.first()).toHaveText("II");
+    await expect(feet.nth(1)).toHaveText("1");
+    const gap = editor.locator(".ductura-page-gap__g").first();
+    await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
+    await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
+    // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
+    await expect.poll(() => gap.evaluate((el) => {
+      // Reflow can replace the selected band between Playwright's lookup and evaluation.
+      const sheet = el.closest("article");
+      return sheet ? Math.abs(el.getBoundingClientRect().width - sheet.getBoundingClientRect().width) : Infinity;
+    })).toBeLessThan(2);
+    if (width !== 320) {
+      await expect(page.locator("[data-one-bar] a[aria-label^='Ductura'] svg").first()).toBeVisible();
+      if (width === 1440) await page.locator('[data-status-act="lekta"]').click();
+      else {
+        await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
+        await page.getByRole("menuitem", { name: "Lekta", exact: true }).click();
+      }
+      const lekta = page.getByRole("dialog", { name: "Lekta", exact: true });
+      await expect(lekta.locator('[data-lekta="cover"]')).toBeDisabled();
+      await expect(lekta.locator('[data-lekta="format"]')).toContainText("Uvod počinje brojem 1");
+      await lekta.locator('[data-lekta="check"]').click();
+      await expect(lekta.locator('[data-lekta-result="sections"]')).toContainText("Svi obvezni odjeljci postoje.");
+      await page.keyboard.press("Escape");
+      await expect(lekta.locator('[data-lekta="format"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(lekta).not.toBeVisible();
+    }
+    await gap.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
+    await settle(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`introduction-${width}.jpg`), quality: 90, caret: "hide" });
+  }
+});
+
+test("Lekta and the Ductura mark stay inside the sample workspace", async ({ page }, info) => {
+  await sample(page, "dark");
+  const writing = page.locator("#writing");
+  const original = await writing.innerText();
+  const mark = page.locator('#head .brand img[src="./favicon.svg"]');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await expect(mark).toBeVisible();
+    await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    if (width === 390) {
+      await page.locator(':is(#tools, #dock) [data-act="commands"]:visible').click();
+      await page.locator('#allTools [data-act="lekta"]').click();
+    } else await page.locator('#bottom [data-act="lekta"]').click();
+    const modal = page.locator("#modal");
+    await expect(modal.locator("#modalHeading")).toHaveText("Lekta");
+    for (const label of ["Naslovnica", "Oblik rada", "Izvori", "Usklađenost"]) await expect(modal).toContainText(label);
+    await settle(page);
+    await page.screenshot({ path: info.outputPath(`sample-lekta-${width}.jpg`), quality: 90 });
+    await modal.locator('[data-act="page"]').click();
+    await expect(modal.locator("#fontPrint")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(modal).not.toBeVisible();
+    await writing.focus();
+    await expect(writing).toBeFocused();
+    await expect(writing).toHaveCSS("outline-style", "none");
+    await expect(writing).toHaveCSS("box-shadow", "none");
+    expect(await writing.innerText()).toBe(original);
+  }
+});

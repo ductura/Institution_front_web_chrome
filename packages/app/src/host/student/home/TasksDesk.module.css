@@ -343,6 +343,23 @@ label.title { cursor: pointer; }
 .stepDay { flex: none; min-block-size: 32px; padding: 0 8px; border: 1px solid var(--ink-3); border-radius: 8px; background: transparent; color: var(--ink-2); font: 450 13px/1.2 var(--ff-ui); }
 .stepDay:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 
+/* Keep the step text clear of the native date picker on narrow task cards. */
+@container (max-width: 505px) {
+  .step {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 4px 8px;
+  }
+  .stepLabel { grid-column: 1 / -1; min-block-size: 44px; }
+  .stepDay, .stepInput {
+    min-inline-size: 0;
+    min-block-size: 44px;
+    font-size: max(16px, 1rem);
+  }
+  .stepDay { inline-size: 100%; box-sizing: border-box; }
+  .stepRemove { inline-size: 44px; block-size: 44px; }
+}
+
 
  :global(html[data-face]) .title{font-family:var(--appearance-name);font-size:calc(clamp(17px,2cqw,19px)*var(--appearance-zoom,1));font-weight:var(--weight,580);line-height:1.32}
  :global(html[data-face]) .when, :global(html[data-face]) .ctime, :global(html[data-face]) .more, :global(html[data-face]) .open,  :global(html[data-face]) .ghead{font-size:calc(14px*var(--appearance-zoom,1))}

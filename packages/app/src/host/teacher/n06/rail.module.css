@@ -77,3 +77,10 @@
   .rail { padding: 0 16px; }
   .rail .outline button, .rail .tools :is(button,a) { min-height: 44px; }
 }
+
+.rail .tools a.practice {
+  min-height: 44px; margin-block-start: 6px; gap: 9px; color: var(--gold-rail);
+  border: 1px solid var(--line-rail); padding-block: 6px;
+}
+.tools .practice svg { color: inherit; }
+.tools .practice span { margin-inline-start: auto; }

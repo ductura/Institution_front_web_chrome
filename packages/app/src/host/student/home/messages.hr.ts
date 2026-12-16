@@ -103,9 +103,9 @@ export const homeText = {
   icsButton: "Dodaj rokove u kalendar",
   icsNote: "Datoteka (.ics) nastaje u Vašem pregledniku i ne šalje se poslužitelju. Sadrži samo naslov zadatka, kolegij i rok. Ako se rok promijeni, kalendar se ne ažurira sam.",
   icsAllSubmitted: "Nema rokova za izvoz: svi zadaci su predani.",
-  icsDone: "Datoteka rokova je preuzeta ({n}).",
+  icsDone: "Datoteka za preuzimanje je pripremljena ({n}).",
   icsNone: "Nema rokova za izvoz.",
-  icsFailed: "Datoteku rokova nije moguće napraviti u ovom pregledniku.",
+  icsFailed: "Preuzimanje rokova nije pokrenuto.",
   openFor: "{action}: {title}",
   // By course, what of the course is submitted, beside its heading.
   submittedOf: "{n} od {total} predano",

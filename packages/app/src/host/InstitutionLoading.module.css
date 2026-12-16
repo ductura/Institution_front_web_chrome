@@ -97,6 +97,8 @@
   margin: var(--space-2) 0;
   color: var(--ink-3);
 }
+/* Keep space for a late university name, allowing longer names to wrap. */
+.faculty .label { min-block-size: 1lh; }
 .role {
   margin: var(--space-4) 0 0;
   color: var(--accent);
@@ -132,10 +134,14 @@
 
 /* Preserve the original faculty image; a cream surface also works in the graphite theme. */
 .mark {
-  display: inline-grid;
+  /* The placeholder and the downloaded logo share the same vertical space. */
+  --logo-height: 84px;
+  display: grid;
+  inline-size: fit-content;
+  margin-inline: auto;
   place-items: center;
   min-inline-size: 88px;
-  min-block-size: 80px;
+  min-block-size: calc(var(--logo-height) + 2 * var(--space-3) + 2px);
   max-inline-size: 100%;
   padding: var(--space-3);
   border: 1px solid var(--rule-2);
@@ -154,7 +160,7 @@
 .mark img {
   display: block;
   max-inline-size: min(280px, 100%);
-  max-block-size: 84px;
+  max-block-size: var(--logo-height);
   inline-size: auto;
   block-size: auto;
   object-fit: contain;

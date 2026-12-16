@@ -1,3 +1,5 @@
+import { isTab, reviewPath, TAB_PARAM, type TabId } from "../work/review/tabs";
+
 // A replay may open from several surfaces. Rebuild the return path from the
 // current authorised work and fixed routes, never from a supplied URL.
 export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "teacherView" | "history" | "mentor" | "submission" | "receipt" | "submitted";
@@ -27,14 +29,15 @@ function readTarget(params: URLSearchParams): ReplayTarget | null {
   return { kind: key === "sesija" ? "session" : "place", at: value };
 }
 
-export function replayLink(replayHref: string, from: ReplayOrigin, target?: ReplayTarget): string {
+export function replayLink(replayHref: string, from: ReplayOrigin, target?: ReplayTarget, reviewTab?: TabId): string {
   const params = new URLSearchParams();
   if (from !== "work") params.set("iz", from);
+  if (from === "review" && reviewTab) params.set(TAB_PARAM, reviewTab);
   if (target?.kind === "session") params.set("sesija", target.at);
   if (target?.kind === "place") params.set("mjesto", target.at);
   if (target?.kind === "step") params.set("promjena", String(target.index));
   if (target?.kind === "paragraph") params.set("odlomak", target.id);
-  if (target && !readTarget(params)) return replayLink(replayHref, from);
+  if (target && !readTarget(params)) return replayLink(replayHref, from, undefined, reviewTab);
   const query = params.toString();
   return query ? `${replayHref}?${query}` : replayHref;
 }
@@ -56,19 +59,38 @@ export function commentReturn(search: string): { paragraph: string; thread: stri
     && target?.kind === "paragraph" && thread && opaqueId.test(thread) ? { paragraph: target.id, thread } : null;
 }
 
+/** A revision can only narrow a read. The receipt reader verifies it again. */
+export function pinReplay(href: string, revision?: number): string {
+  if (revision === undefined) return href;
+  return href + (href.includes("?") ? "&" : "?") + "predano=" + encodeURIComponent(String(revision));
+}
+
+export function comparisonFrom(search: string): number | null {
+  const value = single(new URLSearchParams(search), "ranija");
+  return value && /^[1-9]\d{0,14}$/.test(value) ? Number(value) : null;
+}
+
 export function replayEntry(search: string, workHref: string, role: "student" | "teacher"): ReplayEntry {
   const params = new URLSearchParams(search);
   const target = readTarget(params);
   const from = single(params, "iz");
   const session = target?.kind === "session" ? `?sesija=${encodeURIComponent(target.at)}#odabrana-sesija` : "";
   if (role === "teacher") {
+    const strip = (path: string) => target?.kind === "session"
+      ? path + (path.includes("?") ? "&" : "?") + "sesija=" + encodeURIComponent(target.at) + "#traka-sesije" : path;
+    if (from === null && !params.has("iz") && target?.kind === "session") return { from: "work", target, backHref: strip(workHref) };
     if (from === "submitted") return { from, target, backHref: workHref + session };
     if (from === "review") {
+      const tab = single(params, TAB_PARAM);
+      if (target?.kind !== "place" && isTab(tab)) return { from, target, backHref: strip(reviewPath(workHref, tab)) };
       const place = target?.kind === "place" ? `&mjesto=${encodeURIComponent(target.at)}` : "";
       return { from, target, backHref: `${workHref}/pregled?kartica=reprodukcija${place}` };
     }
     if (from === "summary") return { from, target, backHref: `${workHref}/sazetak${session}` };
-    if (from === "comparison") return { from, target, backHref: `${workHref}/usporedba` };
+    if (from === "comparison") {
+      const earlier = comparisonFrom(search);
+      return { from, target, backHref: workHref + "/usporedba" + (earlier === null ? "" : "?ranija=" + earlier) };
+    }
     if (from === "studio") {
       const anchor = target?.kind === "paragraph" ? `&odlomak=${encodeURIComponent(target.id)}` : "";
       return { from, target, backHref: `${workHref}?studio=1${anchor}` };

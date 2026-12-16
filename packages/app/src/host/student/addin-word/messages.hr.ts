@@ -1,6 +1,14 @@
 // PROC-DODATAK-WORD: the texts of the student's screen "Poveži dokument iz Worda" (addin-link-v1). What the add-in
 // sends is always marked as text written outside Ductura (C-45), never as writing in Ductura.
 export const addinWordText = {
+  snapshots: "Snimke povezanog dokumenta",
+  sequenceInfo: "Prikazuju se dostupne snimke teksta pisanog izvan Ducture. Razmak od dvije sekunde ne pokazuje brzinu pisanja.",
+  play: "Reproduciraj snimke",
+  pause: "Pauziraj snimke",
+  repeat: "Ponovi snimke",
+  previous: "Prethodna snimka",
+  next: "Sljedeća snimka",
+  closeSequence: "Zatvori snimke",
   title: "Poveži dokument iz Worda",
   lead: "Ako dio rada pišete u Wordu, dodatak Ductura može povezati taj jedan dokument s ovim zadatkom. Ductura tada prima snimke njegova teksta, označene kao tekst pisan izvan Ducture.",
   back: "Natrag na zadatak",

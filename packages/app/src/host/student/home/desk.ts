@@ -53,12 +53,16 @@ export function matchesFilter(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, 
 }
 
 export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unknown">[], now: number): Record<DeskFilter, number> {
-  return {
-    all: rows.length,
-    week: rows.filter((row) => inWeek(row, now)).length,
-    late: rows.filter((row) => isLate(row, now)).length,
-    submitted: rows.filter((row) => row.kind === "predano").length,
-  };
+  const result = { all: rows.length, week: 0, late: 0, submitted: 0 };
+  for (const row of rows) {
+    if (row.kind === "predano") result.submitted++;
+    else {
+      const tag = urgency(row, now);
+      if (tag === "late") result.late++;
+      else if (tag === "near" || tag === "week") result.week++;
+    }
+  }
+  return result;
 }
 
 /**

@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 
 import styles from "./Dialog.module.css";
-import { FOCUSABLE, returnTarget, trappedIndex } from "./dialog-focus";
+import { availableIn, dialogStops, returnTarget, trappedIndex } from "./dialog-focus";
 
 export type DialogProps = {
   open: boolean;
@@ -49,7 +49,8 @@ export function Dialog({
     if (dialog === null || !open || !modal) return;
     previousFocus.current = document.activeElement;
     if (!dialog.open) dialog.showModal();
-    const first = initialFocus?.current ?? closeRef.current ?? dialog.querySelector<HTMLElement>(FOCUSABLE) ?? dialog;
+    const preferred = initialFocus?.current ?? closeRef.current;
+    const first = preferred && availableIn(dialog, preferred) ? preferred : dialogStops(dialog)[0] ?? dialog;
     first.focus();
     return () => {
       if (dialog.open) dialog.close();
@@ -83,7 +84,7 @@ export function Dialog({
     }
     // Inline, the dialog is part of the page: Tab moves on through the page.
     if (event.key !== "Tab" || !modal) return;
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const items = dialogStops(event.currentTarget);
     const next = items[trappedIndex(items.indexOf(document.activeElement as HTMLElement), items.length, event.shiftKey)];
     event.preventDefault();
     next?.focus();

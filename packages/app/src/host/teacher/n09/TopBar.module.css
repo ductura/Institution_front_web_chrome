@@ -110,3 +110,15 @@
 @media (max-height: 500px) and (orientation: landscape) {
   .row { min-height: 44px; }
 }
+
+@media (max-width: 430px) {
+  .row:has(.compare) .brand > span { display: none; }
+}
+@media (max-width: 349px) {
+  .row:has(.compare) .brand { display: none; }
+  .tools { margin-inline: auto; }
+}
+@media (min-width: 390px) and (max-width: 430px), (min-width: 490px) and (max-width: 620px) {
+  .tools .btn.compare { width: auto; padding-inline: 8px; }
+  .compare .text { display: inline; font-size: 0.8rem; }
+}

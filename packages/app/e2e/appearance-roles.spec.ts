@@ -52,6 +52,18 @@ test("appearance and profile keep disabled animations after changing contrast on
   const open = main.getByRole("button", { name: "Postavke izgleda" });
   await open.click();
   const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
+  await expect(panel).toBeVisible();
+  for (const [width, height] of [[320, 740], [740, 320]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => panel.evaluate(root =>
+      root.scrollWidth <= root.clientWidth &&
+      Array.from(root.querySelectorAll("button, select")).every(control => {
+        const rect = control.getBoundingClientRect();
+        return rect.width >= 44 && rect.height >= 44;
+      }),
+    )).toBe(true);
+  }
+  await page.setViewportSize({ width: 320, height: 740 });
   await panel.getByRole("combobox", { name: "Animacije" }).selectOption("off");
   await page.keyboard.press("Escape");
   await expect(open).toBeFocused();
@@ -82,4 +94,26 @@ test("appearance and navigation keep the same pinned task in two tabs", async ({
   await expect(unpin).toBeVisible();
   await unpin.click();
   await expect(page.getByRole("main").getByRole("button", { name: label!, exact: true }).first()).toBeVisible();
+});
+
+test("the selected task filter stays aligned after search and phone rotation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
+  const filters = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
+  const week = filters.getByRole("button", { name: /^Idućih 7 dana/ });
+  await week.click();
+  const search = page.getByRole("searchbox", { name: "Traži zadatke" });
+  for (const width of [320, 720, 390]) {
+    await page.setViewportSize({ width, height: width === 720 ? 320 : 720 });
+    await search.fill(width === 720 ? "Kolegij A" : "");
+    await expect(week).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => filters.evaluate(root => {
+      const pad = root.querySelector(":scope > span[aria-hidden]")?.getBoundingClientRect();
+      const active = root.querySelector('button[aria-pressed="true"]')?.getBoundingClientRect();
+      if (!pad || !active) return Infinity;
+      return Math.max(Math.abs(pad.x - active.x), Math.abs(pad.y - active.y),
+        Math.abs(pad.width - active.width), Math.abs(pad.height - active.height));
+    })).toBeLessThanOrEqual(1.5);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });

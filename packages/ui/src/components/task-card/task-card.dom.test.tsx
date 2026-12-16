@@ -99,6 +99,18 @@ describe("TaskCard (Daniel 8. 12.)", () => {
     expect(document.body.textContent).toContain("Još 7 d");
   });
 
+  it("keeps the mounted bar in sync when the remaining time or its label changes", () => {
+    const card = (share: number, text: string, near: boolean) => <TaskCard title="Esej" time={{ share, text, near }} />;
+    mount(card(0.5, "Još 7 d", false));
+    const fill = host!.querySelector<HTMLElement>("[aria-hidden=true] span span")!;
+    act(() => root!.render(card(0.1, "Još 2 d", true)));
+    expect(fill.style.getPropertyValue("--left")).toBe("0.1");
+    expect(fill.closest("[data-near]")).not.toBeNull();
+    act(() => root!.render(card(0.1, "Još 2 dana", false)));
+    expect(host!.textContent).toContain("Još 2 dana");
+    expect(fill.closest("[data-near]")).toBeNull();
+  });
+
   it("titles the card with a plain span, or with the heading a page asks for (DIZ-KARTICE-KOLEGIJI)", () => {
     mount(
       <>

@@ -35,12 +35,23 @@
 
 @media (max-width: 640px), (max-height: 480px), (pointer: coarse) {
   :global(:root:not([data-editor-look])) dialog:has(.content) {
-    margin-block: 12px auto;
+    margin-block: calc((var(--palette-top, 0px) + 12px) / var(--shell-zoom, 1)) auto;
+    max-height: calc((var(--palette-height, 100dvh) - 24px) / var(--shell-zoom, 1));
+    overscroll-behavior: contain;
   }
   :global(:root:not([data-editor-look])) dialog > div:has(> .foot) { display: none; }
   :global(:root:not([data-editor-look])) .list {
-    max-height: clamp(88px, calc(var(--palette-height, 100dvh) / var(--shell-zoom, 1) - 160px), calc(50dvh / var(--shell-zoom, 1)));
+    max-height: clamp(44px, calc(var(--palette-height, 100dvh) / var(--shell-zoom, 1) - 160px), calc(50dvh / var(--shell-zoom, 1)));
     overscroll-behavior: contain;
   }
   .empty { margin: 0; }
 }
+
+.recovery { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.recovery .empty { margin: 0; }
+.reset {
+  min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--radius-sm);
+  color: var(--ink); background: transparent; font: inherit; text-decoration: underline; cursor: pointer;
+}
+.reset:hover { background: var(--hover); }
+.reset:focus-visible { outline: var(--focus-width) solid var(--focus-ring); }

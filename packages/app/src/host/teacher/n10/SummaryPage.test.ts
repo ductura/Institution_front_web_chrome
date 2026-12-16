@@ -105,6 +105,19 @@ describe("N-10 SummaryPage", () => {
     expect(host.querySelector("[data-record-state]")?.getAttribute("data-record-state")).toBe("has_gaps");
   });
 
+  it("opens each recorded session from its own card when a replay route is mounted", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x",
+        replayHref: "/w/reprodukcija" }));
+    });
+    expect(Array.from(host.querySelectorAll('a[href^="/w/reprodukcija"]'), a => a.getAttribute("href"))).toEqual([
+      "/w/reprodukcija?iz=summary&sesija=2026-10-20T16%3A05%3A00.000Z",
+      "/w/reprodukcija?iz=summary&sesija=2026-10-28T08%3A30%3A00.000Z",
+    ]);
+  });
+
   it("shows neither strip nor limits before the summary is read", async () => {
     const never = () => new Promise<never>(() => {});
     const host = document.createElement("div");

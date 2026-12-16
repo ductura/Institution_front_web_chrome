@@ -58,6 +58,16 @@ describe("KeyDates card", () => {
     expect(calls).toBe(2);
   });
 
+  it("does not turn an impossible deadline into March or an empty timeline", async () => {
+    const call: KeyDatesCall = async () => ({ ok: true, status: 200, body: { dates: [
+      { id: "00000000-0000-4000-8000-000000000009", kind: "deadline", at: "2026-02-29T10:00:00.000Z" },
+    ] } });
+    const host = await show(keyDatesPort(() => call));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(text.unavailable);
+    expect(host.querySelector("time")).toBeNull();
+    expect(host.querySelector("button")?.textContent).toBe(text.retry);
+  });
+
   it("an empty answer says there are no key dates yet", async () => {
     const host = await show(fakeKeyDatesPort({ kind: "ready", dates: [] }));
     expect(host.textContent).toContain(text.empty);

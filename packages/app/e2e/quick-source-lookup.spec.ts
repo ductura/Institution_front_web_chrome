@@ -258,3 +258,64 @@ test("a browser without barcode detection keeps the manual form available", asyn
   await expect(dialog.getByLabel("Naslov", { exact: true })).toBeEditable();
   expect(bodies).toEqual([]);
 });
+
+test.describe("Writing after a touch citation", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("touch citation fields keep a readable size when focus moves from search to page", async ({ page }) => {
+    const { dialog } = await openQuick(page, [{ status: 200, json: { source: article } }]);
+    const field = dialog.getByLabel("DOI, ISBN ili naslov");
+    await field.fill(DOI);
+    await field.press("Enter");
+    await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toHaveValue(article.title);
+    await dialog.getByRole("button", { name: "Dodaj i citiraj" }).tap();
+    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(editor.locator("[data-citation]")).toHaveCount(1);
+    await editor.focus();
+    await page.keyboard.press("Control+End");
+    await page.locator("[data-student-dock]").getByRole("button", { name: "Umetni navod" }).tap();
+    const form = page.getByRole("dialog", { name: "Umetni navod" });
+    const smallestFont = () => form.locator("form input").evaluateAll(inputs =>
+      Math.min(...inputs.map(input => parseFloat(getComputedStyle(input).fontSize))));
+    await expect(form.getByRole("combobox")).toBeFocused();
+    expect(await smallestFont()).toBeGreaterThanOrEqual(16);
+    await form.getByRole("option", { name: /Horvat/ }).first().tap();
+    const locator = form.getByRole("textbox", { name: "Stranica", exact: true });
+    await expect(locator).toBeFocused();
+    expect(await smallestFont()).toBeGreaterThanOrEqual(16);
+    await locator.fill("47");
+    await form.getByRole("button", { name: "Umetni", exact: true }).tap();
+    await expect(editor.locator('[data-citation][data-locator="47"]')).toHaveCount(1);
+  });
+
+  test("the cited line stays above the keyboard controls when the visual viewport moves", async ({ page }) => {
+    const { dialog } = await openQuick(page, [{ status: 200, json: { source: article } }]);
+    const field = dialog.getByLabel("DOI, ISBN ili naslov");
+    await field.fill(DOI);
+    await field.press("Enter");
+    await expect(dialog.getByRole("textbox", { name: "Naslov", exact: true })).toHaveValue(article.title);
+    await dialog.getByRole("button", { name: "Dodaj i citiraj" }).tap();
+    const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+    const citation = editor.locator("[data-citation]");
+    await expect(citation).toHaveCount(1);
+    await editor.focus();
+    await page.evaluate(() => {
+      const view = window.visualViewport!;
+      Object.defineProperty(view, "height", { configurable: true, value: 370 });
+      Object.defineProperty(view, "offsetTop", { configurable: true, value: 60 });
+      view.dispatchEvent(new Event("resize"));
+    });
+    const key = page.getByRole("button", { name: "Spusti tipkovnicu" });
+    await expect(key).toBeVisible();
+    const lineVisible = async () => {
+      const line = await citation.boundingBox();
+      const button = await key.boundingBox();
+      const stage = await page.locator("[data-work-scroll]").first().boundingBox();
+      return !!(line && button && stage && line.y >= stage.y && line.y + line.height <= button.y &&
+        button.y + button.height <= 430);
+    };
+    await expect.poll(lineVisible).toBe(true);
+    // Simulate content arriving above the editor after the keyboard has settled.
+    await editor.evaluate(element => { element.style.marginTop = "450px"; });
+    await expect.poll(lineVisible).toBe(true);
+  });
+});

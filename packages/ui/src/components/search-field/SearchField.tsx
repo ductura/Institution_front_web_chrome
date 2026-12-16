@@ -107,6 +107,34 @@ export function SearchField({
   const showPanel = hasPanel && panelOpen && expanded && (flat.length > 0 || Boolean(emptyText));
   const hasCount = resultCount !== undefined && text !== "";
 
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = panel.current;
+    const field = input.current?.parentElement;
+    const viewport = window.visualViewport;
+    if (!showPanel || !list || !field || !viewport) return;
+    // A phone keyboard can shrink the visible area without resizing the page.
+    const place = (event?: Event) => {
+      if (window.innerWidth > 640 || event?.target === list) return;
+      const rect = field.getBoundingClientRect();
+      const zoom = field.offsetHeight ? rect.height / field.offsetHeight || 1 : 1;
+      const above = (rect.top - viewport.offsetTop) / zoom;
+      const below = (viewport.offsetTop + viewport.height - rect.bottom) / zoom;
+      const flip = !fill && below < 160 && above > below;
+      list.toggleAttribute("data-above", flip);
+      list.style.setProperty("--sf-space", Math.max(64, (flip ? above : below) - 14) + "px");
+    };
+    place();
+    viewport.addEventListener("resize", place);
+    viewport.addEventListener("scroll", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      viewport.removeEventListener("resize", place);
+      viewport.removeEventListener("scroll", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [showPanel, fill]);
+
   const selected = useRef<HTMLDivElement>(null);
   const reveal = useRef(false);
   useLayoutEffect(() => {
@@ -215,7 +243,7 @@ export function SearchField({
         </button>
       </div>
       {showPanel && (
-        <div id={panelId} className={styles.panel} role={flat.length === 0 && emptyAction ? "group" : "listbox"} aria-label={suggestionsLabel}
+        <div ref={panel} id={panelId} className={styles.panel} role={flat.length === 0 && emptyAction ? "group" : "listbox"} aria-label={suggestionsLabel}
           onMouseDown={(event) => event.preventDefault()}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.nativeEvent.isComposing) return;

@@ -26,6 +26,9 @@
 .d30 .cm-feedback{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;color:var(--muted);font-weight:460}
 .d30 .cm-feedback svg{margin-top:2px}
 .d30 .cm-feedback.cm-marked-ok{color:var(--green)}
+.d30 .cm-locked{min-height:39px;line-height:1.4;align-content:center}
+@media(max-width:760px){.d30 .cm-locked{min-height:43px}}
+.d30 .cm-locked svg{display:inline;vertical-align:text-bottom;margin-right:5px}
 .d30 .cm-fold,.d30 .cm-pocket{border-top:1px solid var(--line);font-size:.91rem}
 .d30 .cm-fold summary,.d30 .cm-pocket summary{cursor:pointer;color:var(--sub);padding:12px 0 7px;font:550 .9rem/1.46 var(--ui)}
 .d30 .cm-fold>.d-stack,.d30 .cm-pocket p{padding:10px 0}

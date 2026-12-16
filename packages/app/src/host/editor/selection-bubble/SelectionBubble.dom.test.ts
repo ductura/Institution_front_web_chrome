@@ -27,7 +27,7 @@ afterEach(() => {
   document.body.innerHTML = ""; localStorage.clear();
 });
 
-async function mount(version: number | undefined = 3) {
+async function mount(version: number | undefined = 3, replayHref?: string) {
   const place = document.createElement("div");
   document.body.append(place);
   editor = new Editor({ element: place, extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{
@@ -35,7 +35,7 @@ async function mount(version: number | undefined = 3) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(createElement(SelectionBubble, { editor: editor!, workId: WORK, version, delay: 0 })); });
+  await act(async () => { root?.render(createElement(SelectionBubble, { editor: editor!, workId: WORK, version, replayHref, delay: 0 })); });
 }
 
 /** Selects "rečenica" (positions 12..20 in the paragraph) and lets the bubble settle. */
@@ -58,6 +58,16 @@ describe("SelectionBubble", () => {
     await select();
     expect([...bubble()!.querySelectorAll("button")].map((b) => b.textContent))
       .toEqual(["Komentar", "Navod", "U blok-citat", "U fusnotu", "Odloži"]);
+  });
+
+  it("links only the selected paragraph ID to the student's own record", async () => {
+    const href = `/aplikacija/student/radni-prostor/${WORK}/reprodukcija`;
+    await mount(3, href);
+    await select();
+    const link = bubble()?.querySelector('a[data-student-replay="paragraph"]');
+    expect(link?.getAttribute("href")).toBe(href + "?odlomak=00000000-0000-4000-8000-000000000001");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(editor!.getText()).toBe(TEXT);
   });
 
   it("leaves out U fusnotu before schema 3 is confirmed", async () => {

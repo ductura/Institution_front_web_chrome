@@ -30,6 +30,33 @@ describe("sentence history from verified snapshots", () => {
     expect(trail.partial).toBe(false);
   });
 
+  it("traces repeated sentences typed in chunks ending in punctuation and a space", () => {
+    const sentence = "Obilazak 1: U vrtu smo brojili stabla i pratili rast biljaka.";
+    const chunks = (sentence + " ").match(/.{1,3}/gu)!;
+    const history: ParagraphHistoryEntry[] = [];
+    let text = "";
+    for (let i = 0; i < 8; i++) {
+      for (const chunk of chunks) {
+        history.push(edit(history.length + 1, text, text + chunk, "", chunk));
+        text += chunk;
+      }
+    }
+    const ranges = sentenceRanges(text);
+    expect(ranges).toHaveLength(8);
+    for (const [i, selected] of ranges.entries()) {
+      const trail = sentenceTrail(history, history.length, text, selected);
+      expect(trail.partial).toBe(false);
+      expect(trail.steps.map(step => step.entry.index)).toEqual(chunks.map((_, j) => i * chunks.length + j + 1));
+      expect(trail.steps.at(-1)).toMatchObject({ before: sentence.slice(0, -1), after: sentence });
+    }
+  });
+
+  it("keeps a spanning edit ambiguous if it also added the next sentence", () => {
+    const after = "Prva. Druga.";
+    const history = [edit(1, "", "Prva", "", "Prva"), edit(2, "Prva", after, "", ". Druga.")];
+    expect(sentenceTrail(history, 2, after, sentenceRanges(after)[0]!)).toEqual({ steps: [], partial: true });
+  });
+
   it("respects the selected step and never joins across an evidence gap", () => {
     const history: ParagraphHistoryEntry[] = [
       edit(1, "", "A.", "", "A."),

@@ -253,6 +253,16 @@ test("a reload while the server has not answered brings the text back from the d
   await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
   expect(server.commits.some((d) => textOf(d).includes(SENTENCE))).toBe(false);
 
+  // Reconnecting can otherwise let the old page finish the commit during
+  // navigation. Only the new page should receive a receipt in this scenario.
+  let navigated = false;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) navigated = true;
+  });
+  await page.route("**/api/v1/evidence/commit", (route) => {
+    if (navigated) return route.fallback();
+    // An unanswered request from the old page is cancelled on reload.
+  });
   await context.setOffline(false);
   await page.reload();
   const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -261,6 +271,7 @@ test("a reload while the server has not answered brings the text back from the d
   await expect(reopened).toContainText(SENTENCE, { timeout: 15_000 });
   // The waiting change goes out now, once.
   await expect.poll(received(server, SENTENCE), { timeout: 30_000 }).toBe(true);
+  expect(server.commits.filter((d) => textOf(d).includes(SENTENCE))).toHaveLength(1);
   await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
   expect((await reopened.innerText()).split(SENTENCE)).toHaveLength(2);
 

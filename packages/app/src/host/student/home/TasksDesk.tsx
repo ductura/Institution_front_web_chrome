@@ -300,12 +300,12 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const anyLate = useMemo(() => rows.some((row) => isLate(row, now)), [rows, now]);
   const shown = useMemo(() => searched.filter((row) => matchesFilter(row, filter, now)), [searched, filter, now]);
   // Every assignment, including the nearest one, belongs to exactly one group.
-  const groups: Group[] = order === "rok"
+  const groups = useMemo<Group[]>(() => order === "rok"
     ? sections(shown, now, "rok").map((section) => ({ key: section.key, heading: t.sections[section.key], slot: null, share: null, progress: null, rows: section.rows }))
-    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows }));
+    : groupByCourse(shown).map((group) => ({ key: group.course, heading: group.course, slot: group.slot, share: shareText(stats.get(group.course)), progress: stats.get(group.course) ?? null, rows: group.rows })), [shown, order, now, stats]);
   const focusMode = useAppearance().look === "Focus";
   const [picked, pick] = useReturnState("tasks:focus", "");
-  const sequence = groups.flatMap(group => group.rows);
+  const sequence = useMemo(() => focusMode ? groups.flatMap(group => group.rows) : [], [focusMode, groups]);
   const index = Math.max(0, sequence.findIndex(row => row.id === picked));
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;

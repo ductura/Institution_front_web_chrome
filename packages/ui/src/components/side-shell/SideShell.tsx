@@ -214,6 +214,7 @@ export function SideShell({
   const groupId = useId();
   const menuId = useId();
   const menu = useRef<HTMLButtonElement>(null);
+  const focusDrawer = useRef(false);
   const modeRef = useRef<RailMode>("desktop");
   const widthRef = useRef(RAIL_DEFAULT);
   const lastWideRef = useRef(RAIL_DEFAULT);
@@ -240,6 +241,15 @@ export function SideShell({
     const tablet = window.matchMedia("(min-width: 641px)");
     const read = () => {
       const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
+      // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.
+      if ((next === "mobile") !== (modeRef.current === "mobile")) {
+        const active = document.activeElement;
+        if (active && avatarRef.current?.contains(active) && !active.closest('dialog, [role="dialog"]')) {
+          const hiddenAvatar = next === "mobile" && active.closest('aside[data-here="true"]');
+          (hiddenAvatar ? menu : avatarButton).current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+      }
       if (next !== modeRef.current || !ready) {
         modeRef.current = next;
         setMode(next);
@@ -294,6 +304,15 @@ export function SideShell({
   const closeFloating = useCallback(() => {
     apply(RAIL_MIN);
   }, [apply]);
+
+  // Keyboard activation skips the toolbar and lands on the current visible destination.
+  useEffect(() => {
+    if (!open || !focusDrawer.current) return;
+    focusDrawer.current = false;
+    const links = Array.from(navRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])
+      .filter(link => !link.closest("[inert]"));
+    (links.find(link => link.getAttribute("aria-current") === "page") ?? links[0])?.focus();
+  }, [open]);
 
   // Esc, in the prototype's order: the flyout, the wide rail floating on a tablet, the drawer.
   useEffect(() => {
@@ -812,7 +831,11 @@ export function SideShell({
           </div>
         ) : null}
         <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
-          onClick={() => { setMenuOpen(false); setOpen((was) => !was); }}>
+          onClick={(event) => {
+            focusDrawer.current = mobile && !open && event.detail === 0;
+            setMenuOpen(false);
+            setOpen((was) => !was);
+          }}>
           {/* DIZ-TRAKA-TABLET (Daniel 8. 12.): three lines in place of the word, which stays the button's name. */}
           <svg className={styles.menuIcon} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
             <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />

@@ -110,3 +110,40 @@
  .d30 .wt-track .wt-entry{padding:12px}
 }
 @media(prefers-reduced-motion:reduce){.d30 .wt-sheetpile button{transition:none}}
+.d30 .wt-entry>div:has(.wt-actions){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.d30 .wt-passport .wt-actions{margin-inline-start:auto;position:relative;flex:none}
+.d30 .wt-actions>summary.d-btn{display:grid;place-items:center;list-style:none;padding:0;width:44px;min-height:44px;cursor:pointer}
+.d30 .wt-actions>summary::-webkit-details-marker{display:none}
+.d30 .wt-actions[open]>summary,.d30 .wt-actions>summary:hover{color:var(--gold);background:var(--shade)}
+.d30 .wt-actions>div.d-card{position:absolute;z-index:3;inset-inline-end:0;top:calc(100% + 6px);width:min(230px,75vw);gap:8px;padding:12px;box-shadow:0 6px 24px #0003}
+.d30 .wt-actions>div .d-btn{min-height:44px;display:flex}
+.d30 .wt-entry:has(.wt-actions){container:passport-entry / inline-size}
+@container passport-entry (max-width:460px){
+ .d30 .wt-entry>div:has(.wt-actions)>.d-btn{min-height:44px}
+ .d30 .wt-entry>div:has(.wt-actions){flex-wrap:nowrap}
+ .d30 .wt-entry [data-do=wt-jump]{min-width:0;overflow-wrap:anywhere}
+}
+@media(min-width:1024px){
+ .d30 .wt-actions>summary.d-btn{position:relative;min-height:39px}
+ .d30 .wt-actions>summary.d-btn::after{content:"";position:absolute;inset:-4px 0}
+}
+@media(max-width:760px){
+ /* Keep the native Studio button height. Extend its hit area into the card
+    padding around the 1px border so at least 44px remains clickable. */
+ .d30 .wt-passport :is(.wt-stage .d-row,.wt-entry>div):has(.wt-actions) .d-btn:not(.wt-actions>div *){position:relative;min-height:43px}
+ .d30 .wt-passport :is(.wt-stage .d-row,.wt-entry>div):has(.wt-actions) .d-btn:not(.wt-actions>div *)::after{
+  content:"";position:absolute;inset:-3px 0
+ }
+ .d30 .wt-entry>div:has(.wt-actions){flex-wrap:nowrap}
+ .d30 .wt-entry:has(.wt-actions) [data-do=wt-jump]{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:399px){
+ .d30 .wt-stage .d-row:has(.wt-actions){gap:6px;align-items:stretch}
+ .d30 .wt-stage .d-row:has(.wt-actions)>.d-btn{padding-inline:6px}
+ .d30 .wt-stage .d-row:has(.wt-actions) [data-do=publish]{flex:1 1 120px}
+}
+@media(max-width:369px){
+ /* Keep all three tap targets on one line on narrow phones. */
+ .d30 .wt-stage .d-row:has(.wt-actions){gap:4px}
+ .d30 .wt-stage .d-row:has(.wt-actions)>.d-btn{padding-inline:2px;gap:4px;font-size:.82rem;letter-spacing:-.012em}
+}

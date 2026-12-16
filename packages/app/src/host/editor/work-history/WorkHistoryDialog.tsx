@@ -131,6 +131,8 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     setCompared((now) => (now?.row.revision === row.revision ? { row, result } : now));
   };
 
+  // Replay reads the writing record independently of the saved versions list.
+  const replay = <a className={styles.topButton} href={replayHref}><Glyph d={PLAY_CIRCLE} />{t.replay}</a>;
   // The header's X closes the dialog; the footer keeps only what is not "close".
   const actions = list === "failed" ? <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>
     : shown !== null ? <Button tone="secondary" onClick={() => setShown(null)}>{t.back}</Button>
@@ -141,7 +143,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
     <Dialog open={open} sheet title={shown !== null ? t.readOnly(shown.row.name) : compared !== null ? t.compareCurrentTitle(compared.row.name) : t.title} onClose={onClose} actions={actions}>
       <div data-work-history>
         {list === null ? <p role="status">{t.loading}</p>
-          : list === "failed" ? <p role="alert">{t.failed}</p>
+          : list === "failed" ? <><p role="alert">{t.failed}</p><div className={styles.top}>{replay}</div></>
           : list === "signedOut" ? <p role="alert">{t.signedOut}</p>
           : shown !== null ? <VersionTextView shown={shown} />
           : compared !== null ? <CurrentComparisonView compared={compared} />
@@ -151,7 +153,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
                 <button type="button" className={styles.topButton} aria-expanded={comparing} onClick={() => setComparing((v) => !v)}>
                   <Glyph d={COLUMNS} />{t.compareVersions}
                 </button>
-                <a className={styles.topButton} href={replayHref}><Glyph d={PLAY_CIRCLE} />{t.replay}</a>
+                {replay}
               </div>
               {comparing ? (
                 <section className={styles.section} aria-labelledby="work-history-compare">

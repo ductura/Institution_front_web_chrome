@@ -37,6 +37,7 @@
   const getDoc = (ctx,id) => ctx.ui.srcPdf?.original || docs(ctx).find(f=>f.id===id);
   // Only the standalone mentor example has a local attachment shelf. Imported
   // copies, student drafts and the sandbox for signed-in work stay in memory.
+  const pdfNotice='PDF je dostupan do ponovnog učitavanja. Tada ponovno odaberi istu datoteku.';
   const example = ctx => ctx.demo && ctx.host==='mentor' && !ctx.imported && !window.D30.host?.nativeTools;
   function openOriginal(ctx,u){
     if(!example(ctx))return;
@@ -52,6 +53,7 @@
     Object.assign(u,{mark:m?.id || '',file:m?.file || u.file,page:m?.page || 1,rect:m?.rect?.slice()||null,block:m?.block || u.block,quote:m?.quote||'',quoteAt:m?.quoteAt,source:m?.source||'',drawing:false});
   };
   function pdfView(ctx){
+    if(ctx.args?.preview)return ctx.args.preview;
     const files=docs(ctx), data=sourceData(ctx), blocks=paragraphs(ctx);
     const u=ctx.ui.srcPdf??={};
     if(u.document && u.document!==data){for(const k of Object.keys(u))delete u[k];}
@@ -96,31 +98,48 @@
     });
   }
   const tempFiles = new Map();
-  async function openPDF(file){
+  async function openPDF(file,identify=false){
     const [lib,worker]=await Promise.all([import('../pdf.mjs'),import('../pdf.worker.mjs')]);
     // Use PDF.js on the main thread as in the editor's proof reader.
     globalThis.pdfjsWorker=worker;
+    const data=new Uint8Array(await file.arrayBuffer());
+    // Reconnect only the same private attachment after a reload. The file
+    // itself stays in this tab, outside the notes and the sample database.
+    const digest=identify&&globalThis.crypto?.subtle
+      ?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),n=>n.toString(16).padStart(2,'0')).join(''):'';
     const task=lib.getDocument({
-      data:new Uint8Array(await file.arrayBuffer()),useSystemFonts:true,
+      data,useSystemFonts:true,
       disableAutoFetch:true,disableStream:true,disableRange:true,useWorkerFetch:false,
       disableWorkerRendering:true,useWasm:false,enableXfa:false,verbosity:0
     });
     try{
       const document=await task.promise;
-      return {pages:document.numPages,page:n=>document.getPage(n),close:()=>task.destroy()};
+      return {pages:document.numPages,digest,page:n=>document.getPage(n),close:()=>task.destroy()};
     }catch(error){await task.destroy().catch(()=>{});throw error;}
   }
-  async function addFile(ctx,file,alive){
+  async function addFile(ctx,file,alive,existing=null){
     if(!file)return;
-    const label=q(ctx,'.src-upload');
+    const label=q(ctx,existing?'#src-restore':'#src-upload').closest('label');
     if(label){label.setAttribute('aria-busy','true');label.querySelector('input').disabled=true;}
     try{
       if(!(await file.slice(0,1024).text()).includes('%PDF-'))throw new Error('format');
-      const pdf=await openPDF(file);
+      const pdf=await openPDF(file,ctx.privateReview&&!ctx.imported);
       await pdf.close();
       if(!alive())return;
+      const name=file.name.replace(/\.pdf$/i,'');
+      if(existing){
+        if(existing.pages!==pdf.pages || (existing.digest?existing.digest!==pdf.digest:existing.name!==name)){
+          throw new Error('different');
+        }
+        tempFiles.set(existing.id,file);
+        if(pdf.digest)existing.digest=pdf.digest;
+        ctx.refresh();
+        if(ctx.privateReview)ctx.toast(pdfNotice);
+        return;
+      }
       const id='pdf-'+ctx.uid();
-      const f={id,name:file.name.replace(/\.pdf$/i,''),pages:pdf.pages,temporary:true};
+      const f={id,name,pages:pdf.pages,temporary:true};
+      if(pdf.digest)f.digest=pdf.digest;
       if(example(ctx)){
         try{await sampleFile(id,'write',file);delete f.temporary}
         catch{ /* Storage unavailable. The open tab can still display the PDF. */ }
@@ -134,10 +153,15 @@
       const u=ctx.ui.srcPdf;
       chooseMark(u,null);
       u.file=id;u.removing=false;
-      ctx.refresh(f.temporary?'PDF je dostupan do zatvaranja stranice.':'PDF je spremljen u ovom pregledniku.');
+      if(ctx.privateReview&&f.temporary){
+        // File lifetime does not depend on the result of the metadata save.
+        ctx.refresh();
+        ctx.toast(pdfNotice);
+      }else ctx.refresh(f.temporary?'PDF je dostupan do zatvaranja stranice.':'PDF je spremljen u ovom pregledniku.');
     }catch(error){
       if(alive()){
-        ctx.toast(error.name==='PasswordException'?'Zaštićeni PDF otvori bez lozinke pa pokušaj ponovno.':'PDF nije moguće otvoriti. Odaberi drugu datoteku.');
+        ctx.toast(error.message==='different'?'PDF se razlikuje od izvornika. Odaberi istu datoteku.':
+          error.name==='PasswordException'?'Zaštićeni PDF otvori bez lozinke pa pokušaj ponovno.':'PDF nije moguće otvoriti. Odaberi drugu datoteku.');
         if(label){label.removeAttribute('aria-busy');label.querySelector('input').disabled=false;label.querySelector('input').value='';}
       }
     }
@@ -149,7 +173,8 @@
   }
   const rectangleStyle = rect => rect ? 'left:'+rect[0]+'%;top:'+rect[1]+'%;width:'+rect[2]+'%;height:'+rect[3]+'%' : '';
   function renderPdf(ctx){
-    const u=pdfView(ctx), files=docs(ctx),file=getDoc(ctx,u.file),sample=file?.id===DEMO;
+    const u=pdfView(ctx), files=docs(ctx),file=u.original||getDoc(ctx,u.file),sample=file?.id===DEMO;
+    const missing=ctx.privateReview&&!ctx.imported&&file?.temporary&&!tempFiles.has(file.id);
     const block=paragraphs(ctx).find(b=>b.id===u.block);
     const source=ctx.sources.find(s=>s.id===u.source);
     const links=sourceData(ctx).marks;
@@ -165,7 +190,7 @@
             ${navig('src-next','ChevronRight','Sljedeća stranica',u.page>=file.pages?' disabled':'')}
           </div>`:'';
     if(u.original)return `<section class="src-wrap d-card d-stack">
-      <h2>${h(file.name)}</h2>
+      <div class="d-between"><h2>${h(file.name)}</h2>${ctx.args?.preview?button('src-back','Natrag na veze','ArrowLeft','soft'):''}</div>
       <div class="src-pagebar">${pages}${button('src-original','Preuzmi izvornik','Download','soft')}</div>
       <div class="src-pdfstage"><div class="src-page" hidden>${paper}</div>
       <p class="src-progress d-note" aria-live="polite">Otvaram stranicu…</p></div></section>`;
@@ -175,8 +200,10 @@
         ${file?`<div class="src-pagebar">
           ${pages}
           <div class="src-controls">
-            ${button('src-draw',u.drawing?'Odustani':'Označi','Highlighter',u.drawing?'primary':'soft','aria-pressed="'+!!u.drawing+'"')}
-            ${pageLink?`<a class="src-original" href="${h(pageLink)}" target="_blank" rel="noopener" title="Otvori izvornik" aria-label="Otvori izvornik">${icon('ExternalLink',17)}</a>`:navig('src-original','Download','Preuzmi izvornik')}
+            ${button('src-draw',u.drawing?'Odustani':'Označi','Highlighter',u.drawing?'primary':'soft','aria-pressed="'+!!u.drawing+'"'+(missing?' disabled':''))}
+            ${pageLink?`<a class="src-original" href="${h(pageLink)}" target="_blank" rel="noopener" title="Otvori izvornik" aria-label="Otvori izvornik">${icon('ExternalLink',17)}</a>`:
+              (ctx.privateReview||D30.host.rehearsal)&&!ctx.imported?`<button type="button" class="src-original" data-do="src-preview" title="Otvori izvornik" aria-label="Otvori izvornik" ${missing?'disabled':''}>${icon('ExternalLink',17)}</button>`:
+              navig('src-original','Download','Preuzmi izvornik')}
             ${sample?'':navig('src-confirm','Trash2','Ukloni lokalni PDF')}
           </div>
         </div>
@@ -187,20 +214,22 @@
           </div>
           <p class="src-progress d-note" aria-live="polite" ${sample?'hidden':''}>Otvaram stranicu…</p>
         </div>
-        <div class="src-status d-note">${u.drawing?'Povuci okvir oko podatka ili dodirni redak.':sample?'Ogledni prilog sa simuliranim podacima.':file.temporary?'PDF je dostupan do ponovnog učitavanja.':'Datoteka ostaje u ovom pregledniku.'}</div>`:
+        ${missing&&!file.digest?`<label class="d-note"><input type="checkbox" id="src-same-file"> Potvrđujem da biram isti PDF. Za ovaj stariji prilog mogu se provjeriti samo naziv i broj stranica.</label>`:''}
+        ${missing?`<label class="src-upload">${icon('FileUp',16)} Ponovno poveži PDF<input id="src-restore" type="file" ${file.digest?'':'disabled'} accept=".pdf,application/pdf" aria-label="Ponovno poveži PDF"></label>`:''}
+        <div class="src-status d-note">${missing?'Za spremljene oznake odaberi isti PDF s uređaja.':u.drawing?'Povuci okvir oko podatka ili dodirni redak.':sample?'Ogledni prilog sa simuliranim podacima.':file.temporary&&!ctx.privateReview&&!D30.host.rehearsal?'PDF je dostupan do ponovnog učitavanja.':'Datoteka ostaje u ovom pregledniku.'}</div>`:
         '<div class="d-empty">Odaberi lokalni PDF za povezivanje s odlomkom. Datoteka ostaje u pregledniku.</div>'}
       </section>
       <aside class="d-stack src-links">
         <section class="d-card d-stack">
           <div class="d-between"><span class="d-kicker">U radu</span>${block?button('src-jump','Na odlomak','ArrowUpRight','quiet',attr(block.id)):''}</div>
-          ${block||paragraphs(ctx).length?select('src-block','Odlomak',paragraphChoices(ctx),u.block):'<p class="d-note">Dodaj tekst u rad kako bi se mogao povezati s PDF-om.</p>'}
+          ${block||paragraphs(ctx).length?select('src-block','Odlomak',paragraphChoices(ctx),u.block):`<p class="d-note">${ctx.privateReview&&ctx.teacher&&!ctx.imported?'PDF možeš otvoriti odmah i povezati ga s odlomkom kad student započne rad.':'Dodaj tekst u rad kako bi se mogao povezati s PDF-om.'}</p>`}
           ${block?`<div class="d-quote src-excerpt" tabindex="0">${renderMarked(block.text,u.quote,u.quoteAt)}</div>
           ${flag?'<p class="d-note">Odlomak se promijenio. Ponovno odaberi tekst ili poveži cijeli odlomak.</p>':''}
           <div class="src-quote-tools">${button('src-selection','Poveži odabrani tekst','TextSelect','quiet','hidden')}${u.quote && u.quote!==block.text?button('src-full','Cijeli odlomak','Pilcrow','quiet'):''}</div>
           <p class="d-note">Za precizniju poveznicu označi dio teksta u odlomku.</p>`:''}
           ${file && !sample && ctx.sources.length?select('src-ref','Veza s literaturom',asOptions([['','Samostalan prilog'],...ctx.sources.map(s=>[s.id,crop([s.who,s.year,s.name].filter(Boolean).join(' · '),85)])]),source?.id||''):''}
           ${file && block?`<div class="src-save">
-          ${button('src-save',u.mark?'Ažuriraj vezu':'Poveži s PDF-om','Link2','primary',flag?'disabled':'')}
+          ${button('src-save',u.mark?'Ažuriraj vezu':'Poveži s PDF-om','Link2','primary',flag||missing?'disabled':'')}
           ${u.mark?button('src-new','Nova veza','Plus','soft'):''}
           </div>`:''}
         </section>
@@ -222,10 +251,17 @@
     </div>`;
   }
   function gotoPage(ctx,page){
-    const u=ctx.ui.srcPdf, file=getDoc(ctx,u.file);
+    const u=ctx.args?.preview||ctx.ui.srcPdf, file=u.original||getDoc(ctx,u.file);
     if(!file)return;
     const n=bound(Math.round(Number(page))||u.page,1,file.pages);
     if(n===u.page){q(ctx,'#src-page').value=u.page;return;}
+    if(ctx.args?.preview){
+      const step=n>u.page?'src-next':'src-prev';
+      u.page=n;
+      ctx.go('pdf',ctx.args);
+      (q(ctx,'[data-do="'+step+'"]:enabled')||q(ctx,'[data-do="src-back"]'))?.focus();
+      return;
+    }
     u.page=n;
     const saved=sourceData(ctx).marks.find(m=>m.id===u.mark && m.page===n);
     u.rect=saved?.rect?.slice()||null;
@@ -233,9 +269,21 @@
     ctx.refresh();
   }
   async function pdfAction(ctx,cmd,el){
-    const u=ctx.ui.srcPdf, data=sourceData(ctx);
+    const u=ctx.args?.preview||ctx.ui.srcPdf, data=sourceData(ctx);
     const b=paragraphs(ctx).find(v=>v.id===u.block);
     switch(cmd){
+      case 'src-preview':{
+        const original=getDoc(ctx,u.file);
+        if(!original||!tempFiles.has(u.file))return;
+        ctx.go('pdf',{preview:{original,file:u.file,page:u.page,back:ctx.args}});
+        q(ctx,'[data-do="src-back"]')?.focus();
+        return;
+      }
+      case 'src-back':
+        if(!ctx.args?.preview)return;
+        ctx.go('pdf',u.back);
+        q(ctx,'[data-do="src-preview"]')?.focus();
+        return;
       case 'src-prev':return gotoPage(ctx,u.page-1);
       case 'src-next':return gotoPage(ctx,u.page+1);
       case 'src-jump':return ctx.jump(el.dataset.id);
@@ -303,23 +351,38 @@
     }
     ctx.refresh();
   }
-  function mountPdf(ctx){
-    let alive=true, pdf=null,task=null;
-    const u=ctx.ui.srcPdf, file=getDoc(ctx,u.file);
-    on(ctx,'src-file',id=>{chooseMark(u,null);u.file=id;u.removing=false;ctx.refresh();});
+  function bindPdfLinks(ctx,u){
     on(ctx,'src-block',id=>{u.block=id;u.quote='';u.quoteAt=undefined;u.mark='';ctx.pick(id);ctx.refresh();});
     on(ctx,'src-ref',id=>{u.source=id;});
+  }
+  function mountPdf(ctx){
+    let alive=true, pdf=null,task=null;
+    const u=ctx.args?.preview||ctx.ui.srcPdf, file=u.original||getDoc(ctx,u.file);
+    function back(e){
+      if(e.key==='Escape'){e.preventDefault();pdfAction(ctx,'src-back');}
+    }
+    if(ctx.args?.preview)ctx.root.addEventListener('keydown',back);
+    on(ctx,'src-file',id=>{chooseMark(u,null);u.file=id;u.removing=false;ctx.refresh();});
+    bindPdfLinks(ctx,u);
     on(ctx,'src-page',page=>gotoPage(ctx,page));
     q(ctx,'#src-page')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
     const upload=q(ctx,'#src-upload');
-    if(upload&&example(ctx)){
-      const notice='Odaberi samo ogledni PDF bez osobnih podataka. Datoteka će ostati u ovom pregledniku dok je ne ukloniš.';
+    if(upload&&(example(ctx)||ctx.privateReview)){
+      const notice=ctx.privateReview?pdfNotice:'Odaberi samo ogledni PDF bez osobnih podataka. Datoteka će ostati u ovom pregledniku dok je ne ukloniš.';
       upload.title=notice;upload.setAttribute('aria-description',notice);
       upload.addEventListener('click',()=>ctx.toast(notice));
     }
     upload?.addEventListener('change',e=>addFile(ctx,e.target.files[0],()=>alive));
-    const excerpt=q(ctx,'.src-excerpt'), use=q(ctx,'[data-do="src-selection"]');
+    const restore=q(ctx,'#src-restore'),confirmFile=q(ctx,'#src-same-file');
+    if(confirmFile)confirmFile.onchange=()=>{restore.disabled=!confirmFile.checked};
+    restore?.addEventListener('change',async e=>{
+      if(confirmFile&&!confirmFile.checked)return;
+      if(confirmFile)confirmFile.disabled=true;
+      await addFile(ctx,e.target.files[0],()=>alive,file);
+      if(confirmFile&&alive())confirmFile.disabled=false;
+    });
     function captureSelection(){
+      const excerpt=q(ctx,'.src-excerpt'), use=q(ctx,'[data-do="src-selection"]');
       const s=window.getSelection();
       if(!alive || !s || !s.rangeCount || !excerpt || !use || s.isCollapsed)return;
       if(!excerpt.contains(s.anchorNode) || !excerpt.contains(s.focusNode))return;
@@ -377,11 +440,26 @@
     }
     return ()=>{
       alive=false;
+      ctx.root.removeEventListener('keydown',back);
       document.removeEventListener('selectionchange',captureSelection);
       task?.cancel();pdf?.close().catch(()=>{});
     };
   }
-  register('pdf',{render:renderPdf,action:pdfAction,mount:mountPdf});
+  register('pdf',{render:renderPdf,action:pdfAction,mount:mountPdf,firstText(ctx,next){
+    // Leave the active file picker, page render and annotation canvas mounted.
+    const links=q(ctx,'.src-links');
+    if(!links)return false;
+    const u=ctx.ui.srcPdf;
+    Object.assign(ctx,next);
+    if(!u.block&&!u.mark)u.block=ctx.blocks[0].id;
+    const refFocused=document.activeElement===q(ctx,'#src-ref');
+    const template=document.createElement('template');
+    template.innerHTML=renderPdf(ctx);
+    links.replaceWith(template.content.querySelector('.src-links'));
+    bindPdfLinks(ctx,u);
+    if(refFocused)q(ctx,'#src-ref')?.focus({preventScroll:true});
+    return false;
+  }});
 
   // Two independent reading positions can also be synchronised by progress.
   function readState(ctx){
@@ -426,9 +504,28 @@
       </article>
     </section>`;
   }
+  // A work can already have headings or captions before its first paragraph.
+  // Refresh only the tool so the teacher menu and the active search stay open.
+  function firstText(ctx,next){
+    const active=document.activeElement;
+    const id=ctx.root.contains(active)&&active.id;
+    const search=q(ctx,'#src-search')?.value;
+    const range=id&&active.selectionStart!=null?[active.selectionStart,active.selectionEnd]:null;
+    Object.assign(ctx,next);
+    ctx.root.innerHTML=this.render(ctx);
+    this.mount(ctx);
+    if(search!==undefined)q(ctx,'#src-search').value=search;
+    const field=id&&document.getElementById(id);
+    if(field){
+      field.focus({preventScroll:true});
+      if(range)field.setSelectionRange(...range);
+    }
+    return false;
+  }
   register('split',{
+    firstText,
     render(ctx){
-      if(!ctx.chapters.length)return '<p class="d-empty">Dodaj poglavlje u rad za usporedno čitanje.</p>';
+      if(!ctx.chapters.length)return `<p class="d-empty">${ctx.privateReview&&ctx.teacher&&!ctx.imported?'Usporedno čitanje bit će dostupno kad student započne prvo poglavlje.':'Dodaj poglavlje u rad za usporedno čitanje.'}</p>`;
       const u=readState(ctx);
       return `<div class="src-wrap d-stack">
         <div class="d-between src-toolbar">
@@ -531,7 +628,9 @@
   function collect(ctx){
     const cfg=ctx.data.srcIndex??={manual:[],labels:{},mode:'all'};
     const u=ctx.ui.srcIndex??={filter:'all'};
-    const auto=ctx.blocks.filter(b=>Object.hasOwn(kinds,b.kind)).map(b=>({
+    const objects=ctx.imported?[]:ctx.indexItems||[];
+    const index=new Map(objects.map(item=>[item.id,item]));
+    const auto=[...ctx.blocks,...objects].filter(b=>Object.hasOwn(kinds,b.kind)).map(b=>({
       id:'auto-'+b.id,kind:b.kind,block:b.id,title:b.caption || (b.kind==='formula'?crop(b.text,98):'') || 'Bez opisa',auto:true
     }));
     const extras=ctx.demo && ctx.blocks.some(b=>b.id==='j' && /38/.test(b.text))?[
@@ -540,11 +639,13 @@
     ]:[];
     const sample=!!extras.length && (u.demo??=(!auto.length && !cfg.manual.length));
     const positions=new Map(ctx.blocks.map((b,i)=>[b.id,i]));
+    const order=id=>index.has(id)?index.get(id).after-0.5:positions.get(id)??Infinity;
     const all=[...auto,...cfg.manual,...(sample?extras:[])].map(item=>({...item,...cfg.labels[item.id]}))
-      .sort((a,b)=>(positions.get(a.block)??Infinity)-(positions.get(b.block)??Infinity));
+      .sort((a,b)=>order(a.block)-order(b.block));
     const counters=new Map();
     for(const entry of all){
-      const b=ctx.blocks[positions.get(entry.block)],n=ctx.chapters.findIndex(c=>c.id===b?.chapter)+1;
+      const b=index.get(entry.block)||ctx.blocks[positions.get(entry.block)],n=ctx.chapters.findIndex(c=>c.id===b?.chapter)+1;
+      entry.object=index.has(entry.block);
       const prefix=cfg.mode==='chapter' && n?n+'.':'';
       const key=entry.kind+prefix;
       if(!b){entry.missing=true;entry.no='–';continue;}
@@ -578,7 +679,7 @@
             if(!group.length)return '';
             return `<h2>${titles[kind]}</h2>${group.map(i=>`
               <div class="src-item">
-                <button type="button" data-do="${i.sample?'src-open-pdf':'src-jump'}" ${i.missing?'disabled':''} ${attr(i.block)} ${attr(i.id,'entry')} title="${i.sample?'Otvori prilog':'Otvori u radu'}">
+                <button type="button" data-do="${i.sample?'src-open-pdf':i.object?'src-index-jump':'src-jump'}" ${i.missing||i.object&&!D30.host.jumpIndex?'disabled':''} ${attr(i.block)} ${attr(i.id,'entry')} title="${i.sample?'Otvori prilog':'Otvori u radu'}">
                   <strong>${kinds[i.kind]} ${h(i.no)}.</strong>
                   <span>${h(i.title)}</span>
                   <small>${i.missing?'Odaberi novi odlomak':i.sample?'Ogledni prilog · PDF · str. 2':h(i.heading)} ${icon('ArrowUpRight',13)}</small>
@@ -594,7 +695,7 @@
         <section class="d-card d-stack">
           <div class="d-between"><h3>${editing?'Uredi stavku':'Stavke u radu'}</h3>${!showForm && ctx.blocks.length?button('src-add','Dodaj','Plus','primary'):''}</div>
           ${!showForm?'<p class="d-note">Slike, tablice i jednadžbe prepoznaju se u radu. Za grafikon ili dodatni prilog odaberi odlomak uz koji se pojavljuje.</p>':''}
-          ${showForm && ctx.blocks.length?`
+          ${showForm && (ctx.blocks.length||editing?.auto)?`
             ${select('src-kind','Vrsta',kinds,editing?.kind||(u.filter!=='all'?u.filter:'figure'))}
             ${field('src-caption','Opis bez rednog broja',editing?.title||'','Upiši naziv stavke')}
             ${editing?.auto||editing?.sample?'':select('src-anchor','Mjesto u radu',anchorChoices,block?.id)}
@@ -627,10 +728,11 @@
     }
   }
   register('indexes',{
-    render:renderIndexes,
+    render:renderIndexes, firstText,
     action(ctx,cmd,el){
       const {cfg,u,all,lines}=collect(ctx);
       const e=all.find(v=>v.id===u.edit);
+      if(['src-stop','src-reset','src-unlist'].includes(cmd))u.drafts?.delete(u.edit||'');
       switch(cmd){
         case 'src-open-pdf':{
           const m=sourceData(ctx).marks.find(i=>i.file===DEMO && i.block===el.dataset.id);
@@ -641,6 +743,7 @@
           return ctx.go('pdf',{block:el.dataset.id});
         }
         case 'src-jump':return ctx.jump(el.dataset.id);
+        case 'src-index-jump':return D30.host.jumpIndex?.(el.dataset.id);
         case 'src-add':u.adding=true;u.edit='';break;
         case 'src-edit':u.adding=false;u.edit=el.dataset.id;break;
         case 'src-stop':u.adding=false;u.edit='';break;
@@ -652,7 +755,7 @@
           if(e && (e.auto||e.sample))cfg.labels[e.id]={title,kind};
           else if(e)Object.assign(cfg.manual.find(m=>m.id===e.id),{title,kind,block});
           else cfg.manual.push({id:ctx.uid(),title,kind,block});
-          u.edit='';u.adding=false;if(u.filter!=='all')u.filter=kind;
+          u.drafts?.delete(u.edit||'');u.edit='';u.adding=false;if(u.filter!=='all')u.filter=kind;
           return ctx.refresh('Popis je ažuriran.');
         }
         case 'src-reset':delete cfg.labels[u.edit];u.edit='';u.filter='all';break;
@@ -665,8 +768,25 @@
     },
     mount(ctx){
       const {cfg,u}=collect(ctx);
+      // A filter or numbering change redraws the entire form. Keep the
+      // teacher's draft in transient UI state, outside the saved notebook.
+      const review=ctx.privateReview&&ctx.teacher&&!ctx.imported;
+      const fields=['src-caption','src-kind','src-anchor'];
+      const idKey=u.edit||'',draft=u.drafts?.get(idKey);
+      if(review)for(const id of fields){
+        const field=q(ctx,'#'+id);
+        if(!field)continue;
+        if(draft?.[id]!==undefined)field.value=draft[id];
+        field.addEventListener('input',()=>{
+          (u.drafts??=new Map()).set(idKey,Object.fromEntries(fields.map(key=>[key,step(ctx,key)])));
+        });
+      }
       on(ctx,'src-number',v=>{cfg.mode=v;ctx.refresh();});
-      on(ctx,'src-filter',v=>{u.filter=v;u.edit='';u.adding=false;ctx.refresh();});
+      on(ctx,'src-filter',v=>{
+        u.filter=v;
+        if(!u.drafts?.has(idKey)){u.edit='';u.adding=false;}
+        if(review)ctx.redraw();else ctx.refresh();
+      });
       on(ctx,'src-demo',()=>{u.demo=q(ctx,'#src-demo').checked;u.edit='';ctx.refresh();});
       if(u.edit||u.adding){const el=q(ctx,'#src-caption');if(el)requestAnimationFrame(()=>{if(el.isConnected){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});}});}
     }
