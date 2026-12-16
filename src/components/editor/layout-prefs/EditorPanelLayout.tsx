@@ -8,6 +8,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
 import { useLocalSignedOutIfAny } from "../LocalDocument";
+import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { availableWorkPanels, writingPanel, WORK_PANEL_ORDER, WORK_EXPERIENCE_BREAKPOINTS } from "../experience/work-experience";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
@@ -321,7 +322,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
   // one top bar the pair stands at the ends of the tool row (moved, not doubled); otherwise at the header's ends.
   const faculty = leftSections?.faculty;
-  const author = useLocalSignedOutIfAny() ? null : leftSections?.workAuthor?.trim();
+  const signedOut = useLocalSignedOutIfAny();
+  const author = signedOut ? null : leftSections?.workAuthor?.trim();
+  const editor = useWorkspaceEditor();
   const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
     aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
@@ -381,7 +384,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
           stays outside the editable document and print/export, including its session-only author. */}
       {student ? <>
         <StudentMasthead title={title} kind={leftSections?.workKind?.trim() || faculty?.kind} author={author}
-          institution={faculty?.title} course={faculty?.program} />
+          institution={faculty?.title} course={faculty?.program} editor={signedOut ? null : editor} />
         {aboveTitle}
       </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}

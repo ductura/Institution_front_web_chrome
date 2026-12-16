@@ -157,7 +157,8 @@ export function WorkspaceTopBarView({
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
         <span className={styles.lead}>
           <a className={`${styles.mark} ${styles.brand}`} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-            <span className={`${styles.brandWord} ${styles.wordmark}`} aria-hidden="true">D<span>uctura</span></span>
+            <DucturaMark className={styles.markIcon} />
+            <span className={styles.wordmark} aria-hidden="true">Ductura</span>
           </a>
           <span className={styles.named}>
             <span className={styles.titleRow}>

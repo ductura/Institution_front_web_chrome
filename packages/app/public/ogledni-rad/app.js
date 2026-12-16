@@ -1,6 +1,6 @@
 "use strict";
-function done(msg='',full=true){
- closeModal(false);if(save()){if(msg)toast(msg)}else toast('Izmjena je u memoriji. Preuzmi kopiju rada.');if(full)refresh();else renderRight(true)
+function done(msg='',full=true,refocus=false){
+ closeModal(refocus);if(save()){if(msg)toast(msg)}else toast('Izmjena je u memoriji. Preuzmi kopiju rada.');if(full)refresh();else renderRight(true)
 }
 function run(a,id,more){
  $('#bubble').hidden=true;
@@ -34,6 +34,8 @@ function run(a,id,more){
   state.works.unshift(w);openWork(w.id);break}
  case 'structure':structureDialog();break;
  case 'addStructure':addStructure();break;
+ case 'lekta':if(!mentor)lektaDialog();break;
+ case 'cover':coverDialog();break;
  case 'rules':rulesDialog();break;
  case 'assignment':assignment();break;
  case 'chooseAssignment':chooseAssignment();break;
@@ -44,8 +46,8 @@ function run(a,id,more){
  case 'storePage':{
   const size=+val('sizePrint'),spacing=+val('spacePrint'),margins=[0,1,2,3].map(i=>+val('margin'+i)),font=val('fontPrint');
   if(!font||size<7||size>32||spacing<1||spacing>3||margins.some(m=>m<.4||m>6))return warn('Provjeri font, veličinu (7–32), prored (1–3) i margine (0,4–6 cm).');
-  work.styles={size,spacing,margins,font,justify:val('alignPrint')==='both'};done('Postavke izvoza su spremljene.');break}
- case 'defaultPage':work.styles={};done('Vraćene su početne vrijednosti profila.');break;
+  work.styles={size,spacing,margins,font,justify:val('alignPrint')==='both'};done('Postavke izvoza su spremljene.',true,true);break}
+ case 'defaultPage':work.styles={};done('Vraćene su početne vrijednosti profila.',true,true);break;
  case 'saveState':show('Spremanje',infoBox(conflict?'Izmjene iz druge kartice':memoryOnly?'Spremanje nije dostupno':'Na ovom uređaju',memoryOnly?'Preuzmi dokument prije zatvaranja.':(work.saved?'Zadnja izmjena · '+work.saved+'. ':'')+'Ogledni rad ostaje u ovoj kartici do zatvaranja. Preuzmi kopiju ako želiš zadržati izmjene.')+rows('history export visibility'));break;
  case 'visibility':show('Što vidi mentor?',infoBox('Zajedničko','Tekst rada, naslov, autor, izvori, razgovori, poslane verzije, podijeljeni plan i zapisnici.')+infoBox('Osobno','Studentove bilješke, isječci, osobni plan, ciljevi i lokalne kopije ostaju izvan mentorskog prikaza. Mentor ima svoju bilješku.')+note('U ovom su primjeru obje uloge dostupne na istom uređaju. Razdvajanje je vizualno. Nema prijave, stvarnog slanja ni mrežne sinkronizacije. Koristi izmišljene podatke.')+commandRow('role'));break;
  case 'about':show('Ductura · ogledni rad',infoBox('Vježba u ovoj kartici','Izmjene ostaju u ovoj kartici do zatvaranja. Predaja i komentari su simulirani. Preuzmi kopiju za trajno čuvanje.')+'<a href="./student/moji-radovi">Povratak na Moje radove</a>'+infoBox('Počni vlastiti rad','Odaberi fakultet, vrstu rada i temu. Potvrdi naslove i upiši svoj tekst. Tipka / otvara alate, a @ izvore na početku riječi.')+infoBox('Isprobaj mentorski pregled','U prikazu mentora označi rečenicu i dodaj komentar. Zatim se vrati studentu, odgovori i pošalji doradu.')+note('Privatni lokalni prototip sa sintetičkim radom. Podaci se čuvaju u pregledniku. Koristi samo ogledne podatke.')+(mentor?'':primary('newWork','Novi rad','Plus'))+rows('role visibility shortcuts settings rules'));break;
@@ -129,7 +131,7 @@ function startVoice(){
 document.addEventListener('pointerdown',e=>{
  const button=e.target.closest('button');
  if(!modal.open&&button)captureRange();
- if(button&&button.closest('#tools,#bubble,#dock')&&document.activeElement===ed)e.preventDefault()
+ if(button&&button.closest('#tools,#bubble,#dock,#bottom [data-act="lekta"]')&&document.activeElement===ed)e.preventDefault()
 });
 // Finish a deliberate tap before iOS synthesizes a click on the rebuilt dock.
 $('#dock').addEventListener('touchend',e=>{

@@ -128,6 +128,12 @@ describe("the one top bar", () => {
         createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", context: "Izmišljeni kolegij, Esej", dueAt: DUE, now, online: true, theme: "dark", onTheme: () => {} })),
     );
 
+  it("pairs the Ductura mark with the named link back to assignments", () => {
+    const html = one(Date.parse("2027-01-01T10:00:00Z"));
+    expect(html).toMatch(/<a[^>]*href="\/student\/moji-zadaci"[^>]*aria-label="Ductura: [^"]+"[^>]*><svg[^>]*viewBox="0 0 120 120"[^>]*aria-hidden="true"/);
+    expect(html).toContain(">Ductura</span></a>");
+  });
+
   it("puts the tools in the middle, keeps Fokus out of the bar (package), and leaves the view tools to the menus", () => {
     const html = one(Date.parse("2027-01-01T10:00:00Z"));
     expect(html).toContain("data-one-bar");
