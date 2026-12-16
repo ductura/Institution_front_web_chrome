@@ -29,7 +29,8 @@ export function studioSync(documentId: string, version: number | undefined, noti
   let status: SaveStatus = "offline";
   let loading: Promise<void> | undefined;
   let pending: object | undefined;
-  let busy = false;
+  let sending: object | undefined;
+  let unconfirmed: string | undefined;
   function show(next: SaveStatus) {
     status = next;
     notify(next);
@@ -47,6 +48,18 @@ export function studioSync(documentId: string, version: number | undefined, noti
     if (person && (read.body.scope !== person || person !== pagePerson())) return show("expired");
     const data = decode(read.body.state);
     if (!data) return show("conflict");
+    // A write can succeed even if its acknowledgement never reached this tab.
+    // Retry only from the untouched base or our exact next revision.
+    if (head && unconfirmed !== undefined) {
+      if (read.body.scope !== head.scope) return show("expired");
+      const unchanged = read.body.revision === head.revision && read.body.state === head.state;
+      const committed = read.body.revision === head.revision + 1 && read.body.state === unconfirmed;
+      if (!unchanged && !committed) return show("conflict");
+      unconfirmed = undefined;
+      head = read.body;
+      editions = data;
+      return write();
+    }
     // A snapshot drafted without the first read has no common base with existing notes.
     // Even disjoint keys may refer to a single tool. Keep both copies until the teacher reviews them.
     const existing = data[edition];
@@ -59,22 +72,28 @@ export function studioSync(documentId: string, version: number | undefined, noti
     show("ready");
   }
   async function write(): Promise<void> {
-    if (!head || busy || !pending || status === "conflict" || status === "expired") return;
+    if (!head || sending || !pending || status === "conflict" || status === "expired") return;
     if (person && pagePerson() !== person) return show("expired");
+    if (unconfirmed !== undefined) return recover();
     const proposed = { ...editions, [edition]: pending };
     const state = JSON.stringify(proposed);
     if (new TextEncoder().encode(state).length > 256 * 1024) return show("limit");
     if (state === head.state) { pending = undefined; return show("saved"); }
+    sending = pending;
     pending = undefined;
-    busy = true;
     show("saving");
     const body = { ...head, state };
     const result = await api("teacher.studio.put", { params, query: undefined, body }).catch(() => null);
-    busy = false;
+    sending = undefined;
+    if (person && pagePerson() !== person) {
+      pending ??= proposed[edition];
+      return show("expired");
+    }
     if (!result?.ok || result.body.scope !== body.scope || result.body.revision !== body.revision + 1 || result.body.state !== state) {
       pending ??= proposed[edition];
       if (result?.status === 409) return show("conflict");
       if (result?.ok || result?.status === 401 || result?.status === 404) return show("expired");
+      unconfirmed = state;
       return show("retry");
     }
     head = result.body;
@@ -84,7 +103,7 @@ export function studioSync(documentId: string, version: number | undefined, noti
   }
   function recover() {
     if (loading) return loading;
-    if (head || status === "conflict" || status === "expired") return;
+    if ((head && unconfirmed === undefined) || status === "conflict" || status === "expired") return;
     loading = load().finally(() => { loading = undefined; });
     return loading;
   }
@@ -92,7 +111,7 @@ export function studioSync(documentId: string, version: number | undefined, noti
     async open() {
       await recover();
       if (person && pagePerson() !== person && status !== "expired") show("expired");
-      return { status, notes: status === "expired" ? {} : pending ?? editions[edition] ?? {} };
+      return { status, notes: status === "expired" ? {} : pending ?? sending ?? editions[edition] ?? {} };
     },
     save(raw: string) {
       if (status === "expired" || status === "conflict") return;
@@ -109,6 +128,6 @@ export function studioSync(documentId: string, version: number | undefined, noti
       if (!head) await recover();
       else await write();
     },
-    dirty: () => busy || !!pending,
+    dirty: () => !!sending || !!pending,
   };
 }

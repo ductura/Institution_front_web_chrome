@@ -89,7 +89,9 @@
 .dialog .arrows button { width: 30px; height: 30px; color: var(--sub); }
 .dialog .follow { font-size: .85rem; font-weight: 550; color: var(--gold); padding: 0 4px; min-height: 32px; text-align: start; }
 @media (max-width: 1050px) {
-  .dialog .follow { min-height: 37px; }
+  .dialog .follow { min-height: 44px; }
+  .dialog .arrows button, .dialog header button { width: 44px; height: 44px; }
+  .task .arrows { margin-left: auto; }
   .dialog footer button { min-height: 43px; }
 }
 @media (max-width: 640px) {
@@ -120,3 +122,29 @@
   width: 100%; min-width: 0; border-radius: 9px; padding: 11px 13px;
 }
 .edition { font: 1.1rem/1.65 var(--ff-reading, "Ductura Display", Georgia, serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.source {
+  margin-block: 10px;
+  padding-block: 4px 10px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.source > div { white-space: pre-wrap; margin-block-end: 8px; }
+.dialog .source > button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: space-between;
+  color: var(--gold);
+  font-size: .9rem;
+  text-align: start;
+}
+.source ins { background: color-mix(in srgb, #48ad77 25%, var(--field)); }
+.source del { background: color-mix(in srgb, #d56757 24%, var(--field)); }
+@media (max-width: 520px) {
+  .source { margin-block: 6px; padding-block: 0; }
+  .source > div { margin-block-end: 6px; }
+}
+
+/* Keep the close button in view when a comparison scrolls into place. */
+.dialog[data-wide][open] { overflow: clip; }
+.dialog[data-wide] > header { flex: none; }

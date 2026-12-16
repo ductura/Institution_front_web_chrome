@@ -39,10 +39,17 @@ async function readDocument(documentId: string, revision: number, reads: Earlier
 
 export async function readEarlierPlace(
   documentId: string, anchor: TextAnchor, revision: number | null, reads: EarlierReads = READS,
+  pending?: Map<number, ReturnType<typeof readDocument>>,
 ): Promise<EarlierPlace> {
   if (revision === null) return { kind: "noVersion" };
   try {
-    const doc = await readDocument(documentId, revision, reads);
+    // The provider owns this map for one document. Release the document as soon as the read settles.
+    let request = pending?.get(revision);
+    if (!request) {
+      request = readDocument(documentId, revision, reads).finally(() => pending?.delete(revision));
+      pending?.set(revision, request);
+    }
+    const doc = await request;
     if (typeof doc === "string") return { kind: doc };
     const range = doc && placeAnchor(doc, anchor);
     const node = doc && range && commentBlocks(doc).find((block) => block.id === range.nodeId);

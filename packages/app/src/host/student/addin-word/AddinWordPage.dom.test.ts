@@ -68,6 +68,53 @@ async function click(name: string | RegExp) {
 const stateText = () => host.querySelector("[data-testid=addin-state]")?.textContent;
 
 describe("Poveži dokument iz Worda", () => {
+  it("plays only snapshots of this pairing, oldest first, and stops on a manual selection", async () => {
+    vi.useFakeTimers();
+    const newer = { ...RECORD, recordId: "r2", receivedAt: "2026-12-13T10:03:00.000Z" };
+    const records = [newer, { ...RECORD, recordId: "paste", kind: "paste" }, { ...RECORD, recordId: "old", linkId: "other" }, RECORD];
+    const reads: string[] = [];
+    const { call } = apiOf({
+      "student.addin-link.get": () => ok({ link: PAIRED, records, recordCount: 4 }),
+      "student.addin-record.get": input => {
+        const { recordId } = input.params as { recordId: string };
+        reads.push(recordId);
+        return ok({ ...(recordId === "r1" ? RECORD : newer), text: "Snimka " + recordId });
+      },
+    });
+    await render(call);
+    expect(reads).toEqual([]);
+    await click(t.play);
+    expect(host.textContent).toContain("Snimka r1");
+    await click(t.pause);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(reads).toEqual(["r1"]);
+    await click(t.play);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(reads).toEqual(["r1", "r2"]);
+    expect(host.textContent).toContain("Snimka r2");
+    await click(t.repeat);
+    await click(t.next);
+    await click(t.previous);
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(host.textContent).toContain("Snimka r1");
+    await click(t.closeSequence);
+    expect(host.textContent).not.toContain("Snimka r1");
+  });
+
+  it("rejects a snapshot response for another pairing and never plays revoked links", async () => {
+    const records = [RECORD, { ...RECORD, recordId: "r2" }];
+    const visit = (link: typeof PAIRED | typeof REVOKED) => render(apiOf({
+      "student.addin-link.get": () => ok({ link, records, recordCount: 2 }),
+      "student.addin-record.get": () => ok({ ...records[1], linkId: "other", text: "Drugi dokument" }),
+    }).call);
+    await visit(PAIRED);
+    await click(t.play);
+    expect(host.textContent).not.toContain("Drugi dokument");
+    expect(host.textContent).toContain(t.textFailed);
+    await visit(REVOKED);
+    expect(host.textContent).not.toContain(t.play);
+  });
+
   it("with no link, says so, explains what is sent and offers a code", async () => {
     const { call, calls } = apiOf({ "student.addin-link.get": () => ok(EMPTY) });
     await render(call);
@@ -147,6 +194,15 @@ describe("Poveži dokument iz Worda", () => {
       return { calls, signals, update: (next: unknown) => { link = next; } };
     }
 
+    it("uses the issuance response until the first scheduled check", async () => {
+      const { calls } = await issue();
+      await advance(WATCH_MS - 1);
+      expect(calls.map(c => c.id)).toEqual(["student.addin-link.get", "student.addin-link.post"]);
+      await advance(1);
+      expect(calls).toHaveLength(3);
+      expect(calls[2]?.id).toBe("student.addin-link.get");
+    });
+
     it.each([-120_000, 120_000])("uses the server lifetime when the device clock is off by %i ms", async (skew) => {
       vi.setSystemTime(Date.parse(LINK.createdAt) + skew);
       const { update } = await issue();
@@ -173,6 +229,7 @@ describe("Poveži dokument iz Worda", () => {
       await click(t.newCode);
       await advance(2 * WATCH_MS);
       await act(async () => { issued(ok({ code: "ABCDEFGH", link: PENDING }, 201)); });
+      expect(reads).toBe(2);
       await advance(Date.parse(LINK.codeExpiresAt) - Date.now() + 1);
       await act(async () => { finish(ok({ ...EMPTY, link: PENDING })); });
       expect(code()).toBeNull();
@@ -268,8 +325,7 @@ describe("Poveži dokument iz Worda", () => {
         if (id === "student.addin-link.post") return ok({ code: "ABCDEFGH", link: PENDING }, 201);
         reads++;
         if (reads === 1) return ok(EMPTY);
-        if (reads === 2) return ok({ ...EMPTY, link: PENDING });
-        return reads === 3 ? old : fresh;
+        return reads === 2 ? old : fresh;
       }) as never;
       await render(call);
       await click(t.newCode);
@@ -291,8 +347,7 @@ describe("Poveži dokument iz Worda", () => {
         "student.addin-link.get": () => {
           if (!issued) return ok(EMPTY);
           checks++;
-          if (checks === 1) return ok({ ...EMPTY, link: PENDING });
-          if (checks === 2) return new Error("offline");
+          if (checks === 1) return new Error("offline");
           return new Promise<Answer>(() => {});
         },
         "student.addin-link.post": () => {
@@ -308,7 +363,7 @@ describe("Poveži dokument iz Worda", () => {
       expect(host.textContent).toContain(t.unavailable);
       await act(async () => { finish(ok({ code: "JKLMNPQR", link: { ...PENDING, linkId: "new" } }, 201)); });
       await advance(WATCH_MS);
-      expect(checks).toBe(3);
+      expect(checks).toBe(2);
       expect(code()?.textContent).toContain("JKLM");
     });
 
@@ -331,6 +386,7 @@ describe("Poveži dokument iz Worda", () => {
       });
       await click(t.newCode);
       expect(code()).not.toBeNull();
+      await advance(WATCH_MS);
       await advance(25_000);
       expect(reads).toBe(2);
       await advance(5_000);
@@ -496,6 +552,26 @@ describe("Poveži dokument iz Worda", () => {
       expect(calls.some(c => c.id === "student.addin-link.delete")).toBe(false);
     });
 
+    it("skips a paired poll during the confirmation read and resumes after a failure", async () => {
+      const { calls, update } = await issue();
+      update(PAIRED);
+      await advance(WATCH_MS);
+      await advance(PAIRED_WATCH_MS - 1_000);
+      await click(t.end);
+      let finish!: (answer: Answer) => void;
+      update(new Promise<Answer>(resolve => { finish = resolve; }));
+      const count = calls.length;
+      await click(t.confirmEnd.yes);
+      expect(calls.slice(count).map(c => c.id)).toEqual(["student.addin-link.get"]);
+      await advance(1_000);
+      expect(calls).toHaveLength(count + 1);
+      await act(async () => { finish(fail(503, "unavailable")); });
+      update(PAIRED);
+      await advance(PAIRED_WATCH_MS);
+      expect(calls.slice(count).map(c => c.id)).toEqual(["student.addin-link.get", "student.addin-link.get"]);
+      expect(stateText()).toContain("programa Word");
+    });
+
     it.each(["changed", "hidden", "failed"])("does not end a link after a %s confirmation check", async (reason) => {
       const { calls, update } = await issue();
       update(PAIRED);
@@ -509,6 +585,49 @@ describe("Poveži dokument iz Worda", () => {
       await act(async () => { finish(reason === "failed" ? fail(503, "unavailable") : ok({ ...EMPTY, link })); });
       expect(calls.some(c => c.id === "student.addin-link.delete")).toBe(false);
       expect(host.querySelector("dialog[open]")).toBeNull();
+    });
+
+    it("keeps an earlier link's snapshot outside the page until the active pairing changes", async () => {
+      const earlier = { ...RECORD, linkId: "previous" };
+      let answer = ok({ link: PAIRED, records: [earlier], recordCount: 1 });
+      const { call } = apiOf({
+        "student.addin-link.get": () => answer,
+        "student.addin-record.get": () => ok({ ...earlier, text: "Ranija snimka" }),
+      });
+      await render(call);
+      await click(t.showText);
+      const newer = { ...RECORD, recordId: "r2" };
+      answer = ok({ link: PAIRED, records: [newer], recordCount: 2 });
+      await advance(PAIRED_WATCH_MS);
+      expect(host.querySelector("[data-testid=addin-text]")?.textContent).toContain("Ranija snimka");
+      answer = ok({ link: { ...PAIRED, linkId: "replacement" }, records: [newer], recordCount: 2 });
+      await advance(PAIRED_WATCH_MS);
+      expect(host.querySelector("[data-testid=addin-text]")).toBeNull();
+    });
+
+    it.each(["close", "complete", "replacement"])("keeps a snapshot outside a truncated page until %s", async (reason) => {
+      let answer = ok({ link: PAIRED, records: [RECORD], recordCount: 1 });
+      const { call, calls } = apiOf({
+        "student.addin-link.get": () => answer,
+        "student.addin-record.get": () => ok({ ...RECORD, text: "Otvorena snimka" }),
+      });
+      await render(call);
+      await click(t.showText);
+      const record = host.querySelector("[data-testid=addin-text]");
+      const newer = { ...RECORD, recordId: "r2", receivedAt: "2026-12-13T10:04:00.000Z" };
+      answer = ok({ link: PAIRED, records: [newer], recordCount: 2 });
+      await advance(PAIRED_WATCH_MS);
+      expect(host.querySelector("[data-testid=addin-text]")).toBe(record);
+      expect(record?.textContent).toContain("Otvorena snimka");
+      expect(calls.filter(c => c.id === "student.addin-record.get")).toHaveLength(1);
+      if (reason === "close") await click(t.hideText);
+      else {
+        answer = reason === "complete"
+          ? ok({ link: PAIRED, records: [newer], recordCount: 1 })
+          : ok({ link: { ...PAIRED, linkId: "replacement" }, records: [newer], recordCount: 2 });
+        await advance(PAIRED_WATCH_MS);
+      }
+      expect(host.querySelector("[data-testid=addin-text]")).toBeNull();
     });
 
     it.each(["timeout", "failure"])("keeps the dialog and open record during a paired refresh %s", async (failure) => {

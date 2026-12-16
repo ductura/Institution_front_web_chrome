@@ -5,7 +5,7 @@ import { studioSync, type SaveStatus } from "./studio-sync";
 
 const scope = "9".repeat(64);
 const original = { V1: { events: ["earlier"] }, V2: { events: ["current"] } };
-function setup(fail = 0, state = JSON.stringify(original), offlineReads = 0) {
+function setup(fail = 0, state = JSON.stringify(original), offlineReads = 0, afterLoss?: "committed" | "changed") {
   let reads = 0;
   notePagePerson(scope);
   const statuses: SaveStatus[] = [];
@@ -14,6 +14,9 @@ function setup(fail = 0, state = JSON.stringify(original), offlineReads = 0) {
     expect(String(url)).toBe("https://example.test/api/v1/teacher/works/rad/studio");
     if (init?.method === "GET") {
       if (++reads <= offlineReads) return Response.json({ error: "unavailable" }, { status: 503 });
+      if (afterLoss && writes.length > 0) {
+        return Response.json({ revision: 4, state: afterLoss === "committed" ? writes[0]!.state : '{"V2":{"other":true}}', scope });
+      }
       return Response.json({ revision: 3, state, scope });
     }
     const data = JSON.parse(String(init?.body));
@@ -130,4 +133,38 @@ it("does not recover or send another teacher's offline changes after switching a
   expect(await sync.open()).toEqual({ status: "expired", notes: {} });
   expect(reads()).toBe(1);
   expect(writes).toHaveLength(0);
+});
+
+it("reopens the in-flight note and confirms a lost response without writing twice", async () => {
+  const { sync, writes } = setup(503, "{}", 0, "committed");
+  await sync.open();
+  const saving = sync.save('{"a":1}');
+  expect(await sync.open()).toEqual({ status: "saving", notes: { a: 1 } });
+  await saving;
+  expect(sync.dirty()).toBe(true);
+  await sync.retry();
+  expect(await sync.open()).toEqual({ status: "saved", notes: { a: 1 } });
+  expect(sync.dirty()).toBe(false);
+  expect(writes).toHaveLength(1);
+});
+
+it("rebases a newer pending note only on the confirmed write", async () => {
+  const { sync, writes } = setup(503, "{}", 0, "committed");
+  await sync.open();
+  const saving = sync.save('{"a":1}');
+  await sync.save('{"a":2}');
+  await saving;
+  await sync.retry();
+  expect(writes.map(item => item.revision)).toEqual([3, 4]);
+  expect(await sync.open()).toEqual({ status: "saved", notes: { a: 2 } });
+});
+
+it("keeps local edits when a different tab changed the revision after a lost response", async () => {
+  const { sync, writes } = setup(503, "{}", 0, "changed");
+  await sync.open();
+  await sync.save('{"a":1}');
+  await sync.retry();
+  expect(await sync.open()).toEqual({ status: "conflict", notes: { a: 1 } });
+  expect(sync.dirty()).toBe(true);
+  expect(writes).toHaveLength(1);
 });

@@ -54,6 +54,13 @@ test("month preview is temporary, selection survives a change of view", async ({
   await expect(agenda).not.toHaveText(previous);
   await expect(day).toHaveAttribute("aria-pressed", "false");
   await day.click();
+  const selectedLabel = await day.getAttribute("aria-label");
+  await day.press("PageDown");
+  await expect(day).not.toHaveAttribute("aria-label", selectedLabel!);
+  await expect(day).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(day).toHaveAttribute("aria-label", selectedLabel!);
+  await expect(day).toBeFocused();
   await page.getByRole("button", { name: "Tjedan", exact: true }).click();
   await calendar.click();
   await expect(day).toHaveAttribute("aria-pressed", "true");
@@ -65,6 +72,9 @@ test("column preferences survive refresh on the institution list", async ({ page
   const first = picker.getByRole("checkbox").first();
   await picker.locator("summary").click();
   await first.uncheck();
+  await first.press("Escape");
+  await expect(picker.locator("summary")).toBeFocused();
+  await expect(first).toBeHidden();
   await page.reload();
   await picker.locator("summary").click();
   await expect(first).not.toBeChecked();
@@ -113,4 +123,78 @@ test("clearing an empty result keeps the administrator's status on a narrow phon
   await expect(field).toHaveValue("");
   await expect(confirmed).toHaveAttribute("aria-pressed", "true");
   await expect(reset).toHaveCount(0);
+});
+
+test("an unbroken course query fits on a narrow phone and Escape returns focus", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-kolegiji")!, "puno");
+  const field = page.getByLabel("Traži među kolegijima", { exact: true });
+  await field.fill("abc".repeat(60));
+  const enrol = page.getByRole("button", { name: "Upiši ga kodom" });
+  await expect(enrol).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await enrol.focus();
+  await page.keyboard.press("Escape");
+  await expect(enrol).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("abc".repeat(60));
+});
+
+test("keyboard users can leave the phone menu and clear an empty search", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
+  const menu = page.getByRole("button", { name: "Izbornik", exact: true });
+  await menu.press("Enter");
+  await expect(page.locator("aside a[href]:focus")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Pretraga" });
+  const input = dialog.locator("input");
+  await input.fill("nepostojeci-upit-1234567");
+  await dialog.getByRole("button", { name: "Očisti upit" }).click();
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(dialog.getByRole("option").first()).toBeVisible();
+});
+
+test("global search stays inside the visible area above the phone keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Pretraga" });
+  const input = dialog.locator("input");
+  const result = dialog.getByRole("option").first();
+  await expect(result).toBeVisible();
+  // A virtual keyboard can pan and shrink the visual viewport without changing the layout viewport.
+  for (const [height, offsetTop] of [[320, 65], [720, 0]] as const) {
+    await page.evaluate(({ height, offsetTop }) => {
+      const viewport = window.visualViewport!;
+      Object.defineProperties(viewport, { height: { configurable: true, value: height }, offsetTop: { configurable: true, value: offsetTop } });
+      viewport.dispatchEvent(new Event("resize"));
+      viewport.dispatchEvent(new Event("scroll"));
+    }, { height, offsetTop });
+    for (const part of [dialog, input, result]) {
+      await expect.poll(async () => {
+        const box = await part.boundingBox();
+        return !!box && box.y >= offsetTop && box.y + box.height <= offsetTop + height + 1;
+      }).toBe(true);
+    }
+    await expect(input).toBeFocused();
+  }
+});
+
+test("the operator can reach every role filter without panning on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await otvori(page, { name: "Aktivne sesije", path: "/operater/aktivne-sesije", role: "network_engineer" }, "puno");
+  const roles = page.getByRole("group", { name: "Uloga", exact: true });
+  const students = roles.getByRole("button", { name: "Studenti" });
+  await expect(students).toBeVisible();
+  for (const button of await roles.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  }
+  await students.click();
+  await expect(students).toHaveAttribute("aria-pressed", "true");
 });

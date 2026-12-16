@@ -1,13 +1,129 @@
 # Nastavnički pregled i Ductura Studio 60
 
+## Kad student započne rad
+
+1. **Student** otvara zadatak i odabire **Započni rad**. U uređivaču dodaje poglavlje kroz **Umetni**, gumb ispod teksta ili pretraživanje alata tipkama Ctrl+K. Na mobitelu se pri pisanju pojavljuju kontrole za uređivanje. **Spusti tipkovnicu** vraća navigaciju.
+2. **Nastavnik** otvara rad i odabire **Studio**. Nakon što aplikacija potvrdi da je nacrt prazan, svih 60 brojeva vodi na 49 alata. Pojmovnik i privatna priprema dostupni su odmah. Za komentar ili fokus na rečenicu potreban je odlomak.
+3. Kad stigne prvi odlomak, otvoreni fokus na rečenicu, slijepi pregled i označavanje hipoteze mogu ga prikazati odmah. Ako već pišeš u Putovnici ili uređuješ izračun, odlomak se pojavljuje među opcijama. Sam biraš želiš li ga povezati s unosom. U već popunjenom pregledu kopija se i dalje osvježava pri ponovnom otvaranju Studija.
+4. Dugi pritisak na riječ ili broj u nastavničkom pregledu otvara kružni izbornik kad je uključen. Odabir teksta i pomicanje stranice imaju prednost. Na tipkovnici je dostupan Alt+Enter uz kursor u riječi.
+5. U alatima **Povezane vrijednosti** i **Podaci i dokazi** odaberi **Uvezi tablicu**. Ako uvoz započneš prije prvog odlomka, popis odlomaka s brojevima pojavit će se čim stigne odgovarajući tekst. Uvezeni sadržaj ostaje u nastavnikovim privatnim bilješkama.
+6. Na karti otvori hipotezu i odaberi **Usporedi s nalazom**. Pri povratku ostaje sačuvan nacrt pitanja. Za slanje studentu pripremi zaseban komentar i pregledaj ga prije slanja.
+
+Ogledni rad ima odvojeno lokalno spremanje. Nacrt u kolegiju koristi vlastiti dokument, izvore, pravila i zapise pisanja. Student može pregledati podrijetlo teksta prije predaje. Ako učitavanje popisa verzija ne uspije, u povijesti rada ostaje poveznica za reprodukciju.
+
+## Rad nastavnika na novom tekstu
+
+Ako na **Ploči za konzultacije** pišeš karticu dok stiže prvi odlomak, Studio zadržava nacrt i položaj kursora. Odlomak se pojavljuje među ponuđenim poveznicama. Kartica ostaje nepovezana dok ga sam ne odabereš. U izborniku **Nastavnik** odmah su dostupni komentar i vježba na kopiji.
+
+U alatu **9** Studio iz rada u formatu V4 preuzima opise slika i tablica te izdvojene jednadžbe. Odabirom stavke vraćaš se na njezino mjesto u radu. Uređeni opis ostaje u tvojem popisu. U alatu **Mjerila i primjeri** pregledavanje primjera ostavlja zbirku nepromijenjenom. U privatne bilješke spremaju se skupovi koje izradiš ili urediš.
+
+Ako se Studio ne učita, odaberi **Pokušaj ponovno**. Rad ostaje otvoren.
+
+## Vježba na kopiji otvorene predaje
+
+Za studentski prikaz slajdova odaberi **Uredi kao student → Isprobaj kao student na kopiji ovog rada**. Otvara se isti alat s tekstom otvorenog rada. Križićem se vraćaš na nastavnički prikaz. Za vježbu s izmišljenim sadržajem i dalje možeš odabrati ogledni rad.
+
+U Studiju otvori **Nastavnik → Vježba na kopiji predaje → Pokreni vježbu**. Vježba se otvara u istom alatu s tekstom rada i odabranim odlomkom. Dostupna je kad rad ima tekst. Na uvezenoj kopiji vrati se u pregled izvornog rada. Zatvori vježbu križićem za povratak u otvoreni pregled. Privatni nacrt ostaje u pregledu.
+
+Ovo je privremena simulacija obiju uloga. Javni zapis, odgovor studenta i ostale potvrde vrijede samo unutar vježbe. Okvir dobiva snimku teksta s poglavljima, izvorima i podacima o inačicama. Privatne bilješke, komentari i razgovori ostaju izvan vježbe. Nema veze za spremanje ili slanje. Izvoz ne stvara datoteku na uređaju, a prijenos teksta učitava pripremljeni paket unutar iste vježbe. Ponovnim otvaranjem počinješ ispočetka.
+
+### Provjera kopije s istim sadržajem
+
+```sh
+for width in 400 1440; do
+  COMPARE_SIGNED=rehearsal VIEW_WIDTH="$width" REPORT_DIR="viz-out/rehearsal-$width" \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+Test otvara vježbu iz nastavničkog pregleda s izmišljenom predajom V3 i simuliranim odgovorima poslužitelja. Izvorni prikaz iz ZIP-a dobiva isti tekst, poglavlja, izvore, povijest i početni odabir. Vrijeme i oznake su ponovljivi. Nakon prolaznih poruka uspoređuju se cijele snimke PNG, tekst i vrijednosti polja. Na 400 × 900 i 1440 × 900 px u Chromiumu podudaraju se svih 205 parova ulaza i koraka po širini (60 ulaza i 145 koraka). Test provjerava i da se revizija privatnih bilježaka nije promijenila. Provjera spremanja i stvarne razmjene zasebna je od vizualne provjere vježbe.
+
+## Vježba na oglednom radu
+
+U bočnom izborniku nastavničkog pregleda odaberi **Vježba na oglednom radu**. Na mobitelu najprije otvori **Sadržaj i alati**. Nova kartica prikazuje svih 60 radnji izvornog Studija na oglednom radu. Gumbom **Nastavnik** možeš prijeći u ulogu studenta.
+
+Za vježbu u alatu koji već koristiš odaberi **Nastavnik → Ogledni rad s obje uloge → Isprobaj isti alat kao nastavnik**. Poveznica prenosi samo naziv alata. U vježbi koristi izmišljene podatke jer se promjene mogu zadržati u pregledniku. Zatvori karticu vježbe i odaberi **Natrag u Studio** za nastavak rada s neposlanim nacrtom.
+
+### Provjera vježbe otvorene iz nastavničkog pregleda
+
+Pokreni lokalnu aplikaciju i iz korijena repozitorija izvrši sljedeće naredbe uz putanju do neizmijenjenog nastavničkog prototipa.
+
+```sh
+for width in 400 1440; do
+  COMPARE_SIGNED=practice VIEW_WIDTH="$width" REPORT_DIR="viz-out/practice-$width" \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+U Chromiumu je 14. prosinca 2026. provjeren ulazak kroz **Nastavnik → Ogledni rad s obje uloge → Otvori svih 60 radnji** i povratak na pregled. Na svakoj su se širini podudarali svih 60 otvaranja i 145 snimki nakon daljnjih koraka. Ukupno je jednako 410 od 410 parova. Među njima su sva 23 mobilna i 32 računalna koraka iz ranije skupine od 55 razlika, izvedena na oglednim podacima.
+
+Datoteka `practice.json` sadrži broj radnje, korak, SHA-256 obiju snimki i ishod usporedbe teksta i vrijednosti polja. Korak 0 označava otvaranje. Snima se cijeli prozor visine 900 px nakon nestanka prolazne obavijesti. Za radnju 58 student priprema slajd pa nastavnik otvara prikaz. Četrnaest koraka specifičnih za stvarni pregled po širini ostaje u zasebnoj provjeri predaje. Rezultati se djelomično preklapaju s drugim provjerama oglednog rada i ne zbrajaju se s njima.
+
+### Predaja s povezanom tablicom
+
+U provjeri prijavljenog nastavnika s testnom predajom V3, istim tekstom i istom tablicom (`COMPARE_SIGNED=steps`, `STUDENT_DIST=../Ductura_Studio_60/Student/dist`) nakon nestanka prolaznih poruka piksel po piksel podudara se 120 od 141 para na mobitelu (400 × 900) i 110 od 141 na računalu (1440 × 900). Od 282 para razlikuje se 52. Još 18 koraka po širini nema usporedivu nastavničku radnju u prototipu. To je zasebna provjera od vježbe na oglednom radu.
+
+Na 52 različite snimke provjereno je 455 pojavljivanja zajedničkih kontrola u sadržaju alata (173 na mobitelu i 282 na računalu). Sve imaju jednak položaj i veličinu. Broje se gumbi, polja, padajući popisi, poveznice i zaglavlja sklopivih izbornika s istim ključem i rednim brojem. Zasebne radnje aplikacije nisu dio tog broja. Na ove dvije širine provjera s istim prilogom prijavljuje pomak zajedničkih kontrola ili različitu snimku radnog stola kao pogrešku.
+
+U prethodnom mjerenju s istim prilogom razlikovao se 61 par. Na prvom otvaranju radnog stola tablica iz rada ima prednost, a ako je nema, otvara se prva tablica povezana s odlomkom. Uvoz bez poveznice ne dodaje se automatski. Spremljeni raspored i ručno uklanjanje ostaju sačuvani. Razlike i dalje uključuju privatnost bilježaka, stanje predaje, oznaku slijepog pregleda i izbornike uz pojedine zapise.
+
+### Izvorna snimka i dodatne radnje nastavnika
+
+U prijavljenom pregledu nastavnik može pokrenuti reprodukciju i iz zaglavlja. Tipka ostaje visoka najmanje 44 px i ne pomiče sadržaj. Slijepi i vršnjački pregled, prenesena kopija i projekcija zadržavaju zaglavlje bez te tipke.
+
+U načinu `SIGNED_REFERENCE=1` usporedba najprije sprema izvorne snimke. U `steps.json` polje `status` opisuje izvorni ZIP nakon prolaznih poruka. Za prikaze s dodatnom radnjom provjera zatim crta zasebnu tipku u referentnom prikazu. Polja `withReplay` i `replayStatus` bilježe sažetak i rezultat te dodatne snimke. Usporedba provjerava visinu zaglavlja prije i nakon umetanja. Kod aplikacije ostaje netaknut.
+
+Završni rezultat u `submitted.json` uključuje i dogovorene razlike u tekstu i radnjama zaključane predaje. Za izvještaj o doslovnoj podudarnosti sa ZIP-om broji samo `status === "equal"` iz `steps.json`. Radnje koje postoje samo u aplikaciji ili zahtijevaju drugi redoslijed koraka provjeravaju se zasebno.
+
+Rezultat lokalne provjere od 15. prosinca 2026. s izmišljenom predajom V3 i simuliranim API-jem
+
+| Prozor | Izvorni ZIP | S gumbom za reprodukciju | S gumbom i prilagodbama predaje | Vježba prema ZIP-u |
+| --- | ---: | ---: | ---: | ---: |
+| 400 × 900 | 6/141 | 120/141 | 141/141 | 205/205 |
+| 1440 × 900 | 5/141 | 110/141 | 141/141 | 205/205 |
+
+Na obje širine izvršeno je po 159 koraka kroz 60 stavki. Od toga je 141 korak po širini imao usporediv par snimki. Preostalih 18 obuhvaća uvoz i provjeru podataka, privatne hipoteze, uređivanje slajdova, portfelj i zasebne radnje nastavnika. Njihovo izvršavanje provjerava funkcionalni prolaz. Na 52 para nakon dodavanja gumba, 455 pojavljivanja zajedničkih kontrola imalo je iste dimenzije i položaj. Provjera ne potvrđuje isporuku poruka stvarnom primatelju ni spremanje u udaljenu bazu.
+
+### Dvije reference za istu predaju
+
+Prva usporedba zadržava izvorni ZIP. Druga provjerava kako bi izgledao s porukama i radnjama za zaključanu predaju. To je prilagodba prototipa izrađena za ovu provjeru. Kod aplikacije i izvorni ZIP ostaju nepromijenjeni.
+
+Pokreni lokalnu aplikaciju i upotrijebi isti Chromium za oba prolaza. U primjeru se obje distribucije nalaze u susjednom direktoriju.
+
+```sh
+set -e
+for width in 400 1440; do
+  export VIEW_WIDTH="$width" REPORT_DIR="viz-out/submitted-$width"
+  SIGNED_REFERENCE=1 COMPARE_SIGNED=steps STUDENT_DIST=../Ductura_Studio_60/Student/dist \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+  COMPARE_SIGNED=reference \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+Prvi prolaz sprema izvorne snimke i rezultate u `steps.json`. Za različite parove dodatno pomiče pokazivač izvan kontrola na obje stranice i sprema stanje prikaza ZIP-a, uključujući položaj klizača i vrijednosti polja. Koristi samo sintetičke podatke.
+
+Drugi prolaz provjerava SHA-256 snimki. Već jednaki parovi ostaju u izvornom obliku. Za svaki različiti par mora najprije reproducirati istu snimku ZIP-a s pomaknutim pokazivačem. U toj kopiji zamjenjuje poruke o vježbi, privatnosti i stanju predaje, dodaje izbornike uz zapise te koristi šifru istog rada za slijepi pregled. Snimka aplikacije uspoređuje se cijela, bez maskiranja i tolerancije. Nova razlika izvan pregledanih koraka, neuspjela reprodukcija ili odstupanje od prilagođene reference prekida provjeru s pogreškom. Rezultat je u `submitted.json`.
+
+Rezultati od 14. prosinca 2026. za testnu predaju V3 nakon nestanka prolaznih poruka
+
+| Prozor | Izvorni ZIP | Ponovljene snimke ZIP-a prije prilagodbe | Prilagođene snimke | Ukupno s prilagodbama |
+| --- | ---: | ---: | ---: | ---: |
+| 400 × 900 | 120/141 | 21/21 | 21/21 | 141/141 |
+| 1440 × 900 | 110/141 | 31/31 | 31/31 | 141/141 |
+
+Rezultati vrijede za ove korake, testne podatke i Chromium. Svaki od 18 koraka po širini bez odgovarajuće radnje u ZIP-u ostaje izvan oba zbroja. Nakon ponovnog učitavanja na obje su širine provjereni privatna hipoteza, nacrt slijepog pregleda i slajd.
+
 ## Što je dostupno
 
 U nastavničkom pregledu odaberi **Studio**. Gumb **Nastavnik** u zaglavlju otvara izbornik s alatima aplikacije, statusom spremanja, komentarom i oglednim radom. Upozorenja o nespremljenim bilješkama prikazuju se i kad je izbornik zatvoren. Otvoreni alat određuje koja je dodatna radnja dostupna u tom izborniku. Glasovna bilješka nudi **Podijeljene snimke**, Dva mentora **Dogovor s drugim nastavnikom**, Vršnjački pregled **Upravljaj recenzijama zadatka**, Portfelj napretka **Otvori podijeljene osvrte**, a Živi izračuni i Podrijetlo grafikona **Podaci i dokazi**. Izbornik također nudi dodavanje odlomka na kartu, označavanje odlomka ili hipoteze, uvoz prve tablice te objašnjenje privatnosti samoprocjene, ovisno o otvorenom alatu. Početna stranica nudi **Novo 31–60**, **Prvih 30** i **Sve**. Pretraživanje prihvaća naziv ili broj radnje. Isti prikaz može pokrivati više od jedne radnje.
 
+U izborniku **Nastavnik** nakon procjene nalazi se **Otvori novi krug**. U alatima za mentorstvo ondje su dostupni prijenos prijedloga i radnje za tumačenje odlomka. Uz polja su kratke upute o privatnosti i zaključanoj predaji. Uz uvoz tablice odaberi **Više** za pojedinosti o pohrani.
+
 | Gdje | Što se može raditi | Pohrana |
 | --- | --- | --- |
 | Pregled predaje, izbornik **Alati aplikacije** | Dosadašnjih 17 odredišta za predani rad, od toga 15 i prije predaje. I dalje su dostupni komentari, zahtjev za doradu, usporedba, reprodukcija, konzultacije i ocjene. | Postojeći poslužiteljski postupci i ovlasti |
-| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Privatno za nastavnika po radu i verziji, uz [poslužitelj 1.355.0](https://github.com/ductura/Institution_server/pull/1666). Nakon prekida veze **Ponovi spremanje** najprije provjerava postojeće bilješke. Pri sukobu nacrt ostaje u kartici. Zatvaranje kartice tada može izgubiti nespremljeni tekst. |
+| Studio iznad otvorenog rada | 49 alata za rad s kopijom pročitanih odlomaka, povratak na odlomak, odabrani navod i povijest predanih verzija kad postoje. Nastavnik ne uređuje predaju. | Privatno za nastavnika po radu i verziji, uz [poslužitelj 1.355.0](https://github.com/ductura/Institution_server/pull/1675). Nakon prekida veze **Ponovi spremanje** najprije provjerava postojeće bilješke. Pri sukobu nacrt ostaje u kartici. Zatvaranje kartice tada može izgubiti nespremljeni tekst. |
 | **Ogledni rad s obje uloge** → **Otvori mentorski pregled** | Izmišljeni diplomski rad, tri verzije, komentari i promjena uloge. Obrana može koristiti dvije kartice istog preglednika. | Lokalno u pregledniku. Učitani PDF može ostati u pregledniku do uklanjanja. |
 | **Otvori nacrt za pisanje** | Odvojena kopija za uređivanje, preslagivanje poglavlja, izmjene teksta, police, tablice i povrat izmjena. U oglednom Studiju može se otvoriti i iz studentskog prikaza. | Lokalne kopije po verziji, odvojene od zaključanih predaja |
 
@@ -30,7 +146,7 @@ Za provjeru samog primjera u pokrenutoj aplikaciji otvori `/aplikacija/studio60/
 | **Plan dorade** | Poruka, uređivanje i preslagivanje uputa, rok, pregled za studenta | **Pripremi zahtjev** prenosi nacrt u postojeći obrazac za doradu. Za slanje treba potvrditi zahtjev. Plan ostaje u pregledu do izlaska ili promjene predaje. |
 | **Ctrl+K** i **Prikaz rada** | Pretraživanje uz istaknute pogotke i nazive poglavlja, odvojene boje lista i okvira, veličina teksta i čitanje | Odabir rezultata vraća se na odlomak. Postavke ne mijenjaju tekst rada. |
 | **Studio** | Povratak iz izbora oglednog rada u otvoreni alat, privatni krugovi procjene i zbirke mjerila | Osvrt, dogovor mentora, smjerovi dorade i pitanje za obranu mogu pripremiti komentar koji nastavnik pregleda i šalje pod svojim imenom. |
-| **Pisanje i fokus** | Označavanje izabrane rečenice, prethodna i sljedeća rečenica, izlaz tipkom Escape | U oglednom radu ispravljena je pogreška ZIP-a koja je nakon otvaranja fokusa bez kursora vraćala odabir na prvu rečenicu. |
+| **Pisanje i fokus** | Označavanje izabrane rečenice, prethodna i sljedeća rečenica, izlaz tipkom Escape. U izborniku **Nastavnik → Reprodukcija odlomka** možeš pogledati nastanak odabranog odlomka ili cijelog rada. Povratak čuva neposlani podsjetnik. | U oglednom radu ispravljena je pogreška ZIP-a koja je nakon otvaranja fokusa bez kursora vraćala odabir na prvu rečenicu. |
 
 ### Razlike pri radu s prijavljenim računom
 
@@ -47,23 +163,29 @@ Poruke poslane kroz obrazac komentara pripadaju raspravi uz rad. Snimke, osvrti 
 | Broj | Postupak |
 | --- | --- |
 | 1, 3, 28, 33, 34, 43 | Privatna analiza teksta, podataka i literature. Citat vodi samo do potvrđenog odlomka. Izvorni tekst i datoteke studenta ostaju nepromijenjeni. |
+| 2 | **Otvori izvornik** otvara čitač unutar Studija. **Natrag na veze** ili Escape vraća na prethodno mjesto. Uvoz i izbornik **Nastavnik** objašnjavaju da je PDF privremen. Nakon ponovnog učitavanja stranice **Ponovno poveži PDF** povezuje oznake s lokalnom datotekom. Za novije priloge s kontrolnim sažetkom provjerava se sadržaj, a za stare samo naziv i broj stranica uz nastavnikovu potvrdu da je riječ o istom prilogu. |
+| 3, 28, 34, 48 | Nepotvrđeni uvoz ostaje u sučelju do potvrde ili odustajanja. Nova analitička kopija ne nasljeđuje odlomak prethodne tablice. Odabir vrijednosti u grafikonu otvara izvornu ćeliju. Uređivanje privatnog podatka vodi u alat 3, a uklanjanje tablice traži potvrdu u alatu 28. Tabulator na kraju retka čuva prazno zadnje polje. |
 | 14, 15 | Nastavnik priprema pitanje i zadatak za drugi odlomak. Tragovi ostaju privatni dok pojedini trag ne potvrdi za slanje. Student može zatražiti trag ili uz objašnjenje priložiti označeni navod iz drugog odlomka. Prije potvrde primjene ponovno se provjeravaju izvorni odlomak i mjesto navoda. |
-| 16 | Nastavnik može prenijeti prijepis u nacrt komentara ili posebno potvrditi dijeljenje snimke sa studentom. Prijepis se uključuje samo ako je označen. Najviše pet snimki po radu, do 310 000 bajtova svaka. Studentov prikaz provjerava pristup prije reprodukcije, pri povratku i svakih pet sekundi dok je otvoren. Opoziv zaustavlja reprodukciju pri sljedećoj provjeri. Ne može poništiti već preslušano. |
-| 19, 23 | Nastavnik bira primjer ili poziva na samoprocjenu. Student u komentarima bira razinu i upisuje obrazloženje. Studio prikazuje usporedbu nakon nastavnikove procjene. Dijeljenje nastavnikove razine traži potvrdu i izostavlja privatno obrazloženje. |
+| 16 | Pripremljena snimka i nedovršeni prijepis ostaju uz odabrani odlomak kad promijeniš alat. Zatvaranjem pregleda gubiš nepotvrđeni sadržaj. U izborniku **Dijeljenje** uz snimku nastavnik može prenijeti prijepis u nacrt komentara ili posebno potvrditi dijeljenje snimke sa studentom. Prijepis se uključuje samo ako je označen. Najviše pet snimki po radu, do 310 000 bajtova svaka. Studentov prikaz provjerava pristup prije reprodukcije, pri povratku i svakih pet sekundi dok je otvoren. Opoziv zaustavlja reprodukciju pri sljedećoj provjeri. Ne može poništiti već preslušano. |
+| 19, 23 | Nastavnik bira primjer ili poziva na samoprocjenu. Student u komentarima bira razinu i upisuje obrazloženje. Studio prikazuje usporedbu nakon nastavnikove procjene. Dijeljenje nastavnikove razine traži potvrdu i izostavlja privatno obrazloženje. Nakon privatne procjene gumb **Isprobaj kao student** otvara zaseban primjer. Novi krug pokreće se uz zaključani kriterij. |
 | 20 | Nastavnik odabire što treba pripremiti za pregled. Student može odgovoriti osvrtom. Nastavnik u razgovoru potvrđuje spremnost ili traži dodatnu vježbu. |
 | 21, 22 | Pitanje za probu obrane i promijenjena pretpostavka imaju zasebne pozive i odgovore. Student može pokrenuti, zaustaviti i vratiti brojač od 90 sekundi. Istek vremena ne šalje odgovor. |
-| 24, 58 | Privatne bilješke o hipotezi i nastavnikovi slajdovi. Pitanje o slajdu vodi na izvorni tekst. Privatne bilješke ostaju izvan prikaza prezentacije. |
-| 25 | U privatnoj vježbi jedan nastavnik može isprobati obje uloge. Za stvarni dogovor bira drugog nastavnika s pristupom radu. Nakon dvije preporuke druga strana vraća prijedlog ili potvrđuje dogovor. Nastavnik zasebno šalje samo završnu uputu putem komentara. Oba mentora i nakon ponovnog otvaranja vide vraćene prijedloge, autora svakog prijedloga i napomene za doradu. Razgovor podržava do 50 vraćanja. Starija sučelja poslužitelja ne mogu obnoviti ranije odbačene prijedloge. |
-| 26 | U izborniku **Nastavnik** odaberi **Upravljaj recenzijama zadatka**. Za novi krug nastavnik može uključiti prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
+| 24 | Nastavnik može usporediti hipotezu s nalazom, otvoriti odlomak, prikazati hipotezu na karti i pripremiti pitanje za obranu. Povratak s karte zadržava nacrt i odabrani nalaz. |
+| 58 | **Uredi kao student** vodi u odvojeni ogledni rad. Za privatno izlaganje upotrijebi **Nastavnik → Sastavi slajd**, a zatim **Dodaj slajd** u samom alatu. Pitanje o slajdu vodi na izvorni tekst. Kad završiš izlaganje, vraćaš se na odabrani slajd bez privatnih bilješki i uređivanja. Za nastavak pripreme odaberi **Nastavnik → Uređivanje i bilješke**. Za povratak na pregled odaberi **Nastavnik → Pregled bez bilješki**. |
+| 60 | Pri promjeni filtra putovnica zadržava nepotvrđeni tekst, etapu i odlomak samo u otvorenom pregledu. Nepotvrđeni tekst ne ulazi u izvoz. Komentar se priprema u izborniku **…** uz odgovarajući zapis ili nacrt. |
+| 25 | U privatnoj vježbi jedan nastavnik može isprobati obje uloge. Nepotvrđeni prijedlozi ostaju u otvorenom pregledu, odvojeno po ulozi i razgovoru. Za stvarni dogovor bira drugog nastavnika s pristupom radu. Nakon dvije preporuke druga strana vraća prijedlog ili potvrđuje dogovor. Nastavnik zasebno šalje samo završnu uputu putem komentara. Oba mentora i nakon ponovnog otvaranja vide vraćene prijedloge, autora svakog prijedloga i napomene za doradu. Razgovor podržava do 50 vraćanja. Starija sučelja poslužitelja ne mogu obnoviti ranije odbačene prijedloge. |
+| 26 | Svaki par čuva zaseban neposlani nacrt upute u otvorenom pregledu. U izborniku **Nastavnik** odaberi **Upravljaj recenzijama zadatka**. Za novi krug nastavnik može uključiti prethodno odobravanje osvrta. Vraćanje s razlogom omogućuje novu predaju do roka. Autor vidi samo odobreni osvrt bez identiteta recenzenta te može odgovoriti jednom. Povlačenje odobrenog osvrta zasebna je radnja. Izbor se ne mijenja u postojećem krugu. |
 | 30 | Student odabire rad ili upisuje drugi naslov, razdoblje, vještinu i osvrt. Privatni osvrt sprema se uz rad i čita ga samo student koji je vlasnik rada. Nije dio razgovora ni nastavničkih bilješki. Naslov drugog rada ulazi u tekst i ne daje pristup tom radu. Dijeljenje s nastavnicima ovog zadatka traži potvrdu. Opoziv vraća osvrt u privatnu zbirku i uklanja komentar mentora. Svaka zbirka prima do 100 osvrta. Ako je privatna zbirka puna, student može osloboditi mjesto ili odmah opozvati dijeljenje uz posebnu potvrdu trajnog brisanja. U Studio prelazi samo broj podijeljenih osvrta. Tekst se otvara zasebno. |
-| 37, 38, 40 | Komentar uz metodologiju, poziv na tumačenje istog odlomka ili bilješka uz perspektivu čitanja prolaze kroz pregled prije slanja. Poziv za tumačenje ne uključuje nastavnikovu privatnu poruku. |
-| 55, 56, 57 | Student može uz obrazloženje izdvojiti dokaz iz rada. Kod ponovljenog navoda provjeravaju se odlomak i položaj. Običan odgovor ostaje čitljiv bez potvrđenog dokaza. Nastavnik može tražiti suprotno stajalište i zaključiti vježbu. |
+| 37, 38, 40 | Komentar uz metodologiju, poziv na tumačenje istog odlomka ili bilješka uz perspektivu čitanja prolaze kroz pregled prije slanja. Poziv za tumačenje ne uključuje nastavnikovu privatnu poruku. U ranijim krugovima nastavnik može ponovno pročitati svoj odgovor i kad student nije odgovorio. |
+| 41 | Nacrt prijedloga čuva se zasebno za svaki odlomak u otvorenom pregledu. **Nastavnik → Prenesi oba prijedloga u komentar** prenosi oba prijedloga u obrazac za pregled prije slanja. |
+| 51 | Radni stol pri prvom otvaranju prikazuje tablicu iz predaje ili prvu povezanu s odlomkom. Nastavnik može odabrati privatnu tablicu i otvoriti je izravno iz prikazanog stupca. |
+| 55, 56, 57 | **Prikaži kao student** prikazuje pitanje i citat bez slanja. Na zaključanoj predaji odaberi **Nastavnik → Prenesi pitanje u komentar** za pripremu komentara. Student može uz obrazloženje izdvojiti dokaz iz rada. Kod ponovljenog navoda provjeravaju se odlomak i položaj. Običan odgovor ostaje čitljiv bez potvrđenog dokaza. Nastavnik može tražiti suprotno stajalište i zaključiti vježbu. |
 
 Privatni sadržaj i nacrti ne šalju se automatski drugom računu. Pokrivenost ulaza u 60 funkcija ne potvrđuje svaki korak između uloga.
 
 ### Provjera prijavljenog pregleda s izmišljenim podacima
 
-`teacher-signed-actions.mjs` učitava sedam poglavlja i 18 odlomaka iz ZIP-a u nastavnički pregled uz simulirani API. Provjerava 60 brojeva, privatno spremanje i izvoz te pripremu komentara. Za portfelj otvara dijalog tipkovnicom, potvrđuje prazan popis i provjerava povratak fokusa. Dodatno provjerava šest stavki izbornika, uvoz prve tablice, povratak iz opisa privatnosti bez gubitka unosa i upozorenje o potpisu u slijepom pregledu. Za vršnjačku recenziju otvara isti alat na oglednom radu i provjerava da se stvarna uloga nije promijenila. Ova provjera mjeri ponašanje. Za usporedbu piksela na istom oglednom radu služe zasebne skripte niže.
+`teacher-signed-actions.mjs` učitava sedam poglavlja i 18 odlomaka iz ZIP-a u nastavnički pregled uz simulirani API. Provjerava 60 brojeva, privatno spremanje i izvoz te pripremu komentara. Za portfelj otvara dijalog tipkovnicom, potvrđuje prazan popis i provjerava povratak fokusa. Dodatno provjerava šest stalnih stavki izbornika, premještanje radnje za dodavanje slajda nakon izrade prvoga, uvoz prve tablice, povratak iz opisa privatnosti bez gubitka unosa i upozorenje o potpisu u slijepom pregledu. Za vršnjačku recenziju otvara isti alat na oglednom radu i provjerava da se stvarna uloga nije promijenila. Ova provjera mjeri ponašanje. Za usporedbu piksela na istom oglednom radu služe zasebne skripte niže.
 
 ```sh
 node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
@@ -72,7 +194,13 @@ VIEW_WIDTH=400 REPORT_DIR=viz-out/teacher-signed-mobile node scripts/teacher-sig
 
 Za izravnu usporedbu početnih zaslona prijavljenog nastavnika i ZIP-a dodaj `COMPARE_SIGNED=1` ispred svake naredbe. Skripta tada otvara 49 alata na predanoj V3 i uspoređuje neizrezane snimke. Obje strane imaju isti naslov, naslove poglavlja i tekst odlomaka. Studentski podaci, izvori, stanje alata i ovlasti mogu se razlikovati. Razlike ostaju u rezultatima. Nakon usklađivanja iscrtavanja slojeva, karte i oznaka odlomaka 10 od 49 prikaza na računalu i 10 od 49 prikaza na mobitelu potpuno se podudara sa ZIP-om. Preostalih 78 prikaza ima barem jedan različit piksel. Te razlike obuhvaćaju i podatke koji u stvarnom radu nisu unaprijed popunjeni. Broj jednakih prikaza ne mjeri dovršenost radnji.
 
-Za dodatnu dijagnostiku koristi `COMPARE_SIGNED=same-input`. U toj provjeri izvorni prikaz iz ZIP-a u memoriji čita model iste testne predaje bez unaprijed unesenih oglednih sadržaja. Ovlasti, naredbe, stilovi i prikaz ostaju odvojeni. Snimke i rezultati imaju zasebna imena. U toj usporedbi potpuno se podudaralo 40 od 49 prikaza na računalu i 42 od 49 na mobitelu. Rezultat se ne ubraja u izravnu usporedbu s izvornim ZIP-om.
+Za dodatnu dijagnostiku koristi `COMPARE_SIGNED=same-input`. U toj provjeri izvorni prikaz iz ZIP-a u memoriji čita model iste testne predaje bez unaprijed unesenih oglednih sadržaja. Ovlasti, naredbe, stilovi i prikaz ostaju odvojeni. Snimke i rezultati imaju zasebna imena. U toj usporedbi potpuno se podudaralo 41 od 49 prikaza na računalu i 43 od 49 na mobitelu. Rezultat se ne ubraja u izravnu usporedbu s izvornim ZIP-om.
+
+### Novi rad bez odlomaka
+
+U `teacher-work.spec.ts` testovi `all 60 entries` na obje širine upisuju broj svake funkcije, tipkom Enter otvaraju alat, uspoređuju naslov s rezultatom pretrage, provjeravaju da alat prikazuje sadržaj i vraćaju se u imenik. Ukupno je 60 stavki za 49 različitih ekrana. To provjerava otvaranje. Za radnje unutar alata služe zasebni scenariji.
+
+Testovi u `teacher-studio-research.spec.ts` provjeravaju dolazak prvog odlomka dok je otvoren izbornik nastavnika, dok se pretražuje imenik i tijekom unosa tablice. Provjera čuva tekst i položaj pokazivača. Komentar i reprodukcija dobivaju oznaku stvarnog odlomka. Priprema komentara ne šalje poruku studentu.
 
 ### Usporedba nakon radnji
 
@@ -85,11 +213,105 @@ COMPARE_SIGNED=steps VIEW_WIDTH=400 REPORT_DIR=viz-out/steps-mobile node scripts
 
 U datoteci `steps.json` svaki od 159 koraka ima broj funkcije i redni broj unutar nje. `immediate` uspoređuje neizrezane snimke nakon iscrtavanja. Ako je vidljiva privremena poruka, `status` bilježi novu usporedbu nakon što poruka sama nestane. Inače se zadržava prva usporedba. Rezultati se ne pribrajaju početnim zaslonima. Slijed zadržava posljedice ranijih radnji, uključujući odabrani odlomak, podatke i fokus.
 
-Koraci bez usporedivog para snimki navode se posebno. `app` označava provjeru posebne radnje prijavljenog korisnika. `different-flow` znači da ista naredba u ZIP-u nije bila dostupna ili nije izvršena u zadanom roku. `previous` označava sljedeće korake iste funkcije nakon tog prekida. Aplikacija nastavlja svoj slijed i pri izostanku para. Za provjeru spremanja, dijaloga i povratka fokusa i dalje pokreni i provjeru bez `COMPARE_SIGNED`.
+Kad se snimke razlikuju, `geometry` u istom zapisu prikazuje koliko kontrola imaju oba prikaza (`shared`), koje su dostupne samo u aplikaciji ili samo u prototipu (`appOnly`, `zipOnly`) te kojima se promijenio položaj ili veličina (`moved`). Četiri vrijednosti su vodoravni i okomiti položaj, širina i visina u CSS pikselima. Skripta uparuje elemente prema oznaci radnje, identifikatoru, nazivu ili vrsti elementa i rednom broju pojavljivanja. Ako se promijeni redoslijed, provjeri odgovaraju li parovi istim radnjama. Jednaki položaji ne mijenjaju rezultat usporedbe snimki.
+
+Početno mjerenje na reviziji `4e4c511d` obuhvatilo je 318 koraka na izmišljenoj predaji V3 u Chromiumu. Zasebna snimka aplikacije postoji i kada isti postupak nije dostupan nastavniku u ZIP-u.
+
+| Rezultat nakon radnje | 1440 × 900 | 400 × 900 |
+| --- | ---: | ---: |
+| Usporedivi parovi | 141 | 141 |
+| Jednaki odmah | 96 | 106 |
+| Jednaki nakon nestanka poruka | 104 | 114 |
+| Razlika ostaje | 37 | 27 |
+| Bez para | 18 | 18 |
+
+Polje `preparation` označava različitu pripremu na dvije strane. U alatu 28 provjera se u ZIP-u pokreće bez privatnog priloga (`audit-without-attachment`). U alatu 58 student u ZIP-u priprema isti slajd iz istog odlomka, a potom se za izlaganje i izlazak vraća uloga nastavnika (`student-created-slide`). Od šest dodatnih parova podudaraju se četiri prikaza pri ulasku u izlaganje i izlasku iz njega. U alatu 28 aplikacija i dalje pokazuje neslaganje vrijednosti 38 i 39 u privatno povezanim podacima. U ZIP-u bez priloga nema tog upozorenja.
+
+Dodatni testovi provjeravaju povratak na izvorni odabir nakon pregleda prenesene kopije (7), upozorenje o potpisu u slijepom pregledu (13), prijenos samo prijepisa u komentar (16), zasebne nacrte odgovora (37, 41), povratak iz izvora izračuna i filtriranje grafikona (47, 48) te odvojena pitanja za slajd i obranu (55–58).
+
+Koraci bez usporedivog para snimki navode se posebno. `app` označava provjeru posebne radnje prijavljenog korisnika. `different-flow` znači da ista naredba u ZIP-u nije bila dostupna ili nije izvršena u zadanom roku. `previous` označava sljedeće korake iste funkcije nakon tog prekida. Aplikacija nastavlja svoj slijed i pri izostanku para. Pokretanjem bez `COMPARE_SIGNED` provjeravaju se spremanje, dijalozi i povratak fokusa. Za korake bez para provjeravaju se i konkretni ishodi u aplikaciji, uključujući promjenu vrijednosti s 38 na 39, bilješku uz hipotezu, povezani odlomak i skrivanje privatnih bilješki pri izlaganju.
+
+Za usporedbu oglednih kartica pokreni iste naredbe uz `COMPARE_SIGNED=previews` i zaseban izlazni direktorij. Uloga studenta u novoj kartici uspoređuje se s izvornim primjerom u istoj ulozi. Provjeravaju se slijepi pregled, procjena, vršnjački pregled, tumačenje odlomka, smjerovi dorade, izlaganje i šest radnji od sastavljanja slajda do završetka prezentacije. S neovisno dodijeljenim oznakama slijepog pregleda podudaralo se 11 od 12 parova na svakoj širini. Za ponovljivu usporedbu oglednih kartica skripta u njima generira iste testne oznake. Oznake u prijavljenom pregledu ostaju nepromijenjene. Ovi se parovi ne uračunavaju u prikaze prijavljene uloge. Za povratak iz pregleda recenzenta u slijedu `steps` obje strane sada otvaraju pregled i vraćaju se u nastavnički prikaz.
+
+### Ranija usporedba prije premještanja dodatnih radnji u izbornike
+
+Na istoj izmišljenoj predaji V3 u Chromiumu ponovljeno je svih 159 koraka na svakoj širini. Usporedba obuhvaća cijeli prozor bez maskiranja teksta, gumba i fokusa. Od 64 prethodno različite snimke sada se **9 podudara**, a **55 se razlikuje**. Svih 218 prethodno jednakih parova ostalo je jednako nakon nestanka poruka.
+
+| Rezultat | 1440 × 900 | 400 × 900 |
+| --- | ---: | ---: |
+| Jednaki odmah | 102 | 111 |
+| Jednaki nakon nestanka poruka | 109 | 118 |
+| Razlika ostaje | 32 | 23 |
+| Bez nastavničkog para | 18 | 18 |
+
+- **34-3** na računalu te **34-4, 34-5, 47-1 i 48-1** na obje širine sada su jednaki. Izračun koristi lokalnu kopiju. Uvoz i uklanjanje izvorne tablice i dalje navode gdje se čuvaju privatni podaci.
+- **41-2** zadržava pripremu komentara. Kad gumbi prijeđu u novi red, prikaz za studenta dolazi prvi i u vizualnom redoslijedu i pri kretanju tipkom Tab. Promjena širine čuva fokus. U alatima **37, 38 i 41** nepotpun unos vraća fokus na polje koje treba ispraviti.
+- **13 i 23** čuvaju fokus pri promjeni odlomka ili kriterija. Nakon potvrde procjene tipkovnicom fokus prelazi na rezultat, a pri otvaranju novog kruga na prvu mogućnost ocjenjivanja.
+- **60** ima odvojene gumbe za odlomak i komentar. Na 320, 400 i 735 px test provjerava dodirna područja od najmanje 44 × 44 px i najmanje 8 px razmaka. Privatni zapis i dalje je označen kao privatan.
+
+Za preostalih 55 razlika vrijede stavke iz početnog popisa u nastavku, uz izuzetak devet prethodno navedenih podudarnosti. Zasebne provjere 36 koraka bez nastavničkog para ostaju izvan ukupno 282 usporedive snimke.
+
+### Pregled 64 razlike iz početnog mjerenja
+
+Nakon početnog mjerenja izračun, ponavljanje izračuna i prikaz grafikona koriste lokalnu kopiju vidljivih vrijednosti. Klik na oznaku kopije objašnjava gdje se čuvaju privatni podaci. Izvorna tablica i bilješke ostaju odvojene od lokalnog izračuna. Testovi u `analysis-copy.dom.test.ts` provjeravaju promjenu izvora prije spremanja, ponovni izračun i uklanjanje izvora.
+
+Prvi broj označava alat, drugi radnju iz [scenarija](../scripts/teacher-signed-actions.mjs). Svaki navedeni korak broji se jednom po označenoj širini. Uspoređuje se cijeli prozor, bez maskiranja obavijesti i bez dopuštenog odstupanja. Polje `controls` u `steps.json` za različite parove čuva redoslijed, natpise, vrijednosti i stanja kontrola u sadržaju alata. To pomaže razlikovati promjenu teksta od promjene dostupne radnje. Sam popis kontrola ne potvrđuje cijeli postupak.
+
+| Koraci | Širina u px | Broj | Što se razlikuje |
+| --- | --- | ---: | --- |
+| 7-4 | 1440 | 1 | Nakon zatvaranja kopije podnožje opisuje privatni pregled izvornog rada. Ispravljen je pogrešan prikaz da je kopija još otvorena. |
+| 13-1 | 1440 | 1 | Oznaka rada i obavijest o privatnom nacrtu u slijepom pregledu. |
+| 13-2, 13-4 | obje | 4 | Upozorenje da se pri dijeljenju komentara otkriva ime nastavnika. |
+| 14-2, 21-2, 22-1 | obje | 6 | Na zaključanoj predaji pomoć i priprema obrane ostaju privatne. Studentski odgovor nije zatražen. |
+| 16-1 | 1440 | 1 | Objašnjenje gdje ostaju snimka i prijepis. |
+| 16-2 | obje | 2 | Privatni prijepis uz mogućnost pripreme komentara bez slanja snimke. |
+| 23-1, 23-2 | obje | 4 | Privatnost procjene, zaključani kriterij i upute za novi krug. |
+| 25-1 | obje | 2 | Nastavnik na privatnoj kopiji priprema oba prijedloga. |
+| 28-2 | obje | 2 | Povezani prilog u aplikaciji otkriva neslaganje 38 → 39. Kad se i u ZIP-u poveže ista tablica, upozorenje i snimka se podudaraju. |
+| 34-1, 34-2 | obje | 4 | Uvoz CSV-a opisuje privatnu kopiju i dostupnost podataka. |
+| 34-3 | 1440 | 1 | Naslov privatne analitičke kopije. |
+| 34-4, 34-5, 47-1, 48-1, 48-2 | obje | 10 | Privatna i lokalna analitička kopija imaju različit naziv. U 48-2 aplikacija dodatno omogućuje uređivanje ćelije C2 i drukčije označava uklanjanje privatne tablice. |
+| 37-2 | 1440 | 1 | Tko vidi procjenu metode. |
+| 37-3, 38-1, 38-2 | obje | 6 | Privatna procjena i zasebne radnje spremanja i dijeljenja tumačenja. |
+| 41-1 | 400 | 1 | U početnom mjerenju razlikovala su se dva piksela na rubu fokusa. |
+| 41-1 | 1440 | 1 | Uputa za privatnu pripremu prijedloga. |
+| 41-2 | obje | 2 | Dodatna mogućnost pripreme komentara. |
+| 55-1, 55-2, 56-1, 56-2, 57-1, 57-2 | 1440 | 6 | Druga kartica prikazuje ogledni rad. Predana verzija ostaje odvojena od primjera za dvije uloge. |
+| 55-2 | 400 | 1 | Pitanje uz zaključanu predaju može se pripremiti kao komentar. |
+| 60-1, 60-2, 60-3, 60-4 | obje | 8 | Putovnica razlikuje privatni zapis, pripremu komentara i izvoz. Razlikuju se brojač i veličine dodirnih područja. |
+
+### Provjere 36 koraka bez nastavničkog para
+
+Svaki red uključuje obje širine. Istovjetan ishod u drugoj ulozi ne dokazuje da nastavnik ima isti zaslon.
+
+| Koraci | Broj | Što se provjerava |
+| --- | ---: | --- |
+| 3-1 do 3-6, 28-1 | 14 | Otvaranje uvoza, naziv i sadržaj CSV-a, retci, veza s vrijednošću 38, unos i primjena broja 39 te vezanje uz odlomak. Student u ZIP-u i nastavnik na privatnoj kopiji prolaze zasebne postupke. |
+| 11-3 | 2 | Otvaranje i zatvaranje upute o privatnosti, povratak fokusa te očuvanje naziva i opisa kriterija. |
+| 13-3 | 2 | Upozorenje o potpisu povezano je s poljem. Nacrt ostaje nakon ponovnog učitavanja. |
+| 24-1 do 24-4 | 8 | Odabir hipoteze i drugog odlomka s nalazom, privatna bilješka i spremanje. Nakon učitavanja vraćaju se obje veze i bilješka, a pitanje za studenta ostaje prazno. |
+| 30-1 | 2 | Otvaranje portfelja i filtra vještina, izostanak privatnih bilježaka i povratak fokusa u Studio. |
+| 58-1 do 58-4 | 8 | Isti odlomak, tema i početna polja, označena rečenica, naslov i bilješke te tekst i tema spremljenog slajda. Provjerava se i početna oznaka teksta nakon odabira istog odlomka. Izlaganje skriva bilješke, a uređivanje ih vraća i nakon učitavanja. |
+
+Za provjeru unosa na potpuno novom studentskom radu koristi `COMPARE_SIGNED=tables` uz `STUDENT_DIST`. Skripta kroz sučelje otvara prazan rad, unosi isti odlomak i uspoređuje polja, retke i ćelije tablice u obje uloge. `cross-role-tables.json` zasebno bilježi i usporedbu cijelih zaslona različitih uloga.
+
+Za provjeru položaja kontrola uz isti prilog koristi `AUDIT_STUDENT_DIST` bez `STUDENT_DIST`. Usporedba zadržava osnovni rezultat s različitim prilozima. Zatim izvorna studentska stranica prolazi uvoz, izmjenu i povezivanje broja. Skripta privremeno dodaje upravo tu tablicu i veze u nastavnički prototip za korak 28-2, provjerava upozorenje o brojevima 38 i 39 te uspoređuje neizrezane snimke i položaje svih kontrola. Rezultat se zapisuje pod `attachedAudit`. Prije nastavka vraćaju se izvorni podaci prototipa da se ne promijeni Radni stol.
+
+```sh
+for width in 400 1440; do
+  COMPARE_SIGNED=steps VIEW_WIDTH="$width" REPORT_DIR="viz-out/geometry-$width" \
+    AUDIT_STUDENT_DIST=../Ductura_Studio_60/Student/dist \
+    node scripts/teacher-signed-actions.mjs ../Ductura_Studio_60/Nastavnik/dist http://127.0.0.1:9342
+done
+```
+
+Na 400 px dodatno se provjeravaju prijepis (16-2) i Putovnica (60-1 do 60-4), a na 1440 px uputa i obrana (14-2, 21-2 i 22-1). Za svaku od tih radnji `aligned` broji zajedničke kontrole s potpuno jednakim položajem i veličinom. Nedostaje li očekivana kontrola ili se razlikuje i djelić CSS piksela, provjera se prekida. Gumbi prijepisa i Putovnice na mobitelu visoki su 43 px. Testovi u pregledniku provjeravaju i reagira li svaki gumb na dodir 22 px iznad i ispod središta.
+
+Za dodatnu provjeru tablica postavi `STUDENT_DIST=../Ductura_Studio_60/Student/dist` uz svaku naredbu za `steps` i odaberi zaseban izlazni direktorij. Datoteka `table-cross-role.json` bilježi sedam provjera. Taj niz mijenja i kasniji sadržaj radnog stola pa se rezultati ne pribrajaju osnovnoj usporedbi. Datoteka `slide-cross-role.json` bilježi četiri provjere izrade slajda. Za ostalih 14 koraka provjerava se ponašanje same aplikacije. Sve se provjere izvode s lokalnim testnim odgovorima API-ja.
 
 ### Preostale razlike pri istoj predaji
 
-Na računalu se razlikuju alati 1, 3, 13, 16, 24, 28, 55, 58 i 60. Na mobitelu se 16 i 55 podudaraju na prvom zaslonu. Karta i hipoteze opisuju stvarne privatne oznake nastavnika, a uvoz u alatima 3 i 28 ne pretpostavlja da je student povezao broj s retkom tablice. Oznaka rada u slijepom pregledu generira se zasebno. Snimke, zaključana predaja, sastavljanje vlastitih slajdova i privatna putovnica imaju upute za prijavljenu ulogu. Usporedba čuva te razlike. Ulaz u svaki alat ne dokazuje da je svaka moguća radnja jednaka.
+Na računalu se razlikuju alati 1, 3, 13, 16, 24, 28, 55 i 60. Na mobitelu se 16 i 55 podudaraju na prvom zaslonu. Karta i hipoteze opisuju stvarne privatne oznake nastavnika, a uvoz u alatima 3 i 28 ne pretpostavlja da je student povezao broj s retkom tablice. Oznaka rada u slijepom pregledu generira se zasebno. Snimke, zaključana predaja i privatna putovnica imaju upute za prijavljenu ulogu. Usporedba čuva te razlike. Ulaz u svaki alat ne dokazuje da je svaka moguća radnja jednaka.
 
 ### Snimke nastavničkog pregleda s testnim podacima
 

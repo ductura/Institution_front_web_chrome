@@ -39,6 +39,13 @@ describe("home desk: colour, search, filters, grouping", () => {
     expect(urgency(row({ id: "n", dueAt: "2026-11-21T10:00:00Z", unknown: true }), NOW)).toBe("near");
   });
 
+  it("reads each open deadline once while counting search results", () => {
+    let reads = 0;
+    const task = { ...row({ id: "1" }), get dueAt() { reads++; return new Date(NOW + 7 * 86400000).toISOString(); } };
+    expect(counts([task], NOW)).toEqual({ all: 1, week: 1, late: 0, submitted: 0 });
+    expect(reads).toBe(1);
+  });
+
   it("counts this week without submitted work and without a passed deadline", () => {
     const rows = [
       row({ id: "1", dueAt: "2026-11-22T10:00:00Z" }),

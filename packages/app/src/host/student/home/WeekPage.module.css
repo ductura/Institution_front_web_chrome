@@ -36,3 +36,4 @@
 :global(html[data-look]) .wrap { max-width: 950px; grid-template-columns: minmax(0,1fr); }
 :global(html[data-look]) .hero h1 { font: 480 calc(clamp(1.875rem,4vw,3rem) * var(--appearance-zoom,1))/1.16 var(--ff-display); letter-spacing: -.03em; }
 .desk { grid-template-columns: minmax(0,1fr); }
+.desk .jump { justify-self: start; max-inline-size: 100%; min-block-size: 44px; white-space: normal; }

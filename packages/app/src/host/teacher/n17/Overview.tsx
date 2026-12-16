@@ -32,7 +32,16 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
   const [stateFilter, setStateFilter] = useReturnState<N17StateFilter>("overview:state", "");
   const [groupFilter, setGroupFilter] = useReturnState("overview:group", "");
   // A chosen group that the read no longer has counts as "all": the select, the rows and "Očisti filtre" agree.
-  const activeGroup = (cards: readonly N17Card[]): string => groupFilterOptions(allRows(cards)).some((o) => o.value === groupFilter) ? groupFilter : "";
+  const rows = read?.kind === "ready" ? allRows(read.cards) : [];
+  const groups = groupFilterOptions(rows);
+  const group = groups.some((o) => o.value === groupFilter) ? groupFilter : "";
+  // Keep even empty groups selectable so a change of state never silently resets the group.
+  const groupCounts = new Map<string, number>();
+  for (const row of filteredRows(rows, stateFilter, "")) {
+    const key = row.group || "";
+    groupCounts.set("", (groupCounts.get("") ?? 0) + 1);
+    if (key) groupCounts.set(key, (groupCounts.get(key) ?? 0) + 1);
+  }
 
   useEffect(() => {
     let live = true;
@@ -63,26 +72,21 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
         </section>
       ) : (
         <>
-          {(() => {
-            const rows = allRows(cards);
-            const groups = groupFilterOptions(rows);
-            const group = activeGroup(cards);
-            return (
-              <div className="acts" role="group" aria-label={text.filters.label} data-testid="n17-filters">
-                <SegmentedControl slide label="Način prikaza" value={view} onChange={setView}
-                  options={[{ value: "table", label: "Tablica" }, { value: "list", label: "Popis" }]} />
-                <Select label={text.filters.stateLabel} options={[...stateFilterOptions(rows)]} value={stateFilter}
-                  onChange={(event) => setStateFilter(event.target.value as N17StateFilter)} />
-                {groups.length > 0 && (
-                  <Select label={text.filters.groupLabel} options={[...groups]} value={group}
-                    onChange={(event) => setGroupFilter(event.target.value)} />
-                )}
-                {stateFilter !== "" || group !== "" ? (
-                  <button type="button" className="btn secondary" onClick={() => { setStateFilter(""); setGroupFilter(""); }}>{text.filters.clear}</button>
-                ) : null}
-              </div>
-            );
-          })()}
+          <div className="acts" role="group" aria-label={text.filters.label} data-testid="n17-filters">
+            <SegmentedControl slide label="Način prikaza" value={view} onChange={setView}
+              options={[{ value: "table", label: "Tablica" }, { value: "list", label: "Popis" }]} />
+            <Select label={text.filters.stateLabel} options={[...stateFilterOptions(filteredRows(rows, "", group))]} value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value as N17StateFilter)} />
+            {groups.length > 0 && (
+              <Select label={text.filters.groupLabel} options={groups.map(({ value }) => ({
+                value, label: `${value || text.filters.allGroups} (${groupCounts.get(value) ?? 0})`,
+              }))} value={group}
+                onChange={(event) => setGroupFilter(event.target.value)} />
+            )}
+            {stateFilter !== "" || group !== "" ? (
+              <button type="button" className="btn secondary" onClick={() => { setStateFilter(""); setGroupFilter(""); }}>{text.filters.clear}</button>
+            ) : null}
+          </div>
           {exportCourses(cards).length === 0 ? null : (
             <details className={styles.downloads} aria-labelledby="n17-izvoz-kolegiji" data-testid="n17-course-exports">
               <summary className={styles.exports}><h2 id="n17-izvoz-kolegiji">{text.export.coursesHeading}</h2></summary>
@@ -100,7 +104,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
             alternative={{label:"Po statusu",by:card=>card.rows===null?"Nedostupno":card.rows.length===0?"Bez studenata":card.rows.every(row=>row.submitted)?"Svi predali":"Čeka predaje"}}>
           {(grouped, expanded = true, term = "") => grouped.map((card) => {
             const match = searchMatcher(term);
-            const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, activeGroup(cards))
+            const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, group)
               .filter(row => !term || match([card.title, card.courseName, row.name].join(" ")));
             return (
             <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">

@@ -2791,6 +2791,9 @@ export const hr = {
       "system-replacement": "zamjena iz preglednika",
       "keyless-input": "unos bez pritiska tipke",
       unattributed: "izvor nije opažen",
+      "citation-form": "uneseno iz obrasca za literaturu",
+      import: "uvezeno",
+      "ai-transfer": "preneseno iz AI pomoćnika",
     },
   },
   support: {

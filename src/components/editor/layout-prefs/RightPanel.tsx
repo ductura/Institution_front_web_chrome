@@ -15,6 +15,7 @@ import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, f
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
 import { PANEL_ICONS } from "./panel-icons";
+import { PlanTarget } from "../../../../packages/app/src/host/editor/comments/PlanTarget";
 import { StudentPanelIcon } from "../../../../packages/app/src/host/editor/right/StudentPanelIcon";
 import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
 
@@ -122,7 +123,15 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       : group === "work" && fresh > 0 ? { value: fresh, label: freshLabel(fresh) }
         : group === "review" && blocking > 0 ? { value: blocking, label: blockingLabel(blocking) } : undefined;
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
-  const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
+  // Both tabs stay mounted. Share the existing comment session with the work tab.
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const tabbed = (layout === "a" || (layout === "c" && sheet)) && groups.includes("work") && sections.work != null;
+  const content = (group: PanelGroup) => {
+    const node = sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
+    if (group === "work" && tabbed) return <><div ref={setTarget} />{node}</>;
+    if (group === "comments") return <PlanTarget.Provider value={tabbed ? target : "inline"}>{node}</PlanTarget.Provider>;
+    return node;
+  };
   const shown = selection ?? (drawer ? groups[0] : null);
   // STUD-4 (student package `renderRight`): the five tabs always stand in the package's order, whatever order the person keeps.
   const tabOrder = TAB_ORDER.filter((id) => groups.includes(id)).concat(groups.filter((id) => !TAB_ORDER.includes(id)));

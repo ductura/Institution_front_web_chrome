@@ -253,3 +253,14 @@
 
 .frame:has([data-studio-comments] [data-new-comment]) .dock .mobileTools,
 .frame:not(:has([data-studio-comments] [data-new-comment])) .dock .mobileComment { display: none; }
+
+.header .tabs a.playAction {
+  align-self: center;
+  height: min(100%, 44px);
+  padding-inline: clamp(5px, 1vw, 14px);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.header .tabs a.playAction:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.header .tabs a.playAction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }

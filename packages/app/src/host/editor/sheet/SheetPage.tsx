@@ -7,6 +7,7 @@
 // A second tab, a missing sign-in, a sticky state and an unreadable kind each have their own card; none of them is
 // shown as an empty sheet.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SavedVersions } from "../../shared/revision-playback/SavedVersions";
 import { Button, Card } from "@ductura/ui";
 
 import { browserTransport } from "../../../../../../src/client/api.ts";
@@ -491,6 +492,7 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
             setRefusal(!ok);
             return ok;
           }} />
+        <SavedVersions key={session.documentId} documentId={session.documentId} path={`/student/radni-prostor/${assignmentId}`} kind="spreadsheet" />
         <SheetExport documentId={session.documentId} title={title} here={`/student/radni-prostor/${assignmentId}`} />
       </>
     );

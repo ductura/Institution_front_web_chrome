@@ -9,12 +9,18 @@ import { useReturnState } from "../../shared/return-state";
 import type { Base } from "../../../bases";
 import { useEnrolRoute } from "./EnrolFallback";
 import { coursesText as t } from "./messages.hr";
-import { matchCourses } from "./model";
+import { matchCourses, yearLabel } from "./model";
 
-export function CourseSearch({ base, courses, onFocusCourse }: { base: Base; onFocusCourse?: ((id: string) => void) | undefined; courses: readonly { id: string; name: string }[] }) {
+export function CourseSearch({ base, courses, onFocusCourse }: { base: Base; onFocusCourse?: ((id: string) => void) | undefined; courses: readonly { id: string; name: string; academicYear?: string }[] }) {
   const enrol = useEnrolRoute(base);
   const [query, setQuery] = useReturnState("courses:query", "");
-  const hits = matchCourses(courses, query);
+  const hits = !query.trim() ? [] : matchCourses(courses.map(({ id, name, academicYear }) => {
+    const detail = academicYear ? yearLabel(academicYear) : undefined;
+    return {
+      name: detail ? `${name} ${detail} ${academicYear}` : name,
+      item: { id, label: name, detail },
+    };
+  }), query);
   const shown = query.trim();
   return (
     <SearchField
@@ -23,7 +29,8 @@ export function CourseSearch({ base, courses, onFocusCourse }: { base: Base; onF
       value={query}
       onChange={setQuery}
       maxLength={200}
-      suggestions={[{ id: "courses", items: hits.map((c) => ({ id: c.id, label: c.name })) }]}
+      enterChoosesFirst={hits.length === 1}
+      suggestions={[{ id: "courses", items: hits.map((hit) => hit.item) }]}
       emptyText={shown === "" ? undefined : t.searchNone.replace("{q}", shown)}
       emptyAction={{ label: t.searchEnrol, onSelect: enrol }}
       onSelectSuggestion={(item) => {

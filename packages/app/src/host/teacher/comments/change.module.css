@@ -1,0 +1,37 @@
+.change {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.change.change button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: .5rem;
+  min-height: 44px;
+  scroll-margin-block-start: 4rem;
+  padding: .5rem .75rem;
+  background: transparent;
+  color: var(--active, var(--gold));
+  border: 1px solid var(--stroke, var(--line2));
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+}
+.change button[aria-expanded=true], .body {
+  background: var(--field-bg, var(--field));
+}
+.body {
+  padding: .75rem;
+  margin-top: .35rem;
+  border-radius: 10px;
+}
+.body p { margin: .45rem 0; white-space: pre-wrap; }
+.body strong { color: var(--subtle, var(--sub)); }
+.body [role="group"] p { color: var(--fg, var(--text)); }
+.body :is(ins,del) { padding-inline: .12em; box-decoration-break: clone; }
+.body :is(ins,del) + :is(ins,del) { margin-inline-start: .28em; }

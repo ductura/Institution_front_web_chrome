@@ -13,7 +13,8 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
   return <button type="button" className={styles.choice} aria-pressed={on} onClick={onClick}>{children}</button>;
 }
 
-export function LookDialog({ palette, onPalette, frame, onFrame, sheet, onSheet, zoom, onZoom, onClose }: {
+export function LookDialog({ tint, onTint, palette, onPalette, frame, onFrame, sheet, onSheet, zoom, onZoom, onClose }: {
+  tint: boolean; onTint: (on: boolean) => void;
   palette: Palette; onPalette: (palette: Palette) => void;
   frame: Frame; onFrame: (frame: Frame) => void; sheet: SheetTheme; onSheet: (sheet: SheetTheme) => void;
   zoom: Zoom; onZoom: (zoom: Zoom) => void; onClose: () => void;
@@ -22,7 +23,7 @@ export function LookDialog({ palette, onPalette, frame, onFrame, sheet, onSheet,
     <DisplayDialog id="rp-look" title={d.lookTitle} onClose={onClose}>
       <div role="group" aria-labelledby="rp-look-palette">
         <h3 id="rp-look-palette" className={styles.groupTitle}>{d.lookPalette}</h3>
-        <div className={styles.menu}>
+        <div className={styles.paletteMenu}>
           {PALETTES.map((p) => <Choice key={p} on={palette === p} onClick={() => onPalette(p)}>{d.palette[p]}</Choice>)}
         </div>
       </div>
@@ -47,6 +48,7 @@ export function LookDialog({ palette, onPalette, frame, onFrame, sheet, onSheet,
         </div>
       </div>
       <p className={styles.note}>{d.lookNote}</p>
+      <Choice on={tint} onClick={() => onTint(!tint)}>{d.tint}</Choice>
     </DisplayDialog>
   );
 }

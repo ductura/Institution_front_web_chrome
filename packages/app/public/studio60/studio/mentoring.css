@@ -50,3 +50,27 @@
   .d30 .mn-guide h2{font-size:1.53rem}
   .d30 .mn-option .mn-text{font-size:1.13rem}
 }
+
+.d30 #mn-publication-meaning-confirm[data-reserve]{display:grid;grid-template-columns:minmax(0,1fr)}
+.d30 #mn-publication-meaning-confirm[data-reserve]>span{grid-area:1/1}
+.d30 #mn-publication-meaning-confirm[data-reserve]::after{content:attr(data-reserve);grid-area:1/1;visibility:hidden}
+
+@media(max-width:390px){
+ .d30 .mn-advice-actions [data-do=mn-role]{min-height:44px}
+}
+/* Paint the focused editing surface independently of the adjacent publication notice. */
+.d30 .mn-advice-draft textarea{isolation:isolate}
+
+/* Private notes in the mounted teacher workspace, including rotated phones. */
+@media(max-width:760px){
+  /* The tabs already have 64px. Extend the 43px action hit area into the gap
+     without shifting the paper or reducing the height of the tabs. */
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other]){position:relative}
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other])::after{content:"";position:absolute;inset:-2px 0}
+}
+@media(min-width:761px) and (max-width:920px) and (max-height:540px){
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other],[data-do=mn-lens],#mn-lens-pick,#mn-privacy){min-height:44px}
+}
+@media(max-width:760px),(max-width:920px) and (max-height:540px){
+  .studio-review .d30 :is(#mn-lens-text,#mn-lens-pick,#mn-privacy){font-size:max(1rem,16px)}
+}

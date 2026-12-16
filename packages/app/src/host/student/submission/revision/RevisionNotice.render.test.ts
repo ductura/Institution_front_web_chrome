@@ -92,3 +92,26 @@ it.each(["/predaja/slanje", null])("a confirmed whole-work return uses formal re
   if (resubmitHref) expect(host.querySelector("a")?.getAttribute("href")).toBe(resubmitHref);
   else expect(host.textContent).toContain("Predaj rad");
 });
+
+it("keeps the feedback readable when the type of return is unknown and retries before offering an action", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  let attempts = 0;
+  const comment = "Pregledajte izvore.\n\nProvjerite i treći odlomak.";
+  await act(async () => root!.render(createElement(RevisionNotice, {
+    assignmentId: ASSIGNMENT, resubmitHref: "/slanje", workHref: "/rad", call: () => page([{ ...REQUEST, comment }]),
+    readDue: async () => {
+      if (++attempts === 1) throw new Error("offline");
+      return { kind: "ready" as const, returned: { round: 1, revisionDueAt: REQUEST.revisionDueAt, returnedAt: REQUEST.createdAt } };
+    },
+  })));
+  expect(host.querySelector('[dir="auto"]')?.textContent).toBe(comment);
+  expect(host.querySelector("time")?.dateTime).toBe(REQUEST.createdAt);
+  expect(host.querySelector('a[href="/rad"]')).not.toBeNull();
+  expect(host.textContent).not.toContain("Pošalji doradu");
+  expect(host.querySelector("button")?.textContent).toBe("Provjeri ponovno");
+  await act(async () => host!.querySelector("button")!.click());
+  expect(host.querySelector('a[href="/slanje"]')).not.toBeNull();
+  expect(host.textContent).not.toContain("Pošalji doradu");
+});

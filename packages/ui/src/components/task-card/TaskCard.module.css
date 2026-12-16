@@ -72,6 +72,7 @@
   animation: rise 0.26s var(--ease) both;
 }
 /* The list comes in one card after another, 35 ms apart, the first eight only (DIZAJN-PRAVILA §1). */
+.card[hidden] { display: none; }
 .card:nth-child(2) { animation-delay: 35ms; }
 .card:nth-child(3) { animation-delay: 70ms; }
 .card:nth-child(4) { animation-delay: 105ms; }

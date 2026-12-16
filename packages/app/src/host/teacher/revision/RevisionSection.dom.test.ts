@@ -230,3 +230,58 @@ it("updates the active work after a student's response and closes the outdated w
     expect(onChanged).toHaveBeenCalledTimes(1);
   } finally { vi.useRealTimers(); }
 });
+
+describe("Reviewing the student's revision", () => {
+  it("distinguishes the requested version, the answer and the version that will be accepted", async () => {
+    const item = request("responded", answered);
+    const { port } = portWith(() => [item], async () => "ok");
+    port.accept = vi.fn(async () => "ok" as const);
+    await show(port, COMPARE);
+    const review = host!.querySelector(".banner")!;
+    expect(review.textContent).toContain(t.instructionVersion(4));
+    expect(review.textContent).toContain(t.responseVersion(9));
+    expect(review.textContent).toContain(t.decision(9));
+    expect(review.querySelector("a")?.getAttribute("href")).toBe(COMPARE);
+    await click(t.accept);
+    expect(port.accept).toHaveBeenCalledExactlyOnceWith(item);
+  });
+
+  it("identifies the accepted version and the original excerpt without another decision", async () => {
+    const item = request("accepted", answered);
+    const anchor = { nodeId: "n1", quote: "Izmišljena rečenica.", prefix: "", suffix: "", startHint: 0, endHint: 19 } as RevisionRequest["anchor"];
+    const closed = { as: "accepted" as const, acceptedRevision: 9, isOwn: true, window: answered.window };
+    await show(portWith(() => [{ ...item, anchor, versions: [{ ...item.versions[0]!, closed }] }], async () => "ok").port);
+    expect(host!.querySelector("blockquote")?.textContent).toBe(anchor.quote);
+    expect(host!.textContent).toContain(t.acceptedVersion(9));
+    expect(button(t.accept)).toBeNull();
+    expect(button(t.reopen)).toBeNull();
+  });
+
+  it("shows a previous answer separately and never submits it for the new round", async () => {
+    const original = request("responded", answered);
+    const newer = { ...original, state: "reopened" as const, versions: [
+      ...original.versions, { ...original.versions[0]!, version: 2, instruction: "Navedite i stranicu.", requestedRevision: 9, response: null },
+    ] };
+    await show(portWith(() => [newer], async () => "ok").port);
+    const history = host!.querySelector("details")!;
+    expect(history.querySelector("summary")?.textContent).toBe(t.previous(1));
+    expect(history.textContent).toContain(answered.explanation);
+    expect(history.textContent).not.toContain("Navedite i stranicu.");
+    expect(button(t.accept)).toBeNull();
+  });
+
+  it("offers a fresh read after a conflict without replaying the decision", async () => {
+    let latest = request("responded", answered);
+    const { port } = portWith(() => [latest], async () => "ok");
+    port.accept = vi.fn(async () => "conflict" as const);
+    await show(port);
+    await click(t.accept);
+    expect(button(t.accept)?.disabled).toBe(true);
+    expect(button(t.reopen)?.disabled).toBe(true);
+    latest = { ...request("accepted", answered), rowSeq: 5 };
+    await click(t.refresh);
+    expect(button(t.accept)).toBeNull();
+    expect(host!.querySelector('p[role="alert"]')).toBeNull();
+    expect(port.accept).toHaveBeenCalledTimes(1);
+  });
+});

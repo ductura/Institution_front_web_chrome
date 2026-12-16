@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
-  browserStorage, Card, CONTRASTS, DEFAULT_DISPLAY, MOTIONS, readDisplay, saveDisplay, SegmentedControl, SPACINGS, TEXT_SIZES,
+  browserStorage, Card, CONTRASTS, DEFAULT_DISPLAY, MOTIONS, onDisplayChange, readDisplay, saveDisplay, SegmentedControl, SPACINGS, TEXT_SIZES,
   ThemeSwitch, type DisplayPrefs,
 } from "@ductura/ui";
 
@@ -22,11 +22,12 @@ export function DisplaySettings() {
   const [prefs, setPrefs] = useState<DisplayPrefs>(DEFAULT_DISPLAY);
   useEffect(() => {
     setPrefs(readDisplay(browserStorage));
+    // Keep pressed choices in sync when the appearance panel or another tab changes them.
+    return onDisplayChange(setPrefs);
   }, []);
 
   const change = <K extends keyof DisplayPrefs>(key: K, value: DisplayPrefs[K]) => {
     const next = { ...prefs, [key]: value };
-    setPrefs(next);
     saveDisplay(next, browserStorage);
   };
 

@@ -8,9 +8,25 @@ export function stagingHost() {
 
 // The caller keeps its initial read and existing visibility handling outside staging.
 export function backgroundPoll(read: () => void, period: number, pause?: (event?: Event) => void) {
+  return resettableBackgroundPoll(read, period, pause).stop;
+}
+
+// An out-of-cycle read can start a new period without extending the idle
+// deadline or waking a paused poll.
+export function resettableBackgroundPoll(read: () => void, period: number, pause?: (event?: Event) => void) {
   if (!stagingHost()) {
-    const interval = setInterval(read, period);
-    return () => clearInterval(interval);
+    let interval: ReturnType<typeof setInterval> | undefined = setInterval(read, period);
+    return {
+      reset() {
+        if (interval === undefined) return;
+        clearInterval(interval);
+        interval = setInterval(read, period);
+      },
+      stop() {
+        clearInterval(interval);
+        interval = undefined;
+      },
+    };
   }
   let timer: number | undefined;
   let last = performance.now();
@@ -51,9 +67,16 @@ export function backgroundPoll(read: () => void, period: number, pause?: (event?
   if (!document.hidden) schedule();
   document.addEventListener("visibilitychange", visibility);
   for (const event of activity) document.addEventListener(event, resume, { capture: true, passive: true });
-  return () => {
-    stop();
-    document.removeEventListener("visibilitychange", visibility);
-    for (const event of activity) document.removeEventListener(event, resume, true);
+  return {
+    reset() {
+      if (timer === undefined) return;
+      stop();
+      schedule();
+    },
+    stop: () => {
+      stop();
+      document.removeEventListener("visibilitychange", visibility);
+      for (const event of activity) document.removeEventListener(event, resume, true);
+    },
   };
 }

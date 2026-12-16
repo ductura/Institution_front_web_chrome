@@ -9,9 +9,11 @@ import { browserTransport, createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { LoadAlert } from "../../states/States";
+import { SnapshotReplay } from "./SnapshotReplay";
 import styles from "./AddinWordPage.module.css";
 import { addinWordText as t } from "./messages.hr";
 import { addinWordPath, charactersOf, groupCode, kindOf, sourceOf, stateLine, timeOf } from "./model";
+import { confirmationApi } from "./confirm-link";
 import { endLink, newCode, readLink, readRecord, type AddinRecord, type LinkView, type Read, type RecordText } from "./read";
 
 type Api = ReturnType<typeof createApi>;
@@ -30,7 +32,7 @@ export const WATCH_MS = 5_000;
 export const PAIRED_WATCH_MS = 30_000;
 
 type Shown = { readonly hideAt: number; readonly deadline: number; readonly code: string; readonly until: string; readonly linkId: string };
-type Opened = { readonly recordId: string; readonly receivedAt: string; readonly read: Read<RecordText> | null };
+type Opened = { readonly linkId: string; readonly recordId: string; readonly receivedAt: string; readonly read: Read<RecordText> | null };
 
 /**
  * Student: "Poveži dokument iz Worda" (PROC-DODATAK-WORD, over student.addin-link.* and student.addin-record.get,
@@ -112,7 +114,16 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         cancelConfirmation();
         setOpened(null);
       } else {
-        setOpened(old => old && result.value.records.some(record => record.recordId === old.recordId) ? old : null);
+        const { records, recordCount } = result.value;
+        setOpened(old => {
+          if (!old) return null;
+          const row = records.find(record => record.recordId === old.recordId);
+          if (row) return row.linkId === old.linkId && row.kind === "snapshot" ? old : null;
+          // New snapshots can push an open one out of the newest page.
+          // The assignment history includes earlier links too. The active
+          // pairing was checked above, independently of the snapshot's origin.
+          return pairedId !== null && recordCount > records.length ? old : null;
+        });
       }
       // The code is shown only while its link waits for pairing; paired, expired or replaced, it goes.
       if (result.kind === "ok") {
@@ -180,7 +191,8 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       if (!stagingHost()) return backgroundPoll(reload, PAIRED_WATCH_MS);
       return backgroundPoll(() => {
         pairedPaused.current = false;
-        poll();
+        // Confirmation already owns a fresh, uncached link read.
+        if (!checkEnd.current) poll();
       }, PAIRED_WATCH_MS, () => {
         pairedPaused.current = true;
         setCanEnd(false);
@@ -280,6 +292,9 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           kind: "ok",
           value: { ...(old?.kind === "ok" ? old.value : beforeIssue), link: outcome.link },
         }));
+        // A fast issuance is already fresh for this tick. Recheck immediately
+        // if a tick elapsed during the POST or the code may expire by the next.
+        if (received - requested < WATCH_MS && received + WATCH_MS < hideAt) return;
       }
     } else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.conflict : outcome.kind === "notFound" ? t.gone : t.failed });
     reload();
@@ -298,7 +313,8 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       setRefreshFailed(true);
     }, 30_000);
     check.signal.addEventListener("abort", () => window.clearTimeout(timeout), { once: true });
-    const status = await readLink(call(check.signal), assignmentId);
+    const confirmedCall = call === defaultCall ? confirmationApi(confirming, check.signal) : call(check.signal);
+    const status = await readLink(confirmedCall, assignmentId);
     window.clearTimeout(timeout);
     if (check.signal.aborted) return;
     checkEnd.current = null;
@@ -320,7 +336,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
       }
       return;
     }
-    const outcome = await endLink(call(), assignmentId);
+    const outcome = await endLink(confirmedCall, assignmentId);
     setBusy(null);
     cancelConfirmation();
     if (outcome.kind === "ok" || outcome.kind === "notFound" || outcome.kind === "signedOut") {
@@ -337,7 +353,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
 
   async function toggleText(record: AddinRecord) {
     if (opened?.recordId === record.recordId) { setOpened(null); return; }
-    setOpened({ recordId: record.recordId, receivedAt: record.receivedAt, read: null });
+    setOpened({ linkId: record.linkId, recordId: record.recordId, receivedAt: record.receivedAt, read: null });
     const read = await readRecord(call(), assignmentId, record.recordId);
     if (read.kind === "signedOut") { goToSignIn(here); return; }
     setOpened((now) => (now?.recordId === record.recordId ? { ...now, read } : now));
@@ -407,10 +423,16 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         </ul>
       </Card>
       <Card level={2} title={t.recordsTitle}>
+        {pairedId && !opened && !confirming && !busy && !refreshFailed && (
+          <SnapshotReplay linkId={pairedId} assignmentId={assignmentId} here={here} records={records} call={call} />
+        )}
         <DataTable caption={t.recordsTitle} columns={columns} rows={records} rowKey={(r) => r.recordId} empty={t.recordsEmpty} />
         {recordCount > records.length && <p>{t.recordsMore.replace("{shown}", String(records.length)).replace("{all}", String(recordCount))}</p>}
         {opened !== null && (
           <section aria-label={t.textLabel.replace("{when}", timeOf(opened.receivedAt))} data-testid="addin-text">
+            {!records.some(record => record.recordId === opened.recordId) && (
+              <Button tone="ghost" size="small" onClick={() => setOpened(null)}>{t.hideText}</Button>
+            )}
             {opened.read === null ? <p role="status">{t.textLoading}</p>
               : opened.read.kind === "notFound" ? <LoadAlert body={t.textGone} />
               : opened.read.kind !== "ok" ? <LoadAlert body={t.textFailed} />

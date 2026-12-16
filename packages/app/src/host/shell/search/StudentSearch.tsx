@@ -145,12 +145,16 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
   return (
     <>
       <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={() => show(true)}>
+        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
+          // A pointer click need not focus a button. Give Dialog the right return target.
+          event.currentTarget.focus({ preventScroll: true });
+          show(true);
+        }}>
         <RailArt name="search" className={styles.art} />
         <span className={styles.label} aria-hidden="true">{searchText.button}</span>
       </button>
       <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
-        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} status={message} onQueryChange={setQuery} onClose={() => show(false)}
+        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {
           const route = index.routes.get(id);
           if (role === "teacher" || role === "admin") targetRoleItem(id);

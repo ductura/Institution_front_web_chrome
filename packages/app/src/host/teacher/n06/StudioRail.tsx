@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type RefObject } from "react";
+import { BASE_PATH } from "../../../bases";
 import { ReviewDialog } from "./ReviewDialogs";
 import d from "./review-dialogs.module.css";
 
@@ -25,6 +26,7 @@ type RailProps = {
 };
 
 const paths = {
+  practice: "M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3z M12 6v15",
   down: "m6 9 6 6 6-6", close: "M6 6l12 12M6 18 18 6", back: "M20 12H4l7-7M4 12l7 7",
   search: "M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0zM16 16l5 5",
   mentor: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9M4 21a8 6 0 0 1 16 0",
@@ -228,6 +230,10 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
         <button type="button" onClick={() => onTool("tools")}><Icon name="tools" />Moji komentari</button>
         <a href={workHref + "/konzultacije"}><Icon name="records" />Zapisnici</a>
         <button type="button" onClick={() => onTool("appearance")}><Icon name="appearance" />Prikaz</button>
+        <a className={s.practice} href={BASE_PATH + "/studio60/index.html?studio=home"} target="_blank" rel="noopener noreferrer"
+          title="Otvori vježbu u novoj kartici. Koristi samo izmišljene podatke jer se promjene čuvaju u pregledniku.">
+          <Icon name="practice" />Vježba na oglednom radu<span aria-hidden="true">↗</span>
+        </a>
       </div>
     </div>
     <div className={s.footer}>

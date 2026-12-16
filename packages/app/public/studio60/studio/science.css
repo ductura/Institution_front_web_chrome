@@ -5,6 +5,14 @@
 .d30 .sc-journal{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:start;gap:18px}
 .d30 .sc-var,.d30 .sc-item{padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0}
 .d30 .sc-var .d-btn{min-height:28px;padding-block:4px;overflow-wrap:anywhere}
+.d30 :where(h2+.sc-storage,.sc-storage+div){margin-top:7px}
+.d30 .sc-storage summary{display:block;cursor:help}
+@media(max-width:480px){
+  .d30 .d-card:has(#sc-name)>.sc-storage summary u{display:block}
+}
+.d30 .sc-storage summary::-webkit-details-marker{display:none}
+.d30 .sc-storage summary:is(:hover,:focus-visible),.d30 .sc-storage[open] summary{text-decoration:underline;text-underline-offset:3px}
+.d30 .sc-storage[open] p{margin-block:8px 0}
 .d30 .sc-note{white-space:pre-wrap;overflow-wrap:anywhere}
 .d30 .sc-result{position:relative;font-variant-numeric:tabular-nums;overflow:hidden;background:linear-gradient(to bottom,transparent 71%,color-mix(in srgb,var(--paperaccent) 5%,transparent)),var(--paper)}
 .d30 .sc-result .d-note{color:var(--ink2)}
@@ -33,6 +41,14 @@
 .d30 .sc-table th,.d30 .sc-table td{padding:9px;border-bottom:1px solid var(--line);min-width:65px;max-width:220px;overflow-wrap:anywhere}
 .d30 .sc-table thead th{position:sticky;top:0;background:var(--bg)}
 .d30 .sc-hi{background:var(--btn);color:var(--btn-text)}
+.d30 .sc-edit-cell{display:block;width:calc(100% + 18px);margin:-9px;padding:9px;background:transparent;color:inherit;font:inherit;text-align:inherit;border:0;cursor:pointer;overflow-wrap:anywhere}
+.d30 .sc-edit-cell:is(:hover,:focus-visible){text-decoration:underline;outline-offset:-3px}
+/* Keep the whole touch target inside its row, even at the end of the scroll area. */
+@media(pointer:coarse){
+  .d30 .sc-table:has(.sc-edit-cell) tbody tr{height:45px}
+  .d30 .sc-table:has(.sc-edit-cell) tbody :is(td,th){vertical-align:middle}
+  .d30 .sc-edit-cell{min-height:44px}
+}
 .d30 #sc-file{max-width:100%}
 @media(max-width:780px){
   .d30 .sc-journal{grid-template-columns:minmax(0,1fr)}

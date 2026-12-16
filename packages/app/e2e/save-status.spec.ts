@@ -6,7 +6,7 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import type { BrowserContext } from "@playwright/test";
 
 import { skipGuide } from "./fixtures/guide";
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, installDefaultRoutes, test, type Page } from "./fixtures/test";
 
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
 
@@ -96,6 +96,27 @@ test("a commit that left before the network went never holds the chip on Sprema 
   await page.keyboard.type(" Izmišljena rečenica nakon prekida.");
   await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
   await expect(said(page)).toHaveText(t.saveLevel.offline);
+});
+
+test("a locally saved edit survives a closed tab before the server acknowledges it", async ({ page, context }) => {
+  const marker = "Izmišljena bilješka spremljena samo na uređaju.";
+  const editor = await openEditor(page);
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže");
+  await skipGuide(page);
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(marker);
+  await expect(editor).toContainText(marker);
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+  await page.close();
+  await context.setOffline(false);
+  // A fresh tab has no editor state. The server still returns its original snapshot.
+  const reopened = await context.newPage();
+  await installDefaultRoutes(reopened);
+  const restored = await openEditor(reopened);
+  await expect(restored).toContainText(marker);
+  await expect(chip(reopened)).not.toContainText("Spremljeno na poslužitelju");
 });
 
 test("network back: Veza je vraćena stays while changes wait and never says the server", async ({ page, context }) => {

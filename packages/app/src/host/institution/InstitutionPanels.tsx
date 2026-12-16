@@ -3,7 +3,7 @@
 import { focusHit, useRoleTarget } from "../shell/search/role-target";
 import { Grouped } from "../shared/Grouped";
 import { useReturnScroll, useReturnState } from "../shared/return-state";
-import { SegmentedControl, Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
+import { SearchField, searchMatcher, SegmentedControl, Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
@@ -388,8 +388,14 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   const t = messagesHr.institutionCourses;
   const unnamed = messagesHr.teacherRoles.unnamed;
   const [asked, setAsked] = useReturnState<string | null>("admin-courses:year", null);
+  const [query, setQuery] = useReturnState("admin-courses:query", "");
   const hit = useRoleTarget("adminCourse:");
-  useEffect(() => { if (hit) setAsked(null); }, [hit]);
+  useEffect(() => {
+    if (hit) {
+      setQuery("");
+      setAsked(null);
+    }
+  }, [hit, setAsked, setQuery]);
   const [state, retry] = useRead<CoursesRead>(async () => {
     // The teachers are read whether or not a year exists: the first course of an institution needs a holder.
     const [years, roles] = await Promise.all([readAcademicYears(), readTeacherRoles()]);
@@ -415,10 +421,11 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   const shownYear = useRef<string | null>(null);
   const created = useCallback((outcome: { academicYear: string; name: string }) => {
     setNext(null);
+    setQuery("");
     setChange({ ok: true, text: nc.outcome.created.replace("{name}", outcome.name).replace("{year}", yearLabel(outcome.academicYear)) });
     if (outcome.academicYear === shownYear.current) retryRef.current();
     else setAsked(outcome.academicYear);
-  }, []);
+  }, [setAsked, setQuery]);
   // An ended sign-in goes to the sign-in and back to this page; without a page to return to it only says so.
   const ended = useCallback(() => {
     if (here !== undefined) goToSignIn(here);
@@ -426,11 +433,11 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   }, [here]);
   const focused = useRef<typeof hit>(null);
   useEffect(() => {
-    if (hit && hit !== focused.current && state.kind === "ok" && state.value.courses.some(course => course.courseId === hit.id)) {
+    if (hit && !query && hit !== focused.current && state.kind === "ok" && state.value.courses.some(course => course.courseId === hit.id)) {
       focusHit(document.getElementById("kolegij-" + hit.id));
       focused.current = hit;
     }
-  }, [hit, state]);
+  }, [hit, query, state]);
   useReturnScroll(state.kind === "ok");
   // A year picked in the list asks again for its own courses.
   const first = useRef(true);
@@ -458,18 +465,28 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
     );
   }
   const names = (people: readonly { name: Parameters<typeof displayName>[0] }[]) => people.map((p) => displayName(p.name, unnamed)).join(", ");
+  const matches = searchMatcher(query);
+  const visible = new Set(courses.filter(course => !query.trim() || matches([
+    course.name, course.holder && displayName(course.holder.name, unnamed), names(course.team),
+    ...course.groups.flatMap(group => [group.name, names(group.teachers)]),
+  ].join(" "))));
   return (
     <section aria-label={t.yearHeading.replace("{year}", yearLabel(year))}>
       <div role="status">{change?.ok === true ? <p>{change.text}</p> : null}</div>
       <div role="alert">{change !== null && !change.ok ? <p>{change.text}</p> : null}</div>
       <Select label={t.yearsLabel} value={year} options={years.map((y) => ({ value: y, label: yearLabel(y) }))}
-        onChange={(event) => setAsked(event.target.value)} />
+        onChange={(event) => { setQuery(""); setAsked(event.target.value); }} />
+      {courses.length > 0 && <div className={styles.list}>
+        <SearchField fill label="Kolegij, nastavnik ili grupa" value={query} onChange={setQuery} resultCount={visible.size} />
+        {visible.size === 0 && <p role="status">Nema kolegija za taj upit.</p>}
+      </div>}
       {/* Daniel 9. 12.: the teacher's course card (TaskCard) in the course hue: the name, one line of facts and
           "Kolegij za sljedeću godinu"; the team, the groups and their tools open under the chevron. */}
       {courses.length === 0 ? <Card level={2} title={t.emptyYear}><p>{t.emptyNote}</p></Card> : (
-        <div className={styles.list}><TaskCardList label={t.yearHeading.replace("{year}", yearLabel(year))}>
+        <div className={styles.list} hidden={!visible.size}><TaskCardList label={t.yearHeading.replace("{year}", yearLabel(year))}>
+          {/* Keep unfinished group forms mounted while filtering. */}
           {courses.map((course) => (
-            <TaskCard key={course.courseId} as="li" slot={courseSlot(course.name)} title={course.name}
+            <TaskCard key={course.courseId} as="li" hidden={!visible.has(course)} slot={courseSlot(course.name)} title={course.name}
               heading={{ level: 2, id: `kolegij-${course.courseId}` }}
               meta={<>
                 <span>{count(course.students, t.enrolled)}</span>

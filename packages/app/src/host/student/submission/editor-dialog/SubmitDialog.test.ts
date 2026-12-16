@@ -129,6 +129,30 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
   });
 
+  it("an optional declaration with an available form does not block explicit submission", async () => {
+    const s = server({ ...DRAFT, declarationRequired: false, state: "none", draft: null });
+    await show(s);
+    expect(dialog().textContent).not.toContain(dt.fillFirst);
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.dialogTitle);
+    expect(submitWork).not.toHaveBeenCalled();
+    submitWork.mockResolvedValue({ kind: "nepoznato" });
+    await click(button(st.submit));
+    expect(submitWork).toHaveBeenCalledTimes(1);
+    expect(s.puts).toEqual([]);
+  });
+
+  it("an optional draft keeps voluntary confirmation available and still respects offline mode", async () => {
+    net.online = false;
+    await show(server({ ...DRAFT, declarationRequired: false }));
+    expect(document.getElementById(EDITOR_CONFIRM_ID)).not.toBeNull();
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.submit);
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
   it("Predaj rad holds while the declaration is not confirmed, and nothing is sent", async () => {
     await show(server({ ...DRAFT, draft: null }));
     const submit = button(t.confirmSubmit);

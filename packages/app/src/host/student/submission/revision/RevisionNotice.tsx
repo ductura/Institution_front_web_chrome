@@ -10,12 +10,14 @@ import { readRevisionDue } from "../../../../../../../src/client/revision-due";
 import { sendRevisionStatus } from "../../../../../../../src/client/revision-send";
 import { atOf } from "../steps/time";
 import { readRevisionRequest, type RevisionCall, type RevisionRead } from "./contract";
+import styles from "./RevisionNotice.module.css";
 import { revisionText as t } from "./messages.hr";
 
 const defaultCall = () => createApi() as unknown as RevisionCall;
 
 export type RevisionNoticeProps = {
   readonly assignmentId: string;
+  readonly workHref?: string;
   /** On the declaration step the block also asks to look at the declaration again (PR-14, option c). */
   readonly onDeclaration?: boolean;
   /** A returned submission needs the normal confirmation step. Null means already there. */
@@ -26,9 +28,10 @@ export type RevisionNoticeProps = {
   readonly send?: (documentId: string) => Promise<number | null>;
 };
 
-export default function RevisionNotice({ assignmentId, onDeclaration = false, resubmitHref, readDue = readRevisionDue, call = defaultCall, send = (documentId) => sendRevisionStatus(documentId, "") }: RevisionNoticeProps) {
+export default function RevisionNotice({ assignmentId, workHref, onDeclaration = false, resubmitHref, readDue = readRevisionDue, call = defaultCall, send = (documentId) => sendRevisionStatus(documentId, "") }: RevisionNoticeProps) {
   const [read, setRead] = useState<RevisionRead | null>(null);
-  const [wholeWork, setWholeWork] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [route, setRoute] = useState<"whole" | "passage" | "unknown">("unknown");
   const [sending, setSending] = useState<"idle" | "sending" | number | null>("idle");
   useEffect(() => {
     let live = true;
@@ -39,17 +42,17 @@ export default function RevisionNotice({ assignmentId, onDeclaration = false, re
       // The notification alone cannot distinguish a return of the submission from
       // an individual revision request. Only the latter uses revision-send.
       const due = resubmitHref !== undefined && next.kind === "ready" && next.request
-        ? await readDue(next.request.documentId) : null;
+        ? await readDue(next.request.documentId).catch(() => ({ kind: "unavailable" as const })) : null;
       if (!live) return;
-      setWholeWork(due?.kind === "ready" && !!due.returned);
+      setRoute(due === null ? "passage" : due.kind !== "ready" ? "unknown" : due.returned ? "whole" : "passage");
       setRead(due?.kind === "signedOut" ? { kind: "session-expired" } : next);
     });
     return () => { live = false; };
     // `call` is stable per mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assignmentId, resubmitHref, readDue]);
+  }, [assignmentId, resubmitHref, readDue, attempt]);
   if (read === null || read.kind !== "ready" || read.request === null) return null;
-  const { comment, dueAt, documentId } = read.request;
+  const { comment, dueAt, documentId, createdAt } = read.request;
   const outcome = sending === "idle" || sending === "sending" ? null : sending;
   const sendNow = () => {
     if (sending === "sending" || sending === 200) return;
@@ -66,11 +69,18 @@ export default function RevisionNotice({ assignmentId, onDeclaration = false, re
   const due = dueAt === null ? null : atOf(dueAt);
   return (
     <StepPanel id="sb-revision-h" level={2} title={t.title} tag={due === null ? t.tag : t.dueTag.replace("{due}", due)}>
-      <p className="note">{t.lead}</p>
-      <StepKv label={t.comment}>{comment}</StepKv>
+      <div className={styles.feedback}>
+        <div className={styles.heading}><strong>{t.comment}</strong><time dateTime={createdAt}>{atOf(createdAt)}</time></div>
+        <p dir="auto">{comment}</p>
+        {workHref && <a href={workHref}>{t.openWork}</a>}
+      </div>
+      {route !== "unknown" && <p className="note">{route === "whole" ? t.lead : t.passage}</p>}
       <StepKv label={t.due}>{due ?? t.dueMissing}</StepKv>
       {onDeclaration && <p className="note">{t.declaration}</p>}
-      {wholeWork ? (
+      {route === "unknown" ? <>
+        <p className="note" role="status">{t.checkFailed}</p>
+        <Button tone="secondary" onClick={() => retry(n => n + 1)}>{t.retry}</Button>
+      </> : route === "whole" ? (
         <p>{resubmitHref ? <a href={resubmitHref}>{t.reviewSubmission}</a> : t.confirmSubmission}</p>
       ) : <>
         <p>

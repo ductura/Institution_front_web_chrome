@@ -223,19 +223,22 @@ export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }
   const shown = read !== null && read.kind === "ready";
   const focus = useAppearance().look === "Focus";
   useReturnScroll(shown);
-  const [target, setTarget] = useReturnState("courses:target", { id: "", version: 0 });
+  const [target, setTarget] = useReturnState("courses:target", "");
   const groups = shown && !focus ? bySemester(read.courses) : null;
   return (
     <Frame title={home.courses} lede={home.coursesLede} align="start">
       <State read={read} retry={retry} here="/student/moji-kolegiji" base={base} />
-      {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} onFocusCourse={focus ? id => setTarget(old => ({ id, version: old.version + 1 })) : undefined} /> : null}
+      {shown && read.courses.length > 0 ? <CourseSearch base={base} courses={read.courses} onFocusCourse={focus ? setTarget : undefined} /> : null}
       {shown ? <UnrecognisedNotice base={base} count={unrecognised} /> : null}
       {shown && read.courses.length === 0 ? (
         <PageState kind="empty" text={t.coursesEmpty} action={<EnrollLink base={base} />} />
 
       ) : null}
       {shown && groups === null && read.courses.length > 0 ? (
-        <FocusList items={read.courses} initialIndex={Math.max(0, read.courses.findIndex(c => c.id === target.id))} key={target.version}>
+        <FocusList items={read.courses} pager={[
+          Math.max(0, read.courses.findIndex(c => c.id === target)),
+          index => setTarget(read.courses[index]!.id),
+        ]}>
           {courses => <TaskCardList label={home.courses}>{courses.map((c: Course) => <MyCourseCard key={c.id} c={c} states={read.states} now={now} heading={2} />)}</TaskCardList>}
         </FocusList>
       ) : null}

@@ -134,3 +134,39 @@ it("clears a controlled query once on Escape and leaves paginated lists to the h
   expect(host.textContent).not.toContain("Clear search");
   expect(host.querySelector("tbody")?.textContent).toContain("Žir");
 });
+
+it("Escape returns focus to the column summary without dismissing the surrounding dialog", () => {
+  document.body.append(host);
+  mount();
+  const outer = vi.fn();
+  document.addEventListener("keydown", outer);
+  try {
+    click("summary");
+    const box = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    box.focus();
+    click("input[type=checkbox]");
+    const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => { box.dispatchEvent(escape); });
+    expect(host.querySelector("details")!.open).toBe(false);
+    expect(document.activeElement).toBe(host.querySelector("summary"));
+    expect(escape.defaultPrevented).toBe(true);
+    expect(outer).not.toHaveBeenCalled();
+    expect(localStorage.getItem(key)).toBe('["total"]');
+  } finally {
+    document.removeEventListener("keydown", outer);
+  }
+});
+
+it("keeps the picker open during changes and closes after an outside click without taking focus", () => {
+  document.body.append(host);
+  mount();
+  click("summary");
+  click("input[type=checkbox]");
+  expect(host.querySelector("details")!.open).toBe(true);
+  const search = host.querySelector<HTMLInputElement>("input[type=search]")!;
+  search.focus();
+  click("input[type=search]");
+  expect(host.querySelector("details")!.open).toBe(false);
+  expect(document.activeElement).toBe(search);
+  expect(host.querySelectorAll("thead th")).toHaveLength(2);
+});

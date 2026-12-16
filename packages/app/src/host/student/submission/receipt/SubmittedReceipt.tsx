@@ -25,6 +25,7 @@ import { Engraving } from "../../../teacher/n06/StudioPaper";
 import { replayLink } from "../../../teacher/n09/entry";
 import styles from "../../../submitted/overview.module.css";
 import SheetSummary from "../sheet/SheetSummary";
+import { historyText } from "../history/messages.hr";
 
 /** What the page reads for a submitted work; the server's routes by default, recorded ones in tests. */
 export type SubmittedPorts = {
@@ -115,12 +116,13 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
         <a href={screen.workHref}>Otvori rad</a>
         <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>
         <a href="#potvrda-rada">Potvrda predaje</a>
+        <a href="#povijest-predaja">{historyText.title}</a>
       </SubmittedOverview>
       <div className={styles.receipt} id="potvrda-rada" tabIndex={-1}>
         <ReceiptScreen {...screen} given={given} code={code} summary={<>
           {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
           <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
-          <SummaryPanel replayHref={replayLink(replay, "receipt")} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
+          <SummaryPanel replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
             online={online} workHref={screen.workHref} onRetry={() => setAttempt((n) => n + 1)}
             assignmentId={assignmentId} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }}
             onAddNote={async () => ({ kind: "nepoznato" })} onNoteAdded={() => undefined} />

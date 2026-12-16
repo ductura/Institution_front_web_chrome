@@ -41,9 +41,16 @@ function options(c,blank=false){
 function where(c,b){
  return `<div class="d-between dc-where"><div>${select('dcParagraph','Odlomak rada',options(c),b.id)}</div>${button('jump','U radu','ArrowUpRight','soft',`data-id="${h(b.id)}"`)}</div>`
 }
-const none='<div class="d-empty">Prvo napiši odlomak u radu.</div>';
+function none(c){
+ const waiting=c.privateReview&&c.teacher&&!c.imported;
+ return `<div class="d-empty"${waiting?' data-await-first-text':''}>${waiting?'Kad student napiše prvi odlomak, uz njega možeš dodati bilješku.':'Prvo napiši odlomak u radu.'}</div>`;
+}
 function picker(c){
- q(c,'#dcParagraph')?.addEventListener('change',e=>{c.pick(e.target.value);prefs(c).inkId=null;c.refresh()})
+ q(c,'#dcParagraph')?.addEventListener('change',e=>{
+  const focused=c.privateReview&&e.target===document.activeElement;
+  c.pick(e.target.value);prefs(c).inkId=null;c.refresh();
+  if(focused)q(c,'#dcParagraph')?.focus({preventScroll:true})
+ })
 }
 function hop(c,el){const id=el.dataset.id;if(find(c,id))c.jump(id);else c.toast('Odlomak više nije dostupan.')}
 const audioMax=310000,totalAudio=800000,maxSeconds=35;
@@ -56,21 +63,37 @@ function shareableTranscript(c,a,b){
 function shareableAudio(c,a,b){
  return !!(c.privateReview&&c.teacher&&!c.imported&&D30.host.audio&&a&&a.role===author(c)&&safeAudio(a.clip)&&b&&b.text===a.text);
 }
+function voiceActions(trigger,open){
+ const card=trigger.closest('.dc-message'),panel=card.querySelector('.dc-sharing');
+ trigger.setAttribute('aria-expanded',String(open));
+ panel.hidden=!open;
+ (open?panel.querySelector('button'):trigger).focus()
+}
 function soundCards(c){
  let list=db(c).voice;
  if(!list.length)return '<p class="d-empty">Ovdje će se pojaviti komentari uz odlomke rada.</p>';
  return list.map((a,i)=>{
   const b=find(c,a.pid);
+  const transfer=shareableTranscript(c,a,b),audio=shareableAudio(c,a,b);
+  const sharing=transfer||audio;
+  const panelId='dc-sharing-'+i;
+  const heading=b?.heading||'U radu';
+  const jump=sharing
+   ?`<button type="button" class="d-btn quiet" data-do="jump" data-id="${h(b.id)}" title="${h(heading)}">${icon('ArrowUpRight')}<span>${h(heading)}</span></button>`
+   :b?button('jump',cut(heading,32),'ArrowUpRight','quiet',`data-id="${h(b.id)}"`):'<small>Odlomak uklonjen</small>';
   return `<section class="d-card d-stack dc-message"><div class="d-between"><b>${h(a.by)}</b><small class="d-note">${h(a.at)}</small></div>
   <div class="d-quote">${h(cut(a.text,145))}</div>
   ${!b||b.text!==a.text?'<small class="d-note">Izvorni je ulomak promijenjen. Provjeri kontekst.</small>':''}
   ${safeAudio(a.clip)?`<audio controls preload="metadata" aria-label="Glasovni komentar" src="${h(a.clip)}"></audio>`:''}
   ${a.note?`<div><div class="d-kicker">${a.clip?'Ručni prijepis':'Bilješka'}</div><p class="dc-pre">${h(a.note)}</p></div>`:''}
-  ${shareableAudio(c,a,b)?button('shareVoice','Podijeli snimku','Send','soft',`data-i="${i}"`):''}
-  ${shareableTranscript(c,a,b)?button('prepareTranscript','Pripremi tekst za studenta','MessageSquareText','soft',`data-i="${i}"`)+
-    '<small class="d-note">Prije slanja pregledaj komentar. Prijenos teksta ne uključuje zvuk.</small>':''}
-  <div class="d-between">${b?button('jump',cut(b.heading||'U radu',32),'ArrowUpRight','quiet',`data-id="${h(b.id)}"`):'<small>Odlomak uklonjen</small>'}
-  ${a.role===author(c)?button('removeVoice','Ukloni','Trash2','quiet',`data-i="${i}"`):''}</div></section>`
+  <div class="d-between">${jump}
+  ${sharing?button('voiceActions','Dijeljenje','ChevronDown','quiet',`aria-expanded="false" aria-controls="${panelId}" aria-label="Dijeljenje · ${h(heading)} · ${h(a.at)}"`):''}
+  ${a.role===author(c)?button('removeVoice','Ukloni','Trash2','quiet',`data-i="${i}"`):''}</div>
+  ${sharing?`<div class="dc-sharing d-stack" id="${panelId}" role="group" aria-label="Dijeljenje sa studentom" hidden>
+   ${audio?button('shareVoice','Podijeli snimku','Send','soft',`data-i="${i}"`):''}
+   ${transfer?button('prepareTranscript',a.clip?'Pripremi tekst za studenta':'U komentar','MessageSquareText','soft',`data-i="${i}" aria-description="Prije slanja pregledaj komentar za studenta."`):''}
+   <small class="d-note">${transfer&&a.clip?'Prijenos teksta ne uključuje zvuk. ':''}Slanje potvrđuješ zasebno.</small>
+  </div>`:''}</section>`
  }).join('')
 }
 function renderVoice(c){
@@ -88,8 +111,8 @@ function renderVoice(c){
   </div>
   ${field('dcTranscript','Ručni prijepis ili bilješka','','Upiši poruku uz odlomak…','area','maxlength="1800"')}
   <div class="d-between">${button('sendAudio','Dodaj komentar','MessageSquareText','primary')+button('goInk','Označi rukom','PenLine','quiet')}</div>
-  <p class="d-note">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici dok ga izričito ne podijeliš. Tekst bilješke ostaje privatan dok ne potvrdiš slanje.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
- </section>`:none}</div>
+  <p class="d-note" id="dcVoicePrivacy">${D30.host.nativeTools?'Zvuk ostaje u ovoj kartici dok ga izričito ne podijeliš. Tekst bilješke ostaje privatan dok ne potvrdiš slanje komentara studentu.':'Za vježbu koristi samo ogledni sadržaj. Komentar se sprema u ovaj preglednik za obje uloge. Možeš dodati i samu bilješku.'}</p>
+ </section>`:none(c)}</div>
  <div class="d-stack dc-rail"><div class="d-between"><h3>Uz ovaj rad</h3><span class="d-tag">${db(c).voice.length}</span></div>
  ${soundCards(c)}</div></div>`
 }
@@ -102,11 +125,22 @@ function mountVoice(c){
  const transcript=get('#dcTranscript');
  const notes=c.privateReview&&!c.imported?(prefs(c).transcripts??=new Map()):null;
  if(notes){
+  for(const trigger of c.root.querySelectorAll('[data-do=voiceActions]')){
+   trigger.closest('.dc-message').addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&trigger.getAttribute('aria-expanded')==='true'){
+     e.preventDefault();voiceActions(trigger,false)
+    }
+   })
+  }
   transcript.value=notes.get(b.id)||'';
+  transcript.setAttribute('aria-describedby','dcMsg dcVoicePrivacy');
+  control('sendAudio').setAttribute('aria-describedby','dcVoicePrivacy');
   transcript.addEventListener('input',()=>{
    if(transcript.value)notes.set(b.id,transcript.value);else notes.delete(b.id);
   });
  }
+ // Unsent clips belong to the current review UI, never the serialized notebook.
+ const clips=notes?(prefs(c).audioDrafts??=new Map()):null;
  const paint=canvas.getContext?.('2d');
  let live=true,draft='',stream,rec,context,analyser,watch,timer,frame,cancelled=false,busy=false;
  function meter(){
@@ -136,14 +170,20 @@ function mountVoice(c){
   control('goInk').disabled=busy;
   const shared=document.querySelector('#d-teacher [data-do=sharedVoice]');
   if(shared)shared.disabled=busy||!!draft;
-  if(notes)for(const button of c.root.querySelectorAll('[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"]'))button.disabled=busy||!!draft;
+  if(notes)for(const button of c.root.querySelectorAll('[data-do=voiceActions],[data-do="prepareTranscript"],[data-do="removeVoice"],[data-do="shareVoice"]'))button.disabled=busy||!!draft;
   control('clearAudio').hidden=!draft;
-  paragraph.disabled=busy||!!draft;
+  paragraph.disabled=busy||(!clips&&!!draft);
   get('.dc-rec').classList.toggle('dc-on',recording)
  }
  function clear(){
+  clips?.delete(b.id);
   draft='';audio.pause();audio.replaceChildren();audio.hidden=true;audio.load();
   clock.textContent='00:00';msg('Spremno za novu snimku.');toggle()
+ }
+ function preview(clip){
+  draft=clip;
+  audio.innerHTML='<source src="'+h(draft)+'">';audio.load();audio.hidden=false;toggle();
+  msg('Poslušaj snimku pa dodaj komentar ili odbaci zvuk.')
  }
  function prepare(blob){
   if(!live)return;toggle(false,true);
@@ -151,7 +191,8 @@ function mountVoice(c){
   if(!blob.size||blob.size>audioMax||!/^audio\/(mpeg|mp4|aac|ogg|webm|wav|x-wav|x-m4a|m4a|mp3|flac)$/.test(type)){
    toggle();msg('Dodaj kraći zvuk do 310 kB u formatu MP3, M4A, OGG, WAV ili WebM.');return
   }
-  if(db(c).voice.reduce((s,n)=>s+(n.clip?.length||0),0)+Math.ceil(blob.size*4/3)+60>totalAudio){
+  const pending=clips?[...clips.values()].reduce((sum,item)=>sum+item.clip.length,0):0;
+  if(db(c).voice.reduce((s,n)=>s+(n.clip?.length||0),pending)+Math.ceil(blob.size*4/3)+60>totalAudio){
    toggle();msg('Nema mjesta za još jednu snimku. Dodaj tekst ili ukloni svoju raniju snimku.');return
   }
   const reader=new FileReader();
@@ -159,7 +200,8 @@ function mountVoice(c){
   reader.onload=()=>{
    if(!live)return;
    if(!safeAudio(reader.result)){toggle();msg('Format nije podržan.');return}
-   draft=reader.result;audio.innerHTML='<source src="'+h(draft)+'">';audio.load();audio.hidden=false;toggle();msg('Poslušaj snimku pa dodaj komentar ili odbaci zvuk.')
+   clips?.set(b.id,{text:b.text,clip:reader.result});
+   preview(reader.result);
   };
   reader.readAsDataURL(blob.slice(0,blob.size,type))
  }
@@ -209,17 +251,30 @@ function mountVoice(c){
  document.addEventListener('visibilitychange',hide);window.addEventListener('pagehide',close);
  audioState.set(c.root,{pending:()=>busy||!!draft,record:start,stopRec:stop,uploadAudio(){input.click()},clearAudio:clear,sendAudio(){
   if(busy)return;const note=val(c,'#dcTranscript');
-  if(!draft&&!note)return msg('Prvo snimi poruku, dodaj zvuk ili upiši bilješku.');
-  notes?.delete(b.id);
-  db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});c.refresh('Komentar je dodan uz odlomak.')
+  if(!draft&&!note){
+   if(notes)transcript.focus();
+   return msg('Prvo snimi poruku, dodaj zvuk ili upiši bilješku.');
+  }
+  const keyboard=notes&&control('sendAudio').matches(':focus-visible');
+  notes?.delete(b.id);clips?.delete(b.id);
+  db(c).voice.unshift({id:c.uid(),role:author(c),by:user(c),pid:b.id,text:b.text,clip:draft,note,at:c.now()});
+  if(notes&&!note){
+   c.redraw();c.toast('Zvuk je dodan samo u ovoj kartici.')
+  }else c.refresh('Komentar je dodan uz odlomak.');
+  if(keyboard)q(c,'#dcTranscript')?.focus()
  }});
- meter();toggle();if(!D30.host.recordVoice&&(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia))msg('Ako preglednik ne može snimati, dodaj datoteku do 310 kB ili upiši bilješku.');
+ const saved=clips?.get(b.id);
+ if(saved&&saved.text===b.text)preview(saved.clip);
+ else if(saved)clips.delete(b.id);
+ meter();toggle();if(!draft&&!D30.host.recordVoice&&(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia))msg('Ako preglednik ne može snimati, dodaj datoteku do 310 kB ili upiši bilješku.');
  return close
 }
 register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
  if(cmd==='jump')return hop(c,el);
  if(cmd==='goInk')return c.go('ink');
- if((cmd==='prepareTranscript'||cmd==='removeVoice')&&c.privateReview&&audioState.get(c.root)?.pending())return;
+ if(c.privateReview&&['voiceActions','prepareTranscript','shareVoice','removeVoice'].includes(cmd)&&audioState.get(c.root)?.pending())return;
+ if(cmd==='voiceActions')return voiceActions(el,el.getAttribute('aria-expanded')!=='true');
+ if(cmd==='shareVoice'||cmd==='prepareTranscript')voiceActions(el.closest('.dc-message').querySelector('[data-do=voiceActions]'),false);
  if(cmd==='sharedVoice'&&c.privateReview&&c.teacher&&!c.imported)return D30.host.audio();
  if(cmd==='shareVoice'){
   const a=db(c).voice[Number(el.dataset.i)],b=a&&find(c,a.pid);
@@ -234,7 +289,16 @@ register('voice',{render:renderVoice,mount:mountVoice,action(c,cmd,el){
  if(cmd==='removeVoice'){
   const i=+el.dataset.i;if(db(c).voice[i]?.role!==author(c))return;
   if(!el.dataset.ask){el.dataset.ask='1';el.textContent='Potvrdi uklanjanje';return}
-  db(c).voice.splice(i,1);return c.refresh('Komentar je uklonjen.')
+  const keyboard=c.privateReview&&el.matches(':focus-visible');
+  const [removed]=db(c).voice.splice(i,1);
+  if(c.privateReview&&!removed.note){
+   c.redraw();c.toast('Zvuk je uklonjen iz ove kartice.')
+  }else c.refresh('Komentar je uklonjen.');
+  if(keyboard){
+   const remaining=c.root.querySelectorAll('[data-do=removeVoice]');
+   (remaining[i]||remaining[i-1]||q(c,'#dcTranscript'))?.focus()
+  }
+  return
  }
  audioState.get(c.root)?.[cmd]?.()
 }});
@@ -390,7 +454,10 @@ function mountSheet(c,isBoard,obj,changed,onCard){
   if(e.type!=='pointerup')return;
   if(s.tool==='arrow'&&s.pts.length<2)return;
   paths.push(s);g.innerHTML=marks(paths);
-  if(s.note)q(c,'#dcPinText').value='';
+  if(s.note){
+   q(c,'#dcPinText').value='';
+   prefs(c).pinDrafts?.delete(obj.pid)
+  }
   paint();changed()
  }
  svg.addEventListener('pointerdown',down);svg.addEventListener('pointermove',move);
@@ -443,7 +510,7 @@ function inkList(c,sheet){
  ${button('revisit',cut(one(s.text),68),'PenLine','quiet',`data-id="${h(s.id)}"`)}</div>`).join('')}</div>`:''}</div>`
 }
 function renderInk(c){
- const b=focus(c),sheet=inkSheet(c);if(!sheet)return none;
+ const b=focus(c),sheet=inkSheet(c);if(!sheet)return none(c);
  const lines=wrap(cut(one(sheet.text),1200),23.8),H=Math.max(210,lines.length*41+61);
  return `<div class="d-split dc-wrap dc-draw"><div class="d-stack">${where(c,b)}
  ${sheet.text!==b.text?`<div class="d-between"><span class="d-note">Oznake uz prethodni tekst.</span>${button('current','Otvori trenutačni tekst','RefreshCcw','soft')}</div>`:''}
@@ -460,6 +527,15 @@ function renderInk(c){
 register('ink',{render:renderInk,mount(c){
  picker(c);
  const sheet=inkSheet(c);if(!sheet)return;
+ if(c.privateReview&&!c.imported){
+  const drafts=prefs(c).pinDrafts??=new Map(),field=q(c,'#dcPinText');
+  const pending=drafts.get(sheet.pid);
+  if(pending?.text===sheet.text)field.value=pending.note;
+  field.addEventListener('input',()=>{
+   if(field.value)drafts.set(sheet.pid,{text:sheet.text,note:field.value});
+   else drafts.delete(sheet.pid)
+  })
+ }
  return mountSheet(c,false,sheet,()=>{
   const sheets=db(c).ink;if(!sheets.includes(sheet))sheets.unshift(sheet);
   q(c,'#dcInkList').innerHTML=inkList(c,sheet);c.save()
@@ -478,6 +554,9 @@ register('ink',{render:renderInk,mount(c){
 
 // A shared consultation surface, separate from the student's manuscript.
 const washes=['#f5dfd4','#dbece8','#f4e9c2','#e1e6f4'];
+function cardFooter(a,b){
+ return words(wrap((b?'↗ '+(b.heading||'U radu'):'')+(b?'   ·   ':'')+a.by,15.2),15,110,12,16,pigment(a.t),1)
+}
 function cards(c,obj,active){
  return obj.cards.map(a=>{
   const color=pigment(a.t),b=find(c,a.pid);
@@ -488,7 +567,7 @@ function cards(c,obj,active){
   <circle cx="17" cy="21" r="4" fill="${color}"/>
   <g font-family="Arial,sans-serif"><g font-weight="700">${words(wrap(a.head,10.3),30,27,16,19,color,1)}</g>
   ${words(wrap(a.body,12.1),15,52,15,18,'#343228',3)}
-  ${words(wrap((b?'↗ '+(b.heading||'U radu'):'')+(b?'   ·   ':'')+a.by,15.2),15,110,12,16,color,1)}
+  <g class="dc-card-link">${cardFooter(a,b)}</g>
   </g></g>`
  }).join('')
 }
@@ -505,6 +584,9 @@ function activeCard(c){
  if(prefs(c).newCard)return;
  return board.cards.find(x=>x.id===prefs(c).card)||board.cards[0]
 }
+function cardLink(b){
+ return b?`<p class="d-quote">${h(cut(one(b.text),138))}</p>${button('jump','Otvori u radu','ArrowUpRight','quiet',`data-id="${h(b.id)}"`)}`:''
+}
 function cardForm(c){
  const a=activeCard(c),b=find(c,a?.pid),list=db(c).board.cards;
  return `<div class="d-card d-stack dc-inspector">
@@ -514,7 +596,7 @@ function cardForm(c){
  ${field('dcBody','Sadržaj',a?.body||'','Dogovor ili otvoreno pitanje…','area','maxlength="420"')}
  ${select('dcTone','Boja',Object.fromEntries(swatches.map((v,i)=>[i,v])),a?.t??list.length%4)}
  ${select('dcTarget','Povezani odlomak',options(c,true),b?.id||'')}
- ${b?`<div><p class="d-quote">${h(cut(one(b.text),138))}</p>${button('jump','Otvori u radu','ArrowUpRight','quiet',`data-id="${h(b.id)}"`)}</div>`:''}
+ <div id="dcLink" ${b?'':'hidden'}>${cardLink(b)}</div>
  <div class="d-between">${button('storeCard',a?'Spremi':'Dodaj karticu','Check','primary')+(a?button('deleteCard','Ukloni','Trash2','quiet'):'')}</div>
  ${a?`<div class="d-note">Zadnja izmjena · ${h(a.by)}</div>`:''}</div>`
 }
@@ -529,12 +611,12 @@ function renderBoard(c){
  <g class="dc-lines">${edges(obj)}</g><g class="dc-cards">${cards(c,obj,a?.id)}</g>
  <g class="dc-marks" pointer-events="none">${marks(obj.paths)}</g><g class="dc-temp" pointer-events="none"></g></svg></div>
  ${lower(obj.paths)}</div>
- <p class="d-note">Obje uloge rade na istoj ploči u ovom pregledniku. Položaji, veze i potezi spremaju se odmah. Za uređivanje odaberi Pomakni i dodirni karticu.</p></div>
+ <p class="d-note">${c.privateReview&&!c.imported?'Ploča je privatna. Položaji, veze i potezi spremaju se u tvoje bilješke.':'Obje uloge rade na istoj ploči u ovom pregledniku. Položaji, veze i potezi spremaju se odmah.'} Za uređivanje odaberi Pomakni i dodirni karticu.</p></div>
  <aside class="dc-rail">${cardForm(c)}</aside></div>`
 }
 function pickCard(c,id){
  prefs(c).newCard=!id;prefs(c).card=id;
- c.refresh()
+ c.privateReview?c.redraw():c.refresh()
 }
 function place(obj){
  const plan=[];for(let i=0;i<9;i++){
@@ -544,8 +626,41 @@ function place(obj){
  }
  return plan.sort((a,b)=>a.area-b.area)[0]
 }
-register('board',{render:renderBoard,mount(c){
+function syncCardLink(c,model){
+ const target=q(c,'#dcTarget'),link=q(c,'#dcLink'),card=activeCard(c);
+ const id=prefs(c).cardDrafts?.get(card?.id||'')?.dcTarget??card?.pid;
+ const block=find(model,id);
+ target.value=block?.id||'';
+ link.hidden=!block;
+ link.innerHTML=cardLink(block)
+}
+register('board',{render:renderBoard,firstText(c,next){
+ const target=q(c,'#dcTarget');
+ if(target)for(const [id,label] of Object.entries(options(next)))target.add(new Option(label,id));
+ syncCardLink(c,next);
+ // Preserve drag targets and keyboard focus while restoring saved card labels.
+ const board=db(c).board;
+ for(const node of c.root.querySelectorAll('[data-card]')){
+  const card=board.cards.find(item=>item.id===node.dataset.card);
+  if(card?.pid)node.querySelector('.dc-card-link').innerHTML=cardFooter(card,find(next,card.pid));
+ }
+ return false;
+},mount(c){
  const obj=db(c).board;
+ if(c.privateReview&&!c.imported){
+  const drafts=prefs(c).cardDrafts??=new Map(),id=activeCard(c)?.id||'';
+  for(const name of ['dcTitle','dcBody','dcTone','dcTarget']){
+   const field=q(c,'#'+name),value=drafts.get(id)?.[name];
+   if(value!==undefined)field.value=value;
+   const remember=()=>{
+    drafts.set(id,{...drafts.get(id),[name]:field.value});
+    if(name==='dcTarget')syncCardLink(c,c)
+   };
+   field.addEventListener('input',remember);
+   field.addEventListener('change',remember)
+  }
+  syncCardLink(c,c);
+ }
  q(c,'#dcCardPicker')?.addEventListener('change',e=>pickCard(c,e.target.value));
  return mountSheet(c,true,obj,()=>c.save(),a=>{
   c.save();
@@ -564,10 +679,12 @@ register('board',{render:renderBoard,mount(c){
   if(!a&&obj.cards.length>=12)return c.toast('Na ploči je već 12 kartica. Uredi ili ukloni postojeću.');
   const {x,y}=place(obj),card=a||{id:c.uid(),x,y};
   Object.assign(card,{head,body,pid,t,by});if(!a)obj.cards.push(card);
+  prefs(c).cardDrafts?.delete(a?.id||'');
   prefs(c).newCard=false;prefs(c).card=card.id;mode(c,true).tool='move';return c.refresh('Kartica je spremljena.')
  }
  if(cmd==='deleteCard'&&a){
   if(!el.dataset.ask){el.dataset.ask='1';el.textContent='Potvrdi uklanjanje';return}
+  prefs(c).cardDrafts?.delete(a.id);
   obj.cards=obj.cards.filter(b=>b!==a);obj.edges=obj.edges.filter(pair=>!pair.includes(a.id));
   prefs(c).card='';return c.refresh('Kartica je uklonjena.')
  }
