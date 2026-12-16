@@ -15,9 +15,10 @@ export const mentorJournalText = {
   deniedTitle: "Nemate pristup ovom prikazu",
   backToOwn: "Natrag na moj prostor",
   placementGone: "Ova praksa nije dostupna.",
+  requests: "Pregledaj zahtjeve za mentorstvo",
   noMentorships: {
     title: "Nema mentoriranih studenata",
-    body: "Praksa se otvara uz mentorstvo. Kad prihvatite zahtjev studenta za mentorstvo, moći ćete započeti praksu.",
+    body: "Najprije otvorite mentorstvo ili prihvatite zahtjev studenta. Zatim možete započeti praksu.",
   },
   noPlacements: "Još nema prakse. Započnite je obrascem ispod.",
   placementsTitle: "Prakse",

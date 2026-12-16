@@ -8,7 +8,7 @@
   text-decoration: none;
 }
 .summary::after { content: "→"; }
-.summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.summary:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
 .roster {
   display: grid;
   gap: 14px;
@@ -59,7 +59,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .summary::after { transition: translate 260ms ease; }
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .summary:hover::after { translate: 3px; }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .summary:is(:hover,:focus-visible)::after { translate: 3px; }
 }
 .roster > section > button { width: 100%; }
 .roster[data-selected="false"] > section > button:disabled { display: none; }
@@ -125,7 +125,7 @@
   transform: translateY(-2px) rotate(45deg);
 }
 .toggle[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
-.person .toggle:hover { background: color-mix(in srgb,var(--ink) 10%,transparent); }
+.person .toggle:is(:hover,:focus-visible) { background: color-mix(in srgb,var(--ink) 10%,transparent); }
 .actions { margin-block: 8px 12px; }
 .work { color: var(--ink-2); margin-block-start: 4px; }
 .work + .work { margin-top: 12px; }
@@ -294,7 +294,7 @@
   .roster .segments button { min-height: 44px; padding-inline: 5px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.students > li,.segments button) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.students > li,.segments button,.person .toggle) {
     transition: color 260ms ease, background-color 260ms ease;
   }
 }

@@ -55,6 +55,12 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
     });
     return { host, left };
   };
+  it("returns to the same course when there are no assignments instead of showing an empty chart", async () => {
+    const { host } = await mount([], { status: 200, body: { courses: [{ ...COURSES.courses[0], assignments: [] }] } });
+    expect(host.textContent).toContain(text.firstAssignment);
+    expect(host.querySelector(`a[href="/aplikacija/nastavnik/moji-kolegiji/${COURSE}"]`)?.textContent).toBe(text.openCourse);
+    expect(host.querySelector("[data-chart]")).toBeNull();
+  });
   const section = (host: HTMLElement) => host.querySelector(`section[aria-label="${text.title}"]`)!;
   /** The measure cards in the list as [title, share, students]: what the table's rows said, card by card. */
   const rows = (host: HTMLElement) => [...section(host).querySelectorAll(`ul[aria-label="${text.chartTitle}"] > li[data-measure]`)]

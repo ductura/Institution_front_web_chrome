@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { appHref } from "../../../../../../src/components/shell/nav";
+import step from "../n04/FirstStep.module.css";
+import { coursePagePath } from "../assignment-card/model";
 import { rosterPath } from "../n04/model";
 import { courseStudentsMessages } from "../n04/messages.hr";
 import styles from "./course-aggregate.module.css";
@@ -45,7 +47,13 @@ export default function CourseAggregatePage({ courseId, client, readAssignment, 
     <TeacherPage align="start" title={title} lead={text.lead} loading={text.loading} read={read} retry={() => setAttempt((n) => n + 1)}
       unavailable={text.unavailable} retryLabel={text.retry}
       actions={() => <a className={styles.back} href={appHref(base, rosterPath(courseId))}><span aria-hidden="true">←</span> {courseStudentsMessages.link}</a>}
-      ready={(course) => (
+      ready={(course) => course.assignments.length === 0 ? (
+        <section className={step.start} aria-labelledby="course-first-assignment">
+          <h2 id="course-first-assignment">{text.empty}</h2>
+          <p>{text.firstAssignment}</p>
+          <a className="btn" href={appHref(base, coursePagePath(courseId))}>{text.openCourse}</a>
+        </section>
+      ) : (
         <CourseAggregate courseId={courseId} assignments={course.assignments} port={port} onSignedOut={() => signInToAggregate(base, courseId, leave)} />
       )} />
   );

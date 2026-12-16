@@ -66,8 +66,8 @@
 @container calendar (min-width: 740px) { .suffix { display: inline; } }
 @container calendar (max-width: 300px) { .controls .period button { font-size: 12px; } }
 @media (prefers-reduced-motion: no-preference) {
-  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"])) .agenda { animation: reveal 300ms ease-out; }
-  .agenda li a { transition: color 220ms ease; }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"])) :is(.agenda, .week .empty) { animation: reveal 300ms ease-out; }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .agenda li a { transition: color 220ms ease; }
 }
 @keyframes reveal { from { opacity: 0; transform: translateY(3px); } }
 
@@ -106,7 +106,7 @@
 }
 .week button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .head button { color: var(--gold); font-size: var(--fs-ui); }
-.head button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.head button:is(:hover,:focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
 .dates {
   display: grid;
   grid-template-columns: repeat(7,minmax(0,1fr));
@@ -158,7 +158,7 @@
   }
   .summary button span { color: var(--gold); }
   .summary button[aria-pressed="true"], .summary button:hover { color: var(--gold); }
-  .summary button[aria-pressed="true"] { font-weight: 650; }
+  .summary button[aria-pressed="true"] { box-shadow: inset 0 -1px var(--gold); }
   .dates button small { display: none; }
 }
 @media (prefers-reduced-motion:no-preference) {

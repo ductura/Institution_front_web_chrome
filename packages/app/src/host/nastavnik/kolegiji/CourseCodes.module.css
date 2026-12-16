@@ -72,4 +72,7 @@
   :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"])) .list .actions a {
     transition: color 230ms ease, background-color 240ms ease, scale 140ms ease;
   }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .list .actions a:active {
+    scale: .98;
+  }
 }

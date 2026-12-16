@@ -6,6 +6,9 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as practice from "../practice-journal/read";
+import * as queue from "./dashboard-queue";
+import * as mentorship from "../../../../../../src/client/mentorship-requests";
 import { HostContext, type HostValue } from "../../context";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { forgetTeamReads } from "../teaching-team/team-read";
@@ -262,6 +265,7 @@ describe("N-01 compact course list", () => {
   afterEach(() => {
     act(() => root?.unmount());
     document.body.innerHTML = "";
+    vi.restoreAllMocks();
   });
 
   it("shows the name, the year and the tasks, and one link to the course page", async () => {
@@ -288,6 +292,13 @@ describe("N-01 compact course list", () => {
   });
 
   it("selects a day without navigation and links to the correct mentorship inbox", async () => {
+    vi.spyOn(mentorship, "readMentorshipRequests").mockResolvedValueOnce({
+      kind: "ready", requests: [{ requestId: "test", studentName: "Ana Test", workType: "essay", requestedAt: "2026-01-01" }],
+    });
+    vi.spyOn(practice, "readPlacements").mockResolvedValueOnce({kind: "ok", placements: [{
+      placementId: "abc", mentorshipId: "m1", organisationName: "Škola", startsOn: "2026-01-01",
+      endsOn: "2026-01-10", entryCount: 2, signedThrough: null,
+    }]});
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -300,10 +311,13 @@ describe("N-01 compact course list", () => {
     await act(async () => next.click());
     expect(days.filter(day => day.getAttribute("aria-pressed") === "true")).toEqual([next]);
     expect(host.querySelector('a[href$="/radovi-uz-mentora#zahtjevi"]')).not.toBeNull();
-    expect(host.querySelector('a[href$="/radovi-uz-mentora/dnevnik-prakse"]')).not.toBeNull();
+    expect(host.querySelector('a[href$="/radovi-uz-mentora/dnevnik-prakse#praksa-abc"]')).not.toBeNull();
   });
 
-  it("offers a real first step without invented deadlines or counts when there are no courses", async () => {
+  it("offers a first step and keeps pending mentorships when there are no courses", async () => {
+    vi.spyOn(mentorship, "readMentorshipRequests").mockResolvedValueOnce({
+      kind: "ready", requests: [{ requestId: "test", studentName: "Ana Test", workType: "essay", requestedAt: "2026-01-01" }],
+    });
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -312,7 +326,8 @@ describe("N-01 compact course list", () => {
     });
     expect(host.querySelector("h2")?.textContent).toBe(t.empty);
     expect(host.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/nastavnik/zadatak/novi");
-    expect(host.textContent).not.toContain("Na redu");
+    expect(host.textContent).not.toContain("Pregled radova");
+    expect(host.querySelector('a[href$="#zahtjevi"]')?.textContent).toContain("Ana Test");
     expect(host.textContent).not.toContain("Ogledni podaci");
   });
 
@@ -320,6 +335,9 @@ describe("N-01 compact course list", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
+    vi.spyOn(queue, "reviewQueue").mockResolvedValueOnce({
+      rows: [{ assignmentId: "task2", title: "Prva predaja", count: 1, student: "s1" }], incomplete: false,
+    });
     const earlier = { ...COURSE, id: "c2", name: "Drugi kolegij", assignments: [
       { ...COURSE.assignments[0]!, id: "task2", title: "Prva predaja", dueAt: "2099-01-03T11:00:00.000Z" },
     ] };
@@ -328,7 +346,7 @@ describe("N-01 compact course list", () => {
     });
     const review = host.querySelector('section[aria-label="Na redu"] a');
     expect(review?.textContent).toContain("Pregled radova");
-    expect(review?.getAttribute("href")).toBe("/aplikacija/nastavnik/brz-put?zadatak=task2");
+    expect(review?.getAttribute("href")).toBe("/aplikacija/nastavnik/brz-put?zadatak=task2&student=s1");
     const direct = host.querySelector('a[href$="/moji-kolegiji/c2"]');
     expect(direct?.textContent).toContain(earlier.name);
     expect(direct?.closest("details")).toBeNull();

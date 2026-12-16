@@ -79,11 +79,11 @@ function Week({ items, anchor, today, selected, onSelect }: {
           ))}
         </div>
         <div aria-live="polite">
-          <p className={styles.count}>{selected ? weekdayText(selected) + ", " : ""}{t.resultCount(visible.length)}</p>
+          {visible.length > 0 && <p className={styles.count}>{selected ? weekdayText(selected) + ", " : ""}{t.resultCount(visible.length)}</p>}
           {visible.length ? <Days items={visible} key={selected} /> : <p className={styles.empty}>{items.length ? t.emptyDay : t.empty}</p>}
         </div>
       </section>
-      <section className={styles.summary} aria-labelledby="calendar-summary">
+      {items.length > 0 && <section className={styles.summary} aria-labelledby="calendar-summary">
         <div className={styles.head}><h2 id="calendar-summary">{t.summary}</h2></div>
         {days.map(({ day, count, label, props }) => (
           <button type="button" key={day} {...props}
@@ -91,7 +91,7 @@ function Week({ items, anchor, today, selected, onSelect }: {
             {label}{" "}<span>{count}</span>
           </button>
         ))}
-      </section>
+      </section>}
     </div>
   );
 }

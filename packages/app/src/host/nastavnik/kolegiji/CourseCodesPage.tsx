@@ -1,5 +1,7 @@
 "use client";
 
+import step from "../../teacher/n04/FirstStep.module.css";
+
 import { useEffect, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -68,10 +70,10 @@ export default function CourseCodesPage({ courses, ports }: { courses: readonly 
   const { base } = useHost();
   if (courses.length === 0) {
     return (
-      <section className="card center" data-testid="kolegiji-prazno">
+      <section className={step.start} data-testid="kolegiji-prazno">
         <h2>{t.empty}</h2>
         <p className="note">{t.emptyLead}</p>
-        <a className="btn secondary" href={appHref(base, "/nastavnik/moji-kolegiji")}>{t.toCourses}</a>
+        <a className="btn" href={appHref(base, "/nastavnik/moji-kolegiji")}>{t.toCourses}</a>
       </section>
     );
   }

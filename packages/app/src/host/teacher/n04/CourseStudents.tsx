@@ -1,5 +1,7 @@
 "use client";
 
+import step from "./FirstStep.module.css";
+
 import layout from "./roster.module.css";
 import { InlineChoice } from "./InlineChoice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -175,7 +177,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
       )}
       ready={(roster) => roster.students.length === 0 ? (
         <>
-        <section className="card center" aria-labelledby="n04-prazno">
+        <section className={step.start} aria-labelledby="n04-prazno">
           <h2 id="n04-prazno">{text.emptyTitle}</h2>
           <p className="note">{text.emptyBody}</p>
           <a className="btn" href={appHref(base, issueCodePath(courseId))}>{text.emptyAction}</a>

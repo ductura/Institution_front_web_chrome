@@ -149,6 +149,8 @@ describe("TeacherCalendarPage in the browser", () => {
   it("says an empty period is empty", async () => {
     const { host } = await mount([{ status: 200, body: { items: [] } }]);
     expect(host.textContent).toContain(t.empty);
+    expect(host.querySelector("#calendar-summary")).toBeNull();
+    expect(host.querySelectorAll("button time")).toHaveLength(7);
   });
 
   it("an unavailable read is an error with a real second read, never an empty calendar", async () => {

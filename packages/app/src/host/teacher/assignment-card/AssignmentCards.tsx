@@ -498,7 +498,10 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
       router.replace(appHref(base, `${coursePagePath(askCode)}?kod=${encodeURIComponent(askCode)}`));
     }
   }, [askCode, base, courses, router]);
-  if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik/moji-kolegiji")} />;
+  if (courses.length === 0) return <div className={list.courses}>
+    <AssignmentCards courses={courses} here={appHref(base, "/nastavnik/moji-kolegiji")} />
+    <TeacherDashboard courses={courses} now={Date.now()} />
+  </div>;
   return <CoursesCalm courses={courses} />;
 }
 

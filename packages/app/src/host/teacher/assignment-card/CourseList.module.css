@@ -101,7 +101,7 @@ details[open] > .toggle::before { transform: translateY(-2px) rotate(45deg); }
 }
 
 .shortcuts {display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
-.courses .shortcuts a {display:inline-flex;align-items:center;color:var(--course-gold);font-weight:500}
+.courses .shortcuts a {display:inline-flex;min-height:44px;align-items:center;color:var(--course-gold);font-weight:500}
 .courses {container:courses / inline-size;--sage:#99c9b9;--remainder:#767971}
 :global(html[data-theme="light"]) .courses {--sage:#287764;--remainder:#989b96}
 .courses section[data-appearance-card] > button[aria-expanded] {
@@ -116,7 +116,11 @@ details[open] > .toggle::before { transform: translateY(-2px) rotate(45deg); }
 }
 .manage {margin-top:24px;color:var(--ink-2)}
 .manage > summary {cursor:pointer;padding:12px 0;font-size:var(--fs-ui)}
-.manage > summary:hover {color:var(--course-gold)}
+.manage > summary:is(:hover,:focus-visible) {color:var(--course-gold)}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .manage > summary {transition:color 240ms ease}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .manage[open] > :not(summary) {animation:unfold 300ms ease-out}
+}
 
 .firstCourse {
   padding-block: clamp(24px, 5vw, 56px);

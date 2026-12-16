@@ -16,6 +16,7 @@ export type SearchData = {
 
 /** The palette's lines and where each leads (a route of the app, without the base). */
 export type SearchIndex = {
+  readonly teacherTasks?: ReadonlyMap<string, { courseId: string; title: string }>;
   readonly incompleteRosters?: boolean;
   readonly commands: readonly Command[];
   readonly routes: ReadonlyMap<string, string>;

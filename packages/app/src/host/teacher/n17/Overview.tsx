@@ -1,5 +1,7 @@
 "use client";
 
+import step from "../n04/FirstStep.module.css";
+
 import { useReturnState } from "../../shared/return-state";
 import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
@@ -15,6 +17,8 @@ import {
   afterDeadlineText, allRows, cardDeadline, filteredRows, groupFilterOptions, stateFilterOptions, type N17StateFilter, deadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText,
   unavailablePort, workHref, type N17Card, type N17Port, type N17Row, type N17Read,
 } from "./model";
+import { rosterPath } from "../n04/model";
+import { courseStudentsMessages } from "../n04/messages.hr";
 import { n17Messages as text } from "./messages.hr";
 import ExportActions from "./ExportActions";
 import { exportCourses } from "./export";
@@ -65,7 +69,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
     <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
       unavailable={text.unavailable} retryLabel={text.retry} notice={scope}
       ready={(cards) => cards.length === 0 ? (
-        <section className="card center" aria-labelledby="n17-prazno">
+        <section className={step.start} aria-labelledby="n17-prazno">
           <h2 id="n17-prazno">{text.emptyTitle}</h2>
           <p className="note">{text.emptyBody}</p>
           <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}</a>
@@ -126,7 +130,11 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
                   <p className="note" role="alert">{text.cardUnavailable}</p>
                   <div className="acts"><button type="button" className="btn secondary" onClick={retry}>{text.retry}</button></div>
                 </>
-              ) : card.rows.length === 0 ? <p className="note">{text.noStudents}</p> : (
+              ) : card.rows.length === 0 ? (
+                <p className="note">{text.noStudents} {card.courseId && (
+                  <a href={appHref(base, rosterPath(card.courseId))}>{courseStudentsMessages.link}</a>
+                )}</p>
+              ) : (
                 <>
                   <p className="meta">{summaryLine(card.rows)}</p>
                   <MarkedRows table={view === "table"} card={card} rows={shown(card.rows)} active={expanded} base={base} />

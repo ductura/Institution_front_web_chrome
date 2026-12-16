@@ -11,6 +11,7 @@
   font:500 1.8rem/1.2 var(--ff-display);
   letter-spacing:-.02em;
 }
+.layout .line {min-height:44px}
 .line {margin-bottom:20px}
 .line {
   display:flex;
@@ -24,7 +25,7 @@
 .layout :is(a,summary):hover,.choice:hover { color:var(--course-gold,var(--accent)); }
 .row {
   display:grid;
-  grid-template-columns:2.3rem minmax(0,1fr) auto;
+  grid-template-columns:minmax(var(--number-width,2.3rem),max-content) minmax(0,1fr) auto;
   align-items:center;
   gap:14px;
   min-height:74px;
@@ -33,6 +34,16 @@
   cursor:pointer;
   font:550 1.06rem/1.35 var(--ff-ui);
   list-style:none;
+}
+/* The widest count sets the start of every title, including three-digit totals. */
+@supports (grid-template-columns:subgrid) {
+  .layout > section:has(> .row) {
+    display:grid;
+    align-content:start;
+    grid-template-columns:minmax(var(--number-width,2.3rem),max-content) minmax(0,1fr) auto;
+  }
+  .layout > section > :is(.line,.row) {grid-column:1/-1}
+  .layout > section > .row {grid-template-columns:subgrid}
 }
 .row:last-child {border-bottom:1px solid var(--rule-2)}
 .row::-webkit-details-marker {display:none}
@@ -52,7 +63,7 @@
 }
 .choice time {color:var(--ink-2)}
 .week {padding-inline-start:clamp(20px,3cqi,40px);border-inline-start:1px solid var(--rule-2)}
-.week .line a {font-size:var(--fs-ui)}
+.week .line a {display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:var(--fs-ui)}
 .days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:15px 0}
 .days button {
   display:grid;place-items:center;gap:4px;
@@ -64,7 +75,7 @@
 .days button[aria-current] {color:var(--course-gold)}
 .days button[aria-pressed=true] {background:var(--course-gold);color:var(--ground)}
 .days button[aria-pressed=true] small {color:inherit}
-.event {display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:10px;padding-block:9px}
+.event {display:grid;align-items:center;min-height:44px;box-sizing:border-box;grid-template-columns:3.2em minmax(0,1fr);gap:10px;padding-block:9px}
 .event time {color:var(--course-gold);font-variant-numeric:tabular-nums}
 .week p {color:var(--ink-2);font-size:var(--fs-ui)}
 .legend {display:flex;gap:8px 14px;flex-wrap:wrap;font-size:.81rem;color:var(--ink-2)}
@@ -80,7 +91,8 @@
 @container courses (max-width:720px) {
   .layout {grid-template-columns:100%;margin-bottom:28px}
   .week {border:0;padding:0}
-  .row {gap:8px;grid-template-columns:1.9rem minmax(0,1fr) auto}
+  .layout, .row {--number-width:1.9rem}
+  .row {gap:8px}
   .row b {font-size:1.5rem}
   .line {margin-bottom:14px}
   .layout h2,.line h2 {font-size:1.56rem}
@@ -104,12 +116,17 @@ dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
 .course:last-of-type {border-bottom:1px solid var(--rule-2)}
 .course i {font-style:normal}
 .course > i {font-size:1.28rem;color:var(--ink-2)}
-.course:hover,.course:hover > i,.row:hover i {color:var(--course-gold)}
+.course:is(:hover,:focus-visible),.course:is(:hover,:focus-visible) > i,.row:is(:hover,:focus-visible) i {color:var(--course-gold)}
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.course,.course > i,.row > i) {transition:color .25s ease, transform .25s ease}
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.row,.course):hover > i {transform:translateX(3px)}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(a.row,.course):is(:hover,:focus-visible) > i {transform:translateX(3px)}
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .meter > i {animation:showMeter 320ms ease-out}
+  @keyframes showMeter {from {opacity:0}}
 }
 @container courses (max-width:720px) {
   .course {grid-template-columns:minmax(0,1fr) minmax(0,auto) auto;gap:12px;padding:17px 0}
   .date {max-width:7em}
+}
+@media (max-width:680px) {
+  .compose :is(input,textarea,select) {font-size:max(16px,var(--fs-ui));max-width:100%}
 }

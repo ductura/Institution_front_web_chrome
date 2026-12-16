@@ -5,12 +5,12 @@ import { Dialog, hrCount, Select } from "@ductura/ui";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { createApi } from "../../../../../../src/client/api";
 import { readAssignmentVersion } from "../../../../../../src/client/teacher-assignment";
-import { readMentorshipRequests, type MentorshipCall } from "../../../../../../src/client/mentorship-requests";
+import { readMentorshipRequests, type MentorshipCall, type MentorshipRequest } from "../../../../../../src/client/mentorship-requests";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
 import { useReturnState } from "../../shared/return-state";
 import { relativeDateTime } from "../../student/home/format";
-import { readEntries, readPlacements } from "../practice-journal/read";
+import { readEntries, readPlacements, type Placement } from "../practice-journal/read";
 import { readCalendar, type CalendarRead } from "../calendar/port";
 import { addDays, dayText, groupByDay, itemHref, metaText, rangeOf, timeText, weekdayText, weekStart } from "../calendar/model";
 import { loadAggregate, type AggregateView } from "../course-aggregate/model";
@@ -19,6 +19,8 @@ import CourseAnnouncements from "../n04/announcements/CourseAnnouncements";
 import { waitingFor } from "../practice-journal/model";
 import { coursePagePath, nextDeadline, taskPaths } from "./model";
 import { assignmentCardMessages as t } from "./messages.hr";
+import { useReviewLedger } from "./review-ledger";
+import { reviewQueue, type ReviewRow } from "./dashboard-queue";
 import ui from "./TeacherDashboard.module.css";
 
 type Courses = { courses: readonly TeacherCourse[] };
@@ -102,76 +104,110 @@ export function UpcomingDeadlines({ courses, now }: Courses & { now: number }) {
   </section>;
 }
 
-export function TeacherDashboard({ courses, now }: Courses & { now: number }) {
+type Journals = {
+  unsigned: Placement[];
+  check: Placement[];
+  incomplete: boolean;
+};
+
+function Priorities({ courses }: Courses) {
   const { base } = useHost();
-  const [requests, setRequests] = useState<{ count: number; name?: string | null } | null>(null);
-  const [journal, setJournal] = useState<{ count: number; id?: string; label?: string } | null>(null);
-  const [counts, setCounts] = useState<Map<string, number> | null>(null);
+  const ledger = useReviewLedger();
+  const [attempt, retry] = useState(0);
+  const [requests, setRequests] = useState<readonly MentorshipRequest[] | null>();
+  const [journals, setJournals] = useState<Journals>();
+  const [review, setReview] = useState<Awaited<ReturnType<typeof reviewQueue>>>();
+  const [checking, setChecking] = useState(false);
+  const journalHref = appHref(base, mentoring + "/dnevnik-prakse");
+  const inbox = appHref(base, mentoring) + "#zahtjevi";
   useEffect(() => {
     let live = true;
     const call = createApi();
+    setRequests(undefined);
+    setJournals(undefined);
+    setReview(undefined);
     void readMentorshipRequests(call as unknown as MentorshipCall).then(r => {
-      if (live && r.kind === "ready") setRequests({ count: r.requests.length, name: r.requests[0]?.studentName ?? null });
+      if (live) setRequests(r.kind === "ready" ? r.requests : null);
     });
-    void readPlacements(call).then(async r => {
-      if (!live || r.kind !== "ok") return;
-      const candidate = r.placements.find(p => p.entryCount > 0 && !p.signedThrough)
-        ?? r.placements.find(p => p.entryCount > 0);
-      setJournal({ count: r.placements.length });
-      if (!candidate) return;
-      const read = await readEntries(call, candidate.placementId);
-      if (!live || read.kind !== "ok") return;
-      const pending = waitingFor(read.entries, read.signoffs);
-      const hours = pending.reduce((total, entry) => total + entry.hours, 0);
-      if (pending.length) setJournal({ count: 1, id: candidate.placementId,
-        label: candidate.organisationName + ", " + hours.toLocaleString("hr-HR") + " h" });
+    void readPlacements(call).then(r => {
+      if (!live) return;
+      const nonempty = r.kind === "ok" ? r.placements.filter(p => p.entryCount > 0) : [];
+      setJournals({
+        unsigned: nonempty.filter(p => p.signedThrough === null),
+        check: nonempty.filter(p => p.signedThrough !== null),
+        incomplete: r.kind !== "ok",
+      });
+    });
+    void reviewQueue(courses, Date.now(), call, ledger, () => live).then(result => {
+      if (live) setReview(result);
     });
     return () => { live = false; };
-  }, []);
-  useEffect(() => {
-    let live = true;
-    setCounts(null);
-    const ids = [...new Set(courses.flatMap(c => c.assignments.map(a => a.id)))];
-    async function read() {
-      const result = new Map<string, number>();
-      for (let i = 0; live && i < ids.length; i += 500) {
-        const response = await createApi()("teacher.assignment-submissions.post", {
-          params: undefined, query: undefined, body: { assignmentIds: ids.slice(i, i + 500) },
-        });
-        if (!response.ok) return;
-        for (const a of response.body.assignments) {
-          result.set(a.assignmentId.toLowerCase(), a.submissions.filter(s => s.submitted).length);
-        }
-      }
-      if (live) setCounts(result);
-    }
-    void read().catch(() => undefined);
-    return () => { live = false; };
-  }, [courses]);
-  const tasks = courses.flatMap(c => c.assignments).sort((a, b) => {
-    const x = Date.parse(a.dueAt) - now, y = Date.parse(b.dueAt) - now;
-    return (x < 0 ? 1 : 0) - (y < 0 ? 1 : 0) || Math.abs(x) - Math.abs(y);
-  });
-  const task = tasks.find(a => counts?.get(a.id.toLowerCase())) ?? tasks.find(a => !counts?.has(a.id.toLowerCase()));
+  }, [attempt, courses, ledger]);
+
+  // A signature date alone cannot tell whether a later correction still needs a signature.
+  // Read journal entries only on demand and in small batches.
+  async function checkSignatures(current: Journals) {
+    if (checking) return;
+    setChecking(true);
+    const call = createApi();
+    const batch = current.check.slice(0, 3);
+    const answers = await Promise.all(batch.map(p => readEntries(call, p.placementId)));
+    const extra = batch.filter((_, i) => {
+      const r = answers[i];
+      return r?.kind === "ok" && waitingFor(r.entries, r.signoffs).length > 0;
+    });
+    setJournals(old => old !== current ? old : {
+      unsigned: [...old.unsigned, ...extra], check: old.check.slice(batch.length),
+      incomplete: old.incomplete || answers.some(r => r.kind !== "ok"),
+    });
+    setChecking(false);
+  }
+
+  const busy = !review || requests === undefined || !journals;
+  const failed = review?.incomplete || requests === null || journals?.incomplete;
+  const waiting = journals?.unsigned ?? [];
+  const work = (row: ReviewRow) => <a key={row.assignmentId} className={ui.row}
+    href={appHref(base, taskPaths(row.assignmentId).fastPath) + "&student=" + encodeURIComponent(row.student)}>
+    <b title={row.count === null ? "Otvori predane radove" : "Nepregledani radovi"}>{digits(row.count)}</b>
+    <span>Pregled radova<small>{row.title}</small></span><i aria-hidden="true">→</i></a>;
+  const journal = (p: Placement) => <a className={ui.row} key={p.placementId} href={journalHref + "#praksa-" + p.placementId}>
+    <b>01</b><span>Dnevnik za potpis<small>{p.organisationName}</small></span><i aria-hidden="true">→</i></a>;
+  const rows = review?.rows ?? [];
+  const remaining = Math.max(0, rows.length - 1) + Math.max(0, waiting.length - 1);
+  return <section aria-label="Na redu">
+    <div className={ui.line}><h2>Na redu</h2><small>Danas</small></div>
+    {rows[0] && work(rows[0])}
+    {requests?.length ? <a className={ui.row} href={inbox}><b>{digits(requests.length)}</b>
+      <span>{requests.length === 1 ? "Zahtjev za mentorstvo" : "Zahtjevi za mentorstvo"}<small>{requests[0]?.studentName || "Pregled zahtjeva studenata"}</small></span><i aria-hidden="true">→</i></a> : null}
+    {waiting[0] && journal(waiting[0])}
+    {remaining > 0 && <details><summary className={ui.choice}>Ostale obveze ({remaining})</summary>
+      {rows.slice(1).map(work)}{waiting.slice(1).map(journal)}
+    </details>}
+    {busy && <p role="status">Učitavanje obveza…</p>}
+    {!busy && !failed && !rows.length && !requests?.length && !waiting.length && !journals.check.length &&
+      <p role="status">Nema obveza za danas.</p>}
+    {journals?.check.length ? <button className="btn secondary small" type="button" disabled={checking}
+      onClick={() => void checkSignatures(journals)}>{checking ? "Provjera potpisa…" : "Provjeri potpise u dnevnicima"}</button> : null}
+    {failed && <div>
+      <p role="status">Neke obveze nisu dostupne.</p>
+      {review?.incomplete && <a className={ui.choice} href={appHref(base, "/nastavnik/brz-put")}>Otvori Brzi put</a>}
+      {requests === null && <a className={ui.choice} href={inbox}>Otvori zahtjeve za mentorstvo</a>}
+      {journals?.incomplete && <a className={ui.choice} href={journalHref}>Otvori dnevnike prakse</a>}
+      <button className="btn secondary small" type="button" disabled={busy || checking} onClick={() => retry(n => n + 1)}>Pokušaj ponovno</button>
+    </div>}
+  </section>;
+}
+
+export function TeacherDashboard({ courses, now }: Courses & { now: number }) {
   return <>
     <div className={ui.layout}>
-      <section aria-label="Na redu">
-        <div className={ui.line}><h2>Na redu</h2><small>Danas</small></div>
-        {task && <a className={ui.row} href={appHref(base, taskPaths(task.id).fastPath)}>
-          <b title="Predani radovi">{digits(counts?.get(task.id.toLowerCase()) ?? null)}</b>
-          <span>Pregled radova<small>{task.title}</small></span><i aria-hidden="true">→</i></a>}
-        {requests?.count !== 0 && <a className={ui.row} href={appHref(base, mentoring) + "#zahtjevi"}><b>{digits(requests?.count ?? null)}</b>
-          <span>{requests?.count === 1 ? "Zahtjev za mentorstvo" : "Zahtjevi za mentorstvo"}<small>{requests?.name || "Pregled zahtjeva studenata"}</small></span><i aria-hidden="true">→</i></a>}
-        {journal?.count !== 0 && <a className={ui.row} href={appHref(base, mentoring + "/dnevnik-prakse") + (journal?.id ? "#praksa-" + journal.id : "")}><b>{digits(journal?.count ?? null)}</b>
-          <span>{journal?.id ? "Dnevnik za potpis" : "Dnevnici prakse"}<small>{journal?.label ?? "Pregled zapisa i potpisa"}</small></span><i aria-hidden="true">→</i></a>}
-        {!task && requests?.count === 0 && journal?.count === 0 && <p>Nema obveza za danas.</p>}
-      </section>
+      <Priorities courses={courses} />
       <Week today={todayOf(now)} />
     </div>
-    <div className={ui.line}>
+    {courses.length > 0 && <div className={ui.line}>
       <h2>Kolegiji <b>{courses.length}</b></h2>
       <div className={ui.legend}><span>Predano</span><span>U pisanju</span><span>Nije započelo</span></div>
-    </div>
+    </div>}
     {courses.map(course => <CourseRow key={course.id} course={course} now={now} />)}
   </>;
 }

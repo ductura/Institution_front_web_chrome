@@ -2,8 +2,11 @@
 
 import { Button, PanelTabs, Select } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { PrivateNotes } from "./PrivateNotes";
+import { useReviewLedger } from "../assignment-card/review-ledger";
+import { confirmReview, inspect, type Check } from "./review";
 import { createApi } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { readTeacherCourses, type TeacherCoursesCall } from "../../../../../../src/components/teacher/teacher-courses-read";
@@ -69,7 +72,9 @@ function TaskChooser({ tasks, current }: { tasks: Tasks; current: string }) {
 }
 
 export default function FastPathPage({ read = readFastPath }: { read?: (assignmentId: string) => Promise<FastPathAnswer> }) {
-  const asked = assignmentOf(useSearchParams().get("zadatak"));
+  const params = useSearchParams();
+  const asked = assignmentOf(params.get("zadatak"));
+  const student = params.get("student");
   const tasks = useTasks();
   // NZ-1: without `?zadatak=` the first assignment of the teacher's courses is shown, with the chooser.
   const assignmentId = asked ?? (tasks?.[0]?.value ?? null);
@@ -80,12 +85,13 @@ export default function FastPathPage({ read = readFastPath }: { read?: (assignme
       </TeacherFrame>
     );
   }
-  return <AssignmentFastPath assignmentId={assignmentId} read={read}
+  return <AssignmentFastPath student={student} assignmentId={assignmentId} read={read}
     chooser={tasks === null ? null : <TaskChooser tasks={tasks} current={assignmentId} />} />;
 }
 
 /** Not keyed by the assignment: another assignment reads anew, but the chooser above keeps its place and focus. */
-function AssignmentFastPath({ assignmentId, read, chooser }: {
+function AssignmentFastPath({ assignmentId, student, read, chooser }: {
+  student: string | null;
   assignmentId: string; read: (id: string) => Promise<FastPathAnswer>; chooser: React.ReactNode;
 }) {
   const { base } = useHost();
@@ -98,16 +104,26 @@ function AssignmentFastPath({ assignmentId, read, chooser }: {
   }, [assignmentId, retry]);
   return (
     <TeacherPage align="start" title={t.title} lead={t.lead} read={answer} retry={retry} unavailable={t.unavailable} retryLabel={t.retry}
-      notice={chooser} ready={(students) => <FastPathBody key={assignmentId} students={students} hrefOf={(path) => appHref(base, path)} />} />
+      notice={chooser} ready={(students) => <FastPathBody key={assignmentId} assignmentId={assignmentId} student={student} students={students} hrefOf={(path) => appHref(base, path)} />} />
   );
 }
 
 /** The roster and the chosen work; an assignment without works says so in the prototype's words. */
-export function FastPathBody({ students, hrefOf }: { students: readonly FastPathStudent[]; hrefOf: (path: string) => string }) {
+export function FastPathBody({ students, hrefOf, assignmentId, student }: { assignmentId?: string; student?: string | null; students: readonly FastPathStudent[]; hrefOf: (path: string) => string }) {
   const sorted = bySurname(students);
-  const [chosenId, setChosenId] = useState(sorted[0]?.id);
-  // A local reading aid, scoped to this assignment view, never an official review status.
+  const [chosenId, setChosenId] = useState(student ?? sorted[0]?.id);
+  useEffect(() => { if (student) setChosenId(student); }, [student]);
+  const [drafts, setDrafts] = useState<Map<string, string>>(() => new Map());
+  // Drafts have temporary marks. Submitted work is marked only after server confirmation.
   const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set());
+  const updateMark = useCallback((id: string, value: boolean) => {
+    setMarked(previous => {
+      if (previous.has(id) === value) return previous;
+      const next = new Set(previous);
+      if (value) next.add(id); else next.delete(id);
+      return next;
+    });
+  }, []);
   const selected = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     const link = selected.current;
@@ -130,11 +146,8 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
   const index = Math.max(0, sorted.findIndex((s) => s.id === chosenId));
   const current = sorted[index]!;
   const work = liveWorkHref(current.documentId);
-  const toggle = () => setMarked(previous => {
-    const next = new Set(previous);
-    if (!next.delete(current.id)) next.add(current.id);
-    return next;
-  });
+  const documentId = current.documentId;
+  const persistent = assignmentId && current.work === "submitted" && documentId;
   const step = (to: FastPathStudent | undefined, label: string, direction: -1 | 1) => (
     <button type="button" className={styles.step} aria-label={label} title={label} aria-disabled={to === undefined ? "true" : undefined}
       onClick={() => to && setChosenId(to.id)}>
@@ -163,14 +176,22 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
             <span>{index + 1} / {sorted.length}</span>
           </div>
           {step(sorted[index + 1], t.next, 1)}
-          {current.record && <button className={styles.mark} type="button" aria-pressed={marked.has(current.id)}
-            onClick={toggle} aria-describedby="brz-put-note">
+          {persistent && assignmentId ? <Review key={documentId} assignmentId={assignmentId} student={current} update={updateMark} />
+            : current.record && <button className={styles.mark} type="button" aria-pressed={marked.has(current.id)}
+            onClick={() => updateMark(current.id, !marked.has(current.id))} aria-describedby="brz-put-note">
             {marked.has(current.id) ? t.marked : t.mark}
           </button>}
         </div>
-        {current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
+        {!persistent && current.record && <p className={styles.note} id="brz-put-note">{t.note}</p>}
         {current.record ? <Work student={current} record={current.record} summaryHref={work && hrefOf(`${work}#${SUMMARY_ANCHOR}`)} />
           : <p className="note" role="status">{t.notStarted}</p>}
+        {assignmentId && documentId && current.record && <PrivateNotes key={documentId} documentId={documentId}
+          draft={drafts.get(documentId) ?? ""} change={value => setDrafts(old => {
+            const next = new Map(old);
+            if (value) next.set(documentId, value);
+            else if (old.get(documentId) === drafts.get(documentId)) next.delete(documentId);
+            return next;
+          })} />}
         {work && <div className={styles.actions}><a className="btn" href={hrefOf(work)}>{fp.openWork}</a></div>}
       </section>
     </div>
@@ -210,4 +231,40 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
       ]} />
     </>
   );
+}
+
+function Review({ assignmentId, student, update }: {
+  assignmentId: string; student: FastPathStudent; update: (id: string, value: boolean) => void;
+}) {
+  const ledger = useReviewLedger();
+  const [check, setCheck] = useState<Check | "loading" | "saving">("loading");
+  const [retry, refresh] = useState(0);
+  const live = useRef(false);
+  const id = student.documentId!;
+  const record = useCallback((result: Check) => {
+    if (typeof result === "object") ledger?.remember(id, result.reviewedAt ? result.revision : null, result.reviewedAt);
+    if (!live.current) return;
+    update(student.id, typeof result === "object" && !!result.reviewedAt);
+    setCheck(result);
+  }, [id, ledger, student.id, update]);
+  useEffect(() => {
+    let active = true;
+    live.current = true;
+    setCheck("loading");
+    void inspect(id).then(result => { if (active) record(result); });
+    return () => { live.current = false; active = false; };
+  }, [id, record, retry]);
+  const done = typeof check === "object" && !!check.reviewedAt;
+  const action = () => {
+    if (check === "unavailable") { refresh(n => n + 1); return; }
+    if (typeof check !== "object" || done) return;
+    setCheck("saving");
+    void confirmReview(assignmentId, student, check.revision, () => live.current).then(record);
+  };
+  return <button type="button" className={styles.mark} aria-pressed={done} onClick={action}
+    disabled={done || check === "loading" || check === "saving" || check === "stale"}>
+    {check === "loading" ? "Provjera oznake…" : check === "saving" ? "Spremanje…" :
+      check === "stale" ? "Rad se promijenio. Ponovno otvorite zadatak." :
+      check === "unavailable" ? "Provjeri oznaku ponovno" : done ? t.marked : t.mark}
+  </button>;
 }

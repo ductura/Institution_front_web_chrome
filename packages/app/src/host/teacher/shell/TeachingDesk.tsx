@@ -15,30 +15,64 @@ const paths = new Set([
   "/nastavnik/zbirni-pregled", "/nastavnik/radovi-uz-mentora", "/nastavnik/radovi-uz-mentora/dnevnik-prakse",
 ]);
 
-// Warm only the intended destination. The router still owns the navigation
-// and each screen reads its own current data and permissions.
+// The rail links to the institution's home, while the page itself uses the generic route.
+function destination(anchor: Element): string | null {
+  const href = anchor.getAttribute("href");
+  if (!href?.startsWith(BASE + "/") || anchor.matches("[download],[data-edge]") ||
+    (anchor.getAttribute("target") ?? "_self") !== "_self") return null;
+  const target = routerPath(href.split("#")[0]!);
+  const route = target.split("?")[0]!;
+  if (/^\/fakultet\/[a-z0-9-]{2,32}\/nastavnik\/moji-kolegiji$/.test(route)) return target;
+  if (!route.startsWith("/nastavnik/")) return null;
+  for (const template of paths) if (pathMatches(template, route)) return target;
+  return null;
+}
+
 function TeachingHeader({ label }: { label?: string | undefined }) {
   const router = useRouter();
   useEffect(() => {
     let timer: number | undefined;
+    let pending: Element | null = null;
+    let last: { target: string; at: number } | undefined;
+    const cancel = () => {
+      window.clearTimeout(timer);
+      pending = null;
+    };
+    const prepare = (anchor: Element) => {
+      cancel();
+      const target = destination(anchor);
+      if (!target || !anchor.isConnected || document.hidden || !navigator.onLine) return;
+      const at = Date.now();
+      if (last?.target === target && at - last.at < 1000) return;
+      // 'auto' only prepares the shell. These dynamic pages read permissions and
+      // private data in the mounted client, so the route can be prepared separately.
+      router.prefetch(target, { kind: "full" });
+      last = { target, at };
+    };
     const warm = (event: Event) => {
       const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
-      const href = anchor?.getAttribute("href");
-      if (!href?.startsWith(BASE + "/nastavnik/") || anchor?.hasAttribute("data-edge")) return;
-      const target = routerPath(href.split("#")[0]!);
-      const route = target.split("?")[0]!;
-      if (![...paths].some(template => pathMatches(template, route))) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (anchor?.matches(":hover,:focus") || event.type === "touchstart") router.prefetch(target);
-      }, event.type === "pointerover" ? 90 : 0);
+      if (!anchor) return;
+      if (event.type !== "pointerover") {
+        prepare(anchor);
+        return;
+      }
+      // Crossing the icon, count or title within a row must not restart the delay.
+      if (anchor === pending) return;
+      cancel();
+      pending = anchor;
+      timer = window.setTimeout(() => prepare(anchor), 55);
+    };
+    const leave = (event: PointerEvent) => {
+      if (pending && !(event.relatedTarget instanceof Node && pending.contains(event.relatedTarget))) cancel();
     };
     document.addEventListener("pointerover", warm);
+    document.addEventListener("pointerout", leave);
     document.addEventListener("focusin", warm);
     document.addEventListener("touchstart", warm, { passive: true });
     return () => {
-      window.clearTimeout(timer);
+      cancel();
       document.removeEventListener("pointerover", warm);
+      document.removeEventListener("pointerout", leave);
       document.removeEventListener("focusin", warm);
       document.removeEventListener("touchstart", warm);
     };

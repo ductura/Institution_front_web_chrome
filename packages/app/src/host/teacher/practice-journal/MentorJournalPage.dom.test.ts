@@ -123,6 +123,7 @@ describe("MentorJournalPage in the browser", () => {
     expect(text()).not.toContain(t.placementsUnavailable);
     await render(d.call, worksOk([]));
     expect(text()).toContain(t.noMentorships.body);
+    expect(host.querySelector('a[href$="/radovi-uz-mentora#zahtjevi"]')?.textContent).toBe(t.requests);
     expect(forms()).toHaveLength(0);
     await render(d.call, (() => (async () => fail(503, "unavailable")) as never) as never);
     expect(text()).toContain(t.unavailable);

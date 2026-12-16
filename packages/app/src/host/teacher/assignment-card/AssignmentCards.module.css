@@ -249,7 +249,8 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns a.entry::after { transition: transform 230ms ease; }
-  .columns a.entry:is(:hover,:focus-visible)::after { transform: translateX(3px); }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns a.entry:is(:hover,:focus-visible)::after { transform: translateX(3px); }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns :is(a.entry,a.add) { transition: color 230ms ease; }
 }
 /* Keep task actions with their deadline bar when the rail leaves a narrow column. */
 .course[aria-label] .assignments > ul > li[data-slot] {
@@ -390,6 +391,7 @@
 }
 @container course-detail (max-width: 520px) {
   .course[aria-label] .more > :global(.acts) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .course[aria-label] .more :is(input,select,textarea) { font-size: max(16px,var(--fs-ui)); max-width: 100%; }
 }
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .more :is(summary, a, button) {

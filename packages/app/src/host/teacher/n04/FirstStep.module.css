@@ -1,0 +1,17 @@
+/* One starting action per empty teacher view. Keep the action in flow at large text sizes. */
+.start {
+  min-width: 0;
+  padding-block: clamp(24px, 5vw, 56px);
+  border-top: 1px solid var(--rule-2);
+  overflow-wrap: anywhere;
+}
+.start h2 { margin: 0; font: 480 1.75rem/1.2 var(--ff-display); letter-spacing: -.025em; }
+.start p { max-width: 48ch; margin: 12px 0 0; color: var(--ink-2); }
+.start :is(a,button) {
+  box-sizing: border-box;
+  min-height: 44px;
+  max-width: 100%;
+  margin-top: 22px;
+  white-space: normal;
+  text-align: start;
+}

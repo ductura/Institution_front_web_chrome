@@ -1,5 +1,7 @@
 "use client";
 
+import step from "../n04/FirstStep.module.css";
+
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button, Card, PageFrame, PageState, RouteLoading, TextArea, TextField } from "@ductura/ui";
 
@@ -116,7 +118,13 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
       </Card>
     );
   } else if (mentorships.length === 0 && placements.placements.length === 0) {
-    list = <Card level={2} title={t.noMentorships.title}><p>{t.noMentorships.body}</p></Card>;
+    list = (
+      <section className={step.start} aria-labelledby="practice-first-mentorship">
+        <h2 id="practice-first-mentorship">{t.noMentorships.title}</h2>
+        <p>{t.noMentorships.body}</p>
+        <a className="btn" href={appHref(base, "/nastavnik/radovi-uz-mentora") + "#zahtjevi"}>{t.requests}</a>
+      </section>
+    );
   } else {
     const rows = placementRows(placements.placements, students);
     list = (

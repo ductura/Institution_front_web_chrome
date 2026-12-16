@@ -1,5 +1,7 @@
 "use client";
 
+import step from "../n04/FirstStep.module.css";
+
 import { createApi } from "../../../../../../src/client/api";
 import type { MentorshipCall } from "../../../../../../src/client/mentorship-requests";
 import { readMentoredWorks, type MentoredWork, type MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
@@ -10,7 +12,7 @@ import { messagesHr as t } from "../../../../../../locales/hr";
 import { Button, Card, PageFrame } from "@ductura/ui";
 import { mentorPlanText, substitutionText } from "./messages.hr";
 import styles from "./MentorshipsPage.module.css";
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useHost } from "../../context";
 import { useTeacherRead } from "../../pages";
 import { teacherShellHr } from "../shell/messages.hr";
@@ -83,6 +85,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, HREF);
   const signedOut = () => goToSignIn(here);
+  const requestTab = useRef<HTMLButtonElement>(null);
   const [active, setActive] = useState<Action | null>(null);
   useEffect(() => {
     const readHash = () => setActive(actions.find(([id]) => location.hash === "#" + id)?.[0] ?? null);
@@ -126,7 +129,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
           <div className={styles.switch}>
             <button type="button" aria-controls="studenti" aria-pressed={active !== "zahtjevi"}
               onClick={() => setActive(null)}>Moji studenti</button>
-            <button type="button" aria-controls="zahtjevi" aria-pressed={active === "zahtjevi"}
+            <button ref={requestTab} type="button" aria-controls="zahtjevi" aria-pressed={active === "zahtjevi"}
               onClick={() => setActive("zahtjevi")}>
               Zahtjevi
               {value.asked.kind === "ready" && value.asked.requests.length > 0 &&
@@ -154,7 +157,16 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
             <SubstitutionCard call={substitutions} mentorships={people} onSignedOut={signedOut} />
           </div>
           {value.works.length === 0 ? (
-            <Card level={2} center title={mw.empty}><p className="note">{mw.emptyHint}</p></Card>
+            <section className={step.start} aria-labelledby="mentor-first-student">
+              <h2 id="mentor-first-student">{mw.empty}</h2>
+              <p>{mw.emptyHint}</p>
+              {value.asked.kind === "ready" && value.asked.requests.length > 0 && (
+                <button type="button" className="btn" aria-controls="zahtjevi" onClick={() => {
+                  setActive("zahtjevi");
+                  requestTab.current?.focus();
+                }}>Pregledaj zahtjeve</button>
+              )}
+            </section>
           ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
           {people.length > 0 && <div className={styles.collections}>
             <Collection label="Rokovi i termini">
