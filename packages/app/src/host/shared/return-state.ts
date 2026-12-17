@@ -60,8 +60,54 @@ export function useReturnState<T>(field: string, initial: T | (() => T)): [T, Di
   return [value, set];
 }
 
+/** POKRET-M07: the row a person left the list from, by its key, and how far from the top of the window it stood. */
+type Anchor = { row: string; offset: number; near: readonly string[]; group: string | null };
+
+/** A row or a group head that is on the page and not folded away (a closed group's rows are not shown). */
+function shown(el: Element | null): el is HTMLElement {
+  if (!(el instanceof HTMLElement) || !el.isConnected || el.closest("[hidden]")) return false;
+  const fold = el.closest("details:not([open])");
+  return fold === null || el.closest("summary")?.parentElement === fold;
+}
+
+/** The clicked row of a list that marks its rows `data-return-row` (and its groups `data-return-group`). */
+function anchorOf(target: EventTarget | null): Anchor | null {
+  const row = target instanceof Element ? target.closest<HTMLElement>("[data-return-row]") : null;
+  const key = row?.dataset.returnRow;
+  if (!row || !key) return null;
+  const group = row.closest<HTMLElement>("[data-return-group]");
+  const scope = group?.parentElement ?? row.parentElement;
+  const keys = [...(scope?.querySelectorAll<HTMLElement>("[data-return-row]") ?? [])].map((el) => el.dataset.returnRow ?? "");
+  const at = keys.indexOf(key);
+  // The nearest neighbours first, alternately after and before, for when the row itself is gone.
+  const near: string[] = [];
+  for (let step = 1; step < keys.length; step++) {
+    for (const i of [at + step, at - step]) if (i >= 0 && i < keys.length && keys[i]) near.push(keys[i]!);
+  }
+  return { row: key, offset: row.getBoundingClientRect().top, near: near.slice(0, 12), group: group?.dataset.returnGroup ?? null };
+}
+
+const byKey = (name: "row" | "group", key: string) =>
+  document.querySelector(`[data-return-${name}="${CSS.escape(key)}"]`);
+
+/** Where the anchor stands now: the row itself, else its nearest shown neighbour, else its group's head. */
+function place(anchor: Anchor): { el: HTMLElement; same: boolean } | null {
+  const own = byKey("row", anchor.row);
+  if (shown(own)) return { el: own, same: true };
+  for (const key of anchor.near) {
+    const el = byKey("row", key);
+    if (shown(el)) return { el, same: false };
+  }
+  const group = anchor.group === null ? null : byKey("group", anchor.group);
+  const head = group?.querySelector(":scope > summary") ?? group;
+  return shown(head ?? null) ? { el: head as HTMLElement, same: false } : null;
+}
+
 /** Restore after the data arrives. Give expanding rows time to reach the saved
- * offset, but never pull the user back once they start moving on their own. */
+ * offset, but never pull the user back once they start moving on their own.
+ * POKRET-M07: a list that marks its rows brings back the row that was left at the same height in the window, even
+ * after the width changed; a row that is gone gives way to its nearest neighbour or its group, and focus returns
+ * only to the row's own link, never to a control that is not there. */
 export function useReturnScroll(ready = true) {
   const visits = useContext(ReturnContext);
   useLayoutEffect(() => {
@@ -69,20 +115,42 @@ export function useReturnScroll(ready = true) {
     const key = entry(true);
     if (!key) return;
     const values = visit(visits, key);
-    const target = values.get("scrollY");
-    let restoring = typeof target === "number" && target > 0;
+    const saved = values.get("scrollY");
+    const anchor = values.get("anchor") as Anchor | undefined;
+    let restoring = (typeof saved === "number" && saved > 0) || anchor !== undefined;
     let observer: ResizeObserver | undefined;
+    let focused = false;
     const stop = () => {
       restoring = false;
       observer?.disconnect();
     };
-    const restore = () => {
-      if (!restoring || typeof target !== "number" || entry() !== key) return;
-      window.scrollTo({ top: target, behavior: "instant" });
-      if (Math.abs(window.scrollY - target) < 1) stop();
+    const target = (): number | null => {
+      const at = anchor === undefined ? null : place(anchor);
+      if (at !== null) {
+        if (at.same && !focused) {
+          focused = true;
+          at.el.setAttribute("data-returned", "");
+          const active = document.activeElement;
+          if (active === null || active === document.body) at.el.querySelector<HTMLElement>("a[href]")?.focus({ preventScroll: true });
+        }
+        return Math.max(0, window.scrollY + at.el.getBoundingClientRect().top - (at.same ? anchor!.offset : 0));
+      }
+      return typeof saved === "number" && saved > 0 ? saved : null;
     };
-    const remember = () => {
-      if (!restoring && entry() === key) values.set("scrollY", window.scrollY);
+    const restore = () => {
+      if (!restoring || entry() !== key) return;
+      const top = target();
+      if (top === null) return stop();
+      window.scrollTo({ top, behavior: "instant" });
+      if (Math.abs(window.scrollY - top) < 1) stop();
+    };
+    const remember = (event?: Event) => {
+      if (restoring || entry() !== key) return;
+      values.set("scrollY", window.scrollY);
+      if (event?.type !== "click") return;
+      const left = anchorOf(event.target);
+      if (left !== null) values.set("anchor", left);
+      else values.delete("anchor");
     };
     if (restoring) {
       restore();
