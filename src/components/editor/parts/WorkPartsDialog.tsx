@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Checkbox, Dialog, TextArea } from "@ductura/ui";
+// ED-OGL-4: the sample's sheet and field look.
+import { Button, Dialog } from "@ductura/ui";
 
+import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
 import { workPartsMessages as t } from "./messages.hr";
 
 type TextPart = { readonly enabled: boolean; readonly text: string };
@@ -57,33 +59,39 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
   ) {
     const part = draft[key];
     return <>
-      <Checkbox label={label} checked={part.enabled}
-        onChange={(event) => update(key, { ...part, enabled: event.target.checked })} />
-      {part.enabled && <TextArea label={textLabel} value={part.text} placeholder={placeholder}
-        ref={key === initialPart ? initialField : undefined}
-        hint={key === "declaration" && placeholder ? t.declarationHint : undefined}
-        onChange={(event) => update(key, { ...part, text: event.target.value })} />}
+      <label className={styles.check}>
+        <input type="checkbox" checked={part.enabled} onChange={(event) => update(key, { ...part, enabled: event.target.checked })} />
+        <span>{label}</span></label>
+      {part.enabled && <label className={styles.field}><span>{textLabel}</span>
+        <textarea value={part.text} placeholder={placeholder} ref={key === initialPart ? initialField : undefined}
+          onChange={(event) => update(key, { ...part, text: event.target.value })} />
+        {key === "declaration" && placeholder && <small className={styles.note}>{t.declarationHint}</small>}</label>}
     </>;
   }
 
   function toggle(key: "abbreviations" | "romanNumerals" | "endnotes" | "index") {
-    return <Checkbox label={t[key]} checked={draft[key]} hint={t.hints[key]} onChange={(event) => update(key, event.target.checked)} />;
+    return <>
+      <label className={styles.check}>
+        <input type="checkbox" checked={draft[key]} onChange={(event) => update(key, event.target.checked)} />
+        <span>{t[key]}</span></label>
+      <small className={styles.note}>{t.hints[key]}</small>
+    </>;
   }
 
   return (
-    <Dialog open title={t.title} error={error} onClose={onClose} initialFocus={initialField} actions={<>
+    <Dialog open sheet title={t.title} error={error} onClose={onClose} initialFocus={initialField} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
       <Button onClick={apply}>{confirming ? t.confirmOverwrite : t.done}</Button>
     </>}>
-      {confirming && <p role="alert">{t.overwriteWarning}</p>}
-      <p>{t.intro}</p>
-      <h3>{t.front}</h3>
-      <p>{t.frontHint}</p>
+      {confirming && <p role="alert" className={styles.error}>{t.overwriteWarning}</p>}
+      <p className={styles.note}>{t.intro}</p>
+      <h3 className={styles.group}>{t.front}</h3>
+      <p className={styles.note}>{t.frontHint}</p>
       {textPart("declaration", t.declaration, t.declarationText, declarationTemplate)}
       {textPart("acknowledgments", t.acknowledgments, t.acknowledgmentsText)}
       {toggle("abbreviations")}
       {toggle("romanNumerals")}
-      <h3>{t.back}</h3>
+      <h3 className={styles.group}>{t.back}</h3>
       {toggle("endnotes")}
       {toggle("index")}
       {textPart("biography", t.biography, t.biographyText, t.biographyPlaceholder)}

@@ -7,6 +7,7 @@ import { Button, Dialog } from "@ductura/ui";
 import { clampSide, cropInset, MAX_CROP_PERCENT, normalizeCrop, NO_CROP } from "./image-ops";
 import { tableImageMessages as t } from "./messages.hr";
 import styles from "./table-image.module.css";
+import oglStyles from "../../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
 import type { ImageCrop } from "@/domain/document/schema";
 
 type Props = {
@@ -25,14 +26,14 @@ export function CropDialog({ src, initial = NO_CROP, onApply, onClose }: Props) 
   const [crop, setCrop] = useState<ImageCrop>(initial);
   return (
     <Dialog
-      open title={t.cropTitle} onClose={onClose}
+      open sheet title={t.cropTitle} onClose={onClose}
       actions={<>
         <Button tone="quiet" onClick={onClose}>{t.cropCancel}</Button>
         <Button tone="quiet" onClick={() => setCrop(NO_CROP)}>{t.cropReset}</Button>
         <Button onClick={() => onApply(normalizeCrop(crop))}>{t.cropApply}</Button>
       </>}
     >
-      <p>{t.cropNote}</p>
+      <p className={oglStyles.note}>{t.cropNote}</p>
       <div className={styles.cropStage}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={t.cropAlt} />

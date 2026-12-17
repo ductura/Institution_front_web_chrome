@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Dialog, TextField } from "@ductura/ui";
+// ED-OGL-4: the sample's sheet and field look.
+import { Button, Dialog } from "@ductura/ui";
 
 import { MAX_COVER_DATE_CODE_POINTS, MAX_COVER_PLACE_CODE_POINTS, MAX_COVER_STUDY_CODE_POINTS } from "@/domain/document";
 
 import type { CoverFields } from "./cover";
+import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
 import { pagesMessages as t } from "./messages.hr";
 
 type Props = {
@@ -26,25 +28,29 @@ export function CoverDialog({ value, rules, onApply, onClose }: Props) {
   const [draft, setDraft] = useState(value);
   const [refused, setRefused] = useState(false);
   const field = (key: "study" | "place" | "date", label: string, maxLength: number, hint?: string) => (
-    <TextField label={label} hint={hint} value={draft[key]} maxLength={maxLength}
-      onChange={(event) => { setRefused(false); setDraft((previous) => ({ ...previous, [key]: event.target.value })); }} />
+    <label className={styles.field}><span>{label}</span>
+      <input type="text" value={draft[key]} maxLength={maxLength}
+        onChange={(event) => { setRefused(false); setDraft((previous) => ({ ...previous, [key]: event.target.value })); }} />
+      {hint && <small className={styles.note}>{hint}</small>}</label>
   );
   const save = () => {
     if (onApply(draft) === false) { setRefused(true); return; }
     onClose();
   };
   return (
-    <Dialog open title={t.coverTitle} onClose={onClose} actions={<>
+    <Dialog open sheet title={t.coverTitle} onClose={onClose} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
       <Button onClick={save}>{t.saveCover}</Button>
     </>}>
-      <p>{t.coverNote}</p>
+      <p className={styles.note}>{t.coverNote}</p>
       {field("study", t.study, MAX_COVER_STUDY_CODE_POINTS, t.studyHint)}
       {field("place", t.place, MAX_COVER_PLACE_CODE_POINTS)}
       {field("date", t.date, MAX_COVER_DATE_CODE_POINTS, t.dateHint)}
-      {refused && <p role="alert">{t.coverRefused}</p>}
-      <h3>{t.coverRules}</h3>
-      {rules.length > 0 ? <ul>{rules.map((rule) => <li key={rule}>{rule}</li>)}</ul> : <p>{t.coverGeneral}</p>}
+      {refused && <p role="alert" className={styles.error}>{t.coverRefused}</p>}
+      <div className={styles.infoBox}>
+        <h3>{t.coverRules}</h3>
+        {rules.length > 0 ? <ul>{rules.map((rule) => <li key={rule}>{rule}</li>)}</ul> : <p>{t.coverGeneral}</p>}
+      </div>
     </Dialog>
   );
 }

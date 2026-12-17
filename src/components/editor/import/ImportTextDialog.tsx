@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Checkbox, Dialog, TextArea } from "@ductura/ui";
+// ED-OGL-4: the sample's sheet and field look.
+import { Button, Dialog } from "@ductura/ui";
 
+import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
 import { importMessages as t } from "./messages.hr";
 import { IMPORT_MAX_CHARS, isRefusal, isTextFile, prepareImport, type TextImport } from "./text-import";
 
@@ -48,16 +50,21 @@ export function ImportTextDialog({ onImport, onClose, now = () => new Date() }: 
   };
 
   return (
-    <Dialog open title={t.title} onClose={onClose} actions={<>
+    <Dialog open sheet title={t.title} onClose={onClose} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
       <Button disabled={reading} onClick={submit}>{t.submit}</Button>
     </>}>
-      <p>{t.note}</p>
-      <TextArea label={t.body} hint={t.bodyHint} value={text} rows={8} onChange={(event) => { latest.current += 1; setReading(false); setText(event.target.value); setError(""); }} />
-      <label>{t.file} <input type="file" accept=".txt,.md,text/plain,text/markdown"
-        onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ""; }} /></label>
-      <Checkbox label={t.declaration} checked={declared} onChange={(event) => { setDeclared(event.target.checked); setError(""); }} />
-      <p role="alert">{error}</p>
+      <p className={styles.note}>{t.note}</p>
+      <label className={styles.field}><span>{t.body}</span>
+        <textarea value={text} rows={8} onChange={(event) => { latest.current += 1; setReading(false); setText(event.target.value); setError(""); }} />
+        <small className={styles.note}>{t.bodyHint}</small></label>
+      <label className={styles.field}><span>{t.file}</span>
+        <input type="file" accept=".txt,.md,text/plain,text/markdown"
+          onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ""; }} /></label>
+      <label className={styles.check}>
+        <input type="checkbox" checked={declared} onChange={(event) => { setDeclared(event.target.checked); setError(""); }} />
+        <span>{t.declaration}</span></label>
+      <p role="alert" className={styles.error}>{error}</p>
     </Dialog>
   );
 }
