@@ -2,11 +2,12 @@ export const selectionBubbleHr = {
   label: "Radnje za označeni tekst",
   menuLabel: "Izbornik teksta",
   actions: {
-    comment: "Komentar",
+    bold: "Podebljano",
+    italic: "Kurziv",
     cite: "Navod",
-    toQuote: "U blok-citat",
-    toFootnote: "U fusnotu",
     stash: "Odloži",
+    clipboard: "U međuspremnik",
+    comment: "Komentar",
   },
   // ED-CIJELI: prototype toolbar2.js showBub `menu-hl`.
   marker: "Marker ▾",

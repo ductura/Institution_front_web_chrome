@@ -66,6 +66,16 @@ describe("TextMenu", () => {
     expect(quotes).toEqual(["rečenica"]);
   });
 
+  it("moves the selection into a footnote from the right-click menu, now that the bubble no longer offers it (ED-OGL-3)", async () => {
+    await mount();
+    select(12, 20);
+    await rightClick();
+    await act(async () => { item("U fusnotu")!.click(); });
+    const notes: string[] = [];
+    editor!.state.doc.descendants((n) => { if (n.type.name === "footnote") notes.push(n.attrs.text as string); });
+    expect(notes).toEqual(["rečenica"]);
+  });
+
   it("puts a mark to come back to at the caret", async () => {
     await mount();
     select(12, 12);
