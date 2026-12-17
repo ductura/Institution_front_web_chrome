@@ -1,0 +1,26 @@
+/**
+ * ED-OGL-3: the palette's groups, in the order of the sample (tools.js palette()): Rad, Pogled, Uz tekst, Pregled,
+ * Dokument, Pisanje, Umetanje, Oblikovanje, Literatura. Each of our commands stands in one of them; what is not
+ * listed here keeps the generic group. Chapters and sources keep their own sections (they appear with a query only).
+ */
+export const PALETTE_GROUPS = ["Rad", "Pogled", "Uz tekst", "Pregled", "Dokument", "Pisanje", "Umetanje", "Oblikovanje", "Literatura"] as const;
+export type PaletteGroup = (typeof PALETTE_GROUPS)[number];
+
+const IN = (group: PaletteGroup, ids: readonly string[]): [string, PaletteGroup][] => ids.map((id) => [id, group]);
+
+export const COMMAND_GROUP: Readonly<Record<string, PaletteGroup>> = Object.fromEntries([
+  ...IN("Rad", ["history", "compare", "rules", "importText", "importFile", "aiDeclaration"]),
+  ...IN("Pogled", ["focus", "reading", "shortcuts", "firstSteps", "customise", "stats", "tab:review", "tab:work", "outline", "spellingToggle", "spellingNext"]),
+  ...IN("Uz tekst", ["find", "comment", "nextComment", "prevComment", "tab:sources", "tab:comments", "tab:assistant", "notes", "timer", "noteSelf", "writingStart", "writingEnd"]),
+  ...IN("Pregled", ["nextChange", "prevChange", "textHelp", "defenceSkeleton"]),
+  ...IN("Dokument", ["docx", "print", "copy", "sheetToc"]),
+  ...IN("Pisanje", ["paragraph", "heading1", "heading2", "heading3", "chapter", "stash", "dictate", "phrase"]),
+  ...IN("Umetanje", ["cite", "newSource", "table", "image", "footnote", "xref", "hole", "specialChar"]),
+  ...IN("Oblikovanje", ["undo", "redo", "bold", "italic", "underline", "bulletItem", "numberedList", "quote", "toQuote", "toFootnote", "cleanText",
+    "moveParagraphUp", "moveParagraphDown", "caseUp", "caseLow", "caseFirst"]),
+]);
+
+/** The group of a command by id, or the fallback when the sample has no place for it. */
+export function groupOf(id: string, fallback: string): string {
+  return COMMAND_GROUP[id] ?? fallback;
+}

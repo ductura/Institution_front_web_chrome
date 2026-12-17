@@ -23,6 +23,7 @@ import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
 import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
+import { groupOf } from "./palette-groups";
 import { requestHelpView } from "../help/help-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
@@ -58,7 +59,7 @@ const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
-    id, label, run, hint, disabled, group: text.palette,
+    id, label, run, hint, disabled, group: groupOf(id, text.palette),
   });
   const edit = (fn: () => void) => () => {
     if (!editor.isDestroyed && editor.isEditable) fn();
