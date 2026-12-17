@@ -9,6 +9,7 @@ import { Select } from "./Select";
 import { Skeleton } from "./Skeleton";
 import { Tag } from "./Tag";
 import { TextArea } from "./TextArea";
+import { TextField } from "./TextField";
 
 const describedBy = (markup: string, tag: string) => {
   const id = new RegExp(`<${tag}[^>]*aria-describedby="([^"]+)"`).exec(markup)?.[1];
@@ -16,6 +17,24 @@ const describedBy = (markup: string, tag: string) => {
 };
 
 describe("form elements (WEB-05)", () => {
+  it("keeps external descriptions and validation alongside local notes", () => {
+    const props = { label: "Polje", "aria-describedby": "help limit", "aria-invalid": false };
+    const fields = (values: typeof props & { error?: string }) => [
+      <TextField {...values} />, <TextArea {...values} />, <Checkbox {...values} />, <Select {...values} options={[]} />,
+    ];
+    for (const field of fields({ ...props, error: "Provjerite unos." })) {
+      const error = html(field);
+      const note = /<p id="([^"]+)"/.exec(error)?.[1];
+      expect(error).toContain(`aria-describedby="${note} help limit"`);
+      expect(error).toContain('aria-invalid="true"');
+    }
+    for (const field of fields({ ...props, "aria-invalid": true })) {
+      const external = html(field);
+      expect(external).toContain('aria-describedby="help limit"');
+      expect(external).toContain('aria-invalid="true"');
+    }
+  });
+
   it("Checkbox: the label names the box and an error is announced with it", () => {
     const m = html(<Checkbox label="Pročitao sam obavijest" error="Potvrdite obavijest." />);
     const id = /<input[^>]*\sid="([^"]+)"/.exec(m)?.[1];

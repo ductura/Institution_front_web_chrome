@@ -163,3 +163,8 @@
     justify-items: stretch;
   }
 }
+
+.taskToggle { min-height: 44px; align-content: center; color: var(--ink-2); cursor: pointer; font: 550 var(--fs-ui)/1.4 var(--ff-ui); }
+.taskLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; border-top: 1px solid var(--rule-2); }
+.taskLine > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.taskLine small { display: block; color: var(--ink-2); }

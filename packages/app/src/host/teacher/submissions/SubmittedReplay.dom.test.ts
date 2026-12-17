@@ -1,0 +1,131 @@
+// @vitest-environment jsdom
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReplayOutcome } from "@/client/replay";
+import type { SummaryOutcome } from "@/client/process-summary";
+import type { SubmittedReplayTarget } from "@/client/replay-record/submitted-replay";
+import SubmittedReplay from "./SubmittedReplay";
+
+const reads = vi.hoisted(() => ({ access: vi.fn(), replay: vi.fn(), summary: vi.fn(), watch: vi.fn(), player: vi.fn() }));
+vi.mock("@/client/teacher-work", () => ({ readTeacherWorkAccess: reads.access }));
+vi.mock("@/client/replay-record/submitted-replay", () => ({ loadSubmittedReplay: reads.replay }));
+vi.mock("@/client/process-summary", () => ({ fetchProcessSummary: reads.summary }));
+vi.mock("@/client/session-end", () => ({ watchSessionEnd: reads.watch }));
+vi.mock("../n09/ReplayPage", () => ({ N09Player: (props: { pasteAbove?: number | null }) => {
+  reads.player(props);
+  return h("output", { "data-replay-player": true }, props.pasteAbove === null ? "none" : String(props.pasteAbove));
+} }));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const target: SubmittedReplayTarget = {
+  documentId: "invented-submitted-work", assignmentId: "invented-assignment", studentId: "invented-student", revision: 3, document: "invented-document",
+};
+const ready: ReplayOutcome = { kind: "ok", sessions: [], player: {
+  ok: true, total: 1, entries: [], end: "complete", documentAt: () => null, documentBefore: () => null, paragraphHistory: () => [],
+} };
+const summary = (above: number): SummaryOutcome => ({ kind: "ok", summary: { pastes: { listedAboveCharacters: above } } } as SummaryOutcome);
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(finish => { resolve = finish; });
+  return { promise, resolve };
+}
+let root: Root;
+let host: HTMLDivElement;
+let watches: { end: () => void; close: ReturnType<typeof vi.fn> }[];
+beforeEach(() => {
+  for (const mock of Object.values(reads)) mock.mockReset();
+  watches = [];
+  reads.access.mockResolvedValue({ kind: "ready", value: { tag: "invented-session", at: 1 } });
+  reads.replay.mockResolvedValue(ready);
+  reads.summary.mockResolvedValue(summary(200));
+  reads.watch.mockImplementation((_mark, ended: () => void) => {
+    let dead = false;
+    const watch = { end: () => { dead = true; ended(); }, close: vi.fn(() => { dead = true; }), ended: () => dead };
+    watches.push(watch);
+    return watch;
+  });
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
+const mount = (value = target) => act(() => root.render(h(SubmittedReplay, { key: value.documentId, target: value })));
+const settle = async () => act(async () => { await Promise.resolve(); await vi.dynamicImportSettled(); });
+async function open() {
+  await act(async () => { host.querySelector("button")!.click(); await Promise.resolve(); });
+  await settle();
+}
+const shownThreshold = () => host.querySelector("[data-replay-player]")?.textContent;
+
+describe("the submitted revision shares the verified replay's paste threshold", () => {
+  it("reads only after the receipt-bound replay succeeds and forwards the faculty threshold with that exact request guard", async () => {
+    const replay = deferred<ReplayOutcome>(), threshold = deferred<SummaryOutcome>();
+    reads.replay.mockReturnValue(replay.promise);
+    reads.summary.mockReturnValue(threshold.promise);
+    mount();
+    expect(reads.summary).not.toHaveBeenCalled();
+    await open();
+    expect(reads.replay).toHaveBeenCalledWith(target, expect.any(Function));
+    expect(reads.summary).not.toHaveBeenCalled();
+    await act(async () => { replay.resolve(ready); });
+    await settle();
+    const current = reads.replay.mock.calls[0]![1];
+    expect(reads.summary).toHaveBeenCalledExactlyOnceWith(target.documentId, current);
+    expect(current()).toBe(true);
+    expect(shownThreshold()).toBe("none");
+    await act(async () => { threshold.resolve(summary(250)); });
+    expect(shownThreshold()).toBe("250");
+  });
+
+  it.each(["unavailable", "signedOut", "notFound"] as const)("does not read the threshold after a %s replay", async kind => {
+    reads.replay.mockResolvedValue({ kind });
+    mount(); await open();
+    expect(reads.summary).not.toHaveBeenCalled();
+    expect(reads.player).not.toHaveBeenCalled();
+  });
+
+  it("does not start a summary read when the session ends during replay verification", async () => {
+    const replay = deferred<ReplayOutcome>();
+    reads.replay.mockReturnValue(replay.promise);
+    mount(); await open();
+    act(() => watches[0]!.end());
+    await act(async () => { replay.resolve(ready); });
+    await settle();
+    expect(reads.summary).not.toHaveBeenCalled();
+    expect(reads.player).not.toHaveBeenCalled();
+    expect(reads.replay.mock.calls[0]![1]()).toBe(false);
+  });
+
+  it("does not apply an in-flight threshold after the session ends", async () => {
+    const threshold = deferred<SummaryOutcome>();
+    reads.summary.mockReturnValue(threshold.promise);
+    mount(); await open();
+    expect(shownThreshold()).toBe("none");
+    act(() => watches[0]!.end());
+    await act(async () => { threshold.resolve(summary(999)); });
+    expect(shownThreshold()).toBeUndefined();
+    expect(reads.player.mock.calls.every(([props]) => props.pasteAbove !== 999)).toBe(true);
+    expect(reads.summary.mock.calls[0]![1]()).toBe(false);
+  });
+
+  it("keeps a dismissed submission's late summary out of the next opened work", async () => {
+    const previous = deferred<SummaryOutcome>();
+    reads.summary.mockReturnValueOnce(previous.promise).mockResolvedValue(summary(300));
+    mount(); await open();
+    const previousGuard = reads.summary.mock.calls[0]![1];
+    mount({ ...target, documentId: "another-invented-work" }); await open();
+    expect(previousGuard()).toBe(false);
+    expect(watches[0]!.close).toHaveBeenCalledTimes(1);
+    expect(shownThreshold()).toBe("300");
+    await act(async () => { previous.resolve(summary(999)); });
+    expect(shownThreshold()).toBe("300");
+    expect(reads.player.mock.calls.every(([props]) => props.pasteAbove !== 999)).toBe(true);
+  });
+
+  it("keeps the verified player usable when the optional summary is unavailable", async () => {
+    reads.summary.mockResolvedValue({ kind: "unavailable" });
+    mount(); await open();
+    expect(shownThreshold()).toBe("none");
+    expect(reads.replay).toHaveBeenCalledTimes(1);
+  });
+});

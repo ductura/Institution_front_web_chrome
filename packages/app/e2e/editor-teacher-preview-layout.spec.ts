@@ -50,10 +50,11 @@ for (const width of [1440, 400]) {
     if (width === 1440) {
       await expect(rail).toBeVisible();
       await expect(panel).toBeVisible();
-      // The default widths are the narrow ones (ED-STUD-LIST-VELICINA: RAIL_WIDTHS.narrow, PANEL_WIDTHS.narrow).
-      expect((await rail.boundingBox())!.width).toBe(248);
+      // The default widths are the narrow ones (ED-STUD-LIST-VELICINA: PANEL_WIDTHS.narrow; STUD-2: the student's rail 263 px).
+      expect((await rail.boundingBox())!.width).toBe(263);
       expect((await panel.boundingBox())!.width).toBe(300);
-      expect(Math.abs((await page.locator("article.sheet").boundingBox())!.y - 120)).toBeLessThanOrEqual(1);
+      // STUD-0 (Daniel 13. 12.): the top bar is 68 px (was 48), so the sheet starts 20 px lower.
+      expect(Math.abs((await page.locator("article.sheet").boundingBox())!.y - 140)).toBeLessThanOrEqual(1);
       await chapter.press("Enter");
     } else {
       const toggle = page.getByRole("button", { name: "Struktura rada" });
@@ -77,6 +78,8 @@ for (const width of [1440, 400]) {
       const close = panel.getByRole("button", { name: "Zatvori" });
       const refresh = panel.getByRole("button", { name: "Osvježi sažetak" });
       const sessions = panel.locator("summary").filter({ hasText: "Popis sesija" });
+      await expect(toggle).toBeInViewport();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await toggle.press("Enter");
       await expect(close).toBeFocused();
       await expect(panel).toHaveCSS("width", "380px");
@@ -97,6 +100,7 @@ for (const width of [1440, 400]) {
       await expect(close).toBeFocused();
       await close.press("Enter");
       await expect(panel).toBeHidden();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(toggle).toBeFocused();
       await toggle.press("Enter");
       await expect(close).toBeFocused();

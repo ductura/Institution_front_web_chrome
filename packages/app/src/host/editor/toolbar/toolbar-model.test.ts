@@ -27,6 +27,19 @@ describe("toolbarGroups", () => {
     expect(get("undo").disabled).toBe(false);
     expect(get("redo").disabled).toBe(true);
   });
+  it("offers underline after italic only when the host supplies it, and follows selection and editability", () => {
+    const toggleUnderline = vi.fn();
+    const commands = { ...run(), toggleUnderline };
+    const actions = toolbarGroups({ ...state, underline: true }, commands).find((g) => g.id === "text")!.actions;
+    expect(actions.map((a) => a.id)).toEqual(["bold", "italic", "underline"]);
+    const action = actions.find((a) => a.id === "underline")!;
+    expect(action).toMatchObject({ label: "Podcrtano", pressed: true, disabled: false });
+    expect(action.shortcut).toMatch(/^(Control|Meta)\+U$/u);
+    action.onSelect();
+    expect(toggleUnderline).toHaveBeenCalledOnce();
+    const locked = toolbarGroups({ ...state, editable: false }, commands);
+    expect(locked.flatMap((g) => g.actions).find((a) => a.id === "underline")?.disabled).toBe(true);
+  });
   it("is fully disabled while the work is not editable", () => {
     const groups = toolbarGroups({ ...state, editable: false }, run());
     expect(groups.flatMap((g) => g.actions).every((a) => a.disabled)).toBe(true);

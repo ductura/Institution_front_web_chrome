@@ -7,6 +7,7 @@ import { historyText as t } from "./messages.hr";
 export type HistoryRow = {
   readonly key: string;
   readonly attempt: number;
+  readonly revision: number;
   /** "Predaja 2, 20. 12. 2026. u 23:05" (+ ", nakon roka"). */
   readonly line: string;
   readonly state:
@@ -15,7 +16,10 @@ export type HistoryRow = {
     | { readonly kind: "withdrawn"; readonly line: string; readonly receipt: SignedWithdrawalReceipt | null };
 };
 
-const byTime = (a: HistoryEvent, b: HistoryEvent) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+// Equal server timestamps must not make a prior attempt current or move its withdrawal before it.
+const byTime = (a: HistoryEvent, b: HistoryEvent) =>
+  (a.at < b.at ? -1 : a.at > b.at ? 1 : 0) || a.attempt - b.attempt ||
+  Number(a.kind === "withdrawal") - Number(b.kind === "withdrawal");
 
 /**
  * One row per submission. A submission with a withdrawal of the same id is withdrawn; the newest
@@ -34,7 +38,7 @@ export function historyRows(events: readonly HistoryEvent[]): readonly HistoryRo
     const state: HistoryRow["state"] = withdrawal !== undefined
       ? { kind: "withdrawn", line: t.withdrawn.replace("{at}", atOf(withdrawal.at)), receipt: withdrawal.receipt }
       : s === lastStanding ? { kind: "current" } : { kind: "earlier" };
-    return { key: s.id, attempt: s.attempt, line, state };
+    return { key: s.id, attempt: s.attempt, revision: s.revision, line, state };
   });
 }
 

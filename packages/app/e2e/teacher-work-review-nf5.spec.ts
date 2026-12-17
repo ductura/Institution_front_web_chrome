@@ -97,7 +97,7 @@ test("PG-5: the important places list, with no automatic playback; without the d
   await expect(section.getByText(p.placesNone)).toHaveCount(0);
   await expect(section.getByText("Lijepljenje, 420 znakova")).toBeVisible();
   await expect(section.locator("[aria-live]")).toHaveCount(0);
-  await expect(section.getByRole("link", { name: p.placesJump })).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${documentId}/reprodukcija`);
+  await expect(section.getByRole("link", { name: p.placesJump })).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${documentId}/reprodukcija?iz=review&mjesto=2026-11-10T09%3A40%3A00.000Z`);
 });
 
 test("PG-5: with the details the transfer from the Asistent is listed too", async ({ page }) => {

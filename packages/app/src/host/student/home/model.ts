@@ -25,6 +25,11 @@ export type TaskRow = {
   readonly submitted?: Submitted | null;
   /** NF-1 P-7: the history of the extension behind `dueAt`; absent until (and unless) the read answers. */
   readonly extension?: ExtensionNote | null;
+  /**
+   * DIZ-ZADACI-STATUS: the work-state read did not answer, so whether the work is started or submitted is not
+   * known. Such a row is never "not started", never late and never counted as submitted. Absent when known.
+   */
+  readonly unknown?: true;
 };
 
 /** The extra reads of the home, by assignment id. */
@@ -50,8 +55,10 @@ export function flatRows(courses: readonly MyCourse[], states: States, extras?: 
   return courses.flatMap((course) =>
     course.assignments.map((assignment): TaskRow => {
       const extended = typeof assignment.extendedDueAt === "string" && assignment.extendedDueAt !== "";
+      const kind = kindOf(assignment, states);
       return {
-        id: assignment.id, title: assignment.title, course: course.name, kind: kindOf(assignment, states),
+        ...(states === null && kind === "zadatak" ? { unknown: true as const } : {}),
+        id: assignment.id, title: assignment.title, course: course.name, kind,
         dueAt: extended ? (assignment.extendedDueAt as string) : assignment.dueAt, extended, originalDueAt: assignment.dueAt,
         typeLabel: assignment.workType === undefined ? t.taskFallback : t.workTypes[assignment.workType],
         practice: practiceOf(assignment),
@@ -103,8 +110,9 @@ export function sections(rows: readonly TaskRow[], now: number, order: Order = "
   const open = rows.filter((row) => row.kind !== "predano").sort(byDue);
   const horizon = now + SOON_DAYS * 86_400_000;
   const groups: Section[] = [
-    { key: "prosao", rows: open.filter((row) => dueTime(row) < now) },
-    { key: "uskoro", rows: open.filter((row) => dueTime(row) >= now && dueTime(row) <= horizon) },
+    // DIZ-ZADACI-STATUS: a row whose state is not known is never put among the passed ones; it stays in "Uskoro".
+    { key: "prosao", rows: open.filter((row) => dueTime(row) < now && row.unknown !== true) },
+    { key: "uskoro", rows: open.filter((row) => (dueTime(row) < now && row.unknown === true) || (dueTime(row) >= now && dueTime(row) <= horizon)) },
     { key: "kasnije", rows: open.filter((row) => dueTime(row) > horizon) },
     { key: "predano", rows: rows.filter((row) => row.kind === "predano").sort(byDue) },
   ];
@@ -150,10 +158,25 @@ export function enrollRoute(code: string): string {
 }
 
 /** The button label of a row (btn()): "Otvori rad", "Pročitaj upute" or "Otvori zadatak". */
-export function rowAction(kind: RowKind): { label: string; primary: boolean } {
-  if (kind === "predano") return { label: t.openWork, primary: false };
+export function rowAction(kind: RowKind, unknown = false): { label: string; primary: boolean } {
+  // DIZ-ZADACI-SREDINA: the button says what the state allows; an unknown state promises neither "Nastavi" nor "Potvrda".
+  if (unknown && (kind === "rad" || kind === "predano")) return { label: t.openTask, primary: true };
+  if (kind === "predano") return { label: t.receipt, primary: false };
   if (kind === "obavijest") return { label: t.readNotice, primary: false };
-  return { label: kind === "rad" ? t.openWork : t.openTask, primary: true };
+  return { label: kind === "rad" ? t.resume : t.openTask, primary: true };
+}
+
+/**
+ * DIZ-ZADACI-SREDINA: "Sljedeći rok", the open row with the nearest deadline still ahead. A passed deadline
+ * (unknown state or not) never leads, and neither does a submitted row.
+ */
+export function nextDeadline(rows: readonly TaskRow[], now: number): TaskRow | null {
+  let best: TaskRow | null = null;
+  for (const row of rows) {
+    if (row.kind === "predano" || !Number.isFinite(dueTime(row)) || dueTime(row) < now) continue;
+    if (best === null || dueTime(row) < dueTime(best)) best = row;
+  }
+  return best;
 }
 
 /** NF-1 P-6: "Predano {vrijeme}" or "Predano {vrijeme}, nakon roka"; plain "Predano" while no time is known. */

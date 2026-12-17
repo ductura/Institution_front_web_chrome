@@ -138,6 +138,9 @@ for (const width of [390, 1280]) {
     test(`PR-16: the request for revision on the steps, with its deadline, comment and a working „Pošalji doradu” (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { revision: REVISION(T1) });
+      // This case exercises an individual revision request. The generated default
+      // is a whole-work return, tested separately through the confirmation step.
+      await page.route("**/api/v1/works/izmisljeni-rad-1/revision-due", route => route.fulfill({ json: { returned: null } }));
       const sends: unknown[] = [];
       await page.route("**/api/v1/revision-send", (route) => { sends.push(route.request().postDataJSON()); return route.fulfill({ json: { round: 2 } }); });
       for (const step of ["izjava", "pregled", "slanje"] as const) {
@@ -226,4 +229,60 @@ test("PRE-R05: withdrawal, the work writable again, a second submission: a new r
   await expect(list.locator("> li").nth(1)).toContainText(/Povučena /);
   expect(calls.filter((c) => c.endsWith("/submission/withdrawal"))).toHaveLength(1);
   await axe(page, info, "ponovna-predaja");
+});
+
+test("a whole-work return opens formal resubmission and cannot send a paragraph response", async ({ page }) => {
+  await student(page, { revision: REVISION(T1) });
+  const calls: string[] = [];
+  page.on("request", (req) => { if (req.url().endsWith("/revision-send")) calls.push(req.method()); });
+  await page.route("**/api/v1/works/izmisljeni-rad-1/revision-due", route => route.fulfill({ json: {
+    returned: { round: 1, revisionDueAt: "2026-12-15T12:00:00.000Z", returnedAt: "2026-11-04T09:00:00.000Z" },
+  } }));
+  const path = `/aplikacija/student/radni-prostor/${T1}/predaja/`;
+  await page.goto(path + "izjava");
+  const block = main(page).locator("section").filter({ has: page.getByRole("heading", { name: "Rad je kod Vas: dorada" }) });
+  await block.getByRole("link", { name: "Otvori predaju dorađenog rada" }).click();
+  await expect(page).toHaveURL(path + "slanje");
+  await expect(block).toContainText("Za novu predaju odaberite");
+  await expect(block.getByRole("button", { name: "Pošalji doradu" })).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
+
+for (const width of [320, 390, 1440]) test("three submissions compare only the selected receipts at " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 640 : width === 390 ? 844 : 960 });
+  await student(page, { history: body => {
+    const first = (body.events as { receipt: { payload: object } }[])[0]!;
+    return { ...body, events: [3, 1, 2].map(attempt => {
+      const id = "00000000-0000-4000-8000-00000000c00" + attempt;
+      const revision = attempt * 3;
+      return { ...first, attempt, revision, id, submissionId: id, at: "2026-11-0" + attempt + "T11:00:00.000Z",
+        receipt: { ...first.receipt, payload: { ...first.receipt.payload, submissionId: id, revision, assignmentId: T3 } } };
+    }) };
+  } });
+  let calls = 0;
+  await page.route("**/works/*/compare?*", route => {
+    calls++;
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get("from")).toBe("3");
+    expect(query.get("to")).toBe("9");
+    return route.fulfill({ json: { from: 3, to: 9, blocks: [
+      { change: "removed", kind: "paragraph", text: "Usporedili smo dva lokalna portala." },
+      { change: "added", kind: "paragraph", text: "Usporedili smo četiri lokalna portala tijekom ožujka." },
+    ] } });
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
+  await setTheme(page, "dark");
+  await page.getByText("Usporedi predaje", { exact: true }).click();
+  const earlier = page.getByLabel("Ranija predaja");
+  await expect(earlier.locator("option:checked")).toHaveText("Predaja 2 (V6)");
+  await earlier.selectOption({ index: 0 });
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "Usporedi tekst" }).click();
+  const panel = earlier.locator("xpath=ancestor::details[1]");
+  await expect(panel.locator("ins").first()).toBeVisible();
+
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.getByLabel("Kasnija predaja").selectOption({ index: 0 });
+  await expect(panel.locator("ins")).toHaveCount(0);
+  expect(calls).toBe(1);
 });

@@ -26,6 +26,12 @@ export const submissionsMessages = {
   versionTitle: "Predana verzija",
   versionNote: "Predana verzija je samo za čitanje.",
   versionLoading: "Učitavam predanu verziju.",
+  replay: "Reprodukcija predane verzije",
+  replayLoading: "Provjeravamo zapis predane verzije.",
+  replayUnavailable: "Zapis nije moguće povezati s ovom predajom. Radna verzija nije prikazana.",
+  replayEmpty: "Predana verzija nema zabilježenih promjena.",
+  versionChanged: "Predaja se promijenila. Osvježite popis i otvorite novu verziju.",
+  refresh: "Osvježi predaje",
   unreadable: "Ovu verziju nije moguće prikazati u ovom pregledu.",
   close: "Zatvori",
 } as const;

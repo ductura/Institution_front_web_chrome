@@ -25,7 +25,7 @@
   justify-items: start;
 }
 
-.region:has(.list:empty + .list:empty) {
+.region:not(.inline) {
   pointer-events: none;
 }
 
@@ -48,6 +48,8 @@
 }
 
 .toast {
+  pointer-events: auto;
+  box-sizing: border-box;
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -90,6 +92,8 @@
 
 .text {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
 }
 
@@ -110,4 +114,30 @@
 .close:hover {
   background: var(--hover);
   color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  /* Keep the page reachable around a stack of long errors. */
+  .region:not(.inline) {
+    box-sizing: border-box;
+    max-height: 45dvh;
+    overflow-y: auto;
+    grid-auto-rows: max-content;
+    max-width: 100%;
+    padding: 8px 16px;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .close {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 45%;
+    overflow-wrap: anywhere;
+  }
+
+  .region:not(.inline) .close {
+    position: sticky;
+    top: 0;
+    bottom: 0;
+  }
 }

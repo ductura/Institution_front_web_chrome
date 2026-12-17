@@ -1,6 +1,6 @@
-// WEB-V19-RECENZIJA-STUDENT: the reads and the one write of the student's peer review, through the contract
+// WEB-V19-RECENZIJA-STUDENT: the reads and writes of the student's peer review, through the contract
 // only (student.peer-review-tasks.get, student.peer-review-work.get, student.peer-review.post,
-// student.peer-reviews-received.get). A refusal is never an empty answer: "not found" (another course's,
+// student.peer-reviews-received.get, student.peer-review-response.post). A refusal is never an empty answer: "not found" (another course's,
 // an unknown and a malformed id read the same), "signed out" and "unavailable" are states of their own.
 import type { ApiOperationId, ApiResult, createApi, Input } from "@/client/api";
 
@@ -25,6 +25,7 @@ export type SendOutcome =
   | { readonly kind: "notFound" }
   | { readonly kind: "closed" }
   | { readonly kind: "alreadyReviewed" }
+  | { readonly kind: "conflict" }
   | { readonly kind: "invalid" }
   /** 503, a timeout, a broken connection: the review may have been recorded. */
   | { readonly kind: "unknown" };
@@ -73,7 +74,23 @@ export async function sendReview(call: Api, taskId: string, body: ReviewBody): P
   if (isSignedOut(r)) return { kind: "signedOut" };
   if (isNotFound(r)) return { kind: "notFound" };
   if (r.code === "closed") return { kind: "closed" };
-  if (r.code === "already_reviewed") return { kind: "alreadyReviewed" };
+  if (r.code === "already_reviewed") return { kind: body.previousReviewId ? "conflict" : "alreadyReviewed" };
+  if (r.status === 409) return { kind: "conflict" };
   if (r.code === "invalid_input" || r.code === "invalid_json" || r.code === "client_rejected") return { kind: "invalid" };
   return { kind: "unknown" };
+}
+
+export type ResponseOutcome = "done" | "signedOut" | "notFound" | "conflict" | "invalid" | "unknown";
+
+export async function sendResponse(call: Api, assignmentId: string, reviewId: string, response: string): Promise<ResponseOutcome> {
+  const r = await attempt(() => call("student.peer-review-response.post", {
+    params: { assignmentId, reviewId }, query: undefined, body: { response },
+  }));
+  if (r === null) return "unknown";
+  if (r.ok) return r.body.reviewId === reviewId ? "done" : "unknown";
+  if (isSignedOut(r)) return "signedOut";
+  if (isNotFound(r)) return "notFound";
+  if (r.status === 409) return "conflict";
+  if (r.code === "invalid_input" || r.code === "invalid_json" || r.code === "client_rejected") return "invalid";
+  return "unknown";
 }

@@ -3,12 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { TopBarEndSlot, TopBarSlot, TopBarToolsSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
-import { ShellView } from "./ShellView";
-import { widthPx } from "./shell-model";
+import { ShellView, type ShellViewProps } from "./ShellView";
 
 /** What the top bar does with the shell: the view switch, then Povijest and Prečaci; the end slot stays empty. */
 const Bar = () => createElement("header", null, useContext(TopBarSlot), useContext(TopBarToolsSlot), useContext(TopBarEndSlot));
-const draw = (props: { teacherHref?: string } = {}) => renderToStaticMarkup(createElement(ShellView, props, createElement(Bar)));
+const draw = (props: ShellViewProps = {}) => renderToStaticMarkup(createElement(ShellView, props, createElement(Bar)));
 
 // Server rendering runs no effects: the first draw is the default view.
 const html = draw();
@@ -23,9 +22,11 @@ describe("ShellView (first draw)", () => {
   it("draws the outline view off, without its banner", () => {
     expect(html).not.toContain("Prikaz samo naslova. Pisanje je isključeno");
   });
-  it("sets both panels to the narrow width at first, so the sheet keeps its true size", () => {
-    expect(html).toContain(`--rail-w: ${widthPx("rail", "narrow")}px`);
-    expect(html).toContain(`--panel-w: ${widthPx("panel", "narrow")}px`);
+  // WEB-CSP-INLINE-STIL: the widths are no longer a <style> in the markup (the page policy refuses it); the shell
+  // adopts shellCss(view) as a stylesheet on mount (adopted-style.test), and shell-model.test checks the rules.
+  it("draws no <style> element and no style attribute, which the page policy (style-src 'self') refuses", () => {
+    expect(html).not.toMatch(/<style/);
+    expect(html).not.toMatch(/\sstyle=/);
     expect(html).not.toContain(">Uska<");
   });
   it("offers the teacher's view when it has a route", () => {
@@ -42,5 +43,10 @@ describe("ShellView (first draw)", () => {
   it("has no layout menu of its own: its entries are in Prikaz, Umetni and the rail (toolbar2.js 124)", () => {
     expect(html).not.toContain("data-shell-layout");
     expect(html).not.toContain("Raspored");
+  });
+  it("does not offer document commands before Start or around a submitted snapshot", () => {
+    const inactive = draw({ editable: false, historyAvailable: false });
+    expect(inactive).not.toContain('title="Povijest i usporedba"');
+    expect(inactive).not.toContain('title="Prečaci (Ctrl+/)"');
   });
 });

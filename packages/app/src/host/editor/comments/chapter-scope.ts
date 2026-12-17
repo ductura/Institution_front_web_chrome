@@ -17,6 +17,15 @@ export function useChapterScope(editor: Editor | null): ChapterScope {
   return useEditorRead(editor, chapterOf, null, same);
 }
 
+/** STUD-4: the text of the level 1 or 2 heading a position lies under; null before the first heading. */
+export function chapterNameAt(doc: PmNode, pos: number): string | null {
+  let name: string | null = null;
+  doc.forEach((node, offset) => {
+    if (offset <= pos && node.type.name === "heading" && Number(node.attrs.level) <= 2) name = node.textContent.trim() || name;
+  });
+  return name;
+}
+
 export function chapterAt(doc: PmNode, pos: number): ChapterScope {
   const heads: { from: number; title: string }[] = [];
   doc.forEach((node, offset) => {

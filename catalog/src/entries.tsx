@@ -18,7 +18,7 @@ import { MentorshipRequestsView } from "../../src/components/teacher/MentorshipR
 import type { ProcessSummaryV1 } from "../../src/components/summary/ProcessSummaryView.tsx";
 import {
   AppShell, AssignmentOverview, CourseStudents, EmptyHome, LiveWorkFrame, LoadAlert, MentoredWorks, MentorshipRequests, MyAssignments,
-  NoteDialog, OutlinePanel, ProvenancePanel, ReceiptPanel, StudentHome, SubmissionView, SubmitDialog, TeacherCourses, VerificationForm,
+  NoteDialog, OutlinePanel, ProvenancePanel, ReceiptPanel, StudentHome, StudentMasthead, SubmissionView, SubmitDialog, TeacherCourses, VerificationForm,
   type AssignmentSubmission, type LiveWorkFrameData, type ReceiptRead, type SubmissionViewProps, type MentoredWork, type MyCourse, type OutlineRow, type RequestsRead,
   type TeacherCourse,
 } from "../../src/components/index.ts";
@@ -40,8 +40,10 @@ import { portableRecordEntries } from "./portable-record";
 import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
 import { taskCardEntries } from "./task-card";
+import { themeSwitchEntries } from "./theme-switch";
 import { chartEntries } from "./charts";
 import { rowSectionActionEntries } from "./row-section-action";
+import { calmEntries } from "./calm";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
 import { coverCardEntries } from "./cover-card";
@@ -317,8 +319,10 @@ export const ENTRIES = {
   ...studentDataExportEntries,
   ...practiceBadgeEntries,
   ...taskCardEntries,
+  ...themeSwitchEntries,
   ...chartEntries,
   ...rowSectionActionEntries,
+  ...calmEntries,
   ...submissionStepEntries,
   ...formPartsEntries,
   ...provenanceShareEntries,
@@ -1179,6 +1183,13 @@ export const SCREEN_ENTRIES = {
     greška: () => <LiveWorkFrame documentId="izmisljeni-rad-2" frame={null} recordState={null} text={<p role="alert">{t.errorPage.errorBody}</p>} />,
     puno: () => <LiveWorkFrame documentId="izmisljeni-rad-2" frame={liveFrame()} recordState="has_gaps" text={liveText} />,
     onemogućeno: () => <LiveWorkFrame documentId="izmisljeni-rad-2" frame={liveFrame({ submitted: true, previousId: null, nextId: null })} recordState="complete" text={liveText} />,
+  },
+  StudentMasthead: {
+    prazno: () => <StudentMasthead title={t.workspace.documentUntitled} />,
+    učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
+    greška: () => <LoadAlert>{t.errorPage.errorBody}</LoadAlert>,
+    puno: () => <StudentMasthead title="Izmišljeni seminar o vrtovima" kind="Seminarski rad" author="Iva Izmišljena" institution="Izmišljeni fakultet" />,
+    onemogućeno: () => <StudentMasthead title="Izmišljeni seminar o vrtovima" course="Izmišljeni kolegij" />,
   },
   // WEB-23 (S: E-7): the bar has no error of its own; a title the read could not give shows the generic one.
   WorkspaceTopBar: {

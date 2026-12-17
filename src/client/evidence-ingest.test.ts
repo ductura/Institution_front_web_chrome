@@ -178,6 +178,15 @@ describe("F-8 3c: the commit envelope", () => {
     expect(decodeBase64("QR==")).toBeNull();
     expect(decodeBase64("QQ==\n")).toBeNull();
   });
+
+  it("preserves every byte of a large document across base64 chunks and both padding lengths", () => {
+    for (const length of [240_001, 240_002]) {
+      const bytes = Uint8Array.from({ length }, (_, i) => i % 256);
+      const encoded = Buffer.from(bytes).toString("base64");
+      expect(decodeBase64(encoded)).toEqual(bytes);
+      expect(encodeBase64(bytes)).toBe(encoded);
+    }
+  });
 });
 
 describe("ED-D-VEZA: a v4 segment goes to the v4 commit (SRV #1314)", () => {
@@ -498,6 +507,18 @@ describe("F-8 3c: the open route", () => {
   });
 
   // KR-V4-WEB (API 1.195.0): the schema of the work is `workSchemaVersion ?? schemaVersion`.
+  it("allows underline only on an editable v4 work that advertised support on this open", async () => {
+    const v4 = { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, submitted: false };
+    const read = (body: Record<string, unknown>, version: string | null) => openWork(ASSIGNMENT,
+      scripted(Response.json(openBody(body), { headers: version === null ? {} : { "ductura-underline": version } })).fetchImpl);
+    expect(await read(v4, "v4")).toMatchObject({ status: "opened", underlineAvailable: true });
+    for (const outcome of [await read(v4, null), await read(v4, "v3"), await read({}, "v4"),
+      await read({ ...v4, submitted: true }, "v4")]) {
+      expect(outcome).toMatchObject({ status: "opened" });
+      expect(outcome).not.toHaveProperty("underlineAvailable");
+    }
+  });
+
   it("reads a confirmed v4 work: workSchemaVersion 4, no schemaVersion, the v4 revision zero hash, a text work", () => {
     for (const kind of [{}, { workKind: "text" }, { documentKind: "text" }]) {
       const work = openedWorkFrom(openBody({ workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, ...kind }));

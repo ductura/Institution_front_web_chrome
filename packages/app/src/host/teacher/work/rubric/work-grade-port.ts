@@ -1,0 +1,44 @@
+// NF-N-OCJENA-WEB: the routes of the working grade, through the shared client only (no direct network calls).
+import type { createApi } from "@/client/api";
+
+import type { GradeEntry, PutBody } from "./work-grade-model";
+
+export type Call = ReturnType<typeof createApi>;
+export type GradeRead =
+  | { kind: "ready"; current: GradeEntry | null; shown: GradeEntry | null; history: readonly GradeEntry[] }
+  | { kind: "signedOut" } | { kind: "notFound" } | { kind: "unavailable" };
+export type GradeSave =
+  | { kind: "saved"; current: GradeEntry | null; shown: GradeEntry | null; history: readonly GradeEntry[] }
+  | { kind: "signedOut" } | { kind: "gone" } | { kind: "conflict" } | { kind: "invalid" } | { kind: "failed" };
+
+const entry = (e: {
+  id: string; grade: GradeEntry["grade"]; previousGrade: GradeEntry["grade"] | null; reason: string | null; published: boolean; recordedAt: string;
+  points?: GradeEntry["points"]; previousPoints?: GradeEntry["previousPoints"];
+}): GradeEntry => ({
+  id: e.id, grade: e.grade, previousGrade: e.previousGrade, reason: e.reason, published: e.published, recordedAt: e.recordedAt,
+  points: e.points ?? null, previousPoints: e.previousPoints ?? null,
+});
+
+export async function readWorkGrade(call: Call, documentId: string): Promise<GradeRead> {
+  try {
+    const r = await call("teacher.work-grade.get", { params: { documentId }, query: undefined, body: undefined });
+    if (r.ok) return { kind: "ready", current: r.body.current && entry(r.body.current), shown: r.body.shown && entry(r.body.shown), history: r.body.history.map(entry) };
+    return r.status === 401 ? { kind: "signedOut" } : r.status === 404 ? { kind: "notFound" } : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/** The state changes only after the server confirmed (B-6): "saved" carries the server's answer. */
+export async function saveWorkGrade(call: Call, documentId: string, body: PutBody): Promise<GradeSave> {
+  try {
+    const r = await call("teacher.work-grade.put", { params: { documentId }, query: undefined, body });
+    if (r.ok) return { kind: "saved", current: r.body.current && entry(r.body.current), shown: r.body.shown && entry(r.body.shown), history: r.body.history.map(entry) };
+    if (r.status === 401) return { kind: "signedOut" };
+    if (r.status === 404) return { kind: "gone" };
+    if (r.status === 409) return { kind: "conflict" };
+    return r.status === 422 ? { kind: "invalid" } : { kind: "failed" };
+  } catch {
+    return { kind: "failed" };
+  }
+}

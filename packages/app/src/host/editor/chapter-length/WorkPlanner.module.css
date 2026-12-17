@@ -1,0 +1,6 @@
+.card { display: grid; gap: 8px; }
+.head { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--ff-ui); font-size: 0.94rem; font-weight: 550; }
+.summary { margin: 0; color: var(--ink-3); font-size: 0.855rem; line-height: 1.45; }
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { padding: 9px 2px; border-block-end: 1px solid var(--rule); font-size: 0.9rem; }
+.rows li:last-child { border-block-end: 0; }

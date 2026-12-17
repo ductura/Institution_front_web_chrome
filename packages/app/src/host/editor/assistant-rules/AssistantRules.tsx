@@ -8,7 +8,7 @@
 import { useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
-import { appHref } from "../../../../../../src/components/index.ts";
+import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import DeclarationDialog from "../../student/submission/declaration/DeclarationDialog";
 import { assistantRulesHr as t } from "./messages.hr";
 import { declarationPath, instructionsOf, noticePath, rulesViewOf, useAssignmentNotice, workPath, type RulesView } from "./assistant-rules";

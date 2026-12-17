@@ -72,6 +72,14 @@ describe("Moje predaje (E-11c)", () => {
     expect(historyRows([])).toEqual([]);
   });
 
+  it("uses the attempt and withdrawal order to break timestamp ties", () => {
+    const at = "2026-12-21T10:00:00.000Z";
+    const events = [sub(2, B, at), wd(1, A, at), sub(1, A, at)];
+    expect(historyRows(events).map(r => [r.attempt, r.revision, r.state.kind])).toEqual([[2, 4, "current"], [1, 3, "withdrawn"]]);
+    expect(lastIsWithdrawal(events)).toBe(false);
+    expect(lastIsWithdrawal([wd(2, B, at), ...events])).toBe(true);
+  });
+
   it("holds no forbidden term", () => {
     for (const value of Object.values(historyText)) expect(findForbiddenTerms(value, "hr")).toEqual([]);
   });

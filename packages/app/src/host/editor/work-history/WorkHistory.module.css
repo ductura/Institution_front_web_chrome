@@ -12,13 +12,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2, 8px);
-  padding: 4px 0;
-  border-top: 1px solid var(--rule);
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.list li > button:first-child { border-bottom: 1px solid var(--pk-line, var(--rule)); }
+
+/* Package .entry: icon, bold name with the day under it, chevron at the right; the comparison button sits beside it. */
+.list li > button:first-child {
+  flex: 1;
+  min-width: 0;
 }
 
-.list li:first-child {
-  border-top: 0;
-}
 
 .row {
   display: flex;
@@ -28,7 +32,45 @@
 }
 
 /* ED-PANEL-POVIJEST: "Spremi točku" stands apart from the list heading under it. */
-.save {
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 0; }
+.topButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--pk-edge, var(--rule));
+  border-radius: 8px;
+  background: var(--pk-soft, transparent);
+  color: inherit;
+  font-family: inherit;
+  font-size: 14.496px;
+  font-weight: 550;
+  line-height: 18.5549px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.topButton:hover { background: var(--hover); }
+/* Package label > span (13.92px/550, 7px under) > input (full width), then the soft button and the note. */
+.copyForm { display: block; }
+.copyForm > label { display: block; margin: 0 0 14px; font-size: 15px; font-weight: 400; }
+.copyForm > label > span { display: block; margin: 0 0 7px; font-size: 13.92px; font-weight: 550; line-height: 1.48; color: inherit; }
+.copyForm input {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--pk-edge, var(--rule));
+  border-radius: 9px;
+  background: var(--pk-field, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 15.2px;
+}
+.copyForm > button { display: inline-flex; margin: 0; }
+.copyInfo { display: block; margin: 10px 0 12px; font-size: 13.68px; line-height: 21.204px; color: var(--pk-note, inherit); opacity: 1; }
+.copyInfo > svg { display: inline-block; flex: none; margin: 0 8px 0 0; vertical-align: -3px; }.save {
   display: grid;
   justify-items: start;
   gap: var(--space-2, 8px);
@@ -36,18 +78,16 @@
 }
 
 .section {
-  display: grid;
-  gap: var(--space-2, 8px);
-  margin-block-end: var(--space-4, 16px);
+  display: block;
+  margin: 0;
 }
 
-/* The prototype's .ptitle (editor.css 147): small uppercase heading. */
+/* The package's modal h3: plain, medium weight, 15px above and 8px below. */
 .section h3 {
-  margin: 0;
+  margin: 14px 0 9px;
   font-family: var(--ff-ui);
-  font-size: 12px;
+  font-size: 16.48px;
   font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  line-height: 24.3904px;
+  letter-spacing: normal;
 }

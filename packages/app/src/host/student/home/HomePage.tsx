@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { PlaceArt } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
@@ -13,7 +12,9 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
+import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
+import { todayLine } from "./format";
 import { useStoredChoice } from "./stored";
 import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import styles from "./Home.module.css";
@@ -22,35 +23,13 @@ import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../cour
 import { readHomeExtras, serverHistory } from "../courses/read";
 import { coursesWithoutTask, flatRows, ORDERS, type Extras, type Order, type RowKind } from "./model";
 
-const CLOCK_REFRESH_MS = 30_000;
 
-function useHomeClock(): number | null {
-  // Leave the date unset during server rendering and the first browser render.
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const refresh = () => setNow(Date.now());
-    const refreshVisible = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    refresh();
-    const timer = window.setInterval(refreshVisible, CLOCK_REFRESH_MS);
-    document.addEventListener("visibilitychange", refreshVisible);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("pageshow", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshVisible);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("pageshow", refresh);
-    };
-  }, []);
-  return now;
-}
-
-function Hero() {
+/** DIZ-ZADACI-SREDINA (Daniel 13. 12.): one title, today's date under it. */
+function Hero({ now }: { now: number | null }) {
   return (
     <div className={styles.hero}>
-      <h1>{t.heading} <em>{t.headingEm}</em></h1>
+      <h1>{t.heading}</h1>
+      {now === null ? null : <p className={styles.today}>{todayLine(now)}</p>}
     </div>
   );
 }
@@ -77,15 +56,18 @@ function Empty() {
  * page; a new course is enrolled at /upis and on Kolegiji.
  */
 function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
+  const { base } = useHost();
   return (
     <>
       {courses.length > 1 ? <h2 className={styles.hidden}>{t.coursesWithoutTask}</h2> : null}
       {courses.map((course) => (
-        <div className={styles.course} key={course.id} data-place-art-host>
-          <PlaceArt name="courses" />
+        <div className={styles.course} key={course.id}>
           <span className={styles.eyebrow}>{t.courseLabel}</span>
           <h2>{course.name}</h2>
           <p className={styles.note}>{t.noTask}</p>
+          <a className={styles.openCourse} href={appHref(base, `/student/moji-kolegiji/${encodeURIComponent(course.id)}`)}>
+            {t.openCourse}<span className={styles.hidden}> {course.name}</span>
+          </a>
         </div>
       ))}
     </>
@@ -95,8 +77,9 @@ function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
 /**
  * E-2 "Početna" (WEB-2102, S-02): the flat "Moji zadaci" with the work to continue on top, and
  * under it the code card, over student.assignments.get and student.assignment-work.get. A state
- * the work-state read did not give is not guessed: those rows are "zadatak" or
- * "obavijest". The error state asks again with a real re-read.
+ * the work-state read did not give is not guessed: those rows say the state is not known
+ * (DIZ-ZADACI-STATUS), are never late, and a notice above the list reads again. The error
+ * state asks again with a real re-read.
  */
 export function HomePage() {
   const { base } = useHost();
@@ -152,12 +135,13 @@ export function HomePage() {
   else {
     const rows = flatRows(read.courses, read.states, extras);
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
-      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder} />
+      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}
+        onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
     );
   }
   return (
     <div className={styles.wrap}>
-      <Hero />
+      <Hero now={now} />
       {body}
     </div>
   );

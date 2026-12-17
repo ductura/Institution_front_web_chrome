@@ -106,7 +106,7 @@
 .optionLabel { min-inline-size: 0; overflow-wrap: anywhere; }
 .optionLabel mark, .panel mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .detail { margin-inline-start: auto; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
-.empty { margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: 14px; }
+.empty { overflow-wrap: anywhere; margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: 14px; }
 .emptyWithAction { padding-block-end: 4px; }
 .emptyAction {
   display: block; margin: 0 10px 10px; padding: 4px 0; min-block-size: 32px; border: 0; background: transparent; color: var(--ink-2);
@@ -122,7 +122,11 @@
   .root, .root:focus-within { inline-size: 100%; }
   .root[data-size="compact"] { inline-size: var(--sf-h); }
   .root[data-size="compact"][data-open], .root[data-size="compact"][data-open]:focus-within { inline-size: min(var(--sf-wf), calc(100vw - 96px)); }
+  .panel { box-sizing: border-box; inline-size: 100%; max-block-size: min(var(--sf-space, 60dvh), 60dvh, 22rem); }
+  .panel[data-above] { inset-block: auto calc(100% + 6px); }
+  .detail { max-inline-size: 45%; white-space: normal; overflow-wrap: anywhere; }
   .option { min-block-size: 44px; }
+  .root[data-fill] .emptyAction { min-block-size: 44px; }
 }
 @media (forced-colors: active) {
   .field { box-shadow: none; border: 1px solid CanvasText; }

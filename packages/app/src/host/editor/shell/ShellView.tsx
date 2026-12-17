@@ -4,7 +4,7 @@
 // nastavnik" (the teacher's view is a real second user, not a switch of this
 // state: without its route the button says so), "Samo naslovi" with its banner,
 // and the width of the two panels. Nothing here writes to the server.
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SegmentedControl } from "@ductura/ui";
 
 import { TopBarButton, TopBarSlot, TopBarToolsSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
@@ -21,6 +21,7 @@ import {
   DEFAULT_VIEW, markEditorLook, readWidths, shellCss, watchWidths, type ShellMode, type ShellView as View,
 } from "./shell-model";
 import { followEditorScale } from "./editor-scale";
+import { adoptStyle } from "./adopted-style";
 
 export type ShellViewProps = {
   /** The topBar the page already has; the view bar goes beside it. */
@@ -31,15 +32,20 @@ export type ShellViewProps = {
   readonly mode?: ShellMode;
   /** Whether the work can be written in; a locked work's shortcut list omits the writing keys. */
   readonly editable?: boolean;
+  /** Only the live host mounts history and the editor command/shortcut handlers. */
+  readonly historyAvailable?: boolean;
 };
 
-export function ShellView({ children, teacherHref, writeHref, mode = "write", editable = true }: ShellViewProps) {
+export function ShellView({ children, teacherHref, writeHref, mode = "write", editable = true, historyAvailable = true }: ShellViewProps) {
   const [state, setView] = useState<View>(DEFAULT_VIEW);
   // ED-PROTO-JEDNAKO (L3): "Samo naslovi" is one switch, shared with the ≡ in the rail's head (outline-only.ts).
   const outlineOn = useSyncExternalStore(watchOutlineOnly, outlineOnly, () => false);
   const view: View = { ...state, outlineOnly: outlineOn };
   // Like before, it lives for this page only: leaving the workspace shows the text again.
   useEffect(() => () => setOutlineOnly(false), []);
+  // WEB-CSP-INLINE-STIL: the view's rules go through the CSSOM; the page policy (style-src 'self') refuses <style>.
+  const css = shellCss(view);
+  useLayoutEffect(() => adoptStyle(css).remove, [css]);
   useEffect(() => setView((v) => ({ ...v, widths: readWidths() })), []);
   useEffect(() => {
     const clearEditorLook = markEditorLook(document.documentElement);
@@ -66,7 +72,7 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   const teacherLabel = <><span className={styles.wide}>{t.teacher}</span><span className={styles.narrow}>{t.teacherShort}</span></>;
   const slot = (
     <>
-      <div data-shell-mode={mode} style={{ display: "contents" }}>
+      <div data-shell-mode={mode} className={styles.mode}>
         {teacherHref === undefined ? (
           <>
             <span id="shell-teacher-note" className={styles.note}>{t.teacherUnavailable}</span>
@@ -84,7 +90,7 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
             ]} />
         )}
         {/* PIL-D8-PRECACI (P-D8): the shortcut list; the bar's "Prečaci" button (below), Prikaz, Ctrl+/ or "?" outside a text field open it. */}
-        {mode === "write" && <EditorShortcutListHost editable={editable} />}
+        {mode === "write" && historyAvailable && <EditorShortcutListHost editable={editable} />}
       </div>
       {view.outlineOnly ? (
         <p role="status" className={styles.banner}>{t.outlineBanner}{" "}
@@ -94,7 +100,7 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   );
   // The prototype's header has "Povijest" and "Prečaci" (nf2.js header(), `.nf2h`), right after the view switch: the same actions
   // as Prikaz and the layout menu ("Povijest i usporedba", the one shortcut list).
-  const tools = mode === "write" ? (
+  const tools = mode === "write" && historyAvailable ? (
     <>
       <TopBarButton title="Povijest i usporedba" icon="history" onClick={() => requestWorkHistory()}>Povijest</TopBarButton>
       <TopBarButton title="Prečaci (Ctrl+/)" icon="keys" onClick={() => requestShortcutList()}>Prečaci</TopBarButton>
@@ -105,7 +111,6 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   // the file import is in Umetni, and the rules are in Prikaz.
   return (
     <>
-      <style>{shellCss(view)}</style>
       <TopBarSlot.Provider value={slot}>
         <TopBarToolsSlot.Provider value={tools}>{children}</TopBarToolsSlot.Provider>
       </TopBarSlot.Provider>

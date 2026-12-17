@@ -3,6 +3,8 @@
 // milestones the student already sees. Nothing here is a time per change, a rhythm, a pause or a comparison.
 export type MyWork = {
   readonly workId: string;
+  /** The assignment the work answers: the card of "Moji radovi" it belongs to. */
+  readonly assignmentId: string;
   readonly title: string;
   readonly courseName: string;
   readonly dueAt: string;

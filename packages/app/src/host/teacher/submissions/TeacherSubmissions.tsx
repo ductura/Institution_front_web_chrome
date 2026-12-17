@@ -1,5 +1,6 @@
 "use client";
 
+import { FocusList } from "../../shared/Grouped";
 import { useEffect, useState } from "react";
 import { Button, Card, PageState, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
@@ -13,13 +14,20 @@ import {
 import { submissionsMessages as text } from "./messages.hr";
 import type { HistoryCall } from "./history/contract";
 import { historyMountText } from "./history/messages.hr";
+import { Icon } from "../n06/StudioIcons";
+import replay from "../../submitted/replay.module.css";
+import SubmittedReplay from "./SubmittedReplay";
 import SubmissionHistory from "./history/SubmissionHistory";
 import WithdrawalSwitch from "./history/WithdrawalSwitch";
 import { LiteratureList } from "./v4-view/Notes";
-import V4Blocks from "./v4-view/V4Blocks";
+import V4Blocks, { Run } from "./v4-view/V4Blocks";
 import { EMPTY, pruneTo, toggle, type Selection, type Subject } from "./skupno/model";
 import type { SkupnoPort } from "./skupno/port";
 import SkupnoBar, { SelectOne } from "./skupno/SkupnoBar";
+import ObjavaBar from "./objava/ObjavaBar";
+import { objavaMessages } from "./objava/messages.hr";
+import { stateOf } from "./objava/model";
+import type { ObjavaPort } from "./objava/port";
 
 /**
  * The submissions of one assignment in its detail (WEB-1502; M7.2): student, revision, time and the
@@ -33,13 +41,21 @@ import SkupnoBar, { SelectOne } from "./skupno/SkupnoBar";
  * NF-N-SKUPNO-WEB: with `skupno` each student also has a checkbox and a bar offers "Produlji rok", "Vrati na doradu"
  * and "Objavi komentare" over the selection, after a dialog and with the outcome per student.
  */
-export default function TeacherSubmissions(
-  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno }:
-  {
-    port: TeacherSubmissionsPort; assignmentId: string; names?: Readonly<Record<string, string>>;
-    history?: HistoryCall; workHref?: (documentId: string) => string; onSignedOut?: () => void;
-    skupno?: SkupnoPort;
-  },
+type TeacherSubmissionsProps = {
+  port: TeacherSubmissionsPort; assignmentId: string; names?: Readonly<Record<string, string>>;
+  history?: HistoryCall; workHref?: (documentId: string) => string; onSignedOut?: () => void;
+  skupno?: SkupnoPort;
+  /** NF-N-OBRAZ-WEB: the publication state of each work and "Objavi pripremljeno" over the selection. */
+  objava?: ObjavaPort;
+};
+
+export default function TeacherSubmissions(props: TeacherSubmissionsProps) {
+  // A → B → A must not revive the first A's rows, pending reads or opened version.
+  return <SubmissionsForAssignment key={props.assignmentId} {...props} />;
+}
+
+function SubmissionsForAssignment(
+  { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava }: TeacherSubmissionsProps,
 ) {
   const [list, setList] = useState<ListState>(null);
   const [attempt, setAttempt] = useState(0);
@@ -58,6 +74,9 @@ export default function TeacherSubmissions(
     key: row.studentId, studentId: row.studentId, name: nameOf(row),
     documentId: read.rows.find((r) => r.studentId === row.studentId && r.documentId !== null)?.documentId ?? null,
   } satisfies Subject])).values()] : [];
+  // Dates the server confirmed on this page (there is no read route for the state of a publication yet).
+  const [published, setPublished] = useState<{ assignmentId: string; dates: ReadonlyMap<string, string> }>({ assignmentId, dates: new Map() });
+  const dates = published.assignmentId === assignmentId ? published.dates : new Map<string, string>();
   const choose = (keys: Selection) => setSelected({ assignmentId, keys: pruneTo(keys, subjects) });
 
   useEffect(() => {
@@ -71,9 +90,10 @@ export default function TeacherSubmissions(
   const opening = isOpening(panel);
   const open = async (row: SubmittedRow) => {
     if (opening) return;
-    setPanel({ assignmentId, row, read: "loading" });
+    const pending = { assignmentId, row, read: "loading" } as const;
+    setPanel(pending);
     const next = await port.open(assignmentId, row.studentId).catch((): VersionRead => ({ kind: "nepoznato" }));
-    setPanel((current) => answeredPanel(current, assignmentId, row, next));
+    setPanel((current) => current === pending ? answeredPanel(current, assignmentId, row, next) : current);
   };
 
   if (read !== null && read.kind !== "ready") {
@@ -91,14 +111,19 @@ export default function TeacherSubmissions(
           : (
             <>
             {skupno !== undefined && <SkupnoBar subjects={subjects} selection={selection} onSelection={choose} assignmentId={assignmentId} port={skupno} />}
+            {objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
+              onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
+            <FocusList key={assignmentId} items={read.rows}>{visible=>
             <TaskCardList label={text.caption}>
-              {read.rows.map((row) => (
+              {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
+                  state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId)}
                   select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
               ))}
-            </TaskCardList>
+            </TaskCardList>}
+            </FocusList>
             </>
           )}
     </Card>
@@ -110,7 +135,8 @@ export default function TeacherSubmissions(
         </div>
       </>
     )}
-    {panel !== null && <SubmittedVersionView panel={panel} student={nameOf(panel.row)} onClose={() => setPanel(null)} />}
+    {panel !== null && <SubmittedVersionView panel={panel} student={nameOf(panel.row)} onClose={() => setPanel(null)}
+      onRefresh={() => { setPanel(null); setList(null); setAttempt((n) => n + 1); }} />}
     </>
   );
 }
@@ -120,8 +146,8 @@ export default function TeacherSubmissions(
  * the server's "after the deadline" tag on the line under it, opening the version as its one action, and the
  * student's history beside it when the screen has it.
  */
-function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select }: {
-  row: SubmittedRow; student: string; opening: boolean; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
+function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, select, state }: {
+  row: SubmittedRow; student: string; opening: boolean; state?: string; workHref?: string; onOpen: () => void; onHistory?: () => void; select?: React.ReactNode;
 }) {
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
@@ -131,6 +157,7 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
         <span>{`${text.revision} ${row.revision}`}</span>
         <span>{`${text.time}: ${submittedAt(row)}`}</span>
         {late === null ? null : <span data-tone="late">{late}</span>}
+        {state === undefined ? null : <span data-testid="objava-state">{`${objavaMessages.stateLabel}: ${state}`}</span>}
         {canOpen(row) ? null : <span>{text.pending}</span>}
       </>}
       action={workHref === undefined && !canOpen(row) ? undefined : (
@@ -152,17 +179,31 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
 }
 
 function SubmittedVersionView(
-  { panel: { row, read: version }, student, onClose }: { panel: NonNullable<VersionPanel>; student: string; onClose: () => void },
+  { panel: { assignmentId, row, read: version }, student, onClose, onRefresh }: {
+    panel: NonNullable<VersionPanel>; student: string; onClose: () => void; onRefresh: () => void;
+  },
 ) {
   const body = version === "loading"
     ? <p role="status">{text.versionLoading}</p>
-    : version.kind !== "ready"
-      ? <p role="alert">{failureMessage(version)}</p>
-      : <DocumentText view={documentBlocks(version.version.document)} />;
+    : version === "changed"
+      ? <><p role="alert">{text.versionChanged}</p><Button tone="secondary" onClick={onRefresh}>{text.refresh}</Button></>
+      : version.kind !== "ready"
+        ? <p role="alert">{failureMessage(version)}</p>
+        : <div className={replay.sheet}><DocumentText view={documentBlocks(version.version.document)} /></div>;
   return (
     <Card level={2} title={`${text.versionTitle}: ${student}`}>
       <div data-readonly="true">
-        <p>{text.revision} {row.revision}</p>
+        <div className={replay.strip}>
+          <div>
+            <strong className={replay.version}>{typeof version !== "string" && version.kind === "ready" && <Icon name="check" size={16} />}{text.revision} {row.revision}</strong>
+            {row.requestedMinute !== null && <time dateTime={row.requestedMinute}>{submittedAt(row)}</time>}
+          </div>
+          {row.documentId !== null && typeof version !== "string" && version.kind === "ready" && (
+            <SubmittedReplay key={JSON.stringify([assignmentId, row.studentId, row.documentId, row.revision])}
+              target={{ assignmentId, studentId: row.studentId, documentId: row.documentId,
+                revision: row.revision, document: version.version.document }} />
+          )}
+        </div>
         <p>{text.versionNote}</p>
         {body}
         <Button tone="quiet" onClick={onClose}>{text.close}</Button>
@@ -173,11 +214,12 @@ function SubmittedVersionView(
 
 function DocumentText({ view }: { view: ReturnType<typeof documentBlocks> }) {
   if (view.kind === "unreadable") return <p role="alert">{text.unreadable}</p>;
-  if (view.kind === "v4") return <V4Blocks document={view.document} />;
+  if (view.kind === "v3" || view.kind === "v4") return <V4Blocks document={view.document} />;
   const block = (b: DocumentBlock, i: number) => {
-    if (b.kind === "heading") return <h4 key={i}>{b.text}</h4>;
-    if (b.kind === "quote") return <blockquote key={i}>{b.text}</blockquote>;
-    return <p key={i}>{b.kind === "bulletItem" ? `• ${b.text}` : b.text}</p>;
+    const content = b.runs?.map((node, index) => <Run key={index} node={node} />) ?? b.text;
+    if (b.kind === "heading") return <h4 key={i}>{content}</h4>;
+    if (b.kind === "quote") return <blockquote key={i}>{content}</blockquote>;
+    return <p key={i}>{b.kind === "bulletItem" ? "• " : null}{content}</p>;
   };
   return (
     <article>

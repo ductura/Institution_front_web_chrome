@@ -40,6 +40,15 @@ describe("key dates", () => {
     expect(v.kind === "ready" && v.rows[1]!.label).toBe("Konzultacije (zatražene)");
   });
 
+  it("keeps a valid leap day when other entries have impossible calendar values", () => {
+    const v = keyDatesView({ kind: "ready", dates: [
+      { id: id(1), kind: "deadline", at: "2026-04-31T12:00:00.000Z" },
+      { id: id(2), kind: "deadline", at: "2026-12-01T24:00:00.000Z" },
+      { id: id(3), kind: "deadline", at: "2028-02-29T10:00:00.000Z" },
+    ] });
+    expect(v.kind === "ready" && v.rows.map(row => row.when)).toEqual(["29. 2. 2028. u 11:00"]);
+  });
+
   it("shows no duration, no count and no time left anywhere", () => {
     const v = keyDatesView(FAKE_KEY_DATES);
     expect(JSON.stringify(v)).not.toMatch(/duration|trajanj|visits|posjet|count|total|zbroj|preostal|remaining|još \d|za \d+ dan/i);

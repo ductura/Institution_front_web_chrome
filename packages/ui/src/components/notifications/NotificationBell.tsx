@@ -112,18 +112,30 @@ export type NotificationBellLabels = {
   hideOne: string;
   muteKind: Record<NotificationKind, string>;
   restore: string;
-  /** "…" also puts a line away until the next morning, when it is given. */
+  /** The visible word of the row action that puts a line away for one hour ("Odgodi 1 h"), when given. */
   snooze?: string;
   /** Shown when everything left is archived. */
   hiddenCount: (n: number) => string;
   /** The foot's word after a line goes to the archive, and the button that takes it back, when given. */
   archived?: string;
   undo?: string;
+  /** The visible word of the row action "mark read", beside its tick; the tick keeps `markOne` as its name. */
+  markWord?: string;
+  /** The name of a row action from its visible word and the line's text ("Arhiviraj: …"), so the name holds the word. */
+  rowAction?: (word: string, text: string) => string;
+  /** The view "Odgođeno" with its count and its empty note; without it a snoozed line stays under the archive. */
+  filterSnoozed?: (snoozed: number) => string;
+  noneSnoozed?: string;
+  /** Under a snoozed line: when it comes back ("Vraća se u 14:30"). */
+  returnsAt?: (time: string) => string;
+  /** What the polite status says: a line snoozed, a line marked read, and a snoozed line that came back. */
+  snoozedSaid?: (time: string) => string;
+  readSaid?: string;
+  returnedSaid?: string;
 };
 
-/** Daniel 3. 12.: the archive is a view of its own beside the unread and the read lines. */
-type View = "all" | "unread" | "read" | "archived";
-const VIEWS: readonly View[] = ["all", "unread", "read", "archived"];
+/** Daniel 3. 12.: the archive is a view of its own beside the unread and the read lines; the snoozed lines have one too (DIZ-OBAVIJESTI-RADNJE). */
+type View = "all" | "unread" | "read" | "snoozed" | "archived";
 
 export type NotificationBellProps = {
   entries: readonly NotificationEntry[];
@@ -177,13 +189,14 @@ const calm = () => typeof window !== "undefined" && (reducedMotion() || window.m
 
 type Snoozed = ReadonlyMap<string, number>;
 
-/** The next morning at eight, local time. */
-function nextMorning(from: Date) {
-  const at = new Date(from);
-  at.setDate(at.getDate() + 1);
-  at.setHours(8, 0, 0, 0);
-  return at.getTime();
-}
+/** "Odgodi 1 h": a snoozed line comes back after an hour. */
+const SNOOZE_MS = 3_600_000;
+/** setTimeout holds delays up to 2^31 - 1 ms. */
+const MAX_TIMER_MS = 2_147_483_647;
+const OWN_SAID_MS = 2500;
+
+/** The hour and minute a snoozed line comes back, in the person's local time. */
+const timeOf = (at: number) => new Intl.DateTimeFormat("hr-HR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
@@ -224,6 +237,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const settingsBox = useRef<HTMLDivElement>(null);
   const toggleNow = useRef<() => void>(() => {});
   const previous = useRef<number | null>(null);
+  // When the user marks a line read, the count change that follows must not replace the status of that very action.
+  const ownSaidAt = useRef(0);
   const seen = useRef<Set<string> | null>(null);
   const userOpened = useRef(false);
   const [said, setSaid] = useState("");
@@ -244,6 +259,18 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   hiddenNow.current = hidden;
   const snoozedRef = useRef(snoozed);
   snoozedRef.current = snoozed;
+  // A snoozed line comes back by itself: one timer at the nearest end draws the list again and the polite status says so.
+  const [wake, setWake] = useState(0);
+  useEffect(() => {
+    const at = Date.now();
+    const ends = [...snoozed.values()].filter((until) => until > at);
+    if (ends.length === 0) return undefined;
+    const timer = setTimeout(() => {
+      setWake((n) => n + 1);
+      if (labels.returnedSaid !== undefined) setSaid(labels.returnedSaid);
+    }, Math.min(Math.min(...ends) - at + 20, MAX_TIMER_MS));
+    return () => clearTimeout(timer);
+  }, [snoozed, wake, labels.returnedSaid]);
   const snoozedNow = (e: NotificationEntry, at = Date.now()) => (snoozed.get(e.id) ?? 0) > at;
   const isHidden = (e: NotificationEntry) => hiddenIn(hidden, e) || snoozedNow(e);
   const changeHidden = (next: Hidden) => {
@@ -271,17 +298,19 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   };
   // Daniel 3. 12.: what goes to the archive can come straight back; the foot offers "Poništi" for a few seconds.
   // It remembers only what the action itself put away, so taking it back leaves any later change alone.
-  const [undo, setUndo] = useState<{ ids: ReadonlySet<string>; snoozedIds: ReadonlySet<string>; kind: NotificationKind | null } | null>(null);
+  const [undo, setUndo] = useState<{ ids: ReadonlySet<string>; snoozedIds: ReadonlySet<string>; kind: NotificationKind | null; note: string } | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (undoTimer.current !== null) clearTimeout(undoTimer.current); }, []);
-  const offerUndo = (put: { ids?: readonly string[]; snoozedIds?: readonly string[]; kind?: NotificationKind }) => {
+  const offerUndo = (put: { ids?: readonly string[]; snoozedIds?: readonly string[]; kind?: NotificationKind; note?: string }) => {
     if (labels.undo === undefined) return;
+    const note = put.note ?? labels.archived ?? "";
     setUndo({
       ids: new Set((put.ids ?? []).filter((id) => !hidden.ids.has(id))),
       snoozedIds: new Set((put.snoozedIds ?? []).filter((id) => !snoozed.has(id))),
       kind: put.kind !== undefined && !hidden.kinds.has(put.kind) ? put.kind : null,
+      note,
     });
-    if (labels.archived !== undefined) setSaid(labels.archived);
+    if (note !== "") setSaid(note);
     if (undoTimer.current !== null) clearTimeout(undoTimer.current);
     undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
   };
@@ -295,8 +324,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
     heading.current?.focus();
   };
   const snoozeBundle = (bundle: Bundle<NotificationEntry>) => {
-    offerUndo({ snoozedIds: [bundle.head.id, ...bundle.rest.map((e) => e.id)] });
-    const until = nextMorning(new Date());
+    const until = Date.now() + SNOOZE_MS;
+    offerUndo({ snoozedIds: [bundle.head.id, ...bundle.rest.map((e) => e.id)], ...(labels.snoozedSaid === undefined ? {} : { note: labels.snoozedSaid(timeOf(until)) }) });
     changeSnoozed(new Map([...snoozed, [bundle.head.id, until], ...bundle.rest.map((e) => [e.id, until] as const)]));
   };
   const hideBundle = (bundle: Bundle<NotificationEntry>) => {
@@ -324,7 +353,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
 
   useEffect(() => {
     if (status === "ready") {
-      setSaid(announcement(previous.current, unread, labels.changed));
+      if (Date.now() - ownSaidAt.current > OWN_SAID_MS) setSaid(announcement(previous.current, unread, labels.changed));
       if (previous.current !== null && unread > previous.current && !calm()) setRing(true);
       previous.current = unread;
     }
@@ -514,12 +543,22 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const unreadOf = (bundle: Bundle<NotificationEntry>) => [bundle.head, ...bundle.rest].filter((e) => !e.read);
 
   // The tick: in the "unread" view the card slides out and closes its gap before the host marks it.
-  const markBundle = (bundle: Bundle<NotificationEntry>) => {
+  const markBundle = (bundle: Bundle<NotificationEntry>, from?: Element) => {
     if (onMarkRead === undefined) return;
     const mark = () => { for (const e of unreadOf(bundle)) onMarkRead(e); };
+    if (labels.readSaid !== undefined) {
+      ownSaidAt.current = Date.now();
+      setSaid(labels.readSaid);
+    }
+    // The button leaves with the unread mark: the focus goes to its own line, which stays in every view but "unread".
+    const stay = () => {
+      const own = from?.closest("li")?.querySelector<HTMLElement>(`.${styles.entry ?? ""}`);
+      if (filter !== "unread" && own !== null && own !== undefined) requestAnimationFrame(() => own.focus());
+      else keepFocus();
+    };
     if (filter !== "unread" || calm()) {
       mark();
-      keepFocus();
+      stay();
       return;
     }
     keepFocus();
@@ -552,7 +591,14 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const today = now ?? new Date();
   const hiddenOnes = entries.filter(isHidden);
   const visible = entries.filter((e) => !isHidden(e));
-  const shown = filter === "archived" ? hiddenOnes : visible;
+  // With the view "Odgođeno" the snoozed lines are shown there and the archive keeps only what was archived or muted.
+  const hasSnoozedView = labels.filterSnoozed !== undefined;
+  const snoozedOnes = hasSnoozedView ? hiddenOnes.filter((e) => !hiddenIn(hidden, e)) : [];
+  const archivedOnes = hasSnoozedView ? hiddenOnes.filter((e) => hiddenIn(hidden, e)) : hiddenOnes;
+  const views: readonly View[] = hasSnoozedView ? ["all", "unread", "read", "snoozed", "archived"] : ["all", "unread", "read", "archived"];
+  // A view that is gone (the host dropped its words) cannot stay chosen.
+  const view: View = views.includes(filter) ? filter : "all";
+  const shown = view === "archived" ? archivedOnes : view === "snoozed" ? snoozedOnes : visible;
   const kindsHere = KIND_ORDER.filter((k) => shown.some((e) => e.kind === k));
   const chosenKind = kind !== null && kindsHere.includes(kind) ? kind : null;
   const kept = chosenKind === null ? shown : shown.filter((e) => e.kind === chosenKind);
@@ -560,10 +606,21 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const calling = Math.max(0, unread - hiddenOnes.filter((e) => !e.read).length);
   const badge = badgeText(calling);
   const unreadIn = (k: NotificationKind | null) => shown.filter((e) => !e.read && (k === null || e.kind === k)).length;
-  const groups = groupEntries(kept, filter === "archived" ? "all" : filter, today);
+  const groups = groupEntries(kept, view === "archived" || view === "snoozed" ? "all" : view, today);
   const viewWord = (v: View) => v === "all" ? labels.filterAll
     : v === "unread" ? labels.filterUnread(visible.filter((e) => !e.read).length)
-    : v === "read" ? labels.filterRead : labels.filterArchived(hiddenOnes.length);
+    : v === "read" ? labels.filterRead
+    : v === "snoozed" ? (labels.filterSnoozed?.(snoozedOnes.length) ?? "") : labels.filterArchived(archivedOnes.length);
+  const showEntries = visible.length > 0 && groups.length === 0 ? (
+    <button type="button" className={styles.markAll} onClick={() => {
+      setKind(null);
+      setFilter("all");
+      heading.current?.focus();
+    }}>
+      <RailIcon name="back" className={styles.icon} />
+      {labels.filterAll} {labels.title.toLocaleLowerCase("hr")}
+    </button>
+  ) : null;
   let order = 0;
 
   const meta = (entry: NotificationEntry, group: NotificationGroup, read: boolean) => {
@@ -617,8 +674,8 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
           </button>
         </div>
         {status === "ready" && entries.length > 0 ? (
-          <SegmentedControl slide className={styles.views} label={labels.filter} value={filter}
-            options={VIEWS.map((v) => ({ value: v, label: viewWord(v) }))} onChange={(v) => setFilter(v as View)} />
+          <SegmentedControl slide className={styles.views} label={labels.filter} value={view}
+            options={views.map((v) => ({ value: v, label: viewWord(v) }))} onChange={(v) => setFilter(v as View)} />
         ) : null}
         {/* Layout A (Daniel 3. 12.): underlined tabs by kind, neither pills nor boxes; in the window they stand in a column on the left. */}
         {status === "ready" && kindsHere.length > 1 ? (
@@ -649,19 +706,30 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
               <RailArt name="bell" className={styles.emptyIcon} />
               <p>{labels.empty}</p>
             </div>
-          ) : filter === "archived" && shown.length === 0 ? (
+          ) : view === "snoozed" && shown.length === 0 ? (
+            <div className={styles.empty}>
+              <RailIcon name="hourglass" className={styles.emptyIcon} />
+              <p>{labels.noneSnoozed ?? ""}</p>
+              {showEntries}
+            </div>
+          ) : view === "archived" && shown.length === 0 ? (
             <div className={styles.empty}>
               <RailIcon name="archive" className={styles.emptyIcon} />
               <p>{labels.noneArchived}</p>
+              {showEntries}
             </div>
-          ) : filter === "all" && shown.length === 0 ? (
+          ) : view === "all" && shown.length === 0 ? (
             <p className={styles.note}>{labels.hiddenCount(hiddenOnes.length)}</p>
-          ) : groups.length === 0 && filter === "read" ? (
-            <p className={styles.note}>{labels.noneRead}</p>
+          ) : groups.length === 0 && view === "read" ? (
+            <div className={styles.empty}>
+              <p>{labels.noneRead}</p>
+              {showEntries}
+            </div>
           ) : groups.length === 0 ? (
             <div className={styles.empty}>
               <RailIcon name="checks" className={`${styles.emptyIcon} ${styles.readTicks}`} />
               <p>{labels.allRead}</p>
+              {showEntries}
             </div>
           ) : (
             groups.map((group) => (
@@ -688,46 +756,57 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                           </span>
                           {meta(entry, group.group, bundle.read)}
                         </a>
-                        <span className={styles.actions}>
-                          {!bundle.read && onMarkRead !== undefined ? (
-                            <button type="button" className={styles.tick} aria-label={labels.markOne(entry.text)} title={labels.markOne(entry.text)} onClick={() => markBundle(bundle)}>
+                        {!lineHidden && entry.kind !== undefined ? (
+                          <span className={styles.actions}>
+                            <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}
+                              onClick={() => setMenu(menuOpen ? null : entry.id)}>
+                              <RailIcon name="dots" className={styles.icon} />
+                            </button>
+                          </span>
+                        ) : null}
+                        {menuOpen && !lineHidden && entry.kind !== undefined ? (
+                          <div className={styles.menu}>
+                            <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
+                              <RailIcon name="bellOff" className={styles.icon} />
+                              {labels.muteKind[entry.kind]}
+                            </button>
+                          </div>
+                        ) : null}
+                        {/* The row's own actions (DIZ-OBAVIJESTI-RADNJE): small words under the line, each named with the line's text. */}
+                        <span className={styles.rowActions}>
+                          {!lineHidden && !bundle.read && onMarkRead !== undefined ? (
+                            <button type="button" className={styles.rowAction} aria-label={labels.markWord !== undefined && labels.rowAction !== undefined ? labels.rowAction(labels.markWord, entry.text) : labels.markOne(entry.text)} onClick={(event) => markBundle(bundle, event.currentTarget)}>
                               <RailIcon name="check" className={styles.icon} />
+                              {labels.markWord ?? null}
                             </button>
                           ) : null}
-                          <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}
-                            onClick={() => setMenu(menuOpen ? null : entry.id)}>
-                            <RailIcon name="dots" className={styles.icon} />
-                          </button>
-                        </span>
-                        {menuOpen ? (
-                          <div className={styles.menu}>
-                            {entry.archivable === false && !lineHidden ? null : lineHidden ? (
-                              <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); restore(bundle); }}>
+                          {!lineHidden && entry.archivable !== false && labels.snooze !== undefined ? (
+                            <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.snooze, entry.text) ?? labels.snooze}
+                              onClick={(event) => { focusNearLine(event.currentTarget); snoozeBundle(bundle); }}>
+                              <RailIcon name="hourglass" className={styles.icon} />
+                              {labels.snooze}
+                            </button>
+                          ) : null}
+                          {!lineHidden && entry.archivable !== false ? (
+                            <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.hideOne, entry.text) ?? labels.hideOne}
+                              onClick={(event) => { focusNearLine(event.currentTarget); hideBundle(bundle); }}>
+                              <RailIcon name="archive" className={styles.icon} />
+                              {labels.hideOne}
+                            </button>
+                          ) : null}
+                          {lineHidden ? (
+                            <>
+                              {view === "snoozed" && labels.returnsAt !== undefined && (snoozed.get(entry.id) ?? 0) > 0 ? (
+                                <span className={styles.returns}>{labels.returnsAt(timeOf(snoozed.get(entry.id) ?? 0))}</span>
+                              ) : null}
+                              <button type="button" className={styles.rowAction} aria-label={labels.rowAction?.(labels.restore, entry.text) ?? labels.restore}
+                                onClick={(event) => { focusNearLine(event.currentTarget); restore(bundle); }}>
                                 <RailIcon name="back" className={styles.icon} />
                                 {labels.restore}
                               </button>
-                            ) : (
-                              <>
-                                <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); hideBundle(bundle); }}>
-                                  <RailIcon name="archive" className={styles.icon} />
-                                  {labels.hideOne}
-                                </button>
-                                {labels.snooze !== undefined ? (
-                                  <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); snoozeBundle(bundle); }}>
-                                    <RailIcon name="sun" className={styles.icon} />
-                                    {labels.snooze}
-                                  </button>
-                                ) : null}
-                              </>
-                            )}
-                            {!lineHidden && entry.kind !== undefined ? (
-                              <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
-                                <RailIcon name="bellOff" className={styles.icon} />
-                                {labels.muteKind[entry.kind]}
-                              </button>
-                            ) : null}
-                          </div>
-                        ) : null}
+                            </>
+                          ) : null}
+                        </span>
                         {many ? (
                           <>
                             <button type="button" className={styles.rest} aria-expanded={isOpen} onClick={() => toggleRest(entry.id)}>
@@ -758,13 +837,13 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         </div>
         {undo !== null ? (
           <div className={styles.foot}>
-            <span className={styles.undoNote} aria-hidden="true">{labels.archived}</span>
+            <span className={styles.undoNote} aria-hidden="true">{undo.note}</span>
             <button type="button" className={styles.markAll} onClick={takeBack}>
               <RailIcon name="back" className={styles.icon} />
               {labels.undo}
             </button>
           </div>
-        ) : status === "ready" && calling > 0 && onMarkAll !== undefined && filter !== "archived" && filter !== "read" ? (
+        ) : status === "ready" && calling > 0 && onMarkAll !== undefined && view !== "archived" && view !== "snoozed" && view !== "read" ? (
           <div className={styles.foot}>
             <button type="button" className={styles.markAll} onClick={() => { onMarkAll(); keepFocus(); }}>
               <RailIcon name="checks" className={styles.icon} />

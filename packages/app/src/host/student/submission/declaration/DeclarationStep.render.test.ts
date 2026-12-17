@@ -33,7 +33,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const error = (status: number, code: string) => json(status, { error: code, code, messageKey: "errors.x", status, requestId: "00000000-0000-4000-8000-000000000000" });
 
 /** A server holding one declaration; `answer` decides each PUT (default: accept on the current version). */
-function server(start: typeof STATE, answer?: () => Promise<Response> | Response, conversations: readonly unknown[] = []) {
+function server(start: typeof STATE & { declarationRequired?: boolean }, answer?: () => Promise<Response> | Response, conversations: readonly unknown[] = []) {
   let state = { ...start };
   const puts: unknown[] = [];
   const fetchImpl: typeof fetch = async (input, init) => {
@@ -78,6 +78,36 @@ afterEach(() => {
 });
 
 describe("DeclarationStep on declaration-v1 (PIL-K-IZJAVA)", () => {
+  it("allows an optional empty declaration without confirming or passing a confirmation tag", async () => {
+    const s = server({ ...STATE, state: "none", draft: null, declarationRequired: false });
+    const view = await show(s.ports);
+    expect(host!.textContent).toContain("Ovaj zadatak ne traži izjavu.");
+    expect(host!.textContent).not.toContain(t.fillFirst);
+    expect(view.box()).toBeNull();
+    expect(view.next().hasAttribute("aria-disabled")).toBe(false);
+    await act(async () => view.next().click());
+    expect(push).toHaveBeenCalledWith(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled`);
+    expect(mirror).not.toHaveBeenCalledWith(expect.any(String), true);
+    expect(s.puts).toEqual([]);
+  });
+
+  it("allows optional drafts to be reviewed without a write, but waits for a voluntary confirmation", async () => {
+    let release!: (r: Response) => void;
+    const s = server({ ...STATE, declarationRequired: false }, () => new Promise<Response>(resolve => { release = resolve; }));
+    const view = await show(s.ports);
+    expect(view.box().disabled).toBe(false);
+    expect(view.next().hasAttribute("aria-disabled")).toBe(false);
+    await act(async () => view.box().click());
+    await settle();
+    expect(view.next().getAttribute("aria-disabled")).toBe("true");
+    await act(async () => view.next().click());
+    expect(push).not.toHaveBeenCalled();
+    release(error(503, "unavailable"));
+    await settle();
+    expect(view.next().hasAttribute("aria-disabled")).toBe(false);
+    expect(view.box().checked).toBe(false);
+  });
+
   it("a declaration that is not filled in cannot be confirmed: the box is off, the prototype's reason is shown and nothing is sent", async () => {
     const s = server({ ...STATE, draft: null });
     const view = await show(s.ports);

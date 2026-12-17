@@ -59,6 +59,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/pages/PageFormatDialog.tsx",
   "editor/layout-prefs/EditorPanelLayout.tsx",
   "editor/layout-prefs/LeftPanel.tsx",
+  "editor/layout-prefs/below-bar.tsx", // ED-TRAKA-GORE: a portal under the one top bar; renders only rows of other components, nothing of its own.
   "editor/layout-prefs/PanelSettings.tsx",
   "editor/layout-prefs/RightPanel.tsx",
   "editor/layout/EditorShell.tsx",
@@ -150,6 +151,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/find-replace/FindReplaceBar.tsx", // WEB-1605: needs a live editor; its FindBar is catalogued in @ductura/ui.
   "editor/find/FindRow.tsx", // VIZ-E1: the prototype's single-row find bar; needs a live editor like FindReplaceBar, whose FindBar is catalogued in @ductura/ui.
   "editor/ConflictDialog.tsx", // F4-EDI-R05: opens only for a work in CONFLICT, which needs a live evidence session; its Dialog and DiffView are catalogued in @ductura/ui.
+  "editor/layout-prefs/StudentDock.tsx", // STUD-1: the phone's bottom dock; shown only under 760 px inside a live editor; awaits its entry with STUD-5's modes.
   "editor/student-milestones/StudentMilestones.tsx", // WEB-1521: not mounted yet (needs the mentor work context); awaits its entry with the mount.
 ]);
 

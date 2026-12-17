@@ -1,6 +1,7 @@
 export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
 export { ListRow, ListRows, type ListRowProps, type ListRowsProps } from "./components/list-row";
+export { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, type CalmFilter, type CalmFiltersProps, type CalmGroupProps, type CalmRowProps, type CalmRowsProps, type HighlightProps } from "./components/calm";
 export { TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, timeLeftOf, type TaskCardProps, type TimeLeft, type TimeLeftLabels } from "./components/task-card";
 export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
 export { PageFrame, type PageFrameProps } from "./components/page-frame";
@@ -41,6 +42,7 @@ export { Timeline, type TimelineProps } from "./components/timeline/Timeline";
 export { ToastRegion, useToasts, type ToastRegionProps } from "./components/Toast";
 export { MAX_TOASTS, TOAST_TIMEOUT_MS, type ToastItem, type ToastTone } from "./components/toast-queue";
 export { readTheme, saveTheme, THEME_KEY, themeOf, toggleTheme, type ShellTheme } from "./theme/theme";
+export { ThemeSwitch, type ThemeSwitchProps, type ThemeSwitchText } from "./theme/ThemeSwitch";
 export {
   applyDisplay, browserStorage, CONTRASTS, DEFAULT_DISPLAY, DISPLAY_KEY, MOTIONS, onDisplayChange, parseDisplay, readDisplay,
   reducedMotion, saveDisplay, SPACINGS, TEXT_SIZES, textScale, type DisplayPrefs,
@@ -63,6 +65,7 @@ export { useContextMenu } from "./components/context-menu/useContextMenu";
 export { type MenuEntry, type Point as MenuPoint } from "./components/context-menu/menu-logic";
 export { SearchableList, type SearchableListProps } from "./components/searchable-list/SearchableList";
 export { type SearchableListItem } from "./components/searchable-list/search";
+export { foldSearch, searchMatcher } from "./search";
 export { SearchField, type SearchFieldGroup, type SearchFieldItem, type SearchFieldProps, type SearchFieldSize } from "./components/search-field/SearchField";
 export { foldDiacritics, highlightMatch, hrCount, hrPlural, matchesIgnoringDiacritics } from "./components/search-field/search-field-logic";
 export { ObjectToolbar, type ObjectToolbarAction, type ObjectToolbarProps } from "./components/object-toolbar";

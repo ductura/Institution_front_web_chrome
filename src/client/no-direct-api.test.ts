@@ -70,6 +70,10 @@ export const BASELINE: Readonly<Record<string, readonly string[]>> = baselineJso
  * Daniel 10. 12., NF-S-OFFLINE-WEB-1: the shell service worker (sw.js: same-origin GETs under /aplikacija, keeps
  * only the static shell, never a page or an API answer) and its page side (shell-cache.ts: registers
  * /aplikacija/sw.js and deletes the "ductura-ljuska-" caches at sign-out). Only these two files, only these rules.
+ * NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., decision delegated by Daniel): the new sw.js hash. The worker also keeps
+ * the app shell, the base page it fetches itself without credentials (no cookie, so the same HTML for everyone and no
+ * person's data) with the build files that page loads, and opens a top-level page of the host on it without a
+ * network. It still keeps no page a person opened and no API answer; the rules stay "fetch" and "Cache API".
  * Daniel 11. 12., WEB-LEKTA-PAKET PR #1941 (c.7628271805, c.7628491958): the files of packages/lekta that are
  * Lekta's code byte for byte (or as PRILAGODBE.patch leaves them), each only for the rules it hits: its two
  * analysis workers, reading own property descriptors in repair/contract/*, the tool's blob download, and text
@@ -81,10 +85,10 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
       rules: Object.freeze(["worker"]),
       sha256: "3d5758b6b7780cfd48534af75e06fb7026a97f00c3688ed7b604fd17f1519fa7",
     },
-    // Daniel 10. 12., NF-S-OFFLINE-WEB-1
+    // Daniel 10. 12., NF-S-OFFLINE-WEB-1; hash of NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., delegated by Daniel)
     "packages/app/public/sw.js": {
       rules: Object.freeze(["fetch", "Cache API"]),
-      sha256: "e18a1d55fb5bb1d31a5e957890cb81fee970666cd8060fb9283ec980f4ca44c4",
+      sha256: "3a149f6e261a4086bb7c361f86ee5e183bd304356bc06eca73470df20a9bef9d",
     },
     // Daniel 10. 12., NF-S-OFFLINE-WEB-1
     "src/client/shell-cache.ts": {

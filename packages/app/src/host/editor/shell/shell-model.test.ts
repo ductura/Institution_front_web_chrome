@@ -36,4 +36,8 @@ describe("shellCss", () => {
   it("shows only h1–h3 in the outline view", () => {
     expect(shellCss(withOutline(DEFAULT_VIEW, true))).toContain(".ProseMirror > :not(h1):not(h2):not(h3) { display: none !important; }");
   });
+  it("gives the student's default rail the package's 263 px and keeps the wider choices", () => {
+    expect(shellCss(DEFAULT_VIEW)).toContain("--rail-w: 263px !important");
+    expect(shellCss(withWidth(DEFAULT_VIEW, "rail", "medium"))).toContain("--rail-w: 288px !important");
+  });
 });

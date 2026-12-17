@@ -1,5 +1,6 @@
 // ED-06 (NF2-P23): "Izvezi ▾" offers "Pregled ispisa", which opens the page's own print preview, and the copy
 // of the work's text says how it went in a toast (prototype ACT.copy). Invented assignment, invented server.
+import { readFile } from "node:fs/promises";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
@@ -48,9 +49,39 @@ async function openExportMenu(page: Page) {
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
 }
 
+// ED-TRAKA-GORE: from the keyboard too, Izvezi on the bar or, folded, through Više: focus, Enter, the item, Enter.
+async function openExportMenuByKeyboard(page: Page) {
+  if (await exportMenu(page).isVisible()) {
+    await exportMenu(page).focus();
+    return page.keyboard.press("Enter");
+  }
+  await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).focus();
+  await page.keyboard.press("Enter");
+}
+
 async function choose(page: Page, name: string) {
   await openExportMenu(page);
   await item(page, name).click();
+}
+
+for (const width of [390, 1440]) {
+  test(`TXT downloads the current UTF-8 draft locally at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const editor = await openEditor(page);
+    const sentence = "Četiri žuta čamca, Šibenik i Đakovo.";
+    await page.keyboard.insertText(sentence);
+    const exports: string[] = [];
+    page.on("request", r => { if (new URL(r.url()).pathname.includes("/export")) exports.push(r.url()); });
+    const pending = page.waitForEvent("download");
+    await choose(page, "Obični tekst (.txt)");
+    const file = await pending;
+    expect(file.suggestedFilename()).toBe("rad.txt");
+    expect(await readFile(await file.path(), "utf8")).toContain(sentence);
+    await expect(editor).toContainText(sentence);
+    expect(exports).toEqual([]);
+  });
 }
 
 test.describe("ED-06 Izvezi", () => {
@@ -58,10 +89,11 @@ test.describe("ED-06 Izvezi", () => {
 
   test("Izvezi offers Pregled ispisa before the copy", async ({ page }) => {
     await openEditor(page);
-    await exportMenu(page).click();
+    await openExportMenu(page);
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (.tex)"]);
+    // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" closes the list (e2e/evidencija-izvoz.spec.ts).
+    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "Obični tekst (.txt)", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
     await expect(item(page, "LaTeX (.tex)")).toBeDisabled();
   });
 
@@ -110,8 +142,7 @@ test.describe("ED-06 Izvezi", () => {
 
   test("the menu works from the keyboard", async ({ page }) => {
     await openEditor(page);
-    await exportMenu(page).focus();
-    await page.keyboard.press("Enter");
+    await openExportMenuByKeyboard(page);
     await expect(item(page, "Word (.docx)")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(item(page, "Pregled ispisa")).toBeFocused();

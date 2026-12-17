@@ -120,7 +120,7 @@ describe("Otvoreni kolegiji", () => {
     const calls = stub({ list: list(PENDING), post: (courseId) => Response.json({ courseId, resolution: "merged" }) });
     await mount();
     await click("Spoji kolegij Izmišljeni seminar u postojeći");
-    const select = host!.querySelector("select") as HTMLSelectElement;
+    const select = host!.querySelector("dialog select") as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent)).toEqual(["Odaberite kolegij", "Drugi izmišljeni kolegij", "Postojeći kolegij"]);
     expect(select.value).toBe(C);
     await click("Spoji kolegij");

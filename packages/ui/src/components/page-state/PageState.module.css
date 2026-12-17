@@ -18,3 +18,12 @@
 @media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
 .hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 640px) { .card { padding: var(--space-4); } }
+
+/* Match RouteLoading. The transition belongs only to the loading state,
+   never to a retry message or the content that replaces it. */
+@media (prefers-reduced-motion: no-preference) {
+  .card[aria-busy="true"] { transition: opacity 90ms ease-out 100ms; }
+  @starting-style {
+    .card[aria-busy="true"] { opacity: 0; }
+  }
+}

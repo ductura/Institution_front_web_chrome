@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COURSE_SLOTS, counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, matchesQuery, urgency } from "./desk";
+import { COURSE_SLOTS, counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency } from "./desk";
 import { rowRoute, type TaskRow } from "./model";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
@@ -20,11 +20,30 @@ describe("home desk: colour, search, filters, grouping", () => {
 
   it("searches title, course and kind, ignoring case and diacritics", () => {
     const r = row({ id: "a", title: "Završni esej", course: "Metode istraživanja", typeLabel: "Seminarski rad" });
-    expect(matchesQuery(r, "")).toBe(true);
-    expect(matchesQuery(r, "ZAVRSNI")).toBe(true);
-    expect(matchesQuery(r, "istrazivanja")).toBe(true);
-    expect(matchesQuery(r, "seminarski")).toBe(true);
-    expect(matchesQuery(r, "fizika")).toBe(false);
+    expect(taskMatcher("")(r)).toBe(true);
+    expect(taskMatcher("ZAVRSNI")(r)).toBe(true);
+    expect(taskMatcher("istrazivanja")(r)).toBe(true);
+    expect(taskMatcher("seminarski")(r)).toBe(true);
+    expect(taskMatcher("  istrazivanja   ZAVRSNI  ")(r)).toBe(true);
+    expect(taskMatcher("gradevina rad")({ ...r, title: "Građevina" })).toBe(true);
+    expect(taskMatcher("esej fizika")(r)).toBe(false);
+    expect(taskMatcher("fizika")(r)).toBe(false);
+  });
+
+  it("never calls a work whose state is not known late, nor colours it so (DIZ-ZADACI-STATUS)", () => {
+    const unknown = row({ id: "u", dueAt: "2026-11-01T10:00:00Z", unknown: true });
+    expect(isLate(unknown, NOW)).toBe(false);
+    expect(urgency(unknown, NOW)).toBeNull();
+    expect(matchesFilter(unknown, "late", NOW)).toBe(false);
+    expect(counts([unknown, row({ id: "k", dueAt: "2026-11-01T10:00:00Z" })], NOW)).toEqual({ all: 2, week: 0, late: 1, submitted: 0 });
+    expect(urgency(row({ id: "n", dueAt: "2026-11-21T10:00:00Z", unknown: true }), NOW)).toBe("near");
+  });
+
+  it("reads each open deadline once while counting search results", () => {
+    let reads = 0;
+    const task = { ...row({ id: "1" }), get dueAt() { reads++; return new Date(NOW + 7 * 86400000).toISOString(); } };
+    expect(counts([task], NOW)).toEqual({ all: 1, week: 1, late: 0, submitted: 0 });
+    expect(reads).toBe(1);
   });
 
   it("counts this week without submitted work and without a passed deadline", () => {

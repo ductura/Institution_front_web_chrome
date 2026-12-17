@@ -4,9 +4,8 @@
 import styles from "./Paged.module.css";
 
 export function PageBand({ align = "center", label = "" }: { align?: "center" | "right"; label?: string }) {
-  void styles;
   return (
-    <div className="ductura-page-gap" data-align={align} aria-hidden="true">
+    <div className={"ductura-page-gap " + styles.gap} data-align={align} aria-hidden="true">
       <span className="ductura-page-gap__f"><b>{label}</b></span>
       <span className="ductura-page-gap__g" />
       <span className="ductura-page-gap__h" />

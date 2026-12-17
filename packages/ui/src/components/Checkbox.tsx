@@ -17,7 +17,8 @@ export function Checkbox({ label, hint, error, className, ...rest }: CheckboxPro
     <div className={[styles.field, className].filter(Boolean).join(" ")}>
       <label htmlFor={id} className={styles.check}>
         <input {...rest} id={id} type="checkbox" className={styles.box}
-          aria-invalid={error ? true : undefined} aria-describedby={note ? `${id}-note` : undefined} />
+          aria-invalid={error ? true : rest["aria-invalid"]}
+          aria-describedby={[note && `${id}-note`, rest["aria-describedby"]].filter(Boolean).join(" ") || undefined} />
         <span>{label}</span>
       </label>
       {note && <p id={`${id}-note`} className={styles.note} data-error={error ? "" : undefined}>{note}</p>}

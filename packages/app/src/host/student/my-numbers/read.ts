@@ -44,7 +44,7 @@ export async function readMyNumbers(call: Api, now: Date): Promise<NumbersView> 
   if (list === null) return { kind: "unavailable" };
   if (!list.ok) return signedOut(list) ? { kind: "signedOut" } : { kind: "unavailable" };
   const works: MyWork[] = list.body.works
-    .map((w) => ({ workId: w.workId, title: w.assignmentTitle, courseName: w.courseName, dueAt: w.dueAt, state: w.state }))
+    .map((w) => ({ workId: w.workId, assignmentId: w.assignmentId, title: w.assignmentTitle, courseName: w.courseName, dueAt: w.dueAt, state: w.state }))
     .slice(0, MAX_WORKS);
   if (works.length === 0) return { kind: "empty" };
   const each = await Promise.all(works.map(async (work) => ({ work, versions: await readVersions(call, work.workId), milestones: await readMilestones(call, work.workId) })));
