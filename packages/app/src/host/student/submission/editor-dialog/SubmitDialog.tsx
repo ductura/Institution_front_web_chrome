@@ -75,8 +75,9 @@ type Step = 0 | 2;
 
 // ED-OGL-6: the sample's `.entry` rows of `submit()` (ogledni-rad review.js): a stop carries CircleAlert,
 // a warning Info, as the sample marks `ok===false` and `ok===null`. The way to the place stays its own button.
-const CIRCLE_ALERT = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v4M12 16h.01";
-const SEND = "M14.5 21.5a.5.5 0 0 0 .9-.1L21.9 2.6a.5.5 0 0 0-.6-.6L2.6 8.6a.5.5 0 0 0-.1.9l7.9 3.2a2 2 0 0 1 1.1 1.1zM21.8 2.2 10.9 13.1";
+// Lucide CircleAlert and Send as the sample's vendor/icons.js draws them, joined into one path each.
+const CIRCLE_ALERT = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v4M12 16h.01";
+const SEND = "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zM21.854 2.147l-10.94 10.939";
 
 function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
   const label = row.go.kind === "pos" ? t.goToPlace : row.go.kind === "reload" ? t.goReload : t.goToFacts;
