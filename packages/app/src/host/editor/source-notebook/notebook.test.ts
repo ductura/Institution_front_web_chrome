@@ -77,7 +77,7 @@ it("loads by document and source ID through the shared client and keeps private 
     readSourceNotes(documentId, sourceId, signal, { baseUrl: "https://ductura.invalid", fetchImpl }));
   expect(result).toEqual({ kind: "ready", entries: [entry], incomplete: false });
   expect(fetchImpl).toHaveBeenCalledWith(
-    new URL(`https://ductura.invalid/api/v1/works/doc-izmi%C5%A1ljeni-vrt/sources/${source.id}/notes`),
+    new URL(`https://ductura.invalid/api/v1/works/doc-probni-vrt/sources/${source.id}/notes`),
     expect.objectContaining({ cache: "no-store", method: "GET", signal }),
   );
 });

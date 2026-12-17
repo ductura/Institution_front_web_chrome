@@ -44,7 +44,7 @@ afterEach(async () => {
 });
 
 const encoder = new TextEncoder();
-const FOOTNOTE = "Probna bilješka o izvoru.";
+const FOOTNOTE = "Sintetična bilješka o izvoru.";
 
 /** The open answer for revision zero of `version`, as the server states it. */
 function revisionZero(version: 1 | 3, over: Partial<OpenedWork> = {}): OpenedWork {
@@ -253,7 +253,7 @@ describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
       const journal = openJournal();
       const session = sessionFor(journal, 3, revisionZero(3), over);
       const sheet = sheetFor(session, 3, await ready(session));
-      sheet.type("Probna rečenica o kompostu");
+      sheet.type("Sintetična rečenica o kompostu");
       sheet.footnote(FOOTNOTE);
       sheet.type(" i njezin nastavak.");
       await sheet.save();
@@ -303,10 +303,10 @@ describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
 });
 
 describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
-  // Captured from the same flow on migracija/kopija-ductus-front ab383c8, before this change.
+  // Captured from the same flow on migracija/kopija-ductus-front ab383c8, before this change; the hash was recomputed once when BEZ-IZMISLJENO-WEB changed the invented title text.
   const GOLDEN = {
-    segmentHash: "9aacc421ab3bcf234f20006075accf293e6dec2292444a7ef9c365a44aea26db",
-    document: '{"nodes":[{"children":[{"marks":[],"text":"Uvod u probni rad","type":"text"}],"id":"00000000-0000-4000-8000-000000000000","type":"paragraph"}],"schemaVersion":1}',
+    segmentHash: "05bb61821b9da4867f719326ab6727669f8205df4fc02bccd31c1f1de77c91ff",
+    document: '{"nodes":[{"children":[{"marks":[],"text":"Uvod u sintetični rad","type":"text"}],"id":"00000000-0000-4000-8000-000000000000","type":"paragraph"}],"schemaVersion":1}',
   };
 
   it("the same journal row and snapshot, byte for byte", async () => {
@@ -315,7 +315,7 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     const loaded = await ready(session);
     expect(canonicalizeJcs(loaded)).toBe(canonicalizeJcs(revisionZeroDocument()));
     const sheet = sheetFor(session, 1, loaded);
-    sheet.type("Uvod u probni rad");
+    sheet.type("Uvod u sintetični rad");
     await sheet.save();
     const stored = await journal.readEvidence(DOC);
     expect(stored.pending).toHaveLength(1);
@@ -334,7 +334,7 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     const journal = openJournal();
     const session = sessionFor(journal, 1, revisionZero(1, { schemaVersion: undefined }), { pause });
     const sheet = sheetFor(session, 1, await ready(session));
-    sheet.type("Uvod u probni rad");
+    sheet.type("Uvod u sintetični rad");
     await sheet.save();
     const stored = await journal.readEvidence(DOC);
     // The build (a change, two hashes) and the replay (load, event, hash) each paused.
@@ -363,7 +363,7 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     const journal = openJournal();
     const session = sessionFor(journal, 1, revisionZero(1, { schemaVersion: undefined }), { compute });
     const sheet = sheetFor(session, 1, await ready(session));
-    sheet.type("Uvod u probni rad");
+    sheet.type("Uvod u sintetični rad");
     await sheet.save();
     const stored = await journal.readEvidence(DOC);
     // Two digests of the build, the replay and the canonical forms of the check.

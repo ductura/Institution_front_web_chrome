@@ -53,7 +53,7 @@ describe("an assistant's text in the evidence", () => {
   it("is one ai-transfer event with the record's id and hash, in a v4 segment", async () => {
     const { editor, dispatch, end } = setup();
     dispatch(editor.state.tr.insertText("a", 1), KEY);
-    dispatch(editor.state.tr.insertText("Probna rečenica.", 2).setMeta(AI_TRANSFER_META, BINDING));
+    dispatch(editor.state.tr.insertText("Sintetična rečenica.", 2).setMeta(AI_TRANSFER_META, BINDING));
     dispatch(editor.state.tr.insertText("b", 22), KEY);
     const built = await end();
     expect(built.segment.evidenceSchema).toBe(EVIDENCE_SEGMENT_SCHEMA_V4);
@@ -87,7 +87,7 @@ describe("an assistant's text in the evidence", () => {
     const schema = getSchema(createEditorExtensionsV3());
     const state = EditorState.create({ schema, doc: schema.nodeFromJSON(canonicalToTiptapV3(revisionZeroDocumentV3())) });
     const recorder = new EvidenceRecorder(undefined, 3);
-    recordWithSource(recorder, [state.tr.insertText("Probno.", 1).setMeta(AI_TRANSFER_META, BINDING)], NO_OBSERVATION, 0);
+    recordWithSource(recorder, [state.tr.insertText("Sintetično.", 1).setMeta(AI_TRANSFER_META, BINDING)], NO_OBSERVATION, 0);
     recorder.close();
     const built = (await recorder.takeSegment(context))!;
     expect(built.segment.events.map((e) => e.source)).toEqual(["unattributed"]);

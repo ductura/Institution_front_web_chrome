@@ -76,7 +76,7 @@ describe("readMyAssignments through createApi over the fake server (DAN-876)", (
       answering(json(429, { error: "too_many_requests", code: "too_many_requests" })),
       answering(json(500, { error: "internal", code: "internal" })),
       answering(json(200, { courses: [], extra: true })),
-      answering(json(200, { courses: [{ id: "x", name: "Probni", assignments: [] }] })),
+      answering(json(200, { courses: [{ id: "x", name: "Izmišljeni", assignments: [] }] })),
       answering(() => new Response("{", { status: 200, headers: { "content-type": "application/json" } })),
     ];
     for (const call of calls) expect(await readMyAssignments(call)).toEqual({ kind: "unavailable" });

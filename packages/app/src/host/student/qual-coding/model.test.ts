@@ -5,7 +5,7 @@ import type { Code, Segment } from "./read";
 
 const code = (id: string, name: string, order: number): Code => ({ id, name, description: "", order });
 const CODES = [code("c1", "Motivacija", 0), code("c2", "Prepreke", 1)];
-const LINES = ["Prvi probni redak.", "", "  Drugi redak s razmakom  "];
+const LINES = ["Prvi sintetični redak.", "", "  Drugi redak s razmakom  "];
 
 describe("checkCode", () => {
   it("trims, accepts and leaves an empty description out", () => {
@@ -29,7 +29,7 @@ describe("checkCode", () => {
 
 describe("checkMark", () => {
   it("cuts the quote from the text itself, so it agrees with the text", () => {
-    expect(checkMark(LINES, "c1", { paragraph: 0, start: 5, end: 15 }, "")).toEqual({ ok: true, anchor: { paragraph: 0, start: 5, end: 15, quote: "probni" } });
+    expect(checkMark(LINES, "c1", { paragraph: 0, start: 5, end: 15 }, "")).toEqual({ ok: true, anchor: { paragraph: 0, start: 5, end: 15, quote: "sintetični" } });
     expect(checkMark(LINES, "c1", { paragraph: 0, start: 0, end: 4 }, " nap ")).toMatchObject({ ok: true, memo: "nap" });
   });
   it("refuses no code, no or odd selection, blank quote, long quote, bad memo and a line with astral characters", () => {

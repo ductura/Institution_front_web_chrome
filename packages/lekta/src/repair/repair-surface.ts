@@ -45,7 +45,7 @@ export const REPAIR_SURFACE = {
   'field-integrity-fixer': { kind: 'ui-assisted', entryPoint: 'fieldIntegrityRepairableItem', note: 'Posebna UI stavka za integritet Word polja.' },
   'croatian-typography-fixer': { kind: 'ui-assisted', entryPoint: 'croatianTypographyRepairableItem', note: 'Posebna UI stavka za tehničko-tipografske nalaze.' },
   'consistency-fixer': { kind: 'ui-assisted', entryPoint: 'consistencyRepairableItem', note: 'Posebna UI stavka s potvrdom kanonskih varijanti.' },
-  'required-section-fixer': { kind: 'ui-assisted', entryPoint: 'requiredSectionsRepairableItem', note: 'Posebna UI stavka koja ne pretpostavlja akademski sadržaj.' },
+  'required-section-fixer': { kind: 'ui-assisted', entryPoint: 'requiredSectionsRepairableItem', note: 'Posebna UI stavka koja ne izmišlja akademski sadržaj.' },
   'link-doi-fixer': { kind: 'ui-assisted', entryPoint: 'linkDoiRepairableItem', note: 'Posebna UI stavka za poveznice i DOI.' },
   'submission-metadata-fixer': { kind: 'ui-assisted', entryPoint: 'crossFileSubmissionRepairableItem', note: 'Posebna UI stavka za metapodatke predajnog paketa.' },
 } satisfies Record<FixerId, RepairSurfaceEntry>;

@@ -28,7 +28,7 @@ afterEach(() => {
   delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
 });
 
-const PASTED = "Probni zalijepljeni odlomak teksta.";
+const PASTED = "Sintetični zalijepljeni odlomak teksta.";
 
 async function mount(): Promise<HTMLElement> {
   const r = await buildRecordV3([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, PASTED), typeAt(3, "B"), typeAt(3, "C")]]);

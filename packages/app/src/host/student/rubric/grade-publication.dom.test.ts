@@ -56,13 +56,13 @@ it("shows only the last published working grade when the teacher saves a later d
   try {
     expect(await saveAndReopen("4", false, "")).toBeNull();
     expect(host.textContent).toBe("");
-    const reason = "Probni razlog promjene.";
+    const reason = "Izmišljeni razlog promjene.";
     const shown = await saveAndReopen("3", true, reason);
     expect(shown?.grade).toBe("3");
     expect(host.querySelector("[role=status]")?.textContent).toBe("3 (dobar)");
     expect(host.textContent).toContain(reason);
     expect(host.textContent).toContain("Službena ocjena je u ISVU-u.");
-    const draftReason = "Probni ponovni pregled.";
+    const draftReason = "Izmišljeni ponovni pregled.";
     expect(await saveAndReopen("5", false, draftReason)).toEqual(shown);
     expect(host.querySelector("[role=status]")?.textContent).toBe("3 (dobar)");
     expect(host.textContent).not.toContain(draftReason);

@@ -33,7 +33,7 @@ async function mount(editable = true, version: 3 | 4 = 3) {
   document.body.append(place);
   editor = new Editor({ element: place, editable, extensions: version === 4 ? createEditorExtensionsV4() : createEditorExtensionsV3(), content: { type: "doc", content: [{
     type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" },
-    content: [{ type: "text", text: "Probna rečenica o vrtu." }] }] } });
+    content: [{ type: "text", text: "Sintetična rečenica o vrtu." }] }] } });
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -72,7 +72,7 @@ describe("TextMenu", () => {
     await rightClick();
     expect(item("Grafikon iz tablice: stupci")).toBeUndefined();
     await act(async () => { item("Za provjeru")!.click(); });
-    expect(editor!.state.doc.textContent).toBe("Probna [?] rečenica o vrtu.");
+    expect(editor!.state.doc.textContent).toBe("Sintetična [?] rečenica o vrtu.");
   });
 
   it("opens at the caret for Shift+F10, which reports the shift key but no pointer position (ED-CIJELI)", async () => {

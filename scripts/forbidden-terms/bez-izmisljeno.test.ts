@@ -14,7 +14,22 @@ const STEM = new RegExp(["izmi", "šlj"].join(""), "i");
 const EXCEPTION_SENTENCE = ["dijelom ili u potpunosti izmi", "šljeni"].join("");
 const EXCEPTION_FILES = new Set(["locales/hr.ts", "src/lib/i18n/messages.hr.ts", "packages/app/src/host/student/i18n/messages.hr.ts"]);
 
-const SKIPPED = [/^docs\//, /\.md$/, /\.generated\./, /\.(dic|aff)$/, /^scripts\/forbidden-terms\/bez-izmisljeno\.test\.ts$/];
+// Copies of server contract vectors and recorded golden vectors. They must stay byte-equal to the server's until
+// BEZ-IZMISLJENO-SRV lands and the generated contract is regenerated (never by hand); then this list shrinks to nothing.
+const SERVER_VECTOR_COPIES = new Set([
+  "packages/app/src/host/student/rubric/grade-publication.dom.test.ts",
+  "src/client/input-rhythm.test.ts",
+  "src/client/student-assignments.test.ts",
+  "src/components/student/fixtures/student.assignments.get.json",
+  "src/components/support/fixtures/support.problem-report.post.json",
+  "packages/editor-core/src/document/document/edit-step.vectors.json",
+  "packages/editor-core/src/document/document/golden-vectors-v3.json",
+  "packages/editor-core/src/document/forensics/golden-vectors/evidence-v2.json",
+  "packages/editor-core/src/slides/golden-vectors-v1.json",
+]);
+
+// Vendored Lekta pin (LEKTA-PIN.json): its files change only through the pin, so they are read there, not here.
+const SKIPPED = [/^docs\//, /\.md$/, /\.generated\./, /\.(dic|aff)$/, /^scripts\/forbidden-terms\/bez-izmisljeno\.test\.ts$/, /^packages\/lekta\/(src|tests|data)\//];
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|json|csv|css|html|svg)$/;
 
 function trackedFiles(): string[] {
@@ -29,7 +44,9 @@ function hits(file: string): number[] {
   } catch {
     return [];
   }
-  const lines = text.split("\n");
+  if (SERVER_VECTOR_COPIES.has(file)) return [];
+  // Escaped spellings ("\u0161", "%C5%A1") are the same word.
+  const lines = text.replace(/\\u0161/gi, "\u0161").replace(/%C5%A1/gi, "\u0161").split("\n");
   const found: number[] = [];
   lines.forEach((line, i) => {
     if (STEM.test(line) && !(EXCEPTION_FILES.has(file) && line.includes(EXCEPTION_SENTENCE))) found.push(i + 1);

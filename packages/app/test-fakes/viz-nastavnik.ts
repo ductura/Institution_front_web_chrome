@@ -19,7 +19,7 @@ export const ZIVI_TEKST = {
 };
 
 /** The ETag of ZIVI_TEKST: the SHA-256 of its exact JSON bytes (live.document.get), quoted; the unit test recomputes it. */
-export const ZIVI_ETAG = "\"a0b4f3ca485a8b6f7723668bf4404bf99de5fd7e8144be771828064447b2de2b\"";
+export const ZIVI_ETAG = "\"3b02d138c9883b42b6d5edb99c544cb9009429fee77437269071c35e5909344c\"";
 
 function vektor(vectors: readonly Vector[], route: string, name: string): unknown {
   const body = vectors.find((v) => v.route === route && v.name === name)?.response?.body;

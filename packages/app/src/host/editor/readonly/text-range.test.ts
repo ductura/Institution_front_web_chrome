@@ -18,7 +18,7 @@ const DOC: CanonicalDocumentV4 = {
   schemaVersion: 4,
   sources: [],
   nodes: [
-    { type: "heading", id: P1, level: 1, children: [{ type: "text", text: "Probni naslov", marks: [] }] },
+    { type: "heading", id: P1, level: 1, children: [{ type: "text", text: "Sintetični naslov", marks: [] }] },
     {
       type: "paragraph", id: P2, children: [
         { type: "text", text: "Prvo ", marks: [] },
@@ -42,7 +42,7 @@ describe("comment places in the read-only editor", () => {
     const across = editorRangeOf(pm, range(P2, 2, 8))!;
     expect(textOf(across)).toBe(text.slice(2, 8));
     expect(textOf(editorRangeOf(pm, range(P2, 5, 10))!)).toBe("drugo");
-    expect(textOf(editorRangeOf(pm, range(P1, 0, 10))!)).toBe("Probni");
+    expect(textOf(editorRangeOf(pm, range(P1, 0, 10))!)).toBe("Sintetični");
   });
 
   it("does not take the atom in at the edges of a mark", () => {

@@ -119,7 +119,7 @@ test("NZ-2: the Merlin chooser goes to the export of the chosen assignment", asy
 
 test("NZ-1: the redirect of /nastavnik/kolegiji keeps the interrupted-publish banner", async ({ page }) => {
   await teacher(page);
-  await page.goto("/aplikacija/nastavnik/kolegiji-i-kodovi?objava=prekinuta&zadatak=Izmi%C5%A1ljeni%20esej");
+  await page.goto("/aplikacija/nastavnik/kolegiji-i-kodovi?objava=prekinuta&zadatak=Probni%20esej");
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/moji-kolegiji\?objava=prekinuta&zadatak=/);
   await expect(page.getByText("Objava zadatka „Probni esej” prekinuta je i ishod nije poznat.")).toBeVisible();
 });

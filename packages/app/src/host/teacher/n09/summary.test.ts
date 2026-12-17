@@ -15,7 +15,7 @@ const change = (index: number, source: Source, removed: string, inserted: string
 const node = (id: string, cited: boolean): DocumentNodeV3 =>
   ({ id, children: cited ? [{ type: "text", text: "a" }, { type: "citation", sourceId: "s1" }] : [{ type: "text", text: "a" }] }) as unknown as DocumentNodeV3;
 
-const LONG = "Probna rečenica koja je dulja od praga.";
+const LONG = "Sintetična rečenica koja je dulja od praga.";
 const histories = new Map<string, ParagraphHistoryEntry[]>([
   ["a", [change(1, "editor", "", "Ab"), change(2, "paste", "", LONG), change(5, "editor", "", "c"), change(7, "editor", "", "d")]],
   ["b", [change(3, "drop", "", "Povučeno."), change(6, "editor", LONG, "")]],

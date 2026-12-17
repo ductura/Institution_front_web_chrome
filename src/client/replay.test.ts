@@ -488,7 +488,7 @@ describe("replay of a work of document v3 (INT-23)", () => {
   // Sources, a citation and a footnote, then text typed after them, in two segments.
   let v3: V3Record;
   beforeAll(async () => {
-    v3 = await buildRecordV3([[citeAndFootnote, typeAtV3(3, " Probna")], [typeAtV3(14, " rečenica.")]]);
+    v3 = await buildRecordV3([[citeAndFootnote, typeAtV3(3, " Sintetična")], [typeAtV3(14, " rečenica.")]]);
   });
 
   /** The page of the v3 record from `from` with `size` segments, as the route writes it. */
@@ -526,7 +526,7 @@ describe("replay of a work of document v3 (INT-23)", () => {
     expect(timeline.documentAt(0)).toStrictEqual(v3Start.toJSON());
     expect(timeline.documentAt(timeline.changes.length)).toStrictEqual(v3.ends[1]!.toJSON());
     const history = timeline.blockHistory(REVISION_ZERO_NODE_ID);
-    expect(history.at(-1)).toMatchObject({ after: " Probna rečenica.", inserted: " rečenica." });
+    expect(history.at(-1)).toMatchObject({ after: " Sintetična rečenica.", inserted: " rečenica." });
   });
 
   it("loadReplay reads the v3 record over pages and replays it with the v3 replayer", async () => {
@@ -595,7 +595,7 @@ describe("replay of a work of document v4 (the new editor)", () => {
   // Text typed, a second paragraph, then more text, in two segments: what the new editor records.
   let v4: V4Record;
   beforeAll(async () => {
-    v4 = await buildRecordV4([[typeAtV4(1, "Probna"), typeAtV4(11, " rečenica.")], [splitAtV4(21), typeAtV4(23, "Drugi odlomak.")]]);
+    v4 = await buildRecordV4([[typeAtV4(1, "Sintetična"), typeAtV4(11, " rečenica.")], [splitAtV4(21), typeAtV4(23, "Drugi odlomak.")]]);
   });
 
   function pageV4(r: V4Record, from: number, size: number, startDocument = V4_START_JCS) {
@@ -619,7 +619,7 @@ describe("replay of a work of document v4 (the new editor)", () => {
     const sessions = [{ number: 1, firstIndex: 0, lastIndex: 1, startedAt: "2026-10-20T10:00:00.000Z", endedAt: "2026-10-20T10:01:00.000Z" }];
     const suggestions = { [v4.hashes[0]!]: {
       kind: "accepted_suggestion", authorRole: "teacher", suggestionId: "00000000-0000-4000-8000-000000000001", beforeRevision: 0,
-      anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "Probna", prefix: "", suffix: "", startHint: 0, endHint: 10 },
+      anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "Sintetična", prefix: "", suffix: "", startHint: 0, endHint: 10 },
     } };
     const { fetcher } = scripted([ok({ ...pageV4(v4, 0, 1), suggestions, sessions }), ok(pageV4(v4, 1, 1))]);
     const loaded = await loadReplay(DOC, () => true, fetcher);
@@ -647,7 +647,7 @@ describe("replay of a work of document v4 (the new editor)", () => {
     expect(timeline.markers.filter((marker) => marker.kind === "gap")).toStrictEqual([]);
     expect(timeline.documentAt(0)).toStrictEqual(v4Start.toJSON());
     expect(timeline.documentAt(timeline.changes.length)).toStrictEqual(v4.ends[1]!.toJSON());
-    expect(timeline.blockHistory(REVISION_ZERO_NODE_ID).at(-1)).toMatchObject({ after: "Probna rečenica." });
+    expect(timeline.blockHistory(REVISION_ZERO_NODE_ID).at(-1)).toMatchObject({ after: "Sintetična rečenica." });
   });
 
   it("loadReplay reads the v4 record over pages and replays it with the v4 replayer", async () => {
@@ -671,7 +671,7 @@ describe("replay of a work of document v4 (the new editor)", () => {
   it("each replayer refuses the other's format: v4 is never read as v3, nor v3 as v4", async () => {
     expect(await buildReplayTimeline(recordV4(v4), createBrowserReplayStepsV3()))
       .toStrictEqual({ ok: false, reason: "invalid_segment" });
-    const v3 = await buildRecordV3([[typeAtV3(1, "Probna")]]);
+    const v3 = await buildRecordV3([[typeAtV3(1, "Sintetična")]]);
     const recordV3 = { startDocument: V3_START_JCS, segments: v3.segments, head: v3.head, resumeDocuments: {}, sessionBreakAboveMinutes: 30 };
     expect(await buildReplayTimeline(recordV3, createBrowserReplayStepsV4()))
       .toStrictEqual({ ok: false, reason: "invalid_segment" });

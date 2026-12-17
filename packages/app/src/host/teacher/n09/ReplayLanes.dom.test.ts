@@ -19,7 +19,7 @@ vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof impo
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.useRealTimers(); });
 
-const PASTED = " Probni zalijepljeni odlomak.";
+const PASTED = " Sintetični zalijepljeni odlomak.";
 const PASTED_CHARS = [...PASTED].length;
 
 /** Types at the end of the first paragraph. */

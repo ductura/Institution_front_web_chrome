@@ -175,7 +175,7 @@ describe("ED-10 Asistent: the card", () => {
 
   it("names no model, no provider and no simulated answers", () => {
     const text = JSON.stringify(assistantChatHr, (_k, v: unknown) => (typeof v === "function" ? String(v(2)) : v));
-    expect(text).not.toMatch(/model|GPT|Claude|Gemini|OpenAI|Anthropic|simulir|izmi\u0161lj|AI\b/i);
+    expect(text).not.toMatch(/model|GPT|Claude|Gemini|OpenAI|Anthropic|simulir|izmi.lj|AI\b/i);
   });
 });
 

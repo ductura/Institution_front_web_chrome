@@ -12,10 +12,10 @@ import {
 
 const ID = "00000000-0000-4000-8000-00000000c0a1";
 const NEW = "00000000-0000-4000-8000-00000000c0a2";
-const book = { id: ID, type: "book", title: "Probni vrt", year: 2026, place: "Probni grad", publisher: "Probni nakladnik",
-  authors: [{ kind: "organization", name: "Probni institut" }] };
-const draft: SourceDraft = { type: "article", title: "Kišni vrtovi", year: 2025, journal: "Probni časopis",
-  authors: [{ kind: "person", family: "Probni", given: "Ana" }] };
+const book = { id: ID, type: "book", title: "Sintetični vrt", year: 2026, place: "Sintetični grad", publisher: "Sintetični nakladnik",
+  authors: [{ kind: "organization", name: "Sintetični institut" }] };
+const draft: SourceDraft = { type: "article", title: "Kišni vrtovi", year: 2025, journal: "Sintetični časopis",
+  authors: [{ kind: "person", family: "Sintetični", given: "Ana" }] };
 
 function stateWith(text: string, sources: unknown[] = [book], select = 1) {
   const schema = getSchema(createEditorExtensionsV2());
@@ -31,16 +31,16 @@ it("lists the sources of the work as menu rows, with notes that have a page", ()
     { sourceId: ID, id: "n2", page: null, text: "bez stranice" },
     { sourceId: "other", id: "n3", page: "3", text: "tuđa" },
   ]);
-  expect(rows).toEqual([{ id: ID, label: "Probni institut (2026)", title: "Probni vrt", search: "Probni vrt",
+  expect(rows).toEqual([{ id: ID, label: "Sintetični institut (2026)", title: "Sintetični vrt", search: "Sintetični vrt",
     notes: [{ id: "n1", page: "14", text: "Usporediti vrste tla." }] }]);
   expect(mentionSources(undefined)).toEqual([]);
 });
 
 it("gives the '@' menu the sources, their notes and 'Dodaj novi izvor…'; an empty list still offers the addition", () => {
-  const trigger = { mode: "at", query: "izm", from: 1, to: 5 } as const;
+  const trigger = { mode: "at", query: "sin", from: 1, to: 5 } as const;
   const rows = mentionSources([book], [{ sourceId: ID, id: "n1", page: "14", text: "Usporediti vrste tla." }]);
   const items = triggerItems(trigger, rows, { cite: () => {}, addSource: () => {} }, () => {});
-  expect(items.map((i) => i.label)).toEqual(["Probni institut (2026)", "Probni institut (2026), str. 14", "Dodaj novi izvor…"]);
+  expect(items.map((i) => i.label)).toEqual(["Sintetični institut (2026)", "Sintetični institut (2026), str. 14", "Dodaj novi izvor…"]);
   expect(items.every((i) => !i.disabled)).toBe(true);
   const none = triggerItems({ ...trigger, query: "" }, [], { addSource: () => {} }, () => {});
   expect(none.map((i) => [i.id, i.disabled])).toEqual([["add", false]]);
@@ -107,15 +107,15 @@ describe("listedSources", () => {
   const id2 = "22222222-2222-4222-8222-222222222222";
   const doc = {
     attrs: { sources: [
-      { id: id1, title: "Probna knjiga", year: 2020, authors: [{ kind: "person", family: "Horvat" }] },
-      { id: id2, title: "Drugi probni članak", year: 2021, authors: [{ kind: "person", family: "Kovač" }] },
+      { id: id1, title: "Sintetična knjiga", year: 2020, authors: [{ kind: "person", family: "Horvat" }] },
+      { id: id2, title: "Drugi sintetični članak", year: 2021, authors: [{ kind: "person", family: "Kovač" }] },
     ] },
     content: [{ type: "paragraph", content: [{ type: "citation", attrs: { sourceId: id1, locator: "3" } }] }],
   };
   it("marks which sources are cited", () => {
     expect(listedSources(doc)).toEqual([
-      { id: id1, entry: "Horvat (2020). Probna knjiga", cited: true },
-      { id: id2, entry: "Kovač (2021). Drugi probni članak", cited: false },
+      { id: id1, entry: "Horvat (2020). Sintetična knjiga", cited: true },
+      { id: id2, entry: "Kovač (2021). Drugi sintetični članak", cited: false },
     ]);
   });
   it("is empty without sources", () => expect(listedSources(null)).toEqual([]));
@@ -178,10 +178,10 @@ describe("the citations left as \"[izvor]\" and the sources of the list", () => 
     let state = stateWith("A [izvor]");
     state = state.apply(linkPlaceTransaction(state, plainCitationPlaces(state.doc)[0]!, ID)!);
     const before = sourceDraftOf(state.doc.attrs.sources, ID);
-    expect(before).toMatchObject({ type: "book", title: "Probni vrt" });
+    expect(before).toMatchObject({ type: "book", title: "Sintetični vrt" });
     expect(before).not.toHaveProperty("id");
-    const after = state.apply(editSourceTransaction(state, ID, { ...before!, title: "Probni vrt, drugo izdanje" } as SourceDraft)!);
-    expect(after.doc.attrs.sources).toEqual([{ ...book, title: "Probni vrt, drugo izdanje" }]);
+    const after = state.apply(editSourceTransaction(state, ID, { ...before!, title: "Sintetični vrt, drugo izdanje" } as SourceDraft)!);
+    expect(after.doc.attrs.sources).toEqual([{ ...book, title: "Sintetični vrt, drugo izdanje" }]);
     expect(citations(after)).toEqual([ID]);
     expect(editSourceTransaction(after, NEW, draft)).toBeNull();
     expect(sourceDraftOf([{ id: ID }], ID)).toBeNull();
@@ -199,7 +199,7 @@ describe("citedSourcesIn", () => {
   const schema = getSchema(createEditorExtensionsV2());
   const doc = schema.nodeFromJSON({ type: "doc", attrs: { sources: [book] }, content: [{
     type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" },
-    content: [{ type: "text", text: "Probno " }, { type: "citation", attrs: { sourceId: ID, locator: "3" } }] }] });
+    content: [{ type: "text", text: "Sintetično " }, { type: "citation", attrs: { sourceId: ID, locator: "3" } }] }] });
   it("finds the sources cited in the range", () => {
     expect([...citedSourcesIn(doc, 0, doc.content.size)]).toEqual([ID]);
     expect([...citedSourcesIn(doc, 0, 2)]).toEqual([]);

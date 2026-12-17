@@ -366,7 +366,7 @@ describe("edit step format: steps ProseMirror really produces", () => {
   const start: PmNode = schema.nodeFromJSON({
     type: "doc",
     content: [
-      { type: "paragraph", attrs: { nodeId: A }, content: [{ type: "text", text: "Prvi probni odlomak." }] },
+      { type: "paragraph", attrs: { nodeId: A }, content: [{ type: "text", text: "Prvi sintetični odlomak." }] },
       { type: "heading", attrs: { nodeId: B, level: 2 }, content: [{ type: "text", text: "Naslov" }] },
     ],
   });
@@ -491,7 +491,7 @@ describe("edit step format: steps ProseMirror really produces", () => {
     if (!result.ok) throw new Error(`${result.code} at ${result.path}`);
     const applied = Step.fromJSON(schema, result.step).apply(start);
     expect(applied.doc?.child(1).type.name).toBe("heading");
-    expect(applied.doc?.child(1).textContent).toBe("ZPrvi probni odlomak.");
+    expect(applied.doc?.child(1).textContent).toBe("ZPrvi sintetični odlomak.");
   });
 
   // What ProseMirror writes when the editor has not cleared the id of a new

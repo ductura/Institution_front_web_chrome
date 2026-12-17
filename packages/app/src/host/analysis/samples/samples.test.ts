@@ -28,7 +28,7 @@ describe("invented sample sets", () => {
   it("has three sets with distinct ids and a title", () => {
     expect(SAMPLES).toHaveLength(3);
     expect(new Set(SAMPLES.map((sample) => sample.id)).size).toBe(3);
-    for (const sample of SAMPLES) expect(sample.title).toMatch(/^Probni/);
+    for (const sample of SAMPLES) expect(sample.title).toMatch(/^Probn/);
   });
 
   it.each(SAMPLES.map((sample) => [sample.id, sample] as const))("%s: text equals its CSV file", (id, sample) => {

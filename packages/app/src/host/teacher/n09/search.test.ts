@@ -94,7 +94,7 @@ describe("buildSearchIndex", () => {
   });
 
   it("stays fast on a long work (thousands of changes) and finds one word among them", () => {
-    const sentence = "Probna rečenica koja se ponavlja. ";
+    const sentence = "Sintetična rečenica koja se ponavlja. ";
     const typed = typing(1, sentence.repeat(300) + "jedinstvenaRijec");
     const gone = backspacing(typed.length + 1, "x".repeat(2000), 2000);
     const histories = new Map<string, readonly ParagraphHistoryEntry[]>([["a", typed], ["b", gone]]);

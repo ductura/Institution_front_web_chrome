@@ -457,7 +457,7 @@
       "observedDeviations": [
         "Audiovizualni zavrsni rad nema standardni tekstualni PDF (video/AV format), pa PDF preflight nije primjenjiv."
       ],
-      "productDecision": "Sintetički uzorci služe samo regresijskoj provjeri parsera i audita; ne dokazuju stvarni rad. Neću pretpostavljati PDF-audit brojače za smjer bez dostupnog stvarnog javnog uzorka."
+      "productDecision": "Sintetički uzorci služe samo regresijskoj provjeri parsera i audita; ne dokazuju stvarni rad. Neću izmišljati PDF-audit brojače za smjer bez dostupnog stvarnog javnog uzorka."
     },
     "rules": {
       "font": [
@@ -4168,7 +4168,7 @@
       "observedDeviations": [
         "Genericki opci pravni akademski/seminarski rad (fallback za sve pravne studije); puna pravila i legal-notes citiranje dokazani golden testom."
       ],
-      "productDecision": "Generički catch-all profil (ne jedan konkretan program) pa nema pripadajućih stvarnih radova za ciljano uzorkovanje; ne pretpostavljam PDF-audit brojače (CLAUDE.md)."
+      "productDecision": "Generički catch-all profil (ne jedan konkretan program) pa nema pripadajućih stvarnih radova za ciljano uzorkovanje; ne izmišljam PDF-audit brojače (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -4362,7 +4362,7 @@
       "observedDeviations": [
         "Genericki opci akademski/seminarski rad socijalnog rada (fallback); puna pravila i autor-godina citiranje dokazani golden testom."
       ],
-      "productDecision": "Generički catch-all profil (ne jedan konkretan program) pa nema pripadajućih stvarnih radova za ciljano uzorkovanje; ne pretpostavljam PDF-audit brojače (CLAUDE.md)."
+      "productDecision": "Generički catch-all profil (ne jedan konkretan program) pa nema pripadajućih stvarnih radova za ciljano uzorkovanje; ne izmišljam PDF-audit brojače (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -4561,7 +4561,7 @@
       "observedDeviations": [
         "Genericki specijalisticki pravni profil (Europsko pravo i dr.); puna pravila i legal-notes citiranje dokazani golden testom."
       ],
-      "productDecision": "Generički catch-all profil (ne jedan konkretan program) pa nema pripadajućih stvarnih radova za ciljano uzorkovanje; ne pretpostavljam PDF-audit brojače (CLAUDE.md)."
+      "productDecision": "Generički catch-all profil (ne jedan konkretan program) pa nema pripadajućih stvarnih radova za ciljano uzorkovanje; ne izmišljam PDF-audit brojače (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -4726,7 +4726,7 @@
       "observedDeviations": [
         "Otvorena pravna disertacija nije pribavljena u dohvacenom pravo uzorku (prevladavaju diplomski); pravila i legal-notes citiranje dokazani golden testom."
       ],
-      "productDecision": "Ne pretpostavljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
+      "productDecision": "Ne izmišljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -9236,7 +9236,7 @@
       "observedDeviations": [
         "Arhitektonski diplomski rad je PROJEKT (ne standardni tekstualni rad); izvor propisuje samo obvezne cjeline pisanog dijela, bez tehnickog oblikovanja. Arhitektonski fakultet nema radova pod ovim ZIR namespaceom."
       ],
-      "productDecision": "Umjetnički/projektni rad: službeni izvor ne propisuje faculty-wide tehničko oblikovanje pa su format-provjere isključene (informativne). PDF-A4 preflight nije smislen jer radovi nisu standardni A4 tekst (portfolio/projekt); ne pretpostavljam PDF-audit brojače ni pravila (CLAUDE.md)."
+      "productDecision": "Umjetnički/projektni rad: službeni izvor ne propisuje faculty-wide tehničko oblikovanje pa su format-provjere isključene (informativne). PDF-A4 preflight nije smislen jer radovi nisu standardni A4 tekst (portfolio/projekt); ne izmišljam PDF-audit brojače ni pravila (CLAUDE.md)."
     },
     "rules": {
       "checkFont": false,
@@ -9841,7 +9841,7 @@
       "observedDeviations": [
         "FFRZ je malen fakultet; otvoreni javni bakalaureatski (zavrsni) rad nije nadjen u dohvacenom ZIR uzorku. Pravila identicna diplomskom (Upute FFRZ 2021); scalar size:12 ispravljen na [12]."
       ],
-      "productDecision": "Ne pretpostavljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
+      "productDecision": "Ne izmišljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -10572,7 +10572,7 @@
       "observedDeviations": [
         "ALU diplomski (likovna umjetnost) je umjetnicki rad; formatne vrijednosti su odsjecke Posebne odredbe koje se razlikuju medju odsjecima, nema faculty-wide tehnickog pravila. ALU radovi na ZIR-u su pretezno ne-A4 (portfolio format)."
       ],
-      "productDecision": "Umjetnički/projektni rad: službeni izvor ne propisuje faculty-wide tehničko oblikovanje pa su format-provjere isključene (informativne). PDF-A4 preflight nije smislen jer radovi nisu standardni A4 tekst (portfolio/projekt); ne pretpostavljam PDF-audit brojače ni pravila (CLAUDE.md)."
+      "productDecision": "Umjetnički/projektni rad: službeni izvor ne propisuje faculty-wide tehničko oblikovanje pa su format-provjere isključene (informativne). PDF-A4 preflight nije smislen jer radovi nisu standardni A4 tekst (portfolio/projekt); ne izmišljam PDF-audit brojače ni pravila (CLAUDE.md)."
     },
     "rules": {
       "checkFont": false,
@@ -10644,7 +10644,7 @@
       "observedDeviations": [
         "Muzicka akademija: diplomski rad je pretezno umjetnicki/izvedbeni; sluzbeni izvor ne propisuje faculty-wide tipografiju (prazna pravila -> checkX:false, crash-fix). PDF-A4 validacija nije smislena."
       ],
-      "productDecision": "Ne pretpostavljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
+      "productDecision": "Ne izmišljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
     },
     "rules": {
       "checkFont": false,
@@ -11183,7 +11183,7 @@
       "observedDeviations": [
         "PMF Fizika: puna pravila (custom citiranje strop). Mijesani pmf namespace; validacija golden-test."
       ],
-      "productDecision": "Ne pretpostavljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
+      "productDecision": "Ne izmišljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -12545,7 +12545,7 @@
       "observedDeviations": [
         "Arhitektonski fakultet nema dostupnih radova pod dohvacenim ZIR namespaceom pa stvarni javni uzorak disertacije nije pribavljen; oblikovanje je delegirano na sveucilisni DR.SC.-08 predlozak (font/velicina/prored/A4 scored, dokazano sintetickim golden testom)."
       ],
-      "productDecision": "Umjetnički/projektni rad: službeni izvor ne propisuje faculty-wide tehničko oblikovanje pa su format-provjere isključene (informativne). PDF-A4 preflight nije smislen jer radovi nisu standardni A4 tekst (portfolio/projekt); ne pretpostavljam PDF-audit brojače ni pravila (CLAUDE.md)."
+      "productDecision": "Umjetnički/projektni rad: službeni izvor ne propisuje faculty-wide tehničko oblikovanje pa su format-provjere isključene (informativne). PDF-A4 preflight nije smislen jer radovi nisu standardni A4 tekst (portfolio/projekt); ne izmišljam PDF-audit brojače ni pravila (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -13361,7 +13361,7 @@
       "observedDeviations": [
         "Muzicka akademija doktorski: otvorena disertacija nije pribavljena kao standardni A4 tekst; DR.SC.-08 pravila dokazana golden testom."
       ],
-      "productDecision": "Ne pretpostavljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
+      "productDecision": "Ne izmišljam PDF-audit brojače bez stvarnog uzorka (CLAUDE.md)."
     },
     "rules": {
       "font": [
@@ -17339,7 +17339,7 @@
       ]
     },
     "facts": [],
-    "note": "Tehničko uređenje rada iz službenog izvora (Filozofski fakultet Osijek, Sveučilište Josipa Jurja Strossmayera u Osijeku), čitano izravno. Field-sampled 3 stvarna javna završna rada iz FFOS repozitorija. Citatni stil NIJE fiksiran: Pravilnik propisuje 'stil citiranja u struci, odnosno prema uputama mentora' (bez imenovanog stila) pa ostaje neodredjen (posten strop, ne pretpostavljam stil). Field-sampled 3 rada. Citatni stil NEODREDJEN: Pravilnik deferira na 'stil u struci / prema uputama mentora' (bez imenovanog stila).",
+    "note": "Tehničko uređenje rada iz službenog izvora (Filozofski fakultet Osijek, Sveučilište Josipa Jurja Strossmayera u Osijeku), čitano izravno. Field-sampled 3 stvarna javna završna rada iz FFOS repozitorija. Citatni stil NIJE fiksiran: Pravilnik propisuje 'stil citiranja u struci, odnosno prema uputama mentora' (bez imenovanog stila) pa ostaje neodredjen (posten strop, ne izmišljam stil). Field-sampled 3 rada. Citatni stil NEODREDJEN: Pravilnik deferira na 'stil u struci / prema uputama mentora' (bez imenovanog stila).",
     "sources": [
       {
         "title": "Pravilnik o zavrsnim i diplomskim radovima i ispitima Filozofskog fakulteta u Osijeku (procisceni tekst, srpanj 2025.)",
@@ -21359,7 +21359,7 @@
       "observedDeviations": [
         "Diplomski rad Studija dizajna je projektantski (istrazivacko-teorijski dio + projektni dio); Pravilnik ne propisuje faculty-wide tehnicko oblikovanje ni citatni stil. Empirijska provjera 2026-07-03: pregledano 8 stvarnih javnih diplomskih radova Studija dizajna (repozitorij.arhitekt.unizg.hr, npr. arhitekt:12/15/16/22). Svi su 2-str vizualni posteri ili slikovni portfelji (do 94 MB slika, ~2000 znakova teksta) BEZ tekstualnog citatnog aparata (0 autor-godina, 0 numericko, bez popisa literature) - potvrduje projektnu narav rada i ispravnost iskljucenja format/citation provjera. NE broje se kao terenski audit (publicPdfAudits ostaje 0, validation sinteticka) jer vizualni posteri ne vjezbaju scored required-sections pravilo; napuhivanje validacije na temelju njih bilo bi lazno."
       ],
-      "productDecision": "Projektni rad: službeni izvor (Pravilnik o izradi i obrani diplomskog rada, 2016) uređuje postupak (tema, povjerenstvo, obrana, ocjena, autorska prava) i navodi obvezne dijelove rada, ali NE propisuje font, veličinu, prored, margine ni citatni stil, pa su format-provjere isključene (informativne). Ne pretpostavljam pravila (CLAUDE.md); scored je samo imperativna sadržajna struktura iz čl. 3."
+      "productDecision": "Projektni rad: službeni izvor (Pravilnik o izradi i obrani diplomskog rada, 2016) uređuje postupak (tema, povjerenstvo, obrana, ocjena, autorska prava) i navodi obvezne dijelove rada, ali NE propisuje font, veličinu, prored, margine ni citatni stil, pa su format-provjere isključene (informativne). Ne izmišljam pravila (CLAUDE.md); scored je samo imperativna sadržajna struktura iz čl. 3."
     },
     "rules": {
       "checkFont": false,
@@ -23603,7 +23603,7 @@
       "requirePageNumbers": true
     },
     "facts": [],
-    "note": "Upute (Tehnička obrada teksta): A4, TNR 12 običan, prored 1,5, poravnanje obostrano; naslovi 14, podnaslovi 12 podebljano. Margine u cm NISU propisane pa se ne provjeravaju (checkMargins false, ne pretpostavljam). Citiranje: 'Literatura se navodi koristeći se APA stilom' (apastyle.apa.org = 7. izd.) -> apa7. Ista uputa vrijedi i za rad bez empirijskog istraživanja.",
+    "note": "Upute (Tehnička obrada teksta): A4, TNR 12 običan, prored 1,5, poravnanje obostrano; naslovi 14, podnaslovi 12 podebljano. Margine u cm NISU propisane pa se ne provjeravaju (checkMargins false, ne izmišljam). Citiranje: 'Literatura se navodi koristeći se APA stilom' (apastyle.apa.org = 7. izd.) -> apa7. Ista uputa vrijedi i za rad bez empirijskog istraživanja.",
     "sources": [
       {
         "title": "Upute za pisanje diplomskoga rada koji ima empirijsko istrazivanje (FOOZOS, 2023)",
@@ -26430,7 +26430,7 @@
       "checkMargins": false,
       "recommendedCitation": "harvard"
     },
-    "note": "Upute za pisanje diplomskog rada na diplomskom studiju Marikultura (Odjel za akvakulturu), obvezujuce preko Pravilnika o diplomskom radu (28.10.2013, čl. 4(1)): 'proredom 1,5, veličinom znakova 12, koristeći font Times New Roman ili Arial. Tekst mora biti obostrano poravnan.' Margine i A4 nisu propisani (checkMargins false, ne pretpostavljam). Citiranje: Prilog 5 propisuje jedan način, autor-godina u tekstu (Skaramuca i sur., 1998), neimenovan -> harvard.",
+    "note": "Upute za pisanje diplomskog rada na diplomskom studiju Marikultura (Odjel za akvakulturu), obvezujuce preko Pravilnika o diplomskom radu (28.10.2013, čl. 4(1)): 'proredom 1,5, veličinom znakova 12, koristeći font Times New Roman ili Arial. Tekst mora biti obostrano poravnan.' Margine i A4 nisu propisani (checkMargins false, ne izmišljam). Citiranje: Prilog 5 propisuje jedan način, autor-godina u tekstu (Skaramuca i sur., 1998), neimenovan -> harvard.",
     "sources": [
       {
         "title": "Upute za pisanje diplomskog rada na diplomskom studiju Marikultura (Odjel za akvakulturu, Dubrovnik)",
