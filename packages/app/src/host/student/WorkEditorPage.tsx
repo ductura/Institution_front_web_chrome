@@ -45,6 +45,7 @@ import { ShellView } from "../editor/shell/ShellView";
 import { RulesHost } from "../editor/rules/RulesHost";
 import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/AssistantRules";
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
+import { AssistantHead } from "../editor/assistant-chat/AssistantHead";
 import PdfExport from "../editor/export/PdfExport";
 import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
@@ -302,6 +303,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // ED-09 (NF2-P9): the assignment's rules under the Asistent card.
               assistant: ({ submitted, signedOut, scope }) => <>
+                <AssistantHead />
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
