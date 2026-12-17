@@ -200,8 +200,8 @@ export function WorkspaceTopBarView({
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={inert && inertReason ? inertReason : MODES.teacher} disabled={inert}
-              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={inert && inertReason ? inertReason : MODES.teacher} aria-label={MODES.mentor} disabled={inert}
+              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" /><span>{MODES.mentor}</span></button>
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
             {end}
           </span>

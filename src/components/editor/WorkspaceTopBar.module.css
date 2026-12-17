@@ -331,3 +331,8 @@
     column-gap: 12px;
   }
 }
+
+/* ED-OGL-1: the sample's mobile.css head: brand 1.55rem from 1090 px, 1.32rem from 382 px; the role button keeps its eye only from 920 px (.role span). */
+@media (max-width: 1090px) { .one .wordmark { font-size: 1.55rem; } }
+@media (max-width: 920px) { .one .roleBtn > span { display: none; } .one .roleBtn { padding-inline: 7px; } }
+@media (max-width: 382px) { .one .wordmark { font-size: 1.32rem; } }

@@ -274,4 +274,5 @@
 @media (max-height: 540px) and (max-width: 920px) {
   :root[data-editor-look] [data-panel-scroll] .right-tabs__list { block-size: 46px; }
   :root[data-editor-look] [data-panel-scroll] .right-tabs .right-tabs__panel { padding-block-start: 8px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 4px; }
 }
