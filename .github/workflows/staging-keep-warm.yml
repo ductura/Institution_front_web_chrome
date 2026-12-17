@@ -1,0 +1,38 @@
+name: Staging keep-warm
+# STG-TOPLO: the staging services sleep on Render's free plan and the first request after a pause takes about
+# 20 s (the institution server behind Vercel and the fake sign-in provider). This pings both every 10 minutes so
+# entering the app stays instant. Read-only: one health GET and one well-known GET, no sign-in, no state.
+# The staging address comes only from the secret STAGING_URL and the provider's address is read from the login
+# redirect and masked, so neither is written here or shown in the public log.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: staging-keep-warm
+  cancel-in-progress: true
+jobs:
+  ping:
+    name: Keep staging warm
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Ping
+        env:
+          STAGING_URL: ${{ secrets.STAGING_URL }}
+        run: |
+          set -u
+          [ -n "$STAGING_URL" ] || { echo "::warning::STAGING_URL is not set"; exit 0; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$STAGING_URL/api/v1/health" || true)
+          echo "server health: $code"
+          loc=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 90 "$STAGING_URL/api/v1/auth/login" || true)
+          oidc=$(printf '%s' "$loc" | sed -nE 's#^(https://[^/]+).*#\1#p')
+          if [ -n "$oidc" ]; then
+            echo "::add-mask::$oidc"
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$oidc/.well-known/openid-configuration" || true)
+            echo "sign-in provider: $code"
+          else
+            echo "::warning::no sign-in redirect"
+          fi
