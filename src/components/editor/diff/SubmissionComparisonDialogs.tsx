@@ -5,6 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { VersionComparison, type VersionComparisonProps } from "./VersionComparison";
 import { comparisonHr as t } from "./messages.hr";
+import styles from "./SubmissionComparisonDialogs.module.css";
 
 /** ED-CIJELI D34 (mentor3.js:111-129 m3in): the counts the caller reads; `null` = the page cannot give them yet. */
 export type RoundSummary = {
@@ -42,11 +43,13 @@ export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, .
   const isRound = mode === "round" && round !== undefined;
   if (mode === null || (mode === "round" && !round)) return null;
   const title = isRound ? t.roundNumber(round.number) : t.submissions;
-  return <Dialog open title={title} onClose={onClose}
+  // ED-OGL-6: the sample editor's sheet (#modal, `compare`): the same reads and actions in its frame.
+  return <Dialog open sheet wide title={title} onClose={onClose} closeLabel={t.close}
     actions={<>
       {isRound && round.sendBack && <Button tone="secondary" onClick={() => { onClose(); round.sendBack?.(); }}>{t.sendBack}</Button>}
       <Button ref={close} tone={isRound ? "primary" : "quiet"} onClick={onClose}>{isRound ? t.roundOk : t.close}</Button>
     </>}>
+    <div className={styles.sheet}>
     {isRound && <h3>{t.whatsNew}</h3>}
     <VersionComparison {...props} mode={isRound ? "round" : "submissions"} />
     {isRound && <>
@@ -73,6 +76,7 @@ export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, .
       </RoundSection>
       <Button onClick={() => { close.current?.focus(); onCompare(); }}>{t.submissions}</Button>
     </>}
+    </div>
   </Dialog>;
 }
 

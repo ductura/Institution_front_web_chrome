@@ -1,0 +1,38 @@
+/* ED-OGL-6: the sample editor's #modal for `compare` and the round review (public/ogledni-rad editor.css:
+   #modal h3, .entry, .note), drawn with the sheet's --pk-* tokens. VersionComparison and DiffView keep their own look. */
+.sheet {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.sheet h3 {
+  margin: 14px 0 9px;
+  font-size: 1.03rem;
+  font-weight: 540;
+}
+
+.sheet > h3:first-child {
+  margin-top: 0;
+}
+
+/* Each counted part of the round stands as a package .entry, a hairline under it. */
+.sheet > section {
+  padding: 13px 6px;
+  border-block-end: 1px solid var(--pk-line, var(--rule-2));
+}
+
+.sheet > section:last-of-type {
+  border-block-end: 0;
+}
+
+.sheet > section > h3 {
+  margin: 0 0 4px;
+  font-size: 15.04px;
+}
+
+.sheet > section > p {
+  margin: 0;
+  font-size: 13.68px;
+  line-height: 18.468px;
+  color: var(--pk-note, inherit);
+}
