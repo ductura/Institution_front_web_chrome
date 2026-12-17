@@ -1,6 +1,9 @@
 "use strict";
 let pendingAnchors=[],pendingComment=0,replayVersions=[],frame=0;
 function stopPlayback(){clearInterval(playing);playing=null}
+function pauseReplay(){if(playing){stopPlayback();replayLabel()}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseReplay()});
+window.addEventListener('pagehide',pauseReplay);
 function showThread(id,i=0,reveal=false){
  const c=thread(id);if(!c)return;
  selected=c.id;const a=c.anchors[i];closeModal(false);hide();
@@ -93,7 +96,7 @@ function consultation(add=false){
  (mentor?primary('consult','Dodaj zapisnik','Plus'):soft('newComment','Pitaj za termin','MessageCircle'))+
  (work.minutes.map(n=>infoBox(n.date+(n.due?' · rok '+n.due:''),n.body)).join('')||empty('Još nema dogovorenih izmjena.'))+commandRow('plan'))
 }
-function history(){
+function showVersionHistory(){
  let list=work.versions.map((x,i)=>entry('version:'+i,'FileCheck2',x.label+' · '+x.kind,x.date)).reverse().join('');
  show('Povijest rada','<div class="flex wrap">'+soft('compare','Usporedi verzije','Columns2')+soft('replay','Reprodukcija','CirclePlay')+'</div><h3>Poslane verzije</h3>'+(list||empty('Nema poslanih verzija.'))+(mentor?'':'<h3>Osobne kopije</h3>'+field('snapName','Naziv kopije','','Primjerice, prije prerade uvoda')+soft('snapshot','Spremi kopiju','Save')+work.snapshots.map((x,i)=>entry('snapshotView:'+i,'FileClock',x.label,x.date)).join('')+note('Čuva se zadnjih 12 osobnih kopija u pregledniku. Oporavak vraća tekst dokumenta. Izvori i komentari ostaju sačuvani.')))
 }
@@ -161,8 +164,8 @@ function reviewAction(a,id,more){
  case 'sharePlan':if(mentor){work.shared=work.plan.slice();work.teacherMsg=val('message');save();closeModal();renderRight();toast('Plan je vidljiv studentu.')}break;
  case 'consult':case 'minutes':consultation(mentor&&a==='consult');break;
  case 'saveMinutes':if(!val('meet'))return warn('Dodaj dogovor.');work.minutes.unshift({date:val('meetDate'),body:val('meet'),due:val('nextDate')});save();consultation();break;
- case 'history':history();break;
- case 'snapshot':saveSnapshot(val('snapName'));history();break;
+ case 'history':showVersionHistory();break;
+ case 'snapshot':saveSnapshot(val('snapName'));showVersionHistory();break;
  case 'version':case 'snapshotView':{
   const sent=a==='version',v=(sent?work.versions:work.snapshots)[+id];
   show(v.label+' · '+v.date,(v.msg?infoBox('Poruka',v.msg):'')+'<div class="preview">'+esc(asText(v.html))+'</div>'+(!sent&&editable()?footer('restore:'+id,'Vrati tekst','History','history','Natrag'):quiet('history','Sve verzije','History')),'wide');break}
@@ -181,7 +184,7 @@ function reviewAction(a,id,more){
    frame++;
    if(frame===replayVersions.length-1)stopPlayback();
    drawFrame();replayLabel()
-  },1900);replayLabel();break;
+  },2000);replayLabel();break;
  case 'submit':case 'rehearsal':submit(a==='rehearsal');break;
  case 'receipt':receipt();break;
  case 'deliver':{

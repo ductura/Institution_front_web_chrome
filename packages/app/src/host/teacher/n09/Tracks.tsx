@@ -148,7 +148,7 @@ export function Tracks({ spans, histories, current, session, blocked, expanded, 
       {rows.map((r, order) => r.start < 0
         ? <button key={r.number} type="button" className={styles.empty} onClick={e => onOpen(e.currentTarget, r.number)}>
           Sesija {r.number}, otvori zapis bez unesenih riječi</button>
-        : <TrackRow key={r.number} number={r.number} order={order} date={r.startedAt} words={r.words} active={r === row}
+        : <TrackRow defer={rows.length > 30} key={r.number} number={r.number} order={order} date={r.startedAt} words={r.words} active={r === row}
           index={positions[r.number] ?? r.start} motion={motion} playing={r === row && running}
           onSeek={j => seek(r.number, j)} onToggle={() => toggle(r)} />)}
     </div>

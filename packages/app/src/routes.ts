@@ -10,6 +10,7 @@ import { thesisReportMessages } from "./host/admin/thesis-overview/report/messag
 import { izvjestajMessages } from "./host/lekta/izvjestaj/messages.hr.ts";
 import { izvoriMessages } from "./host/lekta/izvori/messages.hr.ts";
 import { popravakMessages } from "./host/lekta/popravak/messages.hr.ts";
+import { povijestMessages } from "./host/lekta/povijest/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
 import { interviewMessages } from "./host/teacher/interview/messages.hr.ts";
 import { n10Messages } from "./host/teacher/n10/messages.hr.ts";
@@ -46,7 +47,7 @@ import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/m
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
@@ -54,6 +55,7 @@ import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
 import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
+import { alarmsMessages } from "./host/operator/alarms/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
 import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
@@ -149,7 +151,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
@@ -315,6 +317,8 @@ export const PAGES: readonly Page[] = [
   // WEB-LEKTA-POPRAVAK: the automatic repair of the form of a .docx, in the browser only; reached from Lekta's tools.
   { path: "/student/lektini-alati/popravak", label: popravakMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   { path: "/student/lektini-alati/izvori", label: izvoriMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
+  // WEB-LEKTA-POVIJEST: progress between the versions of a work and the mentor's Word comments as tasks, in the browser only; reached from Lekta's tools.
+  { path: "/student/lektini-alati/povijest", label: povijestMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },
@@ -333,6 +337,8 @@ export const PAGES: readonly Page[] = [
   { path: INFRASTRUCTURE, label: infrastructureMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INFRASTRUCTURE },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_EVENTS },
   { path: OPERATOR_LOG, label: operatorLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_LOG },
+  // NF-O-ALARMI-WEB: the alarms and incidents, reached from the state of the system.
+  { path: ALARMS, label: alarmsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: ALARMS },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: LIVE_SESSIONS },

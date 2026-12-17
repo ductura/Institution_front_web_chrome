@@ -16,7 +16,7 @@ const operations = plansOnly ? "revision-plan-types.generated.ts" : "migration-c
 const routes = JSON.parse(client(contracts));
 const peer = id => id.startsWith("peer-review.") || id.startsWith("student.peer-review");
 const peerIds = Object.values(paths).flatMap(methods => Object.values(methods).map(op => op.operationId).filter(id => id && peer(id)));
-const planIds = ["work.revision-plans.get", "work.revision-plans.post", "work.revision-plan-steps.post"];
+const planIds = ["work.submission-acceptance.get", "work.submission-acceptance.put", "work.revision-plans.get", "work.revision-plans.post", "work.revision-plan-steps.post"];
 const refreshed = id => plansOnly ? planIds.includes(id) : peer(id) || id.startsWith("work.studio-exchange.") || id.startsWith("teacher.studio.") || id === "collaboration.comments.post";
 const previous = JSON.parse(client(vectors));
 const additions = JSON.parse(read("server/contracts/generated/fake-server/vectors.json"))

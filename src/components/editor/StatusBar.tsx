@@ -271,13 +271,13 @@ const Icon = ({ d }: { d: readonly string[] }) => (
 
 /** Display plain status text in hosts that don't provide the corresponding dialog. */
 function StatusShortcut({ dialog, label, icon, children }: {
-  dialog: "stats" | "rules";
+  dialog: "stats" | "rules" | "lekta";
   label: string;
   icon: ReactNode;
   children?: ReactNode;
 }) {
   const available = useDialogOffered(dialog);
-  const title = dialog === "stats" ? "Statistika rada" : editorCommandsHr.rules;
+  const title = dialog === "stats" ? "Statistika rada" : dialog === "lekta" ? "Alati za pisanje" : editorCommandsHr.rules;
   const content = <>{icon}<span className={packageStyles.statText}>{children ?? label}</span></>;
   if (!available) return <span className={packageStyles.stat}>{content}</span>;
   return (
@@ -306,6 +306,7 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const lekta = useDialogOffered("lekta");
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return undefined;
@@ -320,7 +321,7 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
       <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}
         icon={<Icon d={["M5 21v-6", "M12 21V3", "M19 21V9"]} />} />
       <i className={packageStyles.rule} aria-hidden="true" />
-      <StatusShortcut dialog="rules" label={profile ? `${profile} Lekta` : "Lekta"}
+      <StatusShortcut dialog={lekta ? "lekta" : "rules"} label={profile ? `${profile} Lekta` : "Lekta"}
         icon={<Icon d={["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12.5V16a6 3 0 0 0 12 0v-3.5"]} />}>
         {profile ? <><span className={packageStyles.profile}>{profile}</span> Lekta</> : null}
       </StatusShortcut>

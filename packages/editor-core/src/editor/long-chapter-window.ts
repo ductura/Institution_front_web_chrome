@@ -284,6 +284,23 @@ class RealBlockView implements NodeView {
   destroy(): void { unwatch(this.view, this.dom); }
 }
 
+// Collapsing the first viewport creates hundreds of placeholders at once.
+// Resolving every position separately scans the preceding siblings each time.
+// A ProseMirror document is immutable, so the top-level offsets remain valid
+// for this document only. Nested paragraphs must still be drawn by ProseMirror.
+const topLevelOffsets = new WeakMap<PmNode, Set<number>>();
+function isTopLevel(doc: PmNode, pos: number): boolean {
+  if (doc.childCount < LONG_CHAPTER_MIN_BLOCKS) return doc.resolve(pos).depth === 0;
+  let offsets = topLevelOffsets.get(doc);
+  if (!offsets) {
+    const starts = new Set<number>();
+    doc.forEach((_node, offset) => { starts.add(offset); });
+    topLevelOffsets.set(doc, starts);
+    offsets = starts;
+  }
+  return offsets.has(pos);
+}
+
 function paragraphView(label: string) {
   return (node: PmNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]): NodeView => {
     // undefined: ProseMirror draws the paragraph itself (nested paragraphs, no observer).
@@ -294,7 +311,7 @@ function paragraphView(label: string) {
     if (decorations.some(isRealizedDecoration)) return new RealBlockView(node, view, getPos);
     const pos = getPos();
     if (pos === undefined || pos > view.state.doc.content.size) return drawnByProseMirror;
-    if (view.state.doc.resolve(pos).depth !== 0) return drawnByProseMirror;
+    if (!isTopLevel(view.state.doc, pos)) return drawnByProseMirror;
     return isFar(view, decorations) ? new PlaceholderView(node, view, getPos, label) : new RealBlockView(node, view, getPos);
   };
 }

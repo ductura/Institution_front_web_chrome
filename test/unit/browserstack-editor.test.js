@@ -27,8 +27,20 @@ test('editor checks the device keyboard, style, citation and a complete rotation
   const phone = device();
   await checkEditor(phone);
   assert.deepEqual(phone.events, ['72941386', true, 'editor-portrait', 'Poglavlje', 'Tekst',
-    'source', 'insert', 'LANDSCAPE', true, 'editor-landscape', false, 'PORTRAIT', 'editor-return']);
+    'source', 'insert', true, 'LANDSCAPE', true, 'editor-landscape', false, 'PORTRAIT', 'editor-return']);
 });
+
+for (const phase of ['after citation', 'after rotation']) {
+  test('a missing keyboard ' + phase + ' cannot pass as a focused editor', async () => {
+    const phone = device();
+    phone.keyboardVisible = async (shown, step) => {
+      if (step === phase && shown) throw Error(step);
+    };
+    await assert.rejects(checkEditor(phone), { message: phase });
+    assert.equal(phone.events.includes('LANDSCAPE'), phase === 'after rotation');
+    assert.ok(!phone.events.includes('editor-landscape'));
+  });
+}
 
 for (const label of ['verify style h2', 'verify style p', 'show source option', 'confirm source selection', 'insert citation', 'return to writing',
   'landscape keyboard', 'dismiss keyboard', 'restore navigation']) {

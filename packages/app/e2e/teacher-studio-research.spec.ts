@@ -1255,3 +1255,279 @@ test("readiness keeps private drafts separate across points and the whole work",
   await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Nacrt/);
   await expect(page.locator("body")).not.toHaveAttribute("data-action", "studio-comment");
 });
+
+test("keyboard focus follows readiness forms and both point selectors", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 0);
+  const add = frame.locator("[data-do=cc-ready-add]");
+  const goal = frame.locator("#cc-focus");
+  await go(20);
+  await goal.fill("Uzorak");
+  await click("cc-ready-save");
+  await add.press("Enter");
+  await expect(frame.locator("#cc-anchor")).toBeFocused();
+  await frame.locator("[data-do=cc-ready-cancel]").press("Enter");
+  await expect(add).toBeFocused();
+  await add.press("Enter");
+  await goal.fill("Prosjek");
+  await frame.locator("[data-do=cc-ready-save]").press("Enter");
+  await expect(frame.locator("#cc-comment")).toBeFocused();
+  for (const point of [
+    frame.locator('.cc-slice[title="Uzorak"]'),
+    frame.locator(".cc-choice[data-do=cc-ready-item]").filter({ hasText: "Prosjek" }),
+  ]) {
+    await point.press("Enter");
+    await expect(point).toHaveAttribute("aria-pressed", "true");
+    await expect(point).toBeFocused();
+  }
+  const confirm = frame.locator("[data-do=cc-ready-ok]");
+  await confirm.press("Enter");
+  await expect(confirm).toBeFocused();
+  await frame.locator("[data-do=cc-read-ok]").press("Enter");
+  const decision = frame.locator("details").filter({ has: frame.locator("#cc-read-note") });
+  await expect(decision.locator("summary")).toBeFocused();
+  await expect(frame.locator("#cc-read-note")).toBeHidden();
+});
+
+test("mobile readiness brings the chosen point into view without focusing the comment", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  const goal = frame.locator("#cc-focus");
+  await go(20);
+  await goal.fill("Uzorak");
+  await click("cc-ready-save");
+  await click("cc-ready-add");
+  await expect(frame.getByRole("heading", { name: "Nova točka pripreme" })).toBeInViewport();
+  await goal.fill("Prosjek");
+  await click("cc-ready-save");
+  await frame.locator('.cc-slice[title="Uzorak"]').click();
+  await expect(frame.getByRole("heading", { name: "Uzorak", exact: true })).toBeInViewport();
+  await expect(frame.locator("#cc-comment")).not.toBeFocused();
+});
+
+test("mobile defence reveals the selected question and new form without opening the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  const question = frame.locator("#cc-question");
+  await go(21);
+  await question.fill("Kako je odabran uzorak?");
+  await click("cc-save-q");
+  await click("cc-ask");
+  await expect(frame.getByRole("heading", { name: "Novo pitanje", exact: true })).toBeInViewport();
+  await expect(frame.locator("#cc-anchor")).not.toBeFocused();
+  await expect(question).not.toBeFocused();
+  await question.fill("Kako je izračunat prosjek?");
+  await click("cc-save-q");
+  await frame.locator("[data-do=cc-question]").filter({ hasText: "Kako je odabran uzorak?" }).click();
+  await expect(frame.getByRole("heading", { name: "Kako je odabran uzorak?", exact: true })).toBeInViewport();
+  await expect(frame.locator("input:focus, textarea:focus, select:focus")).toHaveCount(0);
+});
+
+test.describe("mobile hints", () => {
+  test.use({ hasTouch: true, viewport: { width: 400, height: 700 } });
+
+  test("tapping add and select reveals the exercise without opening an input", async ({ page }) => {
+    const { frame, go } = await openReview(page, 0);
+    const question = "Kako je odabran uzorak?";
+    const focused = frame.locator("input:focus, textarea:focus, select:focus");
+    const bottom = () => frame.locator(".d-scroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await go(14);
+    await frame.locator("#cc-prompt").fill(question);
+    await frame.locator("#cc-hint-1").fill("Provjeri broj biljaka.");
+    await frame.locator("#cc-transfer").fill("Objasni uvjete rasta.");
+    await frame.locator("[data-do=cc-hint-create]").tap();
+    await bottom();
+    await frame.locator("[data-do=cc-hint-add]").tap();
+    await expect(frame.getByRole("heading", { name: "Nova vježba" })).toBeInViewport();
+    await expect(focused).toHaveCount(0);
+    await bottom();
+    await frame.locator("[data-do=cc-hint-select]").tap();
+    await expect(frame.getByRole("heading", { name: question })).toBeInViewport();
+    await expect(focused).toHaveCount(0);
+  });
+});
+
+test("mobile co-mentor navigation reveals the form and selected discussion without focusing inputs", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  await go(25);
+  await frame.locator("#cc-partner").fill("Iva Primjer");
+  await frame.locator("#cc-topic").fill("Odabir uzorka");
+  await frame.locator("#cc-lead").fill("Obrazloži veličinu uzorka.");
+  await click("cc-pair-create");
+  await click("cc-pair-add");
+  await expect(frame.getByRole("heading", { name: "Uključi komentora" })).toBeInViewport();
+  await expect(frame.locator("#cc-anchor")).not.toBeFocused();
+  await click("cc-pair");
+  await expect(frame.getByRole("heading", { name: "Odabir uzorka", exact: true })).toBeInViewport();
+  await expect(frame.locator("#cc-view")).not.toBeFocused();
+});
+
+test("Enter keeps focus through adding, cancelling and selecting practice items", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 0);
+  const control = (key: string) => frame.locator(`[data-do="cc-${key}"]`);
+  for (const [tool, fields, create, add, cancel, select] of [
+    [21, { question: "Kako je odabran uzorak?" }, "save-q", "ask", "cancel-q", "question"],
+    [14, { prompt: "Koji uzorak?", "hint-1": "Prebroji biljke.", transfer: "Usporedi uvjete." }, "hint-create", "hint-add", "hint-cancel", "hint-select"],
+    [25, { partner: "Iva Primjer", topic: "Uzorak", lead: "Obrazloži odabir." }, "pair-create", "pair-add", "pair-cancel", "pair"],
+  ] as const) {
+    await go(tool);
+    for (const [key, value] of Object.entries(fields)) await frame.locator("#cc-" + key).fill(value);
+    await click("cc-" + create);
+    await control(add).press("Enter");
+    await expect(frame.locator("#cc-anchor")).toBeFocused();
+    await control(cancel).press("Enter");
+    await expect(control(add)).toBeFocused();
+    await control(add).press("Enter");
+    await control(select).press("Enter");
+    await expect(control(select)).toHaveAttribute("aria-pressed", "true");
+    await expect(control(select)).toBeFocused();
+  }
+});
+
+test("mobile co-mentor agreement remains private and transferable only on its original passage", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 700 });
+  const { frame, go, click } = await openReview(page, 0);
+  const original = { id: "2", text: "Na uzorku 12 i 8 biljaka prosjek je 10." };
+  const other = { id: "3", text: "Uvjeti rasta utječu na prinos." };
+  const agreement = "Objasni uzorak i prikaži izračun prosjeka.";
+  const transfer = frame.locator("[data-do=cc-pair-comment]");
+  await go(25);
+  await frame.locator("#cc-partner").fill("Iva Primjer");
+  await frame.locator("#cc-topic").fill("Uzorak");
+  await frame.locator("#cc-lead").fill("Objasni uzorak.");
+  await click("cc-pair-create");
+  await frame.locator("#cc-view").fill("Prikaži izračun.");
+  await click("cc-view");
+  await frame.locator("#cc-consensus").fill(agreement);
+  await click("cc-propose");
+  await click("cc-other");
+  await click("cc-agree");
+  await expect(transfer).toBeVisible();
+  const reopen = async (rows: typeof original[]) => {
+    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("test-reopen-work", { detail })), rows);
+    await expect(frame.getByRole("searchbox")).toBeVisible();
+    await go(25);
+    await expect(frame.getByText(agreement, { exact: true })).toBeVisible();
+    await expect(frame.locator("[data-do=cc-pair-add]")).toBeEnabled();
+  };
+  await reopen([other, original]);
+  await expect(transfer).toBeVisible();
+  await reopen([other, { ...original, text: original.text + " Uzorak je proširen." }]);
+  await expect(transfer).toHaveCount(0);
+  await reopen([other]);
+  await expect(transfer).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute("data-action", "studio-comment");
+});
+
+test("readiness previews a return and acceptance without ever copying a private decision into a reply", async ({ page }) => {
+  const { frame, go, click } = await openReview(page, 0);
+  const host = page.locator("body");
+  const field = frame.locator("#cc-comment");
+  const invitation = "Priprema za pregled\nKrug 1, nacrt\nObjasni prosjek.";
+  const replies: { role: string; body: string }[] = [];
+  const append = async (role: string, body: string) => {
+    replies.push({ role, body });
+    const topic = { number: 9, block: "2", kind: "readiness", count: replies.length + 1, revision: 1,
+      closed: false, body: invitation, start: 0, quote: "Na uzorku 12 i 8 biljaka prosjek je 10.", replies };
+    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("test-discussion", { detail })),
+      { available: true, submitted: false, rounds: [], topics: [topic] });
+  };
+
+  await go(20);
+  await frame.locator("#cc-focus").fill("Objasni prosjek.");
+  await click("cc-ready-save");
+  await frame.locator("#cc-read-note").fill("Privatno o radu.");
+  await field.fill("Privatno o točki.");
+  await click("cc-ready-invite");
+  await expect(host).toHaveAttribute("data-action", "studio-comment");
+  await expect(host).toHaveAttribute("data-target", "2");
+  await expect(host).toHaveAttribute("data-preview", invitation);
+  await append("student", "Prosjek je 10.");
+  await expect(frame.getByText("Prosjek je 10.", { exact: true })).toBeVisible();
+  await expect(field).toHaveValue("");
+  await field.fill("Dodaj izračun.");
+  await click("cc-ready-again");
+  const revision = "Za vježbu\nDodaj izračun.";
+  await expect(host).toHaveAttribute("data-action", "studio-defence-preview");
+  await expect(host).toHaveAttribute("data-preview", revision);
+  await append("teacher", revision);
+  await expect(frame.getByText("Čeka se dopuna.")).toBeVisible();
+  await append("student", "(12 + 8) / 2 = 10.");
+  await expect(field).toHaveValue("");
+  await click("cc-ready-ok");
+  await expect(host).toHaveAttribute("data-preview", "Spremnost je potvrđena.");
+  await append("teacher", "Spremnost je potvrđena.");
+  await expect(frame.getByText("Sve su točke pripreme potvrđene.")).toBeVisible();
+  await expect(frame.locator("#cc-read-note")).toHaveValue("Privatno o radu.");
+  await expect(host).not.toHaveAttribute("data-notes", /Privatno/);
+});
+
+test("repeat revisions never retarget mentor agreements or preparation to identical text elsewhere", async ({ page }) => {
+  const original = { id: "2", text: "Na uzorku 12 i 8 biljaka prosjek je 10." };
+  const duplicate = { ...original, id: "3" };
+  const anchor = { pid: "p32", text: original.text, version: "" };
+  const final = "Objasni izračun prosjeka.";
+  const focus = "Obrazloži uzorak.";
+  const { frame, go, click } = await openReview(page, 0, duplicate.text, false, { coaching: {
+    questions: [], hints: [], cards: [], partner: "Iva",
+    ready: [{ ...anchor, id: "r", focus, status: "ready", comment: "Privatna odluka.", reflection: "" }],
+    pairs: [{ ...anchor, id: "p", topic: "Prosjek", lead: "Privatni prijedlog.", partner: "Iva", second: "Izračun.", notes: [], final }],
+  } });
+  const host = page.locator("body");
+  await go(25);
+  await expect(frame.locator("[data-do=cc-pair-comment]")).toBeVisible();
+  for (const rows of [
+    [{ ...original, text: original.text + " Prva dorada." }, duplicate],
+    [duplicate, { ...original, text: original.text + " Druga dorada." }],
+    [duplicate],
+    [duplicate, original],
+  ]) {
+    await page.evaluate(detail => window.dispatchEvent(new CustomEvent("test-reopen-work", { detail })), rows);
+    await expect(frame.getByRole("searchbox")).toBeVisible();
+    for (const [tool, action, body] of [
+      [25, "cc-pair-comment", final],
+      [20, "cc-ready-invite", "Priprema za pregled\nKrug 1, nacrt\n" + focus],
+    ] as const) {
+      await go(tool);
+      await expect(frame.locator(".cc-wrap")).toContainText(tool === 25 ? final : focus);
+      if (!rows.includes(original)) {
+        await expect(frame.locator(`[data-do="${action}"]`)).toHaveCount(0);
+        await expect(host).not.toHaveAttribute("data-action", "studio-comment");
+        continue;
+      }
+      await click(action);
+      await expect(host).toHaveAttribute("data-preview", body);
+      await expect(host).toHaveAttribute("data-target", original.id);
+    }
+  }
+});
+
+test("mobile co-mentor transfer keeps the full agreement and separate short drafts", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  const point = { pid: "p32", text: "Na uzorku 12 i 8 biljaka prosjek je 10.", version: "", partner: "Iva Primjer",
+    lead: "Prvi prijedlog.", second: "Drugi prijedlog.", notes: [], date: "Danas" };
+  const full = "Uputa za mentore. ".repeat(120).slice(0, 1996) + "Kraj.";
+  const pairs = [
+    { ...point, id: "a", topic: "Uzorak", final: full },
+    { ...point, id: "b", topic: "Postupak", final: "Druga uputa. " + full },
+  ];
+  const { frame, go, click } = await openReview(page, 0, undefined, false, { coaching: { pairs } });
+  await go(25);
+  const draft = frame.locator("#cc-short");
+  const select = (name: string) => frame.locator("[data-do=cc-pair]").filter({ hasText: name }).click();
+  const host = page.locator("body");
+  await expect(draft).toHaveValue(full);
+  expect(await frame.locator(".d-scroll").evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await draft.fill("  Provjeri broj biljaka.  ");
+  await select("Postupak");
+  await expect(draft).toHaveValue("Druga uputa. " + full);
+  await draft.fill("Objasni postupak.");
+  await select("Uzorak");
+  await expect(draft).toHaveValue("  Provjeri broj biljaka.  ");
+  await expect(frame.locator(".d-quote").filter({ hasText: "Kraj." })).toHaveText(full);
+  await expect(host).not.toHaveAttribute("data-action", "studio-comment");
+  await click("cc-pair-comment");
+  await expect(host).toHaveAttribute("data-target", "2");
+  await expect(host).toHaveAttribute("data-preview", "Provjeri broj biljaka.");
+  await expect(host).not.toHaveAttribute("data-notes", /Provjeri broj biljaka|Objasni postupak/);
+});

@@ -79,3 +79,28 @@ it("reloads an open plan on reconnection but never overwrites a draft or polls a
   expect(field.value).toBe("Opis izmjene");
   act(() => root.unmount());
 });
+
+const comments = vi.hoisted(() => vi.fn());
+vi.mock("@/client/comments", () => ({ listComments: comments }));
+
+it("shows only verified comments in the submitted plan and never offers to edit the work", async () => {
+  const items = ["linked", "other", "future", "student"].map((threadId, i) => ({
+    threadId, id: "item" + i, position: i + 1, nodeId: "a", text: "Provjeri izvor.", steps: [],
+  }));
+  api.mockReset().mockResolvedValue({ ok: true, body: { plans: [{ id: "p", revision: 3, items }] } });
+  comments.mockResolvedValueOnce({ kind: "ok", threads: items.map(({ threadId }) => ({
+    id: threadId, revision: threadId === "future" ? 4 : 2,
+    anchor: { nodeId: threadId === "other" ? "b" : "a", quote: "izvor" },
+    comments: [{ role: threadId === "student" ? "student" : "teacher", body: "Poruka " + threadId }],
+  })) });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  await act(async () => root.render(h(SharedPlan, { documentId: "d", role: "student", readOnly: true, visitQuote: vi.fn() })));
+  expect(comments).not.toHaveBeenCalled();
+  await act(async () => host.querySelector("button")!.click());
+  expect(comments).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toContain("Poruka linked");
+  expect(host.textContent).not.toMatch(/Poruka (other|future|student)/);
+  expect(host.querySelector("details textarea, details button")).toBeNull();
+  act(() => root.unmount());
+});

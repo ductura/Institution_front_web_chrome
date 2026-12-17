@@ -6,8 +6,9 @@ import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
+import { alarmsMessages } from "../alarms/messages.hr";
 import { appSwitchMessages } from "../app-switch/messages.hr";
-import { APP_SWITCH } from "../paths";
+import { ALARMS, APP_SWITCH } from "../paths";
 import { APP_SWITCH_ACCOUNTS } from "../../../routes";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsTile, versionTile, type BoardTile } from "./board";
@@ -91,6 +92,7 @@ export default function HealthPage() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="health">
       <PageFrame title={t.title} lede={t.lead}>
+        <p className={styles.line}><a href={appHref(base, ALARMS)} data-e2="health-alarms-link">{alarmsMessages.fromHealth}</a></p>
         {view.kind === "loading" && <Card title={t.serviceTitle} level={2} busy />}
         {view.kind === "unavailable" && (
           <>

@@ -217,3 +217,48 @@ it("keeps keyboard focus on the chosen criterion and moves to the first rating o
   expect(document.activeElement).toBe(c.root.querySelector("input[name=as-rating]"));
   expect(c.root.querySelector("input[name=as-rating]:checked")).toBeNull();
 });
+
+it("keeps unsaved rubric edits separate from a new criterion across desktop and mobile navigation", () => {
+  const { c, field, click } = review();
+  const pick = (index: number) => click("pick", c.root.querySelectorAll<HTMLElement>(".as-nav").item(index));
+  const select = (index: number) => {
+    const chooser = c.root.querySelector<HTMLSelectElement>("#as-choose")!;
+    chooser.selectedIndex = index;
+    chooser.dispatchEvent(new Event("change"));
+  };
+  const draft = (text: string) => {
+    field("title").value = text;
+    field("desc").value = text + " – opis";
+    field("desc").dispatchEvent(new Event("input"));
+  };
+  c.refresh.mockClear();
+  click("edit");
+  draft("Prvi nacrt");
+  pick(1);
+  click("edit");
+  expect(field("title").value).toBe("Istraživačko pitanje");
+  draft("Drugi nacrt");
+  click("new");
+  expect(field("title").value).toBe("");
+  draft("Novi nacrt");
+  select(0);
+  click("edit");
+  expect(field("title").value).toBe("Prvi nacrt");
+  expect(field("desc").value).toBe("Prvi nacrt – opis");
+  click("cancel");
+  click("edit");
+  expect(field("title").value).toBe("Metoda i uzorak");
+  select(1);
+  click("edit");
+  expect(field("title").value).toBe("Drugi nacrt");
+  expect(c.refresh).not.toHaveBeenCalled();
+  expect(JSON.stringify(c.data)).not.toContain("nacrt");
+  click("save-criterion");
+  expect(JSON.stringify(c.data)).toContain("Drugi nacrt");
+  expect(JSON.stringify(c.data)).not.toContain("Novi nacrt");
+  click("new");
+  expect(field("desc").value).toBe("Novi nacrt – opis");
+  click("save-criterion");
+  click("new");
+  expect(field("title").value).toBe("");
+});

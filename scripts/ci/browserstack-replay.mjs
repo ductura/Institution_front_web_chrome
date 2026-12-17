@@ -116,7 +116,58 @@ export async function checkReplay({ execute, until, tap, choose, rotate, snapsho
     await expect(s => !s.playing && s.session === 2 && s.n === paused.n);
     await snapshot('session-' + orientation.toLowerCase());
   }
+  await choose(picker, 4);
+  await expect(s => s.session === 4 && !s.playing && s.n > paused.n);
+  const image = replay + ' [data-rich="image"] canvas';
+  await until(() => execute(`
+    const canvas = document.querySelector(arguments[0]);
+    if (!canvas) return false;
+    canvas.closest('figure').scrollIntoView({ block: 'center', behavior: 'instant' });
+    return !canvas.hidden && canvas.width === 32 && canvas.height === 16;
+  `, image));
+  await until(() => execute(`
+    const sheet = document.querySelector('[data-rp-window] [role=document]');
+    return sheet?.querySelector('u')?.textContent === 'Obilazak'
+      && sheet.querySelector('table td')?.textContent === 'Javor'
+      && !!sheet.querySelector('[data-rich=formula] math')
+      && sheet.querySelector('figure canvas')?.getClientRects().length > 0;
+  `));
+  await snapshot('rich-document');
   await choose(picker, 1);
   await expect(s => s.session === 1 && s.n === first.n && !s.playing);
   await snapshot('session-return');
+  await tap(replay + ' button[aria-label="Zatvori"]');
+  const press = async selector => {
+    await until(() => execute(`
+      const el = document.querySelector(arguments[0]);
+      if (!el?.getClientRects().length) return false;
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return true;
+    `, selector));
+    await tap(selector);
+  };
+  await press('[data-tracks] button[aria-expanded]:not([aria-controls])');
+  const history = '[data-sentence-history]';
+  await press(history + ' button[aria-pressed]');
+  await until(() => execute(`
+    const range = document.querySelector('[data-sentence-history] input[type=range]');
+    return range && Number(range.value) > 0 && Number(range.value) < Number(range.max)
+      && document.querySelector('[data-rp-window]').hidden;
+  `));
+  await snapshot('sentence-history');
+  await press('[data-tracks] button[aria-controls="rp-details"]');
+  await press('#rp-details > details > summary');
+  const details = '#rp-details > details ';
+  await press(details + '[role=group][aria-label="Sesije"] button:nth-child(2)');
+  await press(details + 'button[aria-label="Reproduciraj samo sesiju 2"]');
+  await until(() => execute(`
+    const line = document.querySelector('#rp-details > details [data-lane]');
+    const range = document.querySelector('#rp-details > details input[aria-label="Promjena u sesiji"]');
+    return line && Number(range?.value) > Number(line.dataset.first)
+      && line.querySelector('[data-written]').innerText.trim().length > 0
+      && !!document.querySelector('#rp-details > details button[aria-label="Zaustavi reprodukciju sesije 2"]')
+      && document.querySelector('[data-rp-window]').hidden;
+  `));
+  await snapshot('session-details');
+  await press(details + 'button[aria-label="Zaustavi reprodukciju sesije 2"]');
 }

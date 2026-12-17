@@ -67,21 +67,86 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       root.style.removeProperty("--writing-height");
       root.removeAttribute("data-writing-viewport");
     };
+    // Chrome on a Galaxy S23 can hide the IME during rotation while the
+    // same paragraph stays focused. Never refocus or move the selection.
+    let portraitWriter: Element | null = null;
+    let portraitWidth = 0;
+    let expire: number | undefined;
+    let reopen: number | undefined;
+    let release: (() => void) | undefined;
+    const cancelReopen = () => {
+      portraitWriter = null;
+      window.clearTimeout(expire);
+      expire = undefined;
+      window.clearTimeout(reopen);
+      release?.();
+    };
+    const trackKeyboard = (field: Element, obscured: number) => {
+      const keyboard = (navigator as Navigator & { virtualKeyboard?: { show(): void } }).virtualKeyboard;
+      if (!keyboard || typeof keyboard.show !== "function") return;
+      const portrait = window.innerWidth < window.innerHeight;
+      if (portrait && obscured >= 80) {
+        cancelReopen();
+        portraitWriter = field;
+        portraitWidth = window.innerWidth;
+        return;
+      }
+      if (release && obscured >= 80) cancelReopen();
+      if (portraitWriter !== field) return;
+      // The IME resize and the orientation resize can arrive in either
+      // order. Keep the prior state briefly, never past a user interaction.
+      if (portrait || obscured >= 80 || window.innerWidth <= portraitWidth) {
+        if (expire === undefined) expire = window.setTimeout(cancelReopen, 750);
+        return;
+      }
+      cancelReopen();
+      reopen = window.setTimeout(() => {
+        if (document.activeElement !== field || !phone.matches || !scroll.contains(field)
+            || window.innerWidth <= window.innerHeight || viewport.scale > 1.05
+            || window.innerHeight - viewport.height >= 80 || viewport.offsetTop >= 80
+            || field.getAttribute("inputmode") === "none" || !field.matches('[contenteditable="true"]')) return;
+        const previous = field.getAttribute("virtualkeyboardpolicy");
+        field.setAttribute("virtualkeyboardpolicy", "manual");
+        release = () => {
+          release = undefined;
+          if (previous === null) field.removeAttribute("virtualkeyboardpolicy");
+          else field.setAttribute("virtualkeyboardpolicy", previous);
+        };
+        try {
+          keyboard.show();
+          reopen = window.setTimeout(cancelReopen, 500);
+        } catch {
+          cancelReopen();
+        }
+      }, 350);
+    };
+    let followInput = false;
     const fit = () => {
+      const typed = followInput;
+      followInput = false;
       pending = 0;
       const field = document.activeElement;
       // In landscape Safari may shrink innerHeight too. The pan still puts
       // part of the layout above the visible area even at normal zoom.
       const obscured = Math.max(viewport.offsetTop, window.innerHeight - viewport.height);
       if (!phone.matches || !field?.matches('.ProseMirror[contenteditable="true"]') || !scroll.contains(field)
-          || viewport.scale > 1.05 || viewport.height <= 0 || obscured < 80) {
+          || viewport.scale > 1.05 || viewport.height <= 0) {
+        cancelReopen();
         reset();
         return;
       }
-      if (paper && !root.hasAttribute("data-writing-viewport")) observer?.observe(paper);
-      root.style.setProperty("--writing-top", Math.max(0, viewport.offsetTop) + "px");
-      root.style.setProperty("--writing-height", viewport.height + "px");
-      root.setAttribute("data-writing-viewport", viewport.height < 260 ? "short" : "normal");
+      trackKeyboard(field, obscured);
+      if (obscured < 80) {
+        if (root.hasAttribute("data-writing-viewport")) reset();
+        // Follow edits with a hardware keyboard too, without pinning the
+        // text during ordinary reading or changing the viewport layout.
+        if (!typed) return;
+      } else {
+        if (paper && !root.hasAttribute("data-writing-viewport")) observer?.observe(paper);
+        root.style.setProperty("--writing-top", Math.max(0, viewport.offsetTop) + "px");
+        root.style.setProperty("--writing-height", viewport.height + "px");
+        root.setAttribute("data-writing-viewport", viewport.height < 260 ? "short" : "normal");
+      }
       const selection = window.getSelection();
       if (!selection?.rangeCount || !selection.isCollapsed || !field.contains(selection.anchorNode)) return;
       const range = selection.getRangeAt(0);
@@ -99,6 +164,11 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       if (delta) scroll.scrollBy({ top: delta, behavior: "instant" });
     };
     const schedule = () => { if (!pending && (phone.matches || root.hasAttribute("data-writing-viewport"))) pending = requestAnimationFrame(fit); };
+    const input = () => {
+      if (!phone.matches || root.hasAttribute("data-writing-viewport")) return;
+      followInput = true;
+      schedule();
+    };
     // A keyboard pan can finish after the final resize event during rotation.
     // Re-read the viewport after the animation, without polling while typing.
     let settled: number | undefined;
@@ -114,8 +184,11 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
     viewport.addEventListener("scroll", schedule);
     window.addEventListener("resize", resize);
     window.addEventListener("orientationchange", resize);
+    scroll.addEventListener("input", input, true);
     root.addEventListener("focusin", schedule);
     root.addEventListener("focusout", schedule);
+    root.addEventListener("focusout", cancelReopen);
+    root.addEventListener("pointerdown", cancelReopen, true);
     return () => {
       cancelAnimationFrame(pending);
       window.clearTimeout(settled);
@@ -123,8 +196,12 @@ export function EditorShellFrame({ header, headerNote, tools, rail, panel, statu
       viewport.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", resize);
       window.removeEventListener("orientationchange", resize);
+      scroll.removeEventListener("input", input, true);
       root.removeEventListener("focusin", schedule);
       root.removeEventListener("focusout", schedule);
+      root.removeEventListener("focusout", cancelReopen);
+      root.removeEventListener("pointerdown", cancelReopen, true);
+      cancelReopen();
       reset();
     };
   }, [experience]);

@@ -11,6 +11,7 @@
 import { Button, Dialog, StepCheck, StepKv, StepLoading, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
+import { RevisionReview } from "../revision-review/RevisionReview";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import StudentStatement from "../../statement/StudentStatement";
 import type { AttachedCountRead } from "../declaration/attached-count";
@@ -156,6 +157,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
         {[...blocks, ...warns].map((row) => <Row key={row.id} row={row} />)}
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
         {warns.length > 0 && <p className={styles.muted}>{t.warningsDontBlock}</p>}
+        {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <p className={styles.ptitle}>{t.tools}</p>
         {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}
         {decl.view === "error" && (

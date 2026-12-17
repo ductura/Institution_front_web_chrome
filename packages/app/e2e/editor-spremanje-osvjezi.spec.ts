@@ -152,3 +152,71 @@ test("the save is computed in the evidence worker under the loader's CSP", async
   expect(page.workers()).toContain(worker);
   expect(refused).toEqual([]);
 });
+
+for (const width of [1440, 390]) {
+  test(`Lekta saves the cover and adds a citation after selected text at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    const sentence = "Vrt je procvao.";
+    const draft = { schemaVersion: 4, sources: [], nodes: [
+      { type: "paragraph", id: manuscript.nodes[1]!.id, children: [{ type: "text", text: sentence, marks: [] }] },
+    ] };
+    const commits: string[] = [];
+    await serve(page, { document: Buffer.from(canonicalizeJcs(draft)).toString("base64") }, commits);
+    const editor = await open(page);
+    const url = page.url();
+    const lekta = page.getByRole("dialog", { name: "Lekta", exact: true });
+    const show = async () => {
+      if (width === 390) {
+        await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
+        await page.getByRole("menuitem", { name: "Lekta", exact: true }).click();
+      } else {
+        await page.locator('[data-status-act="lekta"]').click();
+      }
+      await expect(lekta).toBeVisible();
+    };
+
+    await show();
+    await page.screenshot({ path: info.outputPath(`lekta-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
+    await lekta.locator('[data-lekta="cover"]').click();
+    const cover = page.getByRole("dialog", { name: "Podaci za naslovnicu" });
+    await expect(cover.getByLabel("Mjesto")).toHaveValue("");
+    await cover.getByLabel("Mjesto").fill("Izmišljeni Grad");
+    await cover.getByRole("button", { name: "Spremi naslovnicu" }).click();
+    await expect(lekta).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-work-cover]")).toContainText("Izmišljeni Grad");
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await expect(editor).toHaveCSS("box-shadow", "none");
+    await page.screenshot({ path: info.outputPath(`cover-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
+    await expect.poll(() => commits.some((d) =>
+      JSON.parse(Buffer.from(d, "base64").toString("utf8")).cover?.place === "Izmišljeni Grad"), { timeout: 30_000 }).toBe(true);
+
+    const paragraph = editor.locator("p").first();
+    await paragraph.click();
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Shift+End");
+    await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(sentence);
+    await show();
+    await lekta.locator('[data-lekta="sources"]').click();
+    await lekta.locator('[data-lekta="newSource"]').click();
+    const form = page.getByRole("dialog", { name: "Brzi izvor" });
+    await form.getByLabel("Prezime").fill("Horvat");
+    await form.getByLabel("Ime", { exact: true }).fill("Ivana");
+    await form.getByLabel("Godina izdanja").fill("2024");
+    await form.getByLabel("Naslov", { exact: true }).fill("Izmišljena knjiga o vrtovima");
+    await form.getByLabel("Mjesto izdanja").fill("Izmišljeni Grad");
+    await form.getByLabel("Nakladnik").fill("Izmišljeni nakladnik");
+    await page.screenshot({ path: info.outputPath(`source-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
+    await form.getByRole("button", { name: "Dodaj i citiraj" }).click();
+    await expect(paragraph.locator("[data-citation]")).toHaveCount(1);
+    // The chip paints its author and year via CSS. The text node before it must keep the selection and a space.
+    expect(await paragraph.locator("[data-citation]").evaluate((node) => node.previousSibling?.textContent)).toBe(sentence + " ");
+    await expect(page.locator("#bib")).toContainText("Izmišljena knjiga o vrtovima");
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    await expect(editor).toHaveCSS("box-shadow", "none");
+    await page.screenshot({ path: info.outputPath(`cited-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
+    await expect(page).toHaveURL(url);
+  });
+}

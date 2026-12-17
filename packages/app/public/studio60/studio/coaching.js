@@ -126,7 +126,7 @@
   function registerScreen(key,render,action,after,firstText){
     register(key,{
       render(c){return '<div class="cc-wrap">'+render(c)+'</div>'},
-      action(c,cmd,el){
+      action(c,cmd,el,event){
         const id=el.dataset.ccid||'';
         switch(cmd){
           case 'cc-recover':{
@@ -144,7 +144,7 @@
           case 'cc-defense':focusBlock(c,id);return c.go('defense',id?{block:id,practice:!c.teacher}:{});
           case 'cc-ready':return c.go('readiness');
           case 'cc-portfolio':return c.go('portfolio',{block:id});
-          default:if(cmd.startsWith('cc-'))return action(c,cmd.slice(3),id,el)
+          default:if(cmd.startsWith('cc-'))return action(c,cmd.slice(3),id,el,event)
         }
       },
       firstText, mount(c){return after?.(c)}
@@ -260,11 +260,25 @@
       (!c.teacher?timer():'')+blockRef(c,q.pid,q.text,false,true)+area,queue+
       (c.teacher?card(eyebrow('Rad s mentorom')+note('Pitanje možeš povezati s odlomkom i dodati promjenu uvjeta za drugi krug vježbe.')+row((d?.stale?'':go('new-ready','Uvrsti u pripremu','ListPlus',q.pid))+flip(c))):''))
   }
-  // A refresh replaces the entire practice panel, including the focused button.
-  function refreshPractice(c,el,target,message){
-    const keyboard=live(c)&&el.matches?.(':focus-visible');
-    if(live(c)&&message===undefined)c.redraw();else c.refresh(message);
-    if(keyboard)(c.root.querySelector(target)||c.root.querySelector('.cc-choice[aria-pressed=true]'))?.focus();
+  // The detail comes before the picker on narrow screens. Move only the
+  // Studio scroll area, leaving the page and software keyboard alone.
+  function revealDetail(c){
+    if(!window.matchMedia('(max-width:820px)').matches)return;
+    const detail=c.root.querySelector('.cc-columns > .d-stack:first-child');
+    const scroll=c.root.closest('.d-scroll');
+    if(detail&&scroll){
+      const offset=detail.getBoundingClientRect().top-scroll.getBoundingClientRect().top;
+      if(offset<0)scroll.scrollTop+=offset;
+    }
+  }
+  function refreshPractice(c,event,target,message){
+    if(!live(c))return c.refresh(message);
+    if(message)c.refresh(message);else c.redraw();
+    if(event?.detail===0){
+      const next=target==='summary'?element(c,'read-note')?.closest('details')?.querySelector('summary'):
+        c.root.querySelector(target);
+      (next||c.root.querySelector('.cc-choice[aria-pressed=true], [data-do=cc-ready-add]'))?.focus();
+    }else if(event&&!message)revealDetail(c);
   }
   // Refresh replaces both switches. Keep keyboard navigation on the selected option.
   function refreshSwitch(c,el){
@@ -272,14 +286,14 @@
     if(live(c))c.redraw();else c.refresh();
     if(focused)c.root.querySelector('.cc-pills button[aria-pressed=true]')?.focus();
   }
-  function defenseAction(c,cmd,id,el){
+  function defenseAction(c,cmd,id,el,event){
     const m=model(c),u=ui(c),q=pick(m.questions,u.question);
     const data=q?(u.alt&&q.what?q.altTurns:q.turns):[];
     if(live(c)&&q&&['def-invite','def-accept','def-return'].includes(cmd))return sendShared(c,q,'def',cmd,id);
     switch(cmd){
       case 'tick':case 'reset':return u.clock?.(cmd==='reset');
-      case 'ask':if(c.teacher){u.request=first(c);u.composing=true;refreshPractice(c,el,'#cc-anchor')}break;
-      case 'cancel-q':delete u.questionForm;if(!q)return c.go('readiness');u.composing=false;refreshPractice(c,el,'[data-do=cc-ask]');break;
+      case 'ask':if(c.teacher){u.request=first(c);u.composing=true;refreshPractice(c,event,'#cc-anchor')}break;
+      case 'cancel-q':delete u.questionForm;if(!q)return c.go('readiness');u.composing=false;refreshPractice(c,event,'[data-do=cc-ask]');break;
       case 'save-q':{
         if(!c.teacher)return;
         const pid=read(c,'anchor'),body=read(c,'question'),scenario=read(c,'premise'),what=read(c,'what');
@@ -289,10 +303,10 @@
         if(live(c)&&exchange(c,'practice',x).body.length>2000)return msg(c,'Skrati pitanje. U komentar stane do 2000 znakova.','question');
         delete u.questionForm;
         m.questions.unshift(x);choose(c,x.id);u.fromMap=c.args;u.mapMissing=false;
-        refreshPractice(c,el,'.cc-pills button[aria-pressed=true]','Pitanje je dostupno za vježbu.');break
+        refreshPractice(c,event,'.cc-pills button[aria-pressed=true]','Pitanje je dostupno za vježbu.');break
       }
       case 'question':{
-        const stamp=u.fromMap;choose(c,id);u.fromMap=stamp;u.mapMissing=false;refreshPractice(c,el,'.cc-choice[aria-pressed=true]');break
+        const stamp=u.fromMap;choose(c,id);u.fromMap=stamp;u.mapMissing=false;refreshPractice(c,event,'.cc-choice[aria-pressed=true]');break
       }
       case 'alt':case 'main':u.alt=cmd==='alt';refreshSwitch(c,el);break;
       case 'new-ready':{
@@ -607,13 +621,16 @@
       (r.reflection&&(c.teacher||r.status!=='practice')?conversation(c.author||'Student',r.reflection,r.asked):'')+comment)+
       ((practiceLink||c.teacher)?card(smallTitle('Pitanja uz isti odlomak')+practiceLink+(c.teacher?row(go('defense','Dodaj pitanje','Plus',r.pid)) : '')):''),board)
   }
-  registerScreen('readiness',renderReady,(c,cmd,id)=>{
+  registerScreen('readiness',renderReady,(c,cmd,id,el,event)=>{
     const m=model(c),u=ui(c),r=pick(m.ready,u.ready);
-    if(cmd==='ready-item'){u.ready=id;u.addReady=false;focusBlock(c,pick(m.ready,id)?.pid);return live(c)?c.redraw():c.refresh()}
+    if(cmd==='ready-item'){
+      u.ready=id;u.addReady=false;focusBlock(c,pick(m.ready,id)?.pid);
+      return refreshPractice(c,event,el.matches('.cc-slice')?'.cc-slice[aria-pressed=true]':'.cc-choice[aria-pressed=true]')
+    }
     if(cmd==='ready-add'||cmd==='ready-cancel'){
       if(cmd==='ready-cancel')delete u.readyForm;
       u.addReady=cmd==='ready-add'&&c.teacher;
-      return live(c)?c.redraw():c.refresh()
+      return refreshPractice(c,event,u.addReady?'#cc-anchor':'[data-do=cc-ready-add]')
     }
     if(cmd==='practice'){choose(c,id);u.mapMissing=false;return c.go('defense')}
     if(live(c)){
@@ -638,7 +655,7 @@
       const request=m.reading?.version===c.version?m.reading.request:'';
       u.decisions?.delete(decisionKey(c));
       m.reading={request,message,status:cmd==='read-ok'?'ready':'practice',version:c.version,date:time(c)};
-      return c.refresh((live(c)?'Odluka je privatno zabilježena uz ':'Odluka je zabilježena uz ')+c.version+'.')
+      return refreshPractice(c,event,'summary',(live(c)?'Odluka je privatno zabilježena uz ':'Odluka je zabilježena uz ')+c.version+'.')
     }
     if(cmd==='ready-save'&&c.teacher){
       const pid=read(c,'anchor'),focus=read(c,'focus');
@@ -647,7 +664,7 @@
       if(live(c))Object.assign(p,{text:paragraph(c,pid)?.text,version:c.version});
       delete u.readyForm;
       m.ready.unshift(p);u.ready=p.id;u.addReady=false;
-      return c.refresh('Dodana je nova točka pripreme.')
+      return refreshPractice(c,event,'#cc-comment','Dodana je nova točka pripreme.')
     }
     if(!r)return;
     if(cmd==='ready-ask'&&!c.teacher&&r.status==='practice'){
@@ -660,7 +677,7 @@
       if(cmd==='ready-again'&&!comment)return msg(c,'Napiši što još treba uvježbati.','comment');
       u.decisions?.delete(decisionKey(c,r));
       Object.assign(r,{comment,status:cmd==='ready-ok'?'ready':'practice',updated:time(c)});
-      c.refresh(live(c)?'Odluka je spremljena privatno.':cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
+      refreshPractice(c,event,'[data-do=cc-'+cmd+']',live(c)?'Odluka je spremljena privatno.':cmd==='ready-ok'?'Spremnost je potvrđena.':'Student vidi uputu za vježbu.')
     }
   },c=>{
     const d=exchange(c,'readiness',whole(c));
@@ -720,14 +737,14 @@
       row(actionBtn('hint-submit','Predaj primjer','Send')+note('Rad ostaje neizmijenjen.')):blank('Dodaj drugi odlomak prije primjene.')):'';
     return split(intro+card(between(eyebrow('02 · Primijeni drugdje'),pill(phase(x.turns)))+smallTitle(x.task)+trail(c,x.turns)+transfer+reviewArea(c,x.turns,'hint',x.turns.at(-1)?.target||x.pid)),rail)
   }
-  registerScreen('hints',renderHints,(c,cmd,id,el)=>{
+  registerScreen('hints',renderHints,(c,cmd,id,el,event)=>{
     const m=model(c),u=ui(c),x=pick(m.hints,u.hint);
-    if(cmd==='hint-select'){u.hint=id;u.addHint=false;focusBlock(c,pick(m.hints,id)?.pid);return refreshPractice(c,el,'.cc-choice[aria-pressed=true]')}
+    if(cmd==='hint-select'){u.hint=id;u.addHint=false;focusBlock(c,pick(m.hints,id)?.pid);return refreshPractice(c,event,'.cc-choice[aria-pressed=true]')}
     if(cmd==='hint-add'||cmd==='hint-cancel'){
       if(cmd==='hint-cancel')delete u.hintForm;
       u.addHint=cmd==='hint-add'&&c.teacher;
       if(!u.addHint&&!m.hints.length)return c.go('map');
-      return refreshPractice(c,el,u.addHint?'#cc-anchor':'[data-do=cc-hint-add]')
+      return refreshPractice(c,event,u.addHint?'#cc-anchor':'[data-do=cc-hint-add]')
     }
     if(cmd==='hint-create'&&c.teacher){
       const pid=read(c,'anchor'),question=read(c,'prompt'),steps=[1,2,3].map(i=>read(c,'hint-'+i)).filter(Boolean),task=read(c,'transfer');
@@ -741,7 +758,7 @@
       }
       delete u.hintForm;
       m.hints.unshift(hint);u.hint=hint.id;u.addHint=false;
-      return refreshPractice(c,el,'.cc-choice[aria-pressed=true]','Vježba je dodana.')
+      return refreshPractice(c,event,'.cc-choice[aria-pressed=true]','Vježba je dodana.')
     }
     if(!x)return;
     if(live(c)&&['hint-invite','reveal','hint-accept','hint-return'].includes(cmd))return sendShared(c,x,'hint',cmd,id);
@@ -771,23 +788,47 @@
        row(actionBtn('pair-create','Otvori raspravu','Users'))+note('U ovom primjeru uloge se izmjenjuju na uređaju.'):
        blank(live(c)?'Za raspravu s komentorom potreban je odlomak iz rada.':'Prvo dodaj odlomak u rad.',live(c))))
   }
+  function pairWarning(c,p){
+    if(!live(c)||!p)return '';
+    const block=paragraph(c,p.pid);
+    if(!block||block.kind!=='p'||!block.text.trim())return 'Odlomak je uklonjen.';
+    if(!p.text?.trim())return 'Izvorni tekst odlomka nije sačuvan.';
+    if(p.version!==undefined&&p.version!==c.version)return 'Rasprava se odnosi na drugu verziju rada.';
+    return block.text!==p.text?'Odlomak je izmijenjen.':'';
+  }
   function renderPair(c){
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair);
     const rail=card(between(smallTitle('Dogovori uz rad'),pill(String(m.pairs.length)))+
-      (m.pairs.map((y,i)=>menuItem('pair',y.id,i+1,y.topic,nameOf(c,y.pid)+' · '+(y.final?'Dogovoreno':y.proposal?'Čeka potvrdu':'Otvoreno'),y===p&&!u.addPair,!!y.final)).join('')||blank('Još nema dogovora.'))+
+      (m.pairs.map((y,i)=>{
+        const stale=pairWarning(c,y);
+        const status=stale?states.earlier:y.final?'Dogovoreno':y.proposal?'Čeka potvrdu':'Otvoreno';
+        return menuItem('pair',y.id,i+1,y.topic,nameOf(c,y.pid)+' · '+status,y===p&&!u.addPair,!stale&&!!y.final)
+      }).join('')||blank('Još nema dogovora.'))+
       row((c.teacher?b('pair-add','Nova rasprava','Plus'):'')+flip(c)));
 
     if(c.teacher&&(!p||u.addPair))return split(newPair(c),rail);
     if(!p)return split(card(title('Zajednička uputa')+note('Kad mentori usklade preporuke, ovdje ćeš vidjeti dogovor.')),rail);
+    const warning=pairWarning(c,p);
     const who=u.second?'second':'lead',name=k=>k==='lead'?c.mentor||'Mentor':p.partner;
-    const people=['lead','second'].map(k=>`<div class="cc-person ${c.teacher&&k===who?'cc-active':''}"><small>${k==='lead'?'Mentor':'Komentor'}</small><strong>${h(name(k))}</strong><p class="cc-prose">${h(p[k]||'Čeka se prijedlog.')}</p></div>`).join('');
+    const people=['lead','second'].map(k=>`<div class="cc-person ${!warning&&c.teacher&&k===who?'cc-active':''}"><small>${k==='lead'?'Mentor':'Komentor'}</small><strong>${h(name(k))}</strong><p class="cc-prose">${h(p[k]||'Čeka se prijedlog.')}</p></div>`).join('');
     const change=k=>`<button type="button" aria-pressed="${who===k}" data-do="cc-side" ${attr(k)}>${k==='lead'?'Mentor':'Komentor'}</button>`;
-    const lead=card(between(eyebrow('Usklađivanje preporuka'),pill(p.final?'Dogovoreno':'Otvoreno',!!p.final))+title(p.topic)+
-      blockRef(c,p.pid,p.text)+`<div class="cc-people">${people}</div>`+
+    const lead=card(between(eyebrow('Usklađivanje preporuka'),pill(warning?states.earlier:p.final?'Dogovoreno':'Otvoreno',!warning&&!!p.final))+title(p.topic)+
+      (warning?note(warning+' Rasprava ostaje privatna. Za aktualni tekst otvori novu raspravu.'):'')+
+      blockRef(c,p.pid,p.text,false,true)+`<div class="cc-people">${people}</div>`+
       (p.clarify?conversation(c.author||'Student',p.clarify):'')+
       (p.notes.length?fold('Razmjena mišljenja · '+p.notes.length,p.notes.map(x=>conversation(name(x.author),x.text,x.date)).join(''),!p.final):''));
     let area='';
-    if(p.final)area=eyebrow('Zajednička uputa')+quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date)+
+    if(warning){
+      const history=p.final||p.proposal;
+      return split(lead+(history?card(eyebrow(p.final?'Ranija zajednička uputa':'Raniji prijedlog')+
+        quote(history)+note(p.final?[name('lead')+' i '+name('second'),p.date].filter(Boolean).join(' · '):name(p.author))):''),rail)
+    }
+    if(live(c)&&p.final?.length>2000){
+      area=fold('Izvorna zajednička uputa',quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date))+
+        note('Skrati kopiju na najviše 2000 znakova. Izvorna uputa ostaje privatna i ne mijenja se. Student vidi komentar tek nakon slanja.')+
+        field('cc-short','Kopija za komentar',p.final,'Sažmi dogovor za studenta.','area','maxlength="3000" aria-describedby="cc-count"')+
+        '<small id="cc-count"></small>'+row(actionBtn('pair-comment','Prenesi uputu u komentar','Send'));
+    }else if(p.final)area=eyebrow('Zajednička uputa')+quote(p.final)+note(name('lead')+' i '+name('second')+' · '+p.date)+
       (c.privateReview?note(c.comment?'Uputa je privatna. U komentar se prenosi samo tekst upute uz odabrani odlomak. Student ga vidi tek nakon slanja komentara.':'Uputa ostaje privatna u Studiju.'):'')+
       (c.comment?row(actionBtn('pair-comment','Prenesi uputu u komentar','Send')):p.read?pill('Student je pročitao dogovor',true):c.teacher?row(flip(c)):row(actionBtn('pair-read','Jasno mi je','Check')+go('jump','Otvori odlomak','ArrowUpRight',p.pid)));
     else if(c.teacher){
@@ -804,11 +845,21 @@
   // and separate by discussion and writer, even when both edit the same field.
   function rememberPairInput(c){
     const u=ui(c),p=pick(model(c).pairs,u.pair);
-    const field=element(c,'view')||element(c,'consensus')||element(c,'objection');
+    const field=element(c,'view')||element(c,'consensus')||element(c,'objection')||element(c,'short');
     if(!p||!field||!c.teacher)return;
-    const drafts=u.pairDrafts??=new WeakMap(),writer=u.second?'second':'lead';
+    const drafts=u.pairDrafts??=new WeakMap(),writer=field.id==='cc-short'?'short':u.second?'second':'lead';
     const byWriter=drafts.get(p)||{};
     if(byWriter[writer]?.id===field.id)restoreDraft(field,byWriter[writer]);
+    if(writer==='short'){
+      const count=element(c,'count');
+      const update=()=>{
+        const length=field.value.trim().length;
+        count.textContent=length+' / 2000'+(length>2000?' · Skrati za još '+(length-2000)+'.':'');
+        field.setAttribute('aria-invalid',String(!length||length>2000));
+      };
+      field.addEventListener('input',update);
+      update();
+    }
     const save=()=>{
       byWriter[writer]={id:field.id,...captureDraft(field)};
       drafts.set(p,byWriter);
@@ -816,10 +867,10 @@
     field.addEventListener('input',save);
     field.addEventListener('blur',()=>{if(drafts.get(p)===byWriter)save()});
   }
-  registerScreen('coMentor',renderPair,(c,cmd,id,el)=>{
+  registerScreen('coMentor',renderPair,(c,cmd,id,el,event)=>{
     const u=ui(c),m=model(c),p=pick(m.pairs,u.pair),who=u.second?'second':'lead';
     if(cmd==='pair-open'&&live(c))return window.D30.host.mentors(read(c,'anchor')||p?.pid||first(c));
-    if(cmd==='pair'){u.pair=id;u.addPair=false;focusBlock(c,pick(m.pairs,id)?.pid);return refreshPractice(c,el,'.cc-choice[aria-pressed=true]')}
+    if(cmd==='pair'){u.pair=id;u.addPair=false;focusBlock(c,pick(m.pairs,id)?.pid);return refreshPractice(c,event,'.cc-choice[aria-pressed=true]')}
     if(!c.teacher){
       if(cmd==='pair-read'&&p?.final){p.read=true;return c.refresh('Dogovor je pročitan.')}
       if(cmd==='clarify'&&p&&!p.final&&!p.clarify){
@@ -831,20 +882,25 @@
     if(cmd==='pair-add'||cmd==='pair-cancel'){
       if(cmd==='pair-cancel')delete u.pairForm;
       u.addPair=cmd==='pair-add';if(!u.addPair&&!p)return c.go('board');
-      return refreshPractice(c,el,u.addPair?'#cc-anchor':'[data-do=cc-pair-add]')
+      return refreshPractice(c,event,u.addPair?'#cc-anchor':'[data-do=cc-pair-add]')
     }
     if(cmd==='pair-create'){
       const partner=read(c,'partner'),pid=read(c,'anchor'),topic=read(c,'topic'),lead=read(c,'lead');
       if(!partner||partner===c.mentor)return msg(c,'Navedi drugu osobu kao komentora.','partner');
       if(!pid||!topic||!lead)return msg(c,'Odaberi ulomak i ispuni prijedlog.',''+(!topic?'topic':'lead'));
       const item={id:c.uid(),pid,topic,lead,partner,text:paragraph(c,pid)?.text||'',second:'',notes:[],final:'',proposal:'',author:'',clarify:''};
+      if(live(c))item.version=c.version;
       delete u.pairForm;
       m.partner=partner;m.pairs.unshift(item);u.pair=item.id;u.addPair=false;u.second=true;
-      return refreshPractice(c,el,'#cc-view',live(c)?'Prijedlog za drugog mentora spremljen je privatno.':'U primjeru sada piše komentor.')
+      return refreshPractice(c,event,'#cc-view',live(c)?'Prijedlog za drugog mentora spremljen je privatno.':'U primjeru sada piše komentor.')
     }
+    const warning=pairWarning(c,p);
+    if(warning)return c.toast(warning);
     if(cmd==='pair-comment'&&c.comment&&p?.final){
       if(paragraph(c,p.pid)?.text!==p.text)return c.toast('Odlomak se promijenio. Provjeri rad.');
-      return c.comment(p.pid,p.final);
+      const body=live(c)&&p.final.length>2000?read(c,'short'):p.final;
+      if(!body||body.length>2000)return msg(c,'Upiši od 1 do 2000 znakova za komentar.','short');
+      return c.comment(p.pid,body);
     }
     if(!p||p.final)return;
     switch(cmd){

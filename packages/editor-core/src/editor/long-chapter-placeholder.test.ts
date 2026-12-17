@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createEditorExtensions } from "./schema";
+import { createEditorExtensions, createEditorExtensionsV4 } from "./schema";
 import { LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
 
 /** ED-DJELOMICNO-CRTANJE: a far paragraph is a placeholder (no text), a realized one is real; the document never changes. Invented text. */
@@ -73,6 +73,42 @@ describe("long chapter placeholders", () => {
       timers.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  it("collapses 500 paragraphs without resolving the path to each placeholder", () => {
+    const editor = editorOf(500);
+    const resolve = vi.spyOn(editor.state.doc, "resolve");
+    try {
+      viewportIs(editor, { lo: 0, hi: 3 });
+      expect(placeholders(editor)).toHaveLength(495);
+      expect(resolve.mock.calls.length).toBeLessThan(20);
+    } finally {
+      resolve.mockRestore();
+    }
+  });
+
+  it("keeps a nested paragraph real when block positions change", () => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    const paragraph = (i: number) => ({
+      type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: "Stavak" }],
+    });
+    const editor = new Editor({
+      element,
+      extensions: [...createEditorExtensionsV4(), LongChapterWindow],
+      content: { type: "doc", content: Array.from({ length: 250 }, (_, i) => i === 100
+        ? { type: "box", attrs: { nodeId: ID(300), kind: "theorem" }, content: [paragraph(i)] }
+        : paragraph(i)) },
+    });
+    editors.push(editor);
+    viewportIs(editor, { lo: 0, hi: 3 });
+    expect(topBlock(editor, 100).querySelector("p")?.textContent).toBe("Stavak");
+    editor.view.dispatch(editor.state.tr.insertText("A", 1));
+    viewportIs(editor, { lo: 101, hi: 103 });
+    expect(topBlock(editor, 101).tagName).toBe("P");
+    viewportIs(editor, { lo: 0, hi: 3 });
+    expect(topBlock(editor, 101).classList.contains(LONG_CHAPTER_PLACEHOLDER_CLASS)).toBe(true);
+    expect(topBlock(editor, 100).querySelector("p")?.textContent).toBe("Stavak");
   });
 
   it("draws a short document with real paragraphs only", () => {

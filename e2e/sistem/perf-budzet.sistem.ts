@@ -82,7 +82,7 @@ async function measureOnce(browser: Browser, workPath: string): Promise<Repetiti
     await installOpenProbe(context, OPEN_AT);
     await installSlowdown(context, slowdown);
     const page = await context.newPage();
-    await signInDemoStudent(page, 'demo-student-2');
+    await signInDemoStudent(page, 'demo-student-12');
     await page.goto(workPath);
     const editor = page.locator(EDITOR).first();
     await expect.poll(() => readOpen(page), { timeout: 60_000, message: 'rad se otvorio s cijelim dokumentom' }).not.toBeNull();
@@ -137,7 +137,7 @@ test('CI-PERF-BUDZET: otvaranje rada od oko 15 000 riječi i kašnjenje unosa, m
       return createFreshAssignment(teacher, { courseName: `Izmišljeni kolegij PERF ${runId}`, title: `Izmišljeni dugi rad PERF ${runId}` });
     });
     await test.step('Student se upisuje, započinje rad i lijepi dokument od oko 15 000 riječi', async () => {
-      await signInDemoStudent(student, 'demo-student-2');
+      await signInDemoStudent(student, 'demo-student-12');
       workPath = await enrolAndStartWork(student, code, assignmentId);
       await fillLongDocument(student, marker);
     });

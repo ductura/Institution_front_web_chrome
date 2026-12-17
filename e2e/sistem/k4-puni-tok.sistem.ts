@@ -41,7 +41,7 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
     });
 
     await test.step('Student se upisuje kodom na stranici Upis, potvrđuje obavijest i započinje rad', async () => {
-      await signInDemoStudent(student, 'demo-student-2');
+      await signInDemoStudent(student, 'demo-student-12');
       await enrolAndStartWork(student, code, assignmentId);
     });
 

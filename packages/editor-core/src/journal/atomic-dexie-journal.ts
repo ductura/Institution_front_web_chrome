@@ -191,11 +191,14 @@ function sticky(state: SyncState | undefined): boolean {
  * known state, and rows of this document within the sequence high-water mark.
  */
 function assertConsistent(
-  documentId: string, prior: SyncMeta | undefined, snapshot: JournalSnapshot<VersionedDocument> | undefined,
+  documentId: string, prior: SyncMeta | undefined,
+  snapshotOrCount: JournalSnapshot<VersionedDocument> | undefined | number,
   rows: readonly QueuedRow[],
 ): void {
-  if ((!prior && (snapshot || rows.length > 0)) ||
-      (prior && (!snapshot ||
+  // The key count is 0 or 1. This check needs only presence, never the text.
+  const hasSnapshot = Boolean(snapshotOrCount);
+  if ((!prior && (hasSnapshot || rows.length > 0)) ||
+      (prior && (!hasSnapshot ||
         !validSeq(prior.localSeq) ||
         !(SYNC_STATES as readonly string[]).includes(prior.state)))) {
     throw new JournalError("incomplete_store");
@@ -1051,7 +1054,10 @@ export class AtomicDexieJournal {
     return this.whileUsable(() => this.db.transaction(
       "rw", this.db.snapshots, this.db.pending, this.db.meta, this.db.control,
       async () => {
-        const { prior, rows } = await this.readForAnswer(documentId);
+        // Sending needs only the key. Keep the check in this same write transaction.
+        const { prior, rows } = await this.readSendState(
+          documentId, this.db.snapshots.where(":id").equals(documentId).count(),
+        );
         if (sticky(prior.state)) throw new JournalError("sticky_state");
         if (!rows.some((row) => sameRow(row, sent))) throw new JournalError("not_queued");
         const held = prior.awaitingReceipt;
@@ -1152,14 +1158,20 @@ export class AtomicDexieJournal {
     ));
   }
 
+  private readForAnswer(documentId: string) {
+    return this.readSendState(documentId, this.db.snapshots.get(documentId));
+  }
+
   /** Fence and consistency checks shared by the send bookkeeping. */
-  private async readForAnswer(documentId: string): Promise<{
-    prior: SyncMeta; snapshot: JournalSnapshot<VersionedDocument>; rows: QueuedRow[];
+  private async readSendState<T extends JournalSnapshot<VersionedDocument> | number>(
+    documentId: string, snapshotRead: Promise<T | undefined>,
+  ): Promise<{
+    prior: SyncMeta; snapshot: T; rows: QueuedRow[];
   }> {
     const [logoutFence, prior, snapshot, rows] = await Promise.all([
       this.db.control.get("logout"),
       this.db.meta.get(documentId),
-      this.db.snapshots.get(documentId),
+      snapshotRead,
       this.db.pending.where("documentId").equals(documentId).sortBy("localSeq"),
     ]);
     if (logoutFence) throw new JournalError("logout_in_progress");

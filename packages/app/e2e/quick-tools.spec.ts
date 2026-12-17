@@ -215,6 +215,122 @@ test.describe("Touch controls while writing a real student work", () => {
 
 test.describe("Writing across the phone dock breakpoint", () => {
   test.use({ hasTouch: true, isMobile: true });
+  for (const order of ["direct", "hide first", "rotate first", "dismiss"]) {
+    test(`Galaxy S23 rotation: ${order}`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 649 });
+      const editor = await openEditor(page);
+      await page.keyboard.type("Vrtovi");
+      await page.evaluate(() => {
+        const view = visualViewport!;
+        const height = (value: number) => {
+          Object.defineProperty(view, "height", { configurable: true, value });
+          view.dispatchEvent(new Event("resize"));
+        };
+        Object.defineProperty(navigator, "virtualKeyboard", { configurable: true, value: {
+          show() {
+            const field = document.activeElement!;
+            if (field.getAttribute("virtualkeyboardpolicy") !== "manual") throw Error("automatic policy");
+            field.setAttribute("data-show-count", String(Number(field.getAttribute("data-show-count")) + 1));
+            height(150);
+          },
+        } });
+        height(355);
+      });
+      await expect(page.locator("[data-writing-viewport]")).toHaveCount(1);
+      const dismiss = order === "dismiss";
+      if (order === "hide first" || order === "rotate first") {
+        await page.evaluate(height => {
+          Object.defineProperty(visualViewport!, "height", { configurable: true, value: height });
+          visualViewport!.dispatchEvent(new Event("resize"));
+        }, order === "hide first" ? 649 : 150);
+        if (order === "hide first") await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);
+      }
+      await page.setViewportSize({ width: 705, height: 280 });
+      if (order === "rotate first") {
+        await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
+      }
+      await page.evaluate(() => {
+        Reflect.deleteProperty(visualViewport!, "height");
+        visualViewport!.dispatchEvent(new Event("resize"));
+      });
+      if (dismiss) await editor.blur();
+      else {
+        await expect(editor).toHaveAttribute("data-show-count", "1");
+        await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
+        await expect(editor).toBeFocused();
+      }
+      await page.waitForTimeout(950);
+      expect(await editor.getAttribute("data-show-count")).toBe(dismiss ? null : "1");
+      await expect(editor).not.toHaveAttribute("virtualkeyboardpolicy", "manual");
+      await expect(editor).toContainText("Vrtovi");
+    });
+  }
+
+  test("Android-sized screen: edit the end of a 15,000-word work across rotation", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    const editor = await openEditor(page);
+    const paragraphs = Array.from({ length: 500 }, (_, i) =>
+      [String(i + 1), ...Array(29).fill("vrtovi")].join(" "));
+    await editor.evaluate((field, text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      field.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
+    }, paragraphs.join("\n"));
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Enter");
+    const dock = page.locator('[data-student-dock=""]');
+    const bold = dock.getByRole("button", { name: "Podebljano", exact: true });
+    await bold.tap();
+    const visibleHeight = (height: number) => page.evaluate(value => {
+      Object.defineProperty(visualViewport!, "height", { configurable: true, value });
+      visualViewport!.dispatchEvent(new Event("resize"));
+    }, height);
+    await page.keyboard.type("Zakljucak");
+    const end = editor.locator("strong, b").filter({ hasText: "Zakljucak" });
+    await expect(end).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator("[data-writing-viewport]")).toHaveCount(0);
+    await visibleHeight(456);
+    await expect.poll(() => end.evaluate(el => el.getBoundingClientRect().bottom <= visualViewport!.height)).toBe(true);
+    await page.setViewportSize({ width: 780, height: 360 });
+    await visibleHeight(172);
+    await expect(page.locator('[data-writing-viewport="short"]')).toHaveCount(1);
+    const dismiss = page.getByRole("button", { name: "Spusti tipkovnicu" });
+    await expect(editor).toBeFocused();
+    await page.keyboard.type(" rada");
+    await expect(end).toHaveText("Zakljucak rada");
+    for (const target of [end, dismiss]) {
+      await expect.poll(() => target.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= visualViewport!.height + 1
+          && node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      })).toBe(true);
+    }
+    await dismiss.tap();
+    await expect(editor).not.toBeFocused();
+    await page.evaluate(() => {
+      Reflect.deleteProperty(visualViewport!, "height");
+      visualViewport!.dispatchEvent(new Event("resize"));
+    });
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(dock.locator("[data-dock]")).toHaveCount(5);
+    await dock.locator('[data-dock="write"]').tap();
+    await expect(editor).toBeFocused();
+    await expect(end).toHaveText("Zakljucak rada");
+    // Off-screen paragraphs can be placeholders. Copy the full selection
+    // through the editor without sharing the system clipboard with other tests.
+    await page.keyboard.press("Control+A");
+    const copied = await editor.evaluate(field => {
+      const data = new DataTransfer();
+      field.dispatchEvent(new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: data }));
+      return data.getData("text/plain");
+    });
+    // Chromium can preserve a typed space as NBSP in contenteditable text.
+    const lines = copied.replace(/\u00a0/g, " ").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    expect(lines.at(-1)).toBe("Zakljucak rada");
+    expect(lines.slice(-501, -1)).toEqual(paragraphs);
+  });
+
   test("the writing controls follow a keyboard that pans and shrinks only the visual viewport", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const editor = await openEditor(page);

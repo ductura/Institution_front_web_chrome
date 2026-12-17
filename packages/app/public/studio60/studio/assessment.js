@@ -220,8 +220,11 @@
     window.addEventListener('studio-discussion',update);
     return ()=>window.removeEventListener('studio-discussion',update);
   }
+  // Keep the new criterion separate from edits to each criterion and round.
+  const criterionKey=c=>ui(c).form==='new'?'new':which(c);
+  const showCriterion=c=>realReview(c)?c.redraw():c.refresh();
   function pickCriterion(c,key){
-    const u=ui(c);u.criterionDraft=null;u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
+    const u=ui(c);u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
   }
   function status(k,role,c){
     if(realReview(c)){
@@ -290,7 +293,7 @@
     }
     const k=active(c),locked=lockedCriterion(c,k);
     const total=a.criteria.length,done=a.criteria.filter(x=>x.answers[role]).length;
-    const editing=u.form==='edit',spec=u.criterionDraft||(editing?k:null);
+    const editing=u.form==='edit',spec=(realReview(c)&&u.criterionDrafts?.get(criterionKey(c)))||(editing?k:null);
     const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} ${realReview(c)&&done?'procijenjeno':'predano'}</span></div>
       <div class="as-steps" aria-hidden="true">${a.criteria.map(x=>`<i class="${x.answers[role]?'complete':''}"></i>`).join('')}</div>
       <div class="as-rail-list">${a.criteria.map((x,i)=>`<button type="button" class="as-nav" data-do="as-pick" ${idAttr(x.id)} aria-pressed="${x.id===k.id&&!u.form}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x.title)}<small>${h(status(x,role,c))} · Odlomci ${x.links.length}</small></span>${icon(x.answers[role]?'CircleCheck':'ChevronRight',16)}</button>`).join('')}</div>
@@ -334,23 +337,28 @@
         return c.root.closest('.d30')?.querySelector('[data-sys=teacher]')?.focus();
       case 'as-pick':{
         const keyboard=realReview(c)&&el.matches?.(':focus-visible');
-        pickCriterion(c,id);c.refresh();
+        pickCriterion(c,id);showCriterion(c);
         if(keyboard)c.root.querySelector('.as-nav[aria-pressed=true]')?.focus({preventScroll:true});
         return
       }
-      case 'as-cancel':pickCriterion(c,k.id);return c.refresh();
+      case 'as-cancel':
+        if(u.form)u.criterionDrafts?.delete(criterionKey(c));
+        pickCriterion(c,k.id);return showCriterion(c);
       case 'as-go-standards':return c.go('standards');
       case 'as-toggle':return c.toggleRole();
-      case 'as-new':if(c.teacher){if(u.form!=='new')u.criterionDraft=null;u.form='new';u.link=false;c.refresh()}return;
-      case 'as-edit':if(canEdit){u.form='edit';c.refresh()}return;
+      case 'as-new':if(c.teacher){u.form='new';u.link=false;showCriterion(c)}return;
+      case 'as-edit':if(canEdit){u.form='edit';showCriterion(c)}return;
       case 'as-save-criterion':{
         if(!c.teacher)return;
         const title=read(c,'title'),desc=read(c,'desc');
         if(!title||!desc)return err(c,'Upiši naziv i uvjet kriterija.');
         if(a.criteria.some(x=>x.title.toLowerCase()===title.toLowerCase()&&!(u.form==='edit'&&x.id===k.id)))return err(c,'Kriterij s tim nazivom već postoji.');
+        const key=criterionKey(c);
         if(u.form==='new'){
           const row=criteria(c,title,desc);a.criteria.push(row);pickCriterion(c,row.id)
-        }else if(canEdit){Object.assign(k,{title,desc});pickCriterion(c,k.id)}
+        }else if(canEdit&&u.form==='edit'){Object.assign(k,{title,desc});pickCriterion(c,k.id)}
+        else return;
+        u.criterionDrafts?.delete(key);
         c.refresh('Kriterij je spremljen.');return
       }
       case 'as-link':if(canEdit){u.link=true;c.refresh()}return;
@@ -391,13 +399,14 @@
     if(round)root.closest('.d30')?.querySelector('#d-teacher [data-do=as-assessment-info]')?.after(round);
     if(realReview(c)&&root.querySelector('#as-title')){
       const title=root.querySelector('#as-title'),desc=root.querySelector('#as-desc');
-      const remember=()=>{ui(c).criterionDraft={title:title.value,desc:desc.value}};
+      const key=criterionKey(c),drafts=ui(c).criterionDrafts??=new Map();
+      const remember=()=>drafts.set(key,{title:title.value,desc:desc.value});
       title.oninput=remember;
       desc.oninput=remember;
     }
     root.querySelector('#as-choose')?.addEventListener('change',e=>{
       const focused=realReview(c)&&e.target===root.ownerDocument.activeElement;
-      pickCriterion(c,e.target.value);c.refresh();
+      pickCriterion(c,e.target.value);showCriterion(c);
       if(focused)root.querySelector('#as-choose')?.focus({preventScroll:true});
     });
     root.querySelector('#as-paragraph')?.addEventListener('change',e=>{root.querySelector('#as-clip').textContent=para(c).find(x=>x.id===e.target.value)?.text||''});

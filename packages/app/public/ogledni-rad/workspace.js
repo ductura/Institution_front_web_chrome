@@ -46,7 +46,12 @@ function show(title,html,width='',focus){
 }
 function closeModal(refocus=true){
  stopPlayback();if(!modal.open)return;
- modal.close();modal.innerHTML='';if(refocus&&oldFocus?.isConnected)oldFocus.focus({preventScroll:true});oldFocus=null
+ modal.close();modal.innerHTML='';
+ if(refocus&&oldFocus?.isConnected){
+  if(oldFocus===ed&&selection&&ed.contains(selection.commonAncestorContainer))putRange(selection);
+  else oldFocus.focus({preventScroll:true})
+ }
+ oldFocus=null
 }
 function hide(){
  overlay='';$('#desk').removeAttribute('data-open');$('#stage').inert=false;$('#veil').hidden=true;
@@ -79,7 +84,7 @@ function renderTop(){
  const reviewing=mode==='write'&&tab==='check'&&!focusMode&&(shortside()?overlay==='right':!prefs.hideRight);
  const activeMode=mentor?mode:experience.activeMode(mode==='read'||(work.frozen&&!reviewing),reviewing);
  const currentTab=activeMode==='check'?'review':activeMode;
- const mark='<img src="./ogledni-rad/swallow.svg" width="36" height="32" alt=""><span>Ductura</span>';
+ const mark='<img src="./favicon.svg" width="26" height="26" alt=""><span>Ductura</span>';
  let actions=mentor?[['write','FileText','Pregled'],['compare','Columns2','Usporedba'],['replay','CirclePlay','Reprodukcija']]:experience.modes.map(({id,sampleIcon,label})=>[id==='check'?'review':id,sampleIcon,label]);
  $('#head').innerHTML='<div class="logoArea">'+icon('left','Menu','Sadržaj i alati','headMenu')+btn('about',mark,'','brand','Ductura · o oglednom radu i povratak na Moje radove')+'</div><nav class="tabs" aria-label="Način rada">'+actions.map(([key,i,t])=>btn('mode:'+key,'<span>'+t+'</span>',i,currentTab===key?'current':'',t,currentTab===key?'aria-current="page"':'')).join('')+'</nav><div class="headActions">'+btn('saveState','<span id="saveLabel">'+(memoryOnly?'U memoriji':'Spremljeno')+'</span>',memoryOnly?'CircleAlert':'CloudCheck','saved','Stanje lokalne pohrane')+'<i class="rule"></i>'+btn('role','<span>'+(mentor?'Student':'Mentor')+'</span>','Eye','role',mentor?'Povratak studentu':'Prikaz mentora')+primary(mentor?'plan':work.frozen?'receipt':'submit',mentor?'Plan dorade':work.frozen?'Predano':'Predaj rad',mentor?'ClipboardCheck':work.frozen?'CircleCheck':'Send')+'</div>';
 }
@@ -110,7 +115,8 @@ function dock(){
 function renderMast(){
  const p=profile(),s=school(p);
  const m=window.ducturaWorkExperience.manuscript;
- $('#mast').innerHTML='<div class="'+m.mast+'">'+lineArt(m.engraving)+'<span class="'+m.kind+'">'+esc(types[work.kind])+'</span></div><h1 id="paperTitle" data-work-title>'+esc(work.name)+'</h1><div class="'+m.byline+'"><span>'+esc(work.author)+'</span><span>'+esc(s.n)+'</span></div>';
+ const place=work.fields.cover&&work.fields.place?'<span>'+esc(work.fields.place)+'</span>':'';
+ $('#mast').innerHTML='<div class="'+m.mast+'"><span class="'+m.kind+'">'+esc(types[work.kind])+'</span></div><h1 id="paperTitle" data-work-title>'+esc(work.name)+'</h1><div class="'+m.byline+'"><span>'+esc(work.author)+'</span><span>'+esc(s.n)+'</span>'+place+'</div>';
  if(editable())$('#paperTitle').setAttribute('title','Dvoklik za uređivanje naslova');
  $('#tail').innerHTML=editable()?btn('chapter','Dodaj poglavlje','Plus','paperAction'):'<span>Kraj rada</span>'
 }
@@ -172,7 +178,7 @@ function progress(){
 function bottom(){
  let n=totalWords(),p=profile();
  $('#bottom').innerHTML=btn('stats',fmt(n)+' '+countLabel(n,'riječ','riječi','riječi'),'ChartNoAxesColumn','micro')+
- '<i></i>'+btn('rules',esc((p.u||'Opći').toUpperCase())+' · Lekta','GraduationCap','micro ruleTag','Zahtjevi rada i Lekta')+
+ '<i></i>'+btn(mentor?'rules':'lekta',esc((p.u||'Opći').toUpperCase())+' · Lekta','GraduationCap','micro ruleTag','Zahtjevi rada i Lekta')+
  '<span class="spacer"></span>'+icon('zoom:-10','Minus','Umanji','tiny')+btn('zoom:0',prefs.scale+' %','','zoom')+icon('zoom:10','Plus','Uvećaj','tiny')+'<i></i>'+icon('theme','SunMoon','Promijeni temu','tiny')+icon('export','FileDown','Izvoz rada','tiny')
 }
 function renderRight(keep=false){
@@ -218,7 +224,7 @@ function sourcesPane(){
  return titleRow('Izvori',editable()?icon('source','Plus','Dodaj izvor'):'')+row('citationStyle','Quote','Stil citiranja',citeStyle().toUpperCase())+(editable()?'<div class="stack">'+primary('source','Novi izvor','Plus')+soft('bibliography','Uskladi literaturu','Library')+quiet('importBib','Uvezi BibTeX ili RIS','FileUp')+'</div>':'')+'<div class="sources">'+(list||empty('Još nema spremljenih izvora.'))+'</div>'
 }
 function workPane(){
- const a=mentor?['assignment','rules','plan','history','minutes','compare','export']:['works','facts','rules','structure','planner','history','changes','compare','origin','minutes','templates','export','submit','visibility'];
+ const a=mentor?['assignment','rules','plan','history','minutes','compare','export']:['works','lekta','facts','rules','structure','planner','history','changes','compare','origin','minutes','templates','export','submit','visibility'];
  return titleRow('Rad')+'<div class="innerTitle">'+esc(work.name)+'</div>'+(!mentor&&work.lastPlace&&ed.contains(resolve(work.lastPlace))?entry('resume','BookmarkCheck','Nastavi gdje si stao/la',short(currentText(work.lastPlace))):'')+a.map(commandRow).join('')
 }
 function assistPane(){
@@ -227,7 +233,7 @@ function assistPane(){
 function refresh(reset=false){
  hide();looks();renderTop();renderTools();renderMast();
  if(reset){ed.innerHTML=work.html;drawExerciseImages(ed);selection=null}
- indexDoc();renderLeft();renderRight();bottom();schedulePins();if(reset)scrollBox.scrollTop=0
+ indexDoc();renderLeft();renderRight();bottom();layoutPages();schedulePins();if(reset)scrollBox.scrollTop=0
 }
 function setActive(i){
  if(i<0||i===active)return;active=i;

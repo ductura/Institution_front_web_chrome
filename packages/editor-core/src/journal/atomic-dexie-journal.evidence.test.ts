@@ -51,6 +51,31 @@ async function refuses(journal: AtomicDexieJournal, code: string, write: () => P
 }
 
 describe("F-8 3d-2a: journal v3", () => {
+  it("checks the snapshot key before a send without fetching the document", async () => {
+    const journal = await started();
+    const { pending } = await save(journal, SEG[0]!);
+    const snapshots = raw(journal).table("snapshots");
+    const fetched = vi.fn((row: unknown) => row);
+    snapshots.hook("reading", fetched);
+    try {
+      await journal.beginSend(DOC, pending);
+      expect(fetched).not.toHaveBeenCalled();
+      await journal.readEvidence(DOC);
+      expect(fetched).toHaveBeenCalledTimes(1);
+    } finally {
+      snapshots.hook("reading").unsubscribe(fetched);
+    }
+  });
+
+  it("refuses a send if only another work still has a snapshot", async () => {
+    const journal = await started();
+    const { pending, snapshot } = await save(journal, SEG[0]!);
+    const snapshots = raw(journal).table("snapshots");
+    await snapshots.put({ ...snapshot, documentId: "bbbbbbbb-0000-4000-8000-000000000001" });
+    await snapshots.delete(DOC);
+    await refuses(journal, "incomplete_store", () => journal.beginSend(DOC, pending));
+  });
+
   it("13: startEvidence sets snapshot, revision and head; again only on an empty queue", async () => {
     const journal = await started();
     const first = await journal.readEvidence(DOC);
