@@ -150,7 +150,7 @@ export type BrowserEvidenceInput = {
    * PIL-K-SPREMANJE-V3: 3 for a sheet built with the v3 schema, 4 for one
    * built with the v4 schema (KR-V4-WEB); absent keeps every v1 adapter.
    */
-  schemaVersion?: 3 | 4;
+  schemaVersion?: 3 | 4 | 5;
 };
 
 /**
@@ -194,7 +194,7 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
         : createEvidenceTransport(closed.fetchImpl, tabCommitProtocol),
       verifyFor: evidenceVerifierFor(work),
     }),
-    ...(input.schemaVersion === 3 || input.schemaVersion === 4 ? { schemaVersion: input.schemaVersion } : {}),
+    ...(input.schemaVersion === 3 || input.schemaVersion === 4 || input.schemaVersion === 5 ? { schemaVersion: input.schemaVersion } : {}),
     watchSubmission: closed.watch,
     storedProfile: (meta) => meta?.evidenceProfileId ?? null,
     network: {

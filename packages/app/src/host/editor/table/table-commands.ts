@@ -18,7 +18,7 @@ export const STARTER_CELLS = " | \n | ";
 /** Tablica postoji samo u shemi v4 (blok `table` s poljem `rows`). */
 export function supportsTables(schema: Schema, schemaVersion: number | undefined): boolean {
   const node = schema.nodes.table;
-  return schemaVersion === 4 && !!node && !node.isInline && !!node.spec.attrs && "rows" in node.spec.attrs && "header" in node.spec.attrs;
+  return (schemaVersion === 4 || schemaVersion === 5) && !!node && !node.isInline && !!node.spec.attrs && "rows" in node.spec.attrs && "header" in node.spec.attrs;
 }
 
 export function tableAvailability(schema: Schema, schemaVersion: number | undefined, editable: boolean): TableAvailability {

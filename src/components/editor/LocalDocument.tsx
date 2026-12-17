@@ -44,7 +44,7 @@ import {
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
-import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4 } from "@/domain/document";
+import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV4Plus } from "@/domain/document";
 import {
   browserMarkStore, currentSession, endAfterLogout, hasEnded, SESSION_END_CHANNEL, type SessionMark,
 } from "@/client/session-marks";
@@ -55,6 +55,7 @@ import {
   createEditorExtensions, ArrowCollapse, ChapterNumbers, LongChapterWindow, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
   createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
+  createEditorExtensionsV5, tiptapToCanonicalV5,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -273,8 +274,9 @@ function sameIds(editor: Editor, doc: SheetDocument): boolean {
  * way with the v4 interop.
  */
 export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
-  if (sheet === 4) {
-    const candidate = tiptapToCanonicalV4(editor.getJSON());
+  if (sheet === 4 || sheet === 5) {
+    // ED-OGL-POPISI: a v5 sheet projects with the v5 interop, everything else as v4.
+    const candidate = sheet === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV4(candidate.doc) !== candidate.doc) return null;
     return { doc: candidate.doc, words: documentWordCountV4(candidate.doc) };
   }
@@ -292,9 +294,9 @@ export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc
 
 /** Loads the stored document into the sheet; false when it is refused, never repaired. */
 export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchemaVersion): boolean {
-  if (sheet === 4) {
-    const v4 = doc as CanonicalDocumentV4;
-    return v4.schemaVersion === 4 && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
+  if (sheet === 4 || sheet === 5) {
+    const v4 = doc as CanonicalDocumentV4Plus;
+    return v4.schemaVersion === sheet && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
   }
   if (sheet === 3) {
     const v3 = doc as CanonicalDocumentV3;
@@ -325,7 +327,7 @@ export function sameSnapshot<T extends object>(a: T | null, b: T | null): boolea
 }
 
 function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
-  if (sheet === 4) return documentWordCountV4(doc as CanonicalDocumentV4);
+  if (sheet === 4 || sheet === 5) return documentWordCountV4(doc as CanonicalDocumentV4Plus);
   return sheet === 3 ? documentWordCount(doc as CanonicalDocumentV3) : countWords(doc as CanonicalDocument);
 }
 
@@ -468,7 +470,7 @@ export function LocalDocumentProvider({
 
   // The schema and observers belong to the sheet. Saving and recounting words
   // should not rebuild every extension on each render of the provider.
-  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
+  const extensions = useMemo(() => [...(sheet === 5 ? createEditorExtensionsV5(t.editor.placeholder) : sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -702,7 +704,7 @@ export function LocalDocumentProvider({
       // Only the tab holding the lock opens the work (3d-2c2 §4, one writer).
       // No evidence request leaves a tab whose sign-in has ended (F-154).
       const { saver, evidence } = createDocumentSaver({
-        journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 || sheet === 4 ? { schemaVersion: sheet } : {}),
+        journal, documentId, assignmentId, current: () => !ended(), ...(sheet !== 1 ? { schemaVersion: sheet } : {}),
       });
       let publisher: LivePublisher | null = null;
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
@@ -876,7 +878,7 @@ export function LocalDocumentProvider({
         };
         // A v3 (or v4) work's journal is read under its verified opening, which only
         // the session holds (PIL-K-SPREMANJE-V3); the v1 read above is unchanged.
-        if ((sheet === 3 || sheet === 4) && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
+        if (sheet !== 1 && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
         logoutRef.current = locked;
         await new Promise<void>((resolve) => {
           release = resolve;

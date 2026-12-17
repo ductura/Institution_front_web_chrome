@@ -11,7 +11,7 @@ export type BlocksAvailability = { enabled: true } | { enabled: false; reason: s
 /** The blocks exist only in a v4 work whose schema holds them. */
 export function supportsBlocks(editor: Editor, schemaVersion: number | undefined): boolean {
   const n = editor.schema.nodes;
-  return schemaVersion === 4 && !!n.table && !!n.pageBreak;
+  return (schemaVersion === 4 || schemaVersion === 5) && !!n.table && !!n.pageBreak;
 }
 export function blocksAvailability(editor: Editor | null, schemaVersion: number | undefined): BlocksAvailability {
   if (!editor || editor.isDestroyed || !supportsBlocks(editor, schemaVersion)) return { enabled: false, reason: t.disabledSchema };
@@ -19,7 +19,7 @@ export function blocksAvailability(editor: Editor | null, schemaVersion: number 
   return { enabled: true };
 }
 export function markerAvailable(editor: Editor | null, schemaVersion: number | undefined): boolean {
-  return !!editor && !editor.isDestroyed && schemaVersion === 4 && editor.schema.marks["highlight"] !== undefined && editor.isEditable;
+  return !!editor && !editor.isDestroyed && (schemaVersion === 4 || schemaVersion === 5) && editor.schema.marks["highlight"] !== undefined && editor.isEditable;
 }
 
 /** The position after the top level block the caret is in (the prototype puts new blocks there). */

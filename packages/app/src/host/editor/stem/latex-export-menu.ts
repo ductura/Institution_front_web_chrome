@@ -14,7 +14,8 @@ import {
 } from "../../../../../editor-core/src/document/citation/format.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import type { DocumentSource } from "../../../../../editor-core/src/document/document/index.ts";
-import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
 import { liveInstitutionStyle, type InstitutionStyleRead } from "../citation-styles/use-institution-style";
 import { buildTex, TEX_FILE, type TexCitations } from "./latex";
@@ -85,7 +86,7 @@ export function useLatexStyle(assignmentId: string | null): LatexStyle {
 }
 
 const isV4 = (editor: Editor, schemaVersion: number | undefined): boolean =>
-  schemaVersion === 4 && !!editor.schema.nodes.formula && !!editor.schema.nodes.codeBlock;
+  (schemaVersion === 4 || schemaVersion === 5) && !!editor.schema.nodes.formula && !!editor.schema.nodes.codeBlock;
 
 /** The item: off, with its reason, when the work is not in schema v4, the style is not ready or there is no editor. */
 export function latexMenuItem(editor: Editor | null, schemaVersion: number | undefined, style: LatexStyle): LatexMenuItem {
@@ -103,9 +104,10 @@ export type LatexBuild = { readonly ok: true; readonly tex: string } | { readonl
 export function buildLatexOf(editor: Editor | null, schemaVersion: number | undefined, style: LatexStyle, title = ""): LatexBuild {
   const item = latexMenuItem(editor, schemaVersion, style);
   if (item.disabled || !editor || style.kind !== "ready") return { ok: false, reason: item.hint ?? t.latex.menuInvalid };
-  const candidate = tiptapToCanonicalV4(editor.getJSON());
+  // ED-OGL-POPISI: a v5 work projects as v5; the .tex reads the v4 fields it shares (list levels come later).
+  const candidate = schemaVersion === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
   if (!candidate.ok) return { ok: false, reason: t.latex.menuInvalid };
-  return { ok: true, tex: buildTex(candidate.doc, { title, citations: texCitationsOf(style.style, candidate.doc.sources) }) };
+  return { ok: true, tex: buildTex(candidate.doc as unknown as CanonicalDocumentV4, { title, citations: texCitationsOf(style.style, candidate.doc.sources) }) };
 }
 
 /** Downloads rad.tex; false (and no file) when the work cannot be built or the browser refuses. */

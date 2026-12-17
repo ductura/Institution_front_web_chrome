@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 
 /** A schema with a locally registered mark is insufficient until the service accepts it for this work. */
 export function hasUnderline(editor: Editor | null, available?: boolean, version?: number): editor is Editor {
-  return available === true && version === 4 && !!editor && !editor.isDestroyed && !!editor.schema.marks.underline;
+  return available === true && (version === 4 || version === 5) && !!editor && !editor.isDestroyed && !!editor.schema.marks.underline;
 }
 
 /** Returning focus without a position keeps the current text selection (also after picking Više). */
