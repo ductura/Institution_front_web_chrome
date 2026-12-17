@@ -75,7 +75,7 @@ describe("RestoreVersion: one restore at a time (PIL-D7-OBNOVA)", () => {
     expect(button(el, text.retry)?.disabled ?? true).toBe(true);
     await act(async () => { finish({ kind: "pending" }); });
     // The label is RestoreHost's now (INT-21): the pending restore reaches it once.
-    expect(onRecorded.mock.calls).toEqual([[2, false]]);
+    expect(onRecorded.mock.calls).toEqual([[2, false, undefined]]);
   });
 
   it("a stale answer asks the caller to read the list again", async () => {
@@ -89,5 +89,22 @@ describe("RestoreVersion: one restore at a time (PIL-D7-OBNOVA)", () => {
     await act(async () => { button(host!, text.confirm).click(); });
     expect(onStale).toHaveBeenCalledTimes(1);
     expect(host.querySelector("[role=alert]")?.textContent).toBe(text.stale);
+  });
+
+  it("explains an identical version without claiming that a new revision or label was made", async () => {
+    const onRestored = vi.fn();
+    const onRecorded = vi.fn();
+    host = document.createElement("div");
+    document.body.append(host);
+    const port: RestorePort = { restore: async () => ({ kind: "unchanged" }) };
+    await act(async () => { createRoot(host!).render(createElement(RestoreVersion, { documentId: "rad-1", versions: FAKE_VERSIONS, port, onRestored, onRecorded })); });
+    await pick(host, "1");
+    await act(async () => { button(host!, text.action).click(); });
+    await act(async () => { button(host!, text.confirm).click(); });
+    expect(host.querySelector("[role=status]")?.textContent).toBe(text.unchanged);
+    expect(host.textContent).not.toContain(text.done(1));
+    expect(host.querySelector("[role=alert]")).toBeNull();
+    expect(onRestored).not.toHaveBeenCalled();
+    expect(onRecorded).not.toHaveBeenCalled();
   });
 });

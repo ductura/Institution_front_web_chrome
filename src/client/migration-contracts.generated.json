@@ -40774,6 +40774,11 @@
           "minimum": 1,
           "maximum": 9007199254740990,
           "type": "integer"
+        },
+        "revision": {
+          "minimum": 2,
+          "maximum": 9007199254740991,
+          "type": "integer"
         }
       }
     },

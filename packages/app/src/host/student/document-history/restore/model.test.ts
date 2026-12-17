@@ -64,7 +64,7 @@ describe("restore own text", () => {
   });
 
   it("INT-21: a pending restore follows the receipt until it comes, and never guesses one", async () => {
-    const answers = (list: ("confirmed" | "signedOut" | "waiting")[]): RestorePort & { asked: number } => {
+    const answers = (list: ("confirmed" | "signedOut" | "waiting" | "refused")[]): RestorePort & { asked: number } => {
       const port = { asked: 0, restore: async () => ({ kind: "pending" as const }), receipt: async () => list[port.asked++] ?? "waiting" };
       return port;
     };
@@ -72,6 +72,10 @@ describe("restore own text", () => {
     expect(await awaitRestoreReceipt(late, () => true)).toBe(true);
     expect(late.asked).toBe(3);
     expect(await awaitRestoreReceipt(answers(["waiting", "signedOut", "confirmed"]), () => true)).toBe(false);
+    // A label the server refused for good ends the wait unconfirmed; nothing is asked after it.
+    const refused = answers(["waiting", "refused", "confirmed"]);
+    expect(await awaitRestoreReceipt(refused, () => true)).toBe(false);
+    expect(refused.asked).toBe(2);
     expect(await awaitRestoreReceipt(fakeRestorePort({ kind: "pending" }), () => true)).toBe(false);
     const failing = { restore: async () => ({ kind: "pending" as const }), receipt: async () => { throw new Error("x"); } };
     expect(await awaitRestoreReceipt(failing, () => true)).toBe(false);

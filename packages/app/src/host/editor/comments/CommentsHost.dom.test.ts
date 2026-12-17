@@ -22,7 +22,10 @@ import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false }));
+vi.mock("@/components/editor/LocalDocument", () => ({
+  useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false,
+  useLocalIsolatedEditIfAny: () => null,
+}));
 
 describe("CommentsHost (student)", () => {
   let root: Root | undefined;

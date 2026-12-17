@@ -88818,6 +88818,86 @@
     }
   },
   {
+    "route": "work.restore.post",
+    "name": "recorded-exact-revision",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "fromRevision": 2,
+        "revision": 3
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "outcome": "recorded",
+        "revision": 3
+      }
+    }
+  },
+  {
+    "route": "work.restore.post",
+    "name": "already-recorded-exact-revision",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "fromRevision": 2,
+        "revision": 5
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "outcome": "already_recorded",
+        "revision": 5
+      }
+    }
+  },
+  {
+    "route": "work.restore.post",
+    "name": "no-matching-exact-revision",
+    "request": {
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "body": {
+        "fromRevision": 3,
+        "revision": 9
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "body": {
+        "outcome": "no_matching_revision"
+      }
+    }
+  },
+  {
     "route": "work.return-for-revision.post",
     "name": "returned",
     "request": {

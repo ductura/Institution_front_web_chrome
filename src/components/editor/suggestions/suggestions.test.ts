@@ -30,6 +30,7 @@ const schema = new Schema({
     text: { group: "inline" },
     cite: { group: "inline", inline: true, atom: true },
   },
+  marks: { bold: {}, italic: {} },
 });
 const docOf = (text: string) => schema.node("doc", null, [schema.node("paragraph", { [NODE_ID_ATTRIBUTE]: NODE }, schema.text(text))]);
 
@@ -75,6 +76,20 @@ describe("suggestion api", () => {
 });
 
 describe("acceptance", () => {
+  it("keeps the first removed character's marks at a mark boundary, independently of the selection", () => {
+    const doc = schema.node("doc", null, [schema.node("paragraph", { [NODE_ID_ATTRIBUTE]: NODE }, [
+      schema.text("Uvod. "), schema.text("Prvi rezultati", [schema.marks.bold!.create()]), schema.text(" su jasni."),
+    ])]);
+    const s = suggestionsFromList({ suggestions: [row()] })![0]!;
+    const state = EditorState.create({ doc });
+    const tr = acceptanceTransaction(state, planAcceptance(doc, s)!, s.id);
+    expect(tr.doc.textContent).toBe("Uvod. Rezultati su jasni.");
+    expect(tr.doc.nodeAt(7)?.marks.map((mark) => mark.type.name)).toEqual(["bold"]);
+    expect(tr.doc.nodeAt(1)?.marks).toEqual([]);
+    const removed = acceptanceTransaction(state, { ...planAcceptance(doc, s)!, insert: "" }, s.id);
+    expect(removed.doc.textContent).toBe("Uvod.  su jasni.");
+    expect(removed.getMeta(SUGGESTION_ACCEPT_META)).toEqual({ suggestionId: ID, source: SUGGESTION_SOURCE });
+  });
   it("replaces the anchored text only, as a student's change marked with the suggestion source", () => {
     const doc = docOf(TEXT);
     const s = suggestionsFromList({ suggestions: [row()] })![0]!;

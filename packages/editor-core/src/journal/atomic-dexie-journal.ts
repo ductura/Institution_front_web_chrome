@@ -43,7 +43,7 @@ import { validateSheetDocument } from "../sheet/validate";
 import type {
   EvidenceOpening, EvidenceSegmentInput, EvidenceSegmentTransaction, EvidenceStop, EvidenceTiming,
   JournalContents, JournalSnapshot, PendingTransaction, QueuedTransaction, SalvageCopy, ServerWait, SyncMeta,
-  StoredWorkOpening,
+  RestoreIntent, StoredWorkOpening,
 } from "../sync/journal-types";
 import {
   ackedRevision, adoptDiscardsNewerRows, awaitingReceiptFor, isDiverged, isEvidenceResolution, nextAwaitingReceipt,
@@ -101,6 +101,7 @@ class JournalDatabase extends Dexie {
   timings!: Table<EvidenceTiming, string>;
   salvage!: Table<Omit<SalvageCopy<VersionedDocument>, "id"> & { id?: number }, number>;
   works!: Table<StoredOpening, string>;
+  restoreIntents!: Table<RestoreIntent, [string, string]>;
   /** Set once ANOTHER connection deletes this database (logout elsewhere). */
   deletedElsewhere = false;
   private everOpened = false;
@@ -147,6 +148,9 @@ class JournalDatabase extends Dexie {
     // Additive: every row of version 4 stays as it was, and a record without
     // an opening opens as before (only with the server's answer, for v3).
     this.version(5).stores({ works: "documentId" });
+    // Restore labels share the segment's durable transaction and the existing owner/logout scope.
+    // Additive: old records, queued evidence, openings and salvage copies are untouched.
+    this.version(6).stores({ restoreIntents: "[documentId+segmentHash],documentId" });
   }
 }
 
@@ -288,6 +292,21 @@ function snapshotVerifierFor(work?: VerifiedWorkOpening) {
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 const isSegmentRow = (row: QueuedRow) => row.tx?.kind === "EVIDENCE_SEGMENT";
+
+function wellFormedRestore(documentId: string, intent: RestoreIntent | undefined): intent is RestoreIntent {
+  return intent !== null && intent !== undefined && typeof intent === "object" &&
+    Object.keys(intent).length === 4 && intent.documentId === documentId &&
+    typeof intent.segmentHash === "string" && SHA256_HEX.test(intent.segmentHash) &&
+    validSeq(intent.fromRevision, 1) &&
+    (intent.confirmedRevision === null || (validSeq(intent.confirmedRevision, 1) && intent.fromRevision < intent.confirmedRevision));
+}
+
+/** An unconfirmed label already belongs to one owed segment; count that work once. Damage still holds. */
+function heldRestoreIntents(intents: readonly RestoreIntent[], pending: readonly QueuedRow[]): number {
+  return intents.filter((intent) => intent?.confirmedRevision !== null || !pending.some((row) =>
+    row.documentId === intent.documentId && row.tx?.kind === "EVIDENCE_SEGMENT" && row.tx.segmentHash === intent.segmentHash,
+  )).length;
+}
 
 /** A segment row as verified before the write; the write adds the base. */
 type VerifiedSegment = {
@@ -556,11 +575,12 @@ export class AtomicDexieJournal {
         });
       const all = <T,>(name: string) => ask<T[]>(name, (store) => store.getAll() as IDBRequest<T[]>, []);
       const count = (name: string) => ask(name, (store) => store.count(), 0);
-      const [fence, pending, copies, snapshots, metas] = await Promise.all([
-        all<JournalControl>("control"), count("pending"), count("salvage"),
-        all<{ documentId: string }>("snapshots"), all<SyncMeta>("meta"),
+      const [fence, rows, copies, snapshots, metas, intents] = await Promise.all([
+        all<JournalControl>("control"), all<QueuedRow>("pending"), count("salvage"),
+        all<{ documentId: string }>("snapshots"), all<SyncMeta>("meta"), all<RestoreIntent>("restoreIntents"),
       ]);
       if (fence.some((row) => row.key === "logout")) return NOTHING_HELD;
+      const pending = rows.length + heldRestoreIntents(intents, rows);
       return { pending, copies, kept: holdsUnsynced(pending, copies, snapshots, metas) };
     } finally {
       db.close();
@@ -586,14 +606,15 @@ export class AtomicDexieJournal {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
-      const [fence, pending, snapshots, meta] = await Promise.all([
+      const [fence, pending, snapshots, meta, intents] = await Promise.all([
         ask<JournalControl[]>("control", (store) => store.getAll() as IDBRequest<JournalControl[]>, []),
         ask("pending", (store) => store.index("documentId").count(documentId), 0),
         ask("snapshots", (store) => store.count(documentId), 0),
         ask<SyncMeta | undefined>("meta", (store) => store.get(documentId) as IDBRequest<SyncMeta | undefined>, undefined),
+        ask("restoreIntents", (store) => store.index("documentId").count(documentId), 0),
       ]);
       if (fence.some((row) => row.key === "logout")) return false;
-      return documentHolds(pending, snapshots !== 0, meta);
+      return documentHolds(pending + intents, snapshots !== 0, meta);
     } finally {
       db.close();
     }
@@ -678,6 +699,90 @@ export class AtomicDexieJournal {
     if (contents.pending.some((row) => !isSegmentRow(row))) throw new JournalError("mixed_queue");
     assertWorkSchema(documentId, contents.snapshot?.document, work);
     return contents as JournalContents<EvidenceSegmentTransaction, VersionedDocument>;
+  }
+
+  /**
+   * Restore annotations still owed by this owner. An unconfirmed intent must still name a queued
+   * segment; a confirmed one must fit the receipt-advanced snapshot and local timing record. Reads
+   * are fenced like writes, so a previous session never resumes this owner's requests after logout.
+   */
+  async readRestoreIntents(documentId: string, work?: VerifiedWorkOpening): Promise<RestoreIntent[]> {
+    if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
+    return this.whileUsable(() => this.db.transaction(
+      "r", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.timings, this.db.restoreIntents],
+      async () => {
+        const [fence, snapshot, prior, rows, intents] = await Promise.all([
+          this.db.control.get("logout"), this.db.snapshots.get(documentId), this.db.meta.get(documentId),
+          this.db.pending.where("documentId").equals(documentId).toArray(),
+          this.db.restoreIntents.where("documentId").equals(documentId).toArray(),
+        ]);
+        if (fence) throw new JournalError("logout_in_progress");
+        assertConsistent(documentId, prior, snapshot, rows);
+        assertWorkSchema(documentId, snapshot?.document, work);
+        if (intents.length === 0) return [];
+        if (!snapshot || !validSeq(snapshot.revision) || !prior?.evidenceHead ||
+            !validSeq(prior.evidenceHead.lastSequenceTo) || rows.some((row) => !isSegmentRow(row))) {
+          throw new JournalError("incomplete_store");
+        }
+        const head = prior.evidenceHead;
+        if (head.segmentHash === null ? head.lastSequenceTo !== 0 :
+            typeof head.segmentHash !== "string" || !SHA256_HEX.test(head.segmentHash) || head.lastSequenceTo < 1) {
+          throw new JournalError("incomplete_store");
+        }
+        const document = snapshot.document;
+        const schemaVersion = (document as { schemaVersion?: unknown })?.schemaVersion;
+        const checked = schemaVersion === 4 ? validateDocumentV4(document) : validateVersionedDocument(document);
+        if (!checked.ok) throw new JournalError("incomplete_store");
+        for (const intent of intents) {
+          if (!wellFormedRestore(documentId, intent)) throw new JournalError("incomplete_store");
+        }
+        // Ordinary writes retry annotations too; their unrelated timing history is not needed here.
+        const timings = await this.db.timings.bulkGet(intents.map((intent) => intent.segmentHash));
+        for (const [index, intent] of intents.entries()) {
+          const matching = rows.filter((row) => row.tx.kind === "EVIDENCE_SEGMENT" && row.tx.segmentHash === intent.segmentHash);
+          const timing = timings[index];
+          if (!timing || timing.documentId !== documentId || timing.segmentHash !== intent.segmentHash ||
+              !validSeq(timing.sequenceFrom, 1) || !Array.isArray(timing.events) || timing.events.length === 0 ||
+              timing.events.some((event, index) => event?.sequence !== timing.sequenceFrom + index ||
+                !Array.isArray(event.stepOffsetsMs) || !event.stepOffsetsMs.every((ms) => Number.isSafeInteger(ms)))) {
+            throw new JournalError("incomplete_store");
+          }
+          const sequenceTo = timing.sequenceFrom + timing.events.length - 1;
+          if (!validSeq(sequenceTo, 1)) throw new JournalError("incomplete_store");
+          if (intent.confirmedRevision === null) {
+            const transaction = matching[0]?.tx;
+            if (matching.length !== 1 || transaction?.kind !== "EVIDENCE_SEGMENT" ||
+                !validSeq(transaction.baseRevision) || transaction.baseRevision === Number.MAX_SAFE_INTEGER ||
+                intent.fromRevision > transaction.baseRevision ||
+                transaction.sequenceFrom !== timing.sequenceFrom || transaction.sequenceTo !== sequenceTo) {
+              throw new JournalError("incomplete_store");
+            }
+          } else if (matching.length !== 0 || intent.confirmedRevision > snapshot.revision ||
+              sequenceTo > prior.evidenceHead.lastSequenceTo) {
+            throw new JournalError("incomplete_store");
+          }
+        }
+        return intents.sort((a, b) => (a.confirmedRevision ?? Number.MAX_SAFE_INTEGER) -
+          (b.confirmedRevision ?? Number.MAX_SAFE_INTEGER) || a.segmentHash.localeCompare(b.segmentHash));
+      },
+    ));
+  }
+
+  /** Only the exact acknowledged revision's matching annotation may release this intent. Repeats are harmless. */
+  async completeRestoreIntent(documentId: string, segmentHash: string, revision: number): Promise<void> {
+    if (!validDocumentId(documentId) || typeof segmentHash !== "string" || !SHA256_HEX.test(segmentHash) || !validSeq(revision, 1)) {
+      throw new JournalError("invalid_input");
+    }
+    return this.whileUsable(() => this.db.transaction(
+      "rw", [this.db.restoreIntents, this.db.control], async () => {
+        if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
+        const intent = await this.db.restoreIntents.get([documentId, segmentHash]);
+        if (intent === undefined) return;
+        if (!wellFormedRestore(documentId, intent)) throw new JournalError("incomplete_store");
+        if (intent.confirmedRevision !== revision) throw new JournalError("unconfirmed_sync");
+        await this.db.restoreIntents.delete([documentId, segmentHash]);
+      },
+    ));
   }
 
   private async readAny(documentId: string): Promise<JournalContents<QueuedTransaction, VersionedDocument>> {
@@ -849,9 +954,12 @@ export class AtomicDexieJournal {
     // KR-V4-RESOLUTION: copied before any await, so what is checked is what is stored and sent.
     const claimed: unknown = input?.resolution;
     const resolution = claimed === undefined ? undefined : { ...(claimed as object) };
+    // Copy before verification awaits: the intent can never shift to a different source later.
+    const restoreFromRevision = input?.restoreFromRevision;
+    if (restoreFromRevision !== undefined && !validSeq(restoreFromRevision, 1)) throw new JournalError("invalid_input");
     const verified = await verifySegment(documentId, input, savedAt, work);
     return this.whileUsable(() => this.db.transaction(
-      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.timings],
+      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.timings, this.db.restoreIntents],
       async () => {
         const { prior, snapshotBefore, rows, localSeq } =
           await this.readForWrite(documentId, expectedLocalSeq, verified.tx.clientTransactionId, true);
@@ -865,6 +973,8 @@ export class AtomicDexieJournal {
           throw new JournalError("chain_broken");
         }
         const baseRevision = snapshotBefore!.revision;
+        if (restoreFromRevision !== undefined && (!validSeq(baseRevision) ||
+            baseRevision === Number.MAX_SAFE_INTEGER || restoreFromRevision > baseRevision)) throw new JournalError("invalid_input");
         // A resolution keeps the local text over a revision below this row's base, or the row is not queued.
         if (resolution !== undefined && !isEvidenceResolution(resolution, baseRevision)) throw new JournalError("invalid_input");
         const tx: EvidenceSegmentTransaction = {
@@ -881,6 +991,9 @@ export class AtomicDexieJournal {
         await this.db.pending.put(pending);
         await this.db.snapshots.put(snapshot);
         await this.db.timings.put(verified.timing);
+        if (restoreFromRevision !== undefined) await this.db.restoreIntents.add({
+          documentId, segmentHash: tx.segmentHash, fromRevision: restoreFromRevision, confirmedRevision: null,
+        });
         await this.db.meta.put(meta);
         return { localSeq, snapshot, pending, meta };
       },
@@ -980,7 +1093,7 @@ export class AtomicDexieJournal {
       throw new JournalError("invalid_input");
     }
     return this.whileUsable(() => this.db.transaction(
-      "rw", this.db.snapshots, this.db.pending, this.db.meta, this.db.control,
+      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.restoreIntents],
       async () => {
         const { prior, snapshot, rows } = await this.readForAnswer(documentId);
         const stored = rows.find((row) => sameRow(row, sent));
@@ -1021,6 +1134,16 @@ export class AtomicDexieJournal {
         // the transaction that deletes it.
         if (settles && stored.tx.kind === "EVIDENCE_SEGMENT") {
           meta.evidenceHead = { segmentHash: stored.tx.segmentHash, lastSequenceTo: stored.tx.sequenceTo };
+          const intent = await this.db.restoreIntents.get([documentId, stored.tx.segmentHash]);
+          if (intent !== undefined) {
+            if (!wellFormedRestore(documentId, intent) || intent.confirmedRevision !== null ||
+                intent.fromRevision > stored.tx.baseRevision || intent.fromRevision >= acked) {
+              throw new JournalError("incomplete_store");
+            }
+            // This branch is reached only by the existing verified-receipt path. No unsigned,
+            // refused, stale or later segment's answer can create an annotation target.
+            await this.db.restoreIntents.put({ ...intent, confirmedRevision: acked });
+          }
         }
         if (settles) {
           await this.db.pending.bulkDelete(
@@ -1079,7 +1202,7 @@ export class AtomicDexieJournal {
     }
     const opening = await verifyOpening(documentId, opened, work);
     return this.whileUsable(() => this.db.transaction(
-      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage, this.db.works],
+      "rw", [this.db.snapshots, this.db.pending, this.db.meta, this.db.control, this.db.salvage, this.db.works, this.db.restoreIntents],
       async () => {
         const { prior, snapshot, rows } = await this.readForAnswer(documentId);
         assertWorkSchema(documentId, snapshot.document, work);
@@ -1117,6 +1240,15 @@ export class AtomicDexieJournal {
           localSeq: prior.localSeq, decidedAt,
         });
         await this.db.pending.bulkDelete(rows.map((row): [string, number] => [documentId, row.localSeq]));
+        // The authorized recovery discards these unconfirmed segments and their labels together.
+        // Earlier confirmed restores remain owed even when the author takes a newer server head.
+        for (const row of rows) {
+          if (row.tx.kind !== "EVIDENCE_SEGMENT") continue;
+          const intent = await this.db.restoreIntents.get([documentId, row.tx.segmentHash]);
+          if (intent === undefined) continue;
+          if (!wellFormedRestore(documentId, intent) || intent.confirmedRevision !== null) throw new JournalError("incomplete_store");
+          await this.db.restoreIntents.delete([documentId, row.tx.segmentHash]);
+        }
         await this.db.snapshots.put({
           documentId, revision: opening.currentRevision, document: opening.document, savedAt: decidedAt,
         });
@@ -1213,10 +1345,11 @@ export class AtomicDexieJournal {
   async discardAfterSubmission(documentId: string): Promise<void> {
     if (!validDocumentId(documentId)) throw new JournalError("invalid_input");
     return this.whileUsable(() => this.db.transaction(
-      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works],
+      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.timings, this.db.control, this.db.works, this.db.restoreIntents],
       async () => {
         if (await this.db.control.get("logout")) throw new JournalError("logout_in_progress");
         await this.db.pending.where("documentId").equals(documentId).delete();
+        await this.db.restoreIntents.where("documentId").equals(documentId).delete();
         await this.db.works.delete(documentId);
         await this.db.timings.where("documentId").equals(documentId).delete();
         await this.db.snapshots.delete(documentId);
@@ -1265,11 +1398,12 @@ export class AtomicDexieJournal {
     // the fence remains and retrying this operation is safe, on this instance
     // or a new one.
     await this.db.transaction(
-      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.control, this.db.salvage],
+      "rw", [this.db.pending, this.db.snapshots, this.db.meta, this.db.control, this.db.salvage, this.db.restoreIntents],
       async () => {
-        const [pending, snapshots, metas, copies] = await Promise.all([
-          this.db.pending.count(), this.db.snapshots.toArray(), this.db.meta.toArray(), this.db.salvage.count(),
+        const [rows, snapshots, metas, copies, intents] = await Promise.all([
+          this.db.pending.toArray(), this.db.snapshots.toArray(), this.db.meta.toArray(), this.db.salvage.count(), this.db.restoreIntents.toArray(),
         ]);
+        const pending = rows.length + heldRestoreIntents(intents, rows);
         if (holdsUnsynced(pending, copies, snapshots, metas)) throw new JournalError("unsynced_work");
         await this.db.control.put({ key: "logout", state: "closing" });
       },

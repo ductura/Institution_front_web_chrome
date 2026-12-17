@@ -89,6 +89,7 @@
 // Faza 3: institution.work-access.get, lekta.faculty-requests.post, app-admin.lekta-faculty-requests.get, student.work-sources.import.post, student.work-sources.export.get from Institution_server 1b3180580 (API 1.331.0).
 // Faza 3: mentorship.substitute-notices.list.get, mentorship.substitution-decision.post, mentorship.substitution-end.post, mentorship.substitution.post, mentorship.substitutions.get from Institution_server 1decc2031 (API 1.340.0).
 // Studio: teacher.studio.*, work.studio-exchange.*, peer review, collaboration.comments.post and profile.me.get from Institution_server API 1.355.0.
+// Replay restore: work.restore.post from Institution_server API 1.356.0.
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -1738,7 +1739,7 @@ export type MigrationOperations = {
   "work.restore.post": {
     params: { "documentId": string };
     query: undefined;
-    body: { "fromRevision": number };
+    body: { "fromRevision": number; "revision"?: number };
     success: { status: 200; body: { "outcome": "recorded" | "already_recorded"; "revision": number } | { "outcome": "no_matching_revision" }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
   };

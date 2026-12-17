@@ -31,17 +31,21 @@ export default function RestoreHost({ documentId, history, port, onRestored }: {
   const [round, setRound] = useState(0);
   // This page's restores, so each new revision carries "vraćeno iz verzije N" (PIL-D7-OBNOVA). They
   // live here, not in the list below: a read of the list that fails hides the list, never the labels
-  // (INT-21). Client-only: the evidence contract has no place for them yet.
+  // (INT-21). Confirmed labels are also recorded by work.restore.post and remain in the version list.
   const [restored, setRestored] = useState<readonly RestoredLabel[]>([]);
   const next = useRef(0);
   // The waiting and the later receipt are said here, in one status area that outlives the list.
   const [announced, setAnnounced] = useState<string | null>(null);
   const mounted = useRef(true);
+  const lifetime = useRef({});
 
   useEffect(() => {
+    lifetime.current = {};
     mounted.current = true;
+    setRestored([]);
+    setAnnounced(null);
     return () => { mounted.current = false; };
-  }, []);
+  }, [documentId, real]);
 
   useEffect(() => {
     let active = true;
@@ -51,16 +55,19 @@ export default function RestoreHost({ documentId, history, port, onRestored }: {
     return () => { active = false; };
   }, [documentId, history, round]);
 
-  const record = (from: number, confirmed: boolean) => {
+  const record = (from: number, confirmed: boolean, receipt?: () => Promise<"confirmed" | "signedOut" | "waiting" | "refused">) => {
     const at = next.current++;
     setRestored((labels) => recordRestored(labels, at, from, confirmed));
     setAnnounced(confirmed ? null : text.pending);
     if (confirmed) return;
+    const operationLifetime = lifetime.current;
+    const active = () => mounted.current && lifetime.current === operationLifetime;
     // Pending: the label turns confirmed when the server's receipt comes, and the list is read again.
-    // No upper bound on purpose: each ask already waits on its own (CONFIRM_WITHIN_MS), and the text
+    // No upper bound on purpose: each operation's receipt waits on its own, and the text
     // stays in the sheet and the journal, so the page keeps asking while it is open.
-    void awaitRestoreReceipt(real, () => mounted.current).then((ok) => {
-      if (!ok || !mounted.current) return;
+    // Only a label the server refused for good ends the wait; it then stays unconfirmed.
+    void awaitRestoreReceipt(receipt === undefined ? real : { ...real, receipt }, active).then((ok) => {
+      if (!ok || !active()) return;
       setRestored((labels) => confirmRestored(labels, at));
       setAnnounced(text.confirmedLater(from));
       setRound((n) => n + 1);

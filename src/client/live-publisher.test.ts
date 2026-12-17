@@ -126,6 +126,27 @@ beforeEach(() => vi.stubGlobal("location", new URL("https://demo.example.test"))
 afterEach(() => vi.unstubAllGlobals());
 
 describe("live publisher (BACKEND 4.12 t. 7 and 8)", () => {
+  it("confirms exact accepted bytes only while no later or uncertain write can replace them", async () => {
+    const s = setup();
+    const before = doc("Prije prijedloga");
+    const after = doc("Poslije prijedloga");
+    s.publisher.start();
+    s.publisher.offer(before);
+    expect(s.publisher.confirmed(before)).toBe(false);
+    await s.time.advance(0);
+    s.calls[0]!.resolve(answer(200, TOKEN_A));
+    await s.time.advance(0);
+    expect(s.publisher.confirmed(before)).toBe(true);
+    expect(s.publisher.confirmed(after)).toBe(false);
+    s.publisher.offer(after);
+    expect(s.publisher.confirmed(before)).toBe(false);
+    await s.time.advance(LIVE_PUBLISH_GAP_MS);
+    s.publisher.offer(before);
+    expect(s.publisher.confirmed(before)).toBe(false);
+    s.publisher.stop();
+    expect(s.publisher.confirmed(before)).toBe(false);
+  });
+
   it("sends nothing before start, and only the whole JCS document after it", async () => {
     const s = setup();
     s.publisher.offer(doc("Prva rečenica."));
