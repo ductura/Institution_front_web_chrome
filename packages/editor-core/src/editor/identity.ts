@@ -50,10 +50,12 @@ import {
   newNodeId,
   validateDocument,
   validateDocumentV4,
+  validateDocumentV5,
   validateVersionedDocument,
   type CanonicalDocument,
   type CanonicalDocumentV3,
   type CanonicalDocumentV4,
+  type CanonicalDocumentV4Plus,
   type NodeId,
   type ValidationError,
 } from "../document/document";
@@ -691,14 +693,15 @@ export function replaceWithStoredDocumentV3(
  */
 export function replaceWithStoredDocumentV4(
   view: Dispatcher,
-  doc: CanonicalDocumentV4,
+  doc: CanonicalDocumentV4Plus,
 ): { ok: true } | { ok: false; errors: ValidationError[] } {
-  const validated = validateDocumentV4(doc);
+  // ED-OGL-POPISI: a v5 document by the v5 rules; the editor's schema is then the v5 one.
+  const validated = doc.schemaVersion === 5 ? validateDocumentV5(doc) : validateDocumentV4(doc);
   if (!validated.ok) {
     return { ok: false, errors: validated.errors };
   }
   const { state } = view;
-  const json = canonicalToTiptapV4(validated.doc);
+  const json = canonicalToTiptapV4(validated.doc as CanonicalDocumentV4);
   const content = state.schema.nodeFromJSON(json).content;
   const tr = state.tr
     .replaceWith(0, state.doc.content.size, content)
