@@ -254,3 +254,24 @@
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 44px; block-size: 44px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
 }
+
+/* ED-OGL-1: the sample's mobile.css frame values for the right panel, literally (1200, 1090, 760, 382, low landscape). */
+@media (max-width: 1200px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs { --mentor-pad: 13px; }
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { padding-inline: 10px; }
+}
+@media (max-width: 1090px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs { --mentor-pad: 16px; }
+}
+@media (max-width: 760px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { block-size: 58px; }
+  :root[data-editor-look] [data-panel-scroll] .right-tabs .right-tabs__panel { padding-block: 12px 17px; }
+}
+@media (max-width: 382px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { padding-inline: 8px; gap: 2px; }
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__tab { font-size: .685rem; }
+}
+@media (max-height: 540px) and (max-width: 920px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { block-size: 46px; }
+  :root[data-editor-look] [data-panel-scroll] .right-tabs .right-tabs__panel { padding-block-start: 8px; }
+}
