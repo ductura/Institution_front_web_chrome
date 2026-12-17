@@ -42,6 +42,9 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.writing-session-log:",
   // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
   "ductura.plan.v1:",
+  // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
+  // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
+  "ductura.rubric-self.v1:",
 ];
 
 /** Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote. */

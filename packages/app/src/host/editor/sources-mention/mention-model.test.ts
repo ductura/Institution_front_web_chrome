@@ -2,7 +2,8 @@ import { getSchema } from "@tiptap/core";
 import type { SourceDraft } from "@ductura/ui";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
-import { createEditorExtensionsV2, tiptapToCanonicalV2 } from "@/editor";
+import { createEditorExtensionsV2, NO_OBSERVATION, sourceOfChange, tiptapToCanonicalV2 } from "@/editor";
+import { originOfChange } from "@/components/editor/origin/origin-tracker";
 import { triggerItems } from "@/components/editor/triggers/items";
 import {
   addSourceAt, addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, linkPlaceTransaction, listedSources, mentionSources,
@@ -163,7 +164,10 @@ describe("the citations left as \"[izvor]\" and the sources of the list", () => 
       return s.apply(linkPlaceTransaction(s, p1!, ID)!);
     })();
     expect(citationCount(linked.doc, ID)).toBe(2);
-    const after = linked.apply(removeSourceTransaction(linked, ID)!);
+    const removal = removeSourceTransaction(linked, ID)!;
+    // The "[izvor]" placeholders are the application's: they keep no kind of origin (ORIG-PREMJESTI-WEB).
+    expect(originOfChange([removal], sourceOfChange([removal], NO_OBSERVATION))).toBeNull();
+    const after = linked.apply(removal);
     expect(citations(after)).toEqual([NEW]);
     expect(plainCitationPlaces(after.doc)).toHaveLength(2);
     expect((after.doc.attrs.sources as { id: string }[]).map((s) => s.id)).toEqual([NEW]);
