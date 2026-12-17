@@ -312,7 +312,7 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   //    the list is saved only on the server's 200, and the list shows the new size.
   await adminPage(page, w);
   await expect(page.getByRole("cell", { name: to.committeeNone })).toBeVisible();
-  await page.getByRole("button", { name: to.openCommitteeFor.replace("{student}", "Probni Student") }).click();
+  await page.getByRole("button", { name: to.openCommitteeFor.replace("{student}", "Izmišljeni Student") }).click();
   const editor = page.getByRole("form", { name: tc.editor.title });
   await expect(editor.getByText(tc.editor.empty)).toBeVisible();
   await editor.getByLabel(tc.editor.addLabel).selectOption(CHAIR);
