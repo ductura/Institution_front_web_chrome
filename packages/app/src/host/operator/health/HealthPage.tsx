@@ -6,9 +6,8 @@ import { useEffect, useState } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../context";
-import { alarmsMessages } from "../alarms/messages.hr";
 import { appSwitchMessages } from "../app-switch/messages.hr";
-import { ALARMS, APP_SWITCH } from "../paths";
+import { APP_SWITCH } from "../paths";
 import { APP_SWITCH_ACCOUNTS } from "../../../routes";
 import { levelWord } from "../level-words.hr";
 import { overallTile, partCards, partsTile, versionTile, type BoardTile } from "./board";
@@ -77,7 +76,7 @@ function Board({ data }: { data: SystemHealth }) {
 
 /** F4-PM2-R16, OP-EKRAN-STANJE: the state of the system for the operator. States: loading, error with a retry, not ready, the facts. */
 export default function HealthPage() {
-  const { base, role, accounts = [] } = useHost();
+  const { role, base, accounts = [] } = useHost();
   const canSwitch = APP_SWITCH_ACCOUNTS.some((kind) => accounts.includes(kind));
   const [view, setView] = useState<HealthState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -92,7 +91,6 @@ export default function HealthPage() {
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="health">
       <PageFrame title={t.title} lede={t.lead}>
-        <p className={styles.line}><a href={appHref(base, ALARMS)} data-e2="health-alarms-link">{alarmsMessages.fromHealth}</a></p>
         {view.kind === "loading" && <Card title={t.serviceTitle} level={2} busy />}
         {view.kind === "unavailable" && (
           <>
