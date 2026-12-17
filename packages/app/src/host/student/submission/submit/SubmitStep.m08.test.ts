@@ -27,7 +27,7 @@ vi.mock("./local-hold", () => ({
 }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
-  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Izmišljen tekst rada.", marks: [] }] }] }),
+  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Probni tekst rada.", marks: [] }] }] }),
 }));
 vi.mock("../../../../../../../src/client/submission", async (actual) => ({
   ...(await actual<object>()),
@@ -63,7 +63,7 @@ async function mount() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "open" }, dueAt: "2026-12-12T22:59:00.000Z", declarationGate: gateServer(() => CONFIRMED).read, sessionMark }));
+    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Probni rad", stage: { kind: "open" }, dueAt: "2026-12-12T22:59:00.000Z", declarationGate: gateServer(() => CONFIRMED).read, sessionMark }));
   });
   await settle();
   return host;

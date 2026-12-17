@@ -42,16 +42,16 @@ const NOW = Date.parse("2099-03-02T09:00:00.000Z");
 const DAY = 86_400_000;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const task = (n: number, kind: TaskRow["kind"], dueIn: number, title: string): TaskRow => ({
-  id: id(n), title, course: "Izmišljeni kolegij", kind,
+  id: id(n), title, course: "Probni kolegij", kind,
   dueAt: new Date(NOW + dueIn).toISOString(), extended: false,
   originalDueAt: new Date(NOW + dueIn).toISOString(), typeLabel: "Zadatak", practice: false,
 });
 const ROWS = [
-  task(1, "obavijest", 30 * DAY, "Izmišljena obavijest"),
-  task(2, "rad", 12 * DAY, "Izmišljeni kasniji rad"),
-  task(3, "zadatak", 20 * DAY, "Izmišljeni zadatak"),
-  task(4, "predano", -3 * DAY, "Izmišljeni predani rad"),
-  task(5, "rad", 9 * DAY, "Izmišljeni bliži rad"),
+  task(1, "obavijest", 30 * DAY, "Probna obavijest"),
+  task(2, "rad", 12 * DAY, "Probni kasniji rad"),
+  task(3, "zadatak", 20 * DAY, "Probni zadatak"),
+  task(4, "predano", -3 * DAY, "Probni predani rad"),
+  task(5, "rad", 9 * DAY, "Probni bliži rad"),
 ];
 
 async function mount() {
@@ -67,15 +67,15 @@ const linkOf = (host: HTMLElement, title: string) =>
 
 it("M06: a notice opens the notice, a submitted work its receipt, the others the workspace", async () => {
   const host = await mount();
-  expect(linkOf(host, "Izmišljena obavijest").getAttribute("href")).toBe(`/aplikacija/student/zadatak/${id(1)}`);
-  expect(linkOf(host, "Izmišljeni kasniji rad").getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${id(2)}`);
-  expect(linkOf(host, "Izmišljeni zadatak").getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${id(3)}`);
-  expect(linkOf(host, "Izmišljeni predani rad").getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${id(4)}/predaja/potvrda`);
+  expect(linkOf(host, "Probna obavijest").getAttribute("href")).toBe(`/aplikacija/student/zadatak/${id(1)}`);
+  expect(linkOf(host, "Probni kasniji rad").getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${id(2)}`);
+  expect(linkOf(host, "Probni zadatak").getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${id(3)}`);
+  expect(linkOf(host, "Probni predani rad").getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${id(4)}/predaja/potvrda`);
 });
 
 it("M06: middle click and Cmd or Ctrl with a click stay the browser's own", async () => {
   const host = await mount();
-  for (const title of ["Izmišljena obavijest", "Izmišljeni bliži rad", "Izmišljeni zadatak", "Izmišljeni predani rad"]) {
+  for (const title of ["Probna obavijest", "Probni bliži rad", "Probni zadatak", "Probni predani rad"]) {
     const link = linkOf(host, title);
     for (const init of [{ button: 1 }, { ctrlKey: true }, { metaKey: true }] as MouseEventInit[]) {
       const event = new MouseEvent(init.button === 1 ? "auxclick" : "click", { bubbles: true, cancelable: true, ...init });
@@ -96,5 +96,5 @@ it("M06: of two started works the nearer deadline is the summary's Sljedeći rok
   expect(nextDeadline(ROWS, NOW)?.id).toBe(id(5));
   expect(weekSummary(ROWS, NOW)).toContain(`Sljedeći rok je ${relativeDateTime(ROWS[4]!.dueAt, NOW)}.`);
   const uskoro = [...host.querySelectorAll("details")][0]!;
-  expect(uskoro.querySelector("li[data-kind]")?.textContent).toContain("Izmišljeni bliži rad");
+  expect(uskoro.querySelector("li[data-kind]")?.textContent).toContain("Probni bliži rad");
 });

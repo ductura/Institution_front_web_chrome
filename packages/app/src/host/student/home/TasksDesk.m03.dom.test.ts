@@ -38,7 +38,7 @@ const DAY = 86_400_000;
 const task = (n: number, title: string, dueIn: number): TaskRow => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
   title,
-  course: "Izmišljeni kolegij",
+  course: "Probni kolegij",
   kind: "zadatak",
   dueAt: new Date(NOW + dueIn).toISOString(),
   extended: false,
@@ -48,8 +48,8 @@ const task = (n: number, title: string, dueIn: number): TaskRow => ({
 });
 const ROWS = [
   task(1, "Čitanje izvora", 20 * DAY),
-  task(2, "Izmišljeni esej", 3 * DAY),
-  task(3, "Izmišljeni sažetak", -1 * DAY),
+  task(2, "Probni esej", 3 * DAY),
+  task(3, "Probni sažetak", -1 * DAY),
 ];
 
 async function mount() {
@@ -108,7 +108,7 @@ it("M03: with a view on, a match outside it is offered, and Escape keeps the vie
   escape(host);
   expect(field(host).value).toBe("");
   expect(host.querySelector('[role="group"] > button[aria-pressed="true"]')?.textContent).toMatch(/^Idućih 7 dana/);
-  expect(titles(host)).toEqual(["Izmišljeni esej"]);
+  expect(titles(host)).toEqual(["Probni esej"]);
   // The existing way back of a query with no result at all: it clears the query and keeps the view.
   search(host, "nepostojeći upit");
   await act(async () => button(host, "Izbriši upit")!.click());
